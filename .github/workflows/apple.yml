@@ -409,12 +409,7 @@ jobs:
       - name: Archive
         run: |
           set -o pipefail
-          xcodebuild archive \
-            -project HighForThis.xcodeproj \
-            -scheme HighForThis \
-            -destination "${{ matrix.destination }}" \
-            -archivePath "$RUNNER_TEMP/HighForThis.xcarchive" \
-            -resultBundlePath "$RUNNER_TEMP/Archive.xcresult" \
+          sh scripts/archive-for-testflight.sh "${{ matrix.destination }}" \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
             -authenticationKeyID "$ASC_KEY_ID" \
