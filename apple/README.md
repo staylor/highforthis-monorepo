@@ -81,6 +81,6 @@ Every push to `main` that changes the app or its GraphQL operations uploads iOS,
 
 - The `testflight` environment deploys only from `main`. It stores `ASC_KEY`, `ASC_KEY_ID` and `ASC_ISSUER_ID` for an App Store Connect team API key, plus `DEVELOPMENT_CERTIFICATE` (a base64 `.p12`) and `DEVELOPMENT_CERTIFICATE_PASSWORD`.
 - The development certificate expires on 2027-10-26. To renew it, export a new Apple Development identity as a password-protected `.p12` and replace both certificate secrets.
-- Archives are signed for development and exported with cloud-managed distribution certificates. Xcode assigns the next build number, so a release bumps the project’s shared `MARKETING_VERSION`.
+- Archives are signed for development and exported with cloud-managed distribution certificates. Before the iOS archive, CI builds the watch complication on its own to install the development profile it shares with the watch app. CI verifies both embedded signatures before upload. Xcode assigns the next build number, so a release bumps the project’s shared `MARKETING_VERSION`.
 
 See [`ARCHITECTURE.md`](ARCHITECTURE.md) for how the code fits together.
