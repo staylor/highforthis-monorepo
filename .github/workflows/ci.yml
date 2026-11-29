@@ -5,8 +5,39 @@ on:
     branches: ['*']
 
 jobs:
+  changes:
+    name: Check CI paths
+    runs-on: ubuntu-26.04
+    outputs:
+      ci: ${{ steps.diff.outputs.ci }}
+      e2e: ${{ steps.diff.outputs.e2e }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - id: diff
+        run: |
+          # The first parent of the PR merge commit is the base branch. A diff error runs the checks.
+          changed() {
+            ! git diff --quiet HEAD^1 HEAD -- "$@" ':(exclude,glob)**/*.md'
+          }
+          ci=false
+          e2e=false
+          if changed web graphql shared e2e .nvmrc package.json pnpm-lock.yaml pnpm-workspace.yaml .github/workflows/ci.yml; then
+            ci=true
+            e2e=true
+          elif changed apple/graphql codegen.ts graphql.config.json eslint.config.js knip.json \
+            oxfmt.config.ts oxlint.config.ts .editorconfig .gitignore; then
+            ci=true
+          fi
+          echo "ci=$ci" >> "$GITHUB_OUTPUT"
+          echo "e2e=$e2e" >> "$GITHUB_OUTPUT"
+
+  # Both checks are required on main. Skip only when the diff explicitly rules a job out.
   ci:
     name: Lint, Typecheck, Test
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.ci != 'false' }}
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
@@ -34,6 +65,8 @@ jobs:
 
   e2e:
     name: End-to-end tests
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.e2e != 'false' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     services:
