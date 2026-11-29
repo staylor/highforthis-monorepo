@@ -82,8 +82,8 @@ jobs:
           echo "apple=$apple" >> "$GITHUB_OUTPUT"
           echo "schema=$schema" >> "$GITHUB_OUTPUT"
 
-  # The check for branch rules to require. Jobs skipped because the app didn't change, or because a push doesn't
-  # test, count as passing, so this has to run, and fail, when a job it needs fails or the run is cancelled. The step
+  # The check for branch rules to require. Skipped jobs count as passing, so this has to run, and fail,
+  # when a job it needs fails or the run is cancelled. The step
   # needs always() too, because a step's condition implicitly includes success(), which is false once the run is
   # cancelled.
   ci:
@@ -99,7 +99,8 @@ jobs:
   build:
     name: Build (${{ matrix.name }})
     needs: changes
-    if: needs.changes.outputs.apple == 'true'
+    # TestFlight archives all three platforms on main and checks each signed archive for warnings.
+    if: github.ref != 'refs/heads/main' && needs.changes.outputs.apple == 'true'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     env:
@@ -166,7 +167,7 @@ jobs:
           exit "$status"
 
   # A push to main is a merged pull request, whose run tested its changes, so the tests run only on pull requests and
-  # manual runs. A push still builds, checks the generated code and formatting, and uploads to TestFlight.
+  # manual runs. A push checks the generated code and formatting before the TestFlight jobs archive and upload.
   #
   # The iPhone, iPhone Duo and iPad tests run one build for the simulator, which this job makes and uploads, rather than
   # each building the app again.
