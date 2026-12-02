@@ -140,6 +140,18 @@ final class TVNavigationTests: XCTestCase {
     }
 
     @MainActor
+    func testAlbumPostCanScrollFromTheCoverToTheNextBlock() {
+        let app = launch()
+        select("Posts", in: app)
+        press(.down, untilFocusIsOn: row("post-post-1", in: app), times: 4)
+        remote.press(.select)
+        waitForFocus(on: element("post-block-0", in: app))
+        XCTAssertTrue(element("post-block-0", in: app).label.contains("Side Two"))
+        remote.press(.down)
+        waitForFocus(on: element("post-block-1", in: app))
+    }
+
+    @MainActor
     func testPostScrollsThroughEveryBlock() {
         let app = launch()
         select("Posts", in: app)

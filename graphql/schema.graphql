@@ -7,6 +7,13 @@ type APIKeys {
   googleMaps: String
 }
 
+type AlbumNode implements LexicalNode {
+  album: AppleMusicAlbum
+  albumId: String
+  type: String
+  version: Int
+}
+
 type AppleMusicAlbum {
   artistName: String!
   artwork: AppleMusicArtwork!
@@ -195,9 +202,10 @@ input CreateVideoInput {
   year: Int!
 }
 
-union EditorNode = CodeNode | ElementNode | HeadingNode | ImageNode | LinebreakNode | ListItemNode | ListNode | QuoteNode | TextNode | VideoNode
+union EditorNode = AlbumNode | CodeNode | ElementNode | HeadingNode | ImageNode | LinebreakNode | ListItemNode | ListNode | QuoteNode | TextNode | VideoNode
 
 input EditorNodeInput {
+  albumId: String
   checked: Boolean
   children: [EditorNodeInput]
   detail: Int

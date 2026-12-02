@@ -9,9 +9,13 @@ nonisolated struct PostArtworkImage: Hashable, Identifiable {
     /// How many images a row has room for.
     static let maximumCount = 5
 
-    init(id: String, destination: String, fileName: String) {
+    init(id: String, url: URL) {
         self.id = id
-        self.url = AppConfiguration.uploadURL(destination: destination, fileName: fileName)
+        self.url = url
+    }
+
+    init(id: String, destination: String, fileName: String) {
+        self.init(id: id, url: AppConfiguration.uploadURL(destination: destination, fileName: fileName))
     }
 
     /// `images` in an order set by `seed` alone: by the hash of the seed and each image's ID, FNV-1a over UTF-16 code
@@ -39,13 +43,17 @@ nonisolated extension PostsQuery.Data.Posts.Edge.Node {
     /// shuffles them, so a list can show a different few each time it's opened, and the same ones while it's open.
     func artwork(seed: String, width: Int) -> [PostArtworkImage] {
         var seen = Set<String>()
-        let covers = (editorState?.root?.children ?? []).compactMap { $0?.asImageNode?.image }
-            .filter { seen.insert($0.id).inserted }
-            .compactMap { image in
-                image.crops.best(forWidth: width).map {
-                    PostArtworkImage(id: image.id, destination: image.destination, fileName: $0.fileName)
+        let covers = (editorState?.root?.children ?? []).compactMap { child -> PostArtworkImage? in
+            if let album = child?.asAlbumNode?.album {
+                let image = album.artwork
+                guard let artwork = Artwork(template: image.url, width: image.width, height: image.height, maximumWidth: width) else {
+                    return nil
                 }
+                return PostArtworkImage(id: "album-\(album.id)", url: artwork.url)
             }
+            guard let image = child?.asImageNode?.image, let crop = image.crops.best(forWidth: width) else { return nil }
+            return PostArtworkImage(id: image.id, destination: image.destination, fileName: crop.fileName)
+        }.filter { seen.insert($0.id).inserted }
         let featured = (featuredMedia ?? []).compactMap(\.asImageUpload).compactMap { image in
             image.crops.best(forWidth: width).map {
                 PostArtworkImage(id: image.id, destination: image.destination, fileName: $0.fileName)

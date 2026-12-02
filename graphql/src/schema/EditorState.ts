@@ -39,7 +39,14 @@ const EditorState = `#graphql
     segmented
   }
 
-  union EditorNode = ElementNode | CodeNode | HeadingNode | ImageNode | LinebreakNode | ListItemNode | ListNode | QuoteNode | TextNode | VideoNode
+  union EditorNode = AlbumNode | ElementNode | CodeNode | HeadingNode | ImageNode | LinebreakNode | ListItemNode | ListNode | QuoteNode | TextNode | VideoNode
+
+  type AlbumNode implements LexicalNode {
+    albumId: String
+    album: AppleMusicAlbum
+    type: String
+    version: Int
+  }
 
   type CodeNode implements LexicalNode & ElementNodeType {
     children: [EditorNode]
@@ -153,6 +160,8 @@ const EditorState = `#graphql
     text: String
     textFormat: Int
     textStyle: String
+    # Apple Music album
+    albumId: String
     # Code
     language: String
     # Heading (h1–h6) or list (ul, ol)

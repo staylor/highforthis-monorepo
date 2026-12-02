@@ -20,18 +20,26 @@ import {
   $isParagraphNode,
   $isRangeSelection,
   $isRootOrShadowRoot,
+  $setSelection,
 } from 'lexical';
-import type { ElementNode, LexicalCommand, LexicalEditor, LexicalNode } from 'lexical';
+import type {
+  BaseSelection,
+  ElementNode,
+  LexicalCommand,
+  LexicalEditor,
+  LexicalNode,
+} from 'lexical';
 
 import type { ImageUpload, Video } from '#/types/graphql.ts';
 
+import { $createAlbumNode, type PickedAlbum } from './album-node.ts';
 import { $createImageNode } from './image-node.ts';
 import { createStore, shallowEqual } from './store.ts';
 import type { Store } from './store.ts';
 import { $createVideoNode } from './video-node.ts';
 
-/** The pickers that choose what an image or video block shows. */
-type Picker = 'media' | 'video';
+/** The pickers for blocks that reference media or a catalog album. */
+type Picker = 'album' | 'media' | 'video';
 
 interface BlockType {
   style: string;
@@ -45,6 +53,7 @@ interface BlockType {
 export const BLOCK_TYPES = [
   { style: 'h2', $createBlock: () => $createHeadingNode('h2') },
   { style: 'h3', $createBlock: () => $createHeadingNode('h3') },
+  { style: 'album', picker: 'album' },
   { style: 'atomic-image', picker: 'media' },
   { style: 'video', picker: 'video' },
   { style: 'blockquote', $createBlock: () => $createQuoteNode() },
@@ -68,7 +77,7 @@ interface BlockToolbarState {
   toolbarTop: number;
   // the line's block type, named like BLOCK_TYPES' styles; empty for a paragraph
   style: string;
-  // the picker open to choose an image or video
+  // the picker opened from the toolbar
   picker: Picker | null;
 }
 
@@ -114,7 +123,7 @@ function $getBlockStyle(line: ElementNode): string {
 }
 
 /**
- * Images and videos go on the caret's line: an empty line becomes the block, with a new line after
+ * A picked block goes on the caret's line: an empty line becomes the block, with a new line after
  * it to keep writing, and otherwise the block goes above the line and the caret stays where it is.
  */
 function $insertBlock(node: LexicalNode) {
@@ -136,20 +145,22 @@ interface BlockToolbar extends Store<BlockToolbarState> {
   register: () => () => void;
   /** The button at the start of the line opens and closes the toolbar. */
   toggleOpen: () => void;
-  /** A toolbar button: changes the line's block type, or opens the picker for an image or video. */
+  /** A toolbar button: changes the line's block type, or opens its picker. */
   choose: (style: BlockStyle) => void;
   closePicker: () => void;
+  insertAlbum: (album: PickedAlbum) => void;
   insertImage: (image: ImageUpload, size: string) => void;
   insertVideo: (video: Video) => void;
 }
 
-/** The controls at the start of a line, to change its block type or add an image or video. */
+/** The controls at the start of a line, to change its block type or insert a picked block. */
 export function createBlockToolbar(editor: LexicalEditor): BlockToolbar {
   const store = createStore<BlockToolbarState>(
     { visible: false, open: false, top: 0, toolbarTop: 0, style: '', picker: null },
     shallowEqual
   );
 
+  let pickerSelection: BaseSelection | null = null;
   const update = (state: Partial<BlockToolbarState>) => store.set({ ...store.get(), ...state });
 
   function $readLine() {
@@ -191,6 +202,16 @@ export function createBlockToolbar(editor: LexicalEditor): BlockToolbar {
     });
   }
 
+  // Searching a modal moves focus out of the editor. Restore the insertion point before
+  // replacing its line, even if closing the picker has already cleared its selection.
+  function insertPicked(create: () => LexicalNode) {
+    const selection = pickerSelection;
+    editor.update(() => {
+      if (selection) $setSelection(selection);
+      $insertBlock(create());
+    });
+  }
+
   return {
     get: store.get,
     subscribe: store.subscribe,
@@ -203,21 +224,18 @@ export function createBlockToolbar(editor: LexicalEditor): BlockToolbar {
     choose: (style) => {
       const type: BlockType | undefined = BLOCK_TYPES.find((t) => t.style === style);
       if (type?.picker) {
+        pickerSelection = editor.getEditorState().read(() => $getSelection()?.clone() ?? null);
         update({ picker: type.picker });
       } else if (type) {
         toggleBlock(type);
       }
     },
-    closePicker: () => update({ picker: null }),
-    insertImage: (image, size) => {
-      editor.update(() => {
-        $insertBlock($createImageNode(image, size));
-      });
+    closePicker: () => {
+      pickerSelection = null;
+      update({ picker: null });
     },
-    insertVideo: (video) => {
-      editor.update(() => {
-        $insertBlock($createVideoNode(video));
-      });
-    },
+    insertAlbum: (album) => insertPicked(() => $createAlbumNode(album.id, album)),
+    insertImage: (image, size) => insertPicked(() => $createImageNode(image, size)),
+    insertVideo: (video) => insertPicked(() => $createVideoNode(video)),
   };
 }

@@ -1,10 +1,14 @@
 import { inList } from 'remix/data-table';
 import type { Resolvers } from 'types/graphql';
 
+import { createLogger } from '@highforthis/shared/logger';
+
+import { artworkUrl, getAlbums } from '#/appleMusic';
 import { requireAdmin } from '#/authorization';
 import { batchBy } from '#/database/batch';
 import db from '#/database/db';
 import { mediaDetails, mediaUploads, videos, videoThumbnailRows } from '#/database/tables';
+import { cached } from '#/utils/cache';
 
 import { resolveType } from './utils/helpers';
 
@@ -12,6 +16,7 @@ import { resolveType } from './utils/helpers';
 export interface EditorNodeData {
   children?: EditorNodeData[] | null;
   type?: string;
+  albumId?: string;
   imageId?: string;
   videoId?: string;
 }
@@ -25,8 +30,38 @@ const loadVideo = batchBy('id', (ids: string[]) =>
   db.findMany(videos, { where: inList('id', ids), with: { thumbnails: videoThumbnailRows } })
 );
 
+const logger = createLogger({ serviceName: 'graphql' });
+const catalogAlbum = batchBy(
+  'id',
+  async (ids: string[]) => {
+    try {
+      return await getAlbums(ids);
+    } catch (error) {
+      logger.warn({ err: error }, 'Could not load post albums from Apple Music');
+      throw error;
+    }
+  },
+  25
+);
+
+function loadAlbum({ albumId }: EditorNodeData) {
+  if (!albumId || !/^\d+$/.test(albumId)) return null;
+  return cached(`post-album:${albumId}`, 60 * 60 * 1000, () => catalogAlbum(albumId)).catch(
+    () => null
+  );
+}
+
 /** Preserve the entire Lexical tree for editing, including deeply nested lists. */
 async function forEditing(node: EditorNodeData): Promise<object> {
+  if (node.type === 'album') {
+    const data = await loadAlbum(node);
+    const album = data && {
+      name: data.name,
+      artistName: data.artistName,
+      cover: artworkUrl(data.artwork, 600, 600),
+    };
+    return { ...node, album };
+  }
   if (node.type === 'image') {
     const row = node.imageId ? await loadImage(node.imageId) : null;
     const image = row && {
@@ -63,6 +98,7 @@ const resolvers = {
   EditorNode: {
     __resolveType: resolveType(
       {
+        album: 'AlbumNode',
         code: 'CodeNode',
         heading: 'HeadingNode',
         image: 'ImageNode',
@@ -78,6 +114,7 @@ const resolvers = {
       'ElementNode'
     ),
   },
+  AlbumNode: { album: loadAlbum },
   ImageNode: {
     image(data) {
       if (!data.imageId) {

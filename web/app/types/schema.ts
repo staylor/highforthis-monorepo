@@ -14,6 +14,14 @@ export type ApiKeys = {
   googleMaps?: Maybe<Scalars['String']['output']>;
 };
 
+export type AlbumNode = LexicalNode & {
+  __typename?: 'AlbumNode';
+  album?: Maybe<AppleMusicAlbum>;
+  albumId?: Maybe<Scalars['String']['output']>;
+  type?: Maybe<Scalars['String']['output']>;
+  version?: Maybe<Scalars['Int']['output']>;
+};
+
 export type AppleMusicAlbum = {
   __typename?: 'AppleMusicAlbum';
   artistName: Scalars['String']['output'];
@@ -217,9 +225,10 @@ export type CreateVideoInput = {
   year: Scalars['Int']['input'];
 };
 
-export type EditorNode = CodeNode | ElementNode | HeadingNode | ImageNode | LinebreakNode | ListItemNode | ListNode | QuoteNode | TextNode | VideoNode;
+export type EditorNode = AlbumNode | CodeNode | ElementNode | HeadingNode | ImageNode | LinebreakNode | ListItemNode | ListNode | QuoteNode | TextNode | VideoNode;
 
 export type EditorNodeInput = {
+  albumId?: InputMaybe<Scalars['String']['input']>;
   checked?: InputMaybe<Scalars['Boolean']['input']>;
   children?: InputMaybe<Array<InputMaybe<EditorNodeInput>>>;
   detail?: InputMaybe<Scalars['Int']['input']>;

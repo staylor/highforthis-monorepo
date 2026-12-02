@@ -7,6 +7,7 @@ public extension Unions {
   nonisolated static let EditorNode = Union(
     name: "EditorNode",
     possibleTypes: [
+      Objects.AlbumNode.self,
       Objects.CodeNode.self,
       Objects.ElementNode.self,
       Objects.HeadingNode.self,

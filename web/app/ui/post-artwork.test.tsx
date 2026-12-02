@@ -46,6 +46,17 @@ describe('PostArtwork', () => {
     assert.notDeepEqual(await sourcesForSeed('page-b'), collage);
   });
 
+  it('uses an Apple Music cover once alongside uploaded images', async () => {
+    const data = post(1);
+    const album = { id: '1', artwork: { url: 'https://art.example/{w}x{h}.jpg' } };
+    data.editorState?.root?.children?.push({ album }, { album }, { album: null });
+    const html = await renderToString(<PostArtwork post={data} seed="seed" variant="stack" />);
+    assert.deepEqual(sources(html).sort(), [
+      'https://art.example/300x300.jpg',
+      'https://storage.googleapis.com/wonderboymusic/posts/editor-1-300.jpg',
+    ]);
+  });
+
   it('uses a fanned stack and shows the number of additional images', async () => {
     const html = await renderToString(
       <PostArtwork post={post(6)} seed="stack-seed" variant="stack" />

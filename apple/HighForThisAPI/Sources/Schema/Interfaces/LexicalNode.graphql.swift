@@ -8,6 +8,7 @@ public extension Interfaces {
     name: "LexicalNode",
     keyFields: nil,
     implementingObjects: [
+      "AlbumNode",
       "CodeNode",
       "ElementNode",
       "HeadingNode",

@@ -72,6 +72,26 @@ struct PostContentTests {
         #expect(video.dataId == "fbFeM3QW8Cc")
     }
 
+    @Test func albumReferencesKeepTheirPlaceAboveEditorialText() async {
+        let link = "https://music.apple.com/us/album/example/123"
+        let cover = "https://example.com/cover.jpg"
+        let editor = await PostQuery.Data.Post.EditorState.from(
+            Mock<EditorState>(
+                root: Mock<ElementNode>(children: [
+                    Mock<AlbumNode>(
+                        album: Mock<AppleMusicAlbum>(artistName: "Artist", cover: cover, name: "Title", url: link), albumId: "123"),
+                    Mock<ElementNode>(children: [Mock<TextNode>(text: "My pick")], type: "paragraph"),
+                    Mock<AlbumNode>(albumId: "456"),
+                ]))
+        )
+        #expect(
+            PostBlock.blocks(in: editor) == [
+                .album(title: "Artist – Title", cover: URL(string: cover), url: URL(string: link)),
+                .paragraph(AttributedString("My pick")),
+                .album(title: "Apple Music · 456", cover: nil, url: URL(string: "https://music.apple.com/us/album/456")),
+            ])
+    }
+
     @Test func listsAreNumberedFromTheirStartOrBulleted() async {
         let editorState = await PostQuery.Data.Post.EditorState.from(
             Mock<EditorState>(

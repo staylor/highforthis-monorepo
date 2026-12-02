@@ -105,6 +105,17 @@ export const postQuery = gql`
             ... on HeadingNode {
               tag
             }
+            ... on AlbumNode {
+              albumId
+              type
+              album {
+                id
+                artistName
+                cover(size: 640)
+                name
+                url
+              }
+            }
             ... on ImageNode {
               image {
                 id
@@ -162,7 +173,7 @@ export function PostPage(handle: Handle<{ post: NonNullable<PostQuery['post']> }
     return (
       <article mix={css({ width: '40rem', maxWidth: '100%' })}>
         <PageHeader eyebrow={t('posts.heading')} back={routes.posts.href()} title={post.title} />
-        <PostContent editorState={post.editorState as any} />
+        <PostContent listenLabel={t('artists.listen')} editorState={post.editorState as any} />
       </article>
     );
   };

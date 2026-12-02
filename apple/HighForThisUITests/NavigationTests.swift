@@ -153,6 +153,18 @@ final class NavigationTests: XCTestCase {
     }
 
     @MainActor
+    func testAlbumPostShowsItsTitleAndMusicLink() {
+        let app = launch(largeText: true, dark: true)
+        select("Posts", in: app)
+        tap(element("post-post-1", in: app))
+        XCTAssertTrue(app.staticTexts["The Quartet – Side Two"].waitForExistence(timeout: 10))
+        let link = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Listen on Apple Music")).firstMatch
+        for _ in 0..<4 where !link.isHittable { app.swipeUp() }
+        XCTAssertTrue(link.isHittable)
+        screenshot("Album Post", app)
+    }
+
+    @MainActor
     func testPostRendersHeadingParagraphQuoteCodeAndLists() {
         let app = launch()
         select("Posts", in: app)

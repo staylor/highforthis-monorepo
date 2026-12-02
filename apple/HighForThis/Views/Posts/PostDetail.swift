@@ -66,6 +66,21 @@ private struct PostBlockView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
             }
+        case .album(let title, let cover, let url):
+            VStack(alignment: .leading, spacing: 10) {
+                Text(title)
+                    .font(.title2.bold())
+                    .accessibilityAddTraits(.isHeader)
+                if let cover {
+                    RemoteImage(url: cover)
+                        .frame(maxWidth: 640)
+                        .clipShape(.rect(cornerRadius: 8))
+                        .accessibilityHidden(true)
+                }
+                if let url {
+                    WebsiteButton(title: .listenOnAppleMusic, destination: url)
+                }
+            }
         case .paragraph(let text):
             Text(text).fixedSize(horizontal: false, vertical: true)
         case .quote(let text):
@@ -125,6 +140,7 @@ extension PostBlock {
     /// Room above a heading, beyond the blocks' spacing, outside the tvOS focus highlight. After a paragraph, the website
     /// leaves 48 points above an album title: the paragraph's margin and the title's own.
     fileprivate var spacingAbove: CGFloat {
+        if case .album = self { return 28 }
         guard case .heading(let level, _) = self else { return 0 }
         return level == 3 ? 28 : 8
     }

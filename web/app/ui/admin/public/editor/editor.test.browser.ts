@@ -112,6 +112,15 @@ describe('post editor', () => {
     );
   });
 
+  it('keeps an unavailable album ID when the post is reopened and saved', (t) => {
+    const reference = { type: 'album', version: 1, albumId: '123' };
+    const { root, saved } = mountEditor(t, {
+      root: { ...savedPost.root, children: [reference] },
+    });
+    assert.match(root.textContent ?? '', /Apple Music · 123/);
+    assert.deepEqual(saved().root.children, [reference]);
+  });
+
   it('starts a new post with an empty paragraph and shows the placeholder until there is text', (t) => {
     const { editor, placeholder } = mountEditor(t);
     assert.deepEqual(blockTypes(editor), ['paragraph']);
