@@ -3,6 +3,7 @@ import { css, type Handle, type RemixNode } from 'remix/component';
 
 import { ListType } from '#/types/graphql.ts';
 import type {
+  AlbumNode,
   CodeNode,
   EditorState,
   ElementNode,
@@ -112,15 +113,45 @@ const headings = {
 } as const;
 
 /** Renders a post's Lexical JSON from GraphQL, without Lexical. */
-export function PostContent(handle: Handle<{ editorState: Partial<EditorState> }>) {
+export function PostContent(
+  handle: Handle<{ editorState: Partial<EditorState>; listenLabel: string }>
+) {
   return () => {
     const blocks = handle.props.editorState.root?.children ?? [];
     // The first image shown can be on the screen as the post opens, so it loads right away
     const firstImage = blocks.findIndex(
-      (elem) => elem?.type === 'image' && (elem as ImageNode).image?.crops?.length
+      (elem) =>
+        (elem?.type === 'album' && (elem as AlbumNode).album?.cover) ||
+        (elem?.type === 'image' && (elem as ImageNode).image?.crops?.length)
     );
     return blocks.map((elem, idx) => {
       switch (elem?.type) {
+        case 'album': {
+          const { albumId, album } = elem as AlbumNode;
+          if (!albumId) return null;
+          return (
+            <a
+              key={`album-${idx}`}
+              href={album?.url || `https://music.apple.com/us/album/${encodeURIComponent(albumId)}`}
+              mix={css({ display: 'block' })}
+            >
+              <Heading3>
+                {album ? `${album.artistName} – ${album.name}` : handle.props.listenLabel}
+              </Heading3>
+              {album?.cover && (
+                <img
+                  mix={contentImage}
+                  src={album.cover}
+                  alt=""
+                  width={640}
+                  height={640}
+                  loading={idx === firstImage ? undefined : 'lazy'}
+                  decoding="async"
+                />
+              )}
+            </a>
+          );
+        }
         case 'code': {
           const children = (elem as CodeNode).children as TextNode[];
           return isEmptyText(children) ? null : (

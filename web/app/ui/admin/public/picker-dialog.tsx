@@ -1,4 +1,4 @@
-import { css, on, ref, type Handle } from 'remix/component';
+import { css, on, ref, type Handle, type RemixNode } from 'remix/component';
 
 import { colorTransition, sm, text } from '#/ui/public/styles.ts';
 
@@ -116,7 +116,6 @@ export function PickerDialog(handle: Handle<PickerDialogProps>) {
   let endCursor: string | null = null;
   let hasNextPage = true;
   let loading = false;
-  let dialog: HTMLDialogElement | null = null;
 
   async function loadMore() {
     if (loading || !hasNextPage) {
@@ -147,44 +146,18 @@ export function PickerDialog(handle: Handle<PickerDialogProps>) {
     }
   }
 
-  // Opens or closes the dialog to match `open`, once it's rendered
-  const sync = () => {
-    if (!dialog) {
-      return;
-    }
-    if (handle.props.open && !dialog.open) {
-      dialog.showModal();
-      if (items.length === 0) {
-        void loadMore();
-      }
-    } else if (!handle.props.open && dialog.open) {
-      dialog.close();
-    }
-  };
-
   return () => {
-    const { heading, closeLabel, loadingText, onPick, onClose } = handle.props;
-    handle.queueTask(sync);
+    const { open, heading, closeLabel, loadingText, onPick, onClose } = handle.props;
     return (
-      <dialog
-        aria-label={heading}
-        mix={[
-          dialogStyle,
-          ref((node) => {
-            dialog = node as HTMLDialogElement;
-            sync();
-          }),
-          // Escape closes it too
-          on('close', () => onClose()),
-        ]}
+      <PickerModal
+        open={open}
+        heading={heading}
+        closeLabel={closeLabel}
+        onClose={onClose}
+        onOpen={() => {
+          if (!items.length) void loadMore();
+        }}
       >
-        <button
-          type="button"
-          aria-label={closeLabel}
-          mix={[closeButton, on('click', () => onClose())]}
-        >
-          <Icon name="close" size="1rem" />
-        </button>
         <div
           mix={[
             frameStyle,
@@ -216,6 +189,59 @@ export function PickerDialog(handle: Handle<PickerDialogProps>) {
             <p mix={css({ clear: 'both', paddingBlock: '1rem', ...text.sm })}>{loadingText}</p>
           )}
         </div>
+      </PickerModal>
+    );
+  };
+}
+
+export function PickerModal(
+  handle: Handle<{
+    open: boolean;
+    heading: string;
+    closeLabel: string;
+    onOpen?: () => void;
+    onClose: () => void;
+    children: RemixNode;
+  }>
+) {
+  let dialog: HTMLDialogElement | null = null;
+  // Opens or closes the dialog to match `open`, once it's rendered
+  const sync = () => {
+    if (!dialog) {
+      return;
+    }
+    if (handle.props.open && !dialog.open) {
+      dialog.showModal();
+      handle.props.onOpen?.();
+    } else if (!handle.props.open && dialog.open) {
+      dialog.close();
+    }
+  };
+
+  return () => {
+    const { heading, closeLabel, onClose } = handle.props;
+    handle.queueTask(sync);
+    return (
+      <dialog
+        aria-label={heading}
+        mix={[
+          dialogStyle,
+          ref((node) => {
+            dialog = node as HTMLDialogElement;
+            sync();
+          }),
+          // Escape closes it too
+          on('close', () => onClose()),
+        ]}
+      >
+        <button
+          type="button"
+          aria-label={closeLabel}
+          mix={[closeButton, on('click', () => onClose())]}
+        >
+          <Icon name="close" size="1rem" />
+        </button>
+        {handle.props.children}
       </dialog>
     );
   };

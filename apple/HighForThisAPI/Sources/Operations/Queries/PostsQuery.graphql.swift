@@ -8,7 +8,7 @@ nonisolated public struct PostsQuery: GraphQLQuery {
   public static let operationName: String = "Posts"
   public static let operationDocument: ApolloAPI.OperationDocument = .init(
     definition: .init(
-      #"query Posts($after: String, $first: Int!) { posts(after: $after, first: $first, status: PUBLISH) { __typename edges { __typename node { __typename id date slug title editorState { __typename root { __typename children { __typename ... on ImageNode { image { __typename id destination crops { __typename fileName width } } } } } } featuredMedia { __typename id destination ... on ImageUpload { crops { __typename fileName width } } } } } pageInfo { __typename endCursor hasNextPage } } }"#
+      #"query Posts($after: String, $first: Int!) { posts(after: $after, first: $first, status: PUBLISH) { __typename edges { __typename node { __typename id date slug title editorState { __typename root { __typename children { __typename ... on AlbumNode { album { __typename id artwork { __typename height url width } } } ... on ImageNode { image { __typename id destination crops { __typename fileName width } } } } } } featuredMedia { __typename id destination ... on ImageUpload { crops { __typename fileName width } } } } } pageInfo { __typename endCursor hasNextPage } } }"#
     ))
 
   public var after: GraphQLNullable<String>
@@ -157,13 +157,79 @@ nonisolated public struct PostsQuery: GraphQLQuery {
                 @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Unions.EditorNode }
                 @_spi(Execution) public static var __selections: [ApolloAPI.Selection] { [
                   .field("__typename", String.self),
+                  .inlineFragment(AsAlbumNode.self),
                   .inlineFragment(AsImageNode.self),
                 ] }
                 @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
                   PostsQuery.Data.Posts.Edge.Node.EditorState.Root.Child.self
                 ] }
 
+                public var asAlbumNode: AsAlbumNode? { _asInlineFragment() }
                 public var asImageNode: AsImageNode? { _asInlineFragment() }
+
+                /// Posts.Edge.Node.EditorState.Root.Child.AsAlbumNode
+                ///
+                /// Parent Type: `AlbumNode`
+                nonisolated public struct AsAlbumNode: HighForThisAPI.InlineFragment {
+                  @_spi(Unsafe) public let __data: DataDict
+                  @_spi(Unsafe) public init(_dataDict: DataDict) { __data = _dataDict }
+
+                  public typealias RootEntityType = PostsQuery.Data.Posts.Edge.Node.EditorState.Root.Child
+                  @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Objects.AlbumNode }
+                  @_spi(Execution) public static var __selections: [ApolloAPI.Selection] { [
+                    .field("album", Album?.self),
+                  ] }
+                  @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
+                    PostsQuery.Data.Posts.Edge.Node.EditorState.Root.Child.self,
+                    PostsQuery.Data.Posts.Edge.Node.EditorState.Root.Child.AsAlbumNode.self
+                  ] }
+
+                  public var album: Album? { __data["album"] }
+
+                  /// Posts.Edge.Node.EditorState.Root.Child.AsAlbumNode.Album
+                  ///
+                  /// Parent Type: `AppleMusicAlbum`
+                  nonisolated public struct Album: HighForThisAPI.SelectionSet {
+                    @_spi(Unsafe) public let __data: DataDict
+                    @_spi(Unsafe) public init(_dataDict: DataDict) { __data = _dataDict }
+
+                    @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Objects.AppleMusicAlbum }
+                    @_spi(Execution) public static var __selections: [ApolloAPI.Selection] { [
+                      .field("__typename", String.self),
+                      .field("id", String.self),
+                      .field("artwork", Artwork.self),
+                    ] }
+                    @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
+                      PostsQuery.Data.Posts.Edge.Node.EditorState.Root.Child.AsAlbumNode.Album.self
+                    ] }
+
+                    public var id: String { __data["id"] }
+                    public var artwork: Artwork { __data["artwork"] }
+
+                    /// Posts.Edge.Node.EditorState.Root.Child.AsAlbumNode.Album.Artwork
+                    ///
+                    /// Parent Type: `AppleMusicArtwork`
+                    nonisolated public struct Artwork: HighForThisAPI.SelectionSet {
+                      @_spi(Unsafe) public let __data: DataDict
+                      @_spi(Unsafe) public init(_dataDict: DataDict) { __data = _dataDict }
+
+                      @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Objects.AppleMusicArtwork }
+                      @_spi(Execution) public static var __selections: [ApolloAPI.Selection] { [
+                        .field("__typename", String.self),
+                        .field("height", Int?.self),
+                        .field("url", String?.self),
+                        .field("width", Int?.self),
+                      ] }
+                      @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
+                        PostsQuery.Data.Posts.Edge.Node.EditorState.Root.Child.AsAlbumNode.Album.Artwork.self
+                      ] }
+
+                      public var height: Int? { __data["height"] }
+                      public var url: String? { __data["url"] }
+                      public var width: Int? { __data["width"] }
+                    }
+                  }
+                }
 
                 /// Posts.Edge.Node.EditorState.Root.Child.AsImageNode
                 ///

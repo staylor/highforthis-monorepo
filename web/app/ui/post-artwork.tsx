@@ -3,7 +3,7 @@ import { css, type Handle } from 'remix/component';
 
 import type { PostArtwork_PostFragment } from '#/types/graphql.ts';
 
-import { uploadUrl } from './public/media.ts';
+import { artworkUrl, uploadUrl } from './public/media.ts';
 import { linkHover, merge, type Styles } from './public/styles.ts';
 
 export const postArtworkFragment = gql`
@@ -12,6 +12,14 @@ export const postArtworkFragment = gql`
     editorState {
       root {
         children {
+          ... on AlbumNode {
+            album {
+              id
+              artwork {
+                url
+              }
+            }
+          }
           ... on ImageNode {
             image {
               id
@@ -44,7 +52,8 @@ interface ArtworkImage {
   id: string;
 }
 
-interface DisplayImage extends ArtworkImage {
+interface DisplayImage {
+  id: string;
   src: string;
 }
 
@@ -126,11 +135,9 @@ function cropUrl(image: ArtworkImage, targetWidth: number) {
   return crop ? uploadUrl(image.destination, crop.fileName) : undefined;
 }
 
-function displayImages(images: ArtworkImage[], targetWidth: number) {
-  return images.flatMap((image) => {
-    const src = cropUrl(image, targetWidth);
-    return src ? [{ ...image, src }] : [];
-  });
+function displayImage(image: ArtworkImage, targetWidth: number): DisplayImage[] {
+  const src = cropUrl(image, targetWidth);
+  return src ? [{ id: image.id, src }] : [];
 }
 
 function hashString(value: string) {
@@ -149,20 +156,19 @@ function randomizeImages(images: DisplayImage[], seed: string) {
 }
 
 function postImages(post: PostArtwork_PostFragment, targetWidth: number, seed: string) {
-  const editorImages =
-    post.editorState?.root?.children?.flatMap((node) => {
-      if (node && 'image' in node && node.image) {
-        return [node.image];
-      }
-      return [];
-    }) || [];
-
-  const featuredImages =
-    post.featuredMedia?.flatMap((media) => ('crops' in media ? [media as ArtworkImage] : [])) || [];
-
-  const uniqueEditorImages = [...new Map(editorImages.map((image) => [image.id, image])).values()];
-  const images = displayImages(uniqueEditorImages, targetWidth);
-  const preferredImages = images.length > 0 ? images : displayImages(featuredImages, targetWidth);
+  const editorImages = (post.editorState?.root?.children ?? []).flatMap((node) => {
+    if (node && 'album' in node && node.album?.artwork.url) {
+      return [
+        { id: `album-${node.album.id}`, src: artworkUrl(node.album.artwork.url, targetWidth) },
+      ];
+    }
+    return node && 'image' in node && node.image ? displayImage(node.image, targetWidth) : [];
+  });
+  const preferredImages = editorImages.length
+    ? [...new Map(editorImages.map((image) => [image.id, image])).values()]
+    : (post.featuredMedia ?? []).flatMap((media) =>
+        'crops' in media ? displayImage(media as ArtworkImage, targetWidth) : []
+      );
 
   return randomizeImages(preferredImages, seed);
 }

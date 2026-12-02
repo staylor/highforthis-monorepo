@@ -49,6 +49,7 @@ nonisolated enum PostBlock: Equatable {
     case code(AttributedString)
     /// A list's items, numbered from `start` or bulleted
     case list(numbered: Bool, start: Int, items: [AttributedString])
+    case album(title: String, cover: URL?, url: URL?)
     case image(url: URL, aspectRatio: Double, altText: String)
     case video(Video_video)
 
@@ -61,6 +62,12 @@ nonisolated enum PostBlock: Equatable {
     }
 
     private static func block(_ node: Node) -> PostBlock? {
+        if let reference = node.asAlbumNode, let id = reference.albumId {
+            let album = reference.album
+            let title = album.map { "\($0.artistName) – \($0.name)" } ?? "Apple Music · \(id)"
+            let url = album?.url.flatMap(URL.webURL) ?? URL.webURL("https://music.apple.com/us/album/\(id)")
+            return .album(title: title, cover: album.flatMap { URL.webURL($0.cover) }, url: url)
+        }
         // Images and videos are element nodes too, without text, so they come first.
         if let image = node.asImageNode?.image {
             guard let crop = image.crops.filter({ $0.height > 0 }).best(forWidth: 640) else { return nil }

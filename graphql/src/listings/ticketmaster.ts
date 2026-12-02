@@ -2,8 +2,9 @@ import { z } from 'zod';
 
 import env from '#/env';
 import { feedSchedule } from '#/show-schedule';
+import { cached } from '#/utils/cache';
 
-import { cached, fetchText } from './http';
+import { fetchText } from './http';
 import type { Listing } from './types';
 
 const API = 'https://app.ticketmaster.com/discovery/v2';

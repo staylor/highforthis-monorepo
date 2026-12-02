@@ -1,8 +1,9 @@
 import { z } from 'zod';
 
 import { feedSchedule } from '#/show-schedule';
+import { cached } from '#/utils/cache';
 
-import { cached, fetchText } from './http';
+import { fetchText } from './http';
 import type { Listing } from './types';
 
 // Bowery Presents and other AEG venue sites load their show lists from JSON feeds on this host

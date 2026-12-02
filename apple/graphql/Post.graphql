@@ -28,6 +28,16 @@ query Post($slug: String!) {
               }
             }
           }
+          ... on AlbumNode {
+            albumId
+            album {
+              id
+              artistName
+              cover(size: 640)
+              name
+              url
+            }
+          }
           ... on ImageNode {
             image {
               id

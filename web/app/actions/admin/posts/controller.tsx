@@ -64,6 +64,13 @@ function bodyFields(t: TFunction, post?: Post, values?: Values): Field[] {
           labels={{
             placeholder: t('editor.placeholder'),
             blockTypes: t('editor.blockTypes'),
+            albumSearch: {
+              album: t('editor.album'),
+              search: t('media.albumCovers.search'),
+              empty: t('media.albumCovers.empty'),
+              failed: t('editor.albumSearchFailed'),
+              loading: t('admin.loading'),
+            },
             media: t('media.heading'),
             videos: t('videos.heading'),
             close: t('admin.close'),

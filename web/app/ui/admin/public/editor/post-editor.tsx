@@ -3,9 +3,10 @@ import { clientEntry, css, on, ref, type Handle, type RemixNode } from 'remix/co
 
 import type { ImageUpload, Video } from '#/types/graphql.ts';
 import { Icon, type IconName } from '#/ui/admin/public/icon.tsx';
-import { PickerDialog } from '#/ui/admin/public/picker-dialog.tsx';
+import { PickerDialog, PickerModal } from '#/ui/admin/public/picker-dialog.tsx';
 import { lg, text } from '#/ui/public/styles.ts';
 
+import { AlbumSearch, type AlbumSearchLabels } from './album-search.tsx';
 import { BLOCK_TYPES, createBlockToolbar, type BlockStyle } from './block-toolbar.ts';
 import { createPostEditor } from './editor.ts';
 import { createInlineToolbar, INLINE_FORMATS, type InlineFormat } from './inline-toolbar.ts';
@@ -14,8 +15,7 @@ import { theme } from './theme.ts';
 
 // The framework-free core (editor.ts and the toolbars) hosted in a client entry. It renders the
 // contenteditable element, the form field the post save reads, the placeholder, and the
-// toolbars, and redraws when the core's stores change. The block toolbar's image and video
-// buttons open the picker.
+// toolbars, and redraws when the core's stores change.
 
 interface PostEditorProps {
   /** The post's saved body as JSON, as GraphQL sends it, or empty for a new post. */
@@ -23,6 +23,7 @@ interface PostEditorProps {
   labels: {
     placeholder: string;
     blockTypes: string;
+    albumSearch: AlbumSearchLabels;
     media: string;
     videos: string;
     close: string;
@@ -32,7 +33,7 @@ interface PostEditorProps {
 
 const iconSize = '1rem';
 
-const blockLabels: Record<BlockStyle, RemixNode> = {
+const blockLabels: Record<Exclude<BlockStyle, 'album'>, RemixNode> = {
   h2: 'H2',
   h3: 'H3',
   'atomic-image': <Icon name="media" size={iconSize} />,
@@ -83,7 +84,8 @@ const toolbar = {
 // Dark while its style is on
 const styleButton = css({
   display: 'flex',
-  width: '1.75rem',
+  minWidth: '1.75rem',
+  paddingInline: '0.25rem',
   height: '1.75rem',
   cursor: 'pointer',
   alignItems: 'center',
@@ -290,13 +292,31 @@ export const PostEditor = clientEntry(
                 {BLOCK_TYPES.map((type) => (
                   <StyleButton
                     active={blockState.style === type.style}
-                    label={blockLabels[type.style]}
+                    label={
+                      type.style === 'album' ? labels.albumSearch.album : blockLabels[type.style]
+                    }
                     onToggle={pick(type.style)}
                   />
                 ))}
               </div>
             </div>
           </div>
+          <PickerModal
+            open={blockState.picker === 'album'}
+            heading={labels.albumSearch.album}
+            closeLabel={labels.close}
+            onClose={() => block.closePicker()}
+          >
+            {blockState.picker === 'album' && (
+              <AlbumSearch
+                labels={labels.albumSearch}
+                onPick={(album) => {
+                  block.insertAlbum(album);
+                  block.closePicker();
+                }}
+              />
+            )}
+          </PickerModal>
           <PickerDialog
             type="image"
             open={blockState.picker === 'media'}

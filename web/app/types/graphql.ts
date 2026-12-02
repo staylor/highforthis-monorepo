@@ -92,6 +92,7 @@ export type CreateVenueInput = {
 };
 
 export type EditorNodeInput = {
+  albumId?: string | null | undefined;
   checked?: boolean | null | undefined;
   children?: Array<EditorNodeInput | null | undefined> | null | undefined;
   detail?: number | null | undefined;
@@ -942,6 +943,7 @@ export type HomeQueryVariables = Exact<{
 
 
 export type HomeQuery = { posts: { edges: Array<{ node: { id: string, slug: string, summary: string | null, title: string, editorState: { root: { children: Array<
+              | { album: { id: string, artwork: { url: string | null } } | null }
               | { image: { id: string, destination: string, crops: Array<{ fileName: string, width: number }> } | null }
               | Record<PropertyKey, never>
              | null> | null } | null } | null, featuredMedia: Array<
@@ -979,6 +981,7 @@ export type PostsQueryVariables = Exact<{
 
 
 export type PostsQuery = { posts: { edges: Array<{ cursor: string, node: { id: string, slug: string, summary: string | null, title: string, editorState: { root: { children: Array<
+              | { album: { id: string, artwork: { url: string | null } } | null }
               | { image: { id: string, destination: string, crops: Array<{ fileName: string, width: number }> } | null }
               | Record<PropertyKey, never>
              | null> | null } | null } | null, featuredMedia: Array<
@@ -994,6 +997,7 @@ export type PostQueryVariables = Exact<{
 
 
 export type PostQuery = { post: { id: string, slug: string, summary: string | null, title: string, editorState: { root: { direction: Types.ElementDirection | null, format: number | null, indent: number | null, type: string | null, version: number | null, children: Array<
+          | { albumId: string | null, type: string | null, album: { id: string, artistName: string, cover: string, name: string, url: string | null } | null }
           | { direction: Types.ElementDirection | null, format: number | null, indent: number | null, type: string | null, version: number | null, children: Array<
               | { type: string | null, version: number | null }
               | { detail: number | null, format: number | null, mode: Types.TextModeType | null, style: string | null, text: string | null, textFormat: number | null, textStyle: string | null, type: string | null, version: number | null }
@@ -1130,6 +1134,7 @@ export type VideoQueryVariables = Exact<{
 export type VideoQuery = { video: { id: string, dataId: string, slug: string, title: string, thumbnails: Array<{ height: number, url: string, width: number }> } | null };
 
 export type PostArtwork_PostFragment = { id: string, editorState: { root: { children: Array<
+        | { album: { id: string, artwork: { url: string | null } } | null }
         | { image: { id: string, destination: string, crops: Array<{ fileName: string, width: number }> } | null }
         | Record<PropertyKey, never>
        | null> | null } | null } | null, featuredMedia: Array<

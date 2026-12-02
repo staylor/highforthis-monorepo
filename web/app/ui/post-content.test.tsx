@@ -18,9 +18,39 @@ const block = (type: string, children: object[], fields: object = {}) => ({
 });
 
 const render = (...blocks: object[]) =>
-  renderToString(<PostContent editorState={{ root: { children: blocks } } as EditorState} />);
+  renderToString(
+    <PostContent
+      listenLabel="Listen on Apple Music"
+      editorState={{ root: { children: blocks } } as EditorState}
+    />
+  );
 
 describe('PostContent', () => {
+  it('links the catalog title and cover together, with editorial text below', async () => {
+    const html = await render(
+      {
+        type: 'album',
+        albumId: '12',
+        album: {
+          name: 'Glow',
+          artistName: 'Alice',
+          url: 'https://music.apple.com/us/album/glow/12',
+          cover: 'https://art.example/640.jpg',
+        },
+      },
+      block('paragraph', [text('My favorite closer.')]),
+      { type: 'album', albumId: '34', album: null }
+    );
+    assert.match(
+      html,
+      /href="https:\/\/music.apple.com\/us\/album\/glow\/12"[^>]*><h3[^>]*>Alice – Glow<\/h3><img[^>]+src="https:\/\/art.example\/640.jpg"[^>]*><\/a><p[^>]*>My favorite closer.<\/p>/
+    );
+    assert.match(
+      html,
+      /href="https:\/\/music.apple.com\/us\/album\/34"[^>]*><h3[^>]*>Listen on Apple Music/
+    );
+  });
+
   it('shows every format the editor can give text', async () => {
     const html = await render(
       block('paragraph', [

@@ -9,6 +9,16 @@ query Posts($after: String, $first: Int!) {
         editorState {
           root {
             children {
+              ... on AlbumNode {
+                album {
+                  id
+                  artwork {
+                    height
+                    url
+                    width
+                  }
+                }
+              }
               ... on ImageNode {
                 image {
                   id

@@ -19,6 +19,8 @@ nonisolated public enum SchemaMetadata: ApolloAPI.SchemaMetadata {
   public static let configuration: any ApolloAPI.SchemaConfiguration.Type = SchemaConfiguration.self
 
   private static let objectTypeMap: [String: ApolloAPI.Object] = [
+    "AlbumNode": HighForThisAPI.Objects.AlbumNode,
+    "AppleMusicAlbum": HighForThisAPI.Objects.AppleMusicAlbum,
     "AppleMusicArtwork": HighForThisAPI.Objects.AppleMusicArtwork,
     "AppleMusicData": HighForThisAPI.Objects.AppleMusicData,
     "Artist": HighForThisAPI.Objects.Artist,

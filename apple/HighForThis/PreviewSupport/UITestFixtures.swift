@@ -159,7 +159,9 @@ private nonisolated final class FixtureSession: ApolloURLSession {
             result["podcast"] = podcast(index, brokenAudio: scenario == "brokenAudio")
         case "Posts":
             result["posts"] = connection("Post", items: scenario == "empty" ? [] : (0..<4).map(post), after: after)
-        case "Post": result["post"] = post(0)
+        case "Post":
+            let index = Int((variables["slug"] as? String ?? "").replacingOccurrences(of: "post-", with: "")) ?? 0
+            result["post"] = post(index)
         case "ShowStats":
             let leaders = variables["leaders"] as? Int ?? 20
             let artists = scenario == "empty" ? [] : statsArtists
@@ -245,6 +247,16 @@ private nonisolated final class FixtureSession: ApolloURLSession {
     }
 
     private static func post(_ index: Int) -> [String: Any] {
+        let album: [String: Any] = [
+            "__typename": "AlbumNode", "albumId": "123",
+            "album": [
+                "__typename": "AppleMusicAlbum", "id": "123", "name": "Side Two", "artistName": "The Quartet",
+                "url": "https://music.apple.com/us/album/123", "cover": "https://fixtures.highforthis.test/cover.jpg",
+                "artwork": [
+                    "__typename": "AppleMusicArtwork", "url": "https://fixtures.highforthis.test/{w}x{h}.jpg", "width": 640, "height": 640,
+                ],
+            ],
+        ]
         return [
             "__typename": "Post", "id": "post-\(index)", "slug": "post-\(index)", "title": "Records Worth Hearing \(index + 1)",
             "date": 1_762_300_800_000.0, "summary": "Notes from the listening room.", "featuredMedia": [],
@@ -253,7 +265,7 @@ private nonisolated final class FixtureSession: ApolloURLSession {
                 "root": element(
                     "ElementNode", type: "root",
                     fields: [
-                        "children": [
+                        "children": (index == 1 ? [album] : []) + [
                             element("HeadingNode", type: "heading", fields: ["tag": "h2", "children": [text("A second listen")]]),
                             element(
                                 "ElementNode", type: "paragraph",

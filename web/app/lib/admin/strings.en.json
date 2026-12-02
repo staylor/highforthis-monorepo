@@ -79,6 +79,8 @@
     "viewsOn_other": "{{count}} views on {{date}}"
   },
   "editor": {
+    "album": "Album",
+    "albumSearchFailed": "Couldn’t search Apple Music. Try again.",
     "blockTypes": "Block types",
     "placeholder": "Start writing..."
   },

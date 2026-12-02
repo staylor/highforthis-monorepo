@@ -5,7 +5,8 @@
  */
 export function batchBy<TRow, TColumn extends keyof TRow & string>(
   column: TColumn,
-  load: (values: string[]) => Promise<TRow[]>
+  load: (values: string[]) => Promise<TRow[]>,
+  maxBatchSize = Infinity
 ) {
   type Requests = Map<string, PromiseWithResolvers<TRow | null>>;
   let batch: Requests | undefined;
@@ -30,7 +31,7 @@ export function batchBy<TRow, TColumn extends keyof TRow & string>(
       const requests: Requests = new Map();
       batch = requests;
       process.nextTick(() => {
-        batch = undefined;
+        if (batch === requests) batch = undefined;
         run(requests);
       });
     }
@@ -38,6 +39,7 @@ export function batchBy<TRow, TColumn extends keyof TRow & string>(
     if (!request) {
       request = Promise.withResolvers<TRow | null>();
       batch.set(value, request);
+      if (batch.size === maxBatchSize) batch = undefined;
     }
     return request.promise;
   };

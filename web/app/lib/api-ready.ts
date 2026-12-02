@@ -10,6 +10,7 @@ import { graphqlFetch } from './graphql.ts';
  */
 export const newFields = `{
   __typename
+  post @skip(if: true) { editorState { root { children { ... on AlbumNode { albumId album { id } } } } } }
   showTotals @skip(if: true) { firstLocalDate }
   showStats(entity: ARTIST) @skip(if: true) { firstLocalDate lastLocalDate }
 }`;

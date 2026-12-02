@@ -2,6 +2,7 @@ import { ApolloServer } from '@apollo/server';
 import { inList } from 'remix/data-table';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { getAlbums } from '#/appleMusic';
 import {
   mediaDetails,
   mediaUploads,
@@ -38,6 +39,7 @@ const { db, postsQuery } = vi.hoisted(() => ({
   },
 }));
 
+vi.mock('#/appleMusic', { spy: true });
 vi.mock('#/database', () => ({ default: {} }));
 vi.mock('#/database/db', () => ({ default: db }));
 
@@ -158,6 +160,56 @@ describe('posts', () => {
     const guest = await server.executeOperation({ query }, { contextValue: {} });
     if (guest.body.kind !== 'single') throw new Error('Expected a single result');
     expect(guest.body.singleResult.errors?.[0].extensions?.code).toBe('UNAUTHENTICATED');
+  });
+
+  it('hydrates repeated album references together and keeps a missing ID editable', async () => {
+    const refs = ['101', '202', '101'].map((albumId) => ({ type: 'album', version: 1, albumId }));
+    postsQuery.all.mockResolvedValue([{ editorState: { root: { children: refs } } }]);
+    const album = {
+      id: '101',
+      name: 'Record',
+      artistName: 'Artist',
+      url: 'https://music.apple.com/us/album/101',
+      releaseDate: null,
+      artwork: { width: 1000, height: 1000, url: 'https://art.example/{w}x{h}.jpg' },
+    };
+    vi.mocked(getAlbums).mockResolvedValue([album]);
+    const result = await server.executeOperation<{
+      posts: {
+        edges: { node: { editorState: { forEditing: string; root: { children: unknown[] } } } }[];
+      };
+    }>(
+      {
+        query: `{ posts(first: 1) { edges { node { editorState { forEditing root { children { ... on AlbumNode { albumId album { name url cover(size: 640) } } } } } } } } }`,
+      },
+      { contextValue: { authUser: { roles: [{ name: 'admin' }] } as UserWithRoles } }
+    );
+    if (result.body.kind !== 'single') throw new Error('Expected a single result');
+    expect(result.body.singleResult.errors).toBeUndefined();
+    const state = result.body.singleResult.data!.posts.edges[0]!.node.editorState;
+    expect(getAlbums).toHaveBeenCalledExactlyOnceWith(['101', '202']);
+    expect(state.root.children).toEqual(
+      refs.map(({ albumId }) => ({
+        albumId,
+        album:
+          albumId === album.id
+            ? { name: album.name, url: album.url, cover: 'https://art.example/640x640.jpg' }
+            : null,
+      }))
+    );
+    expect(JSON.parse(state.forEditing).root.children).toEqual(
+      refs.map((ref) => ({
+        ...ref,
+        album:
+          ref.albumId === album.id
+            ? {
+                name: album.name,
+                artistName: album.artistName,
+                cover: 'https://art.example/600x600.jpg',
+              }
+            : null,
+      }))
+    );
   });
 
   it('loads thumbnails for all embedded videos together', async () => {

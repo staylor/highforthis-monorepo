@@ -64,6 +64,7 @@ const editorState = {
       start: 3,
       tag: 'ol',
     }),
+    { type: 'album', version: 1, albumId: '742432549' },
   ]),
 };
 
@@ -79,6 +80,10 @@ const savePost = /* GraphQL */ `
       editorState {
         root {
           children {
+            ... on AlbumNode {
+              type
+              albumId
+            }
             ... on ElementNodeType {
               type
             }
@@ -151,7 +156,7 @@ describe('editor state', () => {
 
     expect(result.errors).toBeUndefined();
     const { editorState: saved } = result.data?.updatePost as { editorState: { root: SavedNode } };
-    const [paragraph, heading, quote, code, bullets, numbers] = saved.root.children ?? [];
+    const [paragraph, heading, quote, code, bullets, numbers, album] = saved.root.children ?? [];
     expect(paragraph.children?.map(({ type }) => type)).toEqual(['text', 'text', 'tab', 'text']);
     expect(heading).toMatchObject({ tag: 'h3', children: [{ text: 'Heading' }] });
     expect(quote.children).toEqual([
@@ -179,6 +184,7 @@ describe('editor state', () => {
         },
       ],
     });
+    expect(album).toEqual({ type: 'album', albumId: '742432549' });
     expect(numbers).toMatchObject({ listType: 'number', start: 3 });
   });
 });

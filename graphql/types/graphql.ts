@@ -37,6 +37,14 @@ export type ApiKeys = {
   googleMaps?: Maybe<Scalars['String']['output']>;
 };
 
+export type AlbumNode = LexicalNode & {
+  __typename?: 'AlbumNode';
+  album?: Maybe<AppleMusicAlbum>;
+  albumId?: Maybe<Scalars['String']['output']>;
+  type?: Maybe<Scalars['String']['output']>;
+  version?: Maybe<Scalars['Int']['output']>;
+};
+
 export type AppleMusicAlbum = {
   __typename?: 'AppleMusicAlbum';
   artistName: Scalars['String']['output'];
@@ -241,6 +249,7 @@ export type CreateVideoInput = {
 };
 
 export type EditorNode =
+  | AlbumNode
   | CodeNode
   | ElementNode
   | HeadingNode
@@ -253,6 +262,7 @@ export type EditorNode =
   | VideoNode;
 
 export type EditorNodeInput = {
+  albumId?: InputMaybe<Scalars['String']['input']>;
   checked?: InputMaybe<Scalars['Boolean']['input']>;
   children?: InputMaybe<Array<InputMaybe<EditorNodeInput>>>;
   detail?: InputMaybe<Scalars['Int']['input']>;
@@ -1364,6 +1374,7 @@ export type DirectiveResolverFn<
 /** Mapping between all available schema types and the resolvers types */
 export type ResolversTypes = {
   APIKeys: ResolverTypeWrapper<ApiKeys>;
+  AlbumNode: ResolverTypeWrapper<EditorNodeData>;
   AppleMusicAlbum: ResolverTypeWrapper<Album>;
   AppleMusicAlbumResults: ResolverTypeWrapper<
     Omit<AppleMusicAlbumResults, 'albums'> & { albums: Array<ResolversTypes['AppleMusicAlbum']> }
@@ -1484,6 +1495,7 @@ export type ResolversTypes = {
 /** Mapping between all available schema types and the resolvers parents */
 export type ResolversParentTypes = {
   APIKeys: ApiKeys;
+  AlbumNode: EditorNodeData;
   AppleMusicAlbum: Album;
   AppleMusicAlbumResults: Omit<AppleMusicAlbumResults, 'albums'> & {
     albums: Array<ResolversParentTypes['AppleMusicAlbum']>;
@@ -1592,6 +1604,17 @@ export type ApiKeysResolvers<
   ParentType extends ResolversParentTypes['APIKeys'] = ResolversParentTypes['APIKeys'],
 > = {
   googleMaps?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+};
+
+export type AlbumNodeResolvers<
+  ContextType = AppContext,
+  ParentType extends ResolversParentTypes['AlbumNode'] = ResolversParentTypes['AlbumNode'],
+> = {
+  album?: Resolver<Maybe<ResolversTypes['AppleMusicAlbum']>, ParentType, ContextType>;
+  albumId?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  type?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  version?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 };
 
 export type AppleMusicAlbumResolvers<
@@ -1737,6 +1760,7 @@ export type EditorNodeResolvers<
   ParentType extends ResolversParentTypes['EditorNode'] = ResolversParentTypes['EditorNode'],
 > = {
   __resolveType: TypeResolveFn<
+    | 'AlbumNode'
     | 'CodeNode'
     | 'ElementNode'
     | 'HeadingNode'
@@ -1882,6 +1906,7 @@ export type LexicalNodeResolvers<
   ParentType extends ResolversParentTypes['LexicalNode'] = ResolversParentTypes['LexicalNode'],
 > = {
   __resolveType: TypeResolveFn<
+    | 'AlbumNode'
     | 'CodeNode'
     | 'ElementNode'
     | 'HeadingNode'
@@ -2676,6 +2701,7 @@ export type VideoUploadResolvers<
 
 export type Resolvers<ContextType = AppContext> = {
   APIKeys?: ApiKeysResolvers<ContextType>;
+  AlbumNode?: AlbumNodeResolvers<ContextType>;
   AppleMusicAlbum?: AppleMusicAlbumResolvers<ContextType>;
   AppleMusicAlbumResults?: AppleMusicAlbumResultsResolvers<ContextType>;
   AppleMusicArtwork?: AppleMusicArtworkResolvers<ContextType>;

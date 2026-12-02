@@ -19,6 +19,7 @@ import type {
   SerializedLexicalNode,
 } from 'lexical';
 
+import AlbumNode from './album-node.ts';
 import ImageNode from './image-node.ts';
 import { createStore } from './store.ts';
 import VideoNode from './video-node.ts';
@@ -82,7 +83,16 @@ export function createPostEditor({ theme, editorState }: PostEditorOptions) {
   const editor: LexicalEditor = createEditor({
     namespace: 'HighForThis',
     theme,
-    nodes: [HeadingNode, QuoteNode, CodeNode, ListNode, ListItemNode, ImageNode, VideoNode],
+    nodes: [
+      HeadingNode,
+      QuoteNode,
+      CodeNode,
+      ListNode,
+      ListItemNode,
+      AlbumNode,
+      ImageNode,
+      VideoNode,
+    ],
     onError(error: Error) {
       // Throw while the saved post loads, so a partly parsed post can't be saved over it. After
       // that, returning lets Lexical drop the failed update and restore the last good state;
