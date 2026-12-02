@@ -36,7 +36,11 @@ export async function search<T>(
     type?: 'logs' | 'traces' | 'metrics';
   }
 ): Promise<T[]> {
-  const response = await fetch(`${config.url}/api/${config.organization}/_search?type=${type}`, {
+  // OpenObserve caches the results of histogram searches. Once retention has deleted every bucket
+  // of a cached result, v0.91.3 searches from time 0 instead and answers 400 "[file_list] invalid
+  // time range" for as long as that result overlaps the search, so these skip the cache.
+  const params = new URLSearchParams({ type, use_cache: 'false' });
+  const response = await fetch(`${config.url}/api/${config.organization}/_search?${params}`, {
     method: 'POST',
     headers: { Authorization: config.authorization, 'Content-Type': 'application/json' },
     body: JSON.stringify({
