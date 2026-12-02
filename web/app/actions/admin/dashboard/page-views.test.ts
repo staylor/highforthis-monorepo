@@ -1,7 +1,7 @@
 import * as assert from 'remix/assert';
 import { describe, it } from 'remix/test';
 
-import { openObserveConfig } from './openobserve.ts';
+import { openObserveConfig, search } from './openobserve.ts';
 import { dailyViews, loadPageViews, topPages } from './page-views.ts';
 
 describe('dailyViews', () => {
@@ -119,6 +119,38 @@ describe('openObserveConfig', () => {
   });
 });
 
+describe('search', () => {
+  it("skips OpenObserve's result cache", async (t) => {
+    const urls: URL[] = [];
+    t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL) => {
+      urls.push(new URL(String(input)));
+      return Response.json({ hits: [{ views: 1 }] });
+    });
+    const config = openObserveConfig({
+      OPENOBSERVE_URL: 'http://o2:5080',
+      OPENOBSERVE_USER: 'test@example.com',
+      OPENOBSERVE_PASSWORD: 'test-pass',
+    });
+    assert.ok(config);
+
+    const range = {
+      start: new Date('2026-11-01T00:00:00Z'),
+      end: new Date('2026-12-01T00:00:00Z'),
+    };
+    assert.deepEqual(await search(config, 'SELECT 1', range), [{ views: 1 }]);
+    await search(config, 'SELECT 1', { ...range, type: 'traces' });
+
+    // A cached histogram whose buckets have all passed retention fails every search it overlaps
+    assert.deepEqual(
+      urls.map((url) => [url.pathname, url.search]),
+      [
+        ['/api/default/_search', '?type=logs&use_cache=false'],
+        ['/api/default/_search', '?type=traces&use_cache=false'],
+      ]
+    );
+  });
+});
+
 describe('loadPageViews', () => {
   const config = {
     OPENOBSERVE_URL: 'http://o2:5080',
@@ -159,7 +191,11 @@ describe('loadPageViews', () => {
     assert.deepEqual(pageViews.days.at(-1), { date: '2026-11-18', views: 3 });
     assert.deepEqual(pageViews.topPages, [{ path: '/shows', views: 3 }]);
     assert.equal(searches.length, 3);
-    assert.ok(searches.every(({ url }) => url === 'http://o2:5080/api/default/_search?type=logs'));
+    assert.ok(
+      searches.every(
+        ({ url }) => url === 'http://o2:5080/api/default/_search?type=logs&use_cache=false'
+      )
+    );
     assert.ok(searches.every(({ authorization }) => authorization?.startsWith('Basic ')));
   });
 
