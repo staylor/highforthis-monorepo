@@ -43,7 +43,12 @@ const EditorState = `#graphql
 
   type AlbumNode implements LexicalNode {
     albumId: String
+    # What Apple Music has for the album now: null when it has none, or can't be asked
     album: AppleMusicAlbum
+    # The album's artist, name and Apple Music page as the post saved them, to show without album
+    artistName: String
+    name: String
+    url: String
     type: String
     version: Int
   }
@@ -160,8 +165,11 @@ const EditorState = `#graphql
     text: String
     textFormat: Int
     textStyle: String
-    # Apple Music album
+    # Apple Music album: its catalog ID, and its artist, name and page as they were when saved
     albumId: String
+    artistName: String
+    name: String
+    url: String
     # Code
     language: String
     # Heading (h1–h6) or list (ul, ol)

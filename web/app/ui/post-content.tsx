@@ -127,16 +127,19 @@ export function PostContent(
     return blocks.map((elem, idx) => {
       switch (elem?.type) {
         case 'album': {
-          const { albumId, album } = elem as AlbumNode;
+          const { albumId, album, ...saved } = elem as AlbumNode;
           if (!albumId) return null;
+          // What Apple Music has for the album now, or what the post saved when it can't be asked
+          const artistName = album?.artistName ?? saved.artistName;
+          const name = album?.name ?? saved.name;
+          const url =
+            album?.url ||
+            saved.url ||
+            `https://music.apple.com/us/album/${encodeURIComponent(albumId)}`;
           return (
-            <a
-              key={`album-${idx}`}
-              href={album?.url || `https://music.apple.com/us/album/${encodeURIComponent(albumId)}`}
-              mix={css({ display: 'block' })}
-            >
+            <a key={`album-${idx}`} href={url} mix={css({ display: 'block' })}>
               <Heading3>
-                {album ? `${album.artistName} – ${album.name}` : handle.props.listenLabel}
+                {artistName && name ? `${artistName} – ${name}` : handle.props.listenLabel}
               </Heading3>
               {album?.cover && (
                 <img

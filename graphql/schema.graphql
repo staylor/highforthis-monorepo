@@ -10,7 +10,10 @@ type APIKeys {
 type AlbumNode implements LexicalNode {
   album: AppleMusicAlbum
   albumId: String
+  artistName: String
+  name: String
   type: String
+  url: String
   version: Int
 }
 
@@ -206,6 +209,7 @@ union EditorNode = AlbumNode | CodeNode | ElementNode | HeadingNode | ImageNode 
 
 input EditorNodeInput {
   albumId: String
+  artistName: String
   checked: Boolean
   children: [EditorNodeInput]
   detail: Int
@@ -216,6 +220,7 @@ input EditorNodeInput {
   language: String
   listType: ListType
   mode: TextModeType
+  name: String
   size: String
   start: Int
   style: String
@@ -224,6 +229,7 @@ input EditorNodeInput {
   textFormat: Int
   textStyle: String
   type: String
+  url: String
   value: Int
   version: Int
   videoId: String

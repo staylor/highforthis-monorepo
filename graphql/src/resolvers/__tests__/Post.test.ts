@@ -2,7 +2,7 @@ import { ApolloServer } from '@apollo/server';
 import { inList } from 'remix/data-table';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getAlbums } from '#/appleMusic';
+import { getAlbums, hasAppleMusicKeys } from '#/appleMusic';
 import {
   mediaDetails,
   mediaUploads,
@@ -173,6 +173,7 @@ describe('posts', () => {
       releaseDate: null,
       artwork: { width: 1000, height: 1000, url: 'https://art.example/{w}x{h}.jpg' },
     };
+    vi.mocked(hasAppleMusicKeys).mockReturnValue(true);
     vi.mocked(getAlbums).mockResolvedValue([album]);
     const result = await server.executeOperation<{
       posts: {
@@ -187,7 +188,7 @@ describe('posts', () => {
     if (result.body.kind !== 'single') throw new Error('Expected a single result');
     expect(result.body.singleResult.errors).toBeUndefined();
     const state = result.body.singleResult.data!.posts.edges[0]!.node.editorState;
-    expect(getAlbums).toHaveBeenCalledExactlyOnceWith(['101', '202']);
+    expect(getAlbums).toHaveBeenCalledExactlyOnceWith(['101', '202'], 3000);
     expect(state.root.children).toEqual(
       refs.map(({ albumId }) => ({
         albumId,
@@ -205,11 +206,132 @@ describe('posts', () => {
             ? {
                 name: album.name,
                 artistName: album.artistName,
+                url: album.url,
                 cover: 'https://art.example/600x600.jpg',
               }
             : null,
       }))
     );
+  });
+
+  describe('a post’s albums', () => {
+    type Children = {
+      posts: { edges: { node: { editorState: { root: { children: object[] } } } }[] };
+    };
+
+    const record = (id: string, name = 'Record') => ({
+      id,
+      name,
+      artistName: 'Artist',
+      url: `https://music.apple.com/us/album/${id}`,
+      releaseDate: null,
+      artwork: { width: 1000, height: 1000, url: 'https://art.example/{w}x{h}.jpg' },
+    });
+
+    /** The blocks a query of a post's `children` gets, for a post that has these. */
+    async function children(blocks: object[], selection: string) {
+      postsQuery.all.mockResolvedValue([{ editorState: { root: { children: blocks } } }]);
+      const result = await server.executeOperation<Children>(
+        {
+          query: `{ posts(first: 1) { edges { node { editorState { root { children { ${selection} } } } } } } }`,
+        },
+        { contextValue: {} }
+      );
+      if (result.body.kind !== 'single') throw new Error('Expected a single result');
+      expect(result.body.singleResult.errors).toBeUndefined();
+      return result.body.singleResult.data!.posts.edges[0]!.node.editorState.root.children;
+    }
+
+    it('keep what Apple Music said while it can’t be asked again', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        const blocks = [{ type: 'album', version: 1, albumId: '303' }];
+        const selection = '... on AlbumNode { album { name } }';
+        vi.mocked(hasAppleMusicKeys).mockReturnValue(true);
+        vi.mocked(getAlbums).mockResolvedValueOnce([record('303')]);
+        await children(blocks, selection);
+
+        vi.setSystemTime(Date.now() + 61 * 60 * 1000);
+        vi.mocked(getAlbums).mockRejectedValue(new Error('Apple Music returned HTTP 503.'));
+
+        await expect(children(blocks, selection)).resolves.toEqual([{ album: { name: 'Record' } }]);
+        // the reload starts once the answer has gone out
+        await new Promise((resolve) => setImmediate(resolve));
+        await expect(children(blocks, selection)).resolves.toEqual([{ album: { name: 'Record' } }]);
+        await new Promise((resolve) => setImmediate(resolve));
+        // once when the album was due a reload, and not again a moment later
+        expect(getAlbums).toHaveBeenCalledTimes(2);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('aren’t looked up without Apple Music’s keys', async () => {
+      vi.mocked(hasAppleMusicKeys).mockReturnValue(false);
+      const saved = {
+        type: 'album',
+        version: 1,
+        albumId: '404',
+        artistName: 'Artist',
+        name: 'Kept',
+      };
+
+      await expect(
+        children([saved], '... on AlbumNode { artistName name album { name } }')
+      ).resolves.toEqual([{ artistName: 'Artist', name: 'Kept', album: null }]);
+      expect(getAlbums).not.toHaveBeenCalled();
+    });
+
+    it('link only to a saved page that is on Apple Music', async () => {
+      vi.mocked(hasAppleMusicKeys).mockReturnValue(false);
+      const page = 'https://music.apple.com/us/album/record/707';
+      const elsewhere = [
+        'data:text/html,record',
+        'http://music.apple.com/us/album/record/707',
+        'https://music.apple.com.example/us/album/record/707',
+        'not a link',
+      ];
+      const saved = (url: string) => ({ type: 'album', version: 1, albumId: '707', url });
+
+      await expect(
+        children([page, ...elsewhere].map(saved), '... on AlbumNode { url }')
+      ).resolves.toEqual([{ url: page }, ...elsewhere.map(() => ({ url: null }))]);
+    });
+
+    it('reach a reader from before album blocks as headings with their saved titles', async () => {
+      vi.mocked(hasAppleMusicKeys).mockReturnValue(false);
+      const blocks = [
+        { type: 'album', version: 1, albumId: '505', artistName: 'Artist', name: 'Record' },
+        // saved before albums kept their titles
+        { type: 'album', version: 1, albumId: '606' },
+      ];
+
+      // what the app asked for before album blocks
+      const before = `
+        __typename
+        ... on ElementNodeType {
+          type
+          children { ... on LinebreakNode { type } ... on TextNode { format text } }
+        }
+        ... on HeadingNode { tag }
+      `;
+
+      await expect(children(blocks, before)).resolves.toEqual([
+        {
+          __typename: 'HeadingNode',
+          type: 'heading',
+          tag: 'h3',
+          children: [{ format: 0, text: 'Artist – Record' }],
+        },
+        { __typename: 'AlbumNode' },
+      ]);
+      await expect(
+        children(blocks, '__typename ... on AlbumNode { albumId name }')
+      ).resolves.toEqual([
+        { __typename: 'AlbumNode', albumId: '505', name: 'Record' },
+        { __typename: 'AlbumNode', albumId: '606', name: null },
+      ]);
+    });
   });
 
   it('loads thumbnails for all embedded videos together', async () => {

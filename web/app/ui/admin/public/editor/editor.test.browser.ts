@@ -4,12 +4,14 @@ import './browser-env.ts';
 import { $isListNode } from '@lexical/list';
 import { $isHeadingNode } from '@lexical/rich-text';
 import {
+  $createParagraphNode,
   $createTextNode,
   $getRoot,
   $getSelection,
   $isElementNode,
   $isRangeSelection,
   $isTextNode,
+  PASTE_COMMAND,
   REDO_COMMAND,
   UNDO_COMMAND,
 } from 'lexical';
@@ -22,6 +24,9 @@ import { createPostEditor } from './editor.ts';
 import { image, savedImage, savedPost, savedVideo, video } from './fixtures.ts';
 import { createInlineToolbar, positionInlineToolbar } from './inline-toolbar.ts';
 import { $createVideoNode } from './video-node.ts';
+
+// a cover as the album search and the saved post's albums give it
+const cover = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
 
 /** The fields of `value` that `expected` names. */
 function pick<T extends object>(value: T, expected: Partial<T>): Partial<T> {
@@ -119,6 +124,119 @@ describe('post editor', () => {
     });
     assert.match(root.textContent ?? '', /Apple Music · 123/);
     assert.deepEqual(saved().root.children, [reference]);
+  });
+
+  it('shows and saves the title a post has for an album Apple Music can’t be asked about', (t) => {
+    const reference = {
+      type: 'album',
+      version: 1,
+      albumId: '124',
+      artistName: 'Artist',
+      name: 'Kept',
+      url: 'https://music.apple.com/us/album/kept/124',
+    };
+    const { root, saved } = mountEditor(t, {
+      root: { ...savedPost.root, children: [{ ...reference, album: null }] },
+    } as unknown as typeof savedPost);
+
+    assert.equal(root.querySelector('h3')?.textContent, 'Artist – Kept');
+    assert.deepEqual(saved().root.children, [reference]);
+  });
+
+  it('saves the title and page Apple Music has for an album now, over the ones the post had', (t) => {
+    const album = {
+      artistName: 'Artist',
+      name: 'Renamed',
+      url: 'https://music.example/new',
+      cover,
+    };
+    const { saved } = mountEditor(t, {
+      root: {
+        ...savedPost.root,
+        children: [
+          { type: 'album', version: 1, albumId: '125', artistName: 'Artist', name: 'Old', album },
+        ],
+      },
+    } as unknown as typeof savedPost);
+
+    assert.deepEqual(saved().root.children, [
+      {
+        type: 'album',
+        version: 1,
+        albumId: '125',
+        artistName: 'Artist',
+        name: 'Renamed',
+        url: 'https://music.example/new',
+      },
+    ]);
+  });
+
+  it('pastes copied image, video and album blocks as they were, and keeps saving the post', async (t) => {
+    const album = { artistName: 'Artist', name: 'Record', url: 'https://music.example/126', cover };
+    const { editor, root, saved } = mountEditor(t, {
+      root: {
+        ...savedPost.root,
+        children: [
+          ...savedPost.root.children,
+          { type: 'album', version: 1, albumId: '126', album },
+          { ...savedPost.root.children[2], children: [] },
+        ],
+      },
+    } as unknown as typeof savedPost);
+    const savedAlbum = saved().root.children.at(-2);
+    // what copying the blocks puts on the clipboard: each one as the post saves it
+    const clipboardData = new DataTransfer();
+    clipboardData.setData(
+      'application/x-lexical-editor',
+      JSON.stringify({ namespace: 'HighForThis', nodes: [savedImage, savedVideo, savedAlbum] })
+    );
+
+    update(editor, () => $getRoot().getLastChildOrThrow().selectStart());
+    editor.dispatchCommand(PASTE_COMMAND, new ClipboardEvent('paste', { clipboardData }));
+    await flush();
+    update(editor, () => {
+      $getRoot().append($createParagraphNode().append($createTextNode('Still saving')));
+    });
+
+    const blocks: { type: string }[] = saved().root.children;
+    for (const block of [savedImage, savedVideo, savedAlbum]) {
+      assert.deepEqual(
+        blocks.filter(({ type }) => type === block.type),
+        [block, block]
+      );
+    }
+    assert.equal(root.querySelectorAll('img[src$="album-640x0.jpg"]').length, 2);
+    assert.equal(root.querySelectorAll(`img[alt="${video.title}"]`).length, 2);
+    assert.equal(root.querySelectorAll(`img[src="${cover}"]`).length, 2);
+    assert.equal(
+      [...root.querySelectorAll('h3')].filter((h3) => h3.textContent === 'Artist – Record').length,
+      2
+    );
+    assert.equal(textOf(editor).endsWith('Still saving'), true);
+    assert.deepEqual(blocks.at(-1), saved().root.children.at(-1));
+    assert.equal(saved().root.children.at(-1).children[0].text, 'Still saving');
+  });
+
+  it('saves a pasted image or video this page hasn’t shown by its id', async (t) => {
+    const { editor, saved } = mountEditor(t);
+    const copied = [
+      { imageId: 'image-elsewhere', size: 'FEATURE', type: 'image', version: 1 },
+      { videoId: 'video-elsewhere', type: 'video', version: 1 },
+    ];
+    const clipboardData = new DataTransfer();
+    clipboardData.setData(
+      'application/x-lexical-editor',
+      JSON.stringify({ namespace: 'HighForThis', nodes: copied })
+    );
+
+    update(editor, () => $getRoot().selectStart());
+    editor.dispatchCommand(PASTE_COMMAND, new ClipboardEvent('paste', { clipboardData }));
+    await flush();
+
+    assert.deepEqual(
+      saved().root.children.filter(({ type }: { type: string }) => type !== 'paragraph'),
+      copied
+    );
   });
 
   it('starts a new post with an empty paragraph and shows the placeholder until there is text', (t) => {

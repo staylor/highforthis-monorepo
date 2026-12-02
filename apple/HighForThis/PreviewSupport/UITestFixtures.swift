@@ -248,7 +248,8 @@ private nonisolated final class FixtureSession: ApolloURLSession {
 
     private static func post(_ index: Int) -> [String: Any] {
         let album: [String: Any] = [
-            "__typename": "AlbumNode", "albumId": "123",
+            "__typename": "AlbumNode", "albumId": "123", "artistName": "The Quartet", "name": "Side Two",
+            "url": "https://music.apple.com/us/album/123",
             "album": [
                 "__typename": "AppleMusicAlbum", "id": "123", "name": "Side Two", "artistName": "The Quartet",
                 "url": "https://music.apple.com/us/album/123", "cover": "https://fixtures.highforthis.test/cover.jpg",

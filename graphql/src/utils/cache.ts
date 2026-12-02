@@ -17,3 +17,54 @@ export function cached<T>(key: string, ttlMs: number, load: () => Promise<T>): P
   });
   return value;
 }
+
+interface Kept {
+  // the last value the load gave, in an object so that a null it gave counts as a value
+  loaded?: { value: unknown };
+  // when the value is due a reload, or after a load failed, when it may be tried again
+  reloadAt: number;
+  loading?: Promise<unknown>;
+  failure?: unknown;
+}
+
+const kept = new Map<string, Kept>();
+
+/** Keeps what a load gives, and sets when the next is due: after ttlMs, or retryMs if it failed. */
+async function settle(entry: Kept, loading: Promise<unknown>, ttlMs: number, retryMs: number) {
+  try {
+    entry.loaded = { value: await loading };
+    entry.failure = undefined;
+    entry.reloadAt = Date.now() + ttlMs;
+  } catch (error) {
+    entry.failure = error;
+    entry.reloadAt = Date.now() + retryMs;
+  }
+  entry.loading = undefined;
+}
+
+/**
+ * Memoizes a load like `cached`, for data a page shouldn't wait for twice or lose to an outage.
+ * Once a key has loaded, its value is the answer from then on: past ttlMs it reloads in the
+ * background, and a reload that fails leaves the value in place. Only a key that has never loaded
+ * waits for its load, and rejects when that fails. A load that failed isn't tried again for retryMs.
+ */
+export function refreshed<T>(
+  key: string,
+  { ttlMs, retryMs }: { ttlMs: number; retryMs: number },
+  load: () => Promise<T>
+): Promise<T> {
+  let entry = kept.get(key);
+  if (!entry) {
+    entry = { reloadAt: 0 };
+    kept.set(key, entry);
+  }
+  const current = entry;
+  if (!current.loading && Date.now() >= current.reloadAt) {
+    current.loading = load();
+    void settle(current, current.loading, ttlMs, retryMs);
+  }
+  if (current.loaded) {
+    return Promise.resolve(current.loaded.value as T);
+  }
+  return (current.loading as Promise<T> | undefined) ?? Promise.reject(current.failure);
+}

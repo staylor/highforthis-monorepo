@@ -7,8 +7,14 @@ import { uploadUrl } from '#/ui/public/media.ts';
 // this data gets saved
 type SerializedImageNode = Spread<{ imageId: string; size: string }, SerializedLexicalNode>;
 
-// this data gets sent by GraphQL
-type SerializedImageInput = Spread<{ image: ImageUpload; size: string }, SerializedLexicalNode>;
+// what a node is made from: GraphQL sends the image, and a pasted node has only its id
+type SerializedImageInput = Spread<
+  { image?: ImageUpload | null; imageId?: string; size: string },
+  SerializedLexicalNode
+>;
+
+// The images this page has shown, so that a pasted one, which arrives as just its id, is drawn
+const shown = new Map<string, ImageUpload>();
 
 const cropWidths: Record<string, number> = {
   FEATURE: 640,
@@ -48,7 +54,10 @@ export default class ImageNode extends DecoratorNode<null> {
     return false;
   }
 
-  __image: ImageUpload;
+  __imageId: string;
+  // null for an image pasted from a page that showed it into one that hasn't: it's saved by its
+  // id, and drawn once the post is opened again
+  __image: ImageUpload | null;
   __size: string;
 
   static getType(): string {
@@ -56,25 +65,28 @@ export default class ImageNode extends DecoratorNode<null> {
   }
 
   static clone(node: ImageNode): ImageNode {
-    return new ImageNode(node.__image, node.__size, node.__key);
+    return new ImageNode(node.__imageId, node.__image, node.__size, node.__key);
   }
 
-  static importJSON(serializedNode: SerializedImageInput): ImageNode {
-    const { image, size } = serializedNode;
-    return $createImageNode(image, size);
+  static importJSON({ image, imageId = '', size }: SerializedImageInput): ImageNode {
+    const known = image ?? shown.get(imageId);
+    return known
+      ? $createImageNode(known, size)
+      : $applyNodeReplacement(new ImageNode(imageId, null, size));
   }
 
   exportJSON(): SerializedImageNode {
     return {
-      imageId: this.__image.id,
+      imageId: this.__imageId,
       size: this.__size,
       type: 'image',
       version: 1,
     };
   }
 
-  constructor(image: ImageUpload, size: string, key?: NodeKey) {
+  constructor(imageId: string, image: ImageUpload | null, size: string, key?: NodeKey) {
     super(key);
+    this.__imageId = imageId;
     this.__image = image;
     this.__size = size;
   }
@@ -98,5 +110,6 @@ export default class ImageNode extends DecoratorNode<null> {
 }
 
 export function $createImageNode(image: ImageUpload, size: string): ImageNode {
-  return $applyNodeReplacement(new ImageNode(image, size));
+  shown.set(image.id, image);
+  return $applyNodeReplacement(new ImageNode(image.id, image, size));
 }

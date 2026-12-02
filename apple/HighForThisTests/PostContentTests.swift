@@ -88,7 +88,30 @@ struct PostContentTests {
             PostBlock.blocks(in: editor) == [
                 .album(title: "Artist – Title", cover: URL(string: cover), url: URL(string: link)),
                 .paragraph(AttributedString("My pick")),
-                .album(title: "Apple Music · 456", cover: nil, url: URL(string: "https://music.apple.com/us/album/456")),
+                .album(title: nil, cover: nil, url: URL(string: "https://music.apple.com/us/album/456")),
+            ])
+    }
+
+    @Test func albumsShowWhatThePostSavedUntilAppleMusicAnswers() async {
+        let saved = "https://music.apple.com/us/album/saved/123"
+        let live = "https://music.apple.com/us/album/live/123"
+        let cover = "https://example.com/cover.jpg"
+        let editor = await PostQuery.Data.Post.EditorState.from(
+            Mock<EditorState>(
+                root: Mock<ElementNode>(children: [
+                    Mock<AlbumNode>(albumId: "123", artistName: "Artist", name: "Saved", url: saved),
+                    Mock<AlbumNode>(
+                        album: Mock<AppleMusicAlbum>(artistName: "Artist", cover: cover, name: "Live", url: live),
+                        albumId: "123", artistName: "Artist", name: "Saved", url: saved),
+                    // A title needs both its halves, and a link has to be a web page's
+                    Mock<AlbumNode>(albumId: "456", artistName: "Artist", name: "", url: "music://456"),
+                ]))
+        )
+        #expect(
+            PostBlock.blocks(in: editor) == [
+                .album(title: "Artist – Saved", cover: nil, url: URL(string: saved)),
+                .album(title: "Artist – Live", cover: URL(string: cover), url: URL(string: live)),
+                .album(title: nil, cover: nil, url: URL(string: "https://music.apple.com/us/album/456")),
             ])
     }
 

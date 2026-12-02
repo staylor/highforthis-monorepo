@@ -25,6 +25,7 @@ it('searches from the post editor and leaves the caret below the selected album'
     id: '123',
     artistName: 'Artist',
     name: 'Album name',
+    url: 'https://music.apple.com/us/album/album-name/123',
     cover: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==',
   };
   const requests: string[] = [];
@@ -55,9 +56,9 @@ it('searches from the post editor and leaves the caret below the selected album'
     press([...$$('[role="button"]')].find((el) => el.textContent === 'Album')!);
   });
   const search = $('dialog[open] input') as HTMLInputElement;
-  assert.ok(search);
+  // the picker opens ready to type in, not on its close button
+  assert.equal(document.activeElement, search);
   await act(async () => {
-    search.focus();
     search.value = 'Album name';
     search.dispatchEvent(new Event('input', { bubbles: true }));
     search.dispatchEvent(
@@ -81,6 +82,14 @@ it('searches from the post editor and leaves the caret below the selected album'
   });
   const blocks = JSON.parse(($('input[name="editorState"]') as HTMLInputElement).value).root
     .children;
-  assert.deepEqual(blocks[0], { type: 'album', version: 1, albumId: '123' });
+  // the album's catalog ID, with the title and page it had when picked
+  assert.deepEqual(blocks[0], {
+    type: 'album',
+    version: 1,
+    albumId: '123',
+    artistName: 'Artist',
+    name: 'Album name',
+    url: 'https://music.apple.com/us/album/album-name/123',
+  });
   assert.equal(blocks[1].children[0].text, 'Worth a listen.');
 });

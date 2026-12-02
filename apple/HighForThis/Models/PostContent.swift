@@ -49,7 +49,8 @@ nonisolated enum PostBlock: Equatable {
     case code(AttributedString)
     /// A list's items, numbered from `start` or bulleted
     case list(numbered: Bool, start: Int, items: [AttributedString])
-    case album(title: String, cover: URL?, url: URL?)
+    /// An Apple Music album. Its title is nil when neither Apple Music nor the post says which album it is.
+    case album(title: String?, cover: URL?, url: URL?)
     case image(url: URL, aspectRatio: Double, altText: String)
     case video(Video_video)
 
@@ -63,9 +64,12 @@ nonisolated enum PostBlock: Equatable {
 
     private static func block(_ node: Node) -> PostBlock? {
         if let reference = node.asAlbumNode, let id = reference.albumId {
+            // What Apple Music has for the album now, or else what the post saved when the album was picked
             let album = reference.album
-            let title = album.map { "\($0.artistName) – \($0.name)" } ?? "Apple Music · \(id)"
-            let url = album?.url.flatMap(URL.webURL) ?? URL.webURL("https://music.apple.com/us/album/\(id)")
+            let title = albumTitle(artist: album?.artistName ?? reference.artistName, name: album?.name ?? reference.name)
+            let url = [album?.url, reference.url, "https://music.apple.com/us/album/\(id)"].lazy
+                .compactMap { $0.flatMap(URL.webURL) }
+                .first
             return .album(title: title, cover: album.flatMap { URL.webURL($0.cover) }, url: url)
         }
         // Images and videos are element nodes too, without text, so they come first.
@@ -98,6 +102,12 @@ nonisolated enum PostBlock: Equatable {
         case "code": .code(text)
         default: nil
         }
+    }
+
+    /// An album's title as the website writes it, or nil without both its artist and its name.
+    private static func albumTitle(artist: String?, name: String?) -> String? {
+        guard let artist, let name, !artist.isEmpty, !name.isEmpty else { return nil }
+        return "\(artist) – \(name)"
     }
 
     /// The text and line breaks in a block or a list item, or nil when it has no text.

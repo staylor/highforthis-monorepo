@@ -138,6 +138,7 @@ const albumsQuery = gql`
         cover(size: 600)
         name
         releaseDate
+        url
         artwork {
           height
           width

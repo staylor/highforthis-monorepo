@@ -38,6 +38,16 @@ const element = (type: string, children: object[], fields: object = {}) => ({
   ...fields,
 });
 
+// an album as the editor saves it: its catalog ID, with its artist, name and page when it was picked
+const album = {
+  type: 'album',
+  version: 1,
+  albumId: '742432549',
+  artistName: 'Artist',
+  name: 'Record',
+  url: 'https://music.apple.com/us/album/record/742432549',
+};
+
 // what the editor submits for each block its toolbar makes: Lexical's JSON, with element formats
 // set to 0 the way the web's form submission does
 const editorState = {
@@ -64,7 +74,7 @@ const editorState = {
       start: 3,
       tag: 'ol',
     }),
-    { type: 'album', version: 1, albumId: '742432549' },
+    album,
   ]),
 };
 
@@ -83,6 +93,9 @@ const savePost = /* GraphQL */ `
             ... on AlbumNode {
               type
               albumId
+              artistName
+              name
+              url
             }
             ... on ElementNodeType {
               type
@@ -156,7 +169,8 @@ describe('editor state', () => {
 
     expect(result.errors).toBeUndefined();
     const { editorState: saved } = result.data?.updatePost as { editorState: { root: SavedNode } };
-    const [paragraph, heading, quote, code, bullets, numbers, album] = saved.root.children ?? [];
+    const [paragraph, heading, quote, code, bullets, numbers, savedAlbum] =
+      saved.root.children ?? [];
     expect(paragraph.children?.map(({ type }) => type)).toEqual(['text', 'text', 'tab', 'text']);
     expect(heading).toMatchObject({ tag: 'h3', children: [{ text: 'Heading' }] });
     expect(quote.children).toEqual([
@@ -184,7 +198,8 @@ describe('editor state', () => {
         },
       ],
     });
-    expect(album).toEqual({ type: 'album', albumId: '742432549' });
+    const { version: _version, ...albumFields } = album;
+    expect(savedAlbum).toEqual(albumFields);
     expect(numbers).toMatchObject({ listType: 'number', start: 3 });
   });
 });
