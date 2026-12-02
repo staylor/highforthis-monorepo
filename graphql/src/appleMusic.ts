@@ -93,14 +93,14 @@ export function developerToken() {
   });
 }
 
-async function catalog(path: string, params: Record<string, string>) {
+async function catalog(path: string, params: Record<string, string>, timeoutMs = 10_000) {
   const url = new URL(`${CATALOG}${path}`);
   for (const [key, value] of Object.entries(params)) {
     url.searchParams.set(key, value);
   }
   const response = await fetch(url, {
     headers: { Authorization: `Bearer ${developerToken()}` },
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (!response.ok) {
     throw new Error(`Apple Music returned HTTP ${response.status}.`);
@@ -136,8 +136,9 @@ export async function searchArtists(term: string): Promise<CatalogArtist[]> {
   }));
 }
 
-export async function getAlbums(ids: string[]) {
-  const { data } = albumsSchema.parse(await catalog('/albums', { ids: ids.join(',') }));
+/** The albums Apple Music has for these catalog IDs. One it doesn't have is left out. */
+export async function getAlbums(ids: string[], timeoutMs?: number) {
+  const { data } = albumsSchema.parse(await catalog('/albums', { ids: ids.join(',') }, timeoutMs));
   return toAlbums(data);
 }
 

@@ -7,8 +7,14 @@ import { findThumbnail } from '#/ui/public/media.ts';
 // this data gets saved
 type SerializedVideoNode = Spread<{ videoId: string }, SerializedLexicalNode>;
 
-// this data gets sent by GraphQL
-type SerializedVideoInput = Spread<{ video: Video }, SerializedLexicalNode>;
+// what a node is made from: GraphQL sends the video, and a pasted node has only its id
+type SerializedVideoInput = Spread<
+  { video?: Video | null; videoId?: string },
+  SerializedLexicalNode
+>;
+
+// The videos this page has shown, so that a pasted one, which arrives as just its id, is drawn
+const shown = new Map<string, Video>();
 
 function element<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -79,31 +85,35 @@ export default class VideoNode extends DecoratorNode<null> {
     return false;
   }
 
-  __video: Video;
+  __videoId: string;
+  // null for a video pasted from a page that showed it into one that hasn't: it's saved by its
+  // id, and drawn once the post is opened again
+  __video: Video | null;
 
   static getType(): string {
     return 'video';
   }
 
   static clone(node: VideoNode): VideoNode {
-    return new VideoNode(node.__video, node.__key);
+    return new VideoNode(node.__videoId, node.__video, node.__key);
   }
 
-  static importJSON(serializedNode: SerializedVideoInput): VideoNode {
-    const { video } = serializedNode;
-    return $createVideoNode(video);
+  static importJSON({ video, videoId = '' }: SerializedVideoInput): VideoNode {
+    const known = video ?? shown.get(videoId);
+    return known ? $createVideoNode(known) : $applyNodeReplacement(new VideoNode(videoId, null));
   }
 
   exportJSON(): SerializedVideoNode {
     return {
-      videoId: this.__video.id,
+      videoId: this.__videoId,
       type: 'video',
       version: 1,
     };
   }
 
-  constructor(video: Video, key?: NodeKey) {
+  constructor(videoId: string, video: Video | null, key?: NodeKey) {
     super(key);
+    this.__videoId = videoId;
     this.__video = video;
   }
 
@@ -126,5 +136,6 @@ export default class VideoNode extends DecoratorNode<null> {
 }
 
 export function $createVideoNode(video: Video): VideoNode {
-  return $applyNodeReplacement(new VideoNode(video));
+  shown.set(video.id, video);
+  return $applyNodeReplacement(new VideoNode(video.id, video));
 }

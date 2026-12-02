@@ -30,6 +30,9 @@ query Post($slug: String!) {
           }
           ... on AlbumNode {
             albumId
+            artistName
+            name
+            url
             album {
               id
               artistName

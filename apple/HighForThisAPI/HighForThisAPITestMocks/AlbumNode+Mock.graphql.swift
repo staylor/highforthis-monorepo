@@ -12,16 +12,25 @@ nonisolated public final class AlbumNode: MockObject {
   public struct MockFields: Sendable {
     @Field<AppleMusicAlbum>("album") public var album
     @Field<String>("albumId") public var albumId
+    @Field<String>("artistName") public var artistName
+    @Field<String>("name") public var name
+    @Field<String>("url") public var url
   }
 }
 
 public extension Mock where O == AlbumNode {
   convenience init(
     album: Mock<AppleMusicAlbum>? = nil,
-    albumId: String? = nil
+    albumId: String? = nil,
+    artistName: String? = nil,
+    name: String? = nil,
+    url: String? = nil
   ) {
     self.init()
     _setEntity(album, for: \.album)
     _setScalar(albumId, for: \.albumId)
+    _setScalar(artistName, for: \.artistName)
+    _setScalar(name, for: \.name)
+    _setScalar(url, for: \.url)
   }
 }

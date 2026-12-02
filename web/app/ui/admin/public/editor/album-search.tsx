@@ -79,8 +79,10 @@ export function AlbumSearch(
             [sm]: { flexWrap: 'nowrap' },
           })}
         >
+          {/* The dialog would otherwise open with its focus on its close button */}
           <input
             type="search"
+            autofocus
             aria-label={labels.search}
             placeholder={labels.search}
             mix={[

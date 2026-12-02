@@ -93,6 +93,7 @@ export type CreateVenueInput = {
 
 export type EditorNodeInput = {
   albumId?: string | null | undefined;
+  artistName?: string | null | undefined;
   checked?: boolean | null | undefined;
   children?: Array<EditorNodeInput | null | undefined> | null | undefined;
   detail?: number | null | undefined;
@@ -103,6 +104,7 @@ export type EditorNodeInput = {
   language?: string | null | undefined;
   listType?: ListType | null | undefined;
   mode?: TextModeType | null | undefined;
+  name?: string | null | undefined;
   size?: string | null | undefined;
   start?: number | null | undefined;
   style?: string | null | undefined;
@@ -111,6 +113,7 @@ export type EditorNodeInput = {
   textFormat?: number | null | undefined;
   textStyle?: string | null | undefined;
   type?: string | null | undefined;
+  url?: string | null | undefined;
   value?: number | null | undefined;
   version?: number | null | undefined;
   videoId?: string | null | undefined;
@@ -498,7 +501,7 @@ export type AlbumCoversAdminQueryVariables = Exact<{
 }>;
 
 
-export type AlbumCoversAdminQuery = { appleMusicAlbums: { error: string | null, albums: Array<{ id: string, artistName: string, cover: string, name: string, releaseDate: string | null, artwork: { height: number | null, width: number | null } }> } };
+export type AlbumCoversAdminQuery = { appleMusicAlbums: { error: string | null, albums: Array<{ id: string, artistName: string, cover: string, name: string, releaseDate: string | null, url: string | null, artwork: { height: number | null, width: number | null } }> } };
 
 export type AddAlbumCoversMutationVariables = Exact<{
   ids: Array<string> | string;
@@ -997,7 +1000,7 @@ export type PostQueryVariables = Exact<{
 
 
 export type PostQuery = { post: { id: string, slug: string, summary: string | null, title: string, editorState: { root: { direction: Types.ElementDirection | null, format: number | null, indent: number | null, type: string | null, version: number | null, children: Array<
-          | { albumId: string | null, type: string | null, album: { id: string, artistName: string, cover: string, name: string, url: string | null } | null }
+          | { albumId: string | null, artistName: string | null, name: string | null, type: string | null, url: string | null, album: { id: string, artistName: string, cover: string, name: string, url: string | null } | null }
           | { direction: Types.ElementDirection | null, format: number | null, indent: number | null, type: string | null, version: number | null, children: Array<
               | { type: string | null, version: number | null }
               | { detail: number | null, format: number | null, mode: Types.TextModeType | null, style: string | null, text: string | null, textFormat: number | null, textStyle: string | null, type: string | null, version: number | null }

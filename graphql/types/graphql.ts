@@ -41,7 +41,10 @@ export type AlbumNode = LexicalNode & {
   __typename?: 'AlbumNode';
   album?: Maybe<AppleMusicAlbum>;
   albumId?: Maybe<Scalars['String']['output']>;
+  artistName?: Maybe<Scalars['String']['output']>;
+  name?: Maybe<Scalars['String']['output']>;
   type?: Maybe<Scalars['String']['output']>;
+  url?: Maybe<Scalars['String']['output']>;
   version?: Maybe<Scalars['Int']['output']>;
 };
 
@@ -263,6 +266,7 @@ export type EditorNode =
 
 export type EditorNodeInput = {
   albumId?: InputMaybe<Scalars['String']['input']>;
+  artistName?: InputMaybe<Scalars['String']['input']>;
   checked?: InputMaybe<Scalars['Boolean']['input']>;
   children?: InputMaybe<Array<InputMaybe<EditorNodeInput>>>;
   detail?: InputMaybe<Scalars['Int']['input']>;
@@ -273,6 +277,7 @@ export type EditorNodeInput = {
   language?: InputMaybe<Scalars['String']['input']>;
   listType?: InputMaybe<ListType>;
   mode?: InputMaybe<TextModeType>;
+  name?: InputMaybe<Scalars['String']['input']>;
   size?: InputMaybe<Scalars['String']['input']>;
   start?: InputMaybe<Scalars['Int']['input']>;
   style?: InputMaybe<Scalars['String']['input']>;
@@ -281,6 +286,7 @@ export type EditorNodeInput = {
   textFormat?: InputMaybe<Scalars['Int']['input']>;
   textStyle?: InputMaybe<Scalars['String']['input']>;
   type?: InputMaybe<Scalars['String']['input']>;
+  url?: InputMaybe<Scalars['String']['input']>;
   value?: InputMaybe<Scalars['Int']['input']>;
   version?: InputMaybe<Scalars['Int']['input']>;
   videoId?: InputMaybe<Scalars['String']['input']>;
@@ -1612,7 +1618,10 @@ export type AlbumNodeResolvers<
 > = {
   album?: Resolver<Maybe<ResolversTypes['AppleMusicAlbum']>, ParentType, ContextType>;
   albumId?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  artistName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  name?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   type?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  url?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   version?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 };

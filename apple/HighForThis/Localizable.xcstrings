@@ -230,6 +230,17 @@
         }
       }
     },
+    "albumOnAppleMusic" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Album on Apple Music"
+          }
+        }
+      }
+    },
     "allYears" : {
       "extractionState" : "manual",
       "localizations" : {

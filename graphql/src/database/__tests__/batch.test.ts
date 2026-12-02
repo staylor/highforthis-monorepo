@@ -36,6 +36,16 @@ describe('batchBy', () => {
     expect(load.mock.calls).toEqual([[['a']], [['b']]]);
   });
 
+  it('asks for no more values at once than it was given, and for each value once', async () => {
+    const load = vi.fn(async (ids: string[]) => ids.map(row));
+    const byId = batchBy('id', load, 2);
+
+    const found = await Promise.all(['a', 'b', 'c', 'a', 'd', 'e'].map((id) => byId(id)));
+
+    expect(found.map((found) => found?.id)).toEqual(['a', 'b', 'c', 'a', 'd', 'e']);
+    expect(load.mock.calls).toEqual([[['a', 'b']], [['c', 'd']], [['e']]]);
+  });
+
   it('rejects every value of a query that fails', async () => {
     const byId = batchBy('id', async (): Promise<{ id: string }[]> => {
       throw new Error('database unavailable');

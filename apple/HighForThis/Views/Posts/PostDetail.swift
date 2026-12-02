@@ -48,18 +48,8 @@ private struct PostBlockView: View {
         switch block {
         case .heading(let level, let text):
             if level == 3 {
-                // Album titles, as the website draws an h3: bold, over a dashed rule as wide as the title and its padding.
-                Text(text)
-                    .font(.title2.bold())
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(EdgeInsets(top: 4, leading: 2, bottom: 6, trailing: 24))
-                    .overlay(alignment: .bottom) {
-                        DashedRule()
-                            .stroke(.tint, style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
-                            .frame(height: 2)
-                            .accessibilityHidden(true)
-                    }
-                    .accessibilityAddTraits(.isHeader)
+                // Album titles, as posts wrote them before album blocks
+                RuledTitle(title: Text(text))
             } else {
                 Text(text)
                     .font(level == 1 ? .title.bold() : level == 2 ? .title2.bold() : .title3.weight(.black))
@@ -68,9 +58,7 @@ private struct PostBlockView: View {
             }
         case .album(let title, let cover, let url):
             VStack(alignment: .leading, spacing: 10) {
-                Text(title)
-                    .font(.title2.bold())
-                    .accessibilityAddTraits(.isHeader)
+                RuledTitle(title: title.map { Text(verbatim: $0) } ?? Text(.albumOnAppleMusic))
                 if let cover {
                     RemoteImage(url: cover)
                         .frame(maxWidth: 640)
@@ -143,6 +131,25 @@ extension PostBlock {
         if case .album = self { return 28 }
         guard case .heading(let level, _) = self else { return 0 }
         return level == 3 ? 28 : 8
+    }
+}
+
+/// A title as the website draws an h3: bold, over a dashed rule as wide as the title and its padding.
+private struct RuledTitle: View {
+    let title: Text
+
+    var body: some View {
+        title
+            .font(.title2.bold())
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(EdgeInsets(top: 4, leading: 2, bottom: 6, trailing: 24))
+            .overlay(alignment: .bottom) {
+                DashedRule()
+                    .stroke(.tint, style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
+                    .frame(height: 2)
+                    .accessibilityHidden(true)
+            }
+            .accessibilityAddTraits(.isHeader)
     }
 }
 

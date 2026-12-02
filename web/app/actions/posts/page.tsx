@@ -107,7 +107,10 @@ export const postQuery = gql`
             }
             ... on AlbumNode {
               albumId
+              artistName
+              name
               type
+              url
               album {
                 id
                 artistName

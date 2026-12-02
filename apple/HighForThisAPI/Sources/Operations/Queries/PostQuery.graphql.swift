@@ -8,7 +8,7 @@ nonisolated public struct PostQuery: GraphQLQuery {
   public static let operationName: String = "Post"
   public static let operationDocument: ApolloAPI.OperationDocument = .init(
     definition: .init(
-      #"query Post($slug: String!) { post(slug: $slug) { __typename id date title editorState { __typename root { __typename children { __typename ... on ElementNodeType { type children { __typename ...TextNodes_linebreakNode ...TextNodes_textNode } } ... on HeadingNode { tag } ... on ListNode { listType start children { __typename ... on ListItemNode { children { __typename ...TextNodes_linebreakNode ...TextNodes_textNode } } } } ... on AlbumNode { albumId album { __typename id artistName cover(size: 640) name url } } ... on ImageNode { image { __typename id altText destination crops { __typename fileName height width } } } ... on VideoNode { video { __typename ...Video_video } } } } } } }"#,
+      #"query Post($slug: String!) { post(slug: $slug) { __typename id date title editorState { __typename root { __typename children { __typename ... on ElementNodeType { type children { __typename ...TextNodes_linebreakNode ...TextNodes_textNode } } ... on HeadingNode { tag } ... on ListNode { listType start children { __typename ... on ListItemNode { children { __typename ...TextNodes_linebreakNode ...TextNodes_textNode } } } } ... on AlbumNode { albumId artistName name url album { __typename id artistName cover(size: 640) name url } } ... on ImageNode { image { __typename id altText destination crops { __typename fileName height width } } } ... on VideoNode { video { __typename ...Video_video } } } } } } }"#,
       fragments: [TextNodes_linebreakNode.self, TextNodes_textNode.self, Video_video.self]
     ))
 
@@ -466,6 +466,9 @@ nonisolated public struct PostQuery: GraphQLQuery {
               @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Objects.AlbumNode }
               @_spi(Execution) public static var __selections: [ApolloAPI.Selection] { [
                 .field("albumId", String?.self),
+                .field("artistName", String?.self),
+                .field("name", String?.self),
+                .field("url", String?.self),
                 .field("album", Album?.self),
               ] }
               @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
@@ -474,6 +477,9 @@ nonisolated public struct PostQuery: GraphQLQuery {
               ] }
 
               public var albumId: String? { __data["albumId"] }
+              public var artistName: String? { __data["artistName"] }
+              public var name: String? { __data["name"] }
+              public var url: String? { __data["url"] }
               public var album: Album? { __data["album"] }
 
               /// Post.EditorState.Root.Child.AsAlbumNode.Album

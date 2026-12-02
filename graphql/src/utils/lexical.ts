@@ -2,6 +2,9 @@ interface LexicalNode {
   type?: string;
   text?: string;
   children?: LexicalNode[];
+  // an album block's, as the post saved them
+  artistName?: string;
+  name?: string;
 }
 
 interface EditorState {
@@ -10,7 +13,8 @@ interface EditorState {
 
 /**
  * Extract plain text from a Lexical editor state JSON.
- * Recursively walks the node tree and collects all "text" node values.
+ * Recursively walks the node tree and collects all "text" node values, and the titles of the
+ * albums the post references, which have no text nodes.
  */
 export function extractText(editorState: EditorState): string {
   if (!editorState) return '';
@@ -22,6 +26,9 @@ export function extractText(editorState: EditorState): string {
 
     if (node.type === 'text' && typeof node.text === 'string') {
       parts.push(node.text);
+    }
+    if (node.type === 'album' && node.artistName && node.name) {
+      parts.push(`${node.artistName} – ${node.name}`, '\n');
     }
 
     if (Array.isArray(node.children)) {

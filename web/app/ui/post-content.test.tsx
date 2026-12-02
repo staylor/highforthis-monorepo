@@ -51,6 +51,21 @@ describe('PostContent', () => {
     );
   });
 
+  it('shows the title and page a post saved for an album Apple Music can’t be asked about', async () => {
+    const html = await render({
+      type: 'album',
+      albumId: '56',
+      album: null,
+      artistName: 'Bob',
+      name: 'Gone',
+      url: 'https://music.apple.com/us/album/gone/56',
+    });
+    assert.match(
+      html,
+      /href="https:\/\/music.apple.com\/us\/album\/gone\/56"[^>]*><h3[^>]*>Bob – Gone<\/h3><\/a>/
+    );
+  });
+
   it('shows every format the editor can give text', async () => {
     const html = await render(
       block('paragraph', [
