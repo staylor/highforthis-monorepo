@@ -8,6 +8,13 @@ import Testing
 @testable import HighForThis
 
 struct PostContentTests {
+    /// An album's title as a block has it: its artist, then its name in italics
+    private static func albumTitle(_ artist: String, _ name: String) -> AttributedString {
+        var name = AttributedString(name)
+        name.inlinePresentationIntent = .emphasized
+        return AttributedString("\(artist) – ") + name
+    }
+
     @Test func formatBitsMatchLexical() {
         #expect(LexicalFormat(rawValue: 11) == [.bold, .italic, .underline])
         #expect(LexicalFormat(rawValue: 20) == [.strikethrough, .code])
@@ -86,7 +93,7 @@ struct PostContentTests {
         )
         #expect(
             PostBlock.blocks(in: editor) == [
-                .album(title: "Artist – Title", cover: URL(string: cover), url: URL(string: link)),
+                .album(title: Self.albumTitle("Artist", "Title"), cover: URL(string: cover), url: URL(string: link)),
                 .paragraph(AttributedString("My pick")),
                 .album(title: nil, cover: nil, url: URL(string: "https://music.apple.com/us/album/456")),
             ])
@@ -109,8 +116,8 @@ struct PostContentTests {
         )
         #expect(
             PostBlock.blocks(in: editor) == [
-                .album(title: "Artist – Saved", cover: nil, url: URL(string: saved)),
-                .album(title: "Artist – Live", cover: URL(string: cover), url: URL(string: live)),
+                .album(title: Self.albumTitle("Artist", "Saved"), cover: nil, url: URL(string: saved)),
+                .album(title: Self.albumTitle("Artist", "Live"), cover: URL(string: cover), url: URL(string: live)),
                 .album(title: nil, cover: nil, url: URL(string: "https://music.apple.com/us/album/456")),
             ])
     }

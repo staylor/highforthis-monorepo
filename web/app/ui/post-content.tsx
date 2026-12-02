@@ -139,7 +139,14 @@ export function PostContent(
           return (
             <a key={`album-${idx}`} href={url} mix={css({ display: 'block' })}>
               <Heading3>
-                {artistName && name ? `${artistName} – ${name}` : handle.props.listenLabel}
+                {artistName && name ? (
+                  <>
+                    {`${artistName} – `}
+                    <em>{name}</em>
+                  </>
+                ) : (
+                  handle.props.listenLabel
+                )}
               </Heading3>
               {album?.cover && (
                 <img

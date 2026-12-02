@@ -73,9 +73,14 @@ export default class AlbumNode extends DecoratorNode<null> {
     const heading = document.createElement('h3');
     heading.className = 'editor-heading-h3';
     const album = this.__album;
-    heading.textContent = album
-      ? `${album.artistName} – ${album.name}`
-      : `Apple Music · ${this.__albumId}`;
+    if (album) {
+      // the album's name in italics, as the site shows it
+      const name = document.createElement('em');
+      name.textContent = album.name;
+      heading.append(`${album.artistName} – `, name);
+    } else {
+      heading.textContent = `Apple Music · ${this.__albumId}`;
+    }
     block.append(heading);
     if (album?.cover) {
       const img = document.createElement('img');
