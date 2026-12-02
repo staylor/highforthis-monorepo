@@ -140,6 +140,7 @@ describe('post editor', () => {
     } as unknown as typeof savedPost);
 
     assert.equal(root.querySelector('h3')?.textContent, 'Artist – Kept');
+    assert.equal(root.querySelector('h3 em')?.textContent, 'Kept');
     assert.deepEqual(saved().root.children, [reference]);
   });
 

@@ -58,7 +58,7 @@ private struct PostBlockView: View {
             }
         case .album(let title, let cover, let url):
             VStack(alignment: .leading, spacing: 10) {
-                RuledTitle(title: title.map { Text(verbatim: $0) } ?? Text(.albumOnAppleMusic))
+                RuledTitle(title: title.map { Text($0) } ?? Text(.albumOnAppleMusic))
                 if let cover {
                     RemoteImage(url: cover)
                         .frame(maxWidth: 640)

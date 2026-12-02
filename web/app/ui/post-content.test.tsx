@@ -43,7 +43,7 @@ describe('PostContent', () => {
     );
     assert.match(
       html,
-      /href="https:\/\/music.apple.com\/us\/album\/glow\/12"[^>]*><h3[^>]*>Alice – Glow<\/h3><img[^>]+src="https:\/\/art.example\/640.jpg"[^>]*><\/a><p[^>]*>My favorite closer.<\/p>/
+      /href="https:\/\/music.apple.com\/us\/album\/glow\/12"[^>]*><h3[^>]*>Alice – <em>Glow<\/em><\/h3><img[^>]+src="https:\/\/art.example\/640.jpg"[^>]*><\/a><p[^>]*>My favorite closer.<\/p>/
     );
     assert.match(
       html,
@@ -62,7 +62,7 @@ describe('PostContent', () => {
     });
     assert.match(
       html,
-      /href="https:\/\/music.apple.com\/us\/album\/gone\/56"[^>]*><h3[^>]*>Bob – Gone<\/h3><\/a>/
+      /href="https:\/\/music.apple.com\/us\/album\/gone\/56"[^>]*><h3[^>]*>Bob – <em>Gone<\/em><\/h3><\/a>/
     );
   });
 

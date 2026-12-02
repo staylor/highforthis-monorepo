@@ -50,7 +50,7 @@ nonisolated enum PostBlock: Equatable {
     /// A list's items, numbered from `start` or bulleted
     case list(numbered: Bool, start: Int, items: [AttributedString])
     /// An Apple Music album. Its title is nil when neither Apple Music nor the post says which album it is.
-    case album(title: String?, cover: URL?, url: URL?)
+    case album(title: AttributedString?, cover: URL?, url: URL?)
     case image(url: URL, aspectRatio: Double, altText: String)
     case video(Video_video)
 
@@ -104,10 +104,11 @@ nonisolated enum PostBlock: Equatable {
         }
     }
 
-    /// An album's title as the website writes it, or nil without both its artist and its name.
-    private static func albumTitle(artist: String?, name: String?) -> String? {
+    /// An album's title as the website writes it, the album's name in italics, or nil without both its artist and
+    /// its name.
+    private static func albumTitle(artist: String?, name: String?) -> AttributedString? {
         guard let artist, let name, !artist.isEmpty, !name.isEmpty else { return nil }
-        return "\(artist) – \(name)"
+        return AttributedString(lexicalRuns: [.text("\(artist) – "), .text(name, .italic)])
     }
 
     /// The text and line breaks in a block or a list item, or nil when it has no text.
