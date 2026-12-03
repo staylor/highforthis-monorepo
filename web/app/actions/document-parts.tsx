@@ -2,8 +2,11 @@ import type { Handle } from 'remix/component';
 import { ImportMap } from 'remix/component/server';
 
 import { scriptEntry } from '#/assets.ts';
+import { srOnly } from '#/ui/public/styles.ts';
 
-// What the site's document and the admin's both have in their <head>.
+import { ANNOUNCER_ID } from './public/announce.ts';
+
+// What the site's document and the admin's both have.
 
 /** The fonts, from Google, and the favicon. */
 export function Fonts() {
@@ -18,6 +21,14 @@ export function Fonts() {
       <link rel="shortcut icon" href="/favicon.png" type="image/png" />
     </>
   );
+}
+
+/**
+ * Where the browser entry puts a page's title after a navigation in place, for a screen reader to
+ * say. It's empty in the page as served: a screen reader says a loaded page's title itself.
+ */
+export function Announcer() {
+  return () => <div id={ANNOUNCER_ID} role="status" mix={srOnly} />;
 }
 
 /**

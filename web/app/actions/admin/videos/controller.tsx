@@ -43,6 +43,7 @@ function videoFields(t: TFunction, video: Video): Field[] {
       label: t('videos.playlist'),
       prop: 'dataPlaylistId',
       type: 'custom',
+      group: true,
       render: () => (
         <a
           mix={css({ textDecoration: 'underline' })}

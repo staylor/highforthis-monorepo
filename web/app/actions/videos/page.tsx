@@ -65,6 +65,7 @@ export function VideosPage(
           <YearSelect
             value={year || ''}
             label={t('nav.videosByYear')}
+            hint={t('nav.yearHint')}
             placeholder={t('nav.years')}
             years={yearChoices(videos.years ?? [], year)}
             allHref={routes.videos.href()}
@@ -85,7 +86,7 @@ export function VideoPage(handle: Handle<{ video: NonNullable<VideoQuery['video'
     return (
       <article mix={css({ maxWidth: '60rem' })}>
         <PageHeader eyebrow={t('videos.heading')} back={routes.videos.href()} title={video.title} />
-        <Video single video={video} />
+        <Video single video={video} playLabel={t('videos.play', { title: video.title })} />
       </article>
     );
   };

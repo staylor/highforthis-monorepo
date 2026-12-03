@@ -30,10 +30,13 @@ const icons = [
   },
 ];
 
+// More to press than the icon, without moving it
 const iconLink = css({
+  margin: '-0.25rem',
+  padding: '0.25rem',
   color: 'currentColor',
   ...colorTransition,
-  '&:hover': { color: 'var(--pink)' },
+  '&:hover': { color: 'var(--pink-text)' },
 });
 
 const icon = css({ width: '1.25rem', height: '1.25rem' });
@@ -42,7 +45,7 @@ export function SocialIcons() {
   return () =>
     icons.map(({ label, url, path }) => (
       <a mix={iconLink} href={url} target="_blank" rel="noopener noreferrer" aria-label={label}>
-        <svg mix={icon} fill="currentColor" viewBox="0 0 24 24">
+        <svg aria-hidden="true" mix={icon} fill="currentColor" viewBox="0 0 24 24">
           <path d={path} />
         </svg>
       </a>

@@ -133,6 +133,8 @@ type Venue = NonNullable<VenueQuery['venue']>;
 function VenueMap(
   handle: Handle<{
     name: string;
+    /** What the map is, for its link: the picture is all the link holds. */
+    label: string;
     coordinates: NonNullable<Venue['coordinates']>;
     /** Google Maps' key, without which there's no map. */
     mapsKey?: string | null;
@@ -169,7 +171,7 @@ function VenueMap(
         })}
         href={`https://maps.apple.com/?${new URLSearchParams({ q: name, ll: center, z: '18' })}`}
       >
-        <img width={size} height={size} src={src} loading="lazy" alt="" />
+        <img width={size} height={size} src={src} loading="lazy" alt={handle.props.label} />
       </a>
     );
   };
@@ -252,6 +254,7 @@ export function VenuePage(handle: Handle<{ data: VenueQuery }>) {
           {venue.coordinates && (
             <VenueMap
               name={venue.name}
+              label={t('venues.map', { name: venue.name })}
               coordinates={venue.coordinates}
               mapsKey={apiKeys?.googleMaps}
             />

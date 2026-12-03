@@ -16,7 +16,7 @@ import { Link } from '#/ui/link.tsx';
 import { PageHeader } from '#/ui/page-header.tsx';
 import { colorTransition, pinkButton, text } from '#/ui/public/styles.ts';
 import { ShowsNav } from '#/ui/shows/nav.tsx';
-import { Shows, ShowsList } from '#/ui/shows/shows.tsx';
+import { Shows, ShowsList, showsHeadings } from '#/ui/shows/shows.tsx';
 import { formatArtists, formatSchedule, formatToday } from '#/ui/shows/utils.ts';
 
 import {
@@ -93,10 +93,25 @@ export default createController(routes.shows, {
     list: {
       middleware: prefetch,
       async handler(context) {
+        const { t } = context;
         const shows = await everyUpcomingShow(context.gql);
-        return renderPage(context, shows ? <ShowsList shows={shows} /> : null, {
-          title: context.t('shows.heading'),
-        });
+        return renderPage(
+          context,
+          <article>
+            <PageHeader
+              display
+              eyebrow={t('shows.today', { date: formatToday() })}
+              title={t('shows.recommended')}
+              nav={<ShowsNav />}
+            />
+            {shows?.edges.length ? (
+              <ShowsList shows={shows} />
+            ) : (
+              <p mix={css({ ...text.sm, color: 'var(--muted)' })}>{t('shows.noRecommended')}</p>
+            )}
+          </article>,
+          { title: t('shows.heading') }
+        );
       },
     },
 
@@ -142,6 +157,7 @@ export default createController(routes.shows, {
             year={year}
             previous={previous && /^\d{4}-(0[1-9]|1[0-2])$/.test(previous) ? previous : undefined}
             label={context.t('shows.more')}
+            headings={showsHeadings(context.t)}
           />
         ) : null
       );
@@ -180,7 +196,11 @@ export default createController(routes.shows, {
         const artists = show.artists.map((each) => (
           <Link
             href={routes.artist.href({ slug: each.slug })}
-            mix={css({ display: 'block', color: 'inherit', '&:hover': { color: 'var(--pink)' } })}
+            mix={css({
+              display: 'block',
+              color: 'inherit',
+              '&:hover': { color: 'var(--pink-text)' },
+            })}
           >
             {each.name} →
           </Link>
@@ -189,7 +209,11 @@ export default createController(routes.shows, {
         const venue = (
           <Link
             href={routes.venue.href({ slug: show.venue.slug })}
-            mix={css({ color: 'inherit', ...colorTransition, '&:hover': { color: 'var(--pink)' } })}
+            mix={css({
+              color: 'inherit',
+              ...colorTransition,
+              '&:hover': { color: 'var(--pink-text)' },
+            })}
           >
             {show.venue.name}
           </Link>

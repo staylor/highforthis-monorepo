@@ -17,7 +17,7 @@ test('creates a post with a heading, which is still there after a reload', async
   // Clicking the placeholder lands in the editor underneath, which starts with an empty line
   await page.getByText('Start writing...').click({ force: true });
   await page.getByRole('button', { name: 'Block types' }).click();
-  await page.getByRole('button', { name: 'H2', exact: true }).click();
+  await page.getByRole('button', { name: 'Heading 2' }).click();
   await page.keyboard.type(heading);
   await page.keyboard.press('Enter');
   await page.keyboard.type(paragraph);

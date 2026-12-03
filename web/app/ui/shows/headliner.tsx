@@ -33,7 +33,7 @@ const monogram = css({
   borderRadius: '9999px',
   backgroundColor: pinkTint,
   fontWeight: 800,
-  color: 'var(--pink)',
+  color: 'var(--pink-text)',
 });
 
 // A card's beside the date and the names, or a row's beside a line or two of text

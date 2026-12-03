@@ -176,7 +176,11 @@ export function PostPage(handle: Handle<{ post: NonNullable<PostQuery['post']> }
     return (
       <article mix={css({ width: '40rem', maxWidth: '100%' })}>
         <PageHeader eyebrow={t('posts.heading')} back={routes.posts.href()} title={post.title} />
-        <PostContent listenLabel={t('artists.listen')} editorState={post.editorState as any} />
+        <PostContent
+          listenLabel={t('artists.listen')}
+          playLabel={(title) => t('videos.play', { title })}
+          editorState={post.editorState as any}
+        />
       </article>
     );
   };

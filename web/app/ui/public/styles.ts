@@ -68,7 +68,7 @@ export const eyebrow = {
   fontWeight: 700,
   letterSpacing: '0.25em',
   textTransform: 'uppercase',
-  color: 'var(--pink)',
+  color: 'var(--pink-text)',
 } satisfies Styles;
 
 /** A small gray label, such as the month over its shows. */
@@ -90,7 +90,7 @@ export const displayType = {
 
 /** A link in the text: pink, and underlined when hovered. */
 export const pinkLink = {
-  color: 'var(--pink)',
+  color: 'var(--pink-text)',
   '&:hover': { textDecoration: 'underline' },
 } satisfies Styles;
 
@@ -124,7 +124,7 @@ export const cardTitle = {
   marginBottom: '0.375rem',
   fontWeight: 600,
   ...colorTransition,
-  [linkHover]: { color: 'var(--pink)' },
+  [linkHover]: { color: 'var(--pink-text)' },
 } satisfies Styles;
 
 /** The words under a card's title, cut off after a number of lines. */
@@ -151,7 +151,7 @@ const button = {
 export const pinkButton = merge(button, {
   border: '1px solid light-dark(rgb(229 0 130 / 0.2), rgb(229 0 130 / 0.3))',
   backgroundColor: 'light-dark(rgb(229 0 130 / 0.05), rgb(229 0 130 / 0.1))',
-  color: 'var(--pink)',
+  color: 'var(--pink-text)',
   '&:hover': {
     backgroundColor: 'light-dark(rgb(229 0 130 / 0.1), rgb(229 0 130 / 0.2))',
   },
@@ -184,3 +184,28 @@ export const visuallyHidden = {
 
 /** Hidden, except from screen readers. */
 export const srOnly = css(visuallyHidden);
+
+/**
+ * The first stop for the keyboard: a link past a page's header and menus to the page itself, out
+ * of sight until it's reached.
+ */
+export const skipLink = css({
+  ...visuallyHidden,
+  '&:focus-visible': {
+    position: 'fixed',
+    top: '0.75rem',
+    left: '0.75rem',
+    zIndex: 60,
+    width: 'auto',
+    height: 'auto',
+    margin: 0,
+    overflow: 'visible',
+    clip: 'auto',
+    borderRadius: '0.5rem',
+    backgroundColor: 'light-dark(#fff, var(--surface-dark-card))',
+    boxShadow: 'var(--shadow-lg)',
+    padding: '0.625rem 1rem',
+    ...text.sm,
+    fontWeight: 600,
+  },
+});

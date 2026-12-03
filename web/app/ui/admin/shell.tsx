@@ -1,7 +1,15 @@
 import { css, type Handle, type RemixNode } from 'remix/component';
 
 import { routes } from '#/routes.ts';
-import { colorTransition, lg, sm, text, visuallyHidden } from '#/ui/public/styles.ts';
+import {
+  colorTransition,
+  lg,
+  skipLink,
+  sm,
+  text,
+  visuallyHidden,
+  type Styles,
+} from '#/ui/public/styles.ts';
 
 import { getAdmin } from './context.tsx';
 import { adminHref, adminNav, isSectionActive, type NavSection } from './nav.ts';
@@ -32,14 +40,14 @@ const sectionLink = css({
   textDecoration: 'none',
   ...colorTransition,
   outline: 'none',
-  '&:focus-visible': { boxShadow: '0 0 0 2px rgb(229 0 130 / 0.5)' },
+  '&:focus-visible': { boxShadow: '0 0 0 2px var(--pink)' },
   color: 'var(--neutral-600)',
   '&:visited': { color: 'var(--neutral-600)' },
   '&:hover': { backgroundColor: 'var(--neutral-100)', color: 'var(--neutral-900)' },
   '&[aria-current="page"]': {
     backgroundColor: 'rgb(229 0 130 / 0.1)',
-    color: 'var(--pink)',
-    '&:visited': { color: 'var(--pink)' },
+    color: 'var(--pink-text)',
+    '&:visited': { color: 'var(--pink-text)' },
   },
   [lg]: { [collapsed]: { justifyContent: 'center', paddingInline: 0 } },
 });
@@ -234,7 +242,7 @@ const brandInitial = css({
   [lg]: { [collapsed]: { display: 'flex' } },
 });
 
-function Brand(handle: Handle) {
+function Brand(handle: Handle<{ styles?: Styles }>) {
   return () => {
     const { t } = getAdmin(handle);
     const title = t('title');
@@ -252,7 +260,9 @@ function Brand(handle: Handle) {
           color: 'var(--neutral-900)',
           textTransform: 'uppercase',
           textDecoration: 'none',
-          '&:hover': { color: 'var(--pink)' },
+          '&:hover': { color: 'var(--pink-text)' },
+          // Last, so where it's put can set its line's height
+          ...handle.props.styles,
         })}
       >
         <span mix={css({ [lg]: { [collapsed]: { display: 'none' } } })}>{title}</span>
@@ -269,6 +279,9 @@ export function AdminShell(handle: Handle<{ children?: RemixNode }>) {
     const { t } = getAdmin(handle);
     return (
       <div mix={css({ minHeight: '100vh', backgroundColor: '#fff' })}>
+        <a href="#main" mix={skipLink}>
+          {t('nav.skip')}
+        </a>
         <aside
           mix={css({
             position: 'fixed',
@@ -326,21 +339,25 @@ export function AdminShell(handle: Handle<{ children?: RemixNode }>) {
               [lg]: { display: 'none' },
             })}
           >
+            {/*
+              The menu's toggle is the whole bar, and says it's the menu. The site's name is a
+              link, so it sits over the bar instead of in the toggle: a link in a toggle is two
+              controls in one, which a keyboard or a screen reader can't tell apart.
+            */}
             <details>
               <summary
+                aria-label={t('nav.menu')}
                 mix={css({
                   display: 'flex',
                   height: '3.5rem',
                   cursor: 'pointer',
                   listStyle: 'none',
                   alignItems: 'center',
-                  gap: '0.5rem',
                   paddingInline: '0.75rem',
                   '&::-webkit-details-marker': { display: 'none' },
                 })}
               >
                 <Icon name="menu" size="1.5rem" mix={css({ color: 'var(--neutral-700)' })} />
-                <Brand />
               </summary>
               <div
                 mix={css({
@@ -353,12 +370,27 @@ export function AdminShell(handle: Handle<{ children?: RemixNode }>) {
                 <NavList />
               </div>
             </details>
+            <Brand
+              styles={{
+                position: 'absolute',
+                top: 0,
+                // Past the bar's padding, the menu's icon and the space after it
+                left: '2.75rem',
+                maxWidth: 'calc(100% - 3.5rem)',
+                height: '3.5rem',
+                lineHeight: '3.5rem',
+              }}
+            />
           </header>
+          {/* The skip link's target. It takes the focus without a ring: it isn't a control. */}
           <main
+            id="main"
+            tabIndex={-1}
             mix={css({
               position: 'relative',
               zIndex: 20,
               padding: '1.5rem 1rem 4rem',
+              '&:focus': { outline: 'none' },
               [sm]: { paddingInline: '1.5rem' },
               [lg]: { paddingInline: '2rem' },
             })}

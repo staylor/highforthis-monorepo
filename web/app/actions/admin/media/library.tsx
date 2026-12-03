@@ -21,7 +21,7 @@ import { Message } from '#/ui/admin/message.tsx';
 import { Alert, HeaderAdd, Heading } from '#/ui/admin/page.tsx';
 import { CoverPicker } from '#/ui/admin/public/cover-picker.tsx';
 import { MediaUploader } from '#/ui/admin/public/media-uploader.tsx';
-import { input } from '#/ui/admin/public/styles.ts';
+import { input, pinkLink } from '#/ui/admin/public/styles.ts';
 import { uploadUrl } from '#/ui/public/media.ts';
 import { merge, text } from '#/ui/public/styles.ts';
 
@@ -170,6 +170,7 @@ export const mediaUpload = createAction(media.upload, {
             chooseFiles: t('media.chooseFiles'),
             edit: t('media.edit'),
             failed: t('media.uploadFailed'),
+            uploaded: t('media.uploaded', { name: '{name}' }),
           }}
         />
       </>,
@@ -282,7 +283,7 @@ function preview(upload: Media) {
 
 function details(t: TFunction, upload: Media) {
   const link = (crop: { fileName: string; width?: number | null; height?: number | null }) => (
-    <a href={uploadUrl(upload.destination, crop.fileName)}>
+    <a mix={pinkLink} href={uploadUrl(upload.destination, crop.fileName)}>
       {crop.width}
       {' x '}
       {crop.height}
@@ -428,9 +429,9 @@ async function editPage(context: AdminEditContext, failure?: SaveFailure) {
         buttonLabel={t('media.update')}
         meta={
           <div mix={css({ marginBlock: '1.5rem', display: 'block' })}>
-            <h3 mix={css({ marginBottom: '0.5rem', ...text.sm, fontWeight: 700 })}>
+            <h2 mix={css({ marginBottom: '0.5rem', ...text.sm, fontWeight: 700 })}>
               {t('admin.details')}
-            </h3>
+            </h2>
             {details(t, upload)}
           </div>
         }

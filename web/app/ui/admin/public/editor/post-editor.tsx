@@ -22,7 +22,12 @@ interface PostEditorProps {
   editorState: string;
   labels: {
     placeholder: string;
+    /** The toolbar over selected text, and what each of its buttons does. */
+    formatting: string;
+    formats: Record<InlineFormat, string>;
+    /** The button at the start of a line and the toolbar it opens, and what each block type is. */
     blockTypes: string;
+    blocks: Record<Exclude<BlockStyle, 'album'>, string>;
     albumSearch: AlbumSearchLabels;
     media: string;
     videos: string;
@@ -33,7 +38,8 @@ interface PostEditorProps {
 
 const iconSize = '1rem';
 
-const blockLabels: Record<Exclude<BlockStyle, 'album'>, RemixNode> = {
+// What a button shows. Most are icons, so each button also has a label for a screen reader.
+const blockFaces: Record<Exclude<BlockStyle, 'album'>, RemixNode> = {
   h2: 'H2',
   h3: 'H3',
   'atomic-image': <Icon name="media" size={iconSize} />,
@@ -52,7 +58,7 @@ const inlineIcons: Partial<Record<InlineFormat, IconName>> = {
   code: 'code',
 };
 
-function inlineLabel(format: InlineFormat): RemixNode {
+function inlineFace(format: InlineFormat): RemixNode {
   const icon = inlineIcons[format];
   if (icon) {
     return <Icon name={icon} size={iconSize} />;
@@ -68,20 +74,29 @@ function inlineLabel(format: InlineFormat): RemixNode {
   );
 }
 
-// Toolbars grow from nothing when they show: their style attribute sets the scale
-const toolbar = {
+// What floats by the caret grows from nothing when it shows, with a style attribute. Until then
+// it's hidden as well, so neither Tab nor a screen reader finds a button that isn't there to see.
+const floating = {
   position: 'absolute',
+  scale: 0,
+  visibility: 'hidden',
+  transition: 'scale 150ms var(--ease), visibility 150ms',
+} as const;
+const shown = { scale: '1', visibility: 'visible' };
+
+const toolbar = css({
+  ...floating,
   zIndex: 50,
   borderRadius: '0.25rem',
   border: '1px solid var(--gray-200)',
   backgroundColor: '#fff',
   padding: '0.25rem',
   boxShadow: 'var(--shadow-lg)',
-  scale: 0,
-  transition: 'scale 150ms var(--ease)',
-} as const;
+});
 
-// Dark while its style is on
+const focusRing = { outline: 'none', '&:focus-visible': { boxShadow: '0 0 0 2px var(--pink)' } };
+
+// Dark, on gray, while its style is on
 const styleButton = css({
   display: 'flex',
   minWidth: '1.75rem',
@@ -90,33 +105,16 @@ const styleButton = css({
   cursor: 'pointer',
   alignItems: 'center',
   justifyContent: 'center',
-  color: 'var(--detail)',
-  '&:first-child': { borderStartStartRadius: '0.25rem', borderEndStartRadius: '0.25rem' },
-  '&:last-child': { borderStartEndRadius: '0.25rem', borderEndEndRadius: '0.25rem' },
+  borderRadius: '0.25rem',
+  color: 'var(--gray-500)',
+  ...focusRing,
   '&:hover': { color: 'var(--dark)' },
-  '&[data-active]': { color: 'var(--dark)', '&:hover': { color: 'var(--pink)' } },
+  '&[aria-pressed="true"]': {
+    backgroundColor: 'var(--gray-200)',
+    color: 'var(--dark)',
+    '&:hover': { color: 'var(--pink-text)' },
+  },
 });
-
-/** A toolbar button. It acts on mousedown and keeps the focus in the editor. */
-function StyleButton(handle: Handle<{ active: boolean; label: RemixNode; onToggle: () => void }>) {
-  return () => (
-    <span
-      role="button"
-      tabIndex={-1}
-      data-active={handle.props.active || undefined}
-      mix={[
-        styleButton,
-        on('mousedown', (event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          handle.props.onToggle();
-        }),
-      ]}
-    >
-      {handle.props.label}
-    </span>
-  );
-}
 
 const controls = css({
   position: 'relative',
@@ -126,6 +124,102 @@ const controls = css({
   ...text.sm,
   userSelect: 'none',
 });
+
+/** A mouse press on a button leaves the focus, and so the selection, in the editor. */
+function keepFocus(event: MouseEvent) {
+  event.preventDefault();
+  event.stopPropagation();
+}
+
+interface ToolbarButton {
+  /** What it does, for a screen reader. */
+  label: string;
+  face: RemixNode;
+  /** Whether its style is on. A button that opens a picker has no such state. */
+  active?: boolean;
+  press: () => void;
+}
+
+interface ToolbarProps {
+  label: string;
+  buttons: ToolbarButton[];
+  visible: boolean;
+  /** Where it floats, from the editor's top left corner. */
+  top: string;
+  left: string;
+  /** Told of the toolbar's element once it's rendered. */
+  mount?: (toolbar: HTMLElement, signal: AbortSignal) => void;
+  /** Gives the focus back to the editor. */
+  toEditor: () => void;
+}
+
+/**
+ * A row of buttons that floats by the caret. Tab stops at one of them, and the arrow keys move
+ * along the row. A press from the keyboard gives the focus back to the editor before it acts, so
+ * it does what a mouse's would, and so does Escape.
+ */
+function Toolbar(handle: Handle<ToolbarProps>) {
+  // The button Tab stops at: the one the arrow keys last moved to
+  let stop = 0;
+
+  return () => {
+    const { label, buttons, visible, top, left, mount, toEditor } = handle.props;
+    return (
+      <div
+        role="toolbar"
+        aria-label={label}
+        style={{ top, left, ...(visible ? shown : null) }}
+        mix={[
+          toolbar,
+          mount && ref((node, signal) => mount(node as HTMLElement, signal)),
+          on('keydown', (event) => {
+            if (event.key === 'Escape') {
+              toEditor();
+              return;
+            }
+            const moves: Record<string, number | undefined> = {
+              ArrowRight: stop + 1,
+              ArrowLeft: stop - 1,
+              Home: 0,
+              End: buttons.length - 1,
+            };
+            const to = moves[event.key];
+            if (to === undefined) {
+              return;
+            }
+            event.preventDefault();
+            stop = (to + buttons.length) % buttons.length;
+            event.currentTarget.querySelectorAll('button')[stop]?.focus();
+            handle.update();
+          }),
+        ]}
+      >
+        <div mix={controls}>
+          {buttons.map((button, index) => (
+            <button
+              type="button"
+              aria-label={button.label}
+              aria-pressed={
+                button.active === undefined ? undefined : button.active ? 'true' : 'false'
+              }
+              tabIndex={index === stop ? 0 : -1}
+              mix={[
+                styleButton,
+                on('mousedown', (event) => keepFocus(event)),
+                on('click', () => {
+                  toEditor();
+                  button.press();
+                }),
+              ]}
+            >
+              {button.face}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  };
+}
 
 export const PostEditor = clientEntry(
   import.meta.url,
@@ -138,6 +232,7 @@ export const PostEditor = clientEntry(
     const inline = createInlineToolbar(postEditor.editor);
     const block = createBlockToolbar(postEditor.editor);
     let field: HTMLInputElement | null = null;
+    let content: HTMLElement | null = null;
 
     // Redraws whenever the placeholder or a toolbar changes, until the editor goes away
     const watch = (store: Store<unknown>) => {
@@ -152,7 +247,8 @@ export const PostEditor = clientEntry(
       if (!field) {
         return;
       }
-      const unmount = postEditor.mount(root as HTMLElement, field);
+      content = root as HTMLElement;
+      const unmount = postEditor.mount(content, field);
       const unregister = block.register();
       signal.addEventListener('abort', () => {
         unregister();
@@ -160,11 +256,18 @@ export const PostEditor = clientEntry(
       });
     };
 
+    // A toolbar's button has the focus when the keyboard presses it. The selection is still in
+    // the editor, which takes the focus back without moving it.
+    const toEditor = () => {
+      if (document.activeElement !== content) {
+        content?.focus({ preventScroll: true });
+      }
+    };
+
     return () => {
       const { labels } = handle.props;
       const inlineState = inline.get();
       const blockState = block.get();
-      const pick = (style: BlockStyle) => () => block.choose(style);
       return (
         <>
           <input
@@ -207,11 +310,13 @@ export const PostEditor = clientEntry(
                 ]}
                 contentEditable
                 role="textbox"
+                aria-multiline="true"
                 spellcheck
                 aria-label={labels.placeholder}
               />
               {postEditor.placeholder.get() && (
                 <div
+                  aria-hidden="true"
                   mix={css({
                     position: 'absolute',
                     top: '15px',
@@ -220,7 +325,7 @@ export const PostEditor = clientEntry(
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
                     fontSize: '15px',
-                    color: '#999',
+                    color: 'var(--muted)',
                     userSelect: 'none',
                     pointerEvents: 'none',
                   })}
@@ -230,76 +335,63 @@ export const PostEditor = clientEntry(
               )}
             </div>
             {/* The inline toolbar, over selected text */}
-            <div
-              mix={[
-                css(toolbar),
-                ref((node, signal) => {
-                  const unregister = inline.register(node as HTMLElement);
-                  signal.addEventListener('abort', unregister);
-                }),
-              ]}
-              style={{
-                left: `${inlineState.left}px`,
-                top: `${inlineState.top}px`,
-                scale: inlineState.visible ? '1' : undefined,
-              }}
-            >
-              <div mix={controls}>
-                {INLINE_FORMATS.map((format) => (
-                  <StyleButton
-                    active={inlineState.formats[format]}
-                    label={inlineLabel(format)}
-                    onToggle={() => inline.toggleFormat(format)}
-                  />
-                ))}
-              </div>
-            </div>
+            <Toolbar
+              label={labels.formatting}
+              visible={inlineState.visible}
+              top={`${inlineState.top}px`}
+              left={`${inlineState.left}px`}
+              mount={(node, signal) => signal.addEventListener('abort', inline.register(node))}
+              toEditor={toEditor}
+              buttons={INLINE_FORMATS.map((format) => ({
+                label: labels.formats[format],
+                face: inlineFace(format),
+                active: inlineState.formats[format],
+                press: () => inline.toggleFormat(format),
+              }))}
+            />
             {/* The block button at the start of a line, and the block types it opens */}
-            <div
-              role="button"
-              tabIndex={0}
+            <button
+              type="button"
               aria-label={labels.blockTypes}
               aria-expanded={blockState.open ? 'true' : 'false'}
-              style={{ top: `${blockState.top}px`, scale: blockState.visible ? '1' : undefined }}
+              style={{ top: `${blockState.top}px`, ...(blockState.visible ? shown : null) }}
               mix={[
                 css({
-                  position: 'absolute',
+                  ...floating,
                   left: '-1.875rem',
                   display: 'block',
+                  borderRadius: '9999px',
                   cursor: 'pointer',
-                  color: 'var(--detail)',
-                  scale: 0,
-                  transition: 'scale 150ms var(--ease)',
-                  '&:hover': { color: 'var(--detail-dark)' },
+                  color: 'var(--gray-500)',
+                  ...focusRing,
+                  '&:hover': { color: 'var(--dark)' },
                 }),
-                on('mousedown', (event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  block.toggleOpen();
+                on('mousedown', (event) => keepFocus(event)),
+                on('click', () => block.toggleOpen()),
+                on('keydown', (event) => {
+                  if (event.key === 'Escape') {
+                    toEditor();
+                  }
                 }),
               ]}
             >
               <Icon name={blockState.open ? 'closeCircle' : 'plusCircle'} size="1.5rem" />
-            </div>
-            <div
-              mix={css({ ...toolbar, left: '-1.75rem' })}
-              style={{
-                top: `${blockState.toolbarTop}px`,
-                scale: blockState.visible && blockState.open ? '1' : undefined,
-              }}
-            >
-              <div mix={controls}>
-                {BLOCK_TYPES.map((type) => (
-                  <StyleButton
-                    active={blockState.style === type.style}
-                    label={
-                      type.style === 'album' ? labels.albumSearch.album : blockLabels[type.style]
-                    }
-                    onToggle={pick(type.style)}
-                  />
-                ))}
-              </div>
-            </div>
+            </button>
+            <Toolbar
+              label={labels.blockTypes}
+              visible={blockState.visible && blockState.open}
+              top={`${blockState.toolbarTop}px`}
+              left="-1.75rem"
+              toEditor={toEditor}
+              buttons={BLOCK_TYPES.map((type) => ({
+                label:
+                  type.style === 'album' ? labels.albumSearch.album : labels.blocks[type.style],
+                face: type.style === 'album' ? labels.albumSearch.album : blockFaces[type.style],
+                // A block type is on or off for the line. A picker adds a block of its own.
+                active: 'picker' in type ? undefined : blockState.style === type.style,
+                press: () => block.choose(type.style),
+              }))}
+            />
           </div>
           <PickerModal
             open={blockState.picker === 'album'}

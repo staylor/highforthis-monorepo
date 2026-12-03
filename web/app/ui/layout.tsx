@@ -8,7 +8,7 @@ import { Link } from './link.tsx';
 import { DarkMode } from './public/dark-mode.tsx';
 import { MobileMenu } from './public/mobile-menu.tsx';
 import { NavLink } from './public/nav-link.tsx';
-import { lg, md, text } from './public/styles.ts';
+import { lg, md, skipLink, text } from './public/styles.ts';
 import { SocialIcons } from './social-icons.tsx';
 
 const centered = {
@@ -75,6 +75,9 @@ export function Layout(handle: Handle<{ children?: RemixNode }>) {
           flexDirection: 'column',
         })}
       >
+        <a href="#main" mix={skipLink}>
+          {t('nav.skip')}
+        </a>
         <header
           mix={css({
             position: 'sticky',
@@ -100,6 +103,7 @@ export function Layout(handle: Handle<{ children?: RemixNode }>) {
             </Link>
 
             <nav
+              aria-label={t('nav.main')}
               mix={css({
                 display: 'none',
                 alignItems: 'center',
@@ -132,18 +136,22 @@ export function Layout(handle: Handle<{ children?: RemixNode }>) {
               <MobileMenu
                 pathname={pathname}
                 links={links}
-                labels={{ menu: t('nav.menu'), darkMode: t('nav.darkMode') }}
+                labels={{ menu: t('nav.menu'), nav: t('nav.main'), darkMode: t('nav.darkMode') }}
               />
             </div>
           </div>
         </header>
 
+        {/* The skip link's target. It takes the focus without a ring: it isn't a control. */}
         <main
+          id="main"
+          tabIndex={-1}
           mix={css({
             ...centered,
             width: '100%',
             flexGrow: 1,
             paddingBlock: '3rem',
+            '&:focus': { outline: 'none' },
           })}
         >
           {handle.props.children}
@@ -198,7 +206,7 @@ export function Layout(handle: Handle<{ children?: RemixNode }>) {
                 ...text.xs,
                 color: 'var(--muted)',
                 // The copyright text is HTML from the site settings, cut down to links and text
-                '& a': { color: 'var(--pink)', textDecoration: 'underline' },
+                '& a': { color: 'var(--pink-text)', textDecoration: 'underline' },
               })}
               innerHTML={unsafeHTML(sanitizeInlineHTML(siteSettings?.copyrightText ?? ''))}
             />

@@ -1,4 +1,4 @@
-import { clientEntry, css, on, type Handle } from 'remix/component';
+import { clientEntry, css, on, ref, type Handle } from 'remix/component';
 
 import { colorTransition, text } from '#/ui/public/styles.ts';
 
@@ -46,6 +46,7 @@ export const TagsInput = clientEntry(
   function TagsInput(handle: Handle<TagsInputProps>) {
     let tags: string[] | null = null;
     const current = () => (tags ??= [...handle.props.tags]);
+    let field: HTMLInputElement | undefined;
 
     return () => {
       const { name, placeholder, removeLabel } = handle.props;
@@ -57,6 +58,7 @@ export const TagsInput = clientEntry(
             aria-label={placeholder}
             mix={[
               wideInput,
+              ref((node: HTMLInputElement) => (field = node)),
               on('keydown', (event) => {
                 if (event.key !== 'Enter') {
                   return;
@@ -82,9 +84,11 @@ export const TagsInput = clientEntry(
                   aria-label={removeLabel.replace('{{tag}}', tag)}
                   mix={[
                     removeButton,
-                    on('click', () => {
+                    on('click', async () => {
                       tags = current().filter((other) => other !== tag);
-                      handle.update();
+                      // The button goes with its tag, so the keyboard goes back to the field
+                      await handle.update();
+                      field?.focus();
                     }),
                   ]}
                 >

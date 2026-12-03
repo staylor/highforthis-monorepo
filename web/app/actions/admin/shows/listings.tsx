@@ -131,6 +131,7 @@ async function renderListingsPage(
           <NavigateSelect
             value={venueId ? listingsRoute.index.href({ venueId }) : ''}
             placeholder={t('shows.listings.chooseVenue')}
+            hint={t('shows.listings.chooseVenueHint')}
             choices={choices}
           />
         </div>

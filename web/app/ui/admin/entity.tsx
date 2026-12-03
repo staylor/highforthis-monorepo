@@ -18,7 +18,7 @@ export function PageLink(handle: Handle<{ href: string; children?: RemixNode }>)
         marginInline: '1rem',
         display: 'inline-block',
         ...text.sm,
-        color: 'var(--pink)',
+        color: 'var(--pink-text)',
         textDecoration: 'underline',
       })}
     >

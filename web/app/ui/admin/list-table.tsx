@@ -107,9 +107,9 @@ export function TitleCell(handle: Handle<TitleCellProps>) {
             </>
           )}
         </strong>
-        <nav mix={css(text.sm)}>
+        <div mix={css(text.sm)}>
           {actions.flatMap((action, i) => (i === 0 ? [action] : [' | ', action]))}
-        </nav>
+        </div>
       </>
     );
   };
@@ -207,6 +207,7 @@ export function ListFilter(handle: Handle<ListFilterProps>) {
           name={name}
           value={url.searchParams.get(name) ?? ''}
           placeholder={placeholder}
+          hint={t('table.filterHint')}
           choices={choices}
         />
         <noscript>
@@ -275,18 +276,23 @@ function Pagination(handle: Handle<{ connection: Connection; perPage: number; to
       const query = params.toString();
       return query ? `${url.pathname}?${query}` : url.pathname;
     };
-    const step = (to: number | null, label: string) =>
+    // An arrow says nothing to a screen reader, so a link says where it goes, and an arrow with
+    // nowhere to go is left out
+    const step = (to: number | null, arrow: string, label: string) =>
       to === null ? (
-        <span mix={disabledStep}>{label}</span>
+        <span aria-hidden="true" mix={disabledStep}>
+          {arrow}
+        </span>
       ) : (
-        <a href={href(to)} mix={linkStep}>
-          {label}
+        <a href={href(to)} aria-label={label} mix={linkStep}>
+          {arrow}
         </a>
       );
     const count = (text: string) => <strong mix={pageCount}>{text}</strong>;
 
     return (
       <nav
+        aria-label={handle.props.top ? t('pagination.label') : t('pagination.labelBelow')}
         mix={css({
           ...text.sm,
           userSelect: 'none',
@@ -294,11 +300,11 @@ function Pagination(handle: Handle<{ connection: Connection; perPage: number; to
         })}
       >
         {count(t('pagination.items', { count: total }))}
-        {step(paginated ? 1 : null, '«')}
-        {step(previousPage, '‹')}
+        {step(paginated ? 1 : null, '«', t('pagination.first'))}
+        {step(previousPage, '‹', t('pagination.previous'))}
         {count(t('pagination.pages', { page: paginated ? currentPage : firstPage, pages }))}
-        {step(nextPage, '›')}
-        {step(currentPage !== pages ? pages : null, '»')}
+        {step(nextPage, '›', t('pagination.next'))}
+        {step(currentPage !== pages ? pages : null, '»', t('pagination.last'))}
       </nav>
     );
   };
@@ -310,12 +316,18 @@ interface ListTableProps {
   deletable?: boolean;
   filters?: RemixNode;
   perPage?: number;
+  /** What to call a row, for its checkbox. A row's title or name, unless this says otherwise. */
+  rowName?: (node: any) => string | null | undefined;
 }
+
+const titleOrName = (node: { id: string; title?: string | null; name?: string | null }) =>
+  node.title || node.name;
 
 export function ListTable(handle: Handle<ListTableProps>) {
   return () => {
     const { t } = getAdmin(handle);
     const { connection, columns, deletable = true, filters, perPage = PER_PAGE } = handle.props;
+    const { rowName = titleOrName } = handle.props;
     const failedMessage = (
       <Message param="deleteFailed" text={(count) => t('table.deleteFailed', { count })} />
     );
@@ -332,17 +344,28 @@ export function ListTable(handle: Handle<ListTableProps>) {
     }
 
     // The column labels, above the rows and again below them, each with a box that selects every
-    // row. They take a column's width but stay left-aligned.
-    const headerRow = (border: Styles) => (
-      <tr>
-        <th mix={css({ ...cell, width: '2.25rem', ...border })}>
-          {deletable ? <SelectAll label={t('table.selectAll')} /> : null}
-        </th>
-        {columns.map((column) => (
-          <th mix={css(merge(column.styles, cell, border))}>{column.label}</th>
-        ))}
-      </tr>
-    );
+    // row. They take a column's width but stay left-aligned. The ones above head the columns. The
+    // ones below are for the eye, and so is a column without a label: plain cells in bold, since a
+    // screen reader would say a second heading for each cell, or an empty one.
+    const headerRow = (border: Styles, heads: boolean) => {
+      const styles = { ...cell, fontWeight: 700, ...border } satisfies Styles;
+      return (
+        <tr>
+          <td mix={css({ ...styles, width: '2.25rem' })}>
+            {deletable ? <SelectAll label={t('table.selectAll')} /> : null}
+          </td>
+          {columns.map((column) =>
+            heads && column.label ? (
+              <th scope="col" mix={css(merge(column.styles, styles))}>
+                {column.label}
+              </th>
+            ) : (
+              <td mix={css(merge(column.styles, styles))}>{column.label}</td>
+            )
+          )}
+        </tr>
+      );
+    };
 
     return (
       <>
@@ -376,43 +399,46 @@ export function ListTable(handle: Handle<ListTableProps>) {
         {/* horizontal scroll instead of unreadable columns on narrow screens */}
         <div mix={tableScroller}>
           <table mix={table}>
-            <thead>{headerRow({ borderBottom: '1px solid var(--detail)' })}</thead>
+            <thead>{headerRow({ borderBottom: '1px solid var(--detail)' }, true)}</thead>
             <tbody>
-              {connection.edges.map(({ node }) => (
-                <tr mix={css({ '&:nth-child(even)': { backgroundColor: 'var(--neutral-50)' } })}>
-                  <th mix={css({ ...cell, verticalAlign: 'top' })}>
-                    {deletable && (
-                      <input
-                        type="checkbox"
-                        name="ids"
-                        value={node.id}
-                        form={BULK_FORM}
-                        aria-label={t('table.select')}
-                        mix={checkbox}
-                      />
-                    )}
-                  </th>
-                  {columns.map((column) => (
-                    <td
-                      mix={css(
-                        merge(
-                          {
-                            padding: '0.5rem 0.625rem',
-                            verticalAlign: 'top',
-                            ...text.sm,
-                            overflowWrap: 'break-word',
-                          },
-                          column.styles
-                        )
+              {connection.edges.map(({ node }) => {
+                const name = rowName(node);
+                return (
+                  <tr mix={css({ '&:nth-child(even)': { backgroundColor: 'var(--neutral-50)' } })}>
+                    <td mix={css({ ...cell, verticalAlign: 'top' })}>
+                      {deletable && (
+                        <input
+                          type="checkbox"
+                          name="ids"
+                          value={node.id}
+                          form={BULK_FORM}
+                          aria-label={name ? t('table.selectRow', { name }) : t('table.select')}
+                          mix={checkbox}
+                        />
                       )}
-                    >
-                      {column.render(node)}
                     </td>
-                  ))}
-                </tr>
-              ))}
+                    {columns.map((column) => (
+                      <td
+                        mix={css(
+                          merge(
+                            {
+                              padding: '0.5rem 0.625rem',
+                              verticalAlign: 'top',
+                              ...text.sm,
+                              overflowWrap: 'break-word',
+                            },
+                            column.styles
+                          )
+                        )}
+                      >
+                        {column.render(node)}
+                      </td>
+                    ))}
+                  </tr>
+                );
+              })}
             </tbody>
-            <tfoot>{headerRow({ borderTop: '1px solid var(--detail)' })}</tfoot>
+            <tfoot>{headerRow({ borderTop: '1px solid var(--detail)' }, false)}</tfoot>
           </table>
         </div>
         <section mix={css({ marginBlock: '1rem', display: 'flex', justifyContent: 'flex-end' })}>

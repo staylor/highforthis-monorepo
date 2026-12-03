@@ -23,7 +23,7 @@ const tab = css({
   color: 'var(--muted)',
   ...colorTransition,
   '&:hover': { color: 'light-dark(var(--neutral-900), #fff)' },
-  '&[aria-current="page"]': { borderBottomColor: 'var(--pink)', color: 'var(--pink)' },
+  '&[aria-current="page"]': { borderBottomColor: 'var(--pink)', color: 'var(--pink-text)' },
 });
 
 /** The shows' pages: what's coming up, what we've been to, and who and where we've seen most. */

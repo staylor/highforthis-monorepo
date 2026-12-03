@@ -5,6 +5,7 @@ import {
   preloadShim,
 } from 'remix/multiple-import-maps-polyfill';
 
+import { announcePages } from './announce.ts';
 import { trackViews } from './rum-views.ts';
 
 const app = run({
@@ -37,6 +38,8 @@ app
 window.navigation?.addEventListener('navigate', () => root.removeAttribute('data-hydrated'));
 window.navigation?.addEventListener('navigatesuccess', markHydrated);
 window.navigation?.addEventListener('navigateerror', markHydrated);
+
+announcePages(window.navigation);
 
 // The analytics SDKs weigh more than the site's own scripts, so they load once the page has and
 // the browser is idle, rather than compete with the page for the network and the main thread. The

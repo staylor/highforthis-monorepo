@@ -24,6 +24,8 @@ interface SetlistsProps {
     /** "{{percentage}}% of {{shows}} shows across {{weekends}} weekends" */
     share: string;
     clear: string;
+    /** What the clear button does, for screen readers: it shows only an x */
+    clearLabel: string;
     /** What picking a song does, and what the shaded ones are */
     hint: string;
   };
@@ -69,6 +71,28 @@ const songItem = css({
 
 const songButton = css({ width: '100%', cursor: 'pointer', textAlign: 'left' });
 
+// How often the picked song was played, which stays under the site's header as the page scrolls.
+// It's there all along, and empty until a song is picked, so a screen reader says what fills it.
+const result = css({
+  position: 'sticky',
+  top: '4.5rem',
+  zIndex: 10,
+  ...text.sm,
+  [sm]: text.base,
+  '&[data-open]': {
+    marginBottom: '1rem',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '0.75rem',
+    borderRadius: '0.75rem',
+    backgroundColor: 'var(--pink)',
+    boxShadow: 'var(--shadow-lg)',
+    padding: '0.75rem 1rem',
+    color: '#fff',
+  },
+});
+
 const setName = css({
   marginBottom: '0.25rem',
   ...text.xs,
@@ -92,7 +116,7 @@ const counts = css({
     borderBottom: '1px solid var(--card-border)',
     paddingBlock: '0.25rem',
   },
-  '& span': { fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: 'var(--pink)' },
+  '& span': { fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: 'var(--pink-text)' },
 });
 
 /** The sphere page's setlists, with song highlighting and stats. */
@@ -101,10 +125,12 @@ export const Setlists = clientEntry(
   function Setlists(handle: Handle<SetlistsProps>) {
     let currentSong = '';
     let showStats = false;
+    // The song's button that was pressed last, where the keyboard goes back to
+    let picked: HTMLElement | undefined;
 
     const select = (song: string) => {
       currentSong = currentSong === song ? '' : song;
-      handle.update();
+      return handle.update();
     };
 
     return () => {
@@ -123,21 +149,33 @@ export const Setlists = clientEntry(
       }
 
       const setlistSet = (label: string, songs: string[], spaced = false) => (
-        <ul mix={spaced ? css({ marginBottom: '1.5rem' }) : undefined}>
-          <li mix={setName}>{label}</li>
-          {songs.map((song) => (
-            <li
-              key={song}
-              data-current={currentSong === song || undefined}
-              data-once={stats[song] === 1 || undefined}
-              mix={songItem}
-            >
-              <button type="button" mix={[songButton, on('click', () => select(song))]}>
-                {song}
-              </button>
-            </li>
-          ))}
-        </ul>
+        <div mix={spaced ? css({ marginBottom: '1.5rem' }) : undefined}>
+          <h3 mix={setName}>{label}</h3>
+          <ul>
+            {songs.map((song) => (
+              <li
+                key={song}
+                data-current={currentSong === song || undefined}
+                data-once={stats[song] === 1 || undefined}
+                mix={songItem}
+              >
+                <button
+                  type="button"
+                  aria-pressed={currentSong === song}
+                  mix={[
+                    songButton,
+                    on('click', (event) => {
+                      picked = event.currentTarget;
+                      void select(song);
+                    }),
+                  ]}
+                >
+                  {song}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       );
 
       return (
@@ -167,7 +205,7 @@ export const Setlists = clientEntry(
             <p mix={css({ ...text.sm, color: 'var(--muted)' })}>{messages.hint}</p>
           </div>
           {/*
-            A ternary, not `{currentSong && …}`: with remix@3.2.0, when a hydrated slot
+            Ternaries, not `{currentSong && …}`: with remix@3.2.0, when a hydrated slot
             holding '' became an element, the element was appended after its later siblings.
           */}
           {showStats ? (
@@ -181,50 +219,42 @@ export const Setlists = clientEntry(
                 ))}
               </ul>
             </div>
-          ) : currentSong ? (
-            // Under the site's header, which stays at the top too
-            <div
-              mix={css({
-                position: 'sticky',
-                top: '4.5rem',
-                zIndex: 10,
-                marginBottom: '1rem',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '0.75rem',
-                borderRadius: '0.75rem',
-                backgroundColor: 'var(--pink)',
-                boxShadow: 'var(--shadow-lg)',
-                padding: '0.75rem 1rem',
-                ...text.sm,
-                color: '#fff',
-                [sm]: text.base,
-              })}
-            >
-              <p>
-                {markup(stats[currentSong] === 1 ? messages.songOne : messages.songOther, {
-                  song: currentSong,
-                  count: stats[currentSong],
-                })}{' '}
-                ({stats[currentSong] === weekends ? messages.weekend : songPercentage}
-                ).
+          ) : (
+            <div data-open={currentSong ? '' : undefined} mix={result}>
+              <p role="status">
+                {currentSong ? (
+                  <>
+                    {markup(stats[currentSong] === 1 ? messages.songOne : messages.songOther, {
+                      song: currentSong,
+                      count: stats[currentSong],
+                    })}{' '}
+                    ({stats[currentSong] === weekends ? messages.weekend : songPercentage}
+                    ).
+                  </>
+                ) : null}
               </p>
-              <button
-                type="button"
-                mix={[
-                  css({ cursor: 'pointer', padding: '0 0.25rem' }),
-                  on('click', () => select(currentSong)),
-                ]}
-              >
-                <strong>{messages.clear}</strong>
-              </button>
+              {currentSong ? (
+                <button
+                  type="button"
+                  aria-label={messages.clearLabel}
+                  mix={[
+                    css({ cursor: 'pointer', padding: '0 0.25rem' }),
+                    on('click', async () => {
+                      // The button goes with the song, so the keyboard goes back to the song's
+                      await select(currentSong);
+                      picked?.focus();
+                    }),
+                  ]}
+                >
+                  <strong>{messages.clear}</strong>
+                </button>
+              ) : null}
             </div>
-          ) : null}
+          )}
           <div mix={nights}>
             {setlists.map(({ date, sets: [set1, set2, encore] }) => (
               <div key={date} mix={night}>
-                <p mix={css({ marginBottom: '0.75rem', ...text.lg, fontWeight: 800 })}>{date}</p>
+                <h2 mix={css({ marginBottom: '0.75rem', ...text.lg, fontWeight: 800 })}>{date}</h2>
                 <div mix={sets}>
                   {setlistSet(messages.set1, set1)}
                   <div>

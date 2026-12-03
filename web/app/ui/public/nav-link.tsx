@@ -29,7 +29,7 @@ const navLinkStyle = css({
   ...colorTransition,
   color: 'var(--muted)',
   '&:hover': { color: 'light-dark(var(--neutral-900), #fff)' },
-  '&[aria-current="page"]': { color: 'var(--pink)' },
+  '&[aria-current="page"]': { color: 'var(--pink-text)' },
 });
 
 /** A nav link, active when its href matches the pathname prop. */

@@ -14,6 +14,7 @@ import {
   ShowsListItems,
   ShowsTable,
   showsGridFragment,
+  type ShowsHeadings,
   type ShowsView,
 } from '#/ui/shows/shows.tsx';
 
@@ -122,6 +123,7 @@ export function HistoryPage(
             <YearSelect
               value={year ?? ''}
               label={t('shows.byYear')}
+              hint={t('nav.yearHint')}
               placeholder={t('nav.years')}
               years={years}
               allHref={allYears}
@@ -150,15 +152,22 @@ export function HistoryRows(
     year?: string;
     previous?: string;
     label: string;
+    headings: ShowsHeadings;
   }>
 ) {
   return () => {
-    const { shows, view, year, previous, label } = handle.props;
+    const { shows, view, year, previous, label, headings } = handle.props;
     const next = nextPage(shows, year);
     const more = next && <MoreShows next={next} view={view} label={label} />;
     return view === 'grid' ? (
       <>
-        <ShowsTable shows={shows} showMonths={false} newestFirst previous={previous} />
+        <ShowsTable
+          shows={shows}
+          headings={headings}
+          showMonths={false}
+          newestFirst
+          previous={previous}
+        />
         {more}
       </>
     ) : (
