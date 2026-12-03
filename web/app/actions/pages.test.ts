@@ -224,9 +224,9 @@ describe('the home page', () => {
     assert.equal(meta(html, 'og:type'), 'website');
     assert.equal(meta(html, 'twitter:site'), '@highforthisss');
     assert.equal(meta(html, 'robots'), undefined);
-    // The latest video's picture, as the page has none of its own
-    assert.equal(meta(html, 'og:image'), 'https://i.ytimg.com/vi/1/hq.jpg');
-    assert.equal(meta(html, 'og:image:alt'), 'Video 1');
+    // The site's own picture, not its latest video's: a link to the home page is one to the site
+    assert.equal(meta(html, 'og:image'), 'https://highforthis.com/share.png');
+    assert.equal(meta(html, 'og:image:alt'), 'High for This');
     // Who the site is, and where else it is
     const { WebSite, Organization } = structured(html);
     assert.equal(WebSite.name, 'High for This');
@@ -347,9 +347,10 @@ describe('posts', () => {
     assert.match(html, /<title>Posts » High for This<\/title>/);
     assert.match(meta(html, 'description') ?? '', /^Posts from High for This/);
     assert.equal(canonical(html), 'https://highforthis.com/posts');
-    // Without a picture of its own, a page is shared with the site's icon, shown small
-    assert.equal(meta(html, 'og:image'), 'https://highforthis.com/favicon.png');
-    assert.equal(meta(html, 'twitter:card'), 'summary');
+    // Without a picture of its own, a page is shared with the site's, shown large
+    assert.equal(meta(html, 'og:image'), 'https://highforthis.com/share.png');
+    assert.equal(meta(html, 'og:image:alt'), 'High for This');
+    assert.equal(meta(html, 'twitter:card'), 'summary_large_image');
     assert.match(textOf(html), /2 posts Posts /);
     assert.match(link(html, '/post/best-of-2024') ?? '', /Best of 2024/);
     assert.match(link(html, '/post/second-post') ?? '', /Second Post/);
@@ -1373,6 +1374,20 @@ describe('what a search engine finds', () => {
     assert.equal(meta(html, 'description'), undefined);
     assert.equal(meta(html, 'og:title'), undefined);
     assert.doesNotMatch(html, /application\/ld\+json/);
+  });
+
+  it("serves the site's picture, at the size a page shared with it says", async (t) => {
+    stubGraphQL(t, { App, Posts: { posts } });
+    const { html } = await page(routes.posts.href());
+    const picture = new URL(meta(html, 'og:image') ?? '');
+    assert.equal(picture.pathname, '/share.png');
+    const response = await router.fetch(new URL(picture.pathname, origin));
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-type'), 'image/png');
+    // A PNG says its width and height at the start of its first chunk
+    const file = new DataView(await response.arrayBuffer());
+    assert.equal(String(file.getUint32(16)), meta(html, 'og:image:width'));
+    assert.equal(String(file.getUint32(20)), meta(html, 'og:image:height'));
   });
 
   it('sends a path with a slash at its end to the path without, for good', async (t) => {

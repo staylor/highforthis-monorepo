@@ -60,7 +60,7 @@ Signing in is at `/login`, and the admin's pages are under `/admin`.
 
 ### Search and sharing
 
-`renderPage()` (`app/actions/render-page.tsx`) gives every page that's there the tags a search result and a shared link are made from, and `Document` writes them: a description, the page's own address (`<link rel="canonical">`, the site's URL and the page's path without its query string), Open Graph's and X's tags, and a picture, which is the site's icon unless the page has its own. A page that isn't there, or that failed, has none of them. An action says what it knows of its page in `renderPage()`'s options:
+`renderPage()` (`app/actions/render-page.tsx`) gives every page that's there the tags a search result and a shared link are made from, and `Document` writes them: a description, the page's own address (`<link rel="canonical">`, the site's URL and the page's path without its query string), Open Graph's and X's tags, and a picture, which is the site's own unless the page has one. The site's is `public/share.png`: its icon beside its name at 1200 by 630, both within the middle 630 so that a square crop keeps them. `siteImage()` (`app/lib/shared-images.ts`) says its size, so a file of another size needs that changed with it. A page that isn't there, or that failed, has none of them. An action says what it knows of its page in `renderPage()`'s options:
 
 - `description`: a sentence or two, which is cut at about 160 characters. Its strings are in `app/lib/strings.en.json`, with the page's others.
 - `image`: the page's picture, from `app/lib/shared-images.ts`: an upload in a size fit to share, an artist's artwork or a video's thumbnail.
