@@ -88,8 +88,6 @@ export default createController(routes, {
         const description = context.t('description');
         return renderPage(context, <HomePage data={data} artworkSeed={crypto.randomUUID()} />, {
           description,
-          // The latest video's picture: the page has no picture of its own
-          image: videoImage(data.videos?.edges[0]?.node),
           data: [
             website(site, { name, description, language: root.siteSettings?.language }),
             organization(site, name),

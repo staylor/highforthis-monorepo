@@ -3,8 +3,8 @@ import { css, type RemixNode } from 'remix/component';
 import type { Middleware } from 'remix/router';
 
 import { adminToken } from '#/lib/adminSession.ts';
-import type { SharedImage } from '#/lib/shared-images.ts';
-import { SITE_ICON, type Thing } from '#/lib/structured-data.ts';
+import { siteImage, type SharedImage } from '#/lib/shared-images.ts';
+import type { Thing } from '#/lib/structured-data.ts';
 import { summarize } from '#/lib/summary.ts';
 import type { AppContext } from '#/router.ts';
 import { routes } from '#/routes.ts';
@@ -105,7 +105,7 @@ interface PageOptions {
    * to /shows. A search engine keeps the two as one page, under this path.
    */
   canonical?: string;
-  /** A picture to share the page with. A page without one has the site's icon. */
+  /** A picture to share the page with. A page without one has the site's own. */
   image?: SharedImage | null;
   /** What Open Graph calls the page, when it's more than a page of a website: an article, say. */
   type?: string;
@@ -133,12 +133,7 @@ function pageMeta(context: AppContext, root: RootData, options: PageOptions): Pa
     title: options.title || name,
     description: summarize(options.description),
     url: options.noindex ? undefined : `${site}${options.canonical ?? context.url.pathname}`,
-    image: options.image ?? {
-      url: `${site}${SITE_ICON.path}`,
-      width: SITE_ICON.width,
-      height: SITE_ICON.height,
-      alt: name,
-    },
+    image: options.image ?? siteImage(site, name),
     type: options.type ?? 'website',
     noindex: options.noindex,
     data: options.data,

@@ -24,8 +24,8 @@ function thing(type: string, properties: Record<string, unknown>): Thing {
   return { '@type': type, ...Object.fromEntries(known) };
 }
 
-/** The site's icon, which is also its logo and the picture a page without its own is shared with. */
-export const SITE_ICON = { path: '/favicon.png', width: 316, height: 316 };
+/** The site's icon, which is also its logo. */
+const SITE_ICON = '/favicon.png';
 
 const organizationId = (site: string) => `${site}/#organization`;
 
@@ -38,7 +38,7 @@ export const organization = (site: string, name: string) =>
     '@id': organizationId(site),
     name,
     url: `${site}/`,
-    logo: `${site}${SITE_ICON.path}`,
+    logo: `${site}${SITE_ICON}`,
     sameAs: socialUrls,
   });
 

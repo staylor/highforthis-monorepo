@@ -1,6 +1,7 @@
 import { artworkUrl, uploadUrl } from '#/ui/public/media.ts';
 
-// The picture a link to a page is shared with, from the pictures the page shows.
+// The picture a link to a page is shared with: one of the pictures the page shows, or the site's
+// own.
 
 /** A picture for a link to a page, wherever the link is shared. */
 export interface SharedImage {
@@ -10,6 +11,18 @@ export interface SharedImage {
   /** What it shows, for someone who can't see it. */
   alt?: string;
 }
+
+/**
+ * The site's own picture, for a page that shows none: its icon beside its name, in the shape a
+ * shared link shows a picture in. Both are in its middle, which is what's left of it where a link
+ * has a square picture. It's `public/share.png`, and its size here is that file's.
+ */
+export const siteImage = (site: string, alt: string): SharedImage => ({
+  url: `${site}/share.png`,
+  width: 1200,
+  height: 630,
+  alt,
+});
 
 /** About as wide as a shared link shows its picture: a wider one is more to load for nothing. */
 const SHARED_WIDTH = 1200;
