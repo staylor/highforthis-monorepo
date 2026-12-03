@@ -446,6 +446,30 @@ describe('posts', () => {
     assert.ok((described ?? '').length <= 161);
   });
 
+  it('uses the text of bulleted and numbered lists to describe a list-only post', async (t) => {
+    const children = [
+      {
+        type: 'list',
+        listType: 'bullet',
+        children: [
+          { children: [text('First '), text('track', 1)] },
+          { children: [text(' ')] },
+          { children: [text('Second'), { type: 'linebreak' }, text('track')] },
+        ],
+      },
+      { type: 'list', listType: 'number', children: [{ children: [text('Encore')] }] },
+    ];
+    stubGraphQL(t, {
+      App,
+      Post: { post: { ...post, summary: null, editorState: { root: { children } } } },
+    });
+    const { html } = await page(routes.post.href({ slug: post.slug }));
+    const description = 'First track; Second track; Encore';
+    assert.equal(meta(html, 'description'), description);
+    assert.equal(meta(html, 'og:description'), description);
+    assert.equal(structured(html).BlogPosting.description, description);
+  });
+
   it("links a post to this site when the site's address isn't known", async (t) => {
     stubGraphQL(t, { Post: { post } });
     const { status, html } = await page(routes.post.href({ slug: post.slug }));
@@ -1406,15 +1430,15 @@ describe('what a search engine finds', () => {
   it('lists every page in the sitemap, with when each last changed where that is known', async (t) => {
     const low = { id: 'a3', name: 'Low', slug: 'low' };
     const garden = { id: 'v2', name: 'Madison Square Garden', slug: 'msg' };
-    const listed = (id: string, publishedISO: string) => ({
+    const listed = (id: string, updatedAt: number) => ({
       cursor: `cursor-${id}`,
-      node: { id, publishedISO, slug: `video-${id}` },
+      node: { id, updatedAt, slug: `video-${id}` },
     });
     const operations = stubGraphQL(t, {
       App,
       SitemapPosts: {
         posts: {
-          edges: [{ cursor: 'cursor-p1', node: { id: 'p1', date: post.date, slug: post.slug } }],
+          edges: [{ cursor: 'cursor-p1', node: { id: 'p1', slug: post.slug } }],
           pageInfo: { hasNextPage: false },
         },
       },
@@ -1423,22 +1447,32 @@ describe('what a search engine finds', () => {
         videos: after
           ? {
               years: [2024, 2019],
-              edges: [listed('2', '2019-05-01T12:00:00Z')],
+              edges: [listed('2', Date.UTC(2026, 11, 2, 1))],
               pageInfo: { hasNextPage: false },
             }
           : {
               years: [2024, 2019],
-              edges: [listed('1', '2024-11-22T02:10:05Z')],
+              edges: [listed('1', Date.UTC(2024, 10, 22, 2))],
               pageInfo: { hasNextPage: true },
             },
       }),
       SitemapShows: { shows: { ...shows, edges: shows.edges.slice(0, 2) } },
+      SitemapPodcasts: ({ after }: { after?: string }) => ({
+        podcasts: after
+          ? {
+              edges: [{ cursor: 'cursor-e2', node: { id: 'e2' } }],
+              pageInfo: { hasNextPage: false },
+            }
+          : {
+              edges: [{ cursor: 'cursor-e1', node: { id: 'e1' } }],
+              pageInfo: { hasNextPage: true },
+            },
+      }),
       SitemapSeen: {
         // Wilco has a show coming up and shows we've been to, and is listed once
         artists: [{ entity: wilco }, { entity: low }],
         venues: [{ entity: garden }],
         attended: { years: [2029, 2030] },
-        podcasts: { edges: [{ node: { id: 'e1', date: Date.UTC(2024, 0, 5, 17) } }] },
       },
     });
     const { status, html: xml, headers } = await page(routes.sitemap.href());
@@ -1470,6 +1504,7 @@ describe('what a search engine finds', () => {
       '/sphere',
       '/post/best-of-2024',
       '/podcast/e1',
+      '/podcast/e2',
       '/shows/s1',
       '/shows/s2',
       '/artist/low',
@@ -1480,19 +1515,40 @@ describe('what a search engine finds', () => {
       '/video/video-1',
       '/video/video-2',
     ]);
-    assert.ok(
-      xml.includes(`<url><loc>${site}/post/best-of-2024</loc><lastmod>2024-12-26</lastmod></url>`)
-    );
-    assert.ok(xml.includes(`<loc>${site}/podcast/e1</loc><lastmod>2024-01-05</lastmod>`));
-    assert.ok(xml.includes(`<loc>${site}/video/video-2</loc><lastmod>2019-05-01</lastmod>`));
+    assert.ok(xml.includes(`<url><loc>${site}/post/best-of-2024</loc></url>`));
+    assert.ok(xml.includes(`<url><loc>${site}/podcast/e1</loc></url>`));
+    assert.ok(xml.includes(`<loc>${site}/video/video-2</loc><lastmod>2026-12-02</lastmod>`));
     assert.ok(xml.includes(`<url><loc>${site}/shows/s1</loc></url>`));
     assert.deepEqual(
       operations.filter((op) => op.operationName === 'SitemapVideos').map((op) => op.variables),
       [{ first: 1000 }, { after: 'cursor-1', first: 1000 }]
     );
+    assert.deepEqual(
+      operations.filter((op) => op.operationName === 'SitemapPodcasts').map((op) => op.variables),
+      [{ first: 1000 }, { after: 'cursor-e1', first: 1000 }]
+    );
     // A line for each page, and nothing between them that isn't one
     assert.equal(xml.split('\n').filter((line) => line.startsWith('<url>')).length, paths.length);
     assert.ok(xml.endsWith('</urlset>\n'));
+  });
+
+  it('keeps a sitemap using the request host out of caches', async (t) => {
+    const empty = { edges: [], pageInfo: { hasNextPage: false } };
+    const entries = {
+      SitemapPosts: { posts: empty },
+      SitemapVideos: { videos: empty },
+      SitemapShows: { shows: empty },
+      SitemapPodcasts: { podcasts: empty },
+      SitemapSeen: { artists: [], venues: [], attended: { years: [] } },
+    };
+    // The settings query can fail, or succeed with the site URL unset.
+    for (const settings of [undefined, { siteSettings: { siteUrl: null } }]) {
+      stubGraphQL(t, { ...entries, App: settings });
+      const { status, html, headers } = await page(routes.sitemap.href());
+      assert.equal(status, 200);
+      assert.ok(html.includes(`<loc>${origin}/shows</loc>`));
+      assert.equal(headers.get('cache-control'), 'no-store');
+    }
   });
 
   // Part of the site listed as all of it would be worse than no list: a crawler asks again

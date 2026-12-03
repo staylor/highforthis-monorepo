@@ -5,13 +5,12 @@ import type { GraphQLClient } from '#/lib/graphql.ts';
 import { everyPage } from '#/lib/paging.ts';
 import { routes } from '#/routes.ts';
 import type {
+  SitemapPodcastsQuery,
   SitemapPostsQuery,
   SitemapSeenQuery,
   SitemapShowsQuery,
   SitemapVideosQuery,
 } from '#/types/graphql.ts';
-
-import { ALL_EPISODES } from './podcast/feed.ts';
 
 // The sitemap: every page there is for a search engine to find, which it would otherwise have to
 // reach by following links. Some pages have none to follow: a year's videos are behind a menu, and
@@ -27,7 +26,6 @@ const postsQuery = gql`
         cursor
         node {
           id
-          date
           slug
         }
       }
@@ -46,8 +44,8 @@ const videosQuery = gql`
         cursor
         node {
           id
-          publishedISO
           slug
+          updatedAt
         }
       }
       pageInfo {
@@ -83,6 +81,22 @@ const showsQuery = gql`
   }
 `;
 
+const podcastsQuery = gql`
+  query SitemapPodcasts($after: String, $first: Int) {
+    podcasts(after: $after, first: $first) {
+      edges {
+        cursor
+        node {
+          id
+        }
+      }
+      pageInfo {
+        hasNextPage
+      }
+    }
+  }
+`;
+
 const entityFragment = gql`
   fragment Sitemap_entity on ShowEntity {
     ... on Artist {
@@ -96,10 +110,9 @@ const entityFragment = gql`
   }
 `;
 
-// The artists and venues we've been to shows of, the years those shows were in, and the
-// podcast's episodes: lists GraphQL answers whole
+// The artists and venues we've seen and the years we attended shows
 const seenQuery = gql`
-  query SitemapSeen($episodes: Int) {
+  query SitemapSeen {
     artists: showStats(entity: ARTIST) {
       entity {
         ...Sitemap_entity
@@ -107,14 +120,6 @@ const seenQuery = gql`
     }
     attended: shows(attended: true, first: 1) {
       years
-    }
-    podcasts(first: $episodes) {
-      edges {
-        node {
-          id
-          date
-        }
-      }
     }
     venues: showStats(entity: VENUE) {
       entity {
@@ -132,12 +137,6 @@ export interface SitemapEntry {
   modified?: string;
 }
 
-/** The day of a time, in UTC, or nothing for no time or one that isn't a time. */
-const day = (time?: number | string | null) => {
-  const date = new Date(time ?? NaN);
-  return Number.isNaN(date.getTime()) ? undefined : date.toISOString().slice(0, 10);
-};
-
 /**
  * Every page of the site's, a path for each: its sections, its posts, videos and episodes, the
  * shows coming up, and the artists and venues that have a show coming up or one we've been to.
@@ -145,7 +144,7 @@ const day = (time?: number | string | null) => {
  * are the pages a search engine is asked not to keep: a list's later pages, and the admin.
  */
 export async function sitemapEntries(gql: GraphQLClient): Promise<SitemapEntry[]> {
-  const [posts, videos, shows, seen] = await Promise.all([
+  const [posts, videos, shows, podcasts, seen] = await Promise.all([
     everyPage(
       async (after) =>
         (await gql.query<SitemapPostsQuery>(postsQuery, { after, first: PAGE_SIZE })).posts
@@ -158,7 +157,11 @@ export async function sitemapEntries(gql: GraphQLClient): Promise<SitemapEntry[]
       async (after) =>
         (await gql.query<SitemapShowsQuery>(showsQuery, { after, first: PAGE_SIZE })).shows
     ),
-    gql.query<SitemapSeenQuery>(seenQuery, { episodes: ALL_EPISODES }),
+    everyPage(
+      async (after) =>
+        (await gql.query<SitemapPodcastsQuery>(podcastsQuery, { after, first: PAGE_SIZE })).podcasts
+    ),
+    gql.query<SitemapSeenQuery>(seenQuery),
   ]);
 
   const upcoming = (shows?.edges ?? []).map(({ node }) => node);
@@ -185,11 +188,9 @@ export async function sitemapEntries(gql: GraphQLClient): Promise<SitemapEntry[]
     { path: routes.sphere.href() },
     ...(posts?.edges ?? []).map(({ node }) => ({
       path: routes.post.href({ slug: node.slug }),
-      modified: day(node.date),
     })),
-    ...(seen.podcasts?.edges ?? []).map(({ node }) => ({
+    ...(podcasts?.edges ?? []).map(({ node }) => ({
       path: routes.podcast.show.href({ id: node.id }),
-      modified: day(node.date),
     })),
     ...upcoming.map(({ id }) => ({ path: routes.shows.show.href({ id }) })),
     ...slugs(
@@ -202,7 +203,7 @@ export async function sitemapEntries(gql: GraphQLClient): Promise<SitemapEntry[]
     ).map((slug) => ({ path: routes.venue.href({ slug }) })),
     ...(videos?.edges ?? []).map(({ node }) => ({
       path: routes.video.href({ slug: node.slug }),
-      modified: day(node.publishedISO),
+      modified: new Date(node.updatedAt).toISOString().slice(0, 10),
     })),
   ];
 }

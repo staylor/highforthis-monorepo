@@ -1,4 +1,4 @@
-import { artworkUrl, findThumbnail, uploadUrl } from '#/ui/public/media.ts';
+import { artworkUrl, uploadUrl } from '#/ui/public/media.ts';
 
 // The picture a link to a page is shared with, from the pictures the page shows.
 
@@ -66,7 +66,7 @@ interface Video {
 
 /** A video's widest picture. */
 export function videoImage(video?: Video | null): SharedImage | undefined {
-  const thumbnail = video && findThumbnail(video.thumbnails, true);
+  const thumbnail = video && video.thumbnails.toSorted((a, b) => b.width - a.width)[0];
   return thumbnail
     ? { url: thumbnail.url, width: thumbnail.width, height: thumbnail.height, alt: video.title }
     : undefined;

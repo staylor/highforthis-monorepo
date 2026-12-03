@@ -145,11 +145,16 @@ function headingLevels(blocks: Block[]) {
 }
 
 /** What a block of text says, without its formatting. A line break is a space. */
-const plainText = (nodes?: TextNode[] | null) =>
-  (nodes ?? [])
-    .map((node) => (node.type === 'linebreak' ? ' ' : (node.text ?? '')))
+function plainText(block: Block) {
+  if (!block || !('children' in block)) return '';
+  return (block.children ?? [])
+    .map((node) => {
+      if (node?.type === 'linebreak') return ' ';
+      return node && 'text' in node ? node.text : '';
+    })
     .join('')
     .trim();
+}
 
 /** An album's block as its heading says it: who it's by and what it's called. */
 function albumName({ album, ...saved }: AlbumNode) {
@@ -158,30 +163,36 @@ function albumName({ album, ...saved }: AlbumNode) {
   return artistName && name ? `${artistName} – ${name}` : '';
 }
 
-/** A post with less to read than this is described by its headings instead. */
+/** A post with less prose than this can be described by its headings and lists. */
 const A_SENTENCE = 40;
 
 /**
- * What a post says, for a description of one without a summary: its paragraphs. A post that's a
- * list, as a year's best albums is, has little or nothing in paragraphs, and is what its headings
- * and its albums list.
+ * Describe a post without a summary using its prose, or its headings, albums and list items
+ * in reading order.
  */
 export function postExcerpt(editorState?: Partial<EditorState> | null) {
   const blocks = editorState?.root?.children ?? [];
-  const texts = (types: string[]) =>
-    blocks
-      .filter((block) => block && types.includes(block.type ?? ''))
-      .map((block) =>
-        block?.type === 'album'
-          ? albumName(block as AlbumNode)
-          : plainText((block as ElementNode).children as TextNode[])
-      )
-      .filter(Boolean);
-  const prose = texts(['paragraph', 'quote']).join(' ');
+  const prose = blocks
+    .filter((block) => block?.type === 'paragraph' || block?.type === 'quote')
+    .map(plainText)
+    .filter(Boolean)
+    .join(' ');
   if (prose.length >= A_SENTENCE) {
     return prose;
   }
-  return texts(['heading', 'album']).join('; ') || prose || undefined;
+  const entries = blocks.flatMap((block) => {
+    switch (block?.type) {
+      case 'heading':
+        return plainText(block);
+      case 'album':
+        return albumName(block as AlbumNode);
+      case 'list':
+        return ((block as ListNode).children ?? []).map(plainText);
+      default:
+        return [];
+    }
+  });
+  return entries.filter(Boolean).join('; ') || prose || undefined;
 }
 
 /** The first picture in a post, to share it with: an album's cover, or a picture. */
