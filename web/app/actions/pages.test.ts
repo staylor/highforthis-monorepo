@@ -51,8 +51,29 @@ const textOf = (html: string) =>
     .replace(/<[^>]+>/g, ' ')
     .replace(/\s+/g, ' ');
 
-const meta = (html: string, property: string) =>
-  html.match(new RegExp(`<meta property="${property}" content="([^"]*)"`))?.[1];
+const entities: Record<string, string> = {
+  '&#39;': "'",
+  '&quot;': '"',
+  '&lt;': '<',
+  '&gt;': '>',
+  '&amp;': '&',
+};
+
+/** A meta tag's content as it reads, by its name or, as Open Graph's are, its property. */
+const meta = (html: string, name: string) =>
+  html
+    .match(new RegExp(`<meta (?:name|property)="${name}" content="([^"]*)"`))?.[1]
+    .replace(/&(?:#39|quot|lt|gt|amp);/g, (entity) => entities[entity]);
+
+/** The address a page says is its own. */
+const canonical = (html: string) => html.match(/<link rel="canonical" href="([^"]*)"/)?.[1];
+
+/** A page's structured data: each thing it's about, by its type. */
+function structured(html: string): Record<string, any> {
+  const json = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1];
+  const things: Record<string, any>[] = json ? JSON.parse(json)['@graph'] : [];
+  return Object.fromEntries(things.map((thing) => [thing['@type'], thing]));
+}
 
 /** What a page's h1s say, without their markup. A page has one: its title. */
 const titles = (html: string) =>
@@ -123,6 +144,7 @@ const video = (id: string) => ({
   dataId: `youtube-${id}`,
   slug: `video-${id}`,
   title: `Video ${id}`,
+  publishedISO: '2024-11-22T02:10:05Z',
   thumbnails: [{ height: 360, url: `https://i.ytimg.com/vi/${id}/hq.jpg`, width: 480 }],
 });
 
@@ -139,11 +161,12 @@ const text = (value: string, format = 0) => ({ type: 'text', text: value, format
 const cover = {
   id: 'm1',
   destination: '2024/05',
-  crops: [{ fileName: 'cover-640.jpg', width: 640 }],
+  crops: [{ fileName: 'cover-640.jpg', height: 360, width: 640 }],
 };
 
 const post = {
   id: 'p1',
+  date: Date.UTC(2024, 11, 26, 1),
   slug: 'best-of-2024',
   summary: 'The year in records',
   title: 'Best of 2024',
@@ -190,6 +213,28 @@ describe('the home page', () => {
     assert.match(headers.get('content-type') ?? '', /text\/html/);
     assert.match(html, /<title>Music as it happens\. » High for This<\/title>/);
     assert.match(html, /<html lang="en-US"/);
+
+    // What a search result and a shared link say of the site, under its own address
+    assert.match(meta(html, 'description') ?? '', /^Live music in New York City: the shows/);
+    assert.equal(meta(html, 'og:description'), meta(html, 'description'));
+    assert.equal(canonical(html), 'https://highforthis.com/');
+    assert.equal(meta(html, 'og:url'), 'https://highforthis.com/');
+    assert.equal(meta(html, 'og:title'), 'High for This');
+    assert.equal(meta(html, 'og:site_name'), 'High for This');
+    assert.equal(meta(html, 'og:type'), 'website');
+    assert.equal(meta(html, 'twitter:site'), '@highforthisss');
+    assert.equal(meta(html, 'robots'), undefined);
+    // The latest video's picture, as the page has none of its own
+    assert.equal(meta(html, 'og:image'), 'https://i.ytimg.com/vi/1/hq.jpg');
+    assert.equal(meta(html, 'og:image:alt'), 'Video 1');
+    // Who the site is, and where else it is
+    const { WebSite, Organization } = structured(html);
+    assert.equal(WebSite.name, 'High for This');
+    assert.equal(WebSite.url, 'https://highforthis.com/');
+    assert.equal(WebSite.inLanguage, 'en-US');
+    assert.deepEqual(WebSite.publisher, { '@id': Organization['@id'] });
+    assert.equal(Organization.logo, 'https://highforthis.com/favicon.png');
+    assert.ok(Organization.sameAs.includes('https://www.tiktok.com/@highforthisnyc'));
 
     const body = textOf(html);
     assert.match(body, /Recommended Shows .*June 2030 .*14 .*Wilco .*Bowery Ballroom/);
@@ -300,6 +345,11 @@ describe('posts', () => {
     const { status, html } = await page(routes.posts.href());
     assert.equal(status, 200);
     assert.match(html, /<title>Posts » High for This<\/title>/);
+    assert.match(meta(html, 'description') ?? '', /^Posts from High for This/);
+    assert.equal(canonical(html), 'https://highforthis.com/posts');
+    // Without a picture of its own, a page is shared with the site's icon, shown small
+    assert.equal(meta(html, 'og:image'), 'https://highforthis.com/favicon.png');
+    assert.equal(meta(html, 'twitter:card'), 'summary');
     assert.match(textOf(html), /2 posts Posts /);
     assert.match(link(html, '/post/best-of-2024') ?? '', /Best of 2024/);
     assert.match(link(html, '/post/second-post') ?? '', /Second Post/);
@@ -324,10 +374,76 @@ describe('posts', () => {
     assert.match(link(html, '/video/video-9') ?? '', /Video 9/);
 
     assert.equal(meta(html, 'og:title'), 'Best of 2024');
+    assert.equal(meta(html, 'og:type'), 'article');
+    assert.equal(meta(html, 'description'), 'The year in records');
     assert.equal(meta(html, 'og:description'), 'The year in records');
     assert.equal(meta(html, 'og:url'), 'https://highforthis.com/post/best-of-2024');
+    assert.equal(canonical(html), 'https://highforthis.com/post/best-of-2024');
+    // The picture it features, which is wide, so it's shown large
     assert.equal(meta(html, 'og:image'), `${storage}/2024/05/cover-640.jpg`);
+    assert.equal(meta(html, 'og:image:width'), '640');
+    assert.equal(meta(html, 'og:image:height'), '360');
     assert.equal(meta(html, 'twitter:card'), 'summary_large_image');
+
+    // For a search result: what it is, when it was published and by whom, and the way to it
+    const { BlogPosting, BreadcrumbList, Organization } = structured(html);
+    assert.equal(BlogPosting.headline, 'Best of 2024');
+    assert.equal(BlogPosting.description, 'The year in records');
+    assert.equal(BlogPosting.datePublished, '2024-12-26T01:00:00.000Z');
+    assert.equal(BlogPosting.image, `${storage}/2024/05/cover-640.jpg`);
+    assert.equal(BlogPosting.mainEntityOfPage, 'https://highforthis.com/post/best-of-2024');
+    assert.equal(Organization.name, 'High for This');
+    assert.deepEqual(BlogPosting.publisher, { '@id': Organization['@id'] });
+    assert.deepEqual(
+      BreadcrumbList.itemListElement.map((item: any) => [item.position, item.name, item.item]),
+      [
+        [1, 'Posts', 'https://highforthis.com/posts'],
+        [2, 'Best of 2024', 'https://highforthis.com/post/best-of-2024'],
+      ]
+    );
+  });
+
+  // Most posts have no summary: they're a year's albums, each under its heading
+  it('describes a post without a summary by what it lists, with its first picture', async (t) => {
+    const album = {
+      type: 'album',
+      albumId: '1',
+      artistName: 'Bon Iver',
+      name: 'SABLE, fABLE',
+      album: {
+        id: '1',
+        artistName: 'Bon Iver',
+        cover: 'https://covers.example/sable-640.jpg',
+        name: 'SABLE, fABLE',
+        url: 'https://music.apple.com/sable',
+      },
+    };
+    const children = [
+      album,
+      { type: 'heading', tag: 'h3', children: [text('Geese - '), text('Getting Killed', 2)] },
+      { type: 'image', image: cover },
+      { type: 'paragraph', children: [text(' ')] },
+    ];
+    const list = { ...post, summary: null, featuredMedia: [], editorState: { root: { children } } };
+    stubGraphQL(t, { App, Post: { post: list } });
+    const { html } = await page(routes.post.href({ slug: post.slug }));
+    assert.equal(meta(html, 'description'), 'Bon Iver – SABLE, fABLE; Geese - Getting Killed');
+    // An album's cover is square, so it's shown small
+    assert.equal(meta(html, 'og:image'), 'https://covers.example/sable-640.jpg');
+    assert.equal(meta(html, 'og:image:alt'), 'Bon Iver – SABLE, fABLE');
+    assert.equal(meta(html, 'twitter:card'), 'summary');
+
+    // A post with something to read is described by it, up to about what a search result shows
+    const prose = [
+      { type: 'heading', tag: 'h2', children: [text('Records')] },
+      { type: 'paragraph', children: [text('It was a year of guitars, '), text('again', 1)] },
+      { type: 'paragraph', children: [text(`and of ${'very '.repeat(40)}long sentences.`)] },
+    ];
+    const essay = { ...list, editorState: { root: { children: prose } } };
+    stubGraphQL(t, { App, Post: { post: essay } });
+    const described = meta((await page(routes.post.href({ slug: post.slug }))).html, 'description');
+    assert.match(described ?? '', /^It was a year of guitars, again and of very very .* very…$/);
+    assert.ok((described ?? '').length <= 161);
   });
 
   it("links a post to this site when the site's address isn't known", async (t) => {
@@ -371,6 +487,22 @@ describe('artists and venues', () => {
     const { status, html } = await page(routes.artist.href({ slug: 'wilco' }));
     assert.equal(status, 200);
     assert.match(html, /<title>Wilco » High for This<\/title>/);
+    // Their next show, and how often we've seen them
+    assert.equal(
+      meta(html, 'description'),
+      "Wilco plays Bowery Ballroom on June 14, 2030. We've seen Wilco once."
+    );
+    assert.equal(canonical(html), 'https://highforthis.com/artist/wilco');
+    assert.equal(meta(html, 'og:image'), 'https://art.example/600x600.jpg');
+    assert.equal(meta(html, 'og:image:alt'), 'Wilco');
+    assert.equal(meta(html, 'twitter:card'), 'summary');
+    assert.deepEqual(structured(html).MusicGroup, {
+      '@type': 'MusicGroup',
+      name: 'Wilco',
+      url: 'https://highforthis.com/artist/wilco',
+      image: 'https://art.example/600x600.jpg',
+      sameAs: ['https://music.apple.com/wilco', 'https://wilcoworld.net'],
+    });
     assert.match(link(html, 'https://wilcoworld.net') ?? '', /Artist Website/);
     assert.match(
       html,
@@ -422,6 +554,7 @@ describe('artists and venues', () => {
       textOf(html),
       /2 Shows we have attended by this artist .*03\/01\/2019 .*06\/01\/2021/
     );
+    assert.match(meta(html, 'description') ?? '', /We've seen Wilco 2 times\.$/);
     assert.deepEqual(operations.find((op) => op.operationName === 'AttendedShows')?.variables, {
       after: 'cursor-s9',
       artist: { slug: 'wilco' },
@@ -434,10 +567,20 @@ describe('artists and venues', () => {
       ...bowery,
       address: '6 Delancey St\nNew York, NY 10002',
       capacity: '575',
+      city: 'New York',
       permanentlyClosed: true,
+      postalCode: '10002',
+      state: 'NY',
+      streetAddress: '6 Delancey St',
       website: 'https://boweryballroom.com',
       coordinates: { latitude: 40.72, longitude: -73.99 },
-      featuredMedia: [],
+      featuredMedia: [
+        {
+          id: 'm2',
+          destination: '2024/02',
+          crops: [{ fileName: 'room.jpg', height: 427, width: 640 }],
+        },
+      ],
     };
     const data = { apiKeys: { googleMaps: 'maps-key' }, venue, shows, attended };
     stubGraphQL(t, { App, Venue: data });
@@ -455,6 +598,30 @@ describe('artists and venues', () => {
     assert.match(link(html, 'https://boweryballroom.com') ?? '', /Venue Website/);
     assert.match(body, /1 Show we have attended at this venue/);
     assert.match(link(html, '/shows/stats/venue') ?? '', /Show Stats/);
+    // Where it is, what's next there, and how many shows we've been to there
+    assert.equal(
+      meta(html, 'description'),
+      "Bowery Ballroom in New York, NY. Next: Wilco on June 14, 2030. We've been to one show there."
+    );
+    assert.equal(canonical(html), 'https://highforthis.com/venue/bowery-ballroom');
+    assert.equal(meta(html, 'og:image'), `${storage}/2024/02/room.jpg`);
+    assert.equal(meta(html, 'twitter:card'), 'summary_large_image');
+    assert.deepEqual(structured(html).MusicVenue, {
+      '@type': 'MusicVenue',
+      name: 'Bowery Ballroom',
+      url: 'https://highforthis.com/venue/bowery-ballroom',
+      address: {
+        '@type': 'PostalAddress',
+        streetAddress: '6 Delancey St',
+        addressLocality: 'New York',
+        addressRegion: 'NY',
+        postalCode: '10002',
+      },
+      geo: { '@type': 'GeoCoordinates', latitude: 40.72, longitude: -73.99 },
+      image: `${storage}/2024/02/room.jpg`,
+      maximumAttendeeCapacity: 575,
+      sameAs: 'https://boweryballroom.com',
+    });
     // Its shows are all here, so they don't each say where, or link to the page they're on. A
     // screen reader gets each month's year, which the dates leave out.
     assert.match(
@@ -485,6 +652,12 @@ describe('videos', () => {
     const { status, html } = await page(routes.videos.href());
     assert.equal(status, 200);
     assert.match(html, /<title>Videos » High for This<\/title>/);
+    assert.equal(
+      meta(html, 'description'),
+      "2 live videos from the shows we've been to, newest first."
+    );
+    assert.equal(canonical(html), 'https://highforthis.com/videos');
+    assert.equal(meta(html, 'robots'), undefined);
     assert.match(html, /<h2[^>]*><a [^>]*href="\/video\/video-2"[^>]*>Video 2<\/a><\/h2>/);
     assert.match(textOf(html), /2 videos Videos /);
     assert.match(html, /<select aria-label="Videos by year"[^>]*><option value="">All Years</);
@@ -505,6 +678,32 @@ describe('videos', () => {
       last: 9,
       year: 2024,
     });
+    // A later page is for following to its videos, and not for a search result: it's the first
+    // page moved along, with no address of its own that lasts
+    assert.equal(meta(html, 'robots'), 'noindex, follow');
+    assert.equal(canonical(html), undefined);
+    assert.equal(meta(html, 'og:url'), undefined);
+
+    const first = await page('/videos/2024');
+    assert.equal(meta(first.html, 'robots'), undefined);
+    assert.equal(canonical(first.html), 'https://highforthis.com/videos/2024');
+    assert.equal(
+      meta(first.html, 'description'),
+      '2 live videos from the shows we went to in 2024.'
+    );
+  });
+
+  // The page says there are none, which is nothing for a search result to send anyone to
+  it('keeps a year without videos out of search results', async (t) => {
+    const none = { ...videos, count: 0, edges: [], years: [2024] };
+    stubGraphQL(t, { App, Videos: { videos: none } });
+    const { status, html } = await page('/videos/1999');
+    assert.equal(status, 200);
+    assert.match(textOf(html), /No videos found\./);
+    assert.equal(meta(html, 'robots'), 'noindex, follow');
+    assert.equal(canonical(html), undefined);
+    // Nothing is said of it either: "0 live videos" describes no page
+    assert.equal(meta(html, 'description'), undefined);
   });
 
   // The menu listed every year since the first video, and most of those years have none
@@ -528,6 +727,24 @@ describe('videos', () => {
     assert.ok(found.html.includes('src="https://i.ytimg.com/vi/1/hq.jpg"'));
     assert.deepEqual(titles(found.html), ['Video 1']);
     assert.match(link(found.html, '/videos') ?? '', /Videos/);
+    assert.equal(meta(found.html, 'description'), 'Watch Video 1, a video from High for This.');
+    assert.equal(canonical(found.html), 'https://highforthis.com/video/video-1');
+    assert.equal(meta(found.html, 'og:type'), 'video.other');
+    // For a search result: its picture, when it was published and where it plays
+    const { VideoObject, BreadcrumbList } = structured(found.html);
+    assert.deepEqual(VideoObject, {
+      '@type': 'VideoObject',
+      name: 'Video 1',
+      description: 'Watch Video 1, a video from High for This.',
+      thumbnailUrl: ['https://i.ytimg.com/vi/1/hq.jpg'],
+      uploadDate: '2024-11-22T02:10:05Z',
+      embedUrl: 'https://www.youtube.com/embed/youtube-1',
+      url: 'https://highforthis.com/video/video-1',
+    });
+    assert.deepEqual(
+      BreadcrumbList.itemListElement.map((item: any) => item.name),
+      ['Videos', 'Video 1']
+    );
 
     // On its own page it has the widest picture there is, which a grid has no room for
     const wide = { height: 720, url: 'https://i.ytimg.com/vi/1/maxres.jpg', width: 1280 };
@@ -537,9 +754,15 @@ describe('videos', () => {
       Video: { video: sharp },
       Videos: { videos: { ...videos, edges: [{ cursor: 'cursor-1', node: sharp }] } },
     });
-    assert.ok(
-      (await page(routes.video.href({ slug: 'video-1' }))).html.includes(`src="${wide.url}"`)
-    );
+    const widest = await page(routes.video.href({ slug: 'video-1' }));
+    assert.ok(widest.html.includes(`src="${wide.url}"`));
+    // Which is the picture it's shared with, shown large, and the first a search engine is given
+    assert.equal(meta(widest.html, 'og:image'), wide.url);
+    assert.equal(meta(widest.html, 'twitter:card'), 'summary_large_image');
+    assert.deepEqual(structured(widest.html).VideoObject.thumbnailUrl, [
+      wide.url,
+      'https://i.ytimg.com/vi/1/hq.jpg',
+    ]);
     assert.ok(
       (await page(routes.videos.href())).html.includes('src="https://i.ytimg.com/vi/1/hq.jpg"')
     );
@@ -555,6 +778,8 @@ describe('shows', () => {
     const { status, html } = await page(routes.shows.index.href());
     assert.equal(status, 200);
     assert.match(html, /<title>Shows » High for This<\/title>/);
+    assert.match(meta(html, 'description') ?? '', /^The shows we recommend in New York City/);
+    assert.equal(canonical(html), 'https://highforthis.com/shows');
     const body = textOf(html);
     assert.match(body, /Today is \w+, \w+ \d+ Recommended Shows /);
     assert.match(body, /2030 .*June .*06\/14 .*Wilco .*July .*07\/04/);
@@ -565,7 +790,11 @@ describe('shows', () => {
     assert.deepEqual(operations.find((op) => op.operationName === 'Shows')?.variables, {
       first: 200,
     });
-    assert.equal((await page(routes.shows.list.href())).status, 200);
+    // The same shows laid out as a list are the same page to a search engine
+    const list = await page(routes.shows.list.href());
+    assert.equal(list.status, 200);
+    assert.equal(canonical(list.html), 'https://highforthis.com/shows');
+    assert.equal(meta(list.html, 'og:url'), 'https://highforthis.com/shows');
   });
 
   // The page was its heading and nothing under it
@@ -601,6 +830,8 @@ describe('shows', () => {
     const { status, html } = await page(routes.shows.history.href({ year: '2030' }));
     assert.equal(status, 200);
     assert.match(textOf(html), /3 Shows attended in 2030 Show History ← View Full History/);
+    assert.equal(meta(html, 'description'), 'The 3 shows we went to in 2030.');
+    assert.equal(canonical(html), 'https://highforthis.com/shows/history/2030');
     assert.ok(link(html, '/shows/history') !== undefined);
     assert.match(html, /<a href="\/shows\/history" aria-current="page"[^>]*>History<\/a>/);
     assert.match(html, /<option value="2030" selected>2030<\/option>/);
@@ -612,6 +843,10 @@ describe('shows', () => {
 
     const all = await page(routes.shows.history.href());
     assert.match(textOf(all.html), /3 Shows we have attended Show History /);
+    assert.equal(
+      meta(all.html, 'description'),
+      "Every show we've been to, newest first: 3 shows since 2029."
+    );
     assert.doesNotMatch(textOf(all.html), /View Full History/);
     // The menu is of years, so it says what of for a screen reader
     assert.match(all.html, /<select aria-label="Shows by year"[^>]*><option value="">All Years</);
@@ -644,11 +879,27 @@ describe('shows', () => {
     assert.ok(html.includes(`"/shows/history/page/list?after=cursor-s1&previous=2030-06"`));
     assert.match(html, /"status":"lazy"/);
 
-    await page(`${routes.shows.history.href()}?after=cursor-s1`);
+    assert.equal(canonical(html), 'https://highforthis.com/shows/history');
+    assert.equal(meta(html, 'robots'), undefined);
+
+    // The page that link goes to goes on from one show, so it's kept out of search results
+    const later = await page(`${routes.shows.history.href()}?after=cursor-s1`);
     assert.deepEqual(historyOperation(operations, 'ShowsHistory')?.variables, {
       after: 'cursor-s1',
       first: 50,
     });
+    assert.equal(meta(later.html, 'robots'), 'noindex, follow');
+    assert.equal(canonical(later.html), undefined);
+  });
+
+  it('keeps a year we went to nothing in out of search results', async (t) => {
+    const none = { edges: [], pageInfo: { hasNextPage: false }, count: 0, years: [2030] };
+    stubGraphQL(t, { App, ShowsHistory: { shows: none } });
+    const { status, html } = await page(routes.shows.history.href({ year: '1950' }));
+    assert.equal(status, 200);
+    assert.equal(meta(html, 'robots'), 'noindex, follow');
+    assert.equal(canonical(html), undefined);
+    assert.equal(meta(html, 'description'), undefined);
   });
 
   it("answers a frame's next page with only its shows, which go on from the page before", async (t) => {
@@ -658,6 +909,8 @@ describe('shows', () => {
     );
     assert.equal(grid.status, 200);
     assert.match(grid.html, /<!--\s*rmx:flush fragment\s*-->/);
+    // Part of a page, and nothing for a search result to open
+    assert.equal(grid.headers.get('x-robots-tag'), 'noindex');
     // A table of its own, under the page before's: the rows' styles come in a head, after which
     // the template Remix parses a frame in wouldn't keep rows that weren't in a table. Being a
     // table, it names its columns for a screen reader, in a row that takes no room.
@@ -741,6 +994,10 @@ describe('shows', () => {
     const { status, html } = await page(routes.shows.stats.href({ entity: 'artist' }));
     assert.equal(status, 200);
     assert.match(html, /<title>Show Stats: Artists » High for This<\/title>/);
+    assert.equal(
+      meta(html, 'description'),
+      "The artists we've seen live the most, ranked: 249 artists across 458 shows."
+    );
     const body = textOf(html);
     assert.match(body, /Show Stats .*Shows 458 Artists 249 Venues 65 Since 2005/);
     // The winner wears its artwork's colors, in front of its rank
@@ -807,6 +1064,10 @@ describe('shows', () => {
       },
     });
     const { html } = await page(routes.shows.stats.href({ entity: 'venue' }));
+    assert.equal(
+      meta(html, 'description'),
+      "The venues we've seen the most shows at, ranked: 65 venues across 458 shows."
+    );
     assert.match(textOf(html), /MSG Number 1 Madison Square Garden New York, NY 42 shows/);
     assert.match(html, /<a href="\/shows\/stats\/venue" aria-current="page"[^>]*>Venues<\/a>/);
     assert.ok(link(html, '/venue/msg') !== undefined);
@@ -817,7 +1078,15 @@ describe('shows', () => {
     stubGraphQL(t, { App, Show: { show: { ...node, artists: [{ ...spoon, appleMusic: null }] } } });
     const { status, html } = await page(routes.shows.show.href({ id: 's3' }));
     assert.equal(status, 200);
-    assert.match(html, /<title>Fourth of July Jam » High for This<\/title>/);
+    // With where and when, which tell it from the same bill on another night
+    assert.match(
+      html,
+      /<title>Fourth of July Jam at Bowery Ballroom, July 4, 2030 » High for This<\/title>/
+    );
+    assert.equal(
+      meta(html, 'description'),
+      'Fourth of July Jam at Bowery Ballroom on July 4, 2030 at 7:30 PM.'
+    );
     assert.match(
       textOf(html),
       /Thu, July 4, 2030 · 7:30 PM Fourth of July Jam Spoon → Bowery Ballroom Event Website/
@@ -826,6 +1095,90 @@ describe('shows', () => {
     assert.match(link(html, '/artist/spoon') ?? '', /Spoon →/);
     assert.match(link(html, '/venue/bowery-ballroom') ?? '', /Bowery Ballroom/);
     assert.match(link(html, 'https://tickets.example/jam') ?? '', /Event Website/);
+  });
+
+  it('says when and where a show is, who plays it and where its tickets are, for a search result', async (t) => {
+    const venue = {
+      ...bowery,
+      city: 'New York',
+      postalCode: '10002',
+      state: 'NY',
+      streetAddress: '6 Delancey St',
+      website: 'https://boweryballroom.com',
+      coordinates: { latitude: 40.72, longitude: -73.99 },
+    };
+    const artist = {
+      ...wilco,
+      website: 'https://wilcoworld.net',
+      appleMusic: {
+        id: 'am1',
+        url: 'https://music.apple.com/wilco',
+        artwork: { url: 'https://art.example/{w}x{h}.jpg' },
+      },
+    };
+    const node = {
+      ...shows.edges[0].node,
+      artists: [artist],
+      url: 'https://tickets.example/wilco',
+      venue,
+    };
+    stubGraphQL(t, { App, Show: { show: node } });
+    const { html } = await page(routes.shows.show.href({ id: 's1' }));
+    assert.match(html, /<title>Wilco at Bowery Ballroom, June 14, 2030 » High for This<\/title>/);
+    assert.equal(
+      meta(html, 'description'),
+      'Wilco at Bowery Ballroom, New York, NY on June 14, 2030 at 8:00 PM.'
+    );
+    assert.equal(canonical(html), 'https://highforthis.com/shows/s1');
+    assert.equal(meta(html, 'og:image'), 'https://art.example/600x600.jpg');
+
+    const { MusicEvent, BreadcrumbList } = structured(html);
+    assert.deepEqual(MusicEvent, {
+      '@type': 'MusicEvent',
+      name: 'Wilco',
+      description: 'Wilco at Bowery Ballroom, New York, NY on June 14, 2030 at 8:00 PM.',
+      url: 'https://highforthis.com/shows/s1',
+      // The time on the venue's clock, which is what a listing gives
+      startDate: '2030-06-14T20:00',
+      eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+      location: {
+        '@type': 'MusicVenue',
+        name: 'Bowery Ballroom',
+        url: 'https://highforthis.com/venue/bowery-ballroom',
+        address: {
+          '@type': 'PostalAddress',
+          streetAddress: '6 Delancey St',
+          addressLocality: 'New York',
+          addressRegion: 'NY',
+          postalCode: '10002',
+        },
+        geo: { '@type': 'GeoCoordinates', latitude: 40.72, longitude: -73.99 },
+        sameAs: 'https://boweryballroom.com',
+      },
+      performer: [
+        {
+          '@type': 'MusicGroup',
+          name: 'Wilco',
+          url: 'https://highforthis.com/artist/wilco',
+          sameAs: ['https://music.apple.com/wilco', 'https://wilcoworld.net'],
+        },
+      ],
+      image: 'https://art.example/600x600.jpg',
+      offers: { '@type': 'Offer', url: 'https://tickets.example/wilco' },
+    });
+    assert.deepEqual(
+      BreadcrumbList.itemListElement.map((item: any) => [item.name, item.item]),
+      [
+        ['Shows', 'https://highforthis.com/shows'],
+        ['Wilco at Bowery Ballroom', 'https://highforthis.com/shows/s1'],
+      ]
+    );
+
+    // A show whose exact start is known says how far the venue's clock is from UTC then
+    const exact = { ...june14, startsAt: Date.UTC(2030, 5, 15, 0) };
+    stubGraphQL(t, { App, Show: { show: { ...node, schedule: exact } } });
+    const timed = await page(routes.shows.show.href({ id: 's1' }));
+    assert.equal(structured(timed.html).MusicEvent.startDate, '2030-06-14T20:00-04:00');
   });
 
   it('displays the advertised venue clock during a New York gap and omits unannounced times', async (t) => {
@@ -848,7 +1201,8 @@ describe('shows', () => {
     stubGraphQL(t, { App, Show: { show: { ...node, artists: [] } } });
     const { status, html } = await page(routes.shows.show.href({ id: 's1' }));
     assert.equal(status, 200);
-    assert.match(html, /<title>Bowery Ballroom » High for This<\/title>/);
+    assert.match(html, /<title>Bowery Ballroom, June 14, 2030 » High for This<\/title>/);
+    assert.equal(meta(html, 'description'), 'Bowery Ballroom on June 14, 2030 at 8:00 PM.');
     // It goes by where it is, which it says once
     assert.match(textOf(html), /Fri, June 14, 2030 · 8:00 PM Bowery Ballroom High for This/);
     assert.deepEqual(titles(html), ['Bowery Ballroom']);
@@ -886,12 +1240,33 @@ describe('the podcast', () => {
     // Where else to listen: links that are pictures, named for a screen reader
     assert.match(html, /<a [^>]*aria-label="Listen on Apple Podcasts"/);
     assert.match(html, /<a [^>]*aria-label="Listen on Spotify"/);
+    assert.equal(meta(html, 'description'), 'Talking about shows');
     assert.equal(meta(html, 'og:image'), `${storage}/2024/01/podcast.jpg`);
     assert.equal(meta(html, 'og:url'), 'https://highforthis.com/podcast');
+    assert.equal(canonical(html), 'https://highforthis.com/podcast');
+    assert.deepEqual(structured(html).PodcastSeries, {
+      '@type': 'PodcastSeries',
+      name: 'The Podcast',
+      description: 'Talking about shows',
+      url: 'https://highforthis.com/podcast',
+      image: `${storage}/2024/01/podcast.jpg`,
+      webFeed: 'https://highforthis.com/podcast.xml',
+    });
     // Asking for no page size answered 10, which left out the first episode
     assert.deepEqual(operations.find((op) => op.operationName === 'Podcasts')?.variables, {
       first: 1000,
     });
+  });
+
+  it("leaves the podcast's name out of the title when it is the site's", async (t) => {
+    stubGraphQL(t, {
+      App: { ...App, podcastSettings: { ...App.podcastSettings, title: 'High for This' } },
+      Podcasts: { podcasts: { edges: [{ node: episode }] } },
+    });
+    const { html } = await page(routes.podcast.index.href());
+    assert.match(html, /<title>Podcast » High for This<\/title>/);
+    assert.equal(meta(html, 'og:title'), 'Podcast');
+    assert.equal(structured(html).PodcastSeries.name, 'High for This');
   });
 
   it('plays an episode', async (t) => {
@@ -903,6 +1278,32 @@ describe('the podcast', () => {
     assert.match(link(html, '/podcast') ?? '', /Podcast/);
     assert.ok(html.includes(`<audio src="${storage}/2024/01/one.mp3" controls`));
     assert.equal(meta(html, 'og:url'), 'https://highforthis.com/podcast/e1');
+    // Its description on one line
+    assert.equal(meta(html, 'description'), 'First line Second line');
+    const { PodcastEpisode, BreadcrumbList } = structured(html);
+    assert.deepEqual(PodcastEpisode, {
+      '@type': 'PodcastEpisode',
+      name: 'Episode One',
+      description: 'First line Second line',
+      url: 'https://highforthis.com/podcast/e1',
+      datePublished: '2024-01-05T17:00:00.000Z',
+      associatedMedia: {
+        '@type': 'AudioObject',
+        contentUrl: `${storage}/2024/01/one.mp3`,
+        duration: 'PT307S',
+      },
+      partOfSeries: {
+        '@type': 'PodcastSeries',
+        name: 'The Podcast',
+        description: 'Talking about shows',
+        url: 'https://highforthis.com/podcast',
+        webFeed: 'https://highforthis.com/podcast.xml',
+      },
+    });
+    assert.deepEqual(
+      BreadcrumbList.itemListElement.map((item: any) => item.name),
+      ['Podcast', 'Episode One']
+    );
   });
 
   it('serves its feed as XML', async (t) => {
@@ -928,5 +1329,178 @@ describe('the podcast', () => {
     assert.ok(xml.includes(`<enclosure url="${storage}/2024/01/one.mp3" type="audio/mpeg"`));
     // Every episode, where asking for no page size answered only the latest 10
     assert.deepEqual(operations[0].variables, { first: 1000 });
+  });
+});
+
+describe('what a search engine finds', () => {
+  it('keeps a page under its own path, whatever a link adds to it', async (t) => {
+    stubGraphQL(t, { App, Shows: { shows } });
+    const { html } = await page(`${routes.shows.index.href()}?utm_source=newsletter&fbclid=abc`);
+    assert.equal(canonical(html), 'https://highforthis.com/shows');
+    assert.equal(meta(html, 'og:url'), 'https://highforthis.com/shows');
+  });
+
+  it("gives a page that isn't there nothing to be found or shared by", async (t) => {
+    stubGraphQL(t, { App });
+    const { status, html } = await page('/no/such/page');
+    assert.equal(status, 404);
+    assert.match(html, /<title>Not Found » High for This<\/title>/);
+    assert.equal(canonical(html), undefined);
+    assert.equal(meta(html, 'description'), undefined);
+    assert.equal(meta(html, 'og:title'), undefined);
+    assert.doesNotMatch(html, /application\/ld\+json/);
+  });
+
+  it('sends a path with a slash at its end to the path without, for good', async (t) => {
+    stubGraphQL(t, { App, Shows: { shows } });
+    const moved = {
+      '/shows/': '/shows',
+      '/shows/?utm_source=newsletter': '/shows?utm_source=newsletter',
+      '/artist/wilco//': '/artist/wilco',
+      '/admin/': '/admin',
+    };
+    for (const [path, location] of Object.entries(moved)) {
+      const response = await router.fetch(new URL(path, origin));
+      assert.equal(response.status, 301, path);
+      assert.equal(response.headers.get('location'), location, path);
+    }
+    // The home page's path is the slash, and a post isn't sent again as a GET
+    assert.equal((await page(routes.shows.index.href())).status, 200);
+    assert.notEqual((await page(routes.home.href())).status, 301);
+    const posted = await router.fetch(new Request(new URL('/shows/', origin), { method: 'POST' }));
+    assert.notEqual(posted.status, 301);
+    assert.equal(posted.headers.get('location'), null);
+    // Two slashes would start another site's address, so that path is only a page that isn't there
+    const elsewhere = await router.fetch(new URL(`${origin}//example.com/`));
+    assert.equal(elsewhere.status, 404);
+    assert.equal(elsewhere.headers.get('location'), null);
+  });
+
+  it('says what not to crawl and where the sitemap is, with or without GraphQL', async (t) => {
+    stubGraphQL(t, { App });
+    const { status, html: text, headers } = await page(routes.robots.href());
+    assert.equal(status, 200);
+    assert.equal(headers.get('content-type'), 'text/plain; charset=utf-8');
+    assert.equal(headers.get('cache-control'), 'public, max-age=3600');
+    assert.equal(
+      text,
+      [
+        'User-agent: *',
+        'Disallow: /admin',
+        'Disallow: /graphql',
+        '',
+        'Sitemap: https://highforthis.com/sitemap.xml',
+        '',
+      ].join('\n')
+    );
+
+    // A crawler that can't read this file stops crawling, so it's answered all the same
+    stubGraphQL(t, {});
+    const down = await page(routes.robots.href());
+    assert.equal(down.status, 200);
+    assert.match(down.html, /^Sitemap: http:\/\/localhost\/sitemap\.xml$/m);
+    // With the request's address for the site's, which is a guess no one should keep
+    assert.equal(down.headers.get('cache-control'), 'no-store');
+  });
+
+  it('lists every page in the sitemap, with when each last changed where that is known', async (t) => {
+    const low = { id: 'a3', name: 'Low', slug: 'low' };
+    const garden = { id: 'v2', name: 'Madison Square Garden', slug: 'msg' };
+    const listed = (id: string, publishedISO: string) => ({
+      cursor: `cursor-${id}`,
+      node: { id, publishedISO, slug: `video-${id}` },
+    });
+    const operations = stubGraphQL(t, {
+      App,
+      SitemapPosts: {
+        posts: {
+          edges: [{ cursor: 'cursor-p1', node: { id: 'p1', date: post.date, slug: post.slug } }],
+          pageInfo: { hasNextPage: false },
+        },
+      },
+      // More videos than GraphQL answers at once
+      SitemapVideos: ({ after }: { after?: string }) => ({
+        videos: after
+          ? {
+              years: [2024, 2019],
+              edges: [listed('2', '2019-05-01T12:00:00Z')],
+              pageInfo: { hasNextPage: false },
+            }
+          : {
+              years: [2024, 2019],
+              edges: [listed('1', '2024-11-22T02:10:05Z')],
+              pageInfo: { hasNextPage: true },
+            },
+      }),
+      SitemapShows: { shows: { ...shows, edges: shows.edges.slice(0, 2) } },
+      SitemapSeen: {
+        // Wilco has a show coming up and shows we've been to, and is listed once
+        artists: [{ entity: wilco }, { entity: low }],
+        venues: [{ entity: garden }],
+        attended: { years: [2029, 2030] },
+        podcasts: { edges: [{ node: { id: 'e1', date: Date.UTC(2024, 0, 5, 17) } }] },
+      },
+    });
+    const { status, html: xml, headers } = await page(routes.sitemap.href());
+    assert.equal(status, 200);
+    assert.equal(headers.get('content-type'), 'application/xml');
+    assert.equal(headers.get('cache-control'), 'public, max-age=3600');
+    assert.match(
+      xml,
+      /^<\?xml version="1\.0" encoding="UTF-8"\?>\n<urlset xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9">\n<url>/
+    );
+    const site = 'https://highforthis.com';
+    const paths = Array.from(xml.matchAll(/<loc>([^<]*)<\/loc>/g), ([, address]) => {
+      assert.ok(address.startsWith(`${site}/`), address);
+      return address.slice(site.length);
+    });
+    assert.deepEqual(paths, [
+      '/',
+      '/shows',
+      '/shows/history',
+      '/shows/history/2030',
+      '/shows/history/2029',
+      '/shows/stats/artist',
+      '/shows/stats/venue',
+      '/videos',
+      '/videos/2024',
+      '/videos/2019',
+      '/posts',
+      '/podcast',
+      '/sphere',
+      '/post/best-of-2024',
+      '/podcast/e1',
+      '/shows/s1',
+      '/shows/s2',
+      '/artist/low',
+      '/artist/spoon',
+      '/artist/wilco',
+      '/venue/bowery-ballroom',
+      '/venue/msg',
+      '/video/video-1',
+      '/video/video-2',
+    ]);
+    assert.ok(
+      xml.includes(`<url><loc>${site}/post/best-of-2024</loc><lastmod>2024-12-26</lastmod></url>`)
+    );
+    assert.ok(xml.includes(`<loc>${site}/podcast/e1</loc><lastmod>2024-01-05</lastmod>`));
+    assert.ok(xml.includes(`<loc>${site}/video/video-2</loc><lastmod>2019-05-01</lastmod>`));
+    assert.ok(xml.includes(`<url><loc>${site}/shows/s1</loc></url>`));
+    assert.deepEqual(
+      operations.filter((op) => op.operationName === 'SitemapVideos').map((op) => op.variables),
+      [{ first: 1000 }, { after: 'cursor-1', first: 1000 }]
+    );
+    // A line for each page, and nothing between them that isn't one
+    assert.equal(xml.split('\n').filter((line) => line.startsWith('<url>')).length, paths.length);
+    assert.ok(xml.endsWith('</urlset>\n'));
+  });
+
+  // Part of the site listed as all of it would be worse than no list: a crawler asks again
+  it("doesn't answer with a sitemap when GraphQL has no answer", async (t) => {
+    stubGraphQL(t, { App });
+    const { status, html, headers } = await page(routes.sitemap.href());
+    assert.equal(status, 500);
+    assert.doesNotMatch(html, /<urlset/);
+    assert.notEqual(headers.get('cache-control'), 'public, max-age=3600');
   });
 });

@@ -7,13 +7,18 @@ import {
   prefetchRootData,
   renderNotFound,
   renderPage,
+  type RootData,
+  siteName,
   siteUrl,
 } from '#/actions/render-page.tsx';
+import type { SharedImage } from '#/lib/shared-images.ts';
+import { breadcrumbs, podcastEpisode, podcastSeries } from '#/lib/structured-data.ts';
+import { summarize } from '#/lib/summary.ts';
 import { routes } from '#/routes.ts';
 import type { PodcastQuery, PodcastsQuery } from '#/types/graphql.ts';
 import { lines } from '#/ui/lines.tsx';
 import { Link } from '#/ui/link.tsx';
-import { Podcast, podcastMetaTags } from '#/ui/podcast.tsx';
+import { Podcast } from '#/ui/podcast.tsx';
 import { uploadUrl } from '#/ui/public/media.ts';
 import { card, cardSummary, cardTitle, merge, text } from '#/ui/public/styles.ts';
 
@@ -37,6 +42,7 @@ const podcastQuery = gql`
   query Podcast($id: String!) {
     podcast(id: $id) {
       id
+      date
       description
       title
       audio {
@@ -48,6 +54,17 @@ const podcastQuery = gql`
     }
   }
 `;
+
+/** The podcast's picture, which its episodes share: the file as it was uploaded. */
+function podcastImage({ podcastSettings }: RootData): SharedImage | undefined {
+  const image = podcastSettings?.image;
+  return image
+    ? {
+        url: uploadUrl(image.destination, image.fileName),
+        alt: podcastSettings.title ?? undefined,
+      }
+    : undefined;
+}
 
 // A card, as the home page's posts are
 const episodeLink = css(
@@ -62,15 +79,17 @@ export default createController(routes.podcast, {
   middleware: [prefetchRootData()],
   actions: {
     async index(context) {
-      const [{ podcasts }, { podcastSettings }] = await Promise.all([
+      const [{ podcasts }, root] = await Promise.all([
         // Every episode: the page has no next page to reach older ones on
         context.gql.query<PodcastsQuery>(podcastsQuery, { first: ALL_EPISODES }),
         loadRootData(context),
       ]);
+      const { podcastSettings } = root;
       const { t } = context;
-      const title = podcastSettings?.title
-        ? t('podcast.title', { title: podcastSettings.title })
-        : t('nav.podcast');
+      const image = podcastImage(root);
+      // Named for the podcast, unless it has the site's name, which every title ends with
+      const named = podcastSettings?.title && podcastSettings.title !== siteName(context, root);
+      const title = named ? t('podcast.title', { title: podcastSettings.title }) : t('nav.podcast');
       const episodes = podcasts?.edges ?? [];
       // The podcast's own name, and how many episodes there are
       const eyebrow = [podcastSettings?.title, t('podcast.episodes', { count: episodes.length })]
@@ -95,12 +114,11 @@ export default createController(routes.podcast, {
         </Podcast>,
         {
           title,
-          meta: podcastMetaTags({
-            title,
-            description: podcastSettings?.description,
-            url: podcastSettings?.websiteLink,
-            image: podcastSettings?.image,
-          }),
+          description: podcastSettings?.description,
+          image,
+          data: podcastSettings?.title
+            ? [podcastSeries(siteUrl(context, root), podcastSettings, image?.url)]
+            : undefined,
         }
       );
     },
@@ -116,6 +134,8 @@ export default createController(routes.podcast, {
         return renderNotFound(context);
       }
       const { audio } = podcast;
+      const site = siteUrl(context, root);
+      const image = podcastImage(root);
       return renderPage(
         context,
         <Podcast
@@ -132,12 +152,20 @@ export default createController(routes.podcast, {
         </Podcast>,
         {
           title: podcast.title,
-          meta: podcastMetaTags({
-            title: podcast.title,
-            description: podcast.description,
-            url: `${siteUrl(context, root)}/podcast/${podcast.id}`,
-            image: root.podcastSettings?.image,
-          }),
+          description: podcast.description,
+          image,
+          type: 'article',
+          data: [
+            podcastEpisode(site, podcast, {
+              description: summarize(podcast.description),
+              audioUrl: audio ? uploadUrl(audio.destination, audio.fileName) : undefined,
+              series: root.podcastSettings,
+            }),
+            breadcrumbs(site, [
+              { name: context.t('nav.podcast'), path: routes.podcast.index.href() },
+              { name: podcast.title, path: routes.podcast.show.href({ id: podcast.id }) },
+            ]),
+          ],
         }
       );
     },

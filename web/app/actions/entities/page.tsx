@@ -17,6 +17,7 @@ export const artistQuery = gql`
     artist(slug: $slug) {
       id
       name
+      slug
       website
       appleMusic {
         id
@@ -102,8 +103,13 @@ export const venueQuery = gql`
       id
       address
       capacity
+      city
       name
       permanentlyClosed
+      postalCode
+      slug
+      state
+      streetAddress
       website
       coordinates {
         latitude
@@ -115,8 +121,10 @@ export const venueQuery = gql`
         fileName
         type
         ... on ImageUpload {
+          altText
           crops {
             fileName
+            height
             width
           }
         }

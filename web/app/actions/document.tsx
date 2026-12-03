@@ -2,47 +2,91 @@ import { unsafeHTML, type Handle, type RemixNode } from 'remix/component';
 
 import { stylesheetHrefs } from '#/assets.ts';
 import { rumConfig } from '#/lib/rum.ts';
+import type { SharedImage } from '#/lib/shared-images.ts';
+import type { Thing } from '#/lib/structured-data.ts';
 import { AppProvider, type AppValue } from '#/ui/app-context.tsx';
 import { Layout, Wrapper } from '#/ui/layout.tsx';
 import { TWITTER_USERNAME } from '#/ui/social-icons.tsx';
 
 import { Announcer, Fonts, Scripts } from './document-parts.tsx';
 
-export interface MetaTag {
-  property: string;
-  content?: string | null;
-}
-
-interface Sharing {
+/**
+ * What a search engine and a shared link show of a page besides its title, and what they know the
+ * page by.
+ */
+export interface PageMeta {
+  /** The page's title on its own, without the site's name after it. */
   title: string;
-  description?: string | null;
-  /** The page's own address. */
-  url?: string | null;
-  image?: string | null;
-  /** Shows the image large, as a post's is. */
-  largeImage?: boolean;
+  /** What the page holds, in a sentence or two. */
+  description?: string;
+  /** The page's own address: the one a search engine keeps it under, and a shared link goes to. */
+  url?: string;
+  image?: SharedImage;
+  /** What Open Graph calls the page: a website, an article, a profile. */
+  type: string;
+  /** Asks search engines to leave the page out of their results, and still follow its links. */
+  noindex?: boolean;
+  /** What the page is about, in schema.org's terms. */
+  data?: Thing[];
 }
 
-/** How a page looks when it's shared: its title, description, address and image. */
-export function sharingTags({ title, description, url, image, largeImage }: Sharing): MetaTag[] {
-  return [
-    { property: 'og:type', content: 'article' },
-    { property: 'og:title', content: title },
-    { property: 'og:description', content: description },
-    { property: 'og:url', content: url },
-    { property: 'og:image', content: image },
-    { property: 'twitter:title', content: title },
-    { property: 'twitter:description', content: description },
-    { property: 'twitter:url', content: url },
-    { property: 'twitter:image', content: image },
-    ...(largeImage ? [{ property: 'twitter:card', content: 'summary_large_image' }] : []),
-  ];
+/** A wide picture gets the large card, and a square one, such as an artist's, the small one. */
+const isWide = ({ width, height }: SharedImage) =>
+  width !== undefined && height !== undefined && width >= 600 && width > height;
+
+/**
+ * A page's structured data as JSON-LD, which a script element holds without running it. A `<` is
+ * written as its escape, so nothing in the data can end the element.
+ */
+const jsonLd = (data: Thing[]) =>
+  JSON.stringify({ '@context': 'https://schema.org', '@graph': data }).replace(/</g, '\\u003c');
+
+/**
+ * The tags a search result and a shared link are made from: the description, the page's own
+ * address, Open Graph's and X's, and the page's structured data.
+ */
+function Meta(handle: Handle<{ meta: PageMeta; siteName: string }>) {
+  return () => {
+    const { meta, siteName } = handle.props;
+    const { title, description, url, image, type, noindex, data } = meta;
+    return (
+      <>
+        {description && <meta name="description" content={description} />}
+        {noindex && <meta name="robots" content="noindex, follow" />}
+        {url && <link rel="canonical" href={url} />}
+        <meta property="og:site_name" content={siteName} />
+        <meta property="og:type" content={type} />
+        <meta property="og:title" content={title} />
+        {description && <meta property="og:description" content={description} />}
+        {url && <meta property="og:url" content={url} />}
+        {image && <meta property="og:image" content={image.url} />}
+        {image?.width && image.height ? (
+          <>
+            <meta property="og:image:width" content={String(image.width)} />
+            <meta property="og:image:height" content={String(image.height)} />
+          </>
+        ) : null}
+        {image?.alt && <meta property="og:image:alt" content={image.alt} />}
+        <meta
+          name="twitter:card"
+          content={image && isWide(image) ? 'summary_large_image' : 'summary'}
+        />
+        <meta name="twitter:site" content={`@${TWITTER_USERNAME}`} />
+        <meta name="twitter:creator" content={`@${TWITTER_USERNAME}`} />
+        {data && data.length > 0 && (
+          <script type="application/ld+json" innerHTML={unsafeHTML(jsonLd(data))} />
+        )}
+      </>
+    );
+  };
 }
 
 interface DocumentProps {
   app: AppValue;
+  /** The page's title with the site's name, as a tab shows it. */
   title: string;
-  meta?: MetaTag[];
+  /** Left out of a page that isn't one to find or share, as an error's isn't. */
+  meta?: PageMeta;
   head?: RemixNode;
   layout?: 'app' | 'bare';
   /** The response's nonce, which the page's policy lets inline scripts run with. */
@@ -56,7 +100,7 @@ const darkModeScript = `try{if(localStorage.getItem('darkMode'))document.documen
 /** The <html> shell, <head> links and meta, and the layout choice. */
 export function Document(handle: Handle<DocumentProps>) {
   return () => {
-    const { app, title, meta = [], head, layout = 'app', nonce, children } = handle.props;
+    const { app, title, meta, head, layout = 'app', nonce, children } = handle.props;
     const { podcastSettings, siteSettings } = app.root;
 
     return (
@@ -64,14 +108,8 @@ export function Document(handle: Handle<DocumentProps>) {
         <head>
           <meta charSet="utf-8" />
           <meta name="viewport" content="width=device-width,initial-scale=1" />
-          <meta property="twitter:site" content={`@${TWITTER_USERNAME}`} />
-          <meta property="twitter:creator" content={`@${TWITTER_USERNAME}`} />
           <title>{title}</title>
-          {meta
-            .filter((tag) => tag.content)
-            .map((tag) => (
-              <meta property={tag.property} content={tag.content!} />
-            ))}
+          {meta && <Meta meta={meta} siteName={siteSettings?.siteTitle || app.t('title')} />}
           <script nonce={nonce} innerHTML={unsafeHTML(darkModeScript)} />
           {rumConfig && (
             <script

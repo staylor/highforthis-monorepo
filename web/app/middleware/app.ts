@@ -1,6 +1,7 @@
 import { createFetchProxy } from 'remix/fetch-proxy';
 import { openLazyFile } from 'remix/fs';
 import { createFileResponse } from 'remix/response/file';
+import { createRedirectResponse } from 'remix/response/redirect';
 import { createContextKey, type Middleware, type RequestContext } from 'remix/router';
 
 import { adminToken } from '#/lib/adminSession.ts';
@@ -92,6 +93,27 @@ export function proxies(): Middleware {
       return forward(context);
     }
     return isGraphQL(pathname) ? graphqlProxy(context.request) : next();
+  };
+}
+
+/**
+ * A path with a slash at its end is the path without it, for good: /shows/ is /shows. A page has
+ * one address that way, where a link with a slash on its end found no page at all.
+ */
+export function withoutTrailingSlash(): Middleware {
+  return (context, next) => {
+    const { pathname, search } = context.url;
+    const { method } = context.request;
+    if ((method !== 'GET' && method !== 'HEAD') || !pathname.endsWith('/')) {
+      return next();
+    }
+    const path = pathname.replace(/\/+$/, '');
+    // The home page's path is the slash itself. Two slashes would start another site's address,
+    // which this never sends anyone to.
+    if (!path.startsWith('/') || path.startsWith('//')) {
+      return next();
+    }
+    return createRedirectResponse(`${path}${search}`, 301);
   };
 }
 

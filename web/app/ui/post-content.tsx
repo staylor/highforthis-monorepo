@@ -1,6 +1,7 @@
 import { gql } from 'graphql-tag';
 import { css, type Handle, type RemixNode } from 'remix/component';
 
+import { uploadImage, type SharedImage } from '#/lib/shared-images.ts';
 import { ListType } from '#/types/graphql.ts';
 import type {
   AlbumNode,
@@ -141,6 +142,64 @@ function headingLevels(blocks: Block[]) {
     over.push({ size, level });
     return level;
   });
+}
+
+/** What a block of text says, without its formatting. A line break is a space. */
+const plainText = (nodes?: TextNode[] | null) =>
+  (nodes ?? [])
+    .map((node) => (node.type === 'linebreak' ? ' ' : (node.text ?? '')))
+    .join('')
+    .trim();
+
+/** An album's block as its heading says it: who it's by and what it's called. */
+function albumName({ album, ...saved }: AlbumNode) {
+  const artistName = album?.artistName ?? saved.artistName;
+  const name = album?.name ?? saved.name;
+  return artistName && name ? `${artistName} – ${name}` : '';
+}
+
+/** A post with less to read than this is described by its headings instead. */
+const A_SENTENCE = 40;
+
+/**
+ * What a post says, for a description of one without a summary: its paragraphs. A post that's a
+ * list, as a year's best albums is, has little or nothing in paragraphs, and is what its headings
+ * and its albums list.
+ */
+export function postExcerpt(editorState?: Partial<EditorState> | null) {
+  const blocks = editorState?.root?.children ?? [];
+  const texts = (types: string[]) =>
+    blocks
+      .filter((block) => block && types.includes(block.type ?? ''))
+      .map((block) =>
+        block?.type === 'album'
+          ? albumName(block as AlbumNode)
+          : plainText((block as ElementNode).children as TextNode[])
+      )
+      .filter(Boolean);
+  const prose = texts(['paragraph', 'quote']).join(' ');
+  if (prose.length >= A_SENTENCE) {
+    return prose;
+  }
+  return texts(['heading', 'album']).join('; ') || prose || undefined;
+}
+
+/** The first picture in a post, to share it with: an album's cover, or a picture. */
+export function postPicture(editorState?: Partial<EditorState> | null): SharedImage | undefined {
+  for (const block of editorState?.root?.children ?? []) {
+    if (block?.type === 'album') {
+      const album = block as AlbumNode;
+      if (album.album?.cover) {
+        // The cover is asked for at the size the post shows it
+        return { url: album.album.cover, width: 640, height: 640, alt: albumName(album) };
+      }
+    }
+    const image = block?.type === 'image' && uploadImage((block as ImageNode).image);
+    if (image) {
+      return image;
+    }
+  }
+  return undefined;
 }
 
 /** Renders a post's Lexical JSON from GraphQL, without Lexical. */

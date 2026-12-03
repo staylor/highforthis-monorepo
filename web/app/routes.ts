@@ -14,6 +14,9 @@ export const routes = route({
   venue: get('/venue/:slug'),
   sphere: get('/sphere'),
   podcastFeed: get('/podcast.xml'),
+  // For search engines: what not to crawl, and every page there is to find
+  robots: get('/robots.txt'),
+  sitemap: get('/sitemap.xml'),
   podcast: route('/podcast', {
     index: get('/'),
     show: get('/:id'),

@@ -58,6 +58,17 @@ Signing in is at `/login`, and the admin's pages are under `/admin`.
 - Admin pages use `admin.css` (see [Styles](#styles)) and their own strings, `app/lib/admin/strings.en.json`, loaded the first time an admin page asks for them.
 - Their client entries, such as the featured media picker and the list's inline toggle, live in `app/ui/admin/public/`. Links out of the admin, such as a list's "View" links to the public site, set `data-rmx-document={documentLoad(href)}` (`app/ui/admin/links.ts`), so they load in full instead of through client navigation.
 
+### Search and sharing
+
+`renderPage()` (`app/actions/render-page.tsx`) gives every page that's there the tags a search result and a shared link are made from, and `Document` writes them: a description, the page's own address (`<link rel="canonical">`, the site's URL and the page's path without its query string), Open Graph's and X's tags, and a picture, which is the site's icon unless the page has its own. A page that isn't there, or that failed, has none of them. An action says what it knows of its page in `renderPage()`'s options:
+
+- `description`: a sentence or two, which is cut at about 160 characters. Its strings are in `app/lib/strings.en.json`, with the page's others.
+- `image`: the page's picture, from `app/lib/shared-images.ts`: an upload in a size fit to share, an artist's artwork or a video's thumbnail.
+- `data`: what the page is about in schema.org's terms, built by `app/lib/structured-data.ts` and carried as one JSON-LD script. A show is a `MusicEvent`, a post a `BlogPosting`, a video a `VideoObject`.
+- `noindex` keeps a page out of search results, as a list's later pages and a year with nothing in it are. `canonical` names the page's own path when the request's is another way to it, as `/shows/list` is to `/shows`.
+
+`/robots.txt` keeps crawlers out of the admin and the API and names `/sitemap.xml`, which lists every page there is to find (`app/actions/sitemap.ts`): a new kind of page needs adding there. A path with a slash at its end redirects to the path without it.
+
 ### Styles
 
 Components style themselves with `css()` from `remix/component`, in their `mix` prop. During server rendering Remix collects the rules into `<style>` tags in the page's `<head>`, in the `rmx` cascade layer, so a page is styled before any JavaScript loads. Shared pieces are in `app/ui/public/styles.ts`: breakpoints, font sizes, `merge()` for combining style objects, and the site's card, button, label and link styles. The admin's are in `app/ui/admin/public/styles.ts`.

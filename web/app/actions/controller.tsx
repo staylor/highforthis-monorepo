@@ -3,6 +3,17 @@ import { createController } from 'remix/router';
 import { assets } from '#/assets.ts';
 import type { Variables } from '#/lib/graphql.ts';
 import { everyPage } from '#/lib/paging.ts';
+import { artworkImage, uploadImage, videoImage } from '#/lib/shared-images.ts';
+import {
+  blogPosting,
+  breadcrumbs,
+  musicGroup,
+  musicVenue,
+  organization,
+  videoObject,
+  website,
+} from '#/lib/structured-data.ts';
+import { summarize } from '#/lib/summary.ts';
 import { isYear } from '#/lib/year.ts';
 import { routes } from '#/routes.ts';
 import type {
@@ -16,9 +27,9 @@ import type {
   VideosQuery,
 } from '#/types/graphql.ts';
 import { PageHeader } from '#/ui/page-header.tsx';
-import { uploadUrl } from '#/ui/public/media.ts';
+import { postExcerpt, postPicture } from '#/ui/post-content.tsx';
+import { formatArtists, formatDay } from '#/ui/shows/utils.ts';
 
-import { sharingTags } from './document.tsx';
 import { ArtistPage, artistQuery, VenuePage, venueQuery } from './entities/page.tsx';
 import { HomePage, homeQuery } from './home/page.tsx';
 import { ALL_EPISODES, feedQuery, feedTemplate } from './podcast/feed.ts';
@@ -28,9 +39,11 @@ import {
   prefetchRootData,
   renderNotFound,
   renderPage,
+  siteName,
   siteUrl,
 } from './render-page.tsx';
 import { withEveryShow } from './shows/lists.ts';
+import { robotsTemplate, sitemapEntries, sitemapTemplate } from './sitemap.ts';
 import { Setlists, type Setlist, type Stats } from './sphere/public/setlists.tsx';
 import setlists from './sphere/setlists.json' with { type: 'json' };
 import { VideoPage, VideosPage, videoQuery, videosQuery } from './videos/page.tsx';
@@ -48,6 +61,9 @@ const sortedStats = Object.fromEntries(Object.entries(songCounts).sort(([, a], [
 // of this controller's actions (assets, health, feeds) don't render a page, so they skip it.
 const prefetch = [prefetchRootData()];
 
+// What a crawler reads to know the site changes slowly: an hour is soon enough for a new show
+const forCrawlers = { 'Cache-Control': 'public, max-age=3600' };
+
 export default createController(routes, {
   actions: {
     async assets(context) {
@@ -61,8 +77,22 @@ export default createController(routes, {
     home: {
       middleware: prefetch,
       async handler(context) {
-        const data = await context.gql.query<HomeQuery>(homeQuery, { first: 9 });
-        return renderPage(context, <HomePage data={data} artworkSeed={crypto.randomUUID()} />);
+        const [data, root] = await Promise.all([
+          context.gql.query<HomeQuery>(homeQuery, { first: 9 }),
+          loadRootData(context),
+        ]);
+        const site = siteUrl(context, root);
+        const name = siteName(context, root);
+        const description = context.t('description');
+        return renderPage(context, <HomePage data={data} artworkSeed={crypto.randomUUID()} />, {
+          description,
+          // The latest video's picture: the page has no picture of its own
+          image: videoImage(data.videos?.edges[0]?.node),
+          data: [
+            website(site, { name, description, language: root.siteSettings?.language }),
+            organization(site, name),
+          ],
+        });
       },
     },
 
@@ -76,10 +106,11 @@ export default createController(routes, {
         );
         const title = context.t('posts.heading');
         if (!posts) {
-          return renderPage(context, null, { title });
+          return renderPage(context, null, { title, noindex: true });
         }
         return renderPage(context, <PostsPage posts={posts} artworkSeed={crypto.randomUUID()} />, {
           title,
+          description: context.t('posts.description'),
         });
       },
     },
@@ -93,21 +124,25 @@ export default createController(routes, {
         if (!post) {
           return renderNotFound(context);
         }
-        const media = post.featuredMedia?.[0];
-        const crop =
-          media && 'crops' in media ? media.crops.find((c) => c.width === 640) : undefined;
-        const featuredImage =
-          media && crop ? uploadUrl(media.destination, crop.fileName) : undefined;
-        const url = `${siteUrl(context, await loadRootData(context))}/post/${post.slug}`;
+        const root = await loadRootData(context);
+        const site = siteUrl(context, root);
+        // Its summary, or what its body says. The picture it features, or its first.
+        const description = post.summary || postExcerpt(post.editorState);
+        const image =
+          uploadImage(post.featuredMedia?.[0], post.title) ?? postPicture(post.editorState);
         return renderPage(context, <PostPage post={post} />, {
           title: post.title,
-          meta: sharingTags({
-            title: post.title,
-            description: post.summary,
-            url,
-            image: featuredImage,
-            largeImage: true,
-          }),
+          description,
+          image,
+          type: 'article',
+          data: [
+            blogPosting(site, post, { description: summarize(description), image: image?.url }),
+            organization(site, siteName(context, root)),
+            breadcrumbs(site, [
+              { name: context.t('posts.heading'), path: routes.posts.href() },
+              { name: post.title, path: routes.post.href({ slug: post.slug }) },
+            ]),
+          ],
         });
       },
     },
@@ -121,8 +156,31 @@ export default createController(routes, {
           return renderNotFound(context);
         }
         // The page lists every show, with no next page, so it loads the rest of a long list
-        const every = await withEveryShow(context.gql, data, { artist: { slug } });
-        return renderPage(context, <ArtistPage data={every} />, { title: data.artist.name });
+        const [every, root] = await Promise.all([
+          withEveryShow(context.gql, data, { artist: { slug } }),
+          loadRootData(context),
+        ]);
+        const { artist } = data;
+        const { name } = artist;
+        // Their next show, which is the first coming up, and how often we've seen them
+        const next = every.shows?.edges[0]?.node;
+        const seen = every.attended?.count ?? every.attended?.edges.length ?? 0;
+        const description = [
+          next &&
+            context.t('artists.description.next', {
+              name,
+              venue: next.venue.name,
+              date: formatDay(next.schedule),
+            }),
+          seen > 0 && context.t('artists.description.seen', { name, count: seen }),
+        ];
+        const image = artworkImage(artist.appleMusic?.artwork, name);
+        return renderPage(context, <ArtistPage data={every} />, {
+          title: name,
+          description: description.filter(Boolean).join(' '),
+          image,
+          data: [musicGroup(siteUrl(context, root), artist, image?.url)],
+        });
       },
     },
 
@@ -134,8 +192,32 @@ export default createController(routes, {
         if (!data.venue) {
           return renderNotFound(context);
         }
-        const every = await withEveryShow(context.gql, data, { venue: { slug } });
-        return renderPage(context, <VenuePage data={every} />, { title: data.venue.name });
+        const [every, root] = await Promise.all([
+          withEveryShow(context.gql, data, { venue: { slug } }),
+          loadRootData(context),
+        ]);
+        const { venue } = data;
+        const { name } = venue;
+        // Where it is, its next show, and how many shows we've been to there
+        const place = [venue.city, venue.state].filter(Boolean).join(', ');
+        const next = every.shows?.edges[0]?.node;
+        const been = every.attended?.count ?? every.attended?.edges.length ?? 0;
+        const description = [
+          place ? context.t('venues.description.where', { name, place }) : `${name}.`,
+          next &&
+            context.t('venues.description.next', {
+              show: formatArtists(next),
+              date: formatDay(next.schedule),
+            }),
+          been > 0 && context.t('venues.description.been', { count: been }),
+        ];
+        const image = uploadImage(venue.featuredMedia?.[0], name);
+        return renderPage(context, <VenuePage data={every} />, {
+          title: name,
+          description: description.filter(Boolean).join(' '),
+          image,
+          data: [musicVenue(siteUrl(context, root), venue, image?.url)],
+        });
       },
     },
 
@@ -164,12 +246,25 @@ export default createController(routes, {
         const { videos } = await context.gql.query<VideosQuery>(videosQuery, variables);
         const title = year ? context.t('videos.titleIn', { year }) : context.t('videos.heading');
         if (!videos) {
-          return renderPage(context, null, { title });
+          return renderPage(context, null, { title, noindex: true });
         }
+        const count = videos.count ?? videos.edges.length;
+        // A year without videos is a page of nothing, with nothing to say of it
+        const empty = videos.edges.length === 0;
+        const description = year
+          ? context.t('videos.descriptionIn', { count, year })
+          : context.t('videos.description', { count });
         return renderPage(
           context,
           <VideosPage videos={videos} year={year} search={context.url.searchParams} />,
-          { title }
+          {
+            title,
+            description: empty ? undefined : description,
+            image: videoImage(videos.edges[0]?.node),
+            // A later page is the first page's videos moved along, under an address that lasts
+            // only until the next video is added
+            noindex: Boolean(after || before) || empty,
+          }
         );
       },
     },
@@ -183,8 +278,20 @@ export default createController(routes, {
         if (!video) {
           return renderNotFound(context);
         }
+        const site = siteUrl(context, await loadRootData(context));
+        const description = context.t('videos.watch', { title: video.title });
         return renderPage(context, <VideoPage video={video} />, {
           title: video.title,
+          description,
+          image: videoImage(video),
+          type: 'video.other',
+          data: [
+            videoObject(site, video, description),
+            breadcrumbs(site, [
+              { name: context.t('videos.heading'), path: routes.videos.href() },
+              { name: video.title, path: routes.video.href({ slug: video.slug }) },
+            ]),
+          ],
         });
       },
     },
@@ -193,6 +300,29 @@ export default createController(routes, {
       const data = await context.gql.query<PodcastFeedQuery>(feedQuery, { first: ALL_EPISODES });
       return new Response(feedTemplate(data), {
         headers: { 'Content-Type': 'application/xml' },
+      });
+    },
+
+    // Answered even while GraphQL is down, when the site's address is the request's: a crawler
+    // that can't read this file stops crawling. That answer is a guess at the address, so it's
+    // not one to keep.
+    async robots(context) {
+      const root = await loadRootData(context);
+      return new Response(robotsTemplate(siteUrl(context, root)), {
+        headers: {
+          ...(root.siteSettings ? forCrawlers : { 'Cache-Control': 'no-store' }),
+          'Content-Type': 'text/plain; charset=utf-8',
+        },
+      });
+    },
+
+    async sitemap(context) {
+      const [entries, root] = await Promise.all([
+        sitemapEntries(context.gql),
+        loadRootData(context),
+      ]);
+      return new Response(sitemapTemplate(siteUrl(context, root), entries), {
+        headers: { ...forCrawlers, 'Content-Type': 'application/xml' },
       });
     },
 
@@ -224,7 +354,7 @@ export default createController(routes, {
             }}
           />
         </article>,
-        { title: t('sphere.heading') }
+        { title: t('sphere.heading'), description: t('sphere.description', totals) }
       );
     },
 

@@ -80,6 +80,7 @@ export const postQuery = gql`
   query Post($slug: String) {
     post(slug: $slug) {
       id
+      date
       slug
       summary
       title
@@ -155,8 +156,10 @@ export const postQuery = gql`
         id
         destination
         ... on ImageUpload {
+          altText
           crops {
             fileName
+            height
             width
           }
         }

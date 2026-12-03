@@ -24,6 +24,7 @@ export const videoQuery = gql`
   query Video($slug: String) {
     video(slug: $slug) {
       ...Video_video
+      publishedISO
     }
   }
   ${videoFragment}
