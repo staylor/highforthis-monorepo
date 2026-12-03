@@ -39,6 +39,7 @@ import {
   prefetchRootData,
   renderNotFound,
   renderPage,
+  type RootData,
   siteName,
   siteUrl,
 } from './render-page.tsx';
@@ -61,8 +62,9 @@ const sortedStats = Object.fromEntries(Object.entries(songCounts).sort(([, a], [
 // of this controller's actions (assets, health, feeds) don't render a page, so they skip it.
 const prefetch = [prefetchRootData()];
 
-// What a crawler reads to know the site changes slowly: an hour is soon enough for a new show
-const forCrawlers = { 'Cache-Control': 'public, max-age=3600' };
+// Cache crawler responses only when their links use the configured site URL.
+const crawlerCacheControl = (root: RootData) =>
+  root.siteSettings?.siteUrl ? 'public, max-age=3600' : 'no-store';
 
 export default createController(routes, {
   actions: {
@@ -310,7 +312,7 @@ export default createController(routes, {
       const root = await loadRootData(context);
       return new Response(robotsTemplate(siteUrl(context, root)), {
         headers: {
-          ...(root.siteSettings ? forCrawlers : { 'Cache-Control': 'no-store' }),
+          'Cache-Control': crawlerCacheControl(root),
           'Content-Type': 'text/plain; charset=utf-8',
         },
       });
@@ -322,7 +324,7 @@ export default createController(routes, {
         loadRootData(context),
       ]);
       return new Response(sitemapTemplate(siteUrl(context, root), entries), {
-        headers: { ...forCrawlers, 'Content-Type': 'application/xml' },
+        headers: { 'Cache-Control': crawlerCacheControl(root), 'Content-Type': 'application/xml' },
       });
     },
 

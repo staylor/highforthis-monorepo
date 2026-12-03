@@ -1124,7 +1124,7 @@ export type SitemapPostsQueryVariables = Exact<{
 }>;
 
 
-export type SitemapPostsQuery = { posts: { edges: Array<{ cursor: string, node: { id: string, date: number | null, slug: string } }>, pageInfo: { hasNextPage: boolean | null } } | null };
+export type SitemapPostsQuery = { posts: { edges: Array<{ cursor: string, node: { id: string, slug: string } }>, pageInfo: { hasNextPage: boolean | null } } | null };
 
 export type SitemapVideosQueryVariables = Exact<{
   after?: string | null | undefined;
@@ -1132,7 +1132,7 @@ export type SitemapVideosQueryVariables = Exact<{
 }>;
 
 
-export type SitemapVideosQuery = { videos: { years: Array<number> | null, edges: Array<{ cursor: string, node: { id: string, publishedISO: string, slug: string } }>, pageInfo: { hasNextPage: boolean | null } } | null };
+export type SitemapVideosQuery = { videos: { years: Array<number> | null, edges: Array<{ cursor: string, node: { id: string, slug: string, updatedAt: number } }>, pageInfo: { hasNextPage: boolean | null } } | null };
 
 export type SitemapShowsQueryVariables = Exact<{
   after?: string | null | undefined;
@@ -1141,6 +1141,14 @@ export type SitemapShowsQueryVariables = Exact<{
 
 
 export type SitemapShowsQuery = { shows: { edges: Array<{ cursor: string, node: { id: string, artists: Array<{ id: string, slug: string }>, venue: { id: string, slug: string } } }>, pageInfo: { hasNextPage: boolean | null } } | null };
+
+export type SitemapPodcastsQueryVariables = Exact<{
+  after?: string | null | undefined;
+  first?: number | null | undefined;
+}>;
+
+
+export type SitemapPodcastsQuery = { podcasts: { edges: Array<{ cursor: string, node: { id: string } }>, pageInfo: { hasNextPage: boolean | null } } | null };
 
 type Sitemap_Entity_Artist_Fragment = { id: string, slug: string };
 
@@ -1151,15 +1159,13 @@ export type Sitemap_EntityFragment =
   | Sitemap_Entity_Venue_Fragment
 ;
 
-export type SitemapSeenQueryVariables = Exact<{
-  episodes?: number | null | undefined;
-}>;
+export type SitemapSeenQueryVariables = Exact<{ [key: string]: never; }>;
 
 
 export type SitemapSeenQuery = { artists: Array<{ entity:
       | { id: string, slug: string }
       | { id: string, slug: string }
-     }>, attended: { years: Array<number> | null } | null, podcasts: { edges: Array<{ node: { id: string, date: number | null } }> } | null, venues: Array<{ entity:
+     }>, attended: { years: Array<number> | null } | null, venues: Array<{ entity:
       | { id: string, slug: string }
       | { id: string, slug: string }
      }> };

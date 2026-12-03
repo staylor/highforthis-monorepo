@@ -96,14 +96,22 @@ describe('videoImage', () => {
       title: 'Wilco, live',
       thumbnails: [
         { url: 'https://i.ytimg.com/vi/x/hqdefault.jpg', width: 480, height: 360 },
-        { url: 'https://i.ytimg.com/vi/x/maxresdefault.jpg', width: 1280, height: 720 },
+        { url: 'https://i.ytimg.com/vi/x/maxresdefault.jpg', width: 1920, height: 1080 },
         { url: 'https://i.ytimg.com/vi/x/default.jpg', width: 120, height: 90 },
       ],
     });
     assert.deepEqual(image, {
       url: 'https://i.ytimg.com/vi/x/maxresdefault.jpg',
-      width: 1280,
-      height: 720,
+      width: 1920,
+      height: 1080,
+      alt: 'Wilco, live',
+    });
+  });
+
+  it('uses a small thumbnail when it is the only one', () => {
+    const small = { url: 'https://i.ytimg.com/vi/x/default.jpg', width: 120, height: 90 };
+    assert.deepEqual(videoImage({ title: 'Wilco, live', thumbnails: [small] }), {
+      ...small,
       alt: 'Wilco, live',
     });
   });
