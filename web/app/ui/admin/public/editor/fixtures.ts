@@ -78,3 +78,40 @@ export const savedPost = {
 // what the post save reads back for the image and the video
 export const savedImage = { imageId: image.id, size: 'FEATURE', type: 'image', version: 1 };
 export const savedVideo = { videoId: video.id, type: 'video', version: 1 };
+
+// the labels the client entry is rendered with
+export const editorLabels = {
+  placeholder: 'Write',
+  formatting: 'Formatting',
+  formats: {
+    bold: 'Bold',
+    italic: 'Italic',
+    underline: 'Underline',
+    strikethrough: 'Strikethrough',
+    superscript: 'Superscript',
+    subscript: 'Subscript',
+    code: 'Code',
+  },
+  blockTypes: 'Block types',
+  blocks: {
+    h2: 'Heading 2',
+    h3: 'Heading 3',
+    'atomic-image': 'Image',
+    video: 'Video',
+    blockquote: 'Quote',
+    bullet: 'Bulleted list',
+    number: 'Numbered list',
+    code: 'Code block',
+  },
+  media: 'Media',
+  videos: 'Videos',
+  close: 'Close',
+  loading: 'Loading',
+  albumSearch: {
+    album: 'Album',
+    search: 'Search',
+    failed: 'Failed',
+    empty: 'No albums',
+    loading: 'Loading',
+  },
+};

@@ -94,6 +94,7 @@ function venueFields(t: TFunction, venue?: Venue, values?: SaveFailure['values']
       label: t('venues.coordinates'),
       prop: 'coordinates',
       type: 'custom',
+      group: true,
       render: () => (
         <>
           {coordinate('latitude')}

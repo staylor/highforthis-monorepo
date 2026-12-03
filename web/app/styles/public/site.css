@@ -5,7 +5,8 @@
 @layer base {
   :root {
     color-scheme: light;
-    --muted: light-dark(#737373, #888888);
+    --muted: light-dark(#6e6e6e, #888888);
+    --pink-text: light-dark(#c70070, #fe429a);
     --page: light-dark(var(--surface), var(--surface-dark));
     --card: light-dark(#fff, var(--surface-dark-card));
     --card-border: light-dark(var(--neutral-100), rgb(255 255 255 / 0.05));
@@ -43,7 +44,7 @@
 
   a:active,
   a:hover {
-    color: var(--pink);
+    color: var(--pink-text);
   }
 
   blockquote {

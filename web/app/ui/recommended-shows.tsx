@@ -100,7 +100,7 @@ export function RecommendedShows(handle: Handle<{ shows: Shows }>) {
                             fontSize: '1.5rem',
                             lineHeight: 1,
                             fontWeight: 700,
-                            color: 'var(--pink)',
+                            color: 'var(--pink-text)',
                           })}
                         >
                           {String(date.day).padStart(2, '0')}
@@ -115,7 +115,7 @@ export function RecommendedShows(handle: Handle<{ shows: Shows }>) {
                             lineHeight: 1.375,
                             fontWeight: 600,
                             ...colorTransition,
-                            [linkHover]: { color: 'var(--pink)' },
+                            [linkHover]: { color: 'var(--pink-text)' },
                           })}
                         >
                           {formatArtists(node)}

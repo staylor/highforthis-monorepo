@@ -1,9 +1,11 @@
-import { clientEntry, css, on, type Handle } from 'remix/component';
+import { clientEntry, css, on, ref, type Handle } from 'remix/component';
 
 interface VideoThumbnailProps {
   href: string;
   dataId: string;
   title: string;
+  /** What the link does, for screen readers: the picture is all it holds. */
+  playLabel: string;
   thumbUrl?: string;
   /** In a post, or on the video's own page: no space below. */
   embedded?: boolean;
@@ -23,14 +25,18 @@ export const VideoThumbnail = clientEntry(
   import.meta.url,
   function VideoThumbnail(handle: Handle<VideoThumbnailProps>) {
     let playing = false;
+    let player: HTMLIFrameElement | undefined;
 
     return () => {
-      const { href, dataId, title, thumbUrl, embedded } = handle.props;
+      const { href, dataId, title, playLabel, thumbUrl, embedded } = handle.props;
       if (playing) {
         return (
           <div mix={frame} data-embedded={embedded || undefined}>
             <iframe
-              mix={css({ aspectRatio: '16 / 9', width: '100%' })}
+              mix={[
+                css({ aspectRatio: '16 / 9', width: '100%' }),
+                ref((node: HTMLIFrameElement) => (player = node)),
+              ]}
               src={`https://www.youtube.com/embed/${dataId}?autoplay=1`}
               title={title}
               allow="autoplay; encrypted-media; picture-in-picture"
@@ -42,13 +48,16 @@ export const VideoThumbnail = clientEntry(
       return (
         <a
           href={href}
+          aria-label={playLabel}
           data-embedded={embedded || undefined}
           mix={[
             frame,
-            on('click', (event) => {
+            on('click', async (event) => {
               event.preventDefault();
               playing = true;
-              handle.update();
+              // The player takes the link's place, and the keyboard with it
+              await handle.update();
+              player?.focus();
             }),
           ]}
         >
@@ -82,7 +91,7 @@ export const VideoThumbnail = clientEntry(
               '@media (hover: none)': { '& .play': { opacity: 1 } },
             })}
           >
-            {thumbUrl && <img src={thumbUrl} alt={title} />}
+            {thumbUrl && <img src={thumbUrl} alt="" />}
             <div class="play">
               <div
                 mix={css({
@@ -97,6 +106,7 @@ export const VideoThumbnail = clientEntry(
                 })}
               >
                 <svg
+                  aria-hidden="true"
                   mix={css({
                     marginLeft: '0.125rem',
                     width: '1.75rem',

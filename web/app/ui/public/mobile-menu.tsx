@@ -1,4 +1,4 @@
-import { clientEntry, css, on, type Handle } from 'remix/component';
+import { clientEntry, css, on, ref, type Handle } from 'remix/component';
 
 import { DarkMode } from './dark-mode.tsx';
 import { NavLink } from './nav-link.tsx';
@@ -8,18 +8,29 @@ interface MobileMenuProps {
   pathname: string;
   /** The site's pages, as the header lists them on wider screens. */
   links: { href: string; label: string }[];
-  labels: Record<'menu' | 'darkMode', string>;
+  /** `nav` names the menu's links, as the header's are named on wider screens. */
+  labels: Record<'menu' | 'nav' | 'darkMode', string>;
 }
 
 /**
  * The mobile menu toggle and overlay. Client navigation reconciles this entry in place and
- * keeps its state, so it closes itself when the pathname prop changes.
+ * keeps its state, so it closes itself when the pathname prop changes. Escape closes it too, and
+ * leaves the keyboard on its button.
  */
 export const MobileMenu = clientEntry(
   import.meta.url,
   function MobileMenu(handle: Handle<MobileMenuProps>) {
     let isOpen = false;
     let lastPathname = handle.props.pathname;
+    let toggle: HTMLButtonElement | undefined;
+
+    const closeOnEscape = async (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && isOpen) {
+        isOpen = false;
+        await handle.update();
+        toggle?.focus();
+      }
+    };
 
     return () => {
       const { pathname, links, labels } = handle.props;
@@ -38,15 +49,22 @@ export const MobileMenu = clientEntry(
               css({
                 display: 'flex',
                 alignItems: 'center',
+                // More to press than the icon, without moving it
+                margin: '-0.625rem',
+                padding: '0.625rem',
+                cursor: 'pointer',
                 [lg]: { display: 'none' },
               }),
+              ref((node: HTMLButtonElement) => (toggle = node)),
               on('click', () => {
                 isOpen = !isOpen;
                 handle.update();
               }),
+              on('keydown', (event) => closeOnEscape(event)),
             ]}
           >
             <svg
+              aria-hidden="true"
               mix={css({
                 width: '1.5rem',
                 height: '1.5rem',
@@ -66,19 +84,23 @@ export const MobileMenu = clientEntry(
           </button>
           {isOpen && (
             <nav
-              mix={css({
-                position: 'absolute',
-                top: '100%',
-                right: '1rem',
-                zIndex: 50,
-                width: '14rem',
-                borderRadius: '0.75rem',
-                border: '1px solid light-dark(var(--neutral-200), rgb(255 255 255 / 0.1))',
-                backgroundColor: 'light-dark(#fff, var(--surface-dark))',
-                boxShadow: 'var(--shadow-lg)',
-                padding: '1.25rem',
-                [lg]: { display: 'none' },
-              })}
+              aria-label={labels.nav}
+              mix={[
+                css({
+                  position: 'absolute',
+                  top: '100%',
+                  right: '1rem',
+                  zIndex: 50,
+                  width: '14rem',
+                  borderRadius: '0.75rem',
+                  border: '1px solid light-dark(var(--neutral-200), rgb(255 255 255 / 0.1))',
+                  backgroundColor: 'light-dark(#fff, var(--surface-dark))',
+                  boxShadow: 'var(--shadow-lg)',
+                  padding: '1.25rem',
+                  [lg]: { display: 'none' },
+                }),
+                on('keydown', (event) => closeOnEscape(event)),
+              ]}
             >
               <div
                 mix={css({

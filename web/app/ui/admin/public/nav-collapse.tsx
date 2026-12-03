@@ -43,7 +43,7 @@ const button = css({
   ...colorTransition,
   outline: 'none',
   '&:hover': { backgroundColor: 'var(--neutral-100)', color: 'var(--neutral-900)' },
-  '&:focus-visible': { boxShadow: '0 0 0 2px rgb(229 0 130 / 0.5)' },
+  '&:focus-visible': { boxShadow: '0 0 0 2px var(--pink)' },
   '& svg': { flexShrink: 0, transitionProperty: 'transform', transitionDuration: '200ms' },
   '&[aria-expanded="false"] svg': { transform: 'rotate(180deg)' },
   '&[aria-expanded="false"]': { justifyContent: 'center', paddingInline: 0 },

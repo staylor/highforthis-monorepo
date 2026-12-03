@@ -15,13 +15,13 @@ import { text } from '#/ui/public/styles.ts';
 
 import { passwordLoginEnabled, signIn, signOut } from './sign-in.ts';
 
-// Big fields that lift when focused
+// Big fields that lift when focused, with a pink edge and ring as the admin's other fields have
 const input = css({
   margin: '0.125rem 0.375rem 1.25rem 0',
   boxSizing: 'border-box',
   width: '100%',
   borderRadius: '0.25rem',
-  border: '1px solid var(--gray-300)',
+  border: '1px solid var(--field-border)',
   backgroundColor: 'var(--gray-50)',
   padding: '0.5rem',
   ...text['2xl'],
@@ -29,7 +29,10 @@ const input = css({
   outline: '2px solid transparent',
   outlineOffset: '2px',
   transition: 'all 150ms var(--ease)',
-  '&:focus': { borderColor: 'var(--gray-400)', boxShadow: 'var(--shadow-lg)' },
+  '&:focus': {
+    borderColor: 'var(--pink)',
+    boxShadow: '0 0 0 3px var(--pink-200), var(--shadow-lg)',
+  },
 });
 
 const button = css({
@@ -77,7 +80,7 @@ export const login = createController(routes.login, {
 
       return renderAdminPage(
         context,
-        <div mix={css({ display: 'block', minHeight: '100vh' })}>
+        <main mix={css({ display: 'block', minHeight: '100vh' })}>
           <div mix={css({ margin: 'auto', width: '20rem', paddingTop: '8%' })}>
             <h1
               mix={css({
@@ -170,7 +173,7 @@ export const login = createController(routes.login, {
               )}
             </div>
           </div>
-        </div>,
+        </main>,
         { title: t('login.button'), bare: true }
       );
     },

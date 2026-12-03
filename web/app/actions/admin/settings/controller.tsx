@@ -97,6 +97,7 @@ async function mediaPage(context: AdminContext, failure?: SaveFailure) {
       label: t('settings.media.cropSizes'),
       prop: 'crops',
       type: 'custom',
+      group: true,
       render: () => (
         <CropsEditor
           crops={crops}

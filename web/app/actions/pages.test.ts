@@ -455,10 +455,11 @@ describe('artists and venues', () => {
     assert.match(link(html, 'https://boweryballroom.com') ?? '', /Venue Website/);
     assert.match(body, /1 Show we have attended at this venue/);
     assert.match(link(html, '/shows/stats/venue') ?? '', /Show Stats/);
-    // Its shows are all here, so they don't each say where, or link to the page they're on
+    // Its shows are all here, so they don't each say where, or link to the page they're on. A
+    // screen reader gets each month's year, which the dates leave out.
     assert.match(
       body,
-      /Recommended Shows .*June 06\/14 W Wilco July 07\/04 S Fourth of July Jam 07\/04 W/
+      /Recommended Shows .*June 2030 06\/14 W Wilco July 2030 07\/04 S Fourth of July Jam 07\/04 W/
     );
     assert.equal(link(html, '/venue/bowery-ballroom'), undefined);
   });
@@ -658,8 +659,12 @@ describe('shows', () => {
     assert.equal(grid.status, 200);
     assert.match(grid.html, /<!--\s*rmx:flush fragment\s*-->/);
     // A table of its own, under the page before's: the rows' styles come in a head, after which
-    // the template Remix parses a frame in wouldn't keep rows that weren't in a table
-    assert.match(grid.html, /<\/head><table[^>]*><tbody><tr/);
+    // the template Remix parses a frame in wouldn't keep rows that weren't in a table. Being a
+    // table, it names its columns for a screen reader, in a row that takes no room.
+    assert.match(
+      grid.html,
+      /<\/head><table[^>]*><thead[^>]*><tr>(<th scope="col"[^>]*><span[^>]*>(Date|Show|Venue)<\/span><\/th>){3}<\/tr><\/thead><tbody><tr/
+    );
     assert.doesNotMatch(grid.html, /<html|<body|<title/);
     // The page before ended in 2030, so these rows go on under that year's heading
     assert.doesNotMatch(textOf(`<body>${grid.html}`), /2030/);

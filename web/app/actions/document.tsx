@@ -6,7 +6,7 @@ import { AppProvider, type AppValue } from '#/ui/app-context.tsx';
 import { Layout, Wrapper } from '#/ui/layout.tsx';
 import { TWITTER_USERNAME } from '#/ui/social-icons.tsx';
 
-import { Fonts, Scripts } from './document-parts.tsx';
+import { Announcer, Fonts, Scripts } from './document-parts.tsx';
 
 export interface MetaTag {
   property: string;
@@ -101,6 +101,7 @@ export function Document(handle: Handle<DocumentProps>) {
           <AppProvider value={app}>
             {layout === 'app' ? <Layout>{children}</Layout> : <Wrapper>{children}</Wrapper>}
           </AppProvider>
+          <Announcer />
         </body>
       </html>
     );

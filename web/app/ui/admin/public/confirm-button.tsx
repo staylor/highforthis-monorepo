@@ -23,7 +23,7 @@ const button = css({
 
 const inlineButton = css({
   cursor: 'pointer',
-  color: 'var(--pink)',
+  color: 'var(--pink-text)',
   '&:hover': { textDecoration: 'underline' },
 });
 

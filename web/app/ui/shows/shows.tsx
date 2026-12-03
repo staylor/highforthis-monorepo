@@ -1,11 +1,12 @@
 import { gql } from 'graphql-tag';
 import { css, type Handle, type MixInput, type RemixNode } from 'remix/component';
 
+import type { TFunction } from '#/lib/i18n.ts';
 import { routes } from '#/routes.ts';
 import type { Attended_ShowsFragment, ShowsGrid_ShowsFragment } from '#/types/graphql.ts';
 import { getApp } from '#/ui/app-context.tsx';
 import { Link } from '#/ui/link.tsx';
-import { colorTransition, label, md, pinkLink, sm, text, xs } from '#/ui/public/styles.ts';
+import { colorTransition, label, md, pinkLink, sm, srOnly, text, xs } from '#/ui/public/styles.ts';
 import { SectionHeader } from '#/ui/section-header.tsx';
 import { trans } from '#/ui/trans.tsx';
 
@@ -86,6 +87,18 @@ type ShowEdge = ShowsGrid_ShowsFragment['edges'][number];
 /** The two ways shows are laid out: a table, or a list on the narrowest screens */
 export type ShowsView = 'grid' | 'list';
 
+/**
+ * What the table's columns hold. The table doesn't draw them: they're what a screen reader says
+ * for a cell, which is otherwise a date or a name without a word about which.
+ */
+export type ShowsHeadings = Record<'date' | 'show' | 'venue', string>;
+
+export const showsHeadings = (t: TFunction): ShowsHeadings => ({
+  date: t('shows.columns.date'),
+  show: t('shows.columns.show'),
+  venue: t('shows.columns.venue'),
+});
+
 interface ListProps {
   shows: ShowsGrid_ShowsFragment;
   /**
@@ -101,6 +114,7 @@ interface ListProps {
 }
 
 interface GridProps extends ListProps {
+  headings: ShowsHeadings;
   showMonths?: boolean;
   /** Most recent first, as the history goes, rather than soonest first */
   newestFirst?: boolean;
@@ -163,12 +177,32 @@ const venueBelow = css({
 });
 // The main artist's picture, then the show and, on narrow screens, its venue under it
 const showCell = css({ display: 'flex', alignItems: 'center', gap: '0.75rem' });
-const spacer = css({ height: '0.5rem' });
+// A column's heading, for screen readers: its row takes no room
+const columnHeading = css({ padding: 0 });
+const venueHeading = css({ display: 'none', padding: 0, [sm]: { display: 'table-cell' } });
+
+/** The row that names a table's columns, the last of which is hidden on narrow screens. */
+function columnHeadings(names: string[], narrowHidesLast: boolean) {
+  return (
+    <thead>
+      <tr>
+        {names.map((name, index) => (
+          <th
+            scope="col"
+            mix={narrowHidesLast && index === names.length - 1 ? venueHeading : columnHeading}
+          >
+            <span mix={srOnly}>{name}</span>
+          </th>
+        ))}
+      </tr>
+    </thead>
+  );
+}
 // A row's show is its link in pink, and anything else it links to takes pink when hovered
 const showLink = css(pinkLink);
 const plainLink = css({
   ...colorTransition,
-  '&:hover': { color: 'var(--pink)' },
+  '&:hover': { color: 'var(--pink-text)' },
 });
 
 /**
@@ -177,9 +211,13 @@ const plainLink = css({
  */
 export function Shows(
   handle: Handle<
-    Omit<GridProps, 'mix' | 'more'> & { more?: (view: ShowsView) => RemixNode | undefined }
+    Omit<GridProps, 'mix' | 'more' | 'headings'> & {
+      more?: (view: ShowsView) => RemixNode | undefined;
+    }
   >
 ) {
+  const { t } = getApp(handle);
+
   return () => {
     const { shows, showMonths = true, newestFirst, previous, more, hideVenue } = handle.props;
     if (!shows?.edges?.length) {
@@ -189,6 +227,7 @@ export function Shows(
       <>
         <ShowsGrid
           shows={shows}
+          headings={showsHeadings(t)}
           showMonths={showMonths}
           newestFirst={newestFirst}
           previous={previous}
@@ -208,34 +247,38 @@ export function Shows(
   };
 }
 
-const monthCell = css({ ...cell, ...label, paddingBlock: '0.5rem' });
+// A month heads the shows under it: a gray band, with room above and below
+const monthCell = css({ paddingBlock: '0.5rem', fontWeight: 'inherit', textAlign: 'start' });
+const monthBand = css({
+  ...cell,
+  ...label,
+  paddingBlock: '0.5rem',
+  backgroundColor: 'light-dark(var(--neutral-100), var(--surface-dark-card))',
+});
 
-function monthHeader(name: string, columns: number) {
-  return [
+/** A month's row. Its year is there for screen readers, as the dates under it leave it out. */
+function monthHeader(name: string, year: number, columns: number) {
+  return (
     <tr>
-      <td colSpan={columns} mix={spacer} />
-    </tr>,
-    <tr
-      mix={css({
-        backgroundColor: 'light-dark(var(--neutral-100), var(--surface-dark-card))',
-      })}
-    >
-      <td colSpan={columns} mix={monthCell}>
-        {name}
-      </td>
-    </tr>,
-    <tr>
-      <td colSpan={columns} mix={spacer} />
-    </tr>,
-  ];
+      <th scope="rowgroup" colSpan={columns} mix={monthCell}>
+        <div mix={monthBand}>
+          {name} <span mix={srOnly}>{year}</span>
+        </div>
+      </th>
+    </tr>
+  );
 }
 
-const yearCell = css({
+const yearStyles = {
   ...cell,
   paddingTop: 0,
   fontWeight: 700,
+  textAlign: 'start',
   color: 'light-dark(var(--neutral-900), #fff)',
-});
+};
+const yearCell = css(yearStyles);
+// A year after the table's first stands clear of the shows before it
+const laterYearCell = css({ ...yearStyles, paddingTop: '1.5rem' });
 
 export function ShowsGrid(handle: Handle<GridProps>) {
   return () => {
@@ -256,13 +299,26 @@ export function ShowsGrid(handle: Handle<GridProps>) {
  */
 export function ShowsTable(handle: Handle<Omit<GridProps, 'mix' | 'more'>>) {
   return () => {
-    const { shows, showMonths = true, newestFirst = false, previous, hideVenue } = handle.props;
+    const { shows, headings, showMonths = true, newestFirst = false, previous } = handle.props;
+    const { hideVenue } = handle.props;
     const { years, months } = headed(previous);
     const sorted = [...shows.edges].sort(byDate(newestFirst));
     // The date, the show and, unless it's left out, the venue
-    const columns = hideVenue ? 2 : 3;
+    const names = [headings.date, headings.show, ...(hideVenue ? [] : [headings.venue])];
+    const columns = names.length;
 
-    const rows: RemixNode[] = [];
+    // Each year or month and the shows under it are a group of rows, which the heading heads
+    const groups: RemixNode[][] = [];
+    let rows: RemixNode[] = [];
+    let hasShows = false;
+    const head = (heading: RemixNode) => {
+      if (hasShows) {
+        groups.push(rows);
+        rows = [];
+        hasShows = false;
+      }
+      rows.push(heading);
+    };
     for (const { node } of sorted) {
       const d = formatSchedule(node.schedule);
       const month = node.schedule.localDate.slice(0, 7);
@@ -270,29 +326,21 @@ export function ShowsTable(handle: Handle<Omit<GridProps, 'mix' | 'more'>>) {
         const firstYear = years.size === 0;
         years.add(d.year);
         months.add(month);
-        if (!firstYear) {
-          rows.push(
-            <tr>
-              <td colSpan={columns}>
-                <div mix={css({ marginTop: '1rem', height: '0.5rem' })} />
-              </td>
-            </tr>
-          );
-        }
-        rows.push(
+        head(
           <tr>
-            <td colSpan={columns} mix={yearCell}>
+            <th scope="rowgroup" colSpan={columns} mix={firstYear ? yearCell : laterYearCell}>
               {d.year}
-            </td>
+            </th>
           </tr>
         );
         if (showMonths) {
-          rows.push(...monthHeader(d.monthName, columns));
+          head(monthHeader(d.monthName, d.year, columns));
         }
       } else if (showMonths && !months.has(month)) {
         months.add(month);
-        rows.push(...monthHeader(d.monthName, columns));
+        head(monthHeader(d.monthName, d.year, columns));
       }
+      hasShows = true;
       rows.push(
         <tr key={node.id} mix={rowStyle}>
           <td mix={dateCell}>{d.formatted}</td>
@@ -318,9 +366,14 @@ export function ShowsTable(handle: Handle<Omit<GridProps, 'mix' | 'more'>>) {
       );
     }
 
+    groups.push(rows);
+
     return (
       <table mix={table}>
-        <tbody>{rows}</tbody>
+        {columnHeadings(names, !hideVenue)}
+        {groups.map((group) => (
+          <tbody>{group}</tbody>
+        ))}
       </table>
     );
   };
@@ -440,6 +493,12 @@ export function Attended(
           )}
         />
         <table mix={table}>
+          {columnHeadings(
+            relation === 'artist'
+              ? [t('shows.columns.date'), t('shows.columns.venue'), t('shows.columns.location')]
+              : [t('shows.columns.date'), t('shows.columns.show')],
+            relation === 'artist'
+          )}
           <tbody>
             {shows.edges.map(({ node }) => {
               const d = formatSchedule(node.schedule);

@@ -29,9 +29,12 @@ export async function search(page: Page, placeholder: string, text: string) {
   await expect.poll(() => new URL(page.url()).searchParams.get('search')).toBe(text);
 }
 
-/** The cell in a table row under the column with this header. */
+/**
+ * The cell in a table row under the column with this header. Every cell of the header row counts
+ * toward where the column is: the one over the rows' checkboxes heads nothing, so it's a plain cell.
+ */
 export async function cell(page: Page, row: Locator, header: string): Promise<Locator> {
-  const headers = await page.getByRole('table').locator('thead th').allInnerTexts();
+  const headers = await page.getByRole('table').locator('thead').locator('th, td').allInnerTexts();
   const index = headers.findIndex((text) => text.trim() === header);
   expect(index, `a "${header}" column`).toBeGreaterThanOrEqual(0);
   return row.locator('th, td').nth(index);

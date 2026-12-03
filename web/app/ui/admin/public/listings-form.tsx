@@ -168,7 +168,7 @@ export const ListingsForm = clientEntry(
                         css({
                           cursor: 'pointer',
                           ...text.xs,
-                          color: 'var(--pink)',
+                          color: 'var(--pink-text)',
                           textDecoration: 'underline',
                         }),
                         on('click', () => {

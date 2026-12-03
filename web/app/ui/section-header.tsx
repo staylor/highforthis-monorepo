@@ -49,7 +49,7 @@ export function SectionHeader(
                 textTransform: 'uppercase',
                 whiteSpace: 'nowrap',
                 ...colorTransition,
-                '&:hover': { color: 'var(--pink)' },
+                '&:hover': { color: 'var(--pink-text)' },
               })}
             >
               {viewAllText}

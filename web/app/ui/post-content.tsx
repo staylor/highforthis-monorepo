@@ -18,7 +18,7 @@ import type {
   VideoNode,
 } from '#/types/graphql.ts';
 
-import { Heading1, Heading2, Heading3, Heading4 } from './heading.tsx';
+import { headingLooks, PostHeading, type HeadingLook } from './heading.tsx';
 import { uploadUrl } from './public/media.ts';
 import { Video } from './videos.tsx';
 
@@ -105,19 +105,56 @@ const code = css({
   lineHeight: 1.625,
 });
 
-const headings = {
-  h1: Heading1,
-  h2: Heading2,
-  h3: Heading3,
-  h4: Heading4,
-} as const;
+type Block = NonNullable<NonNullable<EditorState['root']>['children']>[number];
+
+/** How a block's heading looks, if it shows one: an album's title looks like the third size. */
+function headingLook(block: Block): HeadingLook | null {
+  if (block?.type === 'album') {
+    return (block as AlbumNode).albumId ? 'h3' : null;
+  }
+  if (block?.type !== 'heading' || isEmptyText((block as HeadingNode).children as TextNode[])) {
+    return null;
+  }
+  const tag = (block as HeadingNode).tag as HeadingLook;
+  return headingLooks.includes(tag) ? tag : 'h3';
+}
+
+/**
+ * Each block's heading level in the page's outline, or 0 for a block without a heading. The
+ * largest headings in a post go right under the page's title, and a smaller one goes a level
+ * under the larger one before it, whichever sizes the author picked: a post written in the third
+ * size alone would otherwise skip a level.
+ */
+function headingLevels(blocks: Block[]) {
+  // the headings a block is under, each smaller than the one before it
+  const over: { size: number; level: number }[] = [];
+  return blocks.map((block) => {
+    const look = headingLook(block);
+    if (!look) {
+      return 0;
+    }
+    const size = headingLooks.indexOf(look);
+    while (over.length && over[over.length - 1].size >= size) {
+      over.pop();
+    }
+    const level = (over[over.length - 1]?.level ?? 1) + 1;
+    over.push({ size, level });
+    return level;
+  });
+}
 
 /** Renders a post's Lexical JSON from GraphQL, without Lexical. */
 export function PostContent(
-  handle: Handle<{ editorState: Partial<EditorState>; listenLabel: string }>
+  handle: Handle<{
+    editorState: Partial<EditorState>;
+    listenLabel: string;
+    /** What a video's picture does, for screen readers: "Play" and the video's title. */
+    playLabel: (title: string) => string;
+  }>
 ) {
   return () => {
     const blocks = handle.props.editorState.root?.children ?? [];
+    const levels = headingLevels(blocks);
     // The first image shown can be on the screen as the post opens, so it loads right away
     const firstImage = blocks.findIndex(
       (elem) =>
@@ -138,7 +175,7 @@ export function PostContent(
             `https://music.apple.com/us/album/${encodeURIComponent(albumId)}`;
           return (
             <a key={`album-${idx}`} href={url} mix={css({ display: 'block' })}>
-              <Heading3>
+              <PostHeading look="h3" level={levels[idx]}>
                 {artistName && name ? (
                   <>
                     {`${artistName} – `}
@@ -147,7 +184,7 @@ export function PostContent(
                 ) : (
                   handle.props.listenLabel
                 )}
-              </Heading3>
+              </PostHeading>
               {album?.cover && (
                 <img
                   mix={contentImage}
@@ -171,13 +208,12 @@ export function PostContent(
           );
         }
         case 'heading': {
-          const heading = elem as HeadingNode;
-          const children = heading.children as TextNode[];
-          if (isEmptyText(children)) {
-            return null;
-          }
-          const Component = headings[heading.tag as keyof typeof headings] ?? Heading3;
-          return <Component key={`heading-${idx}`}>{textNodes(children)}</Component>;
+          const look = headingLook(elem);
+          return look ? (
+            <PostHeading key={`heading-${idx}`} look={look} level={levels[idx]}>
+              {textNodes((elem as HeadingNode).children as TextNode[])}
+            </PostHeading>
+          ) : null;
         }
         case 'image': {
           const image = (elem as ImageNode).image as ImageUpload;
@@ -237,7 +273,14 @@ export function PostContent(
         case 'video': {
           // a video that was deleted, or a node saved without one, loads as null
           const video = (elem as VideoNode).video as VideoType | null;
-          return video ? <Video key={video.id} video={video} embed /> : null;
+          return video ? (
+            <Video
+              key={video.id}
+              video={video}
+              playLabel={handle.props.playLabel(video.title)}
+              embed
+            />
+          ) : null;
         }
       }
       return null;

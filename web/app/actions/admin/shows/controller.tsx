@@ -82,7 +82,7 @@ function showFields(t: TFunction, data: ShowFormData, values?: SaveFailure['valu
     <a
       href={href}
       data-rmx-document={documentLoad(href)}
-      mix={css({ marginLeft, color: 'var(--pink)', textDecoration: 'underline' })}
+      mix={css({ marginLeft, color: 'var(--pink-text)', textDecoration: 'underline' })}
     >
       {label}
     </a>
@@ -249,7 +249,11 @@ export const showsList = createController(shows.list, {
             }
           />
           <Search placeholder={t('shows.search')} />
-          <ListTable connection={connection} columns={columns} />
+          <ListTable
+            connection={connection}
+            columns={columns}
+            rowName={(show: ShowRow) => formatArtists(show)}
+          />
         </>,
         { title: t('shows.heading') }
       );
@@ -337,18 +341,24 @@ function bulkPage(t: TFunction, result?: BulkImportErrors) {
         </p>
         <p>{t('shows.bulk.artistsHelp')}</p>
         <p>{t('shows.bulk.dateHelp')}</p>
+        {/* A row too long for a narrow screen wraps, indented, rather than scroll sideways: the
+            keyboard can't scroll what it can't focus */}
         <pre
           mix={css({
             marginTop: '0.75rem',
-            overflowX: 'auto',
             borderRadius: '0.375rem',
             backgroundColor: 'var(--neutral-100)',
             padding: '0.75rem',
             ...text.xs,
             lineHeight: '1.25rem',
+            whiteSpace: 'pre-wrap',
+            overflowWrap: 'anywhere',
+            '& span': { display: 'block', paddingLeft: '2ch', textIndent: '-2ch' },
           })}
         >
-          {exampleCsv}
+          {exampleCsv.split('\n').map((row) => (
+            <span>{row}</span>
+          ))}
         </pre>
       </div>
       {errors.length > 0 && (

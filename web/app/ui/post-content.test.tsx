@@ -21,6 +21,7 @@ const render = (...blocks: object[]) =>
   renderToString(
     <PostContent
       listenLabel="Listen on Apple Music"
+      playLabel={(title) => `Play ${title}`}
       editorState={{ root: { children: blocks } } as EditorState}
     />
   );
@@ -43,11 +44,11 @@ describe('PostContent', () => {
     );
     assert.match(
       html,
-      /href="https:\/\/music.apple.com\/us\/album\/glow\/12"[^>]*><h3[^>]*>Alice – <em>Glow<\/em><\/h3><img[^>]+src="https:\/\/art.example\/640.jpg"[^>]*><\/a><p[^>]*>My favorite closer.<\/p>/
+      /href="https:\/\/music.apple.com\/us\/album\/glow\/12"[^>]*><h2[^>]*>Alice – <em>Glow<\/em><\/h2><img[^>]+src="https:\/\/art.example\/640.jpg"[^>]*><\/a><p[^>]*>My favorite closer.<\/p>/
     );
     assert.match(
       html,
-      /href="https:\/\/music.apple.com\/us\/album\/34"[^>]*><h3[^>]*>Listen on Apple Music/
+      /href="https:\/\/music.apple.com\/us\/album\/34"[^>]*><h2[^>]*>Listen on Apple Music/
     );
   });
 
@@ -62,8 +63,42 @@ describe('PostContent', () => {
     });
     assert.match(
       html,
-      /href="https:\/\/music.apple.com\/us\/album\/gone\/56"[^>]*><h3[^>]*>Bob – <em>Gone<\/em><\/h3><\/a>/
+      /href="https:\/\/music.apple.com\/us\/album\/gone\/56"[^>]*><h2[^>]*>Bob – <em>Gone<\/em><\/h2><\/a>/
     );
+  });
+
+  it('gives headings the levels of an outline under the page’s title, whatever their sizes', async () => {
+    const heading = (tag: string, value: string) => block('heading', [text(value)], { tag });
+    const html = await render(
+      heading('h3', 'One'),
+      { type: 'album', albumId: '12', album: null, artistName: 'Alice', name: 'Glow' },
+      heading('h4', 'Tracks'),
+      heading('h2', 'Two'),
+      heading('h3', 'Under two'),
+      heading('h1', 'Three'),
+      heading('h3', ' '),
+      heading('h2', 'Under three')
+    );
+    const headings = [...html.matchAll(/<(h\d) class="([^"]*)"[^>]*>(.*?)<\/h\d>/g)].map(
+      ([, tag, look, title]) => ({ tag, look, title: title.replace(/<[^>]+>/g, '') })
+    );
+    assert.deepEqual(
+      headings.map(({ tag, title }) => [tag, title]),
+      [
+        ['h2', 'One'],
+        ['h2', 'Alice – Glow'],
+        ['h3', 'Tracks'],
+        ['h2', 'Two'],
+        ['h3', 'Under two'],
+        ['h2', 'Three'],
+        ['h3', 'Under three'],
+      ]
+    );
+    // a heading still looks the size its author picked, and an album's title like the third
+    const [one, album, , two, underTwo] = headings.map(({ look }) => look);
+    assert.equal(one, underTwo);
+    assert.equal(one, album);
+    assert.notEqual(one, two);
   });
 
   it('shows every format the editor can give text', async () => {

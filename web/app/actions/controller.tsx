@@ -216,6 +216,7 @@ export default createController(routes, {
               everyShow: t('sphere.stats.everyShow'),
               share: t('sphere.stats.share'),
               clear: t('sphere.stats.clear'),
+              clearLabel: t('sphere.stats.clearLabel'),
               hint: t('sphere.stats.hint'),
               songOne: t('sphere.stats.song_one'),
               songOther: t('sphere.stats.song_other'),

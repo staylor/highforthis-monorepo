@@ -31,6 +31,7 @@ export function mediaField({
     label,
     prop,
     type: 'custom',
+    group: true,
     render: () => (
       <FeaturedMedia
         name={prop}

@@ -7,7 +7,7 @@ export const input = {
   marginBlock: '0.25rem',
   marginRight: '0.25rem',
   borderRadius: '0.375rem',
-  borderColor: 'var(--gray-300)',
+  borderColor: 'var(--field-border)',
   boxShadow: 'var(--shadow-xs)',
   ...colorTransition,
   '&:last-child': { marginRight: 0 },
@@ -20,15 +20,12 @@ export const input = {
 /** A text field the width of its form. */
 export const wideInput = css(merge(input, { width: '100%' }));
 
-/** A form's select: smaller than base.css's, with a lighter border. */
-export const select = css(
-  merge(input, { borderColor: 'var(--neutral-300)', backgroundColor: '#fff', ...text.sm })
-);
+/** A form's select: smaller than base.css's. */
+export const select = css(merge(input, { backgroundColor: '#fff', ...text.sm }));
 
 /** A select in a list's toolbar. */
 export const toolbarSelect = merge(input, {
   height: '2.25rem',
-  borderColor: 'var(--neutral-300)',
   backgroundColor: '#fff',
   paddingBlock: 0,
   paddingRight: '2.25rem',
@@ -38,7 +35,7 @@ export const toolbarSelect = merge(input, {
 /** The admin's checkbox: pink, with a pink ring while it has focus. */
 export const checkbox = css({
   borderRadius: '0.25rem',
-  borderColor: 'var(--gray-300)',
+  borderColor: 'var(--field-border)',
   color: 'var(--pink)',
   boxShadow: 'var(--shadow-sm)',
   '&:focus': {
@@ -65,7 +62,7 @@ export const label = css({
 });
 
 /** A link in pink, underlined. */
-export const pinkLink = css({ color: 'var(--pink)', textDecoration: 'underline' });
+export const pinkLink = css({ color: 'var(--pink-text)', textDecoration: 'underline' });
 
 /** A button, dark for the main action on a page. Merge more styles into it to change it. */
 export function button(primary?: boolean) {

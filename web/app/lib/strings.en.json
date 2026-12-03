@@ -52,11 +52,14 @@
   "nav": {
     "darkMode": "Enable Dark Mode!",
     "home": "Home",
+    "main": "Main",
     "menu": "Menu",
     "podcast": "Podcast",
     "shows": "Shows",
+    "skip": "Skip to content",
     "videos": "Videos",
     "videosByYear": "Videos by year",
+    "yearHint": "Choosing a year opens its page",
     "years": "All Years"
   },
   "podcast": {
@@ -86,6 +89,12 @@
     "attendedIn_one": "Show attended in {{year}}",
     "attendedIn_other": "Shows attended in {{year}}",
     "byYear": "Shows by year",
+    "columns": {
+      "date": "Date",
+      "location": "Location",
+      "show": "Show",
+      "venue": "Venue"
+    },
     "fullCalendar": "Full Calendar →",
     "heading": "Shows",
     "history": "Shows > History",
@@ -112,6 +121,7 @@
     "set2": "Set 2",
     "stats": {
       "clear": "x",
+      "clearLabel": "Clear the song",
       "everyShow": "played at every show",
       "hide": "Hide stats",
       "hint": "Pick a song to see how often it was played. Shaded songs were played once.",
@@ -127,6 +137,7 @@
   "venues": {
     "capacity": "Capacity",
     "label": "Venue",
+    "map": "Map of {{name}}",
     "permanentlyClosed": "Permanently Closed",
     "website": "Venue Website"
   },
@@ -137,6 +148,7 @@
     "headingIn": "{{year}} Videos",
     "next": "Next",
     "noFound": "No videos found.",
+    "play": "Play {{title}}",
     "previous": "Previous",
     "titleIn": "{{year}} » Videos",
     "viewAll": "View All →"

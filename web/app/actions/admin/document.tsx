@@ -1,6 +1,6 @@
 import { unsafeHTML, type Handle, type RemixNode } from 'remix/component';
 
-import { Fonts, Scripts } from '#/actions/document-parts.tsx';
+import { Announcer, Fonts, Scripts } from '#/actions/document-parts.tsx';
 import { stylesheetHrefs } from '#/assets.ts';
 import { AdminProvider, type AdminValue } from '#/ui/admin/context.tsx';
 import { AdminShell } from '#/ui/admin/shell.tsx';
@@ -42,6 +42,7 @@ export function AdminDocument(handle: Handle<AdminDocumentProps>) {
           <AdminProvider value={admin}>
             {bare ? children : <AdminShell>{children}</AdminShell>}
           </AdminProvider>
+          <Announcer />
         </body>
       </html>
     );

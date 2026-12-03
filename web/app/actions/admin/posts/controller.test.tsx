@@ -120,7 +120,7 @@ describe('admin posts', () => {
     assert.match(html, /<textarea name="title" rows="1" placeholder="Add a Title"/);
     assert.match(html, /<input type="hidden" name="date" value="" \/>/);
     assert.match(html, /<select name="status"/);
-    assert.match(html, /<h3[^>]*>Details<\/h3>/);
+    assert.match(html, /<h2[^>]*>Details<\/h2>/);
     assert.match(html, /Set Featured Media/);
     assert.match(html, /<textarea name="summary"/);
     assert.equal(entryProps(html, 'PostEditor')?.editorState, '');

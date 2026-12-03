@@ -8,7 +8,8 @@ import { Alert } from './page.tsx';
 import { checkbox, label, saveButton, select, wideInput } from './public/styles.ts';
 
 // A plain POST form whose fields are described by data. A custom field renders what it's
-// given, such as the featured media field.
+// given, such as the featured media field. Its label is for the control it gives the ID
+// `field-` and its prop, or names everything it renders as a group.
 
 interface Choice {
   label: string;
@@ -28,6 +29,8 @@ export interface Field {
   choices?: Choice[];
   multiple?: boolean;
   render?: () => RemixNode;
+  /** A custom field of several controls, or of none, which its label names together. */
+  group?: boolean;
 }
 
 function FieldInput(handle: Handle<{ field: Field; value: unknown; id: string }>) {
@@ -151,9 +154,24 @@ export function FormField(
     const { field, data, values } = handle.props;
     const id = `field-${field.prop}`;
     if (field.type === 'custom') {
+      const named = Boolean(field.group && field.label);
+      const labelId = `label-${field.prop}`;
       return (
-        <div mix={css({ marginBlock: '1.5rem', display: 'block' })}>
-          {field.label && <span mix={label}>{field.label}</span>}
+        <div
+          role={named ? 'group' : undefined}
+          aria-labelledby={named ? labelId : undefined}
+          mix={css({ marginBlock: '1.5rem', display: 'block' })}
+        >
+          {named && (
+            <span id={labelId} mix={label}>
+              {field.label}
+            </span>
+          )}
+          {!named && field.label && (
+            <label for={id} mix={label}>
+              {field.label}
+            </label>
+          )}
           {field.render?.()}
         </div>
       );
@@ -238,7 +256,7 @@ export function AdminForm(handle: Handle<AdminFormProps>) {
               >
                 {info && (
                   <aside mix={box}>
-                    <h3
+                    <h2
                       mix={css({
                         border: '1px solid var(--detail)',
                         padding: '0.5rem 0.75rem',
@@ -249,7 +267,7 @@ export function AdminForm(handle: Handle<AdminFormProps>) {
                       })}
                     >
                       {t('admin.details')}
-                    </h3>
+                    </h2>
                     <div mix={boxBody}>
                       {info}
                       <span mix={css({ display: 'none', [lg]: { display: 'inline-block' } })}>

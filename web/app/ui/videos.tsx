@@ -53,13 +53,16 @@ type TitleHeading = 'h2' | 'h3';
 export function Video(
   handle: Handle<{
     video: Video_VideoFragment;
+    /** What its picture's link does, for screen readers: "Play" and the video's title. */
+    playLabel: string;
     single?: boolean;
     embed?: boolean;
     heading?: TitleHeading;
   }>
 ) {
   return () => {
-    const { video, single = false, embed = false, heading: Title = 'h2' } = handle.props;
+    const { video, playLabel, single = false, embed = false } = handle.props;
+    const { heading: Title = 'h2' } = handle.props;
     if (!video) {
       return null;
     }
@@ -69,6 +72,7 @@ export function Video(
         href={href}
         dataId={video.dataId}
         title={video.title}
+        playLabel={playLabel}
         thumbUrl={findThumbnail(video.thumbnails, single)?.url}
         embedded={embed || single}
       />
@@ -131,7 +135,12 @@ export function Videos(
         <div mix={css(cardGrid)}>
           {videos.edges.length === 0 && <p>{t('videos.noFound')}</p>}
           {videos.edges.map((edge) => (
-            <Video key={edge.node.id} video={edge.node} heading={heading} />
+            <Video
+              key={edge.node.id}
+              video={edge.node}
+              playLabel={t('videos.play', { title: edge.node.title })}
+              heading={heading}
+            />
           ))}
         </div>
         {paginate && (hasPrevious || hasNext) && (

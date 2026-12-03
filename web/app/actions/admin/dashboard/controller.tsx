@@ -173,7 +173,10 @@ function TopPages(handle: Handle<{ pages: PageViewsData['topPages'] }>) {
                 })}
               >
                 <a
-                  mix={css({ color: 'var(--pink)', '&:hover': { textDecoration: 'underline' } })}
+                  mix={css({
+                    color: 'var(--pink-text)',
+                    '&:hover': { textDecoration: 'underline' },
+                  })}
                   href={`${site}${path}`}
                   target="_blank"
                   rel="noreferrer"

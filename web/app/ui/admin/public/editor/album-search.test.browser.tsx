@@ -3,24 +3,10 @@ import * as assert from 'remix/assert';
 import { render } from 'remix/component/test';
 import { it } from 'remix/test';
 
+import { editorLabels } from './fixtures.ts';
 import { PostEditor } from './post-editor.tsx';
 
 it('searches from the post editor and leaves the caret below the selected album', async (t) => {
-  const labels = {
-    placeholder: 'Write',
-    blockTypes: 'Block types',
-    media: 'Media',
-    videos: 'Videos',
-    close: 'Close',
-    loading: 'Loading',
-    albumSearch: {
-      album: 'Album',
-      search: 'Search',
-      failed: 'Failed',
-      empty: 'No albums',
-      loading: 'Loading',
-    },
-  };
   const album = {
     id: '123',
     artistName: 'Artist',
@@ -34,9 +20,9 @@ it('searches from the post editor and leaves the caret below the selected album'
     return Response.json({ albums: [album] });
   });
 
-  const { $, $$, act, cleanup } = render(
+  const { $, act, cleanup } = render(
     <form>
-      <PostEditor editorState="" labels={labels} />
+      <PostEditor editorState="" labels={editorLabels} />
     </form>
   );
   t.after(cleanup);
@@ -47,13 +33,18 @@ it('searches from the post editor and leaves the caret below the selected album'
     window.getSelection()?.collapse(editor.querySelector('p')!, 0);
     await settle();
   });
-  const press = (element: Element) =>
-    element.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+  // a mouse's press, which a button cancels to leave the focus in the editor
+  const press = (button: HTMLElement) => {
+    const pressed = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    button.dispatchEvent(pressed);
+    assert.equal(pressed.defaultPrevented, true);
+    button.click();
+  };
   await act(() => {
-    press($('[aria-label="Block types"]')!);
+    press($('button[aria-label="Block types"]') as HTMLElement);
   });
   await act(() => {
-    press([...$$('[role="button"]')].find((el) => el.textContent === 'Album')!);
+    press($('[role="toolbar"] button[aria-label="Album"]') as HTMLElement);
   });
   const search = $('dialog[open] input') as HTMLInputElement;
   // the picker opens ready to type in, not on its close button

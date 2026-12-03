@@ -514,7 +514,7 @@ const boardMonogram = css({
   backgroundColor: 'light-dark(rgb(229 0 130 / 0.08), rgb(229 0 130 / 0.16))',
   ...text.xs,
   fontWeight: 800,
-  color: 'var(--pink)',
+  color: 'var(--pink-text)',
 });
 
 const boardName = css({ gridArea: 'name', minWidth: 0 });
@@ -526,7 +526,7 @@ const boardLink = css({
   whiteSpace: 'nowrap',
   fontWeight: 700,
   ...colorTransition,
-  '&:hover': { color: 'var(--pink)' },
+  '&:hover': { color: 'var(--pink-text)' },
 });
 
 const boardDetail = css({ display: 'block', ...text.xs, color: 'var(--muted)' });
@@ -647,7 +647,7 @@ const tierName = css({
   fontWeight: 800,
   letterSpacing: '0.3em',
   textTransform: 'uppercase',
-  color: 'var(--pink)',
+  color: 'var(--pink-text)',
   '&::before, &::after': {
     content: '""',
     flex: 1,
@@ -676,10 +676,10 @@ const tierSizes = [
 
 const billed = css({
   ...colorTransition,
-  '&:hover': { color: 'var(--pink)' },
+  '&:hover': { color: 'var(--pink-text)' },
 });
 
-const star = css({ marginInline: '0.625rem', color: 'var(--pink)' });
+const star = css({ marginInline: '0.625rem', color: 'var(--pink-text)' });
 
 const tierTitle = (t: TFunction, count: number) => {
   if (count === 1) return t('entity.stats.once');

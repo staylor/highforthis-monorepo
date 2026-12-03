@@ -18,14 +18,14 @@ test('searches a list and pages through the results', async ({ page, prefix, gra
   await expect(titles).toHaveCount(20);
   await expect(titles.first()).toContainText(`${prefix} Post 25`);
 
-  await page.getByRole('link', { name: '›' }).first().click();
+  await page.getByRole('link', { name: 'Next page' }).first().click();
   await expect(page).toHaveURL(/[?&]page=2/);
   await expect(page.getByText('2 of 2').first()).toBeVisible();
   await expect(titles).toHaveCount(5);
   await expect(titles.first()).toContainText(`${prefix} Post 05`);
   await expect(titles.last()).toContainText(`${prefix} Post 01`);
 
-  await page.getByRole('link', { name: '‹' }).first().click();
+  await page.getByRole('link', { name: 'Previous page' }).first().click();
   await expect(page.getByText('1 of 2').first()).toBeVisible();
   await expect(titles).toHaveCount(20);
 

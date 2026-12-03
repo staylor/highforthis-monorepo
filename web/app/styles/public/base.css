@@ -8,10 +8,12 @@
 @layer base {
   :root {
     --pink: #e50082;
+    /* Pink for text and icons. The brand's pink is under 4.5:1 on a light surface. */
+    --pink-text: #c70070;
     --dark: #262626;
     --detail: #d1d5db;
     --detail-dark: #4b5563;
-    --muted: #737373;
+    --muted: #6e6e6e;
 
     --surface: #fafafa;
     --surface-dark: #0a0a0a;
@@ -36,6 +38,9 @@
     --gray-600: oklch(44.6% 0.03 256.802);
     --gray-700: oklch(37.3% 0.034 259.733);
     --gray-800: oklch(27.8% 0.033 256.848);
+    /* The edge of a text field or a checkbox, which is all that shows where an empty one is: 3:1
+       on white and on the lightest grays */
+    --field-border: oklch(64% 0.024 262);
     --slate-50: oklch(98.4% 0.003 247.858);
     --slate-100: oklch(96.8% 0.007 247.896);
     --zinc-50: oklch(98.5% 0 none);
@@ -371,6 +376,19 @@
     &:focus {
       outline: 1px solid ButtonText;
       outline: 1px auto -webkit-focus-ring-color;
+    }
+  }
+
+  /* Nothing moves for someone who has asked for less motion: every transition and animation ends
+     as it starts. Important, so it wins over the components' own rules in the rmx layer. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
     }
   }
 }

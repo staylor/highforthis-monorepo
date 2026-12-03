@@ -185,9 +185,10 @@ export function PickerDialog(handle: Handle<PickerDialogProps>) {
               </span>
             </button>
           ))}
-          {loading && (
-            <p mix={css({ clear: 'both', paddingBlock: '1rem', ...text.sm })}>{loadingText}</p>
-          )}
+          {/* Always there, so a screen reader says when a page starts to load */}
+          <div role="status" mix={css({ clear: 'both' })}>
+            {loading && <p mix={css({ paddingBlock: '1rem', ...text.sm })}>{loadingText}</p>}
+          </div>
         </div>
       </PickerModal>
     );

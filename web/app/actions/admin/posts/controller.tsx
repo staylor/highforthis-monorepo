@@ -63,7 +63,27 @@ function bodyFields(t: TFunction, post?: Post, values?: Values): Field[] {
           editorState={post?.editorState?.forEditing ?? ''}
           labels={{
             placeholder: t('editor.placeholder'),
+            formatting: t('editor.formatting'),
+            formats: {
+              bold: t('editor.formats.bold'),
+              italic: t('editor.formats.italic'),
+              underline: t('editor.formats.underline'),
+              strikethrough: t('editor.formats.strikethrough'),
+              superscript: t('editor.formats.superscript'),
+              subscript: t('editor.formats.subscript'),
+              code: t('editor.formats.code'),
+            },
             blockTypes: t('editor.blockTypes'),
+            blocks: {
+              h2: t('editor.blocks.h2'),
+              h3: t('editor.blocks.h3'),
+              'atomic-image': t('editor.blocks.atomic-image'),
+              video: t('editor.blocks.video'),
+              blockquote: t('editor.blocks.blockquote'),
+              bullet: t('editor.blocks.bullet'),
+              number: t('editor.blocks.number'),
+              code: t('editor.blocks.code'),
+            },
             albumSearch: {
               album: t('editor.album'),
               search: t('media.albumCovers.search'),
@@ -162,6 +182,7 @@ function meta(t: TFunction, post?: Post, values?: Values) {
       label: t('posts.artists'),
       prop: 'artists',
       type: 'custom',
+      group: true,
       render: () => (
         <TagsInput
           name="artists"

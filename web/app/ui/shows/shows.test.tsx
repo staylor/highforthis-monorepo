@@ -6,13 +6,15 @@ import { getT } from '#/lib/i18n.ts';
 import { AppProvider, type AppValue } from '#/ui/app-context.tsx';
 import { trans } from '#/ui/trans.tsx';
 
-import { Attended, ShowsGrid, ShowsList } from './shows.tsx';
+import { Attended, ShowsGrid, ShowsList, showsHeadings } from './shows.tsx';
 
 const app: AppValue = {
   t: getT(),
   root: {} as AppValue['root'],
   pathname: '/',
 };
+
+const headings = showsHeadings(app.t);
 
 /** An artist, with Apple Music's artwork when there's a URL for it */
 const artist = (id: string, name: string, artwork?: string) => ({
@@ -50,6 +52,7 @@ describe('ShowsGrid', () => {
   it('groups shows under year and month headings in date order', async () => {
     const html = await renderToString(
       <ShowsGrid
+        headings={headings}
         shows={{
           edges: [
             show('2', '2025-02-01T20:00:00', 'Yo La Tengo'),
@@ -75,6 +78,7 @@ describe('ShowsGrid', () => {
     const shared = show('3', '2025-02-03T20:00:00', 'Low');
     const html = await renderToString(
       <ShowsGrid
+        headings={headings}
         shows={{
           edges: [
             { ...titled, node: { ...titled.node, title: 'Solid Sound' } },
@@ -107,7 +111,7 @@ describe('ShowsGrid', () => {
     };
 
     // A small picture beside a row of the table, and a larger one beside the list's three lines
-    const grid = await renderToString(<ShowsGrid shows={shows} />);
+    const grid = await renderToString(<ShowsGrid headings={headings} shows={shows} />);
     assert.match(
       grid,
       /<img [^>]*src="https:\/\/is1-ssl\.mzstatic\.com\/image\/thumb\/wilco\/64x64bb\.jpg"/
@@ -122,6 +126,7 @@ describe('ShowsGrid', () => {
   it('lists the newest first, without heading the year the page before already did', async () => {
     const html = await renderToString(
       <ShowsGrid
+        headings={headings}
         newestFirst
         showMonths={false}
         previous="2025-03"
@@ -157,7 +162,7 @@ describe('ShowsGrid', () => {
       return { cursor: id, node: { ...node, artists: [] } };
     });
     const html = await renderToString(
-      <ShowsGrid shows={{ edges: orphans, pageInfo: { hasNextPage: false } }} />
+      <ShowsGrid headings={headings} shows={{ edges: orphans, pageInfo: { hasNextPage: false } }} />
     );
     assert.match(html, /<a [^>]*href="\/shows\/1"[^>]*>Bowery Ballroom<\/a>/);
     assert.match(html, /<a [^>]*href="\/shows\/2"[^>]*>Bowery Ballroom<\/a>/);

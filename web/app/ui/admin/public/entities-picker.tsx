@@ -1,4 +1,4 @@
-import { clientEntry, css, on, type Handle } from 'remix/component';
+import { clientEntry, css, on, ref, type Handle } from 'remix/component';
 
 import { select as selectStyle } from './styles.ts';
 
@@ -25,6 +25,7 @@ export const EntitiesPicker = clientEntry(
   function EntitiesPicker(handle: Handle<EntitiesPickerProps>) {
     let selected: Entity[] | null = null;
     const current = () => (selected ??= [...handle.props.selected]);
+    let menu: HTMLSelectElement | undefined;
 
     return () => {
       const { name, choices, placeholder, removeLabel, id } = handle.props;
@@ -35,6 +36,7 @@ export const EntitiesPicker = clientEntry(
             id={id}
             mix={[
               selectStyle,
+              ref((node: HTMLSelectElement) => (menu = node)),
               on('change', (event) => {
                 const select = event.currentTarget;
                 const choice = choices.find((entity) => entity.id === select.value);
@@ -71,11 +73,13 @@ export const EntitiesPicker = clientEntry(
                         cursor: 'pointer',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        color: 'var(--pink)',
+                        color: 'var(--pink-text)',
                       }),
-                      on('click', () => {
+                      on('click', async () => {
                         selected = picked.filter((other) => other.id !== entity.id);
-                        handle.update();
+                        // The button goes with its artist, so the keyboard goes back to the menu
+                        await handle.update();
+                        menu?.focus();
                       }),
                     ]}
                   >
