@@ -1,0 +1,287 @@
+import { routes } from '#/routes.ts';
+import { socialUrls } from '#/ui/social-icons.tsx';
+
+// What a page is about in schema.org's terms, which a page carries as JSON-LD. Search engines
+// read it to show more of a page than its title and description: when and where a show is, a
+// video's picture, the way to a page from its section.
+
+/** One thing: what it is, and what's known of it. */
+export interface Thing {
+  '@type': string;
+  [property: string]: unknown;
+}
+
+/** A thing of a type, without the properties nothing is known for: no value, or an empty one. */
+function thing(type: string, properties: Record<string, unknown>): Thing {
+  const known = Object.entries(properties).filter(
+    ([, value]) =>
+      value !== null &&
+      value !== undefined &&
+      value !== false &&
+      value !== '' &&
+      !(Array.isArray(value) && value.length === 0)
+  );
+  return { '@type': type, ...Object.fromEntries(known) };
+}
+
+/** The site's icon, which is also its logo and the picture a page without its own is shared with. */
+export const SITE_ICON = { path: '/favicon.png', width: 316, height: 316 };
+
+const organizationId = (site: string) => `${site}/#organization`;
+
+/**
+ * The site as who publishes it, with its accounts elsewhere. A page that says who published it
+ * has this beside it, and refers to it.
+ */
+export const organization = (site: string, name: string) =>
+  thing('Organization', {
+    '@id': organizationId(site),
+    name,
+    url: `${site}/`,
+    logo: `${site}${SITE_ICON.path}`,
+    sameAs: socialUrls,
+  });
+
+/** The site itself, for its home page: its name is what a search result calls the site. */
+export const website = (
+  site: string,
+  { name, description, language }: { name: string; description?: string; language?: string | null }
+) =>
+  thing('WebSite', {
+    '@id': `${site}/#website`,
+    name,
+    url: `${site}/`,
+    description,
+    inLanguage: language,
+    publisher: { '@id': organizationId(site) },
+  });
+
+/**
+ * The way to a page from its section, which a search result shows in place of the page's address:
+ * Videos, then the video. The last is the page itself.
+ */
+export const breadcrumbs = (site: string, crumbs: { name: string; path: string }[]) =>
+  thing('BreadcrumbList', {
+    itemListElement: crumbs.map(({ name, path }, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name,
+      item: `${site}${path}`,
+    })),
+  });
+
+interface Venue {
+  name: string;
+  slug: string;
+  streetAddress?: string | null;
+  city?: string | null;
+  state?: string | null;
+  postalCode?: string | null;
+  coordinates?: { latitude?: number | null; longitude?: number | null } | null;
+  capacity?: string | null;
+  website?: string | null;
+}
+
+/**
+ * A venue, as a show's place or on its own page. Its `url` is its page here, and its own site is
+ * another page about the same place. The country isn't known, so it isn't said.
+ */
+export function musicVenue(site: string, venue: Venue, image?: string) {
+  const { streetAddress, city, state, postalCode, coordinates } = venue;
+  const hasAddress = Boolean(streetAddress || city || state || postalCode);
+  const hasPlace =
+    typeof coordinates?.latitude === 'number' && typeof coordinates.longitude === 'number';
+  // How many it holds, where that's a number: 1,800 or 575, and not "575 standing"
+  const capacity = venue.capacity?.replace(/,/g, '').trim() ?? '';
+  return thing('MusicVenue', {
+    name: venue.name,
+    url: `${site}${routes.venue.href({ slug: venue.slug })}`,
+    address:
+      hasAddress &&
+      thing('PostalAddress', {
+        streetAddress,
+        addressLocality: city,
+        addressRegion: state,
+        postalCode,
+      }),
+    geo:
+      hasPlace &&
+      thing('GeoCoordinates', {
+        latitude: coordinates.latitude,
+        longitude: coordinates.longitude,
+      }),
+    image,
+    maximumAttendeeCapacity: /^\d+$/.test(capacity) ? Number(capacity) : undefined,
+    sameAs: venue.website,
+  });
+}
+
+interface Artist {
+  name: string;
+  slug: string;
+  website?: string | null;
+  appleMusic?: { url?: string | null } | null;
+}
+
+/** An artist, as who's playing a show or on their own page. A group can be one musician. */
+export const musicGroup = (site: string, artist: Artist, image?: string) =>
+  thing('MusicGroup', {
+    name: artist.name,
+    url: `${site}${routes.artist.href({ slug: artist.slug })}`,
+    image,
+    sameAs: [artist.appleMusic?.url, artist.website].filter(Boolean),
+  });
+
+interface Schedule {
+  localDate: string;
+  localTime?: string | null;
+  startsAt?: number | null;
+}
+
+/**
+ * When a show starts, as ISO 8601: its date, with the time on the venue's clock once that's
+ * announced, and how far that clock is from UTC when the show's exact start is known. Most shows
+ * come from listings that give the venue's clock and no time zone, and a time without an offset
+ * says just that: the time where the show is.
+ */
+export function startDate({ localDate, localTime, startsAt }: Schedule) {
+  if (!localTime) {
+    return localDate;
+  }
+  const clock = `${localDate}T${localTime}`;
+  const minutes =
+    typeof startsAt === 'number' ? Math.round((Date.parse(`${clock}Z`) - startsAt) / 60_000) : NaN;
+  // No zone is further from UTC than fourteen hours, so anything past that is a mistake in the
+  // data, which the venue's clock alone doesn't repeat
+  if (!Number.isFinite(minutes) || Math.abs(minutes) > 14 * 60) {
+    return clock;
+  }
+  const part = (value: number) => String(Math.trunc(value)).padStart(2, '0');
+  const ahead = Math.abs(minutes);
+  return `${clock}${minutes < 0 ? '-' : '+'}${part(ahead / 60)}:${part(ahead % 60)}`;
+}
+
+interface Show {
+  id: string;
+  url?: string | null;
+  schedule: Schedule;
+  artists: Artist[];
+  venue: Venue;
+}
+
+/**
+ * A show: what it's called, when it starts, where, who's playing and where its tickets are.
+ * Nothing says whether a show is still on, so its status is left out.
+ */
+export const musicEvent = (
+  site: string,
+  show: Show,
+  { name, description, image }: { name: string; description?: string; image?: string }
+) =>
+  thing('MusicEvent', {
+    name,
+    description,
+    url: `${site}${routes.shows.show.href({ id: show.id })}`,
+    startDate: startDate(show.schedule),
+    eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+    location: musicVenue(site, show.venue),
+    performer: show.artists.map((artist) => musicGroup(site, artist)),
+    image,
+    offers: show.url && thing('Offer', { url: show.url }),
+  });
+
+interface Post {
+  slug: string;
+  title: string;
+  date?: number | null;
+}
+
+/** A post: its headline, when it was published, and the site as who wrote and published it. */
+export function blogPosting(
+  site: string,
+  post: Post,
+  { description, image }: { description?: string; image?: string }
+) {
+  const url = `${site}${routes.post.href({ slug: post.slug })}`;
+  const publisher = { '@id': organizationId(site) };
+  return thing('BlogPosting', {
+    headline: post.title,
+    description,
+    image,
+    datePublished: typeof post.date === 'number' ? new Date(post.date).toISOString() : undefined,
+    url,
+    mainEntityOfPage: url,
+    author: publisher,
+    publisher,
+  });
+}
+
+interface Video {
+  dataId: string;
+  slug: string;
+  title: string;
+  publishedISO?: string | null;
+  thumbnails: readonly { url: string; width: number }[];
+}
+
+/** A video: its pictures, widest first, when it was published, and its player on YouTube. */
+export const videoObject = (site: string, video: Video, description?: string) =>
+  thing('VideoObject', {
+    name: video.title,
+    description,
+    thumbnailUrl: video.thumbnails.toSorted((a, b) => b.width - a.width).map(({ url }) => url),
+    uploadDate: video.publishedISO,
+    embedUrl: `https://www.youtube.com/embed/${video.dataId}`,
+    url: `${site}${routes.video.href({ slug: video.slug })}`,
+  });
+
+interface Series {
+  title?: string | null;
+  description?: string | null;
+  feedLink?: string | null;
+}
+
+/** The podcast: its name, what it's about, and its feed. */
+export const podcastSeries = (site: string, series: Series, image?: string) =>
+  thing('PodcastSeries', {
+    name: series.title,
+    description: series.description,
+    url: `${site}${routes.podcast.index.href()}`,
+    image,
+    webFeed: series.feedLink,
+  });
+
+interface Episode {
+  id: string;
+  title: string;
+  date?: number | null;
+  audio?: { duration?: number | null } | null;
+}
+
+/** An episode of the podcast, with its audio and how long that runs. */
+export function podcastEpisode(
+  site: string,
+  episode: Episode,
+  {
+    description,
+    audioUrl,
+    series,
+  }: { description?: string; audioUrl?: string; series?: Series | null }
+) {
+  const duration = episode.audio?.duration;
+  return thing('PodcastEpisode', {
+    name: episode.title,
+    description,
+    url: `${site}${routes.podcast.show.href({ id: episode.id })}`,
+    datePublished:
+      typeof episode.date === 'number' ? new Date(episode.date).toISOString() : undefined,
+    associatedMedia:
+      audioUrl &&
+      thing('AudioObject', {
+        contentUrl: audioUrl,
+        // In whole seconds, as ISO 8601 writes a length of time
+        duration: typeof duration === 'number' ? `PT${Math.round(duration)}S` : undefined,
+      }),
+    partOfSeries: series?.title && podcastSeries(site, series),
+  });
+}

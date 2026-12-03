@@ -1,5 +1,10 @@
 {
   "artists": {
+    "description": {
+      "next": "{{name}} plays {{venue}} on {{date}}.",
+      "seen_one": "We've seen {{name}} once.",
+      "seen_other": "We've seen {{name}} {{count}} times."
+    },
     "label": "Artist",
     "listen": "Listen on Apple Music",
     "website": "Artist Website"
@@ -8,6 +13,10 @@
     "stats": {
       "artist": "Show Stats: Artists",
       "venue": "Show Stats: Venues",
+      "description": {
+        "artist": "The artists we've seen live the most, ranked: {{artists}} artists across {{shows}} shows.",
+        "venue": "The venues we've seen the most shows at, ranked: {{venues}} venues across {{shows}} shows."
+      },
       "eyebrow": "We were there",
       "heading": "Show Stats",
       "leaders": {
@@ -72,12 +81,14 @@
   "posts": {
     "count_one": "{{count}} post",
     "count_other": "{{count}} posts",
+    "description": "Posts from High for This, including our best albums of each year.",
     "heading": "Posts",
     "viewAll": "All Posts →",
     "featured": "Featured",
     "latest": "Latest Posts"
   },
   "shows": {
+    "at": "{{name}} at {{venue}}",
     "attended": {
       "artist_one": "<Bold>{{count}} Show</Bold> we have attended by this artist",
       "artist_other": "<Bold>{{count}} Shows</Bold> we have attended by this artist",
@@ -95,9 +106,15 @@
       "show": "Show",
       "venue": "Venue"
     },
+    "description": "The shows we recommend in New York City and beyond, in date order: who's playing, where, and where to get tickets.",
+    "described": "{{show}} on {{date}}.",
+    "describedAt": "{{show}} on {{date}} at {{time}}.",
     "fullCalendar": "Full Calendar →",
     "heading": "Shows",
     "history": "Shows > History",
+    "historyDescription": "Every show we've been to, newest first: {{count}} shows since {{year}}.",
+    "historyDescriptionIn_one": "The show we went to in {{year}}.",
+    "historyDescriptionIn_other": "The {{count}} shows we went to in {{year}}.",
     "historyHeading": "Show History",
     "historyIn": "{{year}} Shows > History",
     "more": "More Shows →",
@@ -109,11 +126,13 @@
     },
     "noRecommended": "No recommended shows at this time. Please check back soon.",
     "recommended": "Recommended Shows",
+    "titled": "{{show}}, {{date}}",
     "today": "Today is {{date}}",
     "viewFullHistory": "View Full History",
     "website": "Event Website"
   },
   "sphere": {
+    "description": "Every setlist from Dead & Company's residency at the Sphere in Las Vegas: {{setlistCount}} shows, {{songCount}} songs, and how often each was played.",
     "encore": "Encore",
     "eyebrow": "{{setlistCount}} shows · {{songCount}} songs",
     "heading": "Dead & Company at the Sphere, Las Vegas, NV",
@@ -133,9 +152,16 @@
       "weekend": "once per weekend"
     }
   },
+  "description": "Live music in New York City: the shows we recommend, videos from the ones we went to, the best albums of each year, and a podcast.",
   "title": "High for This",
   "venues": {
     "capacity": "Capacity",
+    "description": {
+      "been_one": "We've been to one show there.",
+      "been_other": "We've been to {{count}} shows there.",
+      "next": "Next: {{show}} on {{date}}.",
+      "where": "{{name}} in {{place}}."
+    },
     "label": "Venue",
     "map": "Map of {{name}}",
     "permanentlyClosed": "Permanently Closed",
@@ -144,6 +170,10 @@
   "videos": {
     "count_one": "{{count}} video",
     "count_other": "{{count}} videos",
+    "description_one": "{{count}} live video from the shows we've been to.",
+    "description_other": "{{count}} live videos from the shows we've been to, newest first.",
+    "descriptionIn_one": "{{count}} live video from the shows we went to in {{year}}.",
+    "descriptionIn_other": "{{count}} live videos from the shows we went to in {{year}}.",
     "heading": "Videos",
     "headingIn": "{{year}} Videos",
     "next": "Next",
@@ -151,6 +181,7 @@
     "play": "Play {{title}}",
     "previous": "Previous",
     "titleIn": "{{year}} » Videos",
-    "viewAll": "View All →"
+    "viewAll": "View All →",
+    "watch": "Watch {{title}}, a video from High for This."
   }
 }

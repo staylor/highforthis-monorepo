@@ -30,6 +30,9 @@ const icons = [
   },
 ];
 
+/** The site's accounts elsewhere, which its structured data lists as the same publisher. */
+export const socialUrls = icons.map(({ url }) => url);
+
 // More to press than the icon, without moving it
 const iconLink = css({
   margin: '-0.25rem',

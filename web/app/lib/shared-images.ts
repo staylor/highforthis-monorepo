@@ -1,0 +1,73 @@
+import { artworkUrl, findThumbnail, uploadUrl } from '#/ui/public/media.ts';
+
+// The picture a link to a page is shared with, from the pictures the page shows.
+
+/** A picture for a link to a page, wherever the link is shared. */
+export interface SharedImage {
+  url: string;
+  width?: number;
+  height?: number;
+  /** What it shows, for someone who can't see it. */
+  alt?: string;
+}
+
+/** About as wide as a shared link shows its picture: a wider one is more to load for nothing. */
+const SHARED_WIDTH = 1200;
+
+/**
+ * Wider than this is a picture as it was uploaded, which can be a file of several megabytes: a
+ * cover at 3000 pixels, a photo as it left the camera. A smaller size is shared instead.
+ */
+const WIDEST = 2000;
+
+interface Upload {
+  destination: string;
+  altText?: string | null;
+  crops?: readonly { fileName: string; width: number; height?: number | null }[] | null;
+}
+
+/**
+ * An uploaded picture, in the narrowest of its sizes that's as wide as a shared link shows one,
+ * or failing that the widest it has short of too wide. Nothing for an upload without sizes, as
+ * one that isn't a picture is.
+ */
+export function uploadImage(upload?: Upload | null, alt?: string | null): SharedImage | undefined {
+  const crops = (upload?.crops ?? []).toSorted((a, b) => a.width - b.width);
+  const fitting = crops.filter(({ width }) => width <= WIDEST);
+  const crop = fitting.find(({ width }) => width >= SHARED_WIDTH) ?? fitting.at(-1) ?? crops[0];
+  if (!upload || !crop) {
+    return undefined;
+  }
+  return {
+    url: uploadUrl(upload.destination, crop.fileName),
+    width: crop.width,
+    height: crop.height ?? undefined,
+    alt: upload.altText || alt || undefined,
+  };
+}
+
+/** How wide an artist's picture is shared: as their page shows it where a point is two pixels. */
+const ARTWORK_SIZE = 600;
+
+/**
+ * An artist's picture from Apple Music, which fits it within a square of the size asked for. Its
+ * own shape isn't known, so its size isn't said.
+ */
+export const artworkImage = (
+  artwork: { url?: string | null } | null | undefined,
+  alt: string
+): SharedImage | undefined =>
+  artwork?.url ? { url: artworkUrl(artwork.url, ARTWORK_SIZE), alt } : undefined;
+
+interface Video {
+  title: string;
+  thumbnails: readonly { url: string; width: number; height: number }[];
+}
+
+/** A video's widest picture. */
+export function videoImage(video?: Video | null): SharedImage | undefined {
+  const thumbnail = video && findThumbnail(video.thumbnails, true);
+  return thumbnail
+    ? { url: thumbnail.url, width: thumbnail.width, height: thumbnail.height, alt: video.title }
+    : undefined;
+}

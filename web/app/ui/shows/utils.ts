@@ -58,6 +58,12 @@ export function formatSchedule(schedule: { localDate: string; localTime?: string
   };
 }
 
+/** A show's date in words, with its year: June 14, 2030 */
+export function formatDay(schedule: { localDate: string }) {
+  const { monthName, day, year } = dateParts(plainDate(schedule.localDate));
+  return `${monthName} ${day}, ${year}`;
+}
+
 const today = new Intl.DateTimeFormat('en-US', {
   timeZone: SITE_TIME_ZONE,
   weekday: 'long',

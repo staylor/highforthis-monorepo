@@ -2,7 +2,15 @@ import { gql } from 'graphql-tag';
 import { css } from 'remix/component';
 import { createController } from 'remix/router';
 
-import { prefetchRootData, renderNotFound, renderPage } from '#/actions/render-page.tsx';
+import {
+  loadRootData,
+  prefetchRootData,
+  renderNotFound,
+  renderPage,
+  siteUrl,
+} from '#/actions/render-page.tsx';
+import { artworkImage } from '#/lib/shared-images.ts';
+import { breadcrumbs, musicEvent } from '#/lib/structured-data.ts';
 import { isYear } from '#/lib/year.ts';
 import { routes } from '#/routes.ts';
 import type {
@@ -17,7 +25,7 @@ import { PageHeader } from '#/ui/page-header.tsx';
 import { colorTransition, pinkButton, text } from '#/ui/public/styles.ts';
 import { ShowsNav } from '#/ui/shows/nav.tsx';
 import { Shows, ShowsList, showsHeadings } from '#/ui/shows/shows.tsx';
-import { formatArtists, formatSchedule, formatToday } from '#/ui/shows/utils.ts';
+import { formatArtists, formatDay, formatSchedule, formatToday } from '#/ui/shows/utils.ts';
 
 import {
   HISTORY_PAGE_SIZE,
@@ -39,8 +47,10 @@ const showQuery = gql`
         id
         name
         slug
+        website
         appleMusic {
           id
+          url
           artwork {
             url
           }
@@ -49,11 +59,21 @@ const showQuery = gql`
       schedule {
         localDate
         localTime
+        startsAt
       }
       venue {
         id
+        city
         name
+        postalCode
         slug
+        state
+        streetAddress
+        website
+        coordinates {
+          latitude
+          longitude
+        }
       }
     }
   }
@@ -85,7 +105,7 @@ export default createController(routes.shows, {
               <p mix={css({ ...text.sm, color: 'var(--muted)' })}>{t('shows.noRecommended')}</p>
             )}
           </article>,
-          { title: t('shows.heading') }
+          { title: t('shows.heading'), description: t('shows.description') }
         );
       },
     },
@@ -110,7 +130,12 @@ export default createController(routes.shows, {
               <p mix={css({ ...text.sm, color: 'var(--muted)' })}>{t('shows.noRecommended')}</p>
             )}
           </article>,
-          { title: t('shows.heading') }
+          {
+            title: t('shows.heading'),
+            description: t('shows.description'),
+            // The calendar's shows, laid out another way: the same page to a search engine
+            canonical: routes.shows.index.href(),
+          }
         );
       },
     },
@@ -125,13 +150,30 @@ export default createController(routes.shows, {
         if (year && !isYear(year)) {
           return renderNotFound(context);
         }
+        const after = context.url.searchParams.get('after');
         const { shows } = await context.gql.query<ShowsHistoryQuery>(showsHistoryQuery, {
-          after: context.url.searchParams.get('after') ?? undefined,
+          after: after ?? undefined,
           first: HISTORY_PAGE_SIZE,
           year: year ? Number(year) : undefined,
         });
+        const count = shows?.count ?? shows?.edges.length ?? 0;
+        const [since] = (shows?.years ?? []).toSorted((a, b) => a - b);
+        // A year we went to nothing in is a page of nothing, with nothing to say of it
+        const described = () => {
+          if (count === 0) {
+            return undefined;
+          }
+          if (year) {
+            return t('shows.historyDescriptionIn', { count, year });
+          }
+          return since ? t('shows.historyDescription', { count, year: since }) : undefined;
+        };
         return renderPage(context, shows ? <HistoryPage shows={shows} year={year} /> : null, {
           title: year ? t('shows.historyIn', { year }) : t('shows.history'),
+          description: described(),
+          // A later page goes on from one show, under an address that's only that show's place
+          // in the list for now
+          noindex: after !== null || count === 0,
         });
       },
     },
@@ -159,7 +201,9 @@ export default createController(routes.shows, {
             label={context.t('shows.more')}
             headings={showsHeadings(context.t)}
           />
-        ) : null
+        ) : null,
+        // Rows for a page that's already open, and not a page for a search result to open
+        { headers: { 'X-Robots-Tag': 'noindex' } }
       );
     },
 
@@ -174,8 +218,14 @@ export default createController(routes.shows, {
           entity: entity.toUpperCase(),
           leaders: LEADERS,
         });
+        const { artists, shows, venues } = data.showTotals;
         return renderPage(context, <StatsPage entity={entity} data={data} />, {
           title: context.t(`entity.stats.${entity}`),
+          description: context.t(`entity.stats.description.${entity}`, {
+            artists: artists.toLocaleString('en-US'),
+            shows: shows.toLocaleString('en-US'),
+            venues: venues.toLocaleString('en-US'),
+          }),
         });
       },
     },
@@ -184,9 +234,10 @@ export default createController(routes.shows, {
       middleware: prefetch,
       async handler(context) {
         const { t } = context;
-        const { show } = await context.gql.query<ShowQuery>(showQuery, {
-          id: context.params.id,
-        });
+        const [{ show }, root] = await Promise.all([
+          context.gql.query<ShowQuery>(showQuery, { id: context.params.id }),
+          loadRootData(context),
+        ]);
         if (!show) {
           return renderNotFound(context);
         }
@@ -220,6 +271,21 @@ export default createController(routes.shows, {
         );
         const named = Boolean(show.title) || artists.length > 0;
 
+        // What a search result says of it: who at where, with the date in its title, since an
+        // artist's nights at one venue are otherwise all called the same
+        const site = siteUrl(context, root);
+        const name = formatArtists(show);
+        const billed = named ? t('shows.at', { name, venue: show.venue.name }) : show.venue.name;
+        const place = [show.venue.city, show.venue.state].filter(Boolean).join(', ');
+        const described = {
+          show: place ? `${billed}, ${place}` : billed,
+          date: formatDay(show.schedule),
+        };
+        const description = d.time
+          ? t('shows.describedAt', { ...described, time: d.time })
+          : t('shows.described', described);
+        const image = artworkImage(artist?.appleMusic?.artwork, artist?.name ?? name);
+
         return renderPage(
           context,
           <article>
@@ -248,7 +314,16 @@ export default createController(routes.shows, {
             </Billing>
           </article>,
           {
-            title: formatArtists(show),
+            title: t('shows.titled', { show: billed, date: described.date }),
+            description,
+            image,
+            data: [
+              musicEvent(site, show, { name, description, image: image?.url }),
+              breadcrumbs(site, [
+                { name: t('shows.heading'), path: routes.shows.index.href() },
+                { name: billed, path: routes.shows.show.href({ id: show.id }) },
+              ]),
+            ],
           }
         );
       },

@@ -3,6 +3,9 @@ import { css, type RemixNode } from 'remix/component';
 import type { Middleware } from 'remix/router';
 
 import { adminToken } from '#/lib/adminSession.ts';
+import type { SharedImage } from '#/lib/shared-images.ts';
+import { SITE_ICON, type Thing } from '#/lib/structured-data.ts';
+import { summarize } from '#/lib/summary.ts';
 import type { AppContext } from '#/router.ts';
 import { routes } from '#/routes.ts';
 import type { AppQuery, SiteSettings } from '#/types/graphql.ts';
@@ -10,7 +13,7 @@ import { ErrorScreen } from '#/ui/error-screen.tsx';
 import { Link } from '#/ui/link.tsx';
 import { pinkButton, quietButton } from '#/ui/public/styles.ts';
 
-import { Document, type MetaTag } from './document.tsx';
+import { Document, type PageMeta } from './document.tsx';
 
 const SITE_TITLE = 'High for This';
 const SITE_TAGLINE = 'Music as it happens.';
@@ -69,9 +72,17 @@ export function loadRootData(context: Pick<AppContext, 'gql' | 'request'>): Prom
   return data;
 }
 
-/** Where the site is, for links to its own pages: its setting, or failing that the request's. */
+/**
+ * Where the site is, for links to its own pages: its setting, or failing that the request's.
+ * Without a slash at its end, so a path follows it.
+ */
 export function siteUrl(context: Pick<AppContext, 'url'>, { siteSettings }: RootData) {
-  return siteSettings?.siteUrl || context.url.origin;
+  return (siteSettings?.siteUrl || context.url.origin).replace(/\/+$/, '');
+}
+
+/** What the site is called: its setting, or failing that its name as the pages say it. */
+export function siteName(context: Pick<AppContext, 't'>, { siteSettings }: RootData) {
+  return siteSettings?.siteTitle || context.t('title');
 }
 
 /** Controller middleware that starts the App query before the action runs its own. */
@@ -84,10 +95,54 @@ export function prefetchRootData(): Middleware {
 
 interface PageOptions {
   title?: string | null;
-  meta?: MetaTag[];
+  /**
+   * What the page holds, in a sentence or two: what a search result says under its title, and a
+   * shared link under its picture.
+   */
+  description?: string | null;
+  /**
+   * The page's own path, when the request's is another way to the same page, as /shows/list is
+   * to /shows. A search engine keeps the two as one page, under this path.
+   */
+  canonical?: string;
+  /** A picture to share the page with. A page without one has the site's icon. */
+  image?: SharedImage | null;
+  /** What Open Graph calls the page, when it's more than a page of a website: an article, say. */
+  type?: string;
+  /**
+   * Keeps the page out of search results, while its links are still followed: a later page of a
+   * list, or a year with nothing in it.
+   */
+  noindex?: boolean;
+  /** What the page is about, in schema.org's terms. */
+  data?: Thing[];
   head?: RemixNode;
   layout?: 'app' | 'bare';
   status?: number;
+}
+
+/**
+ * What a search engine and a shared link make of a page that's there. The page's address is the
+ * site's with the page's path and nothing after it, so a link with a campaign's parameters on it
+ * is the same page. A page kept out of search results has no address to be kept under.
+ */
+function pageMeta(context: AppContext, root: RootData, options: PageOptions): PageMeta {
+  const site = siteUrl(context, root);
+  const name = siteName(context, root);
+  return {
+    title: options.title || name,
+    description: summarize(options.description),
+    url: options.noindex ? undefined : `${site}${options.canonical ?? context.url.pathname}`,
+    image: options.image ?? {
+      url: `${site}${SITE_ICON.path}`,
+      width: SITE_ICON.width,
+      height: SITE_ICON.height,
+      alt: name,
+    },
+    type: options.type ?? 'website',
+    noindex: options.noindex,
+    data: options.data,
+  };
 }
 
 /**
@@ -107,7 +162,8 @@ export async function renderPage(context: AppContext, page: RemixNode, options: 
     <Document
       app={app}
       title={titleTemplate(options.title, root.siteSettings)}
-      meta={options.meta}
+      // A page that isn't there, or that failed, is nothing to find or to share
+      meta={status === 200 ? pageMeta(context, root, options) : undefined}
       head={options.head}
       layout={options.layout}
       nonce={context.nonce}

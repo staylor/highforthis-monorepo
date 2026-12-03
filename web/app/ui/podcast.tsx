@@ -1,30 +1,8 @@
 import { css, type Handle, type RemixNode } from 'remix/component';
 
-import { sharingTags, type MetaTag } from '#/actions/document.tsx';
-
 import { getApp } from './app-context.tsx';
 import { lines } from './lines.tsx';
 import { PageHeader } from './page-header.tsx';
-import { uploadUrl } from './public/media.ts';
-
-export function podcastMetaTags({
-  title,
-  description,
-  url,
-  image,
-}: {
-  title: string;
-  description?: string | null;
-  url?: string | null;
-  image?: { destination: string; fileName: string } | null;
-}): MetaTag[] {
-  return sharingTags({
-    title,
-    description,
-    url,
-    image: image ? uploadUrl(image.destination, image.fileName) : undefined,
-  });
-}
 
 const storeLink = css({
   borderRadius: '0.5rem',

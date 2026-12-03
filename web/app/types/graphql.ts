@@ -921,7 +921,7 @@ export type ArtistQueryVariables = Exact<{
 }>;
 
 
-export type ArtistQuery = { artist: { id: string, name: string, website: string | null, appleMusic: { id: string | null, url: string | null, artwork: { url: string | null } | null } | null } | null, attended: { count: number | null, edges: Array<{ cursor: string, node: { id: string, title: string | null, url: string | null, artists: Array<{ id: string, name: string, slug: string }>, schedule: { localDate: string, localTime: string | null }, venue: { id: string, city: string | null, name: string, slug: string, state: string | null } } }>, pageInfo: { hasNextPage: boolean | null } } | null, shows: { edges: Array<{ cursor: string, node: { id: string, title: string | null, url: string | null, artists: Array<{ id: string, name: string, slug: string, appleMusic: { id: string | null, artwork: { url: string | null } | null } | null }>, schedule: { localDate: string, localTime: string | null }, venue: { id: string, name: string, slug: string } } }>, pageInfo: { hasNextPage: boolean | null } } | null };
+export type ArtistQuery = { artist: { id: string, name: string, slug: string, website: string | null, appleMusic: { id: string | null, url: string | null, artwork: { url: string | null } | null } | null } | null, attended: { count: number | null, edges: Array<{ cursor: string, node: { id: string, title: string | null, url: string | null, artists: Array<{ id: string, name: string, slug: string }>, schedule: { localDate: string, localTime: string | null }, venue: { id: string, city: string | null, name: string, slug: string, state: string | null } } }>, pageInfo: { hasNextPage: boolean | null } } | null, shows: { edges: Array<{ cursor: string, node: { id: string, title: string | null, url: string | null, artists: Array<{ id: string, name: string, slug: string, appleMusic: { id: string | null, artwork: { url: string | null } | null } | null }>, schedule: { localDate: string, localTime: string | null }, venue: { id: string, name: string, slug: string } } }>, pageInfo: { hasNextPage: boolean | null } } | null };
 
 export type VenueQueryVariables = Exact<{
   first?: number | null | undefined;
@@ -929,10 +929,10 @@ export type VenueQueryVariables = Exact<{
 }>;
 
 
-export type VenueQuery = { apiKeys: { googleMaps: string | null } | null, attended: { count: number | null, edges: Array<{ cursor: string, node: { id: string, title: string | null, url: string | null, artists: Array<{ id: string, name: string, slug: string }>, schedule: { localDate: string, localTime: string | null }, venue: { id: string, city: string | null, name: string, slug: string, state: string | null } } }>, pageInfo: { hasNextPage: boolean | null } } | null, shows: { edges: Array<{ cursor: string, node: { id: string, title: string | null, url: string | null, artists: Array<{ id: string, name: string, slug: string, appleMusic: { id: string | null, artwork: { url: string | null } | null } | null }>, schedule: { localDate: string, localTime: string | null }, venue: { id: string, name: string, slug: string } } }>, pageInfo: { hasNextPage: boolean | null } } | null, venue: { id: string, address: string | null, capacity: string | null, name: string, permanentlyClosed: boolean | null, website: string | null, coordinates: { latitude: number | null, longitude: number | null } | null, featuredMedia: Array<
+export type VenueQuery = { apiKeys: { googleMaps: string | null } | null, attended: { count: number | null, edges: Array<{ cursor: string, node: { id: string, title: string | null, url: string | null, artists: Array<{ id: string, name: string, slug: string }>, schedule: { localDate: string, localTime: string | null }, venue: { id: string, city: string | null, name: string, slug: string, state: string | null } } }>, pageInfo: { hasNextPage: boolean | null } } | null, shows: { edges: Array<{ cursor: string, node: { id: string, title: string | null, url: string | null, artists: Array<{ id: string, name: string, slug: string, appleMusic: { id: string | null, artwork: { url: string | null } | null } | null }>, schedule: { localDate: string, localTime: string | null }, venue: { id: string, name: string, slug: string } } }>, pageInfo: { hasNextPage: boolean | null } } | null, venue: { id: string, address: string | null, capacity: string | null, city: string | null, name: string, permanentlyClosed: boolean | null, postalCode: string | null, slug: string, state: string | null, streetAddress: string | null, website: string | null, coordinates: { latitude: number | null, longitude: number | null } | null, featuredMedia: Array<
       | { id: string, destination: string, fileName: string, type: string }
       | { id: string, destination: string, fileName: string, type: string }
-      | { id: string, destination: string, fileName: string, type: string, crops: Array<{ fileName: string, width: number }> }
+      | { altText: string | null, id: string, destination: string, fileName: string, type: string, crops: Array<{ fileName: string, height: number, width: number }> }
       | { id: string, destination: string, fileName: string, type: string }
     > | null } | null };
 
@@ -968,7 +968,7 @@ export type PodcastQueryVariables = Exact<{
 }>;
 
 
-export type PodcastQuery = { podcast: { id: string, description: string, title: string, audio: { id: string, destination: string, duration: number | null, fileName: string } | null } | null };
+export type PodcastQuery = { podcast: { id: string, date: number | null, description: string, title: string, audio: { id: string, destination: string, duration: number | null, fileName: string } | null } | null };
 
 export type PodcastFeedQueryVariables = Exact<{
   first?: number | null | undefined;
@@ -999,7 +999,7 @@ export type PostQueryVariables = Exact<{
 }>;
 
 
-export type PostQuery = { post: { id: string, slug: string, summary: string | null, title: string, editorState: { root: { direction: Types.ElementDirection | null, format: number | null, indent: number | null, type: string | null, version: number | null, children: Array<
+export type PostQuery = { post: { id: string, date: number | null, slug: string, summary: string | null, title: string, editorState: { root: { direction: Types.ElementDirection | null, format: number | null, indent: number | null, type: string | null, version: number | null, children: Array<
           | { albumId: string | null, artistName: string | null, name: string | null, type: string | null, url: string | null, album: { id: string, artistName: string, cover: string, name: string, url: string | null } | null }
           | { direction: Types.ElementDirection | null, format: number | null, indent: number | null, type: string | null, version: number | null, children: Array<
               | { type: string | null, version: number | null }
@@ -1050,7 +1050,7 @@ export type PostQuery = { post: { id: string, slug: string, summary: string | nu
          | null> | null } | null } | null, featuredMedia: Array<
       | { id: string, destination: string }
       | { id: string, destination: string }
-      | { id: string, destination: string, crops: Array<{ fileName: string, width: number }> }
+      | { altText: string | null, id: string, destination: string, crops: Array<{ fileName: string, height: number, width: number }> }
       | { id: string, destination: string }
     > | null } | null };
 
@@ -1064,7 +1064,7 @@ export type ShowQueryVariables = Exact<{
 }>;
 
 
-export type ShowQuery = { show: { id: string, title: string | null, url: string | null, artists: Array<{ id: string, name: string, slug: string, appleMusic: { id: string | null, artwork: { url: string | null } | null } | null }>, schedule: { localDate: string, localTime: string | null }, venue: { id: string, name: string, slug: string } } | null };
+export type ShowQuery = { show: { id: string, title: string | null, url: string | null, artists: Array<{ id: string, name: string, slug: string, website: string | null, appleMusic: { id: string | null, url: string | null, artwork: { url: string | null } | null } | null }>, schedule: { localDate: string, localTime: string | null, startsAt: number | null }, venue: { id: string, city: string | null, name: string, postalCode: string | null, slug: string, state: string | null, streetAddress: string | null, website: string | null, coordinates: { latitude: number | null, longitude: number | null } | null } } | null };
 
 export type ShowsHistoryQueryVariables = Exact<{
   after?: string | null | undefined;
@@ -1118,6 +1118,52 @@ export type ShowStatsQuery = { leaders: Array<{ count: number, firstLocalDate: s
       | { id: string, name: string, slug: string }
      }>, showTotals: { artists: number, firstLocalDate: string | null, shows: number, venues: number } };
 
+export type SitemapPostsQueryVariables = Exact<{
+  after?: string | null | undefined;
+  first?: number | null | undefined;
+}>;
+
+
+export type SitemapPostsQuery = { posts: { edges: Array<{ cursor: string, node: { id: string, date: number | null, slug: string } }>, pageInfo: { hasNextPage: boolean | null } } | null };
+
+export type SitemapVideosQueryVariables = Exact<{
+  after?: string | null | undefined;
+  first?: number | null | undefined;
+}>;
+
+
+export type SitemapVideosQuery = { videos: { years: Array<number> | null, edges: Array<{ cursor: string, node: { id: string, publishedISO: string, slug: string } }>, pageInfo: { hasNextPage: boolean | null } } | null };
+
+export type SitemapShowsQueryVariables = Exact<{
+  after?: string | null | undefined;
+  first?: number | null | undefined;
+}>;
+
+
+export type SitemapShowsQuery = { shows: { edges: Array<{ cursor: string, node: { id: string, artists: Array<{ id: string, slug: string }>, venue: { id: string, slug: string } } }>, pageInfo: { hasNextPage: boolean | null } } | null };
+
+type Sitemap_Entity_Artist_Fragment = { id: string, slug: string };
+
+type Sitemap_Entity_Venue_Fragment = { id: string, slug: string };
+
+export type Sitemap_EntityFragment =
+  | Sitemap_Entity_Artist_Fragment
+  | Sitemap_Entity_Venue_Fragment
+;
+
+export type SitemapSeenQueryVariables = Exact<{
+  episodes?: number | null | undefined;
+}>;
+
+
+export type SitemapSeenQuery = { artists: Array<{ entity:
+      | { id: string, slug: string }
+      | { id: string, slug: string }
+     }>, attended: { years: Array<number> | null } | null, podcasts: { edges: Array<{ node: { id: string, date: number | null } }> } | null, venues: Array<{ entity:
+      | { id: string, slug: string }
+      | { id: string, slug: string }
+     }> };
+
 export type VideosQueryVariables = Exact<{
   after?: string | null | undefined;
   before?: string | null | undefined;
@@ -1134,7 +1180,7 @@ export type VideoQueryVariables = Exact<{
 }>;
 
 
-export type VideoQuery = { video: { id: string, dataId: string, slug: string, title: string, thumbnails: Array<{ height: number, url: string, width: number }> } | null };
+export type VideoQuery = { video: { publishedISO: string, id: string, dataId: string, slug: string, title: string, thumbnails: Array<{ height: number, url: string, width: number }> } | null };
 
 export type PostArtwork_PostFragment = { id: string, editorState: { root: { children: Array<
         | { album: { id: string, artwork: { url: string | null } } | null }
