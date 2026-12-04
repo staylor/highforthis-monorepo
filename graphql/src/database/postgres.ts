@@ -23,15 +23,29 @@ pg.defaults.parseInputDatesAsUTC = true;
 // Whoever is using a connection learns that it failed from their own query
 const ignore = () => undefined;
 
+/** How many connections a pool keeps and may open, and whether TCP checks on its idle ones */
+type PoolSettings = Pick<
+  pg.PoolConfig,
+  'min' | 'max' | 'keepAlive' | 'keepAliveInitialDelayMillis'
+>;
+
 /**
  * A pool that outlives its connections. One can fail while no query is running on it, as when the
  * database restarts, and pg then emits an error, which ends the process unless something listens
  * for it. An idle connection's failure goes to `onIdleError`, and the pool connects again for the
  * next query. A connection that a transaction holds fails that transaction's next query instead.
+ *
+ * Without `settings` it is pg's own pool, which opens up to 10 connections and closes each after
+ * 10 idle seconds.
  */
-export function createPool(connectionString: string, onIdleError: (error: Error) => void = ignore) {
+export function createPool(
+  connectionString: string,
+  onIdleError: (error: Error) => void = ignore,
+  settings: PoolSettings = {}
+) {
   // CURRENT_TIMESTAMP defaults on legacy UTC columns must also run in a UTC session.
   const pool = new pg.Pool({
+    ...settings,
     connectionString,
     types,
     onConnect: async (client) => {
@@ -92,8 +106,13 @@ class PooledDatabase extends PostgresDatabase {
 /**
  * A remix/data-table database for the connection string, which reads and writes dates in UTC, and
  * tells `onIdleError` when a connection that nothing was using has failed. The tools that
- * shouldn't need the server's settings make their own.
+ * shouldn't need the server's settings make their own, on pg's own pool: `settings` are for a
+ * server, which keeps its connections.
  */
-export function createDatabase(connectionString: string, onIdleError?: (error: Error) => void) {
-  return new PooledDatabase(createPool(connectionString, onIdleError));
+export function createDatabase(
+  connectionString: string,
+  onIdleError?: (error: Error) => void,
+  settings?: PoolSettings
+) {
+  return new PooledDatabase(createPool(connectionString, onIdleError, settings));
 }
