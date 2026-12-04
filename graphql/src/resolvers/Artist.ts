@@ -110,7 +110,10 @@ const resolvers = {
         return findArtist(id);
       }
       if (slug) {
-        return db.findOne(artists, { where: { slug }, with: artistIncludes });
+        // A page asks by slug, and for less than an artist has: the public pages don't show its
+        // media. `appleMusic` and `featuredMedia` each load when a query asks for them, where
+        // loading both here ran one query after another.
+        return db.findOne(artists, { where: { slug } });
       }
       return null;
     },

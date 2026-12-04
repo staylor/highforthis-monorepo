@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { batchBy } from '../batch';
+import { batchBy, oncePerTick } from '../batch';
 
 const row = (id: string) => ({ id });
 
@@ -54,5 +54,58 @@ describe('batchBy', () => {
     const results = await Promise.allSettled([byId('a'), byId('b')]);
 
     expect(results.map((result) => result.status)).toEqual(['rejected', 'rejected']);
+  });
+});
+
+describe('oncePerTick', () => {
+  it('looks up once what one tick asks for more than once', async () => {
+    const load = vi.fn(async (slug: string) => ({ slug }));
+    const bySlug = oncePerTick(load);
+
+    const [first, second, other] = await Promise.all([
+      bySlug('wilco'),
+      bySlug('wilco'),
+      bySlug('geese'),
+    ]);
+
+    expect(load.mock.calls).toEqual([['wilco'], ['geese']]);
+    expect(second).toBe(first);
+    expect(other).toEqual({ slug: 'geese' });
+  });
+
+  it('shares it with a caller that asks later in the tick, after a promise', async () => {
+    const load = vi.fn(async (slug: string) => ({ slug }));
+    const bySlug = oncePerTick(load);
+
+    const first = bySlug('wilco');
+    const second = Promise.resolve().then(() => bySlug('wilco'));
+
+    await expect(second).resolves.toBe(await first);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  // A later request sees what was saved since
+  it('looks again in a later tick', async () => {
+    const load = vi.fn(async (slug: string) => ({ slug }));
+    const bySlug = oncePerTick(load);
+
+    const first = await bySlug('wilco');
+    const second = await bySlug('wilco');
+
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(second).not.toBe(first);
+  });
+
+  it('fails for every caller of a lookup that fails, and looks again for the next', async () => {
+    const load = vi
+      .fn<(slug: string) => Promise<{ slug: string }>>()
+      .mockRejectedValueOnce(new Error('database unavailable'))
+      .mockImplementation(async (slug) => ({ slug }));
+    const bySlug = oncePerTick(load);
+
+    const results = await Promise.allSettled([bySlug('wilco'), bySlug('wilco')]);
+
+    expect(results.map((result) => result.status)).toEqual(['rejected', 'rejected']);
+    await expect(bySlug('wilco')).resolves.toEqual({ slug: 'wilco' });
   });
 });
