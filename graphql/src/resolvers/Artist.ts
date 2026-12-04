@@ -1,4 +1,4 @@
-import { ilike, inList, or, type TableRow } from 'remix/data-table';
+import { eq, ilike, inList, or, type TableRow } from 'remix/data-table';
 import type { Resolvers } from 'types/graphql';
 
 import { batchBy } from '#/database/batch';
@@ -6,8 +6,9 @@ import db from '#/database/db';
 import { containing } from '#/database/search';
 import type { Loaded } from '#/database/tables';
 import {
+  appleMusicArtworks,
   appleMusicData,
-  appleMusicDetails,
+  appleMusicGenres,
   artistAppleMusic,
   artistFeaturedMedia,
   artistFeaturedMediaUpload,
@@ -32,16 +33,61 @@ export type ArtistSource = Artist & {
   featuredMedia?: Loaded<typeof artistMedia>;
 };
 
-/** An artist's Apple Music data, with its genres and artwork */
-export type AppleMusicDataSource = NonNullable<Loaded<typeof artistAppleMusic>>;
+/** An artist's Apple Music data with its artwork, and with its genres when its query loaded them */
+export type AppleMusicDataSource = TableRow<typeof appleMusicData> & {
+  artwork: TableRow<typeof appleMusicArtworks> | null;
+  genreNames?: TableRow<typeof appleMusicGenres>[];
+};
 
 const findArtist = (id: string) => db.find(artists, id, { with: artistIncludes });
 
 // The artists loaded without their Apple Music data, such as a show's, look it up together: one
-// query for a tick's artists, as Prisma batched their findUnique calls
-const loadAppleMusic = batchBy('artistId', (artistIds: string[]) =>
-  db.findMany(appleMusicData, { where: inList('artistId', artistIds), with: appleMusicDetails })
-);
+// query for a tick's artists, as Prisma batched their findUnique calls. The query joins the
+// artwork, which every page asks for with the data. Loaded as the data's relations, the genres and
+// then the artwork each took a query more, one after the other.
+const loadAppleMusic = batchBy('artistId', async (artistIds: string[]) => {
+  const rows = await db
+    .query(appleMusicData)
+    .leftJoin(appleMusicArtworks, eq(appleMusicArtworks.appleMusicDataId, appleMusicData.id))
+    .where(inList(appleMusicData.artistId, artistIds))
+    // Both tables have an `id` and a `url`, so the artwork's are named apart
+    .select({
+      id: appleMusicData.id,
+      artistId: appleMusicData.artistId,
+      appleId: appleMusicData.appleId,
+      url: appleMusicData.url,
+      artworkId: appleMusicArtworks.id,
+      artworkUrl: appleMusicArtworks.url,
+      width: appleMusicArtworks.width,
+      height: appleMusicArtworks.height,
+      bgColor: appleMusicArtworks.bgColor,
+      textColor1: appleMusicArtworks.textColor1,
+      textColor2: appleMusicArtworks.textColor2,
+      textColor3: appleMusicArtworks.textColor3,
+      textColor4: appleMusicArtworks.textColor4,
+    })
+    .all();
+  return rows.map(
+    ({ id, artistId, appleId, url, artworkId, artworkUrl, ...artwork }): AppleMusicDataSource => ({
+      id,
+      artistId,
+      appleId,
+      url,
+      // Data saved without artwork joins no row, and every column of the artwork comes back null
+      artwork: artworkId
+        ? { ...artwork, id: artworkId, appleMusicDataId: id, url: artworkUrl }
+        : null,
+    })
+  );
+});
+
+// The genres load when a query asks for them, which no page does: one query for a tick's data,
+// answered as a list of genres for each
+const loadGenres = batchBy('appleMusicDataId', async (ids: string[]) => {
+  const rows = await db.findMany(appleMusicGenres, { where: inList('appleMusicDataId', ids) });
+  const byData = Map.groupBy(rows, (genre) => genre.appleMusicDataId);
+  return Array.from(byData, ([appleMusicDataId, genres]) => ({ appleMusicDataId, genres }));
+});
 
 /**
  * A saved artist, with Apple Music's data looked up when the artist had none. Saving an artist
@@ -74,8 +120,9 @@ const resolvers = {
     id(data) {
       return data.appleId;
     },
-    genreNames(data) {
-      return (data.genreNames || []).map((g) => g.name);
+    async genreNames(data) {
+      const genres = data.genreNames ?? (await loadGenres(data.id))?.genres ?? [];
+      return genres.map((genre) => genre.name);
     },
   },
   Query: {
