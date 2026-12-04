@@ -1,6 +1,7 @@
 import { ilike, or, type TableRow } from 'remix/data-table';
 import type { Resolvers } from 'types/graphql';
 
+import { oncePerTick } from '#/database/batch';
 import db from '#/database/db';
 import { containing } from '#/database/search';
 import type { Loaded } from '#/database/tables';
@@ -24,6 +25,12 @@ type Venue = TableRow<typeof venues>;
 export type VenueSource = Venue & { featuredMedia?: Loaded<typeof venueMedia> };
 
 const withMedia = { with: { featuredMedia: venueMedia } };
+
+/**
+ * A venue by its slug. A venue's page asks for the venue, for its shows to come and for the ones
+ * attended, each by the slug, and the three share the lookup.
+ */
+export const venueBySlug = oncePerTick((slug: string) => db.findOne(venues, { where: { slug } }));
 
 const resolvers = {
   Venue: {
@@ -86,7 +93,8 @@ const resolvers = {
         return db.find(venues, id, withMedia);
       }
       if (slug) {
-        return db.findOne(venues, { where: { slug }, ...withMedia });
+        // The lookup the page's lists of shows share, so `featuredMedia` loads the media if asked
+        return venueBySlug(slug);
       }
       return null;
     },

@@ -525,21 +525,100 @@ describe('ShowConnection.years', () => {
   });
 
   it("keeps to the artist's shows", async () => {
-    db.findOne.mockResolvedValue({ id: 'artist-1' });
-    db.findMany.mockResolvedValue([{ showId: 'show-9', artistId: 'artist-1' }]);
+    searchQuery.all.mockResolvedValue([{ showId: 'show-9' }]);
 
     const { where } = await years({ attended: true, artist: { slug: 'wilco' } });
 
-    expect(db.findMany).toHaveBeenCalledWith(showArtistsTable, { where: { artistId: 'artist-1' } });
     expect(where).toEqual(and(eq('attended', true), inList('id', ['show-9'])));
   });
 
   it('has no years for an artist that does not exist', async () => {
-    db.findOne.mockResolvedValue(null);
+    searchQuery.all.mockResolvedValue([]);
 
     const connection = await resolvers.Query.shows({}, { artist: { slug: 'nobody' } });
 
     await expect(resolvers.ShowConnection.years(connection)).resolves.toEqual([]);
+    expect(db.query).not.toHaveBeenCalledWith(showsTable);
+  });
+});
+
+describe("shows by an artist's or a venue's slug", () => {
+  beforeEach(() => {
+    resetMocks();
+    showsQuery.count.mockResolvedValue(0);
+    showsQuery.all.mockResolvedValue([]);
+  });
+
+  it("finds the artist's shows by the slug in one query, without finding the artist first", async () => {
+    searchQuery.all.mockResolvedValue([{ showId: 'show-1' }, { showId: 'show-2' }]);
+
+    await resolvers.Query.shows({}, { artist: { slug: 'wilco' } });
+
+    expect(db.query).toHaveBeenCalledWith(showArtistsTable);
+    expect(searchQuery.join).toHaveBeenCalledWith(
+      artistsTable,
+      eq(artistsTable.id, showArtistsTable.artistId)
+    );
+    expect(searchQuery.where).toHaveBeenCalledWith(eq(artistsTable.slug, 'wilco'));
+    expect(showsQuery.where).toHaveBeenCalledWith(and(inList('id', ['show-1', 'show-2'])));
+    expect(db.findOne).not.toHaveBeenCalled();
+  });
+
+  // An artist's page asks for the shows to come and for the ones attended
+  it("asks once for an artist's shows when two lists of them are wanted together", async () => {
+    searchQuery.all.mockResolvedValue([{ showId: 'show-1' }]);
+
+    await Promise.all([
+      resolvers.Query.shows({}, { artist: { slug: 'wilco' }, attended: true }),
+      resolvers.Query.shows({}, { artist: { slug: 'wilco' }, latest: true }),
+    ]);
+
+    expect(searchQuery.all).toHaveBeenCalledTimes(1);
+    expect(showsQuery.where).toHaveBeenCalledWith(
+      and(eq('attended', true), inList('id', ['show-1']))
+    );
+  });
+
+  it('asks again for a list wanted later, which sees a show added since', async () => {
+    searchQuery.all.mockResolvedValueOnce([{ showId: 'show-1' }]);
+    searchQuery.all.mockResolvedValueOnce([{ showId: 'show-1' }, { showId: 'show-2' }]);
+
+    await resolvers.Query.shows({}, { artist: { slug: 'wilco' } });
+    await resolvers.Query.shows({}, { artist: { slug: 'wilco' } });
+
+    expect(showsQuery.where).toHaveBeenLastCalledWith(and(inList('id', ['show-1', 'show-2'])));
+  });
+
+  it('has an empty page for an artist in no shows, without looking for any', async () => {
+    searchQuery.all.mockResolvedValue([]);
+
+    const connection = await resolvers.Query.shows({}, { artist: { slug: 'nobody' } });
+
+    expect(connection).toMatchObject({ count: 0, edges: [], filter: null });
+    expect(db.query).not.toHaveBeenCalledWith(showsTable);
+  });
+
+  it('finds a venue once when two lists of its shows are wanted together', async () => {
+    db.findOne.mockResolvedValue({ id: 'venue-1' });
+
+    await Promise.all([
+      resolvers.Query.shows({}, { venue: { slug: 'ryman' }, attended: true }),
+      resolvers.Query.shows({}, { venue: { slug: 'ryman' } }),
+    ]);
+
+    expect(db.findOne).toHaveBeenCalledExactlyOnceWith(venuesTable, { where: { slug: 'ryman' } });
+    expect(showsQuery.where).toHaveBeenCalledWith(
+      and(eq('attended', true), eq('venueId', 'venue-1'))
+    );
+    expect(showsQuery.where).toHaveBeenCalledWith(and(eq('venueId', 'venue-1')));
+  });
+
+  it('has an empty page for a venue that does not exist', async () => {
+    db.findOne.mockResolvedValue(null);
+
+    const connection = await resolvers.Query.shows({}, { venue: { slug: 'nowhere' } });
+
+    expect(connection).toMatchObject({ count: 0, edges: [], filter: null });
     expect(db.query).not.toHaveBeenCalled();
   });
 });

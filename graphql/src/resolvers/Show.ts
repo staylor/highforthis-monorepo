@@ -16,6 +16,7 @@ import type { Resolvers } from 'types/graphql';
 
 import { calendarDate, plainTime } from '@highforthis/shared/time';
 
+import { oncePerTick } from '#/database/batch';
 import db from '#/database/db';
 import { containing, matching } from '#/database/search';
 import type { Loaded } from '#/database/tables';
@@ -32,6 +33,7 @@ import {
 import { getUniqueSlug, slugsIn } from '#/models/utils';
 import { resolveSchedule, type Schedule } from '#/show-schedule';
 
+import { venueBySlug } from './Venue';
 import { fillAppleMusicLater } from './utils/appleMusicData';
 import { type Connection, parseConnection, emptyConnection } from './utils/collection';
 import { badInput, parseInput, removeRows, resolveJoin, unique } from './utils/helpers';
@@ -106,6 +108,21 @@ async function showsOf(artistId: string) {
     lineups.map((row) => row.showId)
   );
 }
+
+/**
+ * The IDs of the shows an artist is in, by the artist's slug: one query, where finding the artist
+ * and then its shows took two, one after the other. An artist's page asks for the shows to come
+ * and for the ones attended, and the two share it.
+ */
+const showIdsBySlug = oncePerTick(async (slug: string) => {
+  const lineups = await db
+    .query(showArtists)
+    .join(artists, eq(artists.id, showArtists.artistId))
+    .where(eq(artists.slug, slug))
+    .select({ showId: showArtists.showId })
+    .all();
+  return lineups.map((row) => row.showId);
+});
 
 /** Archive years follow the advertised calendar day, including New Year's Eve. */
 function inYear(year: number): ShowFilter {
@@ -255,18 +272,18 @@ const resolvers = {
       if (artist?.id) {
         conditions.push(await showsOf(artist.id));
       } else if (artist?.slug) {
-        const node = await db.findOne(artists, { where: { slug: artist.slug } });
-        if (node) {
-          conditions.push(await showsOf(node.id));
-        } else {
+        const showIds = await showIdsBySlug(artist.slug);
+        // No artist has the slug, or the one that has it is in no shows
+        if (showIds.length === 0) {
           return { ...emptyConnection(), filter: null };
         }
+        conditions.push(inList('id', showIds));
       }
 
       if (venue?.id) {
         conditions.push(eq('venueId', venue.id));
       } else if (venue?.slug) {
-        const node = await db.findOne(venues, { where: { slug: venue.slug } });
+        const node = await venueBySlug(venue.slug);
         if (node) {
           conditions.push(eq('venueId', node.id));
         } else {
