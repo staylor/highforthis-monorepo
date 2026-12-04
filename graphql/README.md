@@ -100,6 +100,8 @@ pnpm start
 
 `build` bundles with esbuild to `dist/index.js`. `start` runs the bundled server with Node.
 
+The server keeps 10 connections to Postgres open between requests and opens up to 20 (`src/database/db.ts`), so a request seldom waits for one to open or come free. The tools use `pg`'s own pool, which closes a connection after 10 idle seconds.
+
 ## Scripts
 
 | Script                       | Description                                         |

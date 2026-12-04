@@ -41,6 +41,16 @@ describe('createPool', () => {
     ).not.toThrow();
     await pool.end();
   });
+
+  // A tool's pool closes its connections once they're idle, so the tool can end
+  it("keeps and opens as many connections as it's told to, and otherwise as pg does", async () => {
+    const servers = createPool(DATABASE_URL, undefined, { min: 2, max: 4, keepAlive: true });
+    const tools = createPool(DATABASE_URL);
+
+    expect(servers.options).toMatchObject({ min: 2, max: 4, keepAlive: true });
+    expect(tools.options).toMatchObject({ min: 0, max: 10, idleTimeoutMillis: 10_000 });
+    await Promise.all([servers.end(), tools.end()]);
+  });
 });
 
 describe('createDatabase', () => {
