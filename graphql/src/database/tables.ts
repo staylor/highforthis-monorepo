@@ -201,16 +201,11 @@ export const artistFeaturedMedia = table({
   beforeWrite: skipUndefined,
 });
 
-/** Apple Music data's genres and artwork */
-export const appleMusicDetails = {
+/** An artist's Apple Music data, with its genres and artwork */
+export const artistAppleMusic = hasOne(artists, appleMusicData, { foreignKey: 'artistId' }).with({
   genreNames: hasMany(appleMusicData, appleMusicGenres, { foreignKey: 'appleMusicDataId' }),
   artwork: hasOne(appleMusicData, appleMusicArtworks, { foreignKey: 'appleMusicDataId' }),
-};
-
-/** An artist's Apple Music data, with its genres and artwork */
-export const artistAppleMusic = hasOne(artists, appleMusicData, { foreignKey: 'artistId' }).with(
-  appleMusicDetails
-);
+});
 
 /** The media an artist's featured-media row joins */
 export const artistFeaturedMediaUpload = belongsTo(artistFeaturedMedia, mediaUploads, {

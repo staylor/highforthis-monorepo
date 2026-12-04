@@ -108,13 +108,15 @@ function query(rows: object[]) {
     all: vi.fn(async () => rows),
     count: vi.fn(async () => rows.length),
     join: vi.fn(),
+    leftJoin: vi.fn(),
     limit: vi.fn(),
     offset: vi.fn(),
     orderBy: vi.fn(),
     select: vi.fn(),
     where: vi.fn(),
   };
-  for (const step of ['join', 'limit', 'offset', 'orderBy', 'select', 'where'] as const) {
+  const chained = ['join', 'leftJoin', 'limit', 'offset', 'orderBy', 'select', 'where'] as const;
+  for (const step of chained) {
     steps[step].mockReturnValue(steps);
   }
   return steps;
@@ -127,8 +129,13 @@ const queriesOn = (table: object) =>
 /** A database with one show, by Wilco at the Ryman, unless `lineups` says which shows Wilco is in */
 function database({ lineups = [{ showId: show.id }] } = {}) {
   vi.resetAllMocks();
-  // Each query finds its own rows, since a page of shows is given its venues and artists
-  db.query.mockImplementation((table) => query(table === showArtists ? lineups : [{ ...show }]));
+  // Wilco's lineups, no Apple Music data, and the show. Each query finds its own rows, since a
+  // page of shows is given its venues and artists.
+  const found = new Map<object, object[]>([
+    [showArtists, lineups],
+    [appleMusicData, []],
+  ]);
+  db.query.mockImplementation((table) => query(found.get(table) ?? [{ ...show }]));
   db.exec.mockResolvedValue({ rows: [{ showId: show.id, artistId: wilco.id }] });
   db.findOne.mockImplementation(async (table, { where }) => {
     const found = table === artists ? wilco : ryman;
@@ -171,9 +178,8 @@ describe("an artist's page", () => {
   it("loads the artist's Apple Music data, which it asks for, and not the media, which it doesn't", async () => {
     await page(artistPage, 'wilco');
 
-    const loaded = db.findMany.mock.calls.map(([table]) => table);
-    expect(loaded.filter((table) => table === appleMusicData)).toHaveLength(1);
-    expect(loaded).not.toContain(artistFeaturedMedia);
+    expect(queriesOn(appleMusicData)).toBe(1);
+    expect(db.findMany.mock.calls.map(([table]) => table)).not.toContain(artistFeaturedMedia);
   });
 
   it('looks for no shows when no artist has the slug', async () => {
