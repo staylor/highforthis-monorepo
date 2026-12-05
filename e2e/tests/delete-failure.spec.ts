@@ -1,7 +1,7 @@
 import { expect, test } from '../support/test.ts';
 import { deleteRow } from '../support/ui.ts';
 
-test('says so when a delete fails', async ({ page, prefix, graphql }) => {
+test("says why a venue with shows can't be deleted", async ({ page, prefix, graphql }) => {
   // A venue can't be removed while a show is at it, so GraphQL refuses this delete
   const venue = await graphql.createVenue(`${prefix} Venue`);
   const artist = await graphql.firstArtist();
@@ -13,7 +13,7 @@ test('says so when a delete fails', async ({ page, prefix, graphql }) => {
 
   await expect(
     page.getByText(
-      "Couldn't delete the selected item. If your session has expired, sign in and try again."
+      "Couldn't delete the venue: it has shows. Move them to another venue, or delete them, first."
     )
   ).toBeVisible();
   await expect(row).toBeVisible();
