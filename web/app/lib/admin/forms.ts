@@ -265,7 +265,8 @@ interface DeleteSelectedArgs extends FormArgs {
 }
 
 // Deletes the list rows checked in a list page's form, then comes back to the list with
-// ?deleted=<count>, or ?deleteFailed=<count> when the mutation didn't succeed
+// ?deleted=<count>, or when the mutation didn't succeed, ?deleteRefused=<count> for one GraphQL
+// turned down for a reason the list can say, such as a venue's shows, or ?deleteFailed=<count>
 export async function deleteSelected({
   gql,
   formData,
@@ -276,9 +277,10 @@ export async function deleteSelected({
   const redirectUrl = new URL(url);
   if (ids.length > 0) {
     // The remove mutations return true on success, and fail without an admin session
-    const { data } = await attempt(gql.mutate<Record<string, unknown>>(mutation, { ids }));
+    const { data, error } = await attempt(gql.mutate<Record<string, unknown>>(mutation, { ids }));
     if (!data || !Object.values(data).includes(true)) {
-      redirectUrl.searchParams.set('deleteFailed', ids.length.toString());
+      const param = error?.invalid === undefined ? 'deleteFailed' : 'deleteRefused';
+      redirectUrl.searchParams.set(param, ids.length.toString());
       return { redirectTo: redirectUrl.toString() };
     }
   }

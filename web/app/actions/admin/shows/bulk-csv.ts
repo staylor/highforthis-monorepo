@@ -33,14 +33,15 @@ const HEADER_ALIASES = {
   venue: ['venue'],
 } as const;
 
-function parseCsv(csv: string): CsvParseResult {
+/** The CSV's records, numbered by line from `firstLine`, the line the CSV starts on. */
+function parseCsv(csv: string, firstLine: number): CsvParseResult {
   const errors: BulkCsvError[] = [];
   const records: CsvRecord[] = [];
   let field = '';
   let fields: string[] = [];
   let inQuotes = false;
-  let line = 1;
-  let recordLine = 1;
+  let line = firstLine;
+  let recordLine = firstLine;
 
   const finishRecord = () => {
     fields.push(field);
@@ -159,7 +160,9 @@ function parseAttended(value: string): boolean | null {
 }
 
 export function parseBulkShowsCsv(csv: string): BulkShowsCsvResult {
-  const { errors, records } = parseCsv(csv.trim());
+  // Without the space around it, but numbered by the lines as they were pasted
+  const start = csv.length - csv.trimStart().length;
+  const { errors, records } = parseCsv(csv.trim(), csv.slice(0, start).split('\n').length);
   const shows: BulkShowInput[] = [];
   if (errors.length > 0 || records.length === 0) {
     if (records.length === 0 && errors.length === 0) {

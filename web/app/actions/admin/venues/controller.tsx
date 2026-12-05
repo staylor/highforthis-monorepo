@@ -5,6 +5,7 @@ import { mediaField } from '#/actions/admin/media/field.tsx';
 import {
   formActions,
   listAction,
+  pastLastPage,
   renderAdminNotFound,
   renderAdminPage,
   type AdminEditContext,
@@ -122,6 +123,10 @@ export const venuesList = createController(venues.list, {
         gql: context.admin.gql,
         searchParams: context.url.searchParams,
       });
+      const lastPage = pastLastPage(context.url, connection);
+      if (lastPage) {
+        return lastPage;
+      }
       const venueName = (venue: VenueRow) => venue.name;
       const columns = [
         { styles: { width: '4rem' }, render: thumbnail },
@@ -158,7 +163,11 @@ export const venuesList = createController(venues.list, {
           <HeaderAdd href={venues.add.index.href()} label={t('venues.add')} />
           <Message param="deleted" text={(count) => t('venues.deleted', { count })} />
           <Search placeholder={t('venues.search')} />
-          <ListTable connection={connection} columns={columns} />
+          <ListTable
+            connection={connection}
+            columns={columns}
+            refused={(count) => t('venues.deleteRefused', { count })}
+          />
         </>,
         { title: t('venues.heading') }
       );

@@ -12,6 +12,17 @@ export function passkeyApi(token: string, path: string, init?: RequestInit) {
   });
 }
 
+/** Why a passkey request didn't succeed: what the endpoint said, and its status. */
+export class PasskeyRequestError extends Error {
+  name = 'PasskeyRequestError';
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
 /** Throws the endpoint's `error`, or a general message, when it didn't succeed. */
 async function check(response: Response) {
   if (response.status === 204) {
@@ -19,7 +30,10 @@ async function check(response: Response) {
   }
   const data = await response.json().catch(() => ({}));
   if (!response.ok || data.error) {
-    throw new Error(data.error ?? 'Passkey request failed');
+    throw new PasskeyRequestError(
+      data.error ?? 'Passkey request failed',
+      response.ok ? 502 : response.status
+    );
   }
   return data;
 }
@@ -31,7 +45,7 @@ export async function listPasskeys(token: string): Promise<PasskeyListResponse> 
 export async function deletePasskey(token: string, formData: FormData) {
   const credentialId = formData.get('credentialId');
   if (typeof credentialId !== 'string' || !credentialId) {
-    throw new Error('Passkey ID is required');
+    throw new PasskeyRequestError('Passkey ID is required', 400);
   }
   await check(
     await passkeyApi(token, `/${encodeURIComponent(credentialId)}`, { method: 'DELETE' })

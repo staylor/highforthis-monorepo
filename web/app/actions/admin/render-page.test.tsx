@@ -9,7 +9,7 @@ import { graphql } from '#/middleware/app.ts';
 import type { AppContext } from '#/router.ts';
 import { Message } from '#/ui/admin/message.tsx';
 
-import { renderAdminPage } from './render-page.tsx';
+import { pastLastPage, renderAdminPage } from './render-page.tsx';
 
 const origin = 'http://localhost';
 const translate = getAdminT();
@@ -99,5 +99,34 @@ describe('renderAdminPage', () => {
     const html = await page('/admin/user?deleted=2&page=3');
     assert.match(html, /Deleted 2 users/);
     assert.match(html, /<a href="\/admin\/user\?page=3" aria-label="Dismiss"/);
+  });
+});
+
+// Deleting every row on the last page came back to that page, which said there was nothing
+describe('pastLastPage', () => {
+  const rows = (count: number, onPage: number) => ({
+    count,
+    edges: Array.from({ length: onPage }, (_, i) => ({ node: { id: String(i) } })),
+  });
+  const location = (url: string, connection: ReturnType<typeof rows>) =>
+    pastLastPage(new URL(url, origin), connection)?.headers.get('location');
+
+  it('goes to the last page, keeping the rest of the query', () => {
+    assert.equal(
+      location('/admin/artist?search=a&page=3&deleted=2', rows(40, 0)),
+      '/admin/artist?search=a&page=2&deleted=2'
+    );
+    assert.equal(
+      location('/admin/artist?page=2&deleted=1', rows(20, 0)),
+      '/admin/artist?deleted=1'
+    );
+    // A list with nothing left has only its first page
+    assert.equal(location('/admin/artist?page=2&deleted=1', rows(0, 0)), '/admin/artist?deleted=1');
+  });
+
+  it('leaves a page with rows, and the first page, where they are', () => {
+    assert.equal(location('/admin/artist?page=2', rows(40, 20)), undefined);
+    assert.equal(location('/admin/artist?deleted=1', rows(0, 0)), undefined);
+    assert.equal(location('/admin/artist?page=next', rows(40, 0)), undefined);
   });
 });

@@ -6,12 +6,15 @@ import {
   inList,
   lte,
   or,
+  rawSql,
   sql,
+  type Database,
   type Predicate,
   type SqlStatement,
   type TableColumnName,
   type TableRow,
 } from 'remix/data-table';
+import { compileWhereClause } from 'remix/data-table/sql-helpers';
 import type { Resolvers } from 'types/graphql';
 
 import { calendarDate, plainTime } from '@highforthis/shared/time';
@@ -140,6 +143,20 @@ async function newestYear(filter: ShowFilter) {
   return newest ? Number(newest.localDate.slice(0, 4)) : undefined;
 }
 
+/** A filter as a `where` clause, for SQL the query builder can't write, like a date's year */
+function whereClause(filter: ShowFilter) {
+  const values: unknown[] = [];
+  const text = compileWhereClause([filter], {
+    quoteIdentifier: (name) => `"${name.replaceAll('"', '""')}"`,
+    bindValue(value) {
+      values.push(value);
+      return '?';
+    },
+    ilike: 'ilike',
+  });
+  return rawSql(text, values);
+}
+
 /** An artist's or a venue's attended shows: how many, and when the first and the latest were */
 type AttendedCount = {
   id: string;
@@ -184,6 +201,23 @@ async function getEntityStats<
     .sort((a, b) => b.count - a.count || a.entity.name.localeCompare(b.entity.name));
   // The most seen first, so the first so many are the leaders
   return typeof first === 'number' ? stats.slice(0, Math.max(0, first)) : stats;
+}
+
+/**
+ * The artist or venue a bulk import names: the one with the name, whatever its case, or else the
+ * one with it as its slug, which tells apart two with the same name. Picking one of two with the
+ * name would be a guess, so the import is turned down instead.
+ */
+async function namedId(database: Database, table: typeof artists | typeof venues, name: string) {
+  const named = await database.findMany(table, { where: ilike('name', matching(name)) });
+  if (named.length > 1) {
+    const kind = table === artists ? 'artist' : 'venue';
+    const slugs = named.map(({ slug }) => slug).join(', ');
+    throw badInput(
+      `More than one ${kind} is named ${name}. Use the slug of the one you mean instead: ${slugs}.`
+    );
+  }
+  return (named[0] ?? (await database.findOne(table, { where: { slug: name } })))?.id;
 }
 
 function scheduleColumns(schedule: Schedule) {
@@ -232,13 +266,15 @@ const resolvers = {
   },
   ShowConnection: {
     // A field's resolver only gets its own arguments, so the years come from the filter `shows`
-    // put on the connection
+    // put on the connection. Postgres lists them, where finding them read every show's date.
     async years({ filter }) {
       if (filter === null) return [];
-      const query = db.query(shows);
-      const results = await (filter ? query.where(filter) : query).select('localDate').all();
-      const yearSet = new Set(results.map((r) => Number(r.localDate.slice(0, 4))));
-      return Array.from(yearSet).sort((a, b) => b - a);
+      const { rows = [] } = await db.exec(sql`
+        select distinct extract(year from "localDate")::int as year
+        from "Show"${filter ? whereClause(filter) : rawSql('')}
+        order by year desc
+      `);
+      return (rows as { year: number }[]).map(({ year }) => year);
     },
   },
   Query: {
@@ -430,7 +466,7 @@ const resolvers = {
           const cached = artistIds.get(key);
           if (cached) return cached;
 
-          let id = (await tx.findOne(artists, { where: ilike('name', matching(name)) }))?.id;
+          let id = await namedId(tx, artists, name);
           if (!id) {
             id = newId();
             await tx.create(artists, {
@@ -450,7 +486,7 @@ const resolvers = {
           const cached = venueIds.get(key);
           if (cached) return cached;
 
-          let id = (await tx.findOne(venues, { where: ilike('name', matching(name)) }))?.id;
+          let id = await namedId(tx, venues, name);
           if (!id) {
             id = newId();
             await tx.create(venues, {

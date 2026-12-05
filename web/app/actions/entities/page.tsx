@@ -7,7 +7,7 @@ import { getApp } from '#/ui/app-context.tsx';
 import { ArtistLinks, Billing } from '#/ui/artist.tsx';
 import { lines } from '#/ui/lines.tsx';
 import { PageHeader } from '#/ui/page-header.tsx';
-import { uploadUrl } from '#/ui/public/media.ts';
+import { cropFor, uploadUrl } from '#/ui/public/media.ts';
 import { md, pinkButton, text } from '#/ui/public/styles.ts';
 import { SectionHeader } from '#/ui/section-header.tsx';
 import { Attended, attendedFragment, Shows, showsGridFragment } from '#/ui/shows/shows.tsx';
@@ -137,6 +137,19 @@ export const venueQuery = gql`
 
 type Venue = NonNullable<VenueQuery['venue']>;
 
+/**
+ * A map pin's label: the name's first letter or digit, when it's one of the A–Z and 0–9 Google can
+ * show on a pin.
+ */
+function pinLabel(name: string) {
+  const initial = name
+    .normalize('NFD')
+    .replace(/[^\p{L}\p{N}]/gu, '')
+    .toUpperCase()
+    .charAt(0);
+  return /^[A-Z0-9]$/.test(initial) ? `label:${initial}|` : '';
+}
+
 /** A static Google map linking to Apple Maps. */
 function VenueMap(
   handle: Handle<{
@@ -162,7 +175,7 @@ function VenueMap(
       ['size', `${size}x${size}`],
       ['key', key],
       ['style', 'feature:all|element:all|saturation:-100'],
-      ['markers', `size:normal|color:0xe50082|label:${name}|${center}`],
+      ['markers', `size:normal|color:0xe50082|${pinLabel(name)}${center}`],
       ['style', 'feature:poi|visibility:off'],
     ]);
     const src = `https://maps.googleapis.com/maps/api/staticmap?${params}`;
@@ -195,17 +208,16 @@ export function VenuePage(handle: Handle<{ data: VenueQuery }>) {
     }
     return (
       <>
-        {venue.featuredMedia?.map((media) => {
-          const crop = 'crops' in media ? media.crops.find((c) => c.width === 640) : undefined;
-          return crop ? (
+        {venue.featuredMedia?.map((media) =>
+          'crops' in media ? (
             <img
               mix={css({ marginBottom: '1.5rem', borderRadius: '0.75rem' })}
               alt=""
               loading="lazy"
-              src={uploadUrl(media.destination, crop.fileName)}
+              src={uploadUrl(media.destination, cropFor(media, 640).fileName)}
             />
-          ) : null;
-        })}
+          ) : null
+        )}
         <div
           mix={css({
             display: 'flex',

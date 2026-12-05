@@ -141,7 +141,7 @@ export function toggleColumn<Row extends { id: string }>(
 // What a list's GET forms leave out when they keep the page's other query parameters: the page
 // number, since a new search or filter starts again from the first page, and the messages a
 // redirect showed.
-const notKept = new Set(['page', 'deleted', 'deleteFailed', 'message']);
+const notKept = new Set(['page', 'deleted', 'deleteFailed', 'deleteRefused', 'message']);
 
 /** Hidden inputs for the page's query parameters other than `name`, so a GET form keeps them. */
 function KeptParams(handle: Handle<{ name: string }>) {
@@ -318,6 +318,8 @@ interface ListTableProps {
   perPage?: number;
   /** What to call a row, for its checkbox. A row's title or name, unless this says otherwise. */
   rowName?: (node: any) => string | null | undefined;
+  /** Why GraphQL turns down deleting some rows, such as a venue's shows, for so many rows. */
+  refused?: (count: number) => string;
 }
 
 const titleOrName = (node: { id: string; title?: string | null; name?: string | null }) =>
@@ -328,8 +330,12 @@ export function ListTable(handle: Handle<ListTableProps>) {
     const { t } = getAdmin(handle);
     const { connection, columns, deletable = true, filters, perPage = PER_PAGE } = handle.props;
     const { rowName = titleOrName } = handle.props;
+    const { refused = (count: number) => t('table.deleteRefused', { count }) } = handle.props;
     const failedMessage = (
-      <Message param="deleteFailed" text={(count) => t('table.deleteFailed', { count })} />
+      <>
+        <Message param="deleteFailed" text={(count) => t('table.deleteFailed', { count })} />
+        <Message param="deleteRefused" text={refused} />
+      </>
     );
 
     if (!connection?.edges.length) {

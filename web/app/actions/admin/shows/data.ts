@@ -281,7 +281,8 @@ export function updateShow({ id, ...args }: FormArgs & { id: string }) {
 /** The CSV the bulk add page posted back, with a message for each line that's wrong. */
 export interface BulkImportErrors {
   csv: string;
-  errors: { line: number; message: string }[];
+  /** What's wrong, by the line it's on, or without one for what GraphQL turned down */
+  errors: { line?: number; message: string }[];
 }
 
 /**
@@ -302,16 +303,15 @@ export async function importShows({
     return { csv, errors: parsed.errors };
   }
 
-  const { data } = await attempt(
+  const { data, error } = await attempt(
     client.mutate<BulkCreateShowsMutation>(bulkCreateShowsMutation, { input: parsed.shows })
   );
   const imported = data?.bulkCreateShows;
 
   if (!imported) {
-    return {
-      csv,
-      errors: [{ line: 1, message: 'The shows could not be imported. Please try again.' }],
-    };
+    // What GraphQL turned down, such as a name two venues share, which no one line is to blame for
+    const message = error?.invalid ?? 'The shows could not be imported. Please try again.';
+    return { csv, errors: [{ message }] };
   }
 
   const search = new URLSearchParams({

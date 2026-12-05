@@ -1,20 +1,27 @@
-import type { TableRow } from 'remix/data-table';
+import { inList, type TableRow } from 'remix/data-table';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { venues } from '#/database/tables';
+import { shows, type venues } from '#/database/tables';
 
 import resolvers from '../Venue';
 
 type Venue = TableRow<typeof venues>;
 
-const { update, geocodeVenue } = vi.hoisted(() => ({
+const { count, deleteMany, update, geocodeVenue } = vi.hoisted(() => ({
+  count: vi.fn(),
+  deleteMany: vi.fn(),
   update: vi.fn(),
   geocodeVenue: vi.fn(),
 }));
 
 vi.mock('#/database/db', () => {
   // The featured media and the venue are saved in a transaction
-  const db = { update, transaction: (save: (tx: unknown) => unknown) => save(db) };
+  const db = {
+    count,
+    deleteMany,
+    update,
+    transaction: (save: (tx: unknown) => unknown) => save(db),
+  };
   return { default: db };
 });
 vi.mock('#/geocode', async (importOriginal) => ({
@@ -95,5 +102,33 @@ describe('updateVenue', () => {
     await resolvers.Mutation.updateVenue({}, { id: 'venue-1', input: { excludeFromSearch: true } });
 
     expect(geocodeVenue).not.toHaveBeenCalled();
+  });
+});
+
+// A show needs its venue, which the database holds to, so deleting one with shows failed
+// without saying why
+describe('removeVenue', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  it('turns down a venue with shows, saying what to do first', async () => {
+    count.mockResolvedValue(2);
+
+    await expect(resolvers.Mutation.removeVenue({}, { ids: ['venue-1'] })).rejects.toMatchObject({
+      message:
+        "A venue with shows can't be deleted. Move its shows to another venue, or delete them, first.",
+    });
+    expect(count).toHaveBeenCalledWith(shows, { where: inList('venueId', ['venue-1']) });
+    expect(deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('deletes venues without shows', async () => {
+    count.mockResolvedValue(0);
+
+    await expect(
+      resolvers.Mutation.removeVenue({}, { ids: ['venue-1', null] })
+    ).resolves.toBeTruthy();
+    expect(deleteMany).toHaveBeenCalledOnce();
   });
 });

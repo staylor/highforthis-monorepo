@@ -21,7 +21,10 @@ interface RateLimiterOptions {
   /** Attempts allowed per window. */
   limit: number;
   windowMs: number;
-  /** Keys kept at most. Past this, expired windows go first, then the oldest. */
+  /**
+   * Keys kept at most. Past this, windows that have ended go first, then the oldest key still
+   * under its limit, then the oldest.
+   */
   maxKeys?: number;
   now?: () => number;
 }
@@ -43,19 +46,31 @@ export function createRateLimiter({
     return window;
   }
 
-  function prune() {
+  // Makes room for a new key. A key at its limit stays while there's one under its limit to drop,
+  // so trying made-up keys, such as emails, can't start a limited key's count again. Maps iterate
+  // in insertion order, so the first keys are the oldest.
+  function makeRoom() {
+    if (windows.size < maxKeys) {
+      return;
+    }
     const time = now();
     for (const [key, window] of windows) {
       if (window.resetAt <= time) {
         windows.delete(key);
       }
     }
-    // Maps iterate in insertion order, so the first keys are the oldest
-    for (const key of windows.keys()) {
-      if (windows.size <= maxKeys) {
-        break;
+    if (windows.size < maxKeys) {
+      return;
+    }
+    for (const [key, window] of windows) {
+      if (window.count < limit) {
+        windows.delete(key);
+        return;
       }
-      windows.delete(key);
+    }
+    const oldest = windows.keys().next();
+    if (!oldest.done) {
+      windows.delete(oldest.value);
     }
   }
 
@@ -63,11 +78,9 @@ export function createRateLimiter({
     attempt(key) {
       let window = current(key);
       if (!window) {
+        makeRoom();
         window = { count: 0, resetAt: now() + windowMs };
         windows.set(key, window);
-        if (windows.size > maxKeys) {
-          prune();
-        }
       }
       window.count += 1;
       return window.count <= limit;

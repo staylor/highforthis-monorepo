@@ -5,6 +5,7 @@ import {
   backTo,
   formActions,
   listAction,
+  pastLastPage,
   renderAdminNotFound,
   renderAdminPage,
   type AdminContext,
@@ -89,6 +90,10 @@ export const mediaList = createController(media.list, {
       const t = getAdminT();
       const { searchParams } = context.url;
       const { uploads } = await loadMediaList({ gql: context.admin.gql, searchParams });
+      const lastPage = pastLastPage(context.url, uploads);
+      if (lastPage) {
+        return lastPage;
+      }
       const filterHref = (key: string, value: string) =>
         `${media.list.index.href()}?${new URLSearchParams({ [key]: value })}`;
       const columns = [
