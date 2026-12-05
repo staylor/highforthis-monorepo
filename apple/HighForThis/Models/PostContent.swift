@@ -47,8 +47,8 @@ nonisolated enum PostBlock: Equatable {
     case paragraph(AttributedString)
     case quote(AttributedString)
     case code(AttributedString)
-    /// A list's items, numbered from `start` or bulleted
-    case list(numbered: Bool, start: Int, items: [AttributedString])
+    /// A list, with the lists indented under its items
+    case list(ListBlock)
     /// An Apple Music album. Its title is nil when neither Apple Music nor the post says which album it is.
     case album(title: AttributedString?, cover: URL?, url: URL?)
     case image(url: URL, aspectRatio: Double, altText: String)
@@ -74,20 +74,24 @@ nonisolated enum PostBlock: Equatable {
         }
         // Images and videos are element nodes too, without text, so they come first.
         if let image = node.asImageNode?.image {
-            guard let crop = image.crops.filter({ $0.height > 0 }).best(forWidth: 640) else { return nil }
-            let url = AppConfiguration.uploadURL(destination: image.destination, fileName: crop.fileName)
-            return .image(url: url, aspectRatio: Double(crop.width) / Double(crop.height), altText: image.altText ?? "")
+            let altText = image.altText ?? ""
+            if let crop = image.crops.filter({ $0.height > 0 }).best(forWidth: 640) {
+                let url = AppConfiguration.uploadURL(destination: image.destination, fileName: crop.fileName)
+                return .image(url: url, aspectRatio: Double(crop.width) / Double(crop.height), altText: altText)
+            }
+            // Without crops, the picture as it was uploaded, as the website shows it, if it's known how big it is: the
+            // image holds its place by its shape while it loads.
+            guard let width = image.width, let height = image.height, width > 0, height > 0 else { return nil }
+            let url = AppConfiguration.uploadURL(destination: image.destination, fileName: image.fileName)
+            return .image(url: url, aspectRatio: Double(width) / Double(height), altText: altText)
         }
         if let video = node.asVideoNode?.video {
             return .video(video.fragments.video_video)
         }
-        // Lists are element nodes too, whose children are their items. A checklist is bulleted, as the website shows one.
+        // Lists are element nodes too. A checklist is bulleted, as the website shows one.
         if let list = node.asListNode {
-            let items = (list.children ?? []).compactMap { child in
-                child?.asListItemNode.flatMap { item in text((item.children ?? []).compactMap { $0?.run }) }
-            }
-            guard !items.isEmpty else { return nil }
-            return .list(numbered: list.listType?.value == .number, start: list.start ?? 1, items: items)
+            return ListBlock(numbered: list.listType?.value == .number, start: list.start ?? 1, entries: list.entries)
+                .map(PostBlock.list)
         }
         guard let element = node.asElementNodeType, let text = text((element.children ?? []).compactMap { $0?.run }) else {
             return nil
@@ -112,7 +116,7 @@ nonisolated enum PostBlock: Equatable {
     }
 
     /// The text and line breaks in a block or a list item, or nil when it has no text.
-    private static func text(_ runs: [LexicalRun]) -> AttributedString? {
+    fileprivate static func text(_ runs: [LexicalRun]) -> AttributedString? {
         let hasText = runs.contains { run in
             if case .text(let text, _) = run { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } else { false }
         }
@@ -141,11 +145,88 @@ nonisolated extension PostQuery.Data.Post.EditorState.Root.Child.AsElementNodeTy
     }
 }
 
-nonisolated extension PostQuery.Data.Post.EditorState.Root.Child.AsListNode.Child.AsListItemNode.Child {
-    /// The text or the line break this is, as a block's child is, or nil for another kind of node, such as a list
-    /// nested in the item, which the website leaves out too.
-    var run: LexicalRun? {
-        if asLinebreakNode != nil { return .lineBreak }
-        return asTextNode.map { .text($0.text ?? "", LexicalFormat(rawValue: $0.format ?? 0)) }
+/// A list as a post shows it, numbered from `start` or bulleted, with the lists indented under its items.
+nonisolated struct ListBlock: Equatable {
+    /// One of a list's items: its text, and the lists indented under it.
+    nonisolated struct Item: Equatable {
+        /// The item's text, or nil for an item that only holds lists
+        var text: AttributedString?
+        var lists: [ListBlock] = []
+    }
+
+    var numbered: Bool
+    var start: Int
+    var items: [Item]
+
+    init(numbered: Bool, start: Int, items: [Item]) {
+        self.numbered = numbered
+        self.start = start
+        self.items = items
+    }
+
+    typealias Entry = PostQuery.Data.Post.EditorState.Root.Child.AsListNode.Entry
+
+    /// The list in `entries`, or nil when no item has anything in it. A query's selections have a fixed depth, so a
+    /// list comes as its entries: every item, nested list, text run and line break in it, in reading order, each
+    /// with the index of the entry it's in, or none when it's one of the list's own items.
+    init?(numbered: Bool, start: Int, entries: [Entry]) {
+        // Each entry's own entries. One that claims to be in a later entry, or one that isn't there, is taken as the
+        // list's own, so the entries are always a tree.
+        var contents = Array(repeating: [Int](), count: entries.count)
+        var items: [Int] = []
+        for (index, entry) in entries.enumerated() {
+            if let parent = entry.parentIndex, (0..<index).contains(parent) {
+                contents[parent].append(index)
+            } else {
+                items.append(index)
+            }
+        }
+        guard let list = Tree(entries: entries, contents: contents).list(numbered: numbered, start: start, items: items) else {
+            return nil
+        }
+        self = list
+    }
+
+    /// A list's entries, with the indices of the entries in each one
+    private nonisolated struct Tree {
+        let entries: [Entry]
+        let contents: [[Int]]
+
+        /// The list whose items are the entries at `items`, as the website draws it: an item with nothing in it is left
+        /// out, and an item that holds only lists is the one Lexical makes for a list indented under the item before
+        /// it, so its lists go under that item.
+        func list(numbered: Bool, start: Int, items: [Int]) -> ListBlock? {
+            var listItems: [Item] = []
+            for index in items where entries[index].type == "listitem" {
+                let parts = contents[index]
+                var runs: [LexicalRun] = []
+                var lists: [ListBlock] = []
+                for part in parts {
+                    let entry = entries[part]
+                    switch entry.type {
+                    case "list":
+                        let numbered = entry.listType?.value == .number
+                        if let nested = list(numbered: numbered, start: entry.start ?? 1, items: contents[part]) {
+                            lists.append(nested)
+                        }
+                    case "linebreak":
+                        runs.append(.lineBreak)
+                    case "text", "tab":
+                        runs.append(.text(entry.text ?? "", LexicalFormat(rawValue: entry.format ?? 0)))
+                    default:
+                        break
+                    }
+                }
+                if !parts.isEmpty, parts.allSatisfy({ entries[$0].type == "list" }), !listItems.isEmpty {
+                    listItems[listItems.count - 1].lists += lists
+                    continue
+                }
+                let text = PostBlock.text(runs)
+                if text != nil || !lists.isEmpty {
+                    listItems.append(Item(text: text, lists: lists))
+                }
+            }
+            return listItems.isEmpty ? nil : ListBlock(numbered: numbered, start: start, items: listItems)
+        }
     }
 }

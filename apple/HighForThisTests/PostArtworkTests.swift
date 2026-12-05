@@ -9,7 +9,8 @@ import Testing
 struct PostArtworkTests {
     private nonisolated static func image(_ id: String, widths: [Int] = [150, 300, 640]) -> Mock<ImageUpload> {
         Mock<ImageUpload>(
-            crops: widths.map { Mock<ImageUploadCrop>(fileName: "\(id)-\($0).jpg", width: $0) }, destination: "2023/12", id: id)
+            crops: widths.map { Mock<ImageUploadCrop>(fileName: "\(id)-\($0).jpg", width: $0) }, destination: "2023/12",
+            fileName: "\(id).jpg", id: id)
     }
 
     /// An album block that Apple Music has artwork of this size for
@@ -19,14 +20,15 @@ struct PostArtworkTests {
     }
 
     private nonisolated static func post(
-        covers: [String] = [], coverWidths: [Int] = [150, 300, 640], albums: sending [Mock<AlbumNode>] = [], featured: [String] = []
+        covers: [String] = [], coverWidths: [Int] = [150, 300, 640], albums: sending [Mock<AlbumNode>] = [], featured: [String] = [],
+        featuredWidths: [Int] = [150, 300, 640]
     ) async -> PostsQuery.Data.Posts.Edge.Node {
         let imageNodes = covers.map { Mock<ImageNode>(image: image($0, widths: coverWidths)) }
         let children: [(any AnyMock)?] = [Mock<HeadingNode>()] + albums + imageNodes + [nil]
         return await PostsQuery.Data.Posts.Edge.Node.from(
             Mock<Post>(
-                editorState: Mock<EditorState>(root: Mock<ElementNode>(children: children)), featuredMedia: featured.map { image($0) },
-                id: "post")
+                editorState: Mock<EditorState>(root: Mock<ElementNode>(children: children)),
+                featuredMedia: featured.map { image($0, widths: featuredWidths) }, id: "post")
         )
     }
 
@@ -89,16 +91,28 @@ struct PostArtworkTests {
         #expect(Set(artwork.map(\.id)).count == 5)
     }
 
-    @Test func postsWithoutUsableCoversShowTheirFeaturedImage() async {
-        let withoutCovers = await Self.post(covers: [], featured: ["featured"])
-        let withoutCrops = await Self.post(covers: ["cover-a"], coverWidths: [], featured: ["featured"])
+    @Test func postsWithoutCoversShowTheirFeaturedImage() async {
+        let post = await Self.post(covers: [], featured: ["featured"])
 
-        for post in [withoutCovers, withoutCrops] {
-            #expect(
-                post.artwork(seed: "seed", width: 300).map(\.url.absoluteString) == [
-                    "https://storage.googleapis.com/wonderboymusic/2023/12/featured-300.jpg"
-                ])
-        }
+        #expect(
+            post.artwork(seed: "seed", width: 300).map(\.url.absoluteString) == [
+                "https://storage.googleapis.com/wonderboymusic/2023/12/featured-300.jpg"
+            ])
+    }
+
+    @Test func imagesWithoutCropsShowAsUploaded() async {
+        // A picture in the post is one of its covers without crops too, so the featured image doesn't show
+        let withoutCrops = await Self.post(covers: ["cover-a"], coverWidths: [], featured: ["featured"])
+        let featuredWithoutCrops = await Self.post(featured: ["featured"], featuredWidths: [])
+
+        #expect(
+            withoutCrops.artwork(seed: "seed", width: 300).map(\.url.absoluteString) == [
+                "https://storage.googleapis.com/wonderboymusic/2023/12/cover-a.jpg"
+            ])
+        #expect(
+            featuredWithoutCrops.artwork(seed: "seed", width: 300).map(\.url.absoluteString) == [
+                "https://storage.googleapis.com/wonderboymusic/2023/12/featured.jpg"
+            ])
     }
 
     @Test func theSeedSetsTheOrder() async {

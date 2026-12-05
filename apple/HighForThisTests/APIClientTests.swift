@@ -102,10 +102,21 @@ struct APIClientTests {
             return
         }
         #expect(String(code.characters) == "side A\nside B")
+        let pressings = ListBlock(
+            numbered: false, start: 1,
+            items: [.init(text: AttributedString("Original pressing")), .init(text: AttributedString("Reissue"))])
         #expect(
             Array(blocks.suffix(2)) == [
-                .list(numbered: true, start: 1, items: [AttributedString("The opening track"), AttributedString("The encore")]),
-                .list(numbered: false, start: 1, items: [AttributedString("Vinyl"), AttributedString("Tape")]),
+                .list(
+                    ListBlock(
+                        numbered: true, start: 1,
+                        items: [.init(text: AttributedString("The opening track")), .init(text: AttributedString("The encore"))])),
+                .list(
+                    ListBlock(
+                        numbered: false, start: 1,
+                        items: [
+                            .init(text: AttributedString("Vinyl"), lists: [pressings]), .init(text: AttributedString("Tape")),
+                        ])),
             ]
         )
     }

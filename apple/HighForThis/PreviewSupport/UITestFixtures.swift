@@ -237,13 +237,41 @@ private nonisolated final class FixtureSession: ApolloURLSession {
         ]
     }
 
-    private static func list(_ listType: String, items: [String]) -> [String: Any] {
-        element(
-            "ListNode", type: "list",
-            fields: [
-                "listType": listType, "start": 1,
-                "children": items.map { element("ListItemNode", type: "listitem", fields: ["children": [text($0)]]) },
+    /// A list as GraphQL gives it: Lexical's nodes, and the same again as `entries`, each with the index of the entry
+    /// it's in. An item's `indented` items are a bulleted list under it, which Lexical keeps in an item of its own,
+    /// after the item it's indented under.
+    private static func list(_ listType: String, items: [(text: String, indented: [String])]) -> [String: Any] {
+        var entries: [[String: Any]] = []
+        func entry(_ type: String, in parent: Int?, text: String? = nil, listType: String? = nil) -> Int {
+            entries.append([
+                "__typename": "ListEntry", "type": type, "parentIndex": parent.map { $0 as Any } ?? null,
+                "text": text.map { $0 as Any } ?? null, "format": text == nil ? null : 0 as Any,
+                "listType": listType.map { $0 as Any } ?? null, "start": listType == nil ? null : 1 as Any,
             ])
+            return entries.count - 1
+        }
+        func itemNode(_ children: [[String: Any]]) -> [String: Any] {
+            element("ListItemNode", type: "listitem", fields: ["value": 1, "children": children])
+        }
+        func listNode(_ listType: String, children: [[String: Any]]) -> [String: Any] {
+            element("ListNode", type: "list", fields: ["listType": listType, "start": 1, "children": children])
+        }
+        // An item for each text, after its entries
+        func textItems(_ texts: [String], in parent: Int?) -> [[String: Any]] {
+            texts.map { itemText in
+                _ = entry("text", in: entry("listitem", in: parent), text: itemText)
+                return itemNode([text(itemText)])
+            }
+        }
+        var children: [[String: Any]] = []
+        for item in items {
+            children += textItems([item.text], in: nil)
+            if !item.indented.isEmpty {
+                let indented = entry("list", in: entry("listitem", in: nil), listType: "bullet")
+                children.append(itemNode([listNode("bullet", children: textItems(item.indented, in: indented))]))
+            }
+        }
+        return listNode(listType, children: children).merging(["entries": entries]) { _, new in new }
     }
 
     private static func post(_ index: Int) -> [String: Any] {
@@ -274,8 +302,8 @@ private nonisolated final class FixtureSession: ApolloURLSession {
                             element("HeadingNode", type: "heading", fields: ["tag": "h3", "children": [text("The live recording")]]),
                             element("QuoteNode", type: "quote", fields: ["children": [text("Music brings people together.")]]),
                             element("CodeNode", type: "code", fields: ["children": [text("side A\nside B")]]),
-                            list("number", items: ["The opening track", "The encore"]),
-                            list("bullet", items: ["Vinyl", "Tape"]),
+                            list("number", items: [("The opening track", []), ("The encore", [])]),
+                            list("bullet", items: [("Vinyl", ["Original pressing", "Reissue"]), ("Tape", [])]),
                         ]
                     ]),
             ],

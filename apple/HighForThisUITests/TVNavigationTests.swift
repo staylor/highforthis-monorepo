@@ -166,6 +166,7 @@ final class TVNavigationTests: XCTestCase {
         press(.down, untilFocusIsOn: element("post-block-6", in: app), times: 4)
         XCTAssertTrue(app.staticTexts["2. The encore"].exists)
         XCTAssertTrue(app.staticTexts["Tape"].exists)
+        XCTAssertTrue(app.staticTexts["Original pressing"].exists)
         screenshot("Post Lists", app)
     }
 
