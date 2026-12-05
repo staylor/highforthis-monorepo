@@ -74,6 +74,39 @@ describe('storeFile', () => {
     ).resolves.toBeUndefined();
   });
 
+  // Sizes larger than the image were each made as one file, named 0x0, all at once
+  it('makes each size once, in a file of its own, when the image is smaller', async () => {
+    findMany.mockResolvedValue([
+      { width: 640, height: null },
+      { width: 1024, height: null },
+      { width: null, height: 900 },
+      { width: 640, height: null },
+    ]);
+    const png = await sharp({
+      create: { width: 500, height: 300, channels: 3, background: '#c33' },
+    })
+      .png()
+      .toBuffer();
+
+    const stored = await storeFile(
+      new File([new Uint8Array(png)], 'small.png', { type: 'image/png' }),
+      uploadDir
+    );
+
+    const sizes = stored.crops?.map(({ fileName, width, height }) => [
+      fileName.slice(fileName.lastIndexOf('-') + 1),
+      width,
+      height,
+    ]);
+    expect(sizes).toEqual([
+      ['640x0.png', 500, 300],
+      ['1024x0.png', 500, 300],
+      ['0x900.png', 500, 300],
+    ]);
+    // The image and its three sizes
+    await expect(filesIn(uploadDir)).resolves.toHaveLength(4);
+  });
+
   it('turns down a file that is not an image, and removes what it wrote', async () => {
     await expect(storeFile(imageFile(Buffer.from('not an image')), uploadDir)).rejects.toThrow(
       'not an image that can be read'

@@ -4,6 +4,7 @@ import { describe, it } from 'remix/test';
 import {
   acceptTestSession,
   get,
+  invalid,
   post,
   storage,
   stubGraphQL,
@@ -152,6 +153,24 @@ describe('admin venues', () => {
     assert.deepEqual(operations, [
       { operationName: 'DeleteVenue', variables: { ids: ['v1', 'v2'] } },
     ]);
+  });
+
+  // It said the session might have expired
+  it('says a venue with shows can’t be deleted, and what to do first', async (t) => {
+    stubGraphQL(t, {
+      DeleteVenue: invalid("A venue with shows can't be deleted."),
+      VenuesAdmin: { venues },
+    });
+    const response = await post('/admin/venue', 'intent=delete&ids=v1');
+    assert.equal(response.status, 303);
+    const location = response.headers.get('location') ?? '';
+    assert.equal(location, 'http://localhost/admin/venue?deleteRefused=1');
+    const html = await (await get(new URL(location).pathname + new URL(location).search)).text();
+    assert.match(
+      html,
+      /Couldn't delete the venue: it has shows\. Move them to another venue, or delete them, first\./
+    );
+    assert.doesNotMatch(html, /session has expired/);
   });
 
   it('adds a venue, keeping the capacity and postal code strings', async (t) => {

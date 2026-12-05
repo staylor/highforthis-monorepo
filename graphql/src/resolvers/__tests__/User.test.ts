@@ -1,4 +1,4 @@
-import { and, ilike, ne } from 'remix/data-table';
+import { and, ilike, ne, notInList } from 'remix/data-table';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { userRoles, users } from '#/database/tables';
@@ -6,7 +6,7 @@ import { userRoles, users } from '#/database/tables';
 import resolvers from '../User';
 
 const { db, tx } = vi.hoisted(() => ({
-  db: { count: vi.fn(), find: vi.fn(), transaction: vi.fn() },
+  db: { count: vi.fn(), deleteMany: vi.fn(), find: vi.fn(), transaction: vi.fn() },
   // A user and their roles are saved together or not at all
   tx: { create: vi.fn(), createMany: vi.fn(), deleteMany: vi.fn(), update: vi.fn() },
 }));
@@ -110,5 +110,49 @@ describe("users' emails", () => {
       resolvers.Mutation.updateUser({}, { id: 'user-1', input: { email: 'other@example.test' } })
     ).rejects.toMatchObject({ message: 'Email already exists.' });
     expect(tx.update).not.toHaveBeenCalled();
+  });
+});
+
+// Without an admin, no one could sign in to the admin to make another
+describe('the last admin', () => {
+  beforeEach(resetMocks);
+
+  /** How many admins there are besides the users a change is to */
+  const otherAdmins = (count: number) =>
+    db.count.mockImplementation(async (table) => (table === userRoles ? count : 0));
+
+  it("can't be deleted", async () => {
+    otherAdmins(0);
+
+    await expect(
+      resolvers.Mutation.removeUser({}, { ids: ['user-1', null] })
+    ).rejects.toMatchObject({
+      message: "The site needs at least one admin, so the last one can't be deleted.",
+    });
+    expect(db.count).toHaveBeenCalledWith(userRoles, {
+      where: and({ name: 'admin' }, notInList('userId', ['user-1'])),
+    });
+    expect(db.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("can't lose the admin role", async () => {
+    otherAdmins(0);
+
+    await expect(
+      resolvers.Mutation.updateUser({}, { id: 'user-1', input: { roles: ['editor'] } })
+    ).rejects.toMatchObject({
+      message: 'The site needs at least one admin, so the last one keeps the admin role.',
+    });
+    expect(tx.update).not.toHaveBeenCalled();
+  });
+
+  it('can be deleted or lose the role while there is another', async () => {
+    otherAdmins(1);
+
+    await expect(resolvers.Mutation.removeUser({}, { ids: ['user-1'] })).resolves.toBeTruthy();
+    await resolvers.Mutation.updateUser({}, { id: 'user-1', input: { roles: ['editor'] } });
+    expect(tx.createMany).toHaveBeenCalledExactlyOnceWith(userRoles, [
+      { id: expect.any(String), userId: 'user-1', name: 'editor' },
+    ]);
   });
 });

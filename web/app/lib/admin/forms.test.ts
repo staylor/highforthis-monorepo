@@ -321,6 +321,20 @@ describe('deleteSelected', () => {
     });
   });
 
+  it('says the delete was refused when GraphQL turns down what was picked', async () => {
+    const turnedDown = new GraphQLRequestError('DeleteThing failed: A venue with shows…');
+    turnedDown.invalid = 'A venue with shows…';
+    const result = await deleteSelected({
+      gql: stubGraphQL(turnedDown).client,
+      formData: form({ ids: ['1', '2'] }),
+      url: new URL('http://localhost/admin/thing?page=2'),
+      mutation: deleteMutation,
+    });
+    assert.deepEqual(result, {
+      redirectTo: 'http://localhost/admin/thing?page=2&deleteRefused=2',
+    });
+  });
+
   it('says the delete failed when the server reports false', async () => {
     const result = await deleteSelected({
       gql: stubGraphQL({ removeThing: false }).client,

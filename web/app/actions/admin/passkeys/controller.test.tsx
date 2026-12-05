@@ -110,6 +110,22 @@ describe('admin passkeys', () => {
     ]);
   });
 
+  it('says why a passkey couldn’t be removed, such as the last one, over the list', async (t) => {
+    stubGraphQL(t, {
+      'GET /auth/passkeys': () => Response.json({ passkeys: passkeys.slice(0, 1) }),
+      'DELETE /auth/passkeys/cred-1': () =>
+        Response.json({ error: 'The last passkey cannot be removed' }, { status: 409 }),
+    });
+    const response = await request('/admin/passkeys', {
+      method: 'POST',
+      body: new URLSearchParams({ credentialId: 'cred-1' }),
+    });
+    assert.equal(response.status, 409);
+    const html = await response.text();
+    assert.match(html, /role="alert"[^>]*>The last passkey cannot be removed<\/div>/);
+    assert.match(html, /<input type="hidden" name="credentialId" value="cred-1" \/>/);
+  });
+
   it("passes GraphQL's registration options and checks on to the browser", async (t) => {
     const sent = stubGraphQL(t, {
       'POST /auth/passkeys/register/options': () =>

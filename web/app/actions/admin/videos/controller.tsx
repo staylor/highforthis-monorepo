@@ -6,6 +6,7 @@ import { SITE_TIME_ZONE } from '@highforthis/shared/time';
 import {
   formActions,
   listAction,
+  pastLastPage,
   renderAdminNotFound,
   renderAdminPage,
   type AdminEditContext,
@@ -65,6 +66,10 @@ export const videosList = createController(videos.list, {
         gql: context.admin.gql,
         searchParams: context.url.searchParams,
       });
+      const lastPage = pastLastPage(context.url, connection);
+      if (lastPage) {
+        return lastPage;
+      }
       const columns = [
         {
           label: t('videos.title'),

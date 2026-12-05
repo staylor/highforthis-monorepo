@@ -7,6 +7,7 @@ import {
   backTo,
   formActions,
   listAction,
+  pastLastPage,
   renderAdminNotFound,
   renderAdminPage,
   type AdminContext,
@@ -188,6 +189,10 @@ export const showsList = createController(shows.list, {
       const t = getAdminT();
       const { searchParams } = context.url;
       const { shows: connection } = await loadShows({ gql: context.admin.gql, searchParams });
+      const lastPage = pastLastPage(context.url, connection);
+      if (lastPage) {
+        return lastPage;
+      }
       const columns = [
         {
           label: t('shows.title'),
@@ -365,8 +370,8 @@ function bulkPage(t: TFunction, result?: BulkImportErrors) {
         <Alert>
           <p mix={css({ fontWeight: 600 })}>{t('shows.bulk.errors')}</p>
           <ul mix={css({ marginTop: '0.25rem', listStyleType: 'disc', paddingLeft: '1.25rem' })}>
-            {errors.map((error) => (
-              <li>{t('shows.bulk.lineError', error)}</li>
+            {errors.map(({ line, message }) => (
+              <li>{line ? t('shows.bulk.lineError', { line, message }) : message}</li>
             ))}
           </ul>
         </Alert>

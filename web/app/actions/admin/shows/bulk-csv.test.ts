@@ -113,6 +113,14 @@ describe('parseBulkShowsCsv', () => {
     ]);
   });
 
+  it('numbers the lines as they were pasted, counting blank ones before the CSV', () => {
+    const fields = parseBulkShowsCsv('\n\r\n  \nartists,venue,date\nArtist One,,1/1/26\n');
+    const quote = parseBulkShowsCsv('\n\nartists,venue,date\n"Artist One,The Venue,1/1/26');
+
+    assert.deepEqual(fields.errors, [{ line: 5, message: 'Venue is required.' }]);
+    assert.deepEqual(quote.errors, [{ line: 4, message: 'Quoted field is not closed.' }]);
+  });
+
   it('reports an unclosed quoted value', () => {
     const result = parseBulkShowsCsv('artists,venue,date\n"Artist One,The Venue,1/1/26');
 

@@ -35,7 +35,23 @@ describe('createRateLimiter', () => {
     assert.equal(limiter.isLimited('a'), false);
   });
 
-  it('keeps at most maxKeys, dropping the oldest', () => {
+  // Made-up keys, such as emails, would otherwise push a key at its limit out, and its count would
+  // start again
+  it('keeps a key at its limit while there are keys under theirs to drop', () => {
+    const limiter = createRateLimiter({ limit: 2, windowMs: 60_000, maxKeys: 3 });
+    limiter.attempt('target');
+    limiter.attempt('target');
+    limiter.attempt('made-up-1');
+    limiter.attempt('made-up-2');
+
+    limiter.attempt('made-up-3');
+
+    assert.equal(limiter.isLimited('target'), true, 'its count is kept');
+    assert.equal(limiter.attempt('made-up-2'), true);
+    assert.equal(limiter.isLimited('made-up-2'), true, 'the oldest under its limit went instead');
+  });
+
+  it('keeps at most maxKeys, dropping the oldest when every key is at its limit', () => {
     const limiter = createRateLimiter({ limit: 1, windowMs: 60_000, maxKeys: 2 });
     limiter.attempt('first');
     limiter.attempt('second');

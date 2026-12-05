@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs';
-import { and, ilike, ne, or, type TableRow } from 'remix/data-table';
+import { and, ilike, ne, notInList, or, type TableRow } from 'remix/data-table';
 import type { Resolvers } from 'types/graphql';
 
 import { endSessions } from '#/authentication';
@@ -21,6 +21,16 @@ const SALT_ROUNDS = 10;
 const withEmail = (email: string) => ilike('email', matching(email));
 
 const userIncludes = { roles: userRoleRows };
+
+/**
+ * Whether anyone besides these users is an admin. Without an admin, no one could sign in to the
+ * admin to make another, so the last one can't be deleted or lose the role.
+ */
+async function adminsBesides(userIds: string[]) {
+  return (
+    (await db.count(userRoles, { where: and({ name: 'admin' }, notInList('userId', userIds)) })) > 0
+  );
+}
 
 /** A user, with their roles when their query loaded them */
 export type UserSource = TableRow<typeof users> & { roles?: Loaded<typeof userRoleRows> };
@@ -103,6 +113,10 @@ const resolvers = {
         }
       }
 
+      if (roles !== undefined && !roles?.includes('admin') && !(await adminsBesides([id]))) {
+        throw badInput('The site needs at least one admin, so the last one keeps the admin role.');
+      }
+
       const values: Partial<TableRow<typeof users>> = { ...fields };
       if (password) {
         values.hash = await bcrypt.hash(password, SALT_ROUNDS);
@@ -131,6 +145,9 @@ const resolvers = {
     },
 
     async removeUser(_, { ids }) {
+      if (!(await adminsBesides(ids.filter((id) => id !== null)))) {
+        throw badInput("The site needs at least one admin, so the last one can't be deleted.");
+      }
       return removeRows(users, ids);
     },
   },

@@ -9,6 +9,7 @@ import {
   type RedirectResult,
   type SaveFailure,
 } from '#/lib/admin/forms.ts';
+import { PER_PAGE } from '#/lib/admin/list-variables.ts';
 import type { GraphQLClient } from '#/lib/graphql.ts';
 import { getAdminT } from '#/lib/i18n.ts';
 import type { AppContext } from '#/router.ts';
@@ -65,6 +66,28 @@ export const backTo = ({ redirectTo }: RedirectResult) => createRedirectResponse
 
 /** Back to the list a form was posted from, as it was: its page, search and filters. */
 const backToList = (url: URL) => createRedirectResponse(`${url.pathname}${url.search}`, 303);
+
+/**
+ * For a list's page past its last, as deleting every row on the last page leaves, the last page,
+ * with the rest of the query, such as the message the delete left. Nothing for any other page.
+ */
+export function pastLastPage(
+  url: URL,
+  connection: { count?: number | null; edges: unknown[] } | null | undefined
+) {
+  const page = Number(url.searchParams.get('page'));
+  const last = Math.ceil((connection?.count ?? 0) / PER_PAGE);
+  if (!connection || connection.edges.length > 0 || !(last < page)) {
+    return undefined;
+  }
+  const query = new URLSearchParams(url.searchParams);
+  if (last > 1) {
+    query.set('page', String(last));
+  } else {
+    query.delete('page');
+  }
+  return createRedirectResponse(query.size ? `${url.pathname}?${query}` : url.pathname, 303);
+}
 
 /**
  * An add or edit page's actions: the form, and its post, which goes where the save says or shows

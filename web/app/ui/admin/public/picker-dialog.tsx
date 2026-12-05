@@ -117,6 +117,7 @@ export function PickerDialog(handle: Handle<PickerDialogProps>) {
   let endCursor: string | null = null;
   let hasNextPage = true;
   let loading = false;
+  let frame: HTMLElement | undefined;
 
   async function loadMore() {
     if (loading || !hasNextPage) {
@@ -143,7 +144,22 @@ export function PickerDialog(handle: Handle<PickerDialogProps>) {
       console.error(error);
     } finally {
       loading = false;
-      handle.update();
+    }
+    await handle.update();
+    fill();
+  }
+
+  /**
+   * Loads the next page when the list is scrolled to near its end, or is too short to scroll,
+   * as a page is in a tall window, where nothing would scroll to ask for the next one. A closed
+   * dialog waits to be opened.
+   */
+  function fill() {
+    if (!handle.props.open) {
+      return;
+    }
+    if (!frame || frame.scrollTop + frame.offsetHeight >= frame.scrollHeight - 200) {
+      void loadMore();
     }
   }
 
@@ -155,21 +171,9 @@ export function PickerDialog(handle: Handle<PickerDialogProps>) {
         heading={heading}
         closeLabel={closeLabel}
         onClose={onClose}
-        onOpen={() => {
-          if (!items.length) void loadMore();
-        }}
+        onOpen={fill}
       >
-        <div
-          mix={[
-            frameStyle,
-            on('scroll', (event) => {
-              const frame = event.currentTarget;
-              if (frame.scrollTop + frame.offsetHeight >= frame.scrollHeight - 200) {
-                void loadMore();
-              }
-            }),
-          ]}
-        >
+        <div mix={[frameStyle, ref((node: HTMLElement) => (frame = node)), on('scroll', fill)]}>
           {items.map((item) => (
             <button type="button" mix={[itemStyle, on('click', () => onPick(item))]}>
               {item.thumb ? <img alt="" src={item.thumb} /> : null}

@@ -24,5 +24,18 @@ export const findThumbnail = <T extends { width: number }>(
     .map((width) => thumbnails.find((t) => t.width === width))
     .find(Boolean);
 
+/**
+ * The file to show an uploaded picture from at `width`: the narrowest of its crops that's as wide,
+ * or else its widest, since a crop is never larger than the picture, or else the picture as it was
+ * uploaded.
+ */
+export function cropFor<Crop extends { fileName: string; width: number }>(
+  upload: { fileName: string; crops?: readonly Crop[] | null },
+  width: number
+): { fileName: string } {
+  const crops = (upload.crops ?? []).toSorted((a, b) => a.width - b.width);
+  return crops.find((crop) => crop.width >= width) ?? crops.at(-1) ?? upload;
+}
+
 /** Apple Music's artwork URL at a size: it has {w} and {h} placeholders. */
 export const artworkUrl = (url: string, size: number) => url.replace(/\{[wh]\}/g, String(size));

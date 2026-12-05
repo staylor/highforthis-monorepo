@@ -1,4 +1,4 @@
-import { ilike, or, type TableRow } from 'remix/data-table';
+import { ilike, inList, or, type TableRow } from 'remix/data-table';
 import type { Resolvers } from 'types/graphql';
 
 import { oncePerTick } from '#/database/batch';
@@ -7,6 +7,7 @@ import { containing } from '#/database/search';
 import type { Loaded } from '#/database/tables';
 import {
   newId,
+  shows,
   venueFeaturedMedia,
   venueFeaturedMediaUpload,
   venueMedia,
@@ -16,7 +17,7 @@ import { ADDRESS_FIELDS, geocodeVenue } from '#/geocode';
 import { getUniqueSlug, slugsIn } from '#/models/utils';
 
 import { parseConnection } from './utils/collection';
-import { parseInput, removeRows, resolveJoin, unique } from './utils/helpers';
+import { badInput, parseInput, removeRows, resolveJoin, unique } from './utils/helpers';
 import { createVenueSchema, updateVenueSchema } from './validations';
 
 type Venue = TableRow<typeof venues>;
@@ -155,6 +156,13 @@ const resolvers = {
     },
 
     async removeVenue(_, { ids }) {
+      // A show needs its venue, which the database holds to
+      const venueIds = ids.filter((id) => id !== null);
+      if (venueIds.length && (await db.count(shows, { where: inList('venueId', venueIds) }))) {
+        throw badInput(
+          "A venue with shows can't be deleted. Move its shows to another venue, or delete them, first."
+        );
+      }
       return removeRows(venues, ids);
     },
   },

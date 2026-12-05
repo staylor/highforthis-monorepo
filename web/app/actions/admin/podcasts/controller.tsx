@@ -4,6 +4,7 @@ import { mediaField } from '#/actions/admin/media/field.tsx';
 import {
   formActions,
   listAction,
+  pastLastPage,
   renderAdminNotFound,
   renderAdminPage,
   type AdminEditContext,
@@ -58,6 +59,10 @@ export const podcastsList = createController(podcasts.list, {
         gql: context.admin.gql,
         searchParams: context.url.searchParams,
       });
+      const lastPage = pastLastPage(context.url, connection);
+      if (lastPage) {
+        return lastPage;
+      }
       const columns = [
         {
           label: t('podcasts.title'),

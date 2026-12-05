@@ -51,6 +51,7 @@ const { db, showsQuery, searchQuery, tx } = vi.hoisted(() => ({
     createMany: vi.fn(),
     deleteMany: vi.fn(),
     find: vi.fn(),
+    findMany: vi.fn(),
     findOne: vi.fn(),
     update: vi.fn(),
   },
@@ -77,10 +78,11 @@ describe('bulkCreateShows', () => {
   beforeEach(() => {
     resetMocks();
     tx.count.mockResolvedValue(0);
-    tx.findOne.mockImplementation(async (table, { where }) => {
-      if (table === venuesTable) return { id: 'venue-1' };
-      return where.value === 'Phish' ? { id: 'artist-phish' } : null;
+    tx.findMany.mockImplementation(async (table, { where }) => {
+      if (table === venuesTable) return [{ id: 'venue-1', slug: 'madison-square-garden' }];
+      return where.value === 'Phish' ? [{ id: 'artist-phish', slug: 'phish' }] : [];
     });
+    tx.findOne.mockResolvedValue(null);
   });
 
   const shows = [
@@ -113,6 +115,53 @@ describe('bulkCreateShows', () => {
       .map(([, artist]) => artist);
     expect(added.map(({ name }) => name)).toEqual(['Goose', 'Geese']);
     expect(fillAppleMusicLater).toHaveBeenCalledExactlyOnceWith(added.map(({ id }) => id));
+  });
+
+  it('turns down a name two venues share, saying which slugs tell them apart', async () => {
+    db.transaction.mockImplementation(async (save) => save(tx));
+    tx.findMany.mockImplementation(async (table) =>
+      table === venuesTable
+        ? [
+            { id: 'venue-1', slug: 'the-basement' },
+            { id: 'venue-2', slug: 'the-basement-2' },
+          ]
+        : []
+    );
+
+    await expect(
+      resolvers.Mutation.bulkCreateShows(
+        {},
+        {
+          input: [
+            { artists: ['Wilco'], schedule: { localDate: '2026-12-30' }, venue: 'The Basement' },
+          ],
+        }
+      )
+    ).rejects.toThrow(
+      'More than one venue is named The Basement. Use the slug of the one you mean instead: the-basement, the-basement-2.'
+    );
+    expect(tx.create).not.toHaveBeenCalled();
+  });
+
+  it('finds a venue by its slug, which a name two venues share can be told apart by', async () => {
+    db.transaction.mockImplementation(async (save) => save(tx));
+    tx.findMany.mockResolvedValue([]);
+    tx.findOne.mockImplementation(async (table, { where }) =>
+      table === venuesTable && where.slug === 'the-basement-2' ? { id: 'venue-2' } : null
+    );
+
+    await expect(
+      resolvers.Mutation.bulkCreateShows(
+        {},
+        {
+          input: [
+            { artists: ['Wilco'], schedule: { localDate: '2026-12-30' }, venue: 'the-basement-2' },
+          ],
+        }
+      )
+    ).resolves.toEqual({ artistsCreated: 1, showsCreated: 1, venuesCreated: 0 });
+    const saved = tx.create.mock.calls.find(([table]) => table === showsTable)?.[1];
+    expect(saved).toMatchObject({ venueId: 'venue-2' });
   });
 
   it('looks nothing up when the shows could not be saved', async () => {
@@ -398,22 +447,13 @@ describe('shows from the most recent year', () => {
   it('keeps to the year of the newest show, which `years` lists first', async () => {
     showsQuery.first.mockResolvedValue({ localDate: '2024-03-01' });
 
-    const connection = await resolvers.Query.shows(
-      {},
-      { attended: true, first: 100, mostRecentYear: true }
-    );
+    await resolvers.Query.shows({}, { attended: true, first: 100, mostRecentYear: true });
 
     const [[newest], [page]] = showsQuery.where.mock.calls;
     expect(newest).toEqual(and(eq('attended', true)));
     expect(showsQuery.orderBy).toHaveBeenNthCalledWith(1, 'localDate', 'desc');
     expect(showsQuery.select).toHaveBeenCalledWith('localDate');
     expect(page).toEqual(and(and(eq('attended', true)), in2024));
-
-    showsQuery.all.mockResolvedValueOnce([
-      { localDate: '2019-05-01' },
-      { localDate: '2024-03-01' },
-    ]);
-    await expect(resolvers.ShowConnection.years(connection)).resolves.toEqual([2024, 2019]);
   });
 
   it('keeps the upcoming cutoff when a year is selected', async () => {
@@ -441,17 +481,11 @@ describe('shows from the most recent year', () => {
   });
 
   it("puts a show on New Year's Eve in the year that's ending", async () => {
-    const newYearsEve = '2024-12-31';
-    showsQuery.first.mockResolvedValue({ localDate: newYearsEve });
+    showsQuery.first.mockResolvedValue({ localDate: '2024-12-31' });
 
-    const connection = await resolvers.Query.shows(
-      {},
-      { attended: true, first: 100, mostRecentYear: true }
-    );
+    await resolvers.Query.shows({}, { attended: true, first: 100, mostRecentYear: true });
 
     expect(showsQuery.where).toHaveBeenLastCalledWith(and(and(eq('attended', true)), in2024));
-    showsQuery.all.mockResolvedValueOnce([{ localDate: newYearsEve }]);
-    await expect(resolvers.ShowConnection.years(connection)).resolves.toEqual([2024]);
   });
 
   it('turns away a year without four digits', async () => {
@@ -491,29 +525,31 @@ describe('ShowConnection.years', () => {
     resetMocks();
     showsQuery.count.mockResolvedValue(0);
     showsQuery.all.mockResolvedValue([]);
+    searchQuery.all.mockResolvedValue([]);
+    db.exec.mockResolvedValue({ rows: [{ year: 2024 }, { year: 2019 }] });
   });
 
+  /** The years of the shows `args` asks for, and the SQL that asked Postgres for them */
   const years = async (args: Parameters<typeof resolvers.Query.shows>[1]) => {
     const connection = await resolvers.Query.shows({}, { first: 50, ...args });
-    showsQuery.all.mockResolvedValueOnce([
-      { localDate: '2019-05-01' },
-      { localDate: '2024-03-01' },
-      { localDate: '2019-09-01' },
-    ]);
     const list = await resolvers.ShowConnection.years(connection);
-    return { list, where: showsQuery.where.mock.lastCall?.[0] };
+    const [{ text, values }] = db.exec.mock.lastCall ?? [];
+    return { list, text: text.replace(/\s+/g, ' ').trim(), values };
   };
+  const listing = (where: string) =>
+    `select distinct extract(year from "localDate")::int as year from "Show" where ${where} order by year desc`;
 
-  // The app's history asks for the years it can filter by, which once listed every show's
-  it('lists the years of the shows the list was filtered to, newest first', async () => {
-    const { list, where } = await years({ attended: true });
+  // The app's history asks for the years it can filter by, which once read every show's date
+  it('has Postgres list the years of the shows the list was filtered to, newest first', async () => {
+    const { list, text, values } = await years({ attended: true });
 
     expect(list).toEqual([2024, 2019]);
-    expect(where).toEqual(and(eq('attended', true)));
+    expect(text).toBe(listing('(("attended" = ?))'));
+    expect(values).toEqual([true]);
   });
 
   it("leaves out the list's dates, so every year stays in the menu", async () => {
-    const { where } = await years({ attended: true, year: 2019 });
+    const { text, values } = await years({ attended: true, year: 2019 });
 
     expect(showsQuery.where.mock.calls[0][0]).toEqual(
       and(
@@ -521,24 +557,32 @@ describe('ShowConnection.years', () => {
         and(gte('localDate', '2019-01-01'), lte('localDate', '2019-12-31'))
       )
     );
-    expect(where).toEqual(and(eq('attended', true)));
+    expect(text).toBe(listing('(("attended" = ?))'));
+    expect(values).toEqual([true]);
   });
 
   it("keeps to the artist's shows", async () => {
     searchQuery.all.mockResolvedValue([{ showId: 'show-9' }]);
 
-    const { where } = await years({ attended: true, artist: { slug: 'wilco' } });
+    const { text, values } = await years({ attended: true, artist: { slug: 'wilco' } });
 
-    expect(where).toEqual(and(eq('attended', true), inList('id', ['show-9'])));
+    expect(text).toBe(listing('(("attended" = ?) and ("id" in (?)))'));
+    expect(values).toEqual([true, 'show-9']);
+  });
+
+  // The filter is written out as SQL, so what was searched for has to stay out of the SQL
+  it('sends what was searched for apart from the SQL', async () => {
+    const { text, values } = await years({ search: `'; drop table "Show"; --` });
+
+    expect(text).toBe(listing('((("title" ilike ?) or (1 = 0) or (1 = 0)))'));
+    expect(values).toEqual([`%'; drop table "Show"; --%`]);
   });
 
   it('has no years for an artist that does not exist', async () => {
-    searchQuery.all.mockResolvedValue([]);
-
     const connection = await resolvers.Query.shows({}, { artist: { slug: 'nobody' } });
 
     await expect(resolvers.ShowConnection.years(connection)).resolves.toEqual([]);
-    expect(db.query).not.toHaveBeenCalledWith(showsTable);
+    expect(db.exec).not.toHaveBeenCalled();
   });
 });
 

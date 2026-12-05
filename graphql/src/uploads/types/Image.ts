@@ -18,6 +18,26 @@ export type CropSetting = {
   height: number | null;
 };
 
+/**
+ * The size a crop is resized to. With both sides, it's cut to that shape, unless the image is
+ * smaller than it on one side: then it's scaled to the other side instead. With one side, it's
+ * scaled to that side. An image is never enlarged.
+ */
+function cropSize(
+  { width, height }: CropSetting,
+  image: { width: number; height: number }
+): (number | null)[] {
+  if (width && height) {
+    if (width < image.width && height > image.height) {
+      return [width];
+    }
+    if (height < image.height && width > image.width) {
+      return [null, height];
+    }
+  }
+  return [width, height];
+}
+
 export default class Image extends Upload {
   crops: CropInfo[] = [];
 
@@ -44,18 +64,15 @@ export default class Image extends Upload {
    * of, so they can be removed with the image.
    */
   async makeCrops(src: string, image: { width: number; height: number }) {
-    const sizes = this.settings.crops.map(({ width, height }: CropSetting) => {
-      const w = width ?? 0;
-      const h = height ?? 0;
-      if (w < image.width && h > image.height) {
-        return [w];
-      }
-      if (h < image.height && w > image.width) {
-        return [null, h];
-      }
-      return [w, h];
-    });
-    const made = await Promise.allSettled(sizes.map((size) => this.handleCrop(src, size)));
+    // Each size once, by the name its file gets: two settings can come to the same size
+    const sizes = new Map<string, (number | null)[]>();
+    for (const setting of this.settings.crops) {
+      const [width = null, height = null] = cropSize(setting, image);
+      sizes.set(`${width || 0}x${height || 0}`, [width, height]);
+    }
+    const made = await Promise.allSettled(
+      [...sizes.values()].map((size) => this.handleCrop(src, size))
+    );
     this.crops = made.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
     const failure = made.find((result) => result.status === 'rejected');
     if (failure) {

@@ -708,6 +708,80 @@ describe('artists and venues', () => {
     assert.equal(link(html, '/venue/bowery-ballroom'), undefined);
   });
 
+  it('shows a venue’s picture at 640 wide, or the size nearest that, or as it was uploaded', async (t) => {
+    const crops: Record<string, object[]> = {
+      wide: [
+        { fileName: 'room-300.jpg', height: 200, width: 300 },
+        { fileName: 'room-1024.jpg', height: 683, width: 1024 },
+        { fileName: 'room-640.jpg', height: 427, width: 640 },
+      ],
+      'no-640': [
+        { fileName: 'room-300.jpg', height: 200, width: 300 },
+        { fileName: 'room-1024.jpg', height: 683, width: 1024 },
+      ],
+      // Crops are never enlarged, so a narrow upload has none 640 wide
+      narrow: [
+        { fileName: 'room-150.jpg', height: 150, width: 150 },
+        { fileName: 'room-480.jpg', height: 320, width: 480 },
+      ],
+      uncropped: [],
+    };
+    stubGraphQL(t, {
+      App,
+      Venue: ({ slug }: { slug: string }) => ({
+        apiKeys: null,
+        shows: null,
+        attended: null,
+        venue: {
+          ...bowery,
+          slug,
+          featuredMedia: [
+            { id: 'm3', destination: '2024/03', fileName: 'room.jpg', crops: crops[slug] },
+          ],
+        },
+      }),
+    });
+    const picture = async (slug: string) =>
+      (await page(routes.venue.href({ slug }))).html.match(
+        /<img [^>]*src="[^"]*\/2024\/03\/([^"]+)"/
+      )?.[1];
+    assert.equal(await picture('wide'), 'room-640.jpg');
+    assert.equal(await picture('no-640'), 'room-1024.jpg');
+    assert.equal(await picture('narrow'), 'room-480.jpg');
+    assert.equal(await picture('uncropped'), 'room.jpg');
+  });
+
+  // A pin shows one letter or digit, and the markers' | would split a name into places to pin
+  it('labels the map’s pin with the venue’s initial, when a pin can show it', async (t) => {
+    const names: Record<string, string> = {
+      poisson: '(le) Poisson Rouge | Bar',
+      cafe: 'Élysée Montmartre',
+      brat: 'Брат',
+    };
+    stubGraphQL(t, {
+      App,
+      Venue: ({ slug }: { slug: string }) => ({
+        apiKeys: { googleMaps: 'maps-key' },
+        shows: null,
+        attended: null,
+        venue: {
+          ...bowery,
+          slug,
+          name: names[slug],
+          coordinates: { latitude: 40.72, longitude: -73.99 },
+        },
+      }),
+    });
+    const pin = async (slug: string) => {
+      const { html } = await page(routes.venue.href({ slug }));
+      const src = html.match(/src="(https:\/\/maps\.googleapis\.com\/[^"]+)"/)?.[1] ?? '';
+      return new URL(src.replaceAll('&amp;', '&')).searchParams.get('markers');
+    };
+    assert.equal(await pin('poisson'), 'size:normal|color:0xe50082|label:L|40.72,-73.99');
+    assert.equal(await pin('cafe'), 'size:normal|color:0xe50082|label:E|40.72,-73.99');
+    assert.equal(await pin('brat'), 'size:normal|color:0xe50082|40.72,-73.99');
+  });
+
   it('leaves the map out without a key for it', async (t) => {
     const venue = { ...bowery, coordinates: { latitude: 40.72, longitude: -73.99 } };
     stubGraphQL(t, { App, Venue: { apiKeys: null, venue, shows: null, attended: null } });

@@ -3,6 +3,7 @@ import { createController } from 'remix/router';
 import {
   formActions,
   listAction,
+  pastLastPage,
   renderAdminNotFound,
   renderAdminPage,
   type AdminEditContext,
@@ -60,6 +61,10 @@ export const usersList = createController(users.list, {
         gql: context.admin.gql,
         searchParams: context.url.searchParams,
       });
+      const lastPage = pastLastPage(context.url, connection);
+      if (lastPage) {
+        return lastPage;
+      }
       const columns = [
         {
           label: t('users.name'),
@@ -80,7 +85,11 @@ export const usersList = createController(users.list, {
           <HeaderAdd href={users.add.index.href()} label={t('users.add')} />
           <Message param="deleted" text={(count) => t('users.deleted', { count })} />
           <Search placeholder={t('users.search')} />
-          <ListTable connection={connection} columns={columns} />
+          <ListTable
+            connection={connection}
+            columns={columns}
+            refused={(count) => t('users.deleteRefused', { count })}
+          />
         </>,
         { title: t('users.heading') }
       );
