@@ -8,7 +8,7 @@ nonisolated public struct PostQuery: GraphQLQuery {
   public static let operationName: String = "Post"
   public static let operationDocument: ApolloAPI.OperationDocument = .init(
     definition: .init(
-      #"query Post($slug: String!) { post(slug: $slug) { __typename id date title editorState { __typename root { __typename children { __typename ... on ElementNodeType { type children { __typename ...TextNodes_linebreakNode ...TextNodes_textNode } } ... on HeadingNode { tag } ... on ListNode { listType start children { __typename ... on ListItemNode { children { __typename ...TextNodes_linebreakNode ...TextNodes_textNode } } } } ... on AlbumNode { albumId artistName name url album { __typename id artistName cover(size: 640) name url } } ... on ImageNode { image { __typename id altText destination crops { __typename fileName height width } } } ... on VideoNode { video { __typename ...Video_video } } } } } } }"#,
+      #"query Post($slug: String!) { post(slug: $slug) { __typename id date title editorState { __typename root { __typename children { __typename ... on ElementNodeType { type children { __typename ...TextNodes_linebreakNode ...TextNodes_textNode } } ... on HeadingNode { tag } ... on ListNode { listType start entries { __typename format listType parentIndex start text type } } ... on AlbumNode { albumId artistName name url album { __typename id artistName cover(size: 640) name url } } ... on ImageNode { image { __typename id altText destination fileName height width crops { __typename fileName height width } } } ... on VideoNode { video { __typename ...Video_video } } } } } } }"#,
       fragments: [TextNodes_linebreakNode.self, TextNodes_textNode.self, Video_video.self]
     ))
 
@@ -259,7 +259,7 @@ nonisolated public struct PostQuery: GraphQLQuery {
               @_spi(Execution) public static var __selections: [ApolloAPI.Selection] { [
                 .field("listType", GraphQLEnum<HighForThisAPI.ListType>?.self),
                 .field("start", Int?.self),
-                .field("children", [Child?]?.self),
+                .field("entries", [Entry].self),
               ] }
               @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
                 PostQuery.Data.Post.EditorState.Root.Child.self,
@@ -269,190 +269,41 @@ nonisolated public struct PostQuery: GraphQLQuery {
 
               public var listType: GraphQLEnum<HighForThisAPI.ListType>? { __data["listType"] }
               public var start: Int? { __data["start"] }
-              public var children: [Child?]? { __data["children"] }
+              /// All list items, nested lists, text runs and line breaks at every depth.
+              public var entries: [Entry] { __data["entries"] }
               public var type: String? { __data["type"] }
+              public var children: [Child?]? { __data["children"] }
 
-              /// Post.EditorState.Root.Child.AsListNode.Child
+              /// Post.EditorState.Root.Child.AsListNode.Entry
               ///
-              /// Parent Type: `EditorNode`
-              nonisolated public struct Child: HighForThisAPI.SelectionSet {
+              /// Parent Type: `ListEntry`
+              nonisolated public struct Entry: HighForThisAPI.SelectionSet {
                 @_spi(Unsafe) public let __data: DataDict
                 @_spi(Unsafe) public init(_dataDict: DataDict) { __data = _dataDict }
 
-                @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Unions.EditorNode }
+                @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Objects.ListEntry }
                 @_spi(Execution) public static var __selections: [ApolloAPI.Selection] { [
                   .field("__typename", String.self),
-                  .inlineFragment(AsListItemNode.self),
+                  .field("format", Int?.self),
+                  .field("listType", GraphQLEnum<HighForThisAPI.ListType>?.self),
+                  .field("parentIndex", Int?.self),
+                  .field("start", Int?.self),
+                  .field("text", String?.self),
+                  .field("type", String.self),
                 ] }
                 @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
-                  PostQuery.Data.Post.EditorState.Root.Child.AsListNode.Child.self
+                  PostQuery.Data.Post.EditorState.Root.Child.AsListNode.Entry.self
                 ] }
 
-                public var asListItemNode: AsListItemNode? { _asInlineFragment() }
-                public var asLinebreakNode: AsLinebreakNode? { _asInlineFragment() }
-                public var asTextNode: AsTextNode? { _asInlineFragment() }
-
-                /// Post.EditorState.Root.Child.AsListNode.Child.AsListItemNode
-                ///
-                /// Parent Type: `ListItemNode`
-                nonisolated public struct AsListItemNode: HighForThisAPI.InlineFragment {
-                  @_spi(Unsafe) public let __data: DataDict
-                  @_spi(Unsafe) public init(_dataDict: DataDict) { __data = _dataDict }
-
-                  public typealias RootEntityType = PostQuery.Data.Post.EditorState.Root.Child.AsListNode.Child
-                  @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Objects.ListItemNode }
-                  @_spi(Execution) public static var __selections: [ApolloAPI.Selection] { [
-                    .field("children", [Child?]?.self),
-                  ] }
-                  @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
-                    PostQuery.Data.Post.EditorState.Root.Child.AsListNode.Child.self,
-                    PostQuery.Data.Post.EditorState.Root.Child.AsListNode.Child.AsListItemNode.self
-                  ] }
-
-                  public var children: [Child?]? { __data["children"] }
-
-                  /// Post.EditorState.Root.Child.AsListNode.Child.AsListItemNode.Child
-                  ///
-                  /// Parent Type: `EditorNode`
-                  nonisolated public struct Child: HighForThisAPI.SelectionSet {
-                    @_spi(Unsafe) public let __data: DataDict
-                    @_spi(Unsafe) public init(_dataDict: DataDict) { __data = _dataDict }
-
-                    @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Unions.EditorNode }
-                    @_spi(Execution) public static var __selections: [ApolloAPI.Selection] { [
-                      .field("__typename", String.self),
-                      .inlineFragment(AsLinebreakNode.self),
-                      .inlineFragment(AsTextNode.self),
-                    ] }
-                    @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
-                      PostQuery.Data.Post.EditorState.Root.Child.AsListNode.Child.AsListItemNode.Child.self
-                    ] }
-
-                    public var asLinebreakNode: AsLinebreakNode? { _asInlineFragment() }
-                    public var asTextNode: AsTextNode? { _asInlineFragment() }
-
-                    /// Post.EditorState.Root.Child.AsListNode.Child.AsListItemNode.Child.AsLinebreakNode
-                    ///
-                    /// Parent Type: `LinebreakNode`
-                    nonisolated public struct AsLinebreakNode: HighForThisAPI.InlineFragment {
-                      @_spi(Unsafe) public let __data: DataDict
-                      @_spi(Unsafe) public init(_dataDict: DataDict) { __data = _dataDict }
-
-                      public typealias RootEntityType = PostQuery.Data.Post.EditorState.Root.Child.AsListNode.Child.AsListItemNode.Child
-                      @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Objects.LinebreakNode }
-                      @_spi(Execution) public static var __selections: [ApolloAPI.Selection] { [
-                        .fragment(TextNodes_linebreakNode.self),
-                      ] }
-                      @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
-                        PostQuery.Data.Post.EditorState.Root.Child.AsListNode.Child.AsListItemNode.Child.self,
-                        PostQuery.Data.Post.EditorState.Root.Child.AsListNode.Child.AsListItemNode.Child.AsLinebreakNode.self,
-                        TextNodes_linebreakNode.self
-                      ] }
-
-                      public var type: String? { __data["type"] }
-
-                      public struct Fragments: FragmentContainer {
-                        @_spi(Unsafe) public let __data: DataDict
-                        @_spi(Unsafe) public init(_dataDict: DataDict) { __data = _dataDict }
-
-                        public var textNodes_linebreakNode: TextNodes_linebreakNode { _toFragment() }
-                      }
-                    }
-
-                    /// Post.EditorState.Root.Child.AsListNode.Child.AsListItemNode.Child.AsTextNode
-                    ///
-                    /// Parent Type: `TextNode`
-                    nonisolated public struct AsTextNode: HighForThisAPI.InlineFragment {
-                      @_spi(Unsafe) public let __data: DataDict
-                      @_spi(Unsafe) public init(_dataDict: DataDict) { __data = _dataDict }
-
-                      public typealias RootEntityType = PostQuery.Data.Post.EditorState.Root.Child.AsListNode.Child.AsListItemNode.Child
-                      @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Objects.TextNode }
-                      @_spi(Execution) public static var __selections: [ApolloAPI.Selection] { [
-                        .fragment(TextNodes_textNode.self),
-                      ] }
-                      @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
-                        PostQuery.Data.Post.EditorState.Root.Child.AsListNode.Child.AsListItemNode.Child.self,
-                        PostQuery.Data.Post.EditorState.Root.Child.AsListNode.Child.AsListItemNode.Child.AsTextNode.self,
-                        TextNodes_textNode.self
-                      ] }
-
-                      public var format: Int? { __data["format"] }
-                      public var text: String? { __data["text"] }
-
-                      public struct Fragments: FragmentContainer {
-                        @_spi(Unsafe) public let __data: DataDict
-                        @_spi(Unsafe) public init(_dataDict: DataDict) { __data = _dataDict }
-
-                        public var textNodes_textNode: TextNodes_textNode { _toFragment() }
-                      }
-                    }
-                  }
-                }
-
-                /// Post.EditorState.Root.Child.AsListNode.Child.AsLinebreakNode
-                ///
-                /// Parent Type: `LinebreakNode`
-                nonisolated public struct AsLinebreakNode: HighForThisAPI.InlineFragment, ApolloAPI.CompositeInlineFragment {
-                  @_spi(Unsafe) public let __data: DataDict
-                  @_spi(Unsafe) public init(_dataDict: DataDict) { __data = _dataDict }
-
-                  public typealias RootEntityType = PostQuery.Data.Post.EditorState.Root.Child.AsListNode.Child
-                  @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Objects.LinebreakNode }
-                  @_spi(Execution) public static var __mergedSources: [any ApolloAPI.SelectionSet.Type] { [
-                    TextNodes_linebreakNode.self,
-                    PostQuery.Data.Post.EditorState.Root.Child.AsElementNodeType.Child.AsLinebreakNode.self
-                  ] }
-                  @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
-                    PostQuery.Data.Post.EditorState.Root.Child.AsListNode.Child.self,
-                    PostQuery.Data.Post.EditorState.Root.Child.AsListNode.Child.AsLinebreakNode.self,
-                    TextNodes_linebreakNode.self,
-                    PostQuery.Data.Post.EditorState.Root.Child.AsElementNodeType.Child.self,
-                    PostQuery.Data.Post.EditorState.Root.Child.AsElementNodeType.Child.AsLinebreakNode.self
-                  ] }
-
-                  public var type: String? { __data["type"] }
-
-                  public struct Fragments: FragmentContainer {
-                    @_spi(Unsafe) public let __data: DataDict
-                    @_spi(Unsafe) public init(_dataDict: DataDict) { __data = _dataDict }
-
-                    public var textNodes_linebreakNode: TextNodes_linebreakNode { _toFragment() }
-                  }
-                }
-
-                /// Post.EditorState.Root.Child.AsListNode.Child.AsTextNode
-                ///
-                /// Parent Type: `TextNode`
-                nonisolated public struct AsTextNode: HighForThisAPI.InlineFragment, ApolloAPI.CompositeInlineFragment {
-                  @_spi(Unsafe) public let __data: DataDict
-                  @_spi(Unsafe) public init(_dataDict: DataDict) { __data = _dataDict }
-
-                  public typealias RootEntityType = PostQuery.Data.Post.EditorState.Root.Child.AsListNode.Child
-                  @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Objects.TextNode }
-                  @_spi(Execution) public static var __mergedSources: [any ApolloAPI.SelectionSet.Type] { [
-                    TextNodes_textNode.self,
-                    PostQuery.Data.Post.EditorState.Root.Child.AsElementNodeType.Child.AsTextNode.self
-                  ] }
-                  @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
-                    PostQuery.Data.Post.EditorState.Root.Child.AsListNode.Child.self,
-                    PostQuery.Data.Post.EditorState.Root.Child.AsListNode.Child.AsTextNode.self,
-                    TextNodes_textNode.self,
-                    PostQuery.Data.Post.EditorState.Root.Child.AsElementNodeType.Child.self,
-                    PostQuery.Data.Post.EditorState.Root.Child.AsElementNodeType.Child.AsTextNode.self
-                  ] }
-
-                  public var format: Int? { __data["format"] }
-                  public var text: String? { __data["text"] }
-
-                  public struct Fragments: FragmentContainer {
-                    @_spi(Unsafe) public let __data: DataDict
-                    @_spi(Unsafe) public init(_dataDict: DataDict) { __data = _dataDict }
-
-                    public var textNodes_textNode: TextNodes_textNode { _toFragment() }
-                  }
-                }
+                public var format: Int? { __data["format"] }
+                public var listType: GraphQLEnum<HighForThisAPI.ListType>? { __data["listType"] }
+                public var parentIndex: Int? { __data["parentIndex"] }
+                public var start: Int? { __data["start"] }
+                public var text: String? { __data["text"] }
+                public var type: String { __data["type"] }
               }
+
+              public typealias Child = AsElementNodeType.Child
             }
 
             /// Post.EditorState.Root.Child.AsAlbumNode
@@ -545,6 +396,9 @@ nonisolated public struct PostQuery: GraphQLQuery {
                   .field("id", String.self),
                   .field("altText", String?.self),
                   .field("destination", String.self),
+                  .field("fileName", String.self),
+                  .field("height", Int?.self),
+                  .field("width", Int?.self),
                   .field("crops", [Crop].self),
                 ] }
                 @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
@@ -554,6 +408,9 @@ nonisolated public struct PostQuery: GraphQLQuery {
                 public var id: String { __data["id"] }
                 public var altText: String? { __data["altText"] }
                 public var destination: String { __data["destination"] }
+                public var fileName: String { __data["fileName"] }
+                public var height: Int? { __data["height"] }
+                public var width: Int? { __data["width"] }
                 public var crops: [Crop] { __data["crops"] }
 
                 /// Post.EditorState.Root.Child.AsImageNode.Image.Crop

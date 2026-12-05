@@ -178,6 +178,8 @@ final class NavigationTests: XCTestCase {
         // VoiceOver reads a numbered item's number with it
         XCTAssertTrue(app.staticTexts["2. The encore"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Tape"].exists)
+        // and the list indented under an item
+        XCTAssertTrue(app.staticTexts["Original pressing"].exists)
         screenshot("Post Lists", app)
     }
 

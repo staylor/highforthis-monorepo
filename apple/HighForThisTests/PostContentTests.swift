@@ -15,6 +15,15 @@ struct PostContentTests {
         return AttributedString("\(artist) – ") + name
     }
 
+    /// One of a list's entries as GraphQL gives them: an item, a list, a text run or a line break, in the entry at
+    /// `parent`, or without one, one of the list's own items
+    private nonisolated static func entry(
+        _ type: String, in parent: Int? = nil, text: String? = nil, format: Int? = nil, listType: GraphQLEnum<ListType>? = nil,
+        start: Int? = nil
+    ) -> Mock<ListEntry> {
+        Mock<ListEntry>(format: format, listType: listType, parentIndex: parent, start: start, text: text, type: type)
+    }
+
     @Test func formatBitsMatchLexical() {
         #expect(LexicalFormat(rawValue: 11) == [.bold, .italic, .underline])
         #expect(LexicalFormat(rawValue: 20) == [.strikethrough, .code])
@@ -127,19 +136,22 @@ struct PostContentTests {
             Mock<EditorState>(
                 root: Mock<ElementNode>(children: [
                     Mock<ListNode>(
-                        children: [
-                            Mock<ListItemNode>(children: [Mock<TextNode>(format: 1, text: "First")]),
-                            Mock<ListItemNode>(children: [Mock<TextNode>(text: " ")]),
-                            Mock<ListItemNode>(children: [
-                                Mock<TextNode>(text: "Second"), Mock<LinebreakNode>(), Mock<TextNode>(text: "line"),
-                            ]),
+                        entries: [
+                            Self.entry("listitem"),
+                            Self.entry("text", in: 0, text: "First", format: 1),
+                            Self.entry("listitem"),
+                            Self.entry("text", in: 2, text: " "),
+                            Self.entry("listitem"),
+                            Self.entry("text", in: 4, text: "Second"),
+                            Self.entry("linebreak", in: 4),
+                            Self.entry("text", in: 4, text: "line"),
                         ],
                         listType: .case(.number),
                         start: 3,
                         type: "list"
                     ),
                     Mock<ListNode>(
-                        children: [Mock<ListItemNode>(children: [Mock<TextNode>(text: "Done")])],
+                        entries: [Self.entry("listitem"), Self.entry("text", in: 0, text: "Done")],
                         listType: .case(.check),
                         type: "list"
                     ),
@@ -150,14 +162,126 @@ struct PostContentTests {
         #expect(
             PostBlock.blocks(in: editorState) == [
                 .list(
-                    numbered: true,
-                    start: 3,
-                    items: [
-                        AttributedString(lexicalRuns: [.text("First", .bold)]),
-                        AttributedString(lexicalRuns: [.text("Second"), .lineBreak, .text("line")]),
-                    ]
-                ),
-                .list(numbered: false, start: 1, items: [AttributedString("Done")]),
+                    ListBlock(
+                        numbered: true,
+                        start: 3,
+                        items: [
+                            .init(text: AttributedString(lexicalRuns: [.text("First", .bold)])),
+                            .init(text: AttributedString(lexicalRuns: [.text("Second"), .lineBreak, .text("line")])),
+                        ]
+                    )),
+                .list(ListBlock(numbered: false, start: 1, items: [.init(text: AttributedString("Done"))])),
+            ]
+        )
+    }
+
+    @Test func nestedListsGoUnderTheItemTheyAreIndentedUnder() async {
+        // Lexical keeps an indented list in an item of its own, after the item it's indented under
+        let editorState = await PostQuery.Data.Post.EditorState.from(
+            Mock<EditorState>(
+                root: Mock<ElementNode>(children: [
+                    Mock<ListNode>(
+                        entries: [
+                            Self.entry("listitem"),
+                            Self.entry("text", in: 0, text: "Vinyl"),
+                            Self.entry("listitem"),
+                            Self.entry("list", in: 2, listType: .case(.number), start: 2),
+                            Self.entry("listitem", in: 3),
+                            Self.entry("text", in: 4, text: "Original pressing"),
+                            Self.entry("listitem", in: 3),
+                            Self.entry("text", in: 6, text: "Reissue"),
+                            Self.entry("listitem", in: 3),
+                            Self.entry("list", in: 8, listType: .case(.bullet), start: 1),
+                            Self.entry("listitem", in: 9),
+                            Self.entry("text", in: 10, text: "Colored", format: 2),
+                            Self.entry("listitem"),
+                            Self.entry("text", in: 12, text: "Tape"),
+                        ],
+                        listType: .case(.bullet),
+                        start: 1,
+                        type: "list"
+                    )
+                ])
+            )
+        )
+
+        let colored = ListBlock(numbered: false, start: 1, items: [.init(text: AttributedString(lexicalRuns: [.text("Colored", .italic)]))])
+        let pressings = ListBlock(
+            numbered: true, start: 2,
+            items: [.init(text: AttributedString("Original pressing")), .init(text: AttributedString("Reissue"), lists: [colored])])
+        #expect(
+            PostBlock.blocks(in: editorState) == [
+                .list(
+                    ListBlock(
+                        numbered: false, start: 1,
+                        items: [.init(text: AttributedString("Vinyl"), lists: [pressings]), .init(text: AttributedString("Tape"))]))
+            ]
+        )
+    }
+
+    @Test func listsShowWhatTheyHaveHoweverTheyAreNested() async {
+        let editorState = await PostQuery.Data.Post.EditorState.from(
+            Mock<EditorState>(
+                root: Mock<ElementNode>(children: [
+                    Mock<ListNode>(
+                        entries: [
+                            // A list indented with no item above it is in an item without text
+                            Self.entry("listitem"),
+                            Self.entry("list", in: 0, listType: .case(.bullet), start: 1),
+                            Self.entry("listitem", in: 1),
+                            Self.entry("text", in: 2, text: "Indented"),
+                            // An indented list with nothing in it is left out
+                            Self.entry("listitem"),
+                            Self.entry("list", in: 4, listType: .case(.bullet), start: 1),
+                            Self.entry("listitem", in: 5),
+                            Self.entry("text", in: 6, text: " "),
+                            // An entry whose parent isn't there, or comes after it, is one of the list's own
+                            Self.entry("listitem", in: 99),
+                            Self.entry("text", in: 8, text: "Last"),
+                            Self.entry("listitem", in: 11),
+                            Self.entry("text", in: 10, text: "After"),
+                        ],
+                        listType: .case(.number),
+                        start: 1,
+                        type: "list"
+                    )
+                ])
+            )
+        )
+
+        let indented = ListBlock(numbered: false, start: 1, items: [.init(text: AttributedString("Indented"))])
+        #expect(
+            PostBlock.blocks(in: editorState) == [
+                .list(
+                    ListBlock(
+                        numbered: true, start: 1,
+                        items: [
+                            .init(text: nil, lists: [indented]), .init(text: AttributedString("Last")),
+                            .init(text: AttributedString("After")),
+                        ]))
+            ]
+        )
+    }
+
+    @Test func imagesWithoutCropsShowAsUploadedWhenTheirSizeIsKnown() async {
+        let editorState = await PostQuery.Data.Post.EditorState.from(
+            Mock<EditorState>(
+                root: Mock<ElementNode>(children: [
+                    Mock<ImageNode>(
+                        image: Mock<ImageUpload>(
+                            altText: "The stage", destination: "2024/05", fileName: "stage.jpg", height: 300, width: 400)
+                    ),
+                    // Without its size, it would have no room until it loaded
+                    Mock<ImageNode>(image: Mock<ImageUpload>(destination: "2024/05", fileName: "crowd.jpg")),
+                ])
+            )
+        )
+
+        #expect(
+            PostBlock.blocks(in: editorState) == [
+                .image(
+                    url: URL(string: "https://storage.googleapis.com/wonderboymusic/2024/05/stage.jpg")!, aspectRatio: 4.0 / 3.0,
+                    altText: "The stage")
             ]
         )
     }
@@ -168,7 +292,7 @@ struct PostContentTests {
                 root: Mock<ElementNode>(children: [
                     Mock<ElementNode>(children: [Mock<TextNode>(text: "  "), Mock<LinebreakNode>()], type: "paragraph"),
                     Mock<ElementNode>(children: [Mock<TextNode>(text: "Cell")], type: "table"),
-                    Mock<ListNode>(children: [Mock<ListItemNode>(children: [Mock<TextNode>(text: " ")])], listType: .case(.bullet)),
+                    Mock<ListNode>(entries: [Self.entry("listitem"), Self.entry("text", in: 0, text: " ")], listType: .case(.bullet)),
                     Mock<HeadingNode>(children: [], tag: .case(.h2)),
                     Mock<ImageNode>(image: Mock<ImageUpload>(crops: [])),
                     nil,

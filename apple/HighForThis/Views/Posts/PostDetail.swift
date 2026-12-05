@@ -93,24 +93,8 @@ private struct PostBlockView: View {
             }
             .background(.quaternary, in: .rect(cornerRadius: 8))
             #endif
-        case .list(let numbered, let start, let items):
-            // The markers in a column of their own, numbers lined up on the right, so the items line up too
-            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 8, verticalSpacing: 8) {
-                ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-                    let marker = numbered ? "\(start + index)." : "•"
-                    GridRow {
-                        Text(verbatim: marker)
-                            .monospacedDigit()
-                            .gridColumnAlignment(.trailing)
-                            .accessibilityHidden(true)
-                        Text(item)
-                            .fixedSize(horizontal: false, vertical: true)
-                            // VoiceOver reads an item's number with it, though not a bullet
-                            .accessibilityLabel(Text(verbatim: numbered ? "\(marker) \(String(item.characters))" : String(item.characters)))
-                    }
-                }
-            }
-            .padding(.leading, 8)
+        case .list(let list):
+            ListBlockView(list: list)
         case .image(let url, let aspectRatio, let altText):
             RemoteImage(url: url, aspectRatio: aspectRatio)
                 .clipShape(.rect(cornerRadius: 8))
@@ -121,6 +105,39 @@ private struct PostBlockView: View {
         case .video(let video):
             VideoLink(video: video)
         }
+    }
+}
+
+/// A list's items beside their markers, which have a column of their own, numbers lined up on the right, so the items
+/// line up too. A list indented under an item is drawn the same way, under the item's text.
+private struct ListBlockView: View {
+    let list: ListBlock
+
+    var body: some View {
+        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 8, verticalSpacing: 8) {
+            ForEach(Array(list.items.enumerated()), id: \.offset) { index, item in
+                let marker = list.numbered ? "\(list.start + index)." : "•"
+                GridRow {
+                    Text(verbatim: marker)
+                        .monospacedDigit()
+                        .gridColumnAlignment(.trailing)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 8) {
+                        if let text = item.text {
+                            Text(text)
+                                .fixedSize(horizontal: false, vertical: true)
+                                // VoiceOver reads an item's number with it, though not a bullet
+                                .accessibilityLabel(
+                                    Text(verbatim: list.numbered ? "\(marker) \(String(text.characters))" : String(text.characters)))
+                        }
+                        ForEach(Array(item.lists.enumerated()), id: \.offset) { _, nested in
+                            ListBlockView(list: nested)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(.leading, 8)
     }
 }
 

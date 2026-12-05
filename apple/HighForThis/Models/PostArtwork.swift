@@ -38,9 +38,10 @@ nonisolated struct PostArtworkImage: Hashable, Identifiable {
 }
 
 nonisolated extension PostsQuery.Data.Posts.Edge.Node {
-    /// The images the post's row shows, picked as the website's post cards pick them: each album cover in the post
-    /// once, or the featured images when it has none, as the narrowest crop at least `width` pixels wide. The seed
-    /// shuffles them, so a list can show a different few each time it's opened, and the same ones while it's open.
+    /// The images the post's row shows, picked as the website's post cards pick them: each album cover and picture in
+    /// the post once, or the featured images when it has none, as the narrowest crop at least `width` pixels wide, or
+    /// the widest, or as it was uploaded when it has no crops. The seed shuffles them, so a list can show a different
+    /// few each time it's opened, and the same ones while it's open.
     func artwork(seed: String, width: Int) -> [PostArtworkImage] {
         var seen = Set<String>()
         let covers = (editorState?.root?.children ?? []).compactMap { child -> PostArtworkImage? in
@@ -51,13 +52,13 @@ nonisolated extension PostsQuery.Data.Posts.Edge.Node {
                 }
                 return PostArtworkImage(id: "album-\(album.id)", url: artwork.url)
             }
-            guard let image = child?.asImageNode?.image, let crop = image.crops.best(forWidth: width) else { return nil }
-            return PostArtworkImage(id: image.id, destination: image.destination, fileName: crop.fileName)
+            guard let image = child?.asImageNode?.image else { return nil }
+            let fileName = image.crops.best(forWidth: width)?.fileName ?? image.fileName
+            return PostArtworkImage(id: image.id, destination: image.destination, fileName: fileName)
         }.filter { seen.insert($0.id).inserted }
-        let featured = (featuredMedia ?? []).compactMap(\.asImageUpload).compactMap { image in
-            image.crops.best(forWidth: width).map {
-                PostArtworkImage(id: image.id, destination: image.destination, fileName: $0.fileName)
-            }
+        let featured = (featuredMedia ?? []).compactMap(\.asImageUpload).map { image in
+            let fileName = image.crops.best(forWidth: width)?.fileName ?? image.fileName
+            return PostArtworkImage(id: image.id, destination: image.destination, fileName: fileName)
         }
         let images = PostArtworkImage.shuffled(covers.isEmpty ? featured : covers, seed: seed)
         return Array(images.prefix(PostArtworkImage.maximumCount))

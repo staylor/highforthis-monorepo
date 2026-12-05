@@ -23,6 +23,7 @@ query Posts($after: String, $first: Int!) {
                 image {
                   id
                   destination
+                  fileName
                   crops {
                     fileName
                     width
@@ -36,6 +37,7 @@ query Posts($after: String, $first: Int!) {
           id
           destination
           ... on ImageUpload {
+            fileName
             crops {
               fileName
               width

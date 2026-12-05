@@ -19,13 +19,13 @@ query Post($slug: String!) {
           ... on ListNode {
             listType
             start
-            children {
-              ... on ListItemNode {
-                children {
-                  ...TextNodes_linebreakNode
-                  ...TextNodes_textNode
-                }
-              }
+            entries {
+              format
+              listType
+              parentIndex
+              start
+              text
+              type
             }
           }
           ... on AlbumNode {
@@ -46,6 +46,9 @@ query Post($slug: String!) {
               id
               altText
               destination
+              fileName
+              height
+              width
               crops {
                 fileName
                 height

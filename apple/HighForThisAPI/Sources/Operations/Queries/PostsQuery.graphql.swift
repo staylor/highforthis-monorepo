@@ -8,7 +8,7 @@ nonisolated public struct PostsQuery: GraphQLQuery {
   public static let operationName: String = "Posts"
   public static let operationDocument: ApolloAPI.OperationDocument = .init(
     definition: .init(
-      #"query Posts($after: String, $first: Int!) { posts(after: $after, first: $first, status: PUBLISH) { __typename edges { __typename node { __typename id date slug title editorState { __typename root { __typename children { __typename ... on AlbumNode { album { __typename id artwork { __typename height url width } } } ... on ImageNode { image { __typename id destination crops { __typename fileName width } } } } } } featuredMedia { __typename id destination ... on ImageUpload { crops { __typename fileName width } } } } } pageInfo { __typename endCursor hasNextPage } } }"#
+      #"query Posts($after: String, $first: Int!) { posts(after: $after, first: $first, status: PUBLISH) { __typename edges { __typename node { __typename id date slug title editorState { __typename root { __typename children { __typename ... on AlbumNode { album { __typename id artwork { __typename height url width } } } ... on ImageNode { image { __typename id destination fileName crops { __typename fileName width } } } } } } featuredMedia { __typename id destination ... on ImageUpload { fileName crops { __typename fileName width } } } } } pageInfo { __typename endCursor hasNextPage } } }"#
     ))
 
   public var after: GraphQLNullable<String>
@@ -262,6 +262,7 @@ nonisolated public struct PostsQuery: GraphQLQuery {
                       .field("__typename", String.self),
                       .field("id", String.self),
                       .field("destination", String.self),
+                      .field("fileName", String.self),
                       .field("crops", [Crop].self),
                     ] }
                     @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
@@ -270,6 +271,7 @@ nonisolated public struct PostsQuery: GraphQLQuery {
 
                     public var id: String { __data["id"] }
                     public var destination: String { __data["destination"] }
+                    public var fileName: String { __data["fileName"] }
                     public var crops: [Crop] { __data["crops"] }
 
                     /// Posts.Edge.Node.EditorState.Root.Child.AsImageNode.Image.Crop
@@ -331,6 +333,7 @@ nonisolated public struct PostsQuery: GraphQLQuery {
               public typealias RootEntityType = PostsQuery.Data.Posts.Edge.Node.FeaturedMedium
               @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Objects.ImageUpload }
               @_spi(Execution) public static var __selections: [ApolloAPI.Selection] { [
+                .field("fileName", String.self),
                 .field("crops", [Crop].self),
               ] }
               @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
@@ -338,6 +341,7 @@ nonisolated public struct PostsQuery: GraphQLQuery {
                 PostsQuery.Data.Posts.Edge.Node.FeaturedMedium.AsImageUpload.self
               ] }
 
+              public var fileName: String { __data["fileName"] }
               public var crops: [Crop] { __data["crops"] }
               public var id: String { __data["id"] }
               public var destination: String { __data["destination"] }
