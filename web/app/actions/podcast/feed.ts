@@ -60,9 +60,6 @@ export const feedQuery = gql`
 
 type Upload = { destination: string; fileName: string };
 
-const urlOf = (upload: Upload | null) =>
-  upload ? uploadUrl(upload.destination, upload.fileName) : null;
-
 // An & that doesn't start a character reference XML knows: a numbered one, or one of its five names
 const STRAY_AMPERSAND = /&(?!#\d+;|#x[0-9a-f]+;|(?:amp|lt|gt|quot|apos);)/gi;
 
@@ -79,7 +76,12 @@ function copyright(text: string | null) {
 }
 
 /** The podcast's RSS feed. An episode is in it once it has audio. */
-export function feedTemplate({ podcastSettings: settings, podcasts }: PodcastFeedQuery) {
+export function feedTemplate(
+  { podcastSettings: settings, podcasts }: PodcastFeedQuery,
+  origin: string
+) {
+  const urlOf = (upload: Upload | null) =>
+    upload ? uploadUrl(upload.destination, upload.fileName, origin) : null;
   const image = urlOf(settings.image);
 
   const episodes = (podcasts?.edges ?? []).map(({ node: podcast }) => {

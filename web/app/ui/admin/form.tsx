@@ -128,6 +128,7 @@ function fieldValue(field: Field, data?: FormData, values?: SaveFailure['values'
   if (field.type === 'checkbox') {
     return values[field.prop] === 'true';
   }
+  if (field.multiple) return values[field.prop] ?? [];
   return field.prop in values ? values[field.prop] : data?.[field.prop];
 }
 

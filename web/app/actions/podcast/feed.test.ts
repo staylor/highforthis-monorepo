@@ -44,7 +44,10 @@ const episode = (fields: Partial<Episode> = {}): Episode => ({
 });
 
 const feed = (episodes: Episode[], podcastSettings = settings) =>
-  feedTemplate({ podcastSettings, podcasts: { edges: episodes.map((node) => ({ node })) } });
+  feedTemplate(
+    { podcastSettings, podcasts: { edges: episodes.map((node) => ({ node })) } },
+    'http://localhost'
+  );
 
 /** The feed's <item>s, each as its XML. */
 const items = (xml: string): string[] => xml.match(/<item>[\s\S]*?<\/item>/g) ?? [];
@@ -62,6 +65,17 @@ describe('podcast feed', () => {
     assert.ok(xml.includes(`<itunes:image href="${storage}/2024/01/podcast.jpg" />`));
     assert.ok(xml.includes(`<url>${storage}/2024/01/podcast.jpg</url>`));
     assert.deepEqual(items(xml), []);
+  });
+
+  it('publishes absolute enclosure URLs when uploads are served on the same site', (t) => {
+    const previous = process.env.UPLOADS_URL;
+    process.env.UPLOADS_URL = '/media';
+    t.after(() => {
+      if (previous === undefined) delete process.env.UPLOADS_URL;
+      else process.env.UPLOADS_URL = previous;
+    });
+    const [item] = items(feed([episode()]));
+    assert.ok(item.includes('<enclosure url="http://localhost/media/2024/01/episode-one.mp3"'));
   });
 
   it('lists an episode with its audio, its length in seconds and when it came out', () => {

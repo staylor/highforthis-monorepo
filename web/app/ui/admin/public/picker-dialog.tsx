@@ -12,6 +12,7 @@ import { Icon } from './icon.tsx';
 interface PickerImage {
   id: string;
   destination: string;
+  fileName: string;
   crops: { fileName: string; width: number }[];
 }
 

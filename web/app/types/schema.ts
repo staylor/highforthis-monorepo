@@ -392,6 +392,17 @@ export type LinebreakNode = LexicalNode & {
   version?: Maybe<Scalars['Int']['output']>;
 };
 
+/** A descendant of a list in reading order. A direct child's parentIndex is null. */
+export type ListEntry = {
+  __typename?: 'ListEntry';
+  format?: Maybe<Scalars['Int']['output']>;
+  listType?: Maybe<ListType>;
+  parentIndex?: Maybe<Scalars['Int']['output']>;
+  start?: Maybe<Scalars['Int']['output']>;
+  text?: Maybe<Scalars['String']['output']>;
+  type: Scalars['String']['output'];
+};
+
 export type ListItemNode = ElementNodeType & LexicalNode & {
   __typename?: 'ListItemNode';
   checked?: Maybe<Scalars['Boolean']['output']>;
@@ -408,6 +419,8 @@ export type ListNode = ElementNodeType & LexicalNode & {
   __typename?: 'ListNode';
   children?: Maybe<Array<Maybe<EditorNode>>>;
   direction?: Maybe<ElementDirection>;
+  /** All list items, nested lists, text runs and line breaks at every depth. */
+  entries: Array<ListEntry>;
   format?: Maybe<Scalars['Int']['output']>;
   indent?: Maybe<Scalars['Int']['output']>;
   listType?: Maybe<ListType>;

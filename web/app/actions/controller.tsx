@@ -129,7 +129,8 @@ export default createController(routes, {
         // Its summary, or what its body says. The picture it features, or its first.
         const description = post.summary || postExcerpt(post.editorState);
         const image =
-          uploadImage(post.featuredMedia?.[0], post.title) ?? postPicture(post.editorState);
+          uploadImage(post.featuredMedia?.[0], post.title, site) ??
+          postPicture(post.editorState, site);
         return renderPage(context, <PostPage post={post} />, {
           title: post.title,
           description,
@@ -211,12 +212,13 @@ export default createController(routes, {
             }),
           been > 0 && context.t('venues.description.been', { count: been }),
         ];
-        const image = uploadImage(venue.featuredMedia?.[0], name);
+        const site = siteUrl(context, root);
+        const image = uploadImage(venue.featuredMedia?.[0], name, site);
         return renderPage(context, <VenuePage data={every} />, {
           title: name,
           description: description.filter(Boolean).join(' '),
           image,
-          data: [musicVenue(siteUrl(context, root), venue, image?.url)],
+          data: [musicVenue(site, venue, image?.url)],
         });
       },
     },
@@ -298,7 +300,7 @@ export default createController(routes, {
 
     async podcastFeed(context) {
       const data = await context.gql.query<PodcastFeedQuery>(feedQuery, { first: ALL_EPISODES });
-      return new Response(feedTemplate(data), {
+      return new Response(feedTemplate(data, context.url.origin), {
         headers: { 'Content-Type': 'application/xml' },
       });
     },

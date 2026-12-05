@@ -281,6 +281,7 @@ describe('admin media picker', () => {
           // What the post editor's image block keeps
           image: {
             id: 'm1',
+            fileName: 'w.jpg',
             destination: '2024/05',
             crops: [
               { fileName: 'w-150.jpg', width: 150 },
@@ -291,10 +292,10 @@ describe('admin media picker', () => {
         {
           id: 'm2',
           title: '',
-          thumb: null,
-          preview: null,
+          thumb: `${storage}/2024/06/x.jpg`,
+          preview: `${storage}/2024/06/x.jpg`,
           audio: null,
-          image: { id: 'm2', destination: '2024/06', crops: [] },
+          image: { id: 'm2', fileName: 'x.jpg', destination: '2024/06', crops: [] },
         },
       ],
       endCursor: 'next',

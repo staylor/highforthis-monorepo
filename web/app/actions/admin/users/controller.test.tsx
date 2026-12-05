@@ -1,7 +1,13 @@
 import * as assert from 'remix/assert';
 import { describe, it } from 'remix/test';
 
-import { acceptTestSession, get, post, stubGraphQL } from '#/actions/admin/test-support.ts';
+import {
+  acceptTestSession,
+  get,
+  invalid,
+  post,
+  stubGraphQL,
+} from '#/actions/admin/test-support.ts';
 
 const users = {
   count: 2,
@@ -101,10 +107,11 @@ describe('admin users', () => {
       email: 'ada@example.com',
       password: '0123456789',
       bio: '42',
+      roles: [],
     });
   });
 
-  it("edits a user, leaving the password alone when it's left empty", async (t) => {
+  it('clears the last role and keeps the password when its field is empty', async (t) => {
     const user = {
       id: 'u1',
       name: 'Ada',
@@ -137,9 +144,21 @@ describe('admin users', () => {
       // GraphQL keeps the password it has when it's sent null, and clears the bio
       variables: {
         id: 'u1',
-        input: { name: 'Ada L', email: 'ada@example.com', password: null, bio: null },
+        input: { name: 'Ada L', email: 'ada@example.com', password: null, bio: null, roles: [] },
       },
     });
+  });
+
+  it('keeps all roles deselected when an edit fails validation', async (t) => {
+    stubGraphQL(t, {
+      UserEdit: { user: { id: 'u1', name: 'Ada', roles: ['admin'] } },
+      UpdateUser: invalid('Invalid email'),
+    });
+    const response = await post('/admin/user/u1', 'name=Ada&email=&password=&bio=');
+    assert.equal(response.status, 422);
+    const html = await response.text();
+    assert.match(html, /<select name="roles" multiple/);
+    assert.doesNotMatch(html, /<option value="admin" selected/);
   });
 
   it("answers 404 for a user that doesn't exist", async (t) => {

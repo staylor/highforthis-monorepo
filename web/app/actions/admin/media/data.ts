@@ -93,10 +93,12 @@ interface Crop {
 const cropUrl = (
   destination: string,
   crops: ReadonlyArray<Crop | null> | null | undefined,
-  width: number
+  width: number,
+  original?: string
 ) => {
   const crop = crops?.find((c) => c?.width === width);
-  return crop ? uploadUrl(destination, crop.fileName) : null;
+  const fileName = crop?.fileName ?? original;
+  return fileName ? uploadUrl(destination, fileName) : null;
 };
 
 export function selectedMedia(
@@ -104,7 +106,10 @@ export function selectedMedia(
 ): SelectedMedia[] {
   return (media ?? []).filter(Boolean).map((upload) => ({
     id: upload!.id,
-    preview: 'crops' in upload! ? cropUrl(upload!.destination, upload!.crops, 300) : null,
+    preview:
+      'crops' in upload!
+        ? cropUrl(upload!.destination, upload!.crops, 300, upload!.fileName)
+        : null,
     audio: upload!.type === 'audio' ? uploadUrl(upload!.destination, upload!.fileName) : null,
   }));
 }
@@ -138,11 +143,12 @@ export async function loadMediaPickerPage({
   });
   const items = (uploads?.edges ?? []).map(({ node }) => {
     const crops = 'crops' in node ? node.crops : 'images' in node ? node.images : null;
+    const original = 'crops' in node ? node.fileName : undefined;
     return {
       id: node.id,
       title: node.title ?? '',
-      thumb: cropUrl(node.destination, crops, 150),
-      preview: cropUrl(node.destination, crops, 300),
+      thumb: cropUrl(node.destination, crops, 150, original),
+      preview: cropUrl(node.destination, crops, 300, original),
       audio: 'images' in node ? uploadUrl(node.destination, node.fileName) : null,
       // What the post editor's image block keeps
       image:
@@ -150,6 +156,7 @@ export async function loadMediaPickerPage({
           ? {
               id: node.id,
               destination: node.destination,
+              fileName: node.fileName,
               crops: node.crops.filter(Boolean).map((crop) => ({
                 fileName: crop!.fileName,
                 width: crop!.width,

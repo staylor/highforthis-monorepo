@@ -46,7 +46,13 @@ vi.mock('#/database/db', () => ({ default: db }));
 const crops = (id: string) => [{ fileName: `${id}-640.jpg`, width: 640, height: 480, fileSize: 1 }];
 
 // An image as its query loads it, with its crops
-const image = (id: string) => ({ id, type: 'image', crops: crops(id) });
+const image = (id: string) => ({
+  id,
+  type: 'image',
+  destination: '2024/01',
+  fileName: id + '.jpg',
+  crops: crops(id),
+});
 
 // What the artwork on the home page and /posts asks for
 const artworkQuery = /* GraphQL */ `
@@ -154,7 +160,12 @@ describe('posts', () => {
     expect(JSON.parse(state.forEditing)).toEqual(
       tree({
         ...media,
-        image: { id: 'body-1', crops: [{ fileName: 'body-1-640.jpg', width: 640 }] },
+        image: {
+          id: 'body-1',
+          destination: '2024/01',
+          fileName: 'body-1.jpg',
+          crops: [{ fileName: 'body-1-640.jpg', width: 640 }],
+        },
       })
     );
     const guest = await server.executeOperation({ query }, { contextValue: {} });
@@ -214,11 +225,52 @@ describe('posts', () => {
     );
   });
 
-  describe('a post’s albums', () => {
-    type Children = {
-      posts: { edges: { node: { editorState: { root: { children: object[] } } } }[] };
-    };
+  type Children = {
+    posts: { edges: { node: { editorState: { root: { children: object[] } } } }[] };
+  };
 
+  /** The blocks a query of a post's `children` gets, for a post that has these. */
+  async function children(blocks: object[], selection: string) {
+    postsQuery.all.mockResolvedValue([{ editorState: { root: { children: blocks } } }]);
+    const result = await server.executeOperation<Children>(
+      {
+        query: `{ posts(first: 1) { edges { node { editorState { root { children { ${selection} } } } } } } }`,
+      },
+      { contextValue: {} }
+    );
+    if (result.body.kind !== 'single') throw new Error('Expected a single result');
+    expect(result.body.singleResult.errors).toBeUndefined();
+    return result.body.singleResult.data!.posts.edges[0]!.node.editorState.root.children;
+  }
+
+  it('returns each list descendant and its parent at every indentation level', async () => {
+    const list = (child: object) => ({
+      type: 'list',
+      listType: 'number',
+      start: 3,
+      children: [{ type: 'listitem', children: [child] }],
+    });
+    const blocks = [list(list(list({ type: 'text', text: 'Encore', format: 1 })))];
+    const selected = await children(
+      blocks,
+      '... on ListNode { entries { type parentIndex listType start text format } }'
+    );
+    const empty = { listType: null, start: null, text: null, format: null };
+    expect(selected).toEqual([
+      {
+        entries: [
+          { ...empty, type: 'listitem', parentIndex: null },
+          { ...empty, type: 'list', listType: 'number', start: 3, parentIndex: 0 },
+          { ...empty, type: 'listitem', parentIndex: 1 },
+          { ...empty, type: 'list', listType: 'number', start: 3, parentIndex: 2 },
+          { ...empty, type: 'listitem', parentIndex: 3 },
+          { ...empty, type: 'text', text: 'Encore', format: 1, parentIndex: 4 },
+        ],
+      },
+    ]);
+  });
+
+  describe('a post’s albums', () => {
     const record = (id: string, name = 'Record') => ({
       id,
       name,
@@ -227,20 +279,6 @@ describe('posts', () => {
       releaseDate: null,
       artwork: { width: 1000, height: 1000, url: 'https://art.example/{w}x{h}.jpg' },
     });
-
-    /** The blocks a query of a post's `children` gets, for a post that has these. */
-    async function children(blocks: object[], selection: string) {
-      postsQuery.all.mockResolvedValue([{ editorState: { root: { children: blocks } } }]);
-      const result = await server.executeOperation<Children>(
-        {
-          query: `{ posts(first: 1) { edges { node { editorState { root { children { ${selection} } } } } } } }`,
-        },
-        { contextValue: {} }
-      );
-      if (result.body.kind !== 'single') throw new Error('Expected a single result');
-      expect(result.body.singleResult.errors).toBeUndefined();
-      return result.body.singleResult.data!.posts.edges[0]!.node.editorState.root.children;
-    }
 
     it('keep what Apple Music said while it can’t be asked again', async () => {
       vi.useFakeTimers({ toFake: ['Date'] });

@@ -177,7 +177,14 @@ const post = {
         { type: 'paragraph', children: [text('Start with '), text('this one', 1), text('.')] },
         { type: 'image', image: cover },
         { type: 'video', video: video('9') },
-        { type: 'list', listType: 'bullet', children: [{ children: [text('One more')] }] },
+        {
+          type: 'list',
+          listType: 'bullet',
+          entries: [
+            { type: 'listitem', parentIndex: null },
+            { ...text('One more'), parentIndex: 0 },
+          ],
+        },
       ],
     },
   },
@@ -447,28 +454,73 @@ describe('posts', () => {
     assert.ok((described ?? '').length <= 161);
   });
 
-  it('uses the text of bulleted and numbered lists to describe a list-only post', async (t) => {
+  it('renders nested list items and includes their text in a list-only post’s description', async (t) => {
     const children = [
       {
         type: 'list',
-        listType: 'bullet',
-        children: [
-          { children: [text('First '), text('track', 1)] },
-          { children: [text(' ')] },
-          { children: [text('Second'), { type: 'linebreak' }, text('track')] },
+        listType: 'number',
+        start: 3,
+        entries: [
+          { type: 'listitem', parentIndex: null },
+          { ...text('First '), parentIndex: 0 },
+          { ...text('track', 1), parentIndex: 0 },
+          { type: 'listitem', parentIndex: null },
+          { type: 'list', listType: 'bullet', parentIndex: 3 },
+          { type: 'listitem', parentIndex: 4 },
+          { ...text('Second'), parentIndex: 5 },
+          { type: 'linebreak', parentIndex: 5 },
+          { ...text('track'), parentIndex: 5 },
+          { type: 'listitem', parentIndex: null },
+          { ...text('Encore'), parentIndex: 9 },
         ],
       },
-      { type: 'list', listType: 'number', children: [{ children: [text('Encore')] }] },
     ];
     stubGraphQL(t, {
       App,
       Post: { post: { ...post, summary: null, editorState: { root: { children } } } },
     });
     const { html } = await page(routes.post.href({ slug: post.slug }));
+    assert.match(
+      html,
+      /<ol[^>]*start="3"[^>]*><li>First <strong>track<\/strong><ul[^>]*><li>Second<br\s*\/?>track<\/li><\/ul><\/li><li>Encore<\/li><\/ol>/
+    );
     const description = 'First track; Second track; Encore';
     assert.equal(meta(html, 'description'), description);
     assert.equal(meta(html, 'og:description'), description);
     assert.equal(structured(html).BlogPosting.description, description);
+  });
+
+  it('serves a published post that has no editor state', async (t) => {
+    stubGraphQL(t, { App, Post: { post: { ...post, editorState: null } } });
+    const { status, html } = await page(routes.post.href({ slug: post.slug }));
+    assert.equal(status, 200);
+    assert.match(html, /<h1[^>]*>Best of 2024<\/h1>/);
+  });
+
+  it('renders and shares the original upload when a post image has no crops', async (t) => {
+    const previous = process.env.UPLOADS_URL;
+    process.env.UPLOADS_URL = '/media/';
+    t.after(() => {
+      if (previous === undefined) delete process.env.UPLOADS_URL;
+      else process.env.UPLOADS_URL = previous;
+    });
+    const image = {
+      id: 'original',
+      destination: '2024/05',
+      fileName: 'Live photo.jpg',
+      altText: 'Live on stage',
+      width: 210,
+      height: 140,
+      crops: [],
+    };
+    const editorState = { root: { children: [{ type: 'image', image }] } };
+    stubGraphQL(t, { App, Post: { post: { ...post, featuredMedia: [], editorState } } });
+    const { html } = await page(routes.post.href({ slug: post.slug }));
+    const url = '/media/2024/05/Live%20photo.jpg';
+    assert.ok(html.includes(`src="${url}"`));
+    assert.equal(meta(html, 'og:image'), 'https://highforthis.com' + url);
+    assert.equal(meta(html, 'og:image:width'), '210');
+    assert.equal(meta(html, 'og:image:height'), '140');
   });
 
   it("links a post to this site when the site's address isn't known", async (t) => {

@@ -93,5 +93,10 @@ export function createUser(args: FormArgs) {
 }
 
 export function updateUser({ id, ...args }: FormArgs & { id: string }) {
-  return submitForm({ ...args, mutation: updateUserMutation, variables: { id }, textFields });
+  return submitForm({
+    ...args,
+    mutation: updateUserMutation,
+    variables: { id, input: { roles: [] } },
+    textFields,
+  });
 }

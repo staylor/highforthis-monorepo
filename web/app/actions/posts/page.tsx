@@ -125,6 +125,9 @@ export const postQuery = gql`
                 id
                 altText
                 destination
+                fileName
+                height
+                width
                 crops {
                   fileName
                   height
@@ -140,13 +143,13 @@ export const postQuery = gql`
             ... on ListNode {
               listType
               start
-              children {
-                ... on ListItemNode {
-                  children {
-                    ...TextNodes_linebreakNode
-                    ...TextNodes_textNode
-                  }
-                }
+              entries {
+                format
+                listType
+                parentIndex
+                start
+                text
+                type
               }
             }
           }
@@ -157,6 +160,9 @@ export const postQuery = gql`
         destination
         ... on ImageUpload {
           altText
+          fileName
+          height
+          width
           crops {
             fileName
             height
@@ -182,7 +188,7 @@ export function PostPage(handle: Handle<{ post: NonNullable<PostQuery['post']> }
         <PostContent
           listenLabel={t('artists.listen')}
           playLabel={(title) => t('videos.play', { title })}
-          editorState={post.editorState as any}
+          editorState={post.editorState}
         />
       </article>
     );

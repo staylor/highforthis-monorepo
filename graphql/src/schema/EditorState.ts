@@ -109,7 +109,19 @@ const EditorState = `#graphql
     version: Int
   }
 
+  """A descendant of a list in reading order. A direct child's parentIndex is null."""
+  type ListEntry {
+    parentIndex: Int
+    type: String!
+    listType: ListType
+    start: Int
+    text: String
+    format: Int
+  }
+
   type ListNode implements LexicalNode & ElementNodeType {
+    """All list items, nested lists, text runs and line breaks at every depth."""
+    entries: [ListEntry!]!
     children: [EditorNode]
     direction: ElementDirection
     format: Int

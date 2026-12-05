@@ -22,19 +22,13 @@ const cropWidths: Record<string, number> = {
   THUMB: 150,
 };
 
-/** The image as the editor shows it: the crop for its size, or the first crop. */
+/** The image as the editor shows it: the crop for its size, the first crop, or the original. */
 function renderImage(image: ImageUpload | null, size: string) {
   if (!image) {
     return null;
   }
 
-  // this logic is insufficient, it assumes all images are at least 640px,
-  // else it goes down to the next size, which is probably too small
-  // probably want to use the original size, but that might be too big
-  const crop = image.crops.find((c) => c.width === cropWidths[size]) ?? image.crops[0];
-  if (!crop) {
-    return null;
-  }
+  const crop = image.crops.find((c) => c.width === cropWidths[size]) ?? image.crops[0] ?? image;
 
   const img = document.createElement('img');
   img.className = 'editor-image';

@@ -53,7 +53,9 @@ export async function saveAppleMusic(
       if (values.appleId !== undefined || values.url !== undefined) {
         await tx.update(appleMusicData, id, values);
       }
-      await tx.deleteMany(appleMusicGenres, { where: { appleMusicDataId: id } });
+      if (details.genreNames !== undefined) {
+        await tx.deleteMany(appleMusicGenres, { where: { appleMusicDataId: id } });
+      }
     }
     if (details.genreNames?.length) {
       await tx.createMany(

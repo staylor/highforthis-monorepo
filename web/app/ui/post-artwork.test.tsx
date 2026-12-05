@@ -11,6 +11,7 @@ function image(id: string, widths = [300, 640]) {
     crops: widths.map((width) => ({ fileName: `${id}-${width}.jpg`, width })),
     destination: 'posts',
     id,
+    fileName: id + '.jpg',
   };
 }
 
@@ -63,6 +64,15 @@ describe('PostArtwork', () => {
     );
     assert.equal(sources(html).length, 3);
     assert.match(html, />\+3</);
+  });
+
+  it('includes the original image in post artwork when it has no crops', async () => {
+    const data = post(0);
+    data.featuredMedia = [image('cover', [])];
+    const html = await renderToString(<PostArtwork post={data} seed="seed" variant="collage" />);
+    assert.deepEqual(sources(html), [
+      'https://storage.googleapis.com/wonderboymusic/posts/cover.jpg',
+    ]);
   });
 
   it('falls back to featured media when the editor has no images', async () => {

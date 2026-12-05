@@ -11,7 +11,7 @@ import type {
   HeadingNode,
   ImageNode,
   ImageUpload,
-  ListItemNode,
+  ListEntry,
   ListNode,
   QuoteNode,
   TextNode,
@@ -57,17 +57,15 @@ const FORMATS: [bit: number, wrap: (children: RemixNode) => RemixNode][] = [
 ];
 
 /** Text runs with their Lexical formatting. */
-function textNodes(nodes: TextNode[]): RemixNode[] {
-  return nodes.map((node) => {
-    if (node.type === 'linebreak') {
-      return <br />;
-    }
-    const format = node.format ?? 0;
-    return FORMATS.reduce<RemixNode>(
-      (children, [bit, wrap]) => (format & bit ? wrap(children) : children),
-      node.text
-    );
-  });
+function textRun(node: Pick<TextNode, 'type' | 'format' | 'text'>): RemixNode {
+  if (node.type === 'linebreak') {
+    return <br />;
+  }
+  const format = node.format ?? 0;
+  return FORMATS.reduce<RemixNode>(
+    (children, [bit, wrap]) => (format & bit ? wrap(children) : children),
+    node.text
+  );
 }
 
 function isEmptyText(nodes: TextNode[]) {
@@ -163,6 +161,59 @@ function albumName({ album, ...saved }: AlbumNode) {
   return artistName && name ? `${artistName} – ${name}` : '';
 }
 
+interface ListBranch extends ListEntry {
+  children: ListBranch[];
+}
+
+function listChildren(entries: ListEntry[]) {
+  const roots: ListBranch[] = [];
+  const nodes: ListBranch[] = entries.map((entry) => ({ ...entry, children: [] }));
+  for (const node of nodes) {
+    const parent = typeof node.parentIndex === 'number' ? nodes[node.parentIndex].children : roots;
+    parent.push(node);
+  }
+  return roots;
+}
+
+function renderList(list: Pick<ListNode, 'listType' | 'start'>, children: ListBranch[]): RemixNode {
+  const items: RemixNode[][] = [];
+  for (const item of children) {
+    if (item.type !== 'listitem') continue;
+    const parts = item.children;
+    if (parts.every((part) => part.type !== 'list' && !part.text?.trim())) continue;
+    const content = parts.map((part) =>
+      part.type === 'list' ? renderList(part, part.children) : textRun(part)
+    );
+    // Lexical puts an indented list in its own wrapper item after the item it belongs to.
+    const previous = items.at(-1);
+    if (previous && parts.every((part) => part.type === 'list')) previous.push(...content);
+    else items.push(content);
+  }
+  if (items.length === 0) return null;
+  const rows = items.map((content) => <li>{content}</li>);
+  return list.listType === ListType.Number ? (
+    <ol mix={orderedList} start={list.start ?? undefined}>
+      {rows}
+    </ol>
+  ) : (
+    <ul mix={unorderedList}>{rows}</ul>
+  );
+}
+
+/** Each item's text, keeping adjacent formatted runs together in reading order. */
+function listExcerpt(entries: ListEntry[]) {
+  const items: string[] = [];
+  let parent: number | null | undefined;
+  for (const entry of entries) {
+    const text = entry.type === 'linebreak' ? ' ' : entry.text;
+    if (!text) continue;
+    if (items.length && entry.parentIndex === parent) items[items.length - 1] += text;
+    else items.push(text);
+    parent = entry.parentIndex;
+  }
+  return items.map((item) => item.trim()).filter(Boolean);
+}
+
 /** A post with less prose than this can be described by its headings and lists. */
 const A_SENTENCE = 40;
 
@@ -187,7 +238,7 @@ export function postExcerpt(editorState?: Partial<EditorState> | null) {
       case 'album':
         return albumName(block as AlbumNode);
       case 'list':
-        return ((block as ListNode).children ?? []).map(plainText);
+        return listExcerpt((block as ListNode).entries);
       default:
         return [];
     }
@@ -196,7 +247,10 @@ export function postExcerpt(editorState?: Partial<EditorState> | null) {
 }
 
 /** The first picture in a post, to share it with: an album's cover, or a picture. */
-export function postPicture(editorState?: Partial<EditorState> | null): SharedImage | undefined {
+export function postPicture(
+  editorState?: Partial<EditorState> | null,
+  site?: string
+): SharedImage | undefined {
   for (const block of editorState?.root?.children ?? []) {
     if (block?.type === 'album') {
       const album = block as AlbumNode;
@@ -205,7 +259,8 @@ export function postPicture(editorState?: Partial<EditorState> | null): SharedIm
         return { url: album.album.cover, width: 640, height: 640, alt: albumName(album) };
       }
     }
-    const image = block?.type === 'image' && uploadImage((block as ImageNode).image);
+    const image =
+      block?.type === 'image' && uploadImage((block as ImageNode).image, undefined, site);
     if (image) {
       return image;
     }
@@ -216,20 +271,20 @@ export function postPicture(editorState?: Partial<EditorState> | null): SharedIm
 /** Renders a post's Lexical JSON from GraphQL, without Lexical. */
 export function PostContent(
   handle: Handle<{
-    editorState: Partial<EditorState>;
+    editorState: Partial<EditorState> | null;
     listenLabel: string;
     /** What a video's picture does, for screen readers: "Play" and the video's title. */
     playLabel: (title: string) => string;
   }>
 ) {
   return () => {
-    const blocks = handle.props.editorState.root?.children ?? [];
+    const blocks = handle.props.editorState?.root?.children ?? [];
     const levels = headingLevels(blocks);
     // The first image shown can be on the screen as the post opens, so it loads right away
     const firstImage = blocks.findIndex(
       (elem) =>
         (elem?.type === 'album' && (elem as AlbumNode).album?.cover) ||
-        (elem?.type === 'image' && (elem as ImageNode).image?.crops?.length)
+        (elem?.type === 'image' && (elem as ImageNode).image)
     );
     return blocks.map((elem, idx) => {
       switch (elem?.type) {
@@ -273,7 +328,7 @@ export function PostContent(
           const children = (elem as CodeNode).children as TextNode[];
           return isEmptyText(children) ? null : (
             <pre key={`pre-${idx}`} mix={code}>
-              {textNodes(children)}
+              {children.map(textRun)}
             </pre>
           );
         }
@@ -281,16 +336,16 @@ export function PostContent(
           const look = headingLook(elem);
           return look ? (
             <PostHeading key={`heading-${idx}`} look={look} level={levels[idx]}>
-              {textNodes((elem as HeadingNode).children as TextNode[])}
+              {((elem as HeadingNode).children as TextNode[]).map(textRun)}
             </PostHeading>
           ) : null;
         }
         case 'image': {
           const image = (elem as ImageNode).image as ImageUpload;
-          if (!image?.crops?.length) {
+          if (!image) {
             return null;
           }
-          const crop = image.crops.find(({ width }) => width === 640) || image.crops[0];
+          const crop = image.crops.find(({ width }) => width === 640) ?? image.crops[0] ?? image;
           // Its size holds its place, so the text below doesn't jump down once it loads. The rest
           // load as they near the screen, rather than all at once.
           return (
@@ -299,8 +354,8 @@ export function PostContent(
               mix={contentImage}
               alt={image.altText ?? ''}
               src={uploadUrl(image.destination, crop.fileName)}
-              width={crop.width}
-              height={crop.height}
+              width={crop.width ?? undefined}
+              height={crop.height ?? undefined}
               loading={idx === firstImage ? undefined : 'lazy'}
               decoding="async"
             />
@@ -308,27 +363,13 @@ export function PostContent(
         }
         case 'list': {
           const list = elem as ListNode;
-          const items = (list.children as ListItemNode[])
-            .filter((item) => !isEmptyText(item.children as TextNode[]))
-            .map((item) => <li>{textNodes(item.children as TextNode[])}</li>);
-          if (items.length === 0) {
-            return null;
-          }
-          return list.listType === ListType.Number ? (
-            <ol key={`list-${idx}`} mix={orderedList} start={list.start ?? undefined}>
-              {items}
-            </ol>
-          ) : (
-            <ul key={`list-${idx}`} mix={unorderedList}>
-              {items}
-            </ul>
-          );
+          return renderList(list, listChildren(list.entries));
         }
         case 'paragraph': {
           const children = (elem as ElementNode).children as TextNode[];
           return isEmptyText(children) ? null : (
             <p key={`paragraph-${idx}`} mix={paragraph}>
-              {textNodes(children)}
+              {children.map(textRun)}
             </p>
           );
         }
@@ -336,7 +377,7 @@ export function PostContent(
           const children = (elem as QuoteNode).children as TextNode[];
           return isEmptyText(children) ? null : (
             <blockquote key={`quote-${idx}`} mix={quote}>
-              {textNodes(children)}
+              {children.map(textRun)}
             </blockquote>
           );
         }

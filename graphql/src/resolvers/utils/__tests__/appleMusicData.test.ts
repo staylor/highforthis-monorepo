@@ -157,11 +157,21 @@ describe('saveAppleMusic', () => {
     ]);
   });
 
+  it('clears genres when the update explicitly supplies an empty list', async () => {
+    tx.findOne.mockResolvedValue({ id: 'data-1', artistId: 'artist-1' });
+    await saveAppleMusic('artist-1', { genreNames: [] });
+    expect(tx.deleteMany).toHaveBeenCalledExactlyOnceWith(appleMusicGenres, {
+      where: { appleMusicDataId: 'data-1' },
+    });
+    expect(tx.createMany).not.toHaveBeenCalled();
+  });
+
   it('updates the ID and URL it was given', async () => {
     tx.findOne.mockResolvedValue({ id: 'data-1', artistId: 'artist-1' });
 
     await saveAppleMusic('artist-1', { id: '9', url: null });
 
+    expect(tx.deleteMany).not.toHaveBeenCalled();
     expect(tx.update).toHaveBeenCalledExactlyOnceWith(appleMusicData, 'data-1', {
       appleId: '9',
       url: null,

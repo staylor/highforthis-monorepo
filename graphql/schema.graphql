@@ -358,6 +358,18 @@ type LinebreakNode implements LexicalNode {
   version: Int
 }
 
+"""
+A descendant of a list in reading order. A direct child's parentIndex is null.
+"""
+type ListEntry {
+  format: Int
+  listType: ListType
+  parentIndex: Int
+  start: Int
+  text: String
+  type: String!
+}
+
 type ListItemNode implements ElementNodeType & LexicalNode {
   checked: Boolean
   children: [EditorNode]
@@ -372,6 +384,10 @@ type ListItemNode implements ElementNodeType & LexicalNode {
 type ListNode implements ElementNodeType & LexicalNode {
   children: [EditorNode]
   direction: ElementDirection
+  """
+  All list items, nested lists, text runs and line breaks at every depth.
+  """
+  entries: [ListEntry!]!
   format: Int
   indent: Int
   listType: ListType

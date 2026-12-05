@@ -1,7 +1,16 @@
-// Where an upload is stored. Browser code uses it too, such as the post editor's images.
-export const uploadUrl = (destination: string, fileName: string) => {
-  return `https://storage.googleapis.com/wonderboymusic/${destination}/${fileName}`;
-};
+/** The public mount for relative upload paths, also compiled into the post editor's browser module. */
+export const uploadsBase = () =>
+  process.env.UPLOADS_URL ||
+  `https://storage.googleapis.com/${process.env.GCS_BUCKET || 'wonderboymusic'}`;
+
+/** RSS and sharing need absolute URLs even when uploads are served from a path on this site. */
+export function uploadUrl(destination: string, fileName: string, site?: string) {
+  const path = [...destination.split('/').filter(Boolean), fileName]
+    .map(encodeURIComponent)
+    .join('/');
+  const url = `${uploadsBase().replace(/\/+$/, '')}/${path}`;
+  return site ? new URL(url, site).href : url;
+}
 
 /**
  * The thumbnail to show for a video: the widest of the sizes that fit a grid, or, for a video on

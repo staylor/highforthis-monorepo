@@ -35,25 +35,32 @@ const WIDEST = 2000;
 
 interface Upload {
   destination: string;
+  fileName?: string;
+  width?: number | null;
+  height?: number | null;
   altText?: string | null;
   crops?: readonly { fileName: string; width: number; height?: number | null }[] | null;
 }
 
 /**
  * An uploaded picture, in the narrowest of its sizes that's as wide as a shared link shows one,
- * or failing that the widest it has short of too wide. Nothing for an upload without sizes, as
- * one that isn't a picture is.
+ * or the widest suitable crop. An image without crops uses its original file.
  */
-export function uploadImage(upload?: Upload | null, alt?: string | null): SharedImage | undefined {
+export function uploadImage(
+  upload?: Upload | null,
+  alt?: string | null,
+  site?: string
+): SharedImage | undefined {
   const crops = (upload?.crops ?? []).toSorted((a, b) => a.width - b.width);
   const fitting = crops.filter(({ width }) => width <= WIDEST);
-  const crop = fitting.find(({ width }) => width >= SHARED_WIDTH) ?? fitting.at(-1) ?? crops[0];
-  if (!upload || !crop) {
+  const crop =
+    fitting.find(({ width }) => width >= SHARED_WIDTH) ?? fitting.at(-1) ?? crops[0] ?? upload;
+  if (!upload || !crop?.fileName) {
     return undefined;
   }
   return {
-    url: uploadUrl(upload.destination, crop.fileName),
-    width: crop.width,
+    url: uploadUrl(upload.destination, crop.fileName, site),
+    width: crop.width ?? undefined,
     height: crop.height ?? undefined,
     alt: upload.altText || alt || undefined,
   };

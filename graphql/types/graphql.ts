@@ -427,6 +427,17 @@ export type LinebreakNode = LexicalNode & {
   version?: Maybe<Scalars['Int']['output']>;
 };
 
+/** A descendant of a list in reading order. A direct child's parentIndex is null. */
+export type ListEntry = {
+  __typename?: 'ListEntry';
+  format?: Maybe<Scalars['Int']['output']>;
+  listType?: Maybe<ListType>;
+  parentIndex?: Maybe<Scalars['Int']['output']>;
+  start?: Maybe<Scalars['Int']['output']>;
+  text?: Maybe<Scalars['String']['output']>;
+  type: Scalars['String']['output'];
+};
+
 export type ListItemNode = ElementNodeType &
   LexicalNode & {
     __typename?: 'ListItemNode';
@@ -445,6 +456,8 @@ export type ListNode = ElementNodeType &
     __typename?: 'ListNode';
     children?: Maybe<Array<Maybe<EditorNode>>>;
     direction?: Maybe<ElementDirection>;
+    /** All list items, nested lists, text runs and line breaks at every depth. */
+    entries: Array<ListEntry>;
     format?: Maybe<Scalars['Int']['output']>;
     indent?: Maybe<Scalars['Int']['output']>;
     listType?: Maybe<ListType>;
@@ -1426,6 +1439,7 @@ export type ResolversTypes = {
   Int: ResolverTypeWrapper<Scalars['Int']['output']>;
   LexicalNode: ResolverTypeWrapper<EditorNodeData>;
   LinebreakNode: ResolverTypeWrapper<EditorNodeData>;
+  ListEntry: ResolverTypeWrapper<ListEntry>;
   ListItemNode: ResolverTypeWrapper<EditorNodeData>;
   ListNode: ResolverTypeWrapper<EditorNodeData>;
   ListType: ListType;
@@ -1543,6 +1557,7 @@ export type ResolversParentTypes = {
   Int: Scalars['Int']['output'];
   LexicalNode: EditorNodeData;
   LinebreakNode: EditorNodeData;
+  ListEntry: ListEntry;
   ListItemNode: EditorNodeData;
   ListNode: EditorNodeData;
   Listing: Omit<Listing, 'show'> & { show?: Maybe<ResolversParentTypes['Show']> };
@@ -1940,6 +1955,18 @@ export type LinebreakNodeResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 };
 
+export type ListEntryResolvers<
+  ContextType = AppContext,
+  ParentType extends ResolversParentTypes['ListEntry'] = ResolversParentTypes['ListEntry'],
+> = {
+  format?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  listType?: Resolver<Maybe<ResolversTypes['ListType']>, ParentType, ContextType>;
+  parentIndex?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  start?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  text?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  type?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+};
+
 export type ListItemNodeResolvers<
   ContextType = AppContext,
   ParentType extends ResolversParentTypes['ListItemNode'] = ResolversParentTypes['ListItemNode'],
@@ -1961,6 +1988,7 @@ export type ListNodeResolvers<
 > = {
   children?: Resolver<Maybe<Array<Maybe<ResolversTypes['EditorNode']>>>, ParentType, ContextType>;
   direction?: Resolver<Maybe<ResolversTypes['ElementDirection']>, ParentType, ContextType>;
+  entries?: Resolver<Array<ResolversTypes['ListEntry']>, ParentType, ContextType>;
   format?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   indent?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   listType?: Resolver<Maybe<ResolversTypes['ListType']>, ParentType, ContextType>;
@@ -2733,6 +2761,7 @@ export type Resolvers<ContextType = AppContext> = {
   ImportListingsResult?: ImportListingsResultResolvers<ContextType>;
   LexicalNode?: LexicalNodeResolvers<ContextType>;
   LinebreakNode?: LinebreakNodeResolvers<ContextType>;
+  ListEntry?: ListEntryResolvers<ContextType>;
   ListItemNode?: ListItemNodeResolvers<ContextType>;
   ListNode?: ListNodeResolvers<ContextType>;
   Listing?: ListingResolvers<ContextType>;

@@ -56,11 +56,11 @@ const podcastQuery = gql`
 `;
 
 /** The podcast's picture, which its episodes share: the file as it was uploaded. */
-function podcastImage({ podcastSettings }: RootData): SharedImage | undefined {
+function podcastImage({ podcastSettings }: RootData, site: string): SharedImage | undefined {
   const image = podcastSettings?.image;
   return image
     ? {
-        url: uploadUrl(image.destination, image.fileName),
+        url: uploadUrl(image.destination, image.fileName, site),
         alt: podcastSettings.title ?? undefined,
       }
     : undefined;
@@ -86,7 +86,8 @@ export default createController(routes.podcast, {
       ]);
       const { podcastSettings } = root;
       const { t } = context;
-      const image = podcastImage(root);
+      const site = siteUrl(context, root);
+      const image = podcastImage(root, site);
       // Named for the podcast, unless it has the site's name, which every title ends with
       const named = podcastSettings?.title && podcastSettings.title !== siteName(context, root);
       const title = named ? t('podcast.title', { title: podcastSettings.title }) : t('nav.podcast');
@@ -117,7 +118,7 @@ export default createController(routes.podcast, {
           description: podcastSettings?.description,
           image,
           data: podcastSettings?.title
-            ? [podcastSeries(siteUrl(context, root), podcastSettings, image?.url)]
+            ? [podcastSeries(site, podcastSettings, image?.url)]
             : undefined,
         }
       );
@@ -135,7 +136,7 @@ export default createController(routes.podcast, {
       }
       const { audio } = podcast;
       const site = siteUrl(context, root);
-      const image = podcastImage(root);
+      const image = podcastImage(root, site);
       return renderPage(
         context,
         <Podcast
@@ -158,7 +159,7 @@ export default createController(routes.podcast, {
           data: [
             podcastEpisode(site, podcast, {
               description: summarize(podcast.description),
-              audioUrl: audio ? uploadUrl(audio.destination, audio.fileName) : undefined,
+              audioUrl: audio ? uploadUrl(audio.destination, audio.fileName, site) : undefined,
               series: root.podcastSettings,
             }),
             breadcrumbs(site, [

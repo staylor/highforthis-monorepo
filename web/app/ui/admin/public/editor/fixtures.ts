@@ -7,6 +7,7 @@ import type { ImageUpload, Video } from '#/types/graphql.ts';
 export const image = {
   id: 'image-1',
   destination: '2024/03',
+  fileName: 'album.jpg',
   crops: [
     { fileName: 'album-640x0.jpg', width: 640 },
     { fileName: 'album-150x150.jpg', width: 150 },

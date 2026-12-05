@@ -2,12 +2,40 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import resolvers from '../Video';
 
-const { update } = vi.hoisted(() => ({ update: vi.fn() }));
+const db = vi.hoisted(() => ({ update: vi.fn(), create: vi.fn(), find: vi.fn(), count: vi.fn() }));
+const { update } = db;
 
-vi.mock('#/database/db', () => ({ default: { update } }));
+vi.mock('#/database/db', () => ({ default: db }));
 
 const updateVideo = (input: Record<string, unknown>) =>
   resolvers.Mutation.updateVideo({}, { id: 'video-1', input });
+
+describe('createVideo', () => {
+  const input = {
+    title: 'Show Night',
+    year: 2026,
+    publishedAt: 0,
+    dataId: 'v',
+    dataPlaylistId: 'p',
+  };
+
+  it('creates a video at the permalink supplied by the caller', async () => {
+    await resolvers.Mutation.createVideo({}, { input: { ...input, slug: 'custom-permalink' } });
+    expect(db.create).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ slug: 'custom-permalink' })
+    );
+  });
+
+  it('generates a unique permalink for a caller that leaves the slug empty', async () => {
+    db.count.mockResolvedValueOnce(1).mockResolvedValueOnce(0);
+    await resolvers.Mutation.createVideo({}, { input: { ...input, slug: '' } });
+    expect(db.create).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ slug: 'show-night-1' })
+    );
+  });
+});
 
 describe('updateVideo', () => {
   beforeEach(() => {

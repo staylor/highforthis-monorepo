@@ -81,7 +81,7 @@ describe('post editor', () => {
     assert.equal(root.querySelector('h3')?.textContent, 'Best albums');
     assert.equal(
       root.querySelector('img')?.getAttribute('src'),
-      `https://storage.googleapis.com/wonderboymusic/${image.destination}/album-640x0.jpg`
+      'https://storage.googleapis.com/wonderboymusic/2024/03/album-640x0.jpg'
     );
     assert.notEqual(root.querySelector(`img[alt="${video.title}"]`), null);
 
@@ -96,6 +96,25 @@ describe('post editor', () => {
     assert.equal(root.querySelector('ul ol li')?.textContent, 'Nested');
     assert.equal(nested.start, 3);
     assert.equal(nested.children[0].children[0].text, 'Nested');
+  });
+
+  it('shows and saves an uploaded image without crops', (t) => {
+    const previous = process.env.UPLOADS_URL;
+    process.env.UPLOADS_URL = 'https://cdn.example.com/media/';
+    t.after(() => {
+      if (previous === undefined) delete process.env.UPLOADS_URL;
+      else process.env.UPLOADS_URL = previous;
+    });
+    const original = { type: 'image', version: 1, image: { ...image, crops: [] }, size: 'FEATURE' };
+    const { root, saved } = mountEditor(t, {
+      root: { ...savedPost.root, children: [original] },
+    });
+    assert.equal(
+      root.querySelector('img.editor-image')?.getAttribute('src'),
+      'https://cdn.example.com/media/2024/03/album.jpg',
+      root.innerHTML
+    );
+    assert.deepEqual(saved().root.children[0], savedImage);
   });
 
   it('leaves out images and videos whose media is gone, so the post can be saved', (t) => {

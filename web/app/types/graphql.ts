@@ -947,12 +947,12 @@ export type HomeQueryVariables = Exact<{
 
 export type HomeQuery = { posts: { edges: Array<{ node: { id: string, slug: string, summary: string | null, title: string, editorState: { root: { children: Array<
               | { album: { id: string, artwork: { url: string | null } } | null }
-              | { image: { id: string, destination: string, crops: Array<{ fileName: string, width: number }> } | null }
+              | { image: { id: string, destination: string, fileName: string, crops: Array<{ fileName: string, width: number }> } | null }
               | Record<PropertyKey, never>
              | null> | null } | null } | null, featuredMedia: Array<
           | { id: string, destination: string }
           | { id: string, destination: string }
-          | { id: string, destination: string, crops: Array<{ fileName: string, width: number }> }
+          | { fileName: string, id: string, destination: string, crops: Array<{ fileName: string, width: number }> }
           | { id: string, destination: string }
         > | null } }> } | null, shows: { edges: Array<{ node: { id: string, title: string | null, url: string | null, artists: Array<{ id: string, name: string, slug: string, appleMusic: { id: string | null, artwork: { url: string | null } | null } | null }>, schedule: { localDate: string }, venue: { id: string, name: string, slug: string } } }> } | null, videos: { count: number, edges: Array<{ cursor: string, node: { id: string, dataId: string, slug: string, title: string, thumbnails: Array<{ height: number, url: string, width: number }> } }>, pageInfo: { hasNextPage: boolean | null, hasPreviousPage: boolean | null } } | null };
 
@@ -985,12 +985,12 @@ export type PostsQueryVariables = Exact<{
 
 export type PostsQuery = { posts: { edges: Array<{ cursor: string, node: { id: string, slug: string, summary: string | null, title: string, editorState: { root: { children: Array<
               | { album: { id: string, artwork: { url: string | null } } | null }
-              | { image: { id: string, destination: string, crops: Array<{ fileName: string, width: number }> } | null }
+              | { image: { id: string, destination: string, fileName: string, crops: Array<{ fileName: string, width: number }> } | null }
               | Record<PropertyKey, never>
              | null> | null } | null } | null, featuredMedia: Array<
           | { id: string, destination: string }
           | { id: string, destination: string }
-          | { id: string, destination: string, crops: Array<{ fileName: string, width: number }> }
+          | { fileName: string, id: string, destination: string, crops: Array<{ fileName: string, width: number }> }
           | { id: string, destination: string }
         > | null } }>, pageInfo: { hasNextPage: boolean | null } } | null };
 
@@ -1020,7 +1020,7 @@ export type PostQuery = { post: { id: string, date: number | null, slug: string,
               | { type: string | null, version: number | null }
               | { detail: number | null, format: number | null, mode: Types.TextModeType | null, style: string | null, text: string | null, textFormat: number | null, textStyle: string | null, type: string | null, version: number | null }
               | Record<PropertyKey, never>
-             | null> | null, image: { id: string, altText: string | null, destination: string, crops: Array<{ fileName: string, height: number, width: number }> } | null }
+             | null> | null, image: { id: string, altText: string | null, destination: string, fileName: string, height: number | null, width: number | null, crops: Array<{ fileName: string, height: number, width: number }> } | null }
           | { direction: Types.ElementDirection | null, format: number | null, indent: number | null, type: string | null, version: number | null, children: Array<
               | { type: string | null, version: number | null }
               | { detail: number | null, format: number | null, mode: Types.TextModeType | null, style: string | null, text: string | null, textFormat: number | null, textStyle: string | null, type: string | null, version: number | null }
@@ -1028,14 +1028,9 @@ export type PostQuery = { post: { id: string, date: number | null, slug: string,
              | null> | null }
           | { direction: Types.ElementDirection | null, format: number | null, indent: number | null, type: string | null, version: number | null, listType: Types.ListType | null, start: number | null, children: Array<
               | { type: string | null, version: number | null }
-              | { children: Array<
-                  | { type: string | null, version: number | null }
-                  | { detail: number | null, format: number | null, mode: Types.TextModeType | null, style: string | null, text: string | null, textFormat: number | null, textStyle: string | null, type: string | null, version: number | null }
-                  | Record<PropertyKey, never>
-                 | null> | null }
               | { detail: number | null, format: number | null, mode: Types.TextModeType | null, style: string | null, text: string | null, textFormat: number | null, textStyle: string | null, type: string | null, version: number | null }
               | Record<PropertyKey, never>
-             | null> | null }
+             | null> | null, entries: Array<{ format: number | null, listType: Types.ListType | null, parentIndex: number | null, start: number | null, text: string | null, type: string }> }
           | { direction: Types.ElementDirection | null, format: number | null, indent: number | null, type: string | null, version: number | null, children: Array<
               | { type: string | null, version: number | null }
               | { detail: number | null, format: number | null, mode: Types.TextModeType | null, style: string | null, text: string | null, textFormat: number | null, textStyle: string | null, type: string | null, version: number | null }
@@ -1050,7 +1045,7 @@ export type PostQuery = { post: { id: string, date: number | null, slug: string,
          | null> | null } | null } | null, featuredMedia: Array<
       | { id: string, destination: string }
       | { id: string, destination: string }
-      | { altText: string | null, id: string, destination: string, crops: Array<{ fileName: string, height: number, width: number }> }
+      | { altText: string | null, fileName: string, height: number | null, width: number | null, id: string, destination: string, crops: Array<{ fileName: string, height: number, width: number }> }
       | { id: string, destination: string }
     > | null } | null };
 
@@ -1190,12 +1185,12 @@ export type VideoQuery = { video: { publishedISO: string, id: string, dataId: st
 
 export type PostArtwork_PostFragment = { id: string, editorState: { root: { children: Array<
         | { album: { id: string, artwork: { url: string | null } } | null }
-        | { image: { id: string, destination: string, crops: Array<{ fileName: string, width: number }> } | null }
+        | { image: { id: string, destination: string, fileName: string, crops: Array<{ fileName: string, width: number }> } | null }
         | Record<PropertyKey, never>
        | null> | null } | null } | null, featuredMedia: Array<
     | { id: string, destination: string }
     | { id: string, destination: string }
-    | { id: string, destination: string, crops: Array<{ fileName: string, width: number }> }
+    | { fileName: string, id: string, destination: string, crops: Array<{ fileName: string, width: number }> }
     | { id: string, destination: string }
   > | null };
 

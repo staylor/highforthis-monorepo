@@ -92,7 +92,7 @@ const resolvers = {
   Mutation: {
     async createVideo(_, { input }) {
       const { publishedAt, publishedISO, ...rest } = parseInput(createVideoSchema, input);
-      const slug = await getUniqueSlug(slugsIn(db, videos), rest.title);
+      const slug = rest.slug || (await getUniqueSlug(slugsIn(db, videos), rest.title));
       const id = newId();
       await db.create(videos, { ...rest, id, slug, ...publication(publishedAt, publishedISO) });
       return db.find(videos, id, { with: videoIncludes });

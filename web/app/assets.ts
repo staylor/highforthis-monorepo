@@ -70,7 +70,11 @@ export const assets = createAssetServer({
   scripts: {
     loaders: isHmr ? [componentHmr()] : isProduction ? [dropLexicalDevBuilds] : undefined,
     // Some packages' ESM entries branch on process.env.NODE_ENV, which browsers don't have.
-    define: { 'process.env.NODE_ENV': JSON.stringify(nodeEnv) },
+    define: {
+      'process.env.NODE_ENV': JSON.stringify(nodeEnv),
+      'process.env.UPLOADS_URL': JSON.stringify(process.env.UPLOADS_URL ?? ''),
+      'process.env.GCS_BUCKET': JSON.stringify(process.env.GCS_BUCKET ?? ''),
+    },
   },
 });
 

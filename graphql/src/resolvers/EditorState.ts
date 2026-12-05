@@ -7,7 +7,7 @@ import {
   type InlineFragmentNode,
 } from 'graphql';
 import { inList } from 'remix/data-table';
-import type { Resolvers } from 'types/graphql';
+import type { ListEntry, ListType, Resolvers } from 'types/graphql';
 
 import { createLogger } from '@highforthis/shared/logger';
 
@@ -24,6 +24,10 @@ import { resolveType } from './utils/helpers';
 export interface EditorNodeData {
   children?: EditorNodeData[] | null;
   type?: string;
+  text?: string;
+  format?: number | string;
+  listType?: ListType;
+  start?: number;
   albumId?: string;
   // an album's artist, name and Apple Music page, as they were when the post was saved
   artistName?: string;
@@ -145,6 +149,31 @@ function childrenFor(
   return children.map((child) => (child?.type === 'album' && albumHeading(child)) || child);
 }
 
+// GraphQL selections have a fixed depth. Give readers each part of a list with its parent's
+// index so a deeply indented item takes the same query as a top-level one.
+function listEntries(list: EditorNodeData): ListEntry[] {
+  const entries: ListEntry[] = [];
+  function visitChildren(node: EditorNodeData, parentIndex: number | null) {
+    for (const child of node.children ?? []) {
+      const type = child?.type;
+      if (type === 'list' || type === 'listitem') {
+        const index =
+          entries.push({ parentIndex, type, listType: child.listType, start: child.start }) - 1;
+        visitChildren(child, index);
+      } else if (type === 'text' || type === 'tab' || type === 'linebreak') {
+        entries.push({
+          parentIndex,
+          type,
+          text: child.text,
+          format: typeof child.format === 'number' ? child.format : null,
+        });
+      }
+    }
+  }
+  visitChildren(list, null);
+  return entries;
+}
+
 /** Preserve the entire Lexical tree for editing, including deeply nested lists. */
 async function forEditing(node: EditorNodeData): Promise<object> {
   if (node.type === 'album') {
@@ -164,6 +193,7 @@ async function forEditing(node: EditorNodeData): Promise<object> {
     const image = row && {
       id: row.id,
       destination: row.destination,
+      fileName: row.fileName,
       crops: row.crops.map(({ fileName, width }) => ({ fileName, width })),
     };
     return { ...node, image };
@@ -212,6 +242,7 @@ const resolvers = {
     ),
   },
   ElementNode: { children: childrenFor },
+  ListNode: { entries: listEntries },
   AlbumNode: { album: loadAlbum, url: albumPage },
   ImageNode: {
     image(data) {

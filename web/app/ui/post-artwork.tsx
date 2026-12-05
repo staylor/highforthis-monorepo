@@ -24,6 +24,7 @@ export const postArtworkFragment = gql`
             image {
               id
               destination
+              fileName
               crops {
                 fileName
                 width
@@ -37,6 +38,7 @@ export const postArtworkFragment = gql`
       id
       destination
       ... on ImageUpload {
+        fileName
         crops {
           fileName
           width
@@ -47,6 +49,7 @@ export const postArtworkFragment = gql`
 `;
 
 interface ArtworkImage {
+  fileName: string;
   crops: { fileName: string; width: number }[];
   destination: string;
   id: string;
@@ -129,15 +132,10 @@ const stackSize = {
   height: '7rem',
 } satisfies Styles;
 
-function cropUrl(image: ArtworkImage, targetWidth: number) {
+function displayImage(image: ArtworkImage, targetWidth: number): DisplayImage {
   const crops = [...image.crops].sort((a, b) => a.width - b.width);
   const crop = crops.find(({ width }) => width >= targetWidth) || crops.at(-1);
-  return crop ? uploadUrl(image.destination, crop.fileName) : undefined;
-}
-
-function displayImage(image: ArtworkImage, targetWidth: number): DisplayImage[] {
-  const src = cropUrl(image, targetWidth);
-  return src ? [{ id: image.id, src }] : [];
+  return { id: image.id, src: uploadUrl(image.destination, crop?.fileName ?? image.fileName) };
 }
 
 function hashString(value: string) {
@@ -167,7 +165,7 @@ function postImages(post: PostArtwork_PostFragment, targetWidth: number, seed: s
   const preferredImages = editorImages.length
     ? [...new Map(editorImages.map((image) => [image.id, image])).values()]
     : (post.featuredMedia ?? []).flatMap((media) =>
-        'crops' in media ? displayImage(media as ArtworkImage, targetWidth) : []
+        'crops' in media ? displayImage(media, targetWidth) : []
       );
 
   return randomizeImages(preferredImages, seed);

@@ -6,6 +6,7 @@ import type { SharedImage } from '#/lib/shared-images.ts';
 import type { Thing } from '#/lib/structured-data.ts';
 import { AppProvider, type AppValue } from '#/ui/app-context.tsx';
 import { Layout, Wrapper } from '#/ui/layout.tsx';
+import { uploadsBase } from '#/ui/public/media.ts';
 import { TWITTER_USERNAME } from '#/ui/social-icons.tsx';
 
 import { Announcer, Fonts, Scripts } from './document-parts.tsx';
@@ -102,6 +103,7 @@ export function Document(handle: Handle<DocumentProps>) {
   return () => {
     const { app, title, meta, head, layout = 'app', nonce, children } = handle.props;
     const { podcastSettings, siteSettings } = app.root;
+    const mediaBase = uploadsBase();
 
     return (
       <html lang={siteSettings?.language || 'en'} data-rmx-preserve-attrs="class">
@@ -119,7 +121,7 @@ export function Document(handle: Handle<DocumentProps>) {
               )}
             />
           )}
-          <link rel="preconnect" href="https://storage.googleapis.com" />
+          {URL.canParse(mediaBase) && <link rel="preconnect" href={new URL(mediaBase).origin} />}
           <Fonts />
           {stylesheetHrefs.site.map((stylesheetHref) => (
             <link key={stylesheetHref} rel="stylesheet" href={stylesheetHref} />

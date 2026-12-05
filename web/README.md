@@ -28,6 +28,7 @@ pnpm web:dev   # just this app
 | --- | --- |
 | `SERVER_PORT` | Web server port (default: `3000`; Railway's `PORT` wins) |
 | `GQL_HOST` | GraphQL server URL (default: `http://localhost:8081`) |
+| `UPLOADS_URL` | Public base for relative media paths, e.g. `/media` or `https://cdn.example.com/uploads`. Defaults to the Google Storage URL for web’s `GCS_BUCKET` (default `wonderboymusic`). Share the bucket setting with GraphQL when using GCS. |
 | `TOKEN_KEY` | Admin session cookie name (default: `__session`) |
 | `TOKEN_SECRET` | Admin session cookie secret; required in production and on Railway (development and tests have a default) |
 | `PASSWORD_LOGIN_ENABLED` | Set to `false` to sign in with passkeys only; must match `graphql` |
