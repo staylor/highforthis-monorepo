@@ -26,6 +26,8 @@ pnpm bootstrap   # install Postgres and packages, create graphql/.env, load the 
 pnpm dev         # GraphQL at http://localhost:8081/graphql, the site at http://localhost:3000, admin at /admin
 ```
 
+Bootstrap reuses Homebrew’s running PostgreSQL 18 cluster. If its configured port (usually `5432`) is occupied at startup, bootstrap picks the first available port from `5433` and updates the local `DATABASE_URL` in `graphql/.env`. Remote database URLs keep their settings.
+
 `pnpm bootstrap` is safe to run again: it only does what's missing and never replaces data. `pnpm db:reset` rebuilds the database from the seed, and `pnpm db:refresh` loads a production snapshot. The app runs without any API keys; add the ones a feature needs to `graphql/.env` (see [`graphql/README.md`](./graphql/README.md#environment-variables)).
 
 Both Node services emit structured JSON logs. When an `OTEL_EXPORTER_OTLP_ENDPOINT` is configured, they also export correlated logs, traces, HTTP/GraphQL spans, and runtime metrics through OTLP. See [`observability/README.md`](./observability/README.md) for OpenObserve and Railway setup.

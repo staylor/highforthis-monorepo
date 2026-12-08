@@ -5,13 +5,56 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+port_in_use() {
+  [ -S "/tmp/.s.PGSQL.$1" ] || nc -z -w 1 127.0.0.1 "$1" 2>/dev/null || nc -z -w 1 ::1 "$1" 2>/dev/null
+}
+
+start_postgres() {
+  local prefix pg_bin data_dir configured_port port attempt
+  prefix="$(brew --prefix)"
+  pg_bin="$prefix/opt/postgresql@18/bin"
+  data_dir="$prefix/var/postgresql@18"
+
+  if ! "$pg_bin/pg_ctl" status -D "$data_dir" >/dev/null; then
+    configured_port="$("$pg_bin/postgres" -D "$data_dir" -C port)"
+    if port_in_use "$configured_port"; then
+      port=5433
+      while port_in_use "$port"; do
+        if [ "$port" -eq 65535 ]; then
+          echo "No available local port for PostgreSQL 18." >&2
+          return 1
+        fi
+        port=$((port + 1))
+      done
+      echo "Port $configured_port is in use. Setting PostgreSQL 18 to port $port."
+      printf '\nport = %s\n' "$port" >> "$data_dir/postgresql.auto.conf"
+    fi
+    # A previous failed start may have left the stopped service registered with launchd.
+    brew services restart postgresql@18
+  fi
+
+  for ((attempt = 0; attempt < 30; attempt++)); do
+    if "$pg_bin/pg_ctl" status -D "$data_dir" >/dev/null; then
+      # The running cluster records its actual port on the fourth line of postmaster.pid.
+      postgres_port="$(sed -n '4p' "$data_dir/postmaster.pid")"
+      if [[ "$postgres_port" =~ ^[0-9]+$ ]] && "$pg_bin/pg_isready" -q -h localhost -p "$postgres_port"; then
+        echo "PostgreSQL 18 is ready on port $postgres_port."
+        return 0
+      fi
+    fi
+    sleep 1
+  done
+  echo "PostgreSQL 18 did not become ready. Check $prefix/var/log/postgresql@18.log." >&2
+  return 1
+}
+
+postgres_port=""
 if command -v brew >/dev/null 2>&1; then
   if ! brew bundle check >/dev/null 2>&1; then
     echo "Installing Homebrew dependencies..."
     brew bundle --no-upgrade
   fi
-  # brew bundle starts Postgres when it installs it; this covers a service stopped since
-  brew services start postgresql@18 >/dev/null
+  start_postgres
 else
   echo "Homebrew wasn't found. Install Postgres 18 and start it yourself, then set DATABASE_URL in graphql/.env."
 fi
@@ -19,10 +62,7 @@ fi
 echo "Installing packages..."
 pnpm install
 
-if [ ! -f graphql/.env ]; then
-  sed "s/your-macos-username/$USER/" graphql/.env.example > graphql/.env
-  echo "Created graphql/.env"
-fi
+node scripts/bootstrap-env.js "$postgres_port"
 
 pnpm --filter @highforthis/graphql db:setup
 
