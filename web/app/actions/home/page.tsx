@@ -93,7 +93,7 @@ export function HomePage(handle: Handle<{ data: HomeQuery; artworkSeed: string }
               viewAllLink={routes.videos.href()}
               viewAllText={t('videos.viewAll')}
             />
-            <Videos videos={data.videos} paginate={false} heading="h3" />
+            <Videos videos={data.videos} preview heading="h3" />
           </section>
         )}
         <AccentLine />

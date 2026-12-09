@@ -86,8 +86,18 @@ export function VideoPage(handle: Handle<{ video: NonNullable<VideoQuery['video'
     const { video } = handle.props;
     return (
       <article mix={css({ maxWidth: '60rem' })}>
-        <PageHeader eyebrow={t('videos.heading')} back={routes.videos.href()} title={video.title} />
-        <Video single video={video} playLabel={t('videos.play', { title: video.title })} />
+        <PageHeader
+          eyebrow={t('videos.heading')}
+          back={routes.videos.href()}
+          title={video.title}
+          // Closer to the video than to most pages' content: its link to YouTube is in between
+          styles={{ marginBottom: '0.75rem' }}
+        />
+        <Video
+          video={video}
+          playLabel={t('videos.play', { title: video.title })}
+          youtubeLabel={t('videos.youtube')}
+        />
       </article>
     );
   };

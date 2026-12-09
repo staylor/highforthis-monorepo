@@ -15,7 +15,7 @@ import type {
   ListNode,
   QuoteNode,
   TextNode,
-  Video as VideoType,
+  Video_VideoFragment,
   VideoNode,
 } from '#/types/graphql.ts';
 
@@ -383,7 +383,7 @@ export function PostContent(
         }
         case 'video': {
           // a video that was deleted, or a node saved without one, loads as null
-          const video = (elem as VideoNode).video as VideoType | null;
+          const video = (elem as VideoNode).video as Video_VideoFragment | null;
           return video ? (
             <Video
               key={video.id}

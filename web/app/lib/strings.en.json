@@ -168,6 +168,7 @@
     "website": "Venue Website"
   },
   "videos": {
+    "close": "Close the player",
     "count_one": "{{count}} video",
     "count_other": "{{count}} videos",
     "description_one": "{{count}} live video from the shows we've been to.",
@@ -182,6 +183,7 @@
     "previous": "Previous",
     "titleIn": "{{year}} » Videos",
     "viewAll": "View All →",
-    "watch": "Watch {{title}}, a video from High for This."
+    "watch": "Watch {{title}}, a video from High for This.",
+    "youtube": "Watch on YouTube"
   }
 }

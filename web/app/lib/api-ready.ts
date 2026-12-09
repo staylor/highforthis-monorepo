@@ -18,6 +18,7 @@ export const newFields = `{
   }
   showTotals @skip(if: true) { firstLocalDate }
   showStats(entity: ARTIST) @skip(if: true) { firstLocalDate lastLocalDate }
+  video @skip(if: true) { aspectRatio }
 }`;
 
 interface Answer {

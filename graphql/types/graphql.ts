@@ -1243,6 +1243,8 @@ export type VenueListings = {
 
 export type Video = {
   __typename?: 'Video';
+  /** Width over height: 0.5625 for a video shot upright. Null until YouTube has said. */
+  aspectRatio?: Maybe<Scalars['Float']['output']>;
   createdAt: Scalars['Float']['output'];
   dataId: Scalars['String']['output'];
   dataPlaylistId: Scalars['String']['output'];
@@ -2659,6 +2661,7 @@ export type VideoResolvers<
   ContextType = AppContext,
   ParentType extends ResolversParentTypes['Video'] = ResolversParentTypes['Video'],
 > = {
+  aspectRatio?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
   createdAt?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
   dataId?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   dataPlaylistId?: Resolver<ResolversTypes['String'], ParentType, ContextType>;

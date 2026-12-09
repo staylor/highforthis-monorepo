@@ -6,13 +6,25 @@ import type { Video_VideoFragment, Videos_VideosFragment } from '#/types/graphql
 
 import { getApp } from './app-context.tsx';
 import { Link } from './link.tsx';
-import { findThumbnail } from './public/media.ts';
-import { cardGrid, pinkButton, quietButton, text } from './public/styles.ts';
+import { isUpright, videoPicture } from './public/media.ts';
+import {
+  cardGrid,
+  lg,
+  md,
+  merge,
+  pinkButton,
+  quietButton,
+  sm,
+  text,
+  type Styles,
+} from './public/styles.ts';
 import { VideoThumbnail } from './public/video-thumbnail.tsx';
+import { VideoTile } from './public/video-tile.tsx';
 
 export const videoFragment = gql`
   fragment Video_video on Video {
     id
+    aspectRatio
     dataId
     slug
     title
@@ -43,26 +55,22 @@ export const videosFragment = gql`
   ${videoFragment}
 `;
 
-/** The heading a video's title is in a grid of them: one level below the heading over the grid. */
-type TitleHeading = 'h2' | 'h3';
-
 /**
- * A video to play: in a grid, with its title under it; in a post (`embed`), with a smaller title;
- * or on its own page (`single`), which has the title already, so only the player.
+ * A video to play where it is, in its own shape: on its own page, which has its title already, or
+ * in a post (`embed`), over its title.
  */
 export function Video(
   handle: Handle<{
     video: Video_VideoFragment;
     /** What its picture's link does, for screen readers: "Play" and the video's title. */
     playLabel: string;
-    single?: boolean;
+    /** What a link to it on YouTube says, on a page that has one over the video: its own. */
+    youtubeLabel?: string;
     embed?: boolean;
-    heading?: TitleHeading;
   }>
 ) {
   return () => {
-    const { video, playLabel, single = false, embed = false } = handle.props;
-    const { heading: Title = 'h2' } = handle.props;
+    const { video, playLabel, youtubeLabel, embed = false } = handle.props;
     if (!video) {
       return null;
     }
@@ -73,48 +81,139 @@ export function Video(
         dataId={video.dataId}
         title={video.title}
         playLabel={playLabel}
-        thumbUrl={findThumbnail(video.thumbnails, single)?.url}
-        embedded={embed || single}
+        youtubeLabel={youtubeLabel}
+        aspectRatio={video.aspectRatio}
+        {...videoPicture(video.thumbnails, !embed)}
       />
     );
 
-    if (single) {
+    if (!embed) {
       return thumbnail;
     }
 
-    if (embed) {
-      return (
-        <>
-          {thumbnail}
-          <h3 mix={css({ marginBottom: '1.5rem', ...text.base })}>
-            <Link href={href}>{video.title}</Link>
-          </h3>
-        </>
-      );
-    }
-
     return (
-      <article>
+      <>
         {thumbnail}
-        <Title mix={css({ fontSize: '1rem', lineHeight: 1.375, fontWeight: 600 })}>
+        <h3 mix={css({ marginBottom: '1.5rem', ...text.base })}>
           <Link href={href}>{video.title}</Link>
-        </Title>
-      </article>
+        </h3>
+      </>
     );
   };
 }
+
+/** The heading a video's title is in a grid of them: one level below the heading over the grid. */
+type TitleHeading = 'h2' | 'h3';
+
+/**
+ * How many columns the posters are in at each width, by the name `data-hide` has for the width,
+ * and how many of them a wide video's poster takes: all of them where they're three across, as
+ * it takes both on a phone, and half of them where they're four or six. Across three of six it's
+ * as tall as the upright posters beside it. Across two of four it would be shorter than they
+ * are, so there it's as tall as its row, with its picture cut at the sides.
+ */
+const POSTERS = {
+  sm: { columns: 3, wide: 3 },
+  md: { columns: 4, wide: 2 },
+  lg: { columns: 6, wide: 3 },
+};
+const columns = (count: number) => `repeat(${count}, minmax(0, 1fr))`;
+
+/**
+ * How many videos a page asks for: two rows of posters at their six across, which is whole rows
+ * of four, three and two as well.
+ */
+export const VIDEOS_PER_PAGE = 12;
+const PREVIEW_ROWS = 2;
+// As many cards as the home page had before any video was upright
+const PREVIEW_CARDS = 9;
+
+/**
+ * Which of a grid's tiles are left out of its first rows, each tile taking the columns it spans.
+ * They're packed as the grid packs them: a tile too wide for what's left of a row starts the
+ * next one, and a later tile that does fit takes the space. So a tile that fits nowhere is left
+ * out, and the ones after it still have their chance.
+ */
+export function overflowing(spans: number[], columns: number, rows: number) {
+  const taken = Array.from({ length: rows }, () => 0);
+  return spans.map((span) => {
+    const row = taken.findIndex((cells) => cells + span <= columns);
+    if (row < 0) {
+      return true;
+    }
+    taken[row] += span;
+    return false;
+  });
+}
+
+// Posters: each video in its own shape, six to a row on a wide screen. The rows are packed, so a
+// wide video's poster doesn't leave a gap where it started a new one.
+const posterGrid = {
+  display: 'grid',
+  gridAutoFlow: 'dense',
+  // Said outright: left to itself, a tile with a shape of its own keeps that shape rather than
+  // fill its cell, and a row with both shapes in it would be ragged
+  placeItems: 'stretch',
+  gap: '0.75rem',
+  gridTemplateColumns: columns(2),
+  [sm]: { gap: '1rem', gridTemplateColumns: columns(POSTERS.sm.columns) },
+  [md]: { gridTemplateColumns: columns(POSTERS.md.columns) },
+  [lg]: { gridTemplateColumns: columns(POSTERS.lg.columns) },
+} satisfies Styles;
+
+// The home page's posters: two rows of them, the tiles that don't fit at a width left out by
+// `data-hide`. A phone has one row instead, to swipe through, which runs to the screen's edges.
+const posterPreview = merge(posterGrid, {
+  '@media (width < 40rem)': {
+    gridTemplateColumns: 'none',
+    gridAutoFlow: 'column dense',
+    gridAutoColumns: '42%',
+    marginInline: '-1.5rem',
+    paddingInline: '1.5rem',
+    overflowX: 'auto',
+    overscrollBehaviorX: 'contain',
+    scrollPaddingInline: '1.5rem',
+    scrollSnapType: 'x mandatory',
+    scrollbarWidth: 'none',
+    '&::-webkit-scrollbar': { display: 'none' },
+    '& > *': { scrollSnapAlign: 'start' },
+  },
+  '@media (40rem <= width < 48rem)': { '& > [data-hide~="sm"]': { display: 'none' } },
+  '@media (48rem <= width < 64rem)': { '& > [data-hide~="md"]': { display: 'none' } },
+  [lg]: { '& > [data-hide~="lg"]': { display: 'none' } },
+});
+
+// A poster's cell, which has the video's shape until its row is taller: the picture fills it
+const posterCell = css({
+  position: 'relative',
+  minWidth: 0,
+  aspectRatio: '9 / 16',
+  '&[data-wide]': {
+    aspectRatio: '16 / 9',
+    gridColumn: 'span 2',
+    [sm]: { gridColumn: `span ${POSTERS.sm.wide}` },
+    [md]: { gridColumn: `span ${POSTERS.md.wide}` },
+    [lg]: { gridColumn: `span ${POSTERS.lg.wide}` },
+  },
+});
 
 const previousPage = css(quietButton);
 const nextPage = css(pinkButton);
 
 /**
- * A grid of videos. Previous/next are plain links, which work without JavaScript and are
- * intercepted for client navigation with it.
+ * A grid of videos. One with an upright video in it is a grid of posters, each video in its own
+ * shape with its title on its picture. One without is a grid of cards, which suits wide videos
+ * better. Previous/next are plain links, which work without JavaScript and are intercepted for
+ * client navigation with it.
  */
 export function Videos(
   handle: Handle<{
     videos: NonNullable<Videos_VideosFragment['videos']>;
-    paginate?: boolean;
+    /**
+     * A few of the videos under a section's heading, as on the home page: as many as fill two
+     * rows, or a row to swipe through on a phone, without links to the rest.
+     */
+    preview?: boolean;
     search?: URLSearchParams;
     /** For a grid under a section's own heading, as on the home page. */
     heading?: TitleHeading;
@@ -123,27 +222,73 @@ export function Videos(
   const { t } = getApp(handle);
 
   return () => {
-    const { videos, paginate = true, search, heading } = handle.props;
+    const { videos, preview = false, search } = handle.props;
+    const { heading: Title = 'h2' } = handle.props;
     // The links page from the first and last videos here, so a page without any has neither
     const first = videos.edges.at(0);
     const last = videos.edges.at(-1);
     const hasPrevious = first && (videos.pageInfo.hasPreviousPage || search?.get('after'));
     const hasNext = last && (videos.pageInfo.hasNextPage || search?.get('before'));
 
+    const posters = videos.edges.some(({ node }) => isUpright(node.aspectRatio));
+    const edges = preview && !posters ? videos.edges.slice(0, PREVIEW_CARDS) : videos.edges;
+    // The pictures in the first row of a page of videos are on the screen as it opens, so they
+    // load right away. The rest, and the home page's, load as they near the screen.
+    const firstRow = preview ? 0 : posters ? POSTERS.lg.columns : 3;
+    // The widths the home page leaves each poster out at, as its second row ends
+    const leftOut = Object.entries(preview && posters ? POSTERS : {}).map(([width, layout]) => ({
+      width,
+      tiles: overflowing(
+        edges.map(({ node }) => (isUpright(node.aspectRatio) ? 1 : layout.wide)),
+        layout.columns,
+        PREVIEW_ROWS
+      ),
+    }));
+
     return (
       <>
-        <div mix={css(cardGrid)}>
-          {videos.edges.length === 0 && <p>{t('videos.noFound')}</p>}
-          {videos.edges.map((edge) => (
-            <Video
-              key={edge.node.id}
-              video={edge.node}
-              playLabel={t('videos.play', { title: edge.node.title })}
-              heading={heading}
-            />
-          ))}
+        <div mix={css(posters ? (preview ? posterPreview : posterGrid) : cardGrid)}>
+          {edges.length === 0 && <p>{t('videos.noFound')}</p>}
+          {edges.map(({ node }, index) => {
+            const href = routes.video.href({ slug: node.slug });
+            const tile = (
+              <VideoTile
+                href={href}
+                dataId={node.dataId}
+                title={node.title}
+                playLabel={t('videos.play', { title: node.title })}
+                closeLabel={t('videos.close')}
+                youtubeLabel={t('videos.youtube')}
+                aspectRatio={node.aspectRatio}
+                heading={posters ? Title : undefined}
+                lazy={index >= firstRow}
+                {...videoPicture(node.thumbnails)}
+              />
+            );
+            if (!posters) {
+              return (
+                <article key={node.id}>
+                  {tile}
+                  <Title mix={css({ fontSize: '1rem', lineHeight: 1.375, fontWeight: 600 })}>
+                    <Link href={href}>{node.title}</Link>
+                  </Title>
+                </article>
+              );
+            }
+            const hide = leftOut.flatMap(({ width, tiles }) => (tiles[index] ? [width] : []));
+            return (
+              <article
+                key={node.id}
+                mix={posterCell}
+                data-wide={!isUpright(node.aspectRatio) || undefined}
+                data-hide={hide.join(' ') || undefined}
+              >
+                {tile}
+              </article>
+            );
+          })}
         </div>
-        {paginate && (hasPrevious || hasNext) && (
+        {!preview && (hasPrevious || hasNext) && (
           <div
             mix={css({
               marginTop: '2.5rem',

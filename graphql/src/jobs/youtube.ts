@@ -10,7 +10,9 @@ import { getUniqueSlug, slugsIn } from '#/models/utils';
 import { isoInstant } from '#/time';
 
 const API = 'https://www.googleapis.com/youtube/v3';
-const PER_PAGE = '50';
+const PER_PAGE = 50;
+// The largest player YouTube describes, whose sides give a video's shape as exactly as it says it
+const LARGEST_PLAYER = '8192';
 const CHANNEL_ID = 'UCwQRSPBN5eGmO1nYE40t1hw';
 
 const API_KEY = env.YOUTUBE_API_KEY ?? '';
@@ -40,6 +42,15 @@ const playlistItemSchema = z.object({
   }),
 });
 
+// A video's player, whose size is left out while YouTube doesn't know the video's shape
+const playerSchema = z.object({
+  id: z.string(),
+  player: z.object({
+    embedWidth: z.coerce.number().optional(),
+    embedHeight: z.coerce.number().optional(),
+  }),
+});
+
 type PlaylistItem = z.infer<typeof playlistItemSchema>;
 type PublishedItem = PlaylistItem & { contentDetails: { videoPublishedAt: string } };
 
@@ -63,7 +74,7 @@ async function fetchAll<T>(
     const url = new URL(`${API}/${resource}`);
     url.search = new URLSearchParams({
       ...params,
-      maxResults: PER_PAGE,
+      maxResults: String(PER_PAGE),
       key: API_KEY,
       ...(pageToken && { pageToken }),
     }).toString();
@@ -93,6 +104,7 @@ type VideoDetails = {
   publishedAt: Date;
   title: string;
   position: number;
+  aspectRatio: number | null;
 };
 
 /** A saved video, as the import compares it with what YouTube lists */
@@ -107,15 +119,53 @@ async function knownVideos(): Promise<Map<string, KnownVideo>> {
 /** Whether YouTube lists any of a video's details differently from how they're saved */
 const detailsChanged = (saved: VideoDetails, listed: VideoDetails) =>
   new Date(saved.publishedAt).getTime() !== listed.publishedAt.getTime() ||
-  (['dataType', 'dataPlaylistId', 'year', 'publishedISO', 'title', 'position'] as const).some(
-    (key) => saved[key] !== listed[key]
-  );
+  (
+    [
+      'dataType',
+      'dataPlaylistId',
+      'year',
+      'publishedISO',
+      'title',
+      'position',
+      'aspectRatio',
+    ] as const
+  ).some((key) => saved[key] !== listed[key]);
 
 const thumbnailKeys = (thumbnails: Thumbnail[]) =>
   thumbnails
     .map(({ url, width, height }) => `${width}x${height} ${url}`)
     .sort()
     .join('\n');
+
+/**
+ * Each of these videos' width over its height, by its YouTube ID. A playlist doesn't say, but a
+ * video's player has the video's shape. A video whose shape YouTube doesn't know is left out, and
+ * so are the rest when it can't be asked: they're asked about again next time.
+ */
+async function loadShapes(ids: string[]) {
+  const shapes = new Map<string, number>();
+  try {
+    for (let start = 0; start < ids.length; start += PER_PAGE) {
+      const players = await fetchAll(
+        'videos',
+        {
+          part: 'player',
+          id: ids.slice(start, start + PER_PAGE).join(','),
+          maxHeight: LARGEST_PLAYER,
+          maxWidth: LARGEST_PLAYER,
+        },
+        playerSchema
+      );
+      for (const { id, player } of players) {
+        const { embedWidth = 0, embedHeight = 0 } = player;
+        if (embedWidth > 0 && embedHeight > 0) shapes.set(id, embedWidth / embedHeight);
+      }
+    }
+  } catch (error) {
+    logger.warn({ err: error }, "Could not load videos' shapes from YouTube");
+  }
+  return shapes;
+}
 
 /**
  * Saves a video from a playlist, and answers whether it's new. Only what changed is written: the
@@ -125,12 +175,15 @@ async function saveVideo(
   { contentDetails, snippet }: PublishedItem,
   year: number,
   playlistId: string,
-  known: Map<string, KnownVideo>
+  known: Map<string, KnownVideo>,
+  /** Its width over its height, when YouTube was asked and knew */
+  aspectRatio?: number
 ) {
   const thumbnails = Object.values(snippet.thumbnails ?? {}).flatMap(({ url, width, height }) =>
     width && height ? [{ url, width, height }] : []
   );
 
+  const existing = known.get(contentDetails.videoId);
   const data: VideoDetails = {
     dataId: contentDetails.videoId,
     dataType: 'youtube',
@@ -140,9 +193,9 @@ async function saveVideo(
     publishedAt: new Date(contentDetails.videoPublishedAt),
     title: snippet.title,
     position: snippet.position,
+    aspectRatio: aspectRatio ?? existing?.aspectRatio ?? null,
   };
 
-  const existing = known.get(data.dataId);
   const changed = !existing || detailsChanged(existing, data);
   const newThumbnails =
     !existing || thumbnailKeys(existing.thumbnails) !== thumbnailKeys(thumbnails);
@@ -235,11 +288,17 @@ export default async () => {
     }
   }
 
+  // A video keeps the shape it was uploaded in, so YouTube is asked only about the ones without
+  // one saved: every video the first time, and the new ones after that.
+  const shapes = await loadShapes(
+    [...published.keys()].filter((id) => typeof known.get(id)?.aspectRatio !== 'number')
+  );
+
   // Only the last published occurrence determines a shared video's saved details.
   // Save one at a time so new videos with the same title get distinct slugs.
   let added = 0;
-  for (const { item, year, playlistId } of published.values()) {
-    if (await saveVideo(item, year, playlistId, known)) added++;
+  for (const [id, { item, year, playlistId }] of published) {
+    if (await saveVideo(item, year, playlistId, known, shapes.get(id))) added++;
   }
   if (added) logger.info({ added }, 'Added videos from YouTube playlists');
 

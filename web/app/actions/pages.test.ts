@@ -274,6 +274,10 @@ describe('the home page', () => {
 
     // The shows are the home page's own, not something every page asks for
     assert.deepEqual(operations.map(({ operationName }) => operationName).sort(), ['App', 'Home']);
+    // As many videos as two rows of posters hold at their six across
+    assert.deepEqual(operations.find(({ operationName }) => operationName === 'Home')?.variables, {
+      first: 12,
+    });
     const app = operations.find(({ operationName }) => operationName === 'App')!;
     assert.doesNotMatch(app.query, /shows|apiKeys/);
   });
@@ -378,8 +382,11 @@ describe('posts', () => {
     assert.match(html, /<p[^>]*>Start with <strong>this one<\/strong>\.<\/p>/);
     assert.match(html, /<li>One more<\/li>/);
     assert.ok(html.includes(`<img alt="" src="${storage}/2024/05/cover-640.jpg"`));
-    // The video is in the post, with its title linking to its own page
-    assert.match(link(html, '/video/video-9') ?? '', /Video 9/);
+    // The video is in the post: its picture plays it, over its title, which links to its page
+    assert.match(html, /<a href="\/video\/video-9" aria-label="Play Video 9"/);
+    assert.match(html, /<h3[^>]*><a [^>]*href="\/video\/video-9"[^>]*>Video 9<\/a><\/h3>/);
+    // The way to it on YouTube is on that page, and not in what the post says
+    assert.doesNotMatch(html, /youtube\.com\/watch/);
 
     assert.equal(meta(html, 'og:title'), 'Best of 2024');
     assert.equal(meta(html, 'og:type'), 'article');
@@ -814,8 +821,9 @@ describe('videos', () => {
     assert.match(html, /<select aria-label="Videos by year"[^>]*><option value="">All Years</);
     assert.match(link(html, '?after=cursor-2') ?? '', /Next/);
     assert.equal(link(html, '?before=cursor-1'), undefined);
+    // Two rows of posters at their six across
     assert.deepEqual(operations.find((op) => op.operationName === 'Videos')?.variables, {
-      first: 9,
+      first: 12,
     });
   });
 
@@ -826,7 +834,7 @@ describe('videos', () => {
     assert.match(html, /<option value="2024" selected>/);
     assert.deepEqual(operations.find((op) => op.operationName === 'Videos')?.variables, {
       before: 'cursor-9',
-      last: 9,
+      last: 12,
       year: 2024,
     });
     // A later page is for following to its videos, and not for a search result: it's the first
@@ -878,6 +886,11 @@ describe('videos', () => {
     assert.ok(found.html.includes('src="https://i.ytimg.com/vi/1/hq.jpg"'));
     assert.deepEqual(titles(found.html), ['Video 1']);
     assert.match(link(found.html, '/videos') ?? '', /Videos/);
+    // YouTube plays some videos only on its own site, so the page has the way there
+    assert.match(
+      link(found.html, 'https://www.youtube.com/watch?v=youtube-1') ?? '',
+      /Watch on YouTube/
+    );
     assert.equal(meta(found.html, 'description'), 'Watch Video 1, a video from High for This.');
     assert.equal(canonical(found.html), 'https://highforthis.com/video/video-1');
     assert.equal(meta(found.html, 'og:type'), 'video.other');
@@ -920,6 +933,38 @@ describe('videos', () => {
 
     stubGraphQL(t, { App, Video: { video: null } });
     assert.equal((await page(routes.video.href({ slug: 'nope' }))).status, 404);
+  });
+
+  it('shows a video in its own shape, and at 16:9 while YouTube has not said', async (t) => {
+    const shapeOf = async (aspectRatio: number | null) => {
+      stubGraphQL(t, { App, Video: { video: { ...video('1'), aspectRatio } } });
+      const { html } = await page(routes.video.href({ slug: 'video-1' }));
+      const picture = /<a href="\/video\/video-1" aria-label="Play Video 1"[^>]*>/.exec(html)?.[0];
+      return {
+        upright: /data-upright/.test(picture ?? ''),
+        ratio: Number(/--ratio:\s*([\d.]+)/.exec(picture ?? '')?.[1]),
+      };
+    };
+    assert.deepEqual(await shapeOf(0.5625), { upright: true, ratio: 0.5625 });
+    assert.deepEqual(await shapeOf(16 / 9), { upright: false, ratio: 16 / 9 });
+    assert.deepEqual(await shapeOf(null), { upright: false, ratio: 16 / 9 });
+  });
+
+  it('shows upright videos as posters, and the home page a preview of them', async (t) => {
+    const upright = {
+      ...videos,
+      edges: videos.edges.map((edge) => ({ ...edge, node: { ...edge.node, aspectRatio: 0.5625 } })),
+    };
+    stubGraphQL(t, { App, Videos: { videos: upright }, Home: { videos: upright, posts: null } });
+    const listed = await page(routes.videos.href());
+    assert.match(listed.html, /<h2 class="title"><span>Video 2<\/span><\/h2><\/a>/);
+    assert.match(link(listed.html, '?after=cursor-2') ?? '', /Next/);
+
+    // Under the section's heading, and without the links to more
+    const home = await page(routes.home.href());
+    assert.match(home.html, /<h3 class="title"><span>Video 2<\/span><\/h3><\/a>/);
+    assert.equal(link(home.html, '?after=cursor-2'), undefined);
+    assert.ok(link(home.html, '/videos'));
   });
 });
 

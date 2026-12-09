@@ -885,6 +885,10 @@ type VenueListings {
 }
 
 type Video {
+  """
+  Width over height: 0.5625 for a video shot upright. Null until YouTube has said.
+  """
+  aspectRatio: Float
   createdAt: Float!
   dataId: String!
   dataPlaylistId: String!
