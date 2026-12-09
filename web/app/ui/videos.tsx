@@ -6,7 +6,7 @@ import type { Video_VideoFragment, Videos_VideosFragment } from '#/types/graphql
 
 import { getApp } from './app-context.tsx';
 import { Link } from './link.tsx';
-import { isUpright, videoPicture } from './public/media.ts';
+import { isUpright, playerRatio, videoPicture } from './public/media.ts';
 import {
   cardGrid,
   lg,
@@ -161,6 +161,13 @@ const posterGrid = {
   [lg]: { gridTemplateColumns: columns(POSTERS.lg.columns) },
 } satisfies Styles;
 
+// Only the tile's link disappears at a breakpoint. Its dialog stays in the top layer on rotation.
+// The link has its own Remix CSS layer that sets display: block.
+const hiddenPoster = {
+  display: 'contents',
+  '& > a': { display: 'none !important' },
+} satisfies Styles;
+
 // The home page's posters: two rows of them, the tiles that don't fit at a width left out by
 // `data-hide`. A phone has one row instead, to swipe through, which runs to the screen's edges.
 const posterPreview = merge(posterGrid, {
@@ -178,18 +185,17 @@ const posterPreview = merge(posterGrid, {
     '&::-webkit-scrollbar': { display: 'none' },
     '& > *': { scrollSnapAlign: 'start' },
   },
-  '@media (40rem <= width < 48rem)': { '& > [data-hide~="sm"]': { display: 'none' } },
-  '@media (48rem <= width < 64rem)': { '& > [data-hide~="md"]': { display: 'none' } },
-  [lg]: { '& > [data-hide~="lg"]': { display: 'none' } },
+  '@media (40rem <= width < 48rem)': { '& > [data-hide~="sm"]': hiddenPoster },
+  '@media (48rem <= width < 64rem)': { '& > [data-hide~="md"]': hiddenPoster },
+  [lg]: { '& > [data-hide~="lg"]': hiddenPoster },
 });
 
 // A poster's cell, which has the video's shape until its row is taller: the picture fills it
 const posterCell = css({
   position: 'relative',
   minWidth: 0,
-  aspectRatio: '9 / 16',
+  aspectRatio: 'var(--ratio)',
   '&[data-wide]': {
-    aspectRatio: '16 / 9',
     gridColumn: 'span 2',
     [sm]: { gridColumn: `span ${POSTERS.sm.wide}` },
     [md]: { gridColumn: `span ${POSTERS.md.wide}` },
@@ -280,6 +286,7 @@ export function Videos(
               <article
                 key={node.id}
                 mix={posterCell}
+                style={{ '--ratio': String(playerRatio(node.aspectRatio)) }}
                 data-wide={!isUpright(node.aspectRatio) || undefined}
                 data-hide={hide.join(' ') || undefined}
               >

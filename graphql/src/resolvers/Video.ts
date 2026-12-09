@@ -99,16 +99,17 @@ const resolvers = {
     },
 
     async updateVideo(_, { id, input }) {
-      const { publishedAt, publishedISO, ...rest } = parseInput(updateVideoSchema, input);
-      return db.update(
-        videos,
-        id,
-        {
-          ...rest,
-          ...publication(publishedAt, publishedISO),
-        },
-        { with: videoIncludes }
-      );
+      const { dataId, publishedAt, publishedISO, ...rest } = parseInput(updateVideoSchema, input);
+      const changes = { ...rest, ...publication(publishedAt, publishedISO) };
+      const options = { with: videoIncludes };
+      if (dataId === undefined) return db.update(videos, id, changes, options);
+
+      return db.transaction(async (tx) => {
+        // This write locks the row, so the comparison and replacement use the same YouTube ID.
+        const saved = await tx.update(videos, id, changes, options);
+        if (saved.dataId === dataId) return saved;
+        return tx.update(videos, id, { dataId, aspectRatio: null }, options);
+      });
     },
 
     async removeVideo(_, { ids }) {

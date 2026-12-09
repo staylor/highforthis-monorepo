@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 
 import db from '#/database/db';
 import { videos, videoThumbnails } from '#/database/tables';
+import videoResolvers from '#/resolvers/Video';
 
 import importVideos from '../youtube';
 
@@ -136,6 +137,7 @@ describe('the YouTube import', () => {
       '/youtube/v3/playlistItems',
       '/youtube/v3/videos',
     ]);
+    expect(requests.map((url) => url.searchParams.get('maxResults'))).toEqual(['50', '50', null]);
     await expect(db.find(videos, 'video-kept')).resolves.toMatchObject({
       title: 'Kept (Night 1)',
       slug: 'original-kept',
@@ -219,6 +221,32 @@ describe('the YouTube import', () => {
     await importVideos();
 
     expect(askedAbout(requests)).toEqual(['kept,new', 'newer']);
+  });
+
+  it('measures a replacement YouTube ID and keeps the shape for an unchanged ID', async () => {
+    const updateId = (dataId: string) =>
+      videoResolvers.Mutation.updateVideo({}, { id: 'video-kept', input: { dataId } });
+    await expect(updateId('kept')).resolves.toMatchObject({ aspectRatio: WIDE });
+    await expect(updateId('replacement')).resolves.toMatchObject({ aspectRatio: null });
+
+    const requests = stubYouTube(
+      (resource) =>
+        Response.json(
+          resource === 'playlists'
+            ? playlists
+            : {
+                items: [item('replacement', 'Replacement', 0)],
+              }
+        ),
+      (ids) => Response.json({ items: ids.map((id) => player(id, true)) })
+    );
+    await importVideos();
+
+    expect(askedAbout(requests)).toEqual(['replacement']);
+    await expect(db.find(videos, 'video-kept')).resolves.toMatchObject({
+      dataId: 'replacement',
+      aspectRatio: UPRIGHT,
+    });
   });
 
   it('asks about fifty videos at a time', async () => {

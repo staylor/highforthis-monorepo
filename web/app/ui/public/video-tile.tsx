@@ -70,7 +70,7 @@ const poster = css(
       width: 'auto',
       minWidth: '100%',
       maxWidth: 'none',
-      aspectRatio: '16 / 9',
+      aspectRatio: 'var(--ratio)',
       translate: '-50%',
     },
     // A screen with nothing to hover with shows the play button all along: small and in a
