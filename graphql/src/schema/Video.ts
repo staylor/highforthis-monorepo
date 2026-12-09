@@ -10,6 +10,8 @@ const Video = `#graphql
     publishedISO: String!
     title: String!
     thumbnails: [VideoThumbnail!]!
+    """Width over height: 0.5625 for a video shot upright. Null until YouTube has said."""
+    aspectRatio: Float
     position: Int!
     createdAt: Float!
     updatedAt: Float!

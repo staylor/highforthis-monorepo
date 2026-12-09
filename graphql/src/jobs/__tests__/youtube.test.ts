@@ -33,22 +33,45 @@ const privateItem = (videoId: string) => ({
 const playlist = (year: string) => ({ id: `playlist-${year}`, snippet: { title: year } });
 const playlists = { items: [playlist('2025')] };
 
-/** Answers each request to the YouTube API from fixtures. */
+const WIDE = 8192 / 4608;
+const UPRIGHT = 4608 / 8192;
+
+/** A video's player as YouTube describes it at its largest, which is wide unless it's `upright`. */
+const player = (id: string, upright = false) => ({
+  id,
+  player: {
+    embedHtml: '<iframe></iframe>',
+    embedWidth: upright ? '4608' : '8192',
+    embedHeight: upright ? '8192' : '4608',
+  },
+});
+
+/**
+ * Answers each request to the YouTube API from fixtures. The videos whose shapes are asked for
+ * are all wide, unless `players` answers for them.
+ */
 function stubYouTube(
-  answer: (resource: string, pageToken: string | null, list: string | null) => Response
+  answer: (resource: string, pageToken: string | null, list: string | null) => Response,
+  players = (ids: string[]) => Response.json({ items: ids.map((id) => player(id)) })
 ) {
   const requests: URL[] = [];
   vi.stubGlobal('fetch', async (input: URL | string) => {
     const url = new URL(input);
     requests.push(url);
-    return answer(
-      url.pathname.split('/').pop() ?? '',
-      url.searchParams.get('pageToken'),
-      url.searchParams.get('playlistId')
-    );
+    const resource = url.pathname.split('/').pop() ?? '';
+    if (resource === 'videos') {
+      return players((url.searchParams.get('id') ?? '').split(','));
+    }
+    return answer(resource, url.searchParams.get('pageToken'), url.searchParams.get('playlistId'));
   });
   return requests;
 }
+
+/** The videos each request for shapes asked about. */
+const askedAbout = (requests: URL[]) =>
+  requests
+    .filter((url) => url.pathname.endsWith('/videos'))
+    .map((url) => url.searchParams.get('id'));
 
 describe('the YouTube import', () => {
   beforeAll(async () => {
@@ -79,6 +102,8 @@ describe('the YouTube import', () => {
         publishedISO: '2025-06-01T12:00:00Z',
         publishedAt: new Date('2025-06-01T12:00:00Z'),
         title: dataId,
+        // Their shapes are saved, so the import has only new videos to ask about
+        aspectRatio: WIDE,
       });
     }
     await db.create(videoThumbnails, {
@@ -109,6 +134,7 @@ describe('the YouTube import', () => {
     expect(requests.map((url) => url.pathname)).toEqual([
       '/youtube/v3/playlists',
       '/youtube/v3/playlistItems',
+      '/youtube/v3/videos',
     ]);
     await expect(db.find(videos, 'video-kept')).resolves.toMatchObject({
       title: 'Kept (Night 1)',
@@ -163,6 +189,85 @@ describe('the YouTube import', () => {
     await expect(
       db.findMany(videoThumbnails, { where: { videoId: 'video-kept' } })
     ).resolves.toMatchObject([{ url: 'https://i.ytimg.com/vi/kept/default.jpg' }]);
+  });
+
+  it("saves each video's shape, asking only about the videos it has none for", async () => {
+    await db.update(videos, 'video-kept', { aspectRatio: null });
+    let listing = [item('kept', 'kept', 0), item('removed', 'removed', 1), item('new', 'New', 2)];
+    const requests = stubYouTube(
+      (resource) => Response.json(resource === 'playlists' ? playlists : { items: listing }),
+      (ids) => Response.json({ items: ids.map((id) => player(id, id !== 'kept')) })
+    );
+
+    await importVideos();
+
+    // The largest player there is, which has the video's shape
+    const [asked] = requests.filter((url) => url.pathname.endsWith('/videos'));
+    expect(Object.fromEntries(asked.searchParams)).toMatchObject({
+      part: 'player',
+      id: 'kept,new',
+      maxHeight: '8192',
+      maxWidth: '8192',
+    });
+    await expect(db.find(videos, 'video-kept')).resolves.toMatchObject({ aspectRatio: WIDE });
+    await expect(db.find(videos, 'video-removed')).resolves.toMatchObject({ aspectRatio: WIDE });
+    await expect(db.findOne(videos, { where: { dataId: 'new' } })).resolves.toMatchObject({
+      aspectRatio: UPRIGHT,
+    });
+
+    listing = [...listing, item('newer', 'Newer', 3)];
+    await importVideos();
+
+    expect(askedAbout(requests)).toEqual(['kept,new', 'newer']);
+  });
+
+  it('asks about fifty videos at a time', async () => {
+    const listing = Array.from({ length: 120 }, (_, index) =>
+      item(`v${index}`, `V ${index}`, index)
+    );
+    const requests = stubYouTube((resource) =>
+      Response.json(resource === 'playlists' ? playlists : { items: listing })
+    );
+
+    await importVideos();
+
+    expect(askedAbout(requests).map((ids) => ids?.split(',').length)).toEqual([50, 50, 20]);
+    await expect(db.count(videos, { where: { aspectRatio: WIDE } })).resolves.toBe(120);
+  });
+
+  it.each([
+    ['cannot say', () => new Response(null, { status: 503 })],
+    [
+      "doesn't know it",
+      (ids: string[]) =>
+        Response.json({ items: ids.map((id) => ({ id, player: { embedHtml: '<iframe>' } })) }),
+    ],
+    ['leaves the video out', () => Response.json({ items: [] })],
+  ])('saves a video without its shape when YouTube %s, and asks again', async (_, players) => {
+    const requests = stubYouTube(
+      (resource) =>
+        Response.json(
+          resource === 'playlists'
+            ? playlists
+            : {
+                items: [
+                  item('kept', 'kept', 0),
+                  item('removed', 'removed', 1),
+                  item('new', 'New', 2),
+                ],
+              }
+        ),
+      players
+    );
+
+    await importVideos();
+    await expect(db.findOne(videos, { where: { dataId: 'new' } })).resolves.toMatchObject({
+      title: 'New',
+      aspectRatio: null,
+    });
+
+    await importVideos();
+    expect(askedAbout(requests)).toEqual(['new', 'new']);
   });
 
   it('saves a video listed in two playlists once, as the last one lists it', async () => {

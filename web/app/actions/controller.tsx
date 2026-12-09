@@ -29,6 +29,7 @@ import type {
 import { PageHeader } from '#/ui/page-header.tsx';
 import { postExcerpt, postPicture } from '#/ui/post-content.tsx';
 import { formatArtists, formatDay } from '#/ui/shows/utils.ts';
+import { VIDEOS_PER_PAGE } from '#/ui/videos.tsx';
 
 import { ArtistPage, artistQuery, VenuePage, venueQuery } from './entities/page.tsx';
 import { HomePage, homeQuery } from './home/page.tsx';
@@ -80,7 +81,7 @@ export default createController(routes, {
       middleware: prefetch,
       async handler(context) {
         const [data, root] = await Promise.all([
-          context.gql.query<HomeQuery>(homeQuery, { first: 9 }),
+          context.gql.query<HomeQuery>(homeQuery, { first: VIDEOS_PER_PAGE }),
           loadRootData(context),
         ]);
         const site = siteUrl(context, root);
@@ -234,10 +235,10 @@ export default createController(routes, {
         const before = context.url.searchParams.get('before');
         const variables: Variables = {};
         if (before && !after) {
-          variables.last = 9;
+          variables.last = VIDEOS_PER_PAGE;
           variables.before = before;
         } else {
-          variables.first = 9;
+          variables.first = VIDEOS_PER_PAGE;
           if (after) {
             variables.after = after;
           }

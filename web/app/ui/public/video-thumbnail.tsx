@@ -1,128 +1,122 @@
 import { clientEntry, css, on, ref, type Handle } from 'remix/component';
 
+import { isUpright, playerRatio } from './media.ts';
+import { merge, sm, text, type Styles } from './styles.ts';
+import { pictureBox, PlayButton, youtubePlayer, youtubeUrl } from './video-player.tsx';
+
 interface VideoThumbnailProps {
   href: string;
   dataId: string;
   title: string;
   /** What the link does, for screen readers: the picture is all it holds. */
   playLabel: string;
-  thumbUrl?: string;
-  /** In a post, or on the video's own page: no space below. */
-  embedded?: boolean;
+  src?: string;
+  srcset?: string;
+  /** The video's width over its height, when that's known. */
+  aspectRatio?: number | null;
+  /** What a link to the video on YouTube says, where there's one over the video: on its own page. */
+  youtubeLabel?: string;
 }
 
-const frame = css({
+// The video's own shape, as wide as there's room for. An upright video is no wider than a
+// phone's screen, which it fills. On a wider screen it's also no taller than the window has room
+// for under what its own page has over it (the site's header, the title, the link to YouTube),
+// so that all of it is in view at once, short of getting too small to watch in a window that
+// isn't tall.
+const shape = {
+  width: '100%',
+  aspectRatio: 'var(--ratio)',
+  '&[data-upright]': {
+    width: 'min(100%, 22.5rem)',
+    [sm]: { width: 'min(100%, 22.5rem, max(12rem, calc((100dvh - 18rem) * var(--ratio))))' },
+  },
+} satisfies Styles;
+
+const picture = css(merge(pictureBox, shape));
+
+const player = css({
+  ...shape,
   display: 'block',
+  borderRadius: '0.75rem',
+  backgroundColor: '#000',
+});
+
+// The way to the video on YouTube, a line between a page's title and the video, in the colors
+// every link has. It's tall enough to press.
+const youtubeLink = css({
   marginBottom: '0.75rem',
-  '&[data-embedded]': { marginBottom: 0 },
+  ...text.sm,
+  fontWeight: 500,
+  '& a': { display: 'inline-flex', minHeight: '1.5rem', alignItems: 'center' },
 });
 
 /**
- * Click-to-play thumbnail: clicking swaps it for the YouTube player. Without JavaScript the
- * link still goes to the video page.
+ * A video where it's read about, in a post or on its own page: its picture, in the video's shape,
+ * which a click swaps for the YouTube player. Without JavaScript the link still goes to the
+ * video's page.
  */
 export const VideoThumbnail = clientEntry(
   import.meta.url,
   function VideoThumbnail(handle: Handle<VideoThumbnailProps>) {
-    let playing = false;
-    let player: HTMLIFrameElement | undefined;
+    // The video that's playing. Client navigation keeps this where the next page has a video in
+    // the same place, and that one hasn't been asked to play.
+    let playing: string | undefined;
+    let frame: HTMLIFrameElement | undefined;
 
     return () => {
-      const { href, dataId, title, playLabel, thumbUrl, embedded } = handle.props;
-      if (playing) {
-        return (
-          <div mix={frame} data-embedded={embedded || undefined}>
-            <iframe
-              mix={[
-                css({ aspectRatio: '16 / 9', width: '100%' }),
-                ref((node: HTMLIFrameElement) => (player = node)),
-              ]}
-              src={`https://www.youtube.com/embed/${dataId}?autoplay=1`}
-              title={title}
-              allow="autoplay; encrypted-media; picture-in-picture"
-              allowFullScreen
-            />
-          </div>
-        );
-      }
+      const { href, dataId, title, playLabel, src, srcset, aspectRatio } = handle.props;
+      const { youtubeLabel } = handle.props;
+      const upright = isUpright(aspectRatio) || undefined;
+      const ratio = { '--ratio': String(playerRatio(aspectRatio)) };
+
       return (
-        <a
-          href={href}
-          aria-label={playLabel}
-          data-embedded={embedded || undefined}
-          mix={[
-            frame,
-            on('click', async (event) => {
-              event.preventDefault();
-              playing = true;
-              // The player takes the link's place, and the keyboard with it
-              await handle.update();
-              player?.focus();
-            }),
-          ]}
-        >
-          {/*
-            Hovering zooms the thumbnail and shows the play button. So does reaching the link with
-            the keyboard, and a screen with nothing to hover with shows the button all along.
-          */}
-          <figure
-            mix={css({
-              position: 'relative',
-              overflow: 'hidden',
-              borderRadius: '0.75rem',
-              backgroundColor: 'var(--neutral-950)',
-              '& img': {
-                aspectRatio: '16 / 9',
-                width: '100%',
-                objectFit: 'cover',
-                transition: 'scale 500ms var(--ease)',
-              },
-              '&:hover img': { scale: 1.05 },
-              '& .play': {
-                position: 'absolute',
-                inset: 0,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                opacity: 0,
-                transition: 'opacity 150ms var(--ease)',
-              },
-              '&:hover .play, :focus-visible > & .play': { opacity: 1 },
-              '@media (hover: none)': { '& .play': { opacity: 1 } },
-            })}
-          >
-            {thumbUrl && <img src={thumbUrl} alt="" />}
-            <div class="play">
-              <div
-                mix={css({
-                  display: 'flex',
-                  width: '3.5rem',
-                  height: '3.5rem',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderRadius: '9999px',
-                  backgroundColor: 'rgb(229 0 130 / 0.9)',
-                  backdropFilter: 'blur(8px)',
+        <>
+          {youtubeLabel && (
+            <p mix={youtubeLink}>
+              <a
+                href={youtubeUrl(dataId)}
+                target="_blank"
+                rel="noreferrer"
+                mix={on('click', () => {
+                  // It plays there from here on, and not in both places at once
+                  playing = undefined;
+                  handle.update();
                 })}
               >
-                <svg
-                  aria-hidden="true"
-                  mix={css({
-                    marginLeft: '0.125rem',
-                    width: '1.75rem',
-                    height: '1.75rem',
-                    color: '#fff',
-                  })}
-                  fill="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path d="M8 5v14l11-7z" />
-                </svg>
-              </div>
-            </div>
-            <figcaption hidden>{title}</figcaption>
-          </figure>
-        </a>
+                {youtubeLabel} →
+              </a>
+            </p>
+          )}
+          {playing === dataId ? (
+            <iframe
+              {...youtubePlayer(dataId)}
+              title={title}
+              data-upright={upright}
+              style={ratio}
+              mix={[player, ref((node: HTMLIFrameElement) => (frame = node))]}
+            />
+          ) : (
+            <a
+              href={href}
+              aria-label={playLabel}
+              data-upright={upright}
+              style={ratio}
+              mix={[
+                picture,
+                on('click', async (event) => {
+                  event.preventDefault();
+                  playing = dataId;
+                  // The player takes the link's place, and the keyboard with it
+                  await handle.update();
+                  frame?.focus();
+                }),
+              ]}
+            >
+              {src && <img src={src} srcset={srcset} alt="" />}
+              <PlayButton />
+            </a>
+          )}
+        </>
       );
     };
   }

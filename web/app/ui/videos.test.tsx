@@ -6,37 +6,81 @@ import { getT } from '#/lib/i18n.ts';
 import type { Videos_VideosFragment } from '#/types/graphql.ts';
 import { AppProvider, type AppValue } from '#/ui/app-context.tsx';
 
-import { Videos } from './videos.tsx';
+import { overflowing, Videos } from './videos.tsx';
 
 type Connection = NonNullable<Videos_VideosFragment['videos']>;
 
 const app: AppValue = { t: getT(), root: {} as AppValue['root'], pathname: '/videos' };
 
-const video = (id: string): Connection['edges'][number] => ({
+const UPRIGHT = 9 / 16;
+const WIDE = 16 / 9;
+const onePage = { hasNextPage: false, hasPreviousPage: false };
+
+// A video YouTube hasn't said the shape of, unless it's given one
+const video = (id: string, aspectRatio: number | null = null): Connection['edges'][number] => ({
   cursor: `cursor-${id}`,
   node: {
     id,
     dataId: `youtube-${id}`,
     slug: `video-${id}`,
     title: `Video ${id}`,
-    thumbnails: [{ height: 360, url: `https://i.ytimg.com/${id}.jpg`, width: 480 }],
+    aspectRatio,
+    thumbnails: [
+      { height: 480, url: `https://i.ytimg.com/${id}/sd.jpg`, width: 640 },
+      { height: 720, url: `https://i.ytimg.com/${id}/maxres.jpg`, width: 1280 },
+    ],
   },
 });
 
+const upright = (count: number) =>
+  Array.from({ length: count }, (_, index) => video(String(index + 1), UPRIGHT));
+
 const render = (
   edges: Connection['edges'],
-  pageInfo: Connection['pageInfo'],
-  search = new URLSearchParams(),
-  heading?: 'h3'
+  pageInfo: Connection['pageInfo'] = onePage,
+  props: { search?: URLSearchParams; heading?: 'h3'; preview?: boolean } = {}
 ) =>
   renderToString(
     <AppProvider value={app}>
-      <Videos videos={{ count: edges.length, edges, pageInfo }} search={search} heading={heading} />
+      <Videos videos={{ count: edges.length, edges, pageInfo }} {...props} />
     </AppProvider>
   );
 
 const links = (html: string) =>
   Array.from(html.matchAll(/<a[^>]* href="(\?[^"]*)"/g), ([, href]) => href);
+
+// Each video's cell of the grid: what it's marked with, and what's in it
+const cells = (html: string) =>
+  Array.from(html.matchAll(/<article([^>]*)>(.*?)<\/article>/gs), ([, marks, inside]) => ({
+    wide: /data-wide/.test(marks),
+    hide: /data-hide="([^"]*)"/.exec(marks)?.[1] ?? '',
+    lazy: /loading="lazy"/.test(inside),
+    inside,
+  }));
+
+describe('overflowing', () => {
+  it('leaves out the tiles its rows have no room for', () => {
+    assert.deepEqual(overflowing([1, 1, 1, 1, 1], 2, 2), [false, false, false, false, true]);
+    assert.deepEqual(overflowing([], 6, 2), []);
+  });
+
+  it('starts a row for a tile too wide for what is left, and fills the space after it', () => {
+    // 1 1 1 +1 over 2 2: the sixth tile takes the column the first wide one had no room in
+    assert.deepEqual(overflowing([1, 1, 1, 2, 2, 1, 1], 4, 2), [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+    ]);
+  });
+
+  it('gives the tiles after one that fits nowhere their chance', () => {
+    assert.deepEqual(overflowing([1, 1, 3, 3, 1], 3, 2), [false, false, false, true, false]);
+  });
+});
 
 describe('Videos', () => {
   it('pages back from its first video and on from its last', async () => {
@@ -48,40 +92,132 @@ describe('Videos', () => {
   });
 
   it('pages back to where it came from, and on to where it went back from', async () => {
-    const pageInfo = { hasNextPage: false, hasPreviousPage: false };
     assert.deepEqual(
-      links(await render([video('4')], pageInfo, new URLSearchParams('after=cursor-3'))),
+      links(await render([video('4')], onePage, { search: new URLSearchParams('after=cursor-3') })),
       ['?before=cursor-4']
     );
     assert.deepEqual(
-      links(await render([video('1')], pageInfo, new URLSearchParams('before=cursor-2'))),
+      links(
+        await render([video('1')], onePage, { search: new URLSearchParams('before=cursor-2') })
+      ),
       ['?after=cursor-1']
     );
   });
 
   it("titles each video a level below the page's heading, or a section's when asked", async () => {
-    const pageInfo = { hasNextPage: false, hasPreviousPage: false };
-    const page = await render([video('1'), video('2')], pageInfo);
+    const page = await render([video('1'), video('2')]);
     assert.equal(page.match(/<h2[ >]/g)?.length, 2);
     assert.doesNotMatch(page, /<h1[ >]/);
 
-    const section = await render([video('1')], pageInfo, new URLSearchParams(), 'h3');
+    const section = await render([video('1')], onePage, { heading: 'h3' });
     assert.match(section, /<h3[^>]*><a [^>]*href="\/video\/video-1"[^>]*>Video 1<\/a><\/h3>/);
     assert.doesNotMatch(section, /<h[12][ >]/);
+
+    const posters = await render([video('1', UPRIGHT)], onePage, { heading: 'h3' });
+    assert.match(posters, /<h3 class="title"><span>Video 1<\/span><\/h3>/);
+    assert.doesNotMatch(posters, /<h[12][ >]/);
   });
 
   it('has no links on a single page', async () => {
-    const html = await render([video('1')], { hasNextPage: false, hasPreviousPage: false });
+    const html = await render([video('1')]);
     assert.deepEqual(links(html), []);
   });
 
   it('says so when a page has no videos, as past the last one', async () => {
-    const html = await render(
-      [],
-      { hasNextPage: false, hasPreviousPage: false },
-      new URLSearchParams('after=cursor-9')
-    );
+    const html = await render([], onePage, { search: new URLSearchParams('after=cursor-9') });
     assert.match(html, /No videos found\./);
     assert.deepEqual(links(html), []);
+  });
+
+  it('shows wide videos as cards: each picture plays, over the link to its page', async () => {
+    const html = await render([video('1', WIDE), video('2')]);
+    const [first, second] = cells(html);
+    assert.match(
+      first.inside,
+      /<a href="\/video\/video-1" aria-label="Play Video 1"[^>]*><img [^>]*>.*?<\/a>.*<h2[^>]*><a [^>]*href="\/video\/video-1"[^>]*>Video 1<\/a><\/h2>$/
+    );
+    assert.doesNotMatch(html, /class="(title|shade)"/);
+    // Cards are all one shape, so none is marked as the wide one among posters
+    assert.deepEqual([first.wide, second.wide], [false, false]);
+  });
+
+  it('shows posters once a video is upright: each title on its own picture', async () => {
+    const html = await render([video('1', UPRIGHT), video('2', WIDE), video('3')]);
+    const [first, second, third] = cells(html);
+    // The picture is the one link, and the title is in it
+    assert.match(
+      first.inside,
+      /<a href="\/video\/video-1" aria-label="Play Video 1"[^>]*>.*<h2 class="title"><span>Video 1<\/span><\/h2><\/a>/
+    );
+    assert.equal(first.inside.match(/<a /g)?.length, 1);
+    // A wide video's poster takes more columns, and so does one of a video of no known shape
+    assert.deepEqual([first.wide, second.wide, third.wide], [false, true, true]);
+    assert.match(second.inside, /<a [^>]*data-wide="true"/);
+    assert.doesNotMatch(first.inside, /data-wide/);
+  });
+
+  it('asks for each picture at the size of a tile, and sharper for a sharper screen', async () => {
+    const html = await render([video('1', UPRIGHT)]);
+    assert.ok(
+      html.includes(
+        '<img src="https://i.ytimg.com/1/sd.jpg" srcset="https://i.ytimg.com/1/sd.jpg 1x, https://i.ytimg.com/1/maxres.jpg 2x" alt=""'
+      )
+    );
+  });
+
+  it("loads the pictures in a page's first row with the page, and the rest later", async () => {
+    const posters = cells(await render(upright(8)));
+    assert.deepEqual(
+      posters.map(({ lazy }) => lazy),
+      [false, false, false, false, false, false, true, true]
+    );
+
+    const cards = cells(await render(['1', '2', '3', '4'].map((id) => video(id))));
+    assert.deepEqual(
+      cards.map(({ lazy }) => lazy),
+      [false, false, false, true]
+    );
+  });
+
+  it('leaves no poster out of a whole page of them', async () => {
+    const html = await render(upright(12));
+    assert.equal(cells(html).length, 12);
+    assert.ok(cells(html).every(({ hide }) => hide === ''));
+  });
+
+  describe('as a preview', () => {
+    it('has two rows of posters at each width, and no links to the rest', async () => {
+      const html = await render(
+        upright(12),
+        { hasNextPage: true, hasPreviousPage: false },
+        {
+          preview: true,
+        }
+      );
+      assert.deepEqual(links(html), []);
+      // Three across, then four, then six
+      assert.deepEqual(
+        cells(html).map(({ hide }) => hide),
+        ['', '', '', '', '', '', 'sm', 'sm', 'sm md', 'sm md', 'sm md', 'sm md']
+      );
+      // The section is down the page, so every picture waits until it's near the screen
+      assert.ok(cells(html).every(({ lazy }) => lazy));
+    });
+
+    it("makes room for a wide video's poster: a row of three, half a row of four or six", async () => {
+      const edges = [video('wide', WIDE), ...upright(11)];
+      const html = await render(edges, onePage, { preview: true });
+      assert.deepEqual(
+        cells(html).map(({ hide }) => hide),
+        ['', '', '', '', 'sm', 'sm', 'sm', 'sm md', 'sm md', 'sm md', 'sm md lg', 'sm md lg']
+      );
+    });
+
+    it('has nine cards when no video is upright, as three rows of them', async () => {
+      const edges = Array.from({ length: 12 }, (_, index) => video(String(index + 1), WIDE));
+      const html = await render(edges, onePage, { preview: true });
+      assert.equal(cells(html).length, 9);
+      assert.ok(cells(html).every(({ hide }) => hide === ''));
+    });
   });
 });

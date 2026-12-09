@@ -25,6 +25,36 @@ export const findThumbnail = <T extends { width: number }>(
     .find(Boolean);
 
 /**
+ * A video's picture, as an `<img>` asks for it: the size that fits a grid, and the widest there
+ * is for a screen with twice the pixels. A video on its own page (`large`) has the widest on
+ * every screen.
+ */
+export function videoPicture<T extends { url: string; width: number }>(
+  thumbnails: readonly T[],
+  large = false
+): { src?: string; srcset?: string } {
+  const widest = findThumbnail(thumbnails, true);
+  const picture = large ? widest : findThumbnail(thumbnails);
+  if (!picture) {
+    return {};
+  }
+  return {
+    src: picture.url,
+    srcset: widest && widest !== picture ? `${picture.url} 1x, ${widest.url} 2x` : undefined,
+  };
+}
+
+/**
+ * Whether a video was shot upright: taller than it's wide. One whose shape isn't known is taken
+ * to be wide, as most are.
+ */
+export const isUpright = (aspectRatio?: number | null) =>
+  typeof aspectRatio === 'number' && aspectRatio < 1;
+
+/** The shape a video plays in, as width over height: its own, or 16:9 when that isn't known. */
+export const playerRatio = (aspectRatio?: number | null) => aspectRatio || 16 / 9;
+
+/**
  * The file to show an uploaded picture from at `width`: the narrowest of its crops that's as wide,
  * or else its widest, since a crop is never larger than the picture, or else the picture as it was
  * uploaded.

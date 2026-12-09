@@ -482,6 +482,8 @@ export const videos = table({
     publishedISO: c.text(),
     title: c.text(),
     position: c.integer(),
+    // Its width over its height, a `double precision`: null until the import has asked YouTube
+    aspectRatio: c.decimal(53, 0).nullable(),
     createdAt: timestamp(),
     updatedAt: timestamp(),
   },
