@@ -74,7 +74,6 @@ async function fetchAll<T>(
     const url = new URL(`${API}/${resource}`);
     url.search = new URLSearchParams({
       ...params,
-      maxResults: String(PER_PAGE),
       key: API_KEY,
       ...(pageToken && { pageToken }),
     }).toString();
@@ -235,7 +234,7 @@ async function loadPlaylist(year: number, playlistId: string) {
   try {
     return await fetchAll(
       'playlistItems',
-      { part: 'snippet,contentDetails', playlistId },
+      { part: 'snippet,contentDetails', playlistId, maxResults: String(PER_PAGE) },
       playlistItemSchema
     );
   } catch (error) {
@@ -254,7 +253,7 @@ export default async () => {
   try {
     playlists = await fetchAll(
       'playlists',
-      { part: 'snippet', channelId: CHANNEL_ID },
+      { part: 'snippet', channelId: CHANNEL_ID, maxResults: String(PER_PAGE) },
       playlistSchema
     );
   } catch (error) {
