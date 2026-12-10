@@ -161,8 +161,11 @@ export function Search(handle: Handle<{ placeholder: string }>) {
   return () => {
     const { url } = getAdmin(handle);
     return (
+      // Navigation keeps what's typed in a box it keeps. Keyed by the query, the box is a new one
+      // whenever the list's search, filters or page change, and says what the list is showing.
       <form
         method="get"
+        data-rmx-key={url.search}
         mix={css({
           marginBottom: '0.5rem',
           width: '100%',
@@ -349,6 +352,12 @@ export function ListTable(handle: Handle<ListTableProps>) {
       );
     }
 
+    // Navigation keeps the elements it can, with what's ticked and chosen in them, and pairs rows
+    // by where they are. After a delete the rows that moved up would come ticked, with Delete
+    // still chosen. Keyed by their rows, the table and the bulk actions stay only while the rows
+    // do, as when a delete is refused, and other rows start with nothing ticked or chosen.
+    const rows = connection.edges.map(({ node }) => node.id).join(' ');
+
     // The column labels, above the rows and again below them, each with a box that selects every
     // row. They take a column's width but stay left-aligned. The ones above head the columns. The
     // ones below are for the eye, and so is a column without a label: plain cells in bold, since a
@@ -388,7 +397,7 @@ export function ListTable(handle: Handle<ListTableProps>) {
           >
             {deletable && (
               // The chosen action is the form's intent, so Apply with none chosen does nothing
-              <form id={BULK_FORM} method="post" mix={row}>
+              <form id={BULK_FORM} method="post" data-rmx-key={rows} mix={row}>
                 <select name="intent" aria-label={t('table.bulkActions')} mix={css(toolbarSelect)}>
                   <option value="">{t('table.bulkActions')}</option>
                   <option value="delete">{t('table.delete')}</option>
@@ -404,7 +413,7 @@ export function ListTable(handle: Handle<ListTableProps>) {
         </section>
         {/* horizontal scroll instead of unreadable columns on narrow screens */}
         <div mix={tableScroller}>
-          <table mix={table}>
+          <table data-rmx-key={rows} mix={table}>
             <thead>{headerRow({ borderBottom: '1px solid var(--detail)' }, true)}</thead>
             <tbody>
               {connection.edges.map(({ node }) => {

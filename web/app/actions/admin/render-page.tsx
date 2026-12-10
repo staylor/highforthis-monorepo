@@ -22,6 +22,13 @@ interface AdminPageOptions {
   status?: number;
   /** Leaves out the nav, for signing in. */
   bare?: boolean;
+  /**
+   * What the page is, when that isn't its path. Remix's navigation changes the page that's showing
+   * into the next one, and the admin's shell lets it keep what was typed, ticked and picked only
+   * from one render of a page to the next of the same page. A page that's the same at several
+   * paths, as the venue listings are for every venue, says so with one key for them all.
+   */
+  key?: string;
 }
 
 // What rendering needs from a request's context. Admin controllers' contexts also carry
@@ -41,7 +48,12 @@ export async function renderAdminPage(
 ) {
   const { siteSettings } = await loadRootData(context);
   const t = getAdminT();
-  const admin = { t, url: context.url, siteUrl: siteSettings?.siteUrl || '/' };
+  const admin = {
+    t,
+    url: context.url,
+    siteUrl: siteSettings?.siteUrl || '/',
+    pageKey: options.key,
+  };
   const title = titleTemplate(
     options.title ? t('admin.titleOf', { title: options.title }) : t('admin.title'),
     siteSettings

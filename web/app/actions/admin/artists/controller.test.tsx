@@ -90,6 +90,17 @@ describe('admin artists', () => {
     });
   });
 
+  // Remix's navigation keeps the elements it can, with what's ticked, chosen and typed in them,
+  // and pairs rows by where they are: after a delete, the rows that moved up came back ticked,
+  // with Delete still chosen.
+  it('keys the table and its bulk actions by their rows, and the search by the query', async (t) => {
+    stubGraphQL(t, { ArtistsAdmin: { artists } });
+    const html = await (await get('/admin/artist?search=w&page=2')).text();
+    assert.match(html, /<table data-rmx-key="a1 a2"/);
+    assert.match(html, /<form id="bulk-actions" method="post" data-rmx-key="a1 a2"/);
+    assert.match(html, /<form method="get" data-rmx-key="\?search=w&amp;page=2"/);
+  });
+
   it('saves a row\'s "exclude from search" box and answers 204', async (t) => {
     const operations = stubGraphQL(t, { UpdateArtistExclude: { updateArtist: { id: 'a1' } } });
     let response = await post(
