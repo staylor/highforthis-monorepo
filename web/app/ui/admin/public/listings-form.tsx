@@ -218,6 +218,22 @@ export const ListingsForm = clientEntry(
 
     return () => {
       const { listings, summary, labels } = handle.props;
+      // Client navigation keeps this entry, and what's picked in it, while the listings change
+      // under it: to another venue's, or to these once the picked shows are added. A listing
+      // stays picked, with the artists typed for it, only while it's here and can be added.
+      const addable = new Set(
+        listings.filter(({ canAdd }) => canAdd).map(({ sourceId }) => sourceId)
+      );
+      for (const sourceId of selected) {
+        if (!addable.has(sourceId)) {
+          selected.delete(sourceId);
+        }
+      }
+      for (const sourceId of artists.keys()) {
+        if (!addable.has(sourceId)) {
+          artists.delete(sourceId);
+        }
+      }
       const visible = hideAdded ? listings.filter((listing) => !listing.showHref) : listings;
       const count = selected.size;
       return (
