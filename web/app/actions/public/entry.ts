@@ -6,9 +6,15 @@ import {
 } from 'remix/multiple-import-maps-polyfill';
 
 import { announcePages } from './announce.ts';
+import { loadFailedPages } from './failed-navigation.ts';
+import { resolveFrame } from './resolve-frame.ts';
 import { trackViews } from './rum-views.ts';
 
+// Before run(), which is when Remix starts to hear of navigations
+loadFailedPages(window.navigation);
+
 const app = run({
+  resolveFrame,
   async loadModule(moduleUrl, exportName) {
     const mod = await importModule(moduleUrl);
     const Component = mod[exportName];

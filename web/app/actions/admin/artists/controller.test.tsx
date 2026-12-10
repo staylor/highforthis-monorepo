@@ -231,6 +231,25 @@ describe('admin artists', () => {
     assert.match(html, /<a href="\/admin\/show\/s0"/);
   });
 
+  // GraphQL's own failure, not the input's. Remix's navigation turns a 502 away unless the page
+  // says it's the one to show, and this save showed nothing.
+  it('shows an edit that GraphQL failed, as a page for navigation to show', async (t) => {
+    stubGraphQL(t, {
+      ArtistEdit: { artist, shows: { edges: shows } },
+      UpdateArtist: Response.json({ errors: [{ message: 'The database is down' }], data: null }),
+    });
+    const response = await post(
+      '/admin/artist/a1',
+      'name=Wilco&slug=wilco&description=New&website='
+    );
+    assert.equal(response.status, 502);
+    assert.ok(response.headers.has('X-Show-Page'));
+    const html = await response.text();
+    assert.match(html, /role="alert"[^>]*><p>Couldn't save\./);
+    assert.doesNotMatch(html, /The database is down/);
+    assert.match(html, /<textarea name="description"[^>]*>New<\/textarea>/);
+  });
+
   it('shows an add that failed as it was entered', async (t) => {
     stubGraphQL(t, { CreateArtist: invalid('Invalid input (name: Too small)') });
     const response = await post('/admin/artist/add', 'name=&description=From+Chicago&website=');
