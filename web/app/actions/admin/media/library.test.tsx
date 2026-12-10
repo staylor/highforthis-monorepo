@@ -154,6 +154,8 @@ describe('admin media library', () => {
     stubGraphQL(t);
     const response = await post('/admin/media/album-covers', 'selected=al1');
     assert.equal(response.status, 502);
+    // For Remix's navigation, which turns a 502 away unless the page says it's the one to show
+    assert.ok(response.headers.has('X-Show-Page'));
     assert.match(await response.text(), /The covers could not be added\. Please try again\./);
   });
 

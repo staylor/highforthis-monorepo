@@ -4,6 +4,8 @@ The public High For This site and its admin, built with [Remix 3](https://github
 
 Remix 3 has no bundler. The server renders every page, the browser runtime turns same-origin links into client navigations, and the few interactive parts (dark mode, the mobile menu, video thumbnails, the sphere setlists) hydrate as client entries. The asset server compiles browser modules on request and serves them unbundled through an import map, fingerprinted in production.
 
+A client navigation gets its page with `fetch`, and Remix turns away an answer of 500 and up, which leaves the page as it was and says nothing. So the browser entry gets pages with its own resolver (`app/actions/public/resolve-frame.ts`): a page the server sends with an `X-Show-Page` header is shown whatever its status. `renderAdminPage()` sends it with its failure pages, such as a form whose save GraphQL failed. A navigation that still fails loads in full instead (`app/actions/public/failed-navigation.ts`), so the browser shows the server's error page, or its own. The exception is a form's post that got no answer: posting again is for the person to decide, so the page stays as it was and the admin says the post may not have been saved (`app/ui/admin/public/unanswered.tsx`).
+
 ## Stack
 
 - **[Remix 3](https://github.com/remix-run/remix)**: routing, server rendering, client entries and the asset server
@@ -55,7 +57,7 @@ Signing in is at `/login`, and the admin's pages are under `/admin`.
 - Admin controllers list `sameOrigin()` and `requireAdmin()` (`app/middleware/admin.ts`). They reject cross-site form posts and require an admin session GraphQL accepts, which then sits on `context.admin` with a GraphQL client that sends the token.
 - `renderAdminPage()` (`app/actions/admin/render-page.tsx`) renders a page in the admin's document and layout, from `app/ui/admin/`.
 - Each section's controllers share their actions from the same module: `listAction()` handles a list's deletes and its rows' boxes, and `formActions()` an add or edit page and its form's post. Lists show their rows with `ListTable`, `TitleCell` and `toggleColumn()` (`app/ui/admin/list-table.tsx`), and forms pick uploads with `mediaField()` (`app/actions/admin/media/field.tsx`).
-- Forms save through `submitForm()` (`app/lib/admin/forms.ts`). Each form's data module lists its text fields, which stay strings and are sent as null when emptied. A save that fails renders the form's page again with what was submitted and, when GraphQL turned the input down, why. The form stays the same element on the page, so its client entries, such as the post editor, keep what was typed.
+- Forms save through `submitForm()` (`app/lib/admin/forms.ts`). Each form's data module lists its text fields, which stay strings and are sent as null when emptied. A save that fails renders the form's page again with what was submitted: as a 422 that says why when GraphQL turned the input down, and as a 502 when GraphQL itself failed. The form stays the same element on the page, so its client entries, such as the post editor, keep what was typed.
 - Admin pages use `admin.css` (see [Styles](#styles)) and their own strings, `app/lib/admin/strings.en.json`, loaded the first time an admin page asks for them.
 - Their client entries, such as the featured media picker and the list's inline toggle, live in `app/ui/admin/public/`. Links out of the admin, such as a list's "View" links to the public site, set `data-rmx-document={documentLoad(href)}` (`app/ui/admin/links.ts`), so they load in full instead of through client navigation.
 

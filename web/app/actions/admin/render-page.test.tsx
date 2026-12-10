@@ -28,6 +28,13 @@ router.get('/admin/tour/:city', (context) =>
   renderAdminPage(context as unknown as AppContext, <p>Dates</p>, { key: '/admin/tour' })
 );
 
+// A page with the status in its path
+router.get('/admin/answer/:status', (context) =>
+  renderAdminPage(context as unknown as AppContext, <p>Couldn't save.</p>, {
+    status: Number(context.params.status),
+  })
+);
+
 function stubAppQuery(t: TestContext) {
   t.mock.method(globalThis, 'fetch', async () => Response.json({ data: {} }));
 }
@@ -122,6 +129,32 @@ describe('renderAdminPage', () => {
       menu(await page('/admin/user?page=2')) ?? '',
       / data-rmx-key="\/admin\/user\?page=2"/
     );
+  });
+
+  // Remix's navigation turns away every answer of 500 and up, and left the page as it was: a
+  // save that GraphQL failed showed nothing. The header says the page is the one to show.
+  it('says a page that reports a server failure is still the page to show', async (t) => {
+    stubAppQuery(t);
+    const answer = (status: number) => router.fetch(new URL(`/admin/answer/${status}`, origin));
+    for (const status of [500, 502, 503]) {
+      const response = await answer(status);
+      assert.equal(response.status, status);
+      assert.equal(response.headers.get('X-Show-Page'), '1', `a ${status}`);
+      assert.match(await response.text(), /<p>Couldn't save\.<\/p>/);
+    }
+    // Remix shows these as they are
+    for (const status of [200, 404, 422]) {
+      assert.equal((await answer(status)).headers.has('X-Show-Page'), false, `a ${status}`);
+    }
+  });
+
+  it('has the notice for a post that gets no answer, showing nothing as served', async (t) => {
+    stubAppQuery(t);
+    const html = await page('/admin/user');
+    // Its wording goes to the browser with the client entry
+    assert.ok(html.includes(translate('admin.unanswered')));
+    assert.match(html, /ui\/admin\/public\/unanswered/);
+    assert.doesNotMatch(html, /role="alert"/);
   });
 
   it('shows a message for its query parameter, with a link that dismisses it', async (t) => {

@@ -3,6 +3,7 @@ import { unsafeHTML, type Handle, type RemixNode } from 'remix/component';
 import { Announcer, Fonts, Scripts } from '#/actions/document-parts.tsx';
 import { stylesheetHrefs } from '#/assets.ts';
 import { AdminProvider, type AdminValue } from '#/ui/admin/context.tsx';
+import { Unanswered } from '#/ui/admin/public/unanswered.tsx';
 import { AdminShell } from '#/ui/admin/shell.tsx';
 
 interface AdminDocumentProps {
@@ -42,6 +43,7 @@ export function AdminDocument(handle: Handle<AdminDocumentProps>) {
           <AdminProvider value={admin}>
             {bare ? children : <AdminShell>{children}</AdminShell>}
           </AdminProvider>
+          <Unanswered says={admin.t('admin.unanswered')} dismiss={admin.t('admin.dismiss')} />
           <Announcer />
         </body>
       </html>

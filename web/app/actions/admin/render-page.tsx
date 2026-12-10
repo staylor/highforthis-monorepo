@@ -1,6 +1,7 @@
 import type { RemixNode } from 'remix/component';
 import { createRedirectResponse } from 'remix/response/redirect';
 
+import { SHOW_PAGE } from '#/actions/public/resolve-frame.ts';
 import { loadRootData, titleTemplate } from '#/actions/render-page.tsx';
 import {
   isRedirect,
@@ -58,11 +59,15 @@ export async function renderAdminPage(
     options.title ? t('admin.titleOf', { title: options.title }) : t('admin.title'),
     siteSettings
   );
+  // A page that says the server failed is still this page, with what went wrong on it and what
+  // was entered: a save that GraphQL failed. Remix's navigation turns such an answer away unless
+  // it's told that the page is the one to show.
+  const failed = options.status !== undefined && options.status >= 500;
   return context.render(
     <AdminDocument admin={admin} title={title} bare={options.bare} nonce={context.nonce}>
       {page}
     </AdminDocument>,
-    { status: options.status }
+    { status: options.status, headers: failed ? { [SHOW_PAGE]: '1' } : undefined }
   );
 }
 

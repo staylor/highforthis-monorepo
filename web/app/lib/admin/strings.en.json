@@ -10,6 +10,7 @@
     "submit": "Submit",
     "title": "Admin",
     "titleOf": "{{title}} » Admin",
+    "unanswered": "Something went wrong, so this may not have been saved. Try again.",
     "viewSite": "View Site"
   },
   "artists": {

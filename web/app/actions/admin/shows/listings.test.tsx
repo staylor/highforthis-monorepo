@@ -160,6 +160,8 @@ describe('admin venue listings', () => {
     stubGraphQL(t, { VenueListingsAdmin: { venues, venueListings } });
     const response = await post('/admin/show/listings/v1', 'selected=l1&artists-l1=Wilco');
     assert.equal(response.status, 502);
+    // For Remix's navigation, which turns a 502 away unless the page says it's the one to show
+    assert.ok(response.headers.has('X-Show-Page'));
     assert.match(await response.text(), /The shows could not be added\. Please try again\./);
   });
 });

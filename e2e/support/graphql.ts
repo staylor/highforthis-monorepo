@@ -157,6 +157,11 @@ export class GraphQL {
     return createVenue;
   }
 
+  /** Removes a venue behind the admin's back, as someone deleting it in another tab would. */
+  async removeVenue(id: string) {
+    await this.query(`mutation ($ids: [String]!) { removeVenue(ids: $ids) }`, { ids: [id] });
+  }
+
   async venue(id: string) {
     const { venue } = await this.query<{ venue: Venue | null }>(
       `query ($id: String!) {
