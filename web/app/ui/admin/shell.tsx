@@ -276,7 +276,7 @@ function Brand(handle: Handle<{ styles?: Styles }>) {
 
 export function AdminShell(handle: Handle<{ children?: RemixNode }>) {
   return () => {
-    const { t } = getAdmin(handle);
+    const { t, url, pageKey = url.pathname } = getAdmin(handle);
     return (
       <div mix={css({ minHeight: '100vh', backgroundColor: '#fff' })}>
         <a href="#main" mix={skipLink}>
@@ -343,8 +343,11 @@ export function AdminShell(handle: Handle<{ children?: RemixNode }>) {
               The menu's toggle is the whole bar, and says it's the menu. The site's name is a
               link, so it sits over the bar instead of in the toggle: a link in a toggle is two
               controls in one, which a keyboard or a screen reader can't tell apart.
+
+              Keyed by the page, the menu is a new one, closed, on each: navigation would keep
+              one that's open as it is, over the page it went to.
             */}
-            <details>
+            <details data-rmx-key={url.pathname + url.search}>
               <summary
                 aria-label={t('nav.menu')}
                 mix={css({
@@ -382,9 +385,18 @@ export function AdminShell(handle: Handle<{ children?: RemixNode }>) {
               }}
             />
           </header>
-          {/* The skip link's target. It takes the focus without a ring: it isn't a control. */}
+          {/*
+            The skip link's target. It takes the focus without a ring: it isn't a control.
+
+            Remix's navigation changes the page that's showing into the next one, and an element
+            it keeps holds on to what was typed into it, ticked in it or picked in its client
+            entries, so one page's form could open with another's values. The key keeps only a
+            page's own elements: the same page comes back with what was entered, as when a save
+            is turned down, and any other page starts from what the server sent.
+          */}
           <main
             id="main"
+            data-rmx-key={pageKey}
             tabIndex={-1}
             mix={css({
               position: 'relative',

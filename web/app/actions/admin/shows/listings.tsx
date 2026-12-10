@@ -148,7 +148,13 @@ async function renderListingsPage(
       {options.failed && <Alert>{t('shows.listings.failed')}</Alert>}
       {table}
     </>,
-    { title: label, status: options.failed ? 502 : undefined }
+    {
+      title: label,
+      status: options.failed ? 502 : undefined,
+      // One page whichever venue it shows, so "Hide added" stays as it's set from venue to venue.
+      // The table forgets its own picks when the listings change.
+      key: listingsRoute.index.href(),
+    }
   );
 }
 

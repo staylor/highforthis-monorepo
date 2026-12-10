@@ -23,6 +23,10 @@ router.get('/admin/user', (context) =>
     { title: 'Users' }
   )
 );
+// A page that's the same page at several paths
+router.get('/admin/tour/:city', (context) =>
+  renderAdminPage(context as unknown as AppContext, <p>Dates</p>, { key: '/admin/tour' })
+);
 
 function stubAppQuery(t: TestContext) {
   t.mock.method(globalThis, 'fetch', async () => Response.json({ data: {} }));
@@ -91,6 +95,33 @@ describe('renderAdminPage', () => {
     assert.doesNotMatch(link(html, '/admin/passkeys') ?? '', /data-rmx-document/);
     assert.doesNotMatch(link(html, '/admin') ?? '', /data-rmx-document/);
     assert.match(link(html, '/') ?? '', /target="_blank"/);
+  });
+
+  // Remix's navigation changes the page that's showing into the next one, and what it keeps
+  // holds on to what was typed, ticked and picked: the podcast settings opened with the site
+  // settings' values in them.
+  it("keys a page's content by its path, so only the same page keeps what was entered", async (t) => {
+    stubAppQuery(t);
+    const main = (html: string) => html.match(/<main\b[^>]*>/)?.[0];
+    assert.match(main(await page('/admin/user')) ?? '', / data-rmx-key="\/admin\/user"/);
+    assert.match(
+      main(await page('/admin/user?search=a&deleted=2')) ?? '',
+      / data-rmx-key="\/admin\/user"/,
+      'the query is still the same page, as a list is after a delete'
+    );
+    // A page that says what it is, at any of its paths
+    assert.match(main(await page('/admin/tour/chicago')) ?? '', / data-rmx-key="\/admin\/tour"/);
+    assert.match(main(await page('/admin/tour/austin')) ?? '', / data-rmx-key="\/admin\/tour"/);
+  });
+
+  it('gives every page its own menu for narrow screens, so one left open is gone', async (t) => {
+    stubAppQuery(t);
+    const menu = (html: string) => html.match(/<details\b[^>]*>/)?.[0];
+    assert.match(menu(await page('/admin/user')) ?? '', / data-rmx-key="\/admin\/user"/);
+    assert.match(
+      menu(await page('/admin/user?page=2')) ?? '',
+      / data-rmx-key="\/admin\/user\?page=2"/
+    );
   });
 
   it('shows a message for its query parameter, with a link that dismisses it', async (t) => {

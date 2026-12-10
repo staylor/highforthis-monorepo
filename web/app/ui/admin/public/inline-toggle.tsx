@@ -17,7 +17,10 @@ interface InlineToggleProps {
 export const InlineToggle = clientEntry(
   import.meta.url,
   function InlineToggle(handle: Handle<InlineToggleProps>) {
+    // What the box was changed to here, which it shows in place of the row's value, and the row
+    // and value the list had brought when it was changed
     let checked: boolean | null = null;
+    let brought: Pick<InlineToggleProps, 'id' | 'checked'> | null = null;
     let saving = false;
 
     async function save(input: HTMLInputElement) {
@@ -25,6 +28,7 @@ export const InlineToggle = clientEntry(
       const value = input.checked;
       // Shows the new value while it saves, and goes back if the save fails
       checked = value;
+      brought ??= { id, checked: handle.props.checked };
       saving = true;
       handle.update();
       const body = new URLSearchParams({ intent: name, id, [name]: String(value) });
@@ -39,7 +43,10 @@ export const InlineToggle = clientEntry(
           throw new Error(`Saving ${name} got ${response.status || response.type}`);
         }
       } catch (error) {
-        checked = !value;
+        // Unless the list has brought something else since
+        if (brought) {
+          checked = !value;
+        }
         console.error(error);
       } finally {
         saving = false;
@@ -48,7 +55,14 @@ export const InlineToggle = clientEntry(
     }
 
     return () => {
-      const { label } = handle.props;
+      const { id, label } = handle.props;
+      // Client navigation keeps this entry while the list changes under it. What the box was
+      // changed to stands only until the list brings something else: another row, or this row
+      // with another value, shows its own.
+      if (brought && (brought.id !== id || brought.checked !== handle.props.checked)) {
+        checked = null;
+        brought = null;
+      }
       return (
         <input
           type="checkbox"

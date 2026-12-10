@@ -46,12 +46,32 @@ export const CoverPicker = clientEntry(
 
     return () => {
       const { albums, labels } = handle.props;
+      // Client navigation keeps this entry, and what's picked in it, while the albums change
+      // under it for another search. A cover stays picked only while its album is here.
+      const here = new Set(albums.map(({ id }) => id));
+      for (const id of selected) {
+        if (!here.has(id)) {
+          selected.delete(id);
+        }
+      }
       const count = selected.size;
       return (
         <form
           method="post"
-          mix={on('submit', () => {
+          mix={on('rmx:navigation', async (event, signal) => {
             submitting = true;
+            handle.update();
+            try {
+              await event.finished;
+            } catch {
+              // An add that failed leaves the picks as they were
+            }
+            // An add that worked goes to the media list, which takes this form away. Any other
+            // way, the form is still here, to add again.
+            if (signal.aborted) {
+              return;
+            }
+            submitting = false;
             handle.update();
           })}
         >

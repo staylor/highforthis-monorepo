@@ -101,6 +101,19 @@ describe('admin venue listings', () => {
     );
   });
 
+  it('is one page whichever venue it shows, so "Hide added" stays as it was set', async (t) => {
+    stubGraphQL(t, { VenueListingsAdmin: { venues, venueListings } });
+    const main = (html: string) => html.match(/<main\b[^>]*>/)?.[0] ?? '';
+    assert.match(
+      main(await (await get('/admin/show/listings')).text()),
+      / data-rmx-key="\/admin\/show\/listings"/
+    );
+    assert.match(
+      main(await (await get('/admin/show/listings/v1')).text()),
+      / data-rmx-key="\/admin\/show\/listings"/
+    );
+  });
+
   it("says why a venue's listings couldn't be loaded", async (t) => {
     stubGraphQL(t, {
       VenueListingsAdmin: {
