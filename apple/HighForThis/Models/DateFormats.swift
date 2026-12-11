@@ -6,8 +6,10 @@ nonisolated extension TimeZone {
 }
 
 /// The venue's advertised Gregorian calendar day (YYYY-MM-DD).
-nonisolated struct VenueDay: Hashable {
+nonisolated struct VenueDay: Hashable, Comparable {
     let iso: String
+
+    static func < (lhs: VenueDay, rhs: VenueDay) -> Bool { lhs.iso < rhs.iso }
 
     init(_ iso: String) { self.iso = iso }
 
@@ -45,6 +47,7 @@ nonisolated extension FormatStyle where Self == Date.FormatStyle {
 /// The style, showing New York's clocks rather than the device's.
 private nonisolated func inNewYork(_ style: Date.FormatStyle) -> Date.FormatStyle {
     var style = style
+    style.calendar = Calendar(identifier: .gregorian)
     style.timeZone = .newYork
     return style
 }

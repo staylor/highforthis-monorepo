@@ -9,7 +9,7 @@ export const AuthUser = createContextKey<UserWithRoles | null>(null);
 export const Admin = createContextKey<UserWithRoles>();
 
 /** The parsed request body, set by `parseBody()`. */
-export const Body = createContextKey<unknown>(undefined);
+const Body = createContextKey<unknown>(undefined);
 
 // A JSON or form body is a GraphQL request or a sign-in, which this is plenty for
 const BODY_LIMIT = 100 * 1024;
@@ -37,26 +37,20 @@ async function readText(body: ReadableStream<Uint8Array>, contentLength: string 
 }
 
 /**
- * Reads a JSON or URL-encoded body: an empty JSON body is `{}`, JSON must be an object or an array,
- * and other bodies are left unread.
+ * Reads a JSON body: an empty JSON body is `{}`, JSON must be an object, and other bodies are
+ * left unread.
  */
 async function readBody(request: Request): Promise<unknown> {
   const type = request.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
-  if (
-    !request.body ||
-    (type !== 'application/json' && type !== 'application/x-www-form-urlencoded')
-  ) {
+  if (!request.body || type !== 'application/json') {
     return undefined;
   }
 
   const text = await readText(request.body, request.headers.get('content-length'));
-  if (type === 'application/x-www-form-urlencoded') {
-    return Object.fromEntries(new URLSearchParams(text));
-  }
   if (!text) {
     return {};
   }
-  if (!/^\s*[[{]/.test(text)) {
+  if (!/^\s*\{/.test(text)) {
     throw new BodyError(400);
   }
   try {

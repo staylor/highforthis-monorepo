@@ -69,4 +69,46 @@ describe('PickerDialog', () => {
     await until(() => requested.length > 0);
     assert.deepEqual(requested, []);
   });
+
+  it('retries loading when closed and reopened after a transient failure', async (t) => {
+    let attempts = 0;
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      attempts += 1;
+      if (attempts === 1) {
+        return new Response('down', { status: 502 });
+      }
+      const cursor = new URL(String(input)).searchParams.get('cursor') ?? '';
+      return Response.json(pages[cursor]);
+    }) as typeof fetch;
+
+    const dialog = (open: boolean) => (
+      <PickerDialog
+        type="image"
+        open={open}
+        onPick={() => {}}
+        onClose={() => {}}
+        heading="Media"
+        closeLabel="Close"
+        loadingText="Loading…"
+      />
+    );
+    const view = render(dialog(true));
+    t.after(() => {
+      globalThis.fetch = realFetch;
+      view.cleanup();
+    });
+
+    for (let i = 0; i < 5; i += 1) {
+      await view.act(() => new Promise((resolve) => setTimeout(resolve, 10)));
+    }
+    assert.equal(attempts, 1);
+
+    await view.act(() => view.root.render(dialog(false)));
+    await view.act(() => view.root.render(dialog(true)));
+    for (let tries = 0; tries < 50 && view.$$('dialog button span').length < 5; tries += 1) {
+      await view.act(() => new Promise((resolve) => setTimeout(resolve, 10)));
+    }
+    assert.equal(view.$$('dialog button span').length, 5);
+  });
 });

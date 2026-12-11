@@ -162,7 +162,17 @@ export function toggleColumn<Row extends { id: string }>(
 // What a list's GET forms leave out when they keep the page's other query parameters: the page
 // number, since a new search or filter starts again from the first page, and the messages a
 // redirect showed.
-const notKept = new Set(['page', 'deleted', 'deleteFailed', 'deleteRefused', 'message']);
+const notKept = new Set([
+  'page',
+  'added',
+  'artistsCreated',
+  'deleted',
+  'deleteFailed',
+  'deleteRefused',
+  'imported',
+  'message',
+  'venuesCreated',
+]);
 
 /** Hidden inputs for the page's query parameters other than `name`, so a GET form keeps them. */
 function KeptParams(handle: Handle<{ name: string }>) {
@@ -292,10 +302,11 @@ function Pagination(handle: Handle<{ connection: Connection; perPage: number; to
 
     const href = (to: number) => {
       const params = new URLSearchParams(url.searchParams);
+      for (const key of notKept) {
+        params.delete(key);
+      }
       if (to > 1) {
         params.set('page', String(to));
-      } else {
-        params.delete('page');
       }
       const query = params.toString();
       return query ? `${url.pathname}?${query}` : url.pathname;

@@ -15,9 +15,11 @@ overrides:
   '@babel/core@7': 7.29.13
   '@fastify/busboy@3': 3.2.6
   '@graphql-tools/executor-legacy-ws@1': 1.1.39
+  '@graphql-tools/utils@12': 12.1.0
   baseline-browser-mapping@2: 2.11.39
   brace-expansion@2: 2.1.8
   browserslist@4: 4.29.6
+  esbuild@0.27: 0.28.2
   js-yaml@4: 4.3.2
   picomatch@2: 2.3.2
   source-map-js@1: 1.2.4

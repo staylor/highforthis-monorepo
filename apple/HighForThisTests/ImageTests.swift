@@ -90,9 +90,13 @@ struct ImageTests {
         #expect(URL.webURL("http://example.com")?.host == "example.com")
     }
 
-    @Test func uploadsAreInTheCMSBucket() {
+    @Test func uploadsAreInTheCMSBucketAndCannotLeaveIt() {
         let url = AppConfiguration.uploadURL(destination: "2023/12", fileName: "8f0d347b0c91317f-640x0.jpg")
-        #expect(url.absoluteString == "https://storage.googleapis.com/wonderboymusic/2023/12/8f0d347b0c91317f-640x0.jpg")
+        #expect(url?.absoluteString == "https://storage.googleapis.com/wonderboymusic/2023/12/8f0d347b0c91317f-640x0.jpg")
+        #expect(AppConfiguration.uploadURL(destination: "../other-bucket", fileName: "x.jpg") == nil)
+        #expect(AppConfiguration.uploadURL(destination: "2023/12", fileName: "../../other-bucket/x.jpg") == nil)
+        #expect(AppConfiguration.uploadURL(destination: "2023/12", fileName: "..") == nil)
+        #expect(AppConfiguration.uploadURL(destination: "2023/12", fileName: "") == nil)
     }
 
     @Test func videosOpenOnYouTube() async {

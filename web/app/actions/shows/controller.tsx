@@ -23,6 +23,7 @@ import type {
 import { Billing } from '#/ui/artist.tsx';
 import { Link } from '#/ui/link.tsx';
 import { PageHeader } from '#/ui/page-header.tsx';
+import { externalUrl } from '#/ui/public/media.ts';
 import { colorTransition, pinkButton, text } from '#/ui/public/styles.ts';
 import { ShowsNav } from '#/ui/shows/nav.tsx';
 import { Shows, showsHeadings } from '#/ui/shows/shows.tsx';
@@ -262,6 +263,7 @@ export default createController(routes.shows, {
           ? t('shows.describedAt', { ...described, time: d.time })
           : t('shows.described', described);
         const image = artworkImage(artist?.appleMusic?.artwork, artist?.name ?? name);
+        const ticketUrl = externalUrl(show.url);
 
         return renderPage(
           context,
@@ -278,9 +280,9 @@ export default createController(routes.shows, {
               {named && (
                 <p mix={css({ ...text.xl, fontWeight: 600, color: 'var(--muted)' })}>{venue}</p>
               )}
-              {show.url && (
+              {ticketUrl && (
                 <a
-                  href={show.url}
+                  href={ticketUrl}
                   target="_blank"
                   rel="noreferrer"
                   mix={css({ ...pinkButton, marginTop: '1.5rem' })}

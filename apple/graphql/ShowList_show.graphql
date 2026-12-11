@@ -5,7 +5,6 @@ fragment ShowList_show on Show {
     id
     name
     appleMusic {
-      id
       artwork {
         ...Artwork_artwork
       }

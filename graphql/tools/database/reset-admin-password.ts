@@ -5,7 +5,7 @@ import { Writable } from 'node:stream';
 import { isAdmin } from '#/authorization.ts';
 import { createDatabase } from '#/database/postgres.ts';
 import { sessions, userRoleRows, users } from '#/database/tables.ts';
-import { hashPassword, MINIMUM_PASSWORD_LENGTH } from '#/passwords.ts';
+import { hashPassword, MAXIMUM_PASSWORD_BYTES, MINIMUM_PASSWORD_LENGTH } from '#/passwords.ts';
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
@@ -49,6 +49,9 @@ try {
   const password = await readPassword('New password: ');
   if (password.length < MINIMUM_PASSWORD_LENGTH) {
     throw new Error(`Password must contain at least ${MINIMUM_PASSWORD_LENGTH} characters.`);
+  }
+  if (Buffer.byteLength(password, 'utf8') > MAXIMUM_PASSWORD_BYTES) {
+    throw new Error(`Password must be at most ${MAXIMUM_PASSWORD_BYTES} bytes.`);
   }
 
   const confirmation = await readPassword('Confirm new password: ');

@@ -162,6 +162,24 @@ describe('aegListings', () => {
       "doesn't have a Bowery Presents/AEG show list"
     );
   });
+
+  it.each([
+    'http://bowerypresents.com/steel/',
+    'https://localhost/events.json',
+    'https://169.254.169.254/latest/meta-data/',
+    'https://[::ffff:169.254.169.254]/',
+    'https://graphql.railway.internal/graphql',
+  ])('refuses non-public or non-HTTPS URL %s, directly or on redirect', async (unsafe) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(null, { status: 302, headers: { location: unsafe } }))
+    );
+
+    await expect(aegListings(new URL(unsafe))).rejects.toThrow(/public HTTPS URL/);
+    await expect(aegListings(new URL('https://bowerypresents.com/redirect-test/'))).rejects.toThrow(
+      /public HTTPS URL/
+    );
+  });
 });
 
 describe('parseSupport', () => {

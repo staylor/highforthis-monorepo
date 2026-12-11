@@ -11,6 +11,7 @@ import { Message } from '#/ui/admin/message.tsx';
 import { Alert, Heading } from '#/ui/admin/page.tsx';
 import { ListingsForm, type ListingRow } from '#/ui/admin/public/listings-form.tsx';
 import { NavigateSelect } from '#/ui/admin/public/navigate-select.tsx';
+import { externalUrl } from '#/ui/public/media.ts';
 import { formatClock } from '#/ui/shows/utils.ts';
 
 import { importListings, loadVenueListings } from './listings-data.ts';
@@ -40,10 +41,11 @@ function listingRow(t: TFunction, listing: Listing): ListingRow {
   const day = listing.localDate ? formatDay(listing.localDate) : t('shows.listings.dateTbd');
   const listed = [...listing.headliners, ...listing.support];
   let tickets: ListingRow['tickets'] = { text: listing.status ?? '', href: null };
+  const ticketUrl = externalUrl(listing.url);
   if (listing.cancelled) {
     tickets = { text: t('shows.listings.cancelled'), href: null };
-  } else if (listing.url) {
-    tickets = { text: listing.status || t('shows.listings.tickets'), href: listing.url };
+  } else if (ticketUrl) {
+    tickets = { text: listing.status || t('shows.listings.tickets'), href: ticketUrl };
   }
   return {
     sourceId: listing.sourceId,

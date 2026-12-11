@@ -8,7 +8,7 @@ nonisolated public struct ArtistQuery: GraphQLQuery {
   public static let operationName: String = "Artist"
   public static let operationDocument: ApolloAPI.OperationDocument = .init(
     definition: .init(
-      #"query Artist($slug: String!) { artist(slug: $slug) { __typename id name website appleMusic { __typename id url artwork { __typename ...Artwork_artwork } } } attended: shows(artist: { slug: $slug }, attended: true, first: 100) { __typename ...DatedShowsSection_shows count } shows(artist: { slug: $slug }, first: 100, latest: true) { __typename ...DatedShowsSection_shows } }"#,
+      #"query Artist($slug: String!) { artist(slug: $slug) { __typename id name website appleMusic { __typename url artwork { __typename ...Artwork_artwork } } } attended: shows(artist: { slug: $slug }, attended: true, first: 100) { __typename ...DatedShowsSection_shows count } shows(artist: { slug: $slug }, first: 100, latest: true) { __typename ...DatedShowsSection_shows } }"#,
       fragments: [Artwork_artwork.self, DatedShowsSection_shows.self, ShowList_show.self]
     ))
 
@@ -80,7 +80,6 @@ nonisolated public struct ArtistQuery: GraphQLQuery {
         @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Objects.AppleMusicData }
         @_spi(Execution) public static var __selections: [ApolloAPI.Selection] { [
           .field("__typename", String.self),
-          .field("id", String?.self),
           .field("url", String?.self),
           .field("artwork", Artwork?.self),
         ] }
@@ -88,7 +87,6 @@ nonisolated public struct ArtistQuery: GraphQLQuery {
           ArtistQuery.Data.Artist.AppleMusic.self
         ] }
 
-        public var id: String? { __data["id"] }
         public var url: String? { __data["url"] }
         public var artwork: Artwork? { __data["artwork"] }
 

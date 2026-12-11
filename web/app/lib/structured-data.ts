@@ -231,7 +231,7 @@ export const videoObject = (site: string, video: Video, description?: string) =>
     description,
     thumbnailUrl: video.thumbnails.toSorted((a, b) => b.width - a.width).map(({ url }) => url),
     uploadDate: video.publishedISO,
-    embedUrl: `https://www.youtube.com/embed/${video.dataId}`,
+    embedUrl: `https://www.youtube.com/embed/${encodeURIComponent(video.dataId)}`,
     url: `${site}${routes.video.href({ slug: video.slug })}`,
   });
 

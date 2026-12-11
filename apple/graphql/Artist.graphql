@@ -4,7 +4,6 @@ query Artist($slug: String!) {
     name
     website
     appleMusic {
-      id
       url
       artwork {
         ...Artwork_artwork

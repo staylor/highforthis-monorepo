@@ -6,7 +6,7 @@
 
 nonisolated public struct StatsLeader_stat: HighForThisAPI.SelectionSet, Fragment {
   public static var fragmentDefinition: StaticString {
-    #"fragment StatsLeader_stat on ShowStat { __typename ...StatsLineup_stat firstLocalDate lastLocalDate entity { __typename ... on Artist { id appleMusic { __typename id artwork { __typename ...Artwork_artwork } } } ... on Venue { id city state } } }"#
+    #"fragment StatsLeader_stat on ShowStat { __typename ...StatsLineup_stat firstLocalDate lastLocalDate entity { __typename ... on Artist { id appleMusic { __typename artwork { __typename ...Artwork_artwork } } } ... on Venue { id city state } } }"#
   }
 
   @_spi(Unsafe) public let __data: DataDict
@@ -92,14 +92,12 @@ nonisolated public struct StatsLeader_stat: HighForThisAPI.SelectionSet, Fragmen
         @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Objects.AppleMusicData }
         @_spi(Execution) public static var __selections: [ApolloAPI.Selection] { [
           .field("__typename", String.self),
-          .field("id", String?.self),
           .field("artwork", Artwork?.self),
         ] }
         @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
           StatsLeader_stat.Entity.AsArtist.AppleMusic.self
         ] }
 
-        public var id: String? { __data["id"] }
         public var artwork: Artwork? { __data["artwork"] }
 
         /// Entity.AsArtist.AppleMusic.Artwork

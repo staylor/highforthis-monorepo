@@ -1,7 +1,14 @@
 import { z } from 'zod';
 
-import { MINIMUM_PASSWORD_LENGTH } from '#/passwords.ts';
+import { isPublicHttpsUrl } from '#/listings/http.ts';
+import { MAXIMUM_PASSWORD_BYTES, MINIMUM_PASSWORD_LENGTH } from '#/passwords.ts';
 import { epochMillis, isoInstant } from '#/time.ts';
+
+// An HTTP(S) link, where an empty form field clears what was saved
+const httpUrl = z
+  .union([z.httpUrl(), z.literal('')])
+  .nullish()
+  .transform((value) => (value === '' ? null : value));
 
 // --- Artist ---
 
@@ -10,17 +17,14 @@ const appleMusicArtworkInput = z.object({
   height: z.number().int().nullish(),
   textColor1: z.string().nullish(),
   textColor2: z.string().nullish(),
-  textColor3: z.string().nullish(),
-  textColor4: z.string().nullish(),
-  url: z.string().nullish(),
+  url: httpUrl,
   width: z.number().int().nullish(),
 });
 
 const appleMusicDataInput = z.object({
   artwork: appleMusicArtworkInput.nullish(),
-  genreNames: z.array(z.string()).nullish(),
   id: z.string().nullish(),
-  url: z.string().nullish(),
+  url: httpUrl,
 });
 
 // A new artist's slug is made from its name
@@ -29,7 +33,7 @@ export const createArtistSchema = z.object({
   description: z.string().nullish(),
   excludeFromSearch: z.boolean().optional(),
   featuredMedia: z.array(z.string()).nullish(),
-  website: z.string().nullish(),
+  website: httpUrl,
 });
 
 export const updateArtistSchema = z.object({
@@ -37,9 +41,9 @@ export const updateArtistSchema = z.object({
   description: z.string().nullish(),
   excludeFromSearch: z.boolean().optional(),
   featuredMedia: z.array(z.string()).nullish(),
-  name: z.string().optional(),
-  slug: z.string().optional(),
-  website: z.string().nullish(),
+  name: z.string().min(1).optional(),
+  slug: z.string().min(1).optional(),
+  website: httpUrl,
 });
 
 // --- Media ---
@@ -91,7 +95,7 @@ export const updatePostSchema = z.object({
   featuredMedia: z.array(z.string()).nullish(),
   status: z.enum(['DRAFT', 'PUBLISH']).optional(),
   summary: z.string().nullish(),
-  title: z.string().optional(),
+  title: z.string().min(1).optional(),
 });
 
 // --- Show ---
@@ -100,7 +104,7 @@ const SHOW_NEEDS_ARTIST = 'A show needs an artist';
 
 // A show's lineup as it's saved: at least one artist, as shows added from a CSV or a venue's
 // listings have
-const lineup = z.array(z.string(), SHOW_NEEDS_ARTIST).min(1, SHOW_NEEDS_ARTIST);
+const lineup = z.array(z.string().min(1), SHOW_NEEDS_ARTIST).min(1, SHOW_NEEDS_ARTIST);
 
 const schedule = z.object({
   localDate: z.string(),
@@ -115,8 +119,8 @@ export const createShowSchema = z.object({
   schedule,
   notes: z.string().nullish(),
   title: z.string().nullish(),
-  url: z.string().nullish(),
-  venue: z.string(),
+  url: httpUrl,
+  venue: z.string().min(1),
 });
 
 export const bulkCreateShowsSchema = z
@@ -137,8 +141,8 @@ export const updateShowSchema = z.object({
   schedule: schedule.nullish(),
   notes: z.string().nullish(),
   title: z.string().nullish(),
-  url: z.string().nullish(),
-  venue: z.string().optional(),
+  url: httpUrl,
+  venue: z.string().min(1).optional(),
 });
 
 export const importListingsSchema = z
@@ -152,10 +156,14 @@ export const importListingsSchema = z
 
 // --- User ---
 
-// The same length `pnpm db:reset-admin-password` asks for
+// The same length `pnpm db:reset-admin-password` asks for, up to bcrypt's 72-byte limit
 const password = z
   .string()
-  .min(MINIMUM_PASSWORD_LENGTH, `A password needs at least ${MINIMUM_PASSWORD_LENGTH} characters`);
+  .min(MINIMUM_PASSWORD_LENGTH, `A password needs at least ${MINIMUM_PASSWORD_LENGTH} characters`)
+  .refine(
+    (value) => Buffer.byteLength(value, 'utf8') <= MAXIMUM_PASSWORD_BYTES,
+    `A password can be at most ${MAXIMUM_PASSWORD_BYTES} bytes`
+  );
 
 export const createUserSchema = z.object({
   bio: z.string().nullish(),
@@ -184,7 +192,10 @@ const venueCoordinatesInput = z.object({
 
 // An empty form field clears the listings page
 const listingsUrl = z
-  .union([z.url(), z.literal('')])
+  .union([
+    z.string().refine(isPublicHttpsUrl, 'Listings URL must be a public https:// URL'),
+    z.literal(''),
+  ])
   .nullish()
   .transform((value) => (value === '' ? null : value));
 
@@ -202,7 +213,7 @@ export const createVenueSchema = z.object({
   postalCode: z.string().nullish(),
   state: z.string().nullish(),
   streetAddress: z.string().nullish(),
-  website: z.string().nullish(),
+  website: httpUrl,
 });
 
 export const updateVenueSchema = z.object({
@@ -213,21 +224,21 @@ export const updateVenueSchema = z.object({
   excludeFromSearch: z.boolean().optional(),
   featuredMedia: z.array(z.string()).nullish(),
   listingsUrl,
-  name: z.string().optional(),
+  name: z.string().min(1).optional(),
   permanentlyClosed: z.boolean().optional(),
   postalCode: z.string().nullish(),
-  slug: z.string().optional(),
+  slug: z.string().min(1).optional(),
   state: z.string().nullish(),
   streetAddress: z.string().nullish(),
-  website: z.string().nullish(),
+  website: httpUrl,
 });
 
 // --- Video ---
 
 export const createVideoSchema = z.object({
-  dataId: z.string(),
-  dataPlaylistId: z.string(),
-  dataType: z.string().optional(),
+  dataId: z.string().min(1),
+  dataPlaylistId: z.string().min(1),
+  dataType: z.string().min(1).optional(),
   position: z.number().int().optional(),
   publishedAt: epochMillis,
   publishedISO: isoInstant.nullish(),
@@ -237,14 +248,14 @@ export const createVideoSchema = z.object({
 });
 
 export const updateVideoSchema = z.object({
-  dataId: z.string().optional(),
-  dataPlaylistId: z.string().optional(),
-  dataType: z.string().optional(),
+  dataId: z.string().min(1).optional(),
+  dataPlaylistId: z.string().min(1).optional(),
+  dataType: z.string().min(1).optional(),
   position: z.number().int().optional(),
   publishedAt: epochMillis.optional(),
   publishedISO: isoInstant.optional(),
-  slug: z.string().optional(),
-  title: z.string().optional(),
+  slug: z.string().min(1).optional(),
+  title: z.string().min(1).optional(),
   year: z.number().int().optional(),
 });
 
@@ -255,7 +266,7 @@ export const siteSettingsSchema = z.object({
   emailAddress: z.string().nullish(),
   language: z.string().nullish(),
   siteTitle: z.string().nullish(),
-  siteUrl: z.string().nullish(),
+  siteUrl: httpUrl,
   tagline: z.string().nullish(),
 });
 
@@ -276,7 +287,7 @@ export const podcastSettingsSchema = z.object({
   copyrightText: z.string().nullish(),
   description: z.string().nullish(),
   explicit: z.string().nullish(),
-  feedLink: z.string().nullish(),
+  feedLink: httpUrl,
   generator: z.string().nullish(),
   image: z.string().nullish(),
   itunesEmail: z.string().nullish(),
@@ -284,5 +295,5 @@ export const podcastSettingsSchema = z.object({
   language: z.string().nullish(),
   managingEditor: z.string().nullish(),
   title: z.string().nullish(),
-  websiteLink: z.string().nullish(),
+  websiteLink: httpUrl,
 });

@@ -104,6 +104,15 @@ export const VideoThumbnail = clientEntry(
               mix={[
                 picture,
                 on('click', async (event) => {
+                  if (
+                    event.metaKey ||
+                    event.ctrlKey ||
+                    event.shiftKey ||
+                    event.altKey ||
+                    event.button !== 0
+                  ) {
+                    return;
+                  }
                   event.preventDefault();
                   playing = dataId;
                   // The player takes the link's place, and the keyboard with it

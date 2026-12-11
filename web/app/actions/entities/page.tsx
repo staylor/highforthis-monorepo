@@ -7,7 +7,7 @@ import { getApp } from '#/ui/app-context.tsx';
 import { ArtistLinks, Billing } from '#/ui/artist.tsx';
 import { lines } from '#/ui/lines.tsx';
 import { PageHeader } from '#/ui/page-header.tsx';
-import { cropFor, uploadUrl } from '#/ui/public/media.ts';
+import { cropFor, externalUrl, uploadUrl } from '#/ui/public/media.ts';
 import { md, pinkButton, text } from '#/ui/public/styles.ts';
 import { SectionHeader } from '#/ui/section-header.tsx';
 import { Attended, attendedFragment, Shows, showsGridFragment } from '#/ui/shows/shows.tsx';
@@ -206,6 +206,7 @@ export function VenuePage(handle: Handle<{ data: VenueQuery }>) {
     if (!venue) {
       return null;
     }
+    const website = externalUrl(venue.website);
     return (
       <>
         {venue.featuredMedia?.map((media) =>
@@ -265,8 +266,8 @@ export function VenuePage(handle: Handle<{ data: VenueQuery }>) {
                 <span mix={css({ color: 'var(--muted)' })}>{venue.capacity}</span>
               </p>
             )}
-            {venue.website && (
-              <a href={venue.website} target="_blank" rel="noreferrer" mix={css(pinkButton)}>
+            {website && (
+              <a href={website} target="_blank" rel="noreferrer" mix={css(pinkButton)}>
                 {t('venues.website')} →
               </a>
             )}

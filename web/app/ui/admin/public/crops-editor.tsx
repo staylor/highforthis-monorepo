@@ -58,6 +58,7 @@ export const CropsEditor = clientEntry(
     let nextKey = 0;
     const row = (crop: Crop): Row => ({ key: nextKey++, crop });
     let rows: Row[] | null = null;
+    let savedCrops = handle.props.crops;
     const currentRows = () => {
       rows ??= handle.props.crops.map(row);
       if (rows.length === 0) {
@@ -79,6 +80,12 @@ export const CropsEditor = clientEntry(
     );
 
     return () => {
+      // Client navigation keeps this entry across saves on the same pathname; fresh server props
+      // remount rows so stripped blank rows and trimmed names match what was saved.
+      if (handle.props.crops !== savedCrops) {
+        savedCrops = handle.props.crops;
+        rows = handle.props.crops.map(row);
+      }
       const { labels } = handle.props;
       return (
         <>

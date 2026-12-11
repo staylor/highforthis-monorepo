@@ -1,5 +1,11 @@
 import { GraphQLError } from 'graphql';
-import { inList, type AnyTable, type Database, type TableRow } from 'remix/data-table';
+import {
+  DataTableQueryError,
+  inList,
+  type AnyTable,
+  type Database,
+  type TableRow,
+} from 'remix/data-table';
 import type { z } from 'zod';
 
 import db from '#/database/db.ts';
@@ -31,6 +37,21 @@ export function parseInput<TSchema extends z.ZodType>(
  * has each role once, so saving a list that has a value twice would fail.
  */
 export const unique = (values: readonly string[]) => [...new Set(values)];
+
+/**
+ * Updates a row by ID, answering `BAD_USER_INPUT` instead of a 500 database error when no row has
+ * that ID.
+ */
+export async function updateRow<TResult>(update: () => Promise<TResult>): Promise<TResult> {
+  try {
+    return await update();
+  } catch (error) {
+    if (error instanceof DataTableQueryError && /failed to find row/i.test(error.message)) {
+      throw badInput('Record not found');
+    }
+    throw error;
+  }
+}
 
 /**
  * Deletes the rows of a table that have these IDs. A failure is the server's, which the error

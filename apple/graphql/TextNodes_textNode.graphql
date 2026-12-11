@@ -1,4 +1,0 @@
-fragment TextNodes_textNode on TextNode {
-  format
-  text
-}

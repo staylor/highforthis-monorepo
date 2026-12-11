@@ -6,7 +6,7 @@ import type { SharedImage } from '#/lib/shared-images.ts';
 import type { Thing } from '#/lib/structured-data.ts';
 import { AppProvider, type AppValue } from '#/ui/app-context.tsx';
 import { Layout, Wrapper } from '#/ui/layout.tsx';
-import { uploadsBase } from '#/ui/public/media.ts';
+import { externalUrl, uploadsBase } from '#/ui/public/media.ts';
 import { TWITTER_USERNAME } from '#/ui/social-icons.tsx';
 
 import { Announcer, Fonts, Scripts } from './document-parts.tsx';
@@ -104,6 +104,7 @@ export function Document(handle: Handle<DocumentProps>) {
     const { app, title, meta, head, layout = 'app', nonce, children } = handle.props;
     const { podcastSettings, siteSettings } = app.root;
     const mediaBase = uploadsBase();
+    const feedHref = externalUrl(podcastSettings?.feedLink);
 
     return (
       <html lang={siteSettings?.language || 'en'} data-rmx-preserve-attrs="class">
@@ -126,11 +127,11 @@ export function Document(handle: Handle<DocumentProps>) {
           {stylesheetHrefs.site.map((stylesheetHref) => (
             <link key={stylesheetHref} rel="stylesheet" href={stylesheetHref} />
           ))}
-          {layout === 'app' && podcastSettings?.feedLink && podcastSettings.title && (
+          {layout === 'app' && feedHref && podcastSettings?.title && (
             <link
               rel="alternate"
               type="application/rss+xml"
-              href={podcastSettings.feedLink}
+              href={feedHref}
               title={podcastSettings.title}
             />
           )}

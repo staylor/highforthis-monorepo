@@ -21,7 +21,7 @@ function deployed(env: NodeJS.ProcessEnv) {
  * the development secret, which anyone can read here.
  */
 export function assertSessionSecret(env: NodeJS.ProcessEnv = process.env): void {
-  if (deployed(env) && !env.TOKEN_SECRET) {
+  if (deployed(env) && !env.TOKEN_SECRET?.trim()) {
     throw new Error('Set TOKEN_SECRET: it signs the admin session cookie');
   }
 }
@@ -45,8 +45,12 @@ export function expiredAdminCookie(): Promise<string> {
   return sessionCookie().serialize('', { maxAge: 0 });
 }
 
-/** The signed-in admin's token from the request's cookies, or null. */
-export async function adminToken(cookieHeader: string | null): Promise<string | null> {
+const requestTokens = new WeakMap<Request, Promise<string | null>>();
+
+async function parseAdminToken(cookieHeader: string | null): Promise<string | null> {
+  if (!cookieHeader) {
+    return null;
+  }
   const value = await sessionCookie().parse(cookieHeader);
   try {
     const data = value ? JSON.parse(value) : null;
@@ -54,4 +58,17 @@ export async function adminToken(cookieHeader: string | null): Promise<string | 
   } catch {
     return null;
   }
+}
+
+/** The signed-in admin's token from a request (memoized per request) or cookie header, or null. */
+export function adminToken(input: Request | string | null): Promise<string | null> {
+  if (input instanceof Request) {
+    let token = requestTokens.get(input);
+    if (!token) {
+      token = parseAdminToken(input.headers.get('cookie'));
+      requestTokens.set(input, token);
+    }
+    return token;
+  }
+  return parseAdminToken(input);
 }

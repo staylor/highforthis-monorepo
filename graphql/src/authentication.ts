@@ -5,13 +5,14 @@ import { z } from 'zod';
 
 import { createRateLimiter } from '@highforthis/shared/rate-limit';
 
+import { isAdmin } from '#/authorization.ts';
 import type { UserWithRoles } from '#/context.ts';
 import db from '#/database/db.ts';
 import { matching } from '#/database/search.ts';
-import { newId, sessions, sessionUser, users } from '#/database/tables.ts';
+import { newId, sessions, sessionUser, userRoleRows, users } from '#/database/tables.ts';
 import env from '#/env.ts';
 import { AuthUser } from '#/http.ts';
-import { passwordMatches } from '#/passwords.ts';
+import { MAXIMUM_PASSWORD_BYTES, passwordMatches } from '#/passwords.ts';
 
 type JWTPayload = {
   userId: string;
@@ -61,8 +62,10 @@ const authBodySchema = z.object({
 });
 
 // Sign-ins per email: 5 in 15 minutes, wherever they come from. Each is counted as it starts, and
-// a success forgets the count, so it's failures that use them up.
+// a success forgets the count, so it's failures that use them up. A burst cap across all emails
+// keeps made-up addresses from saturating the event loop with password checks.
 const signIns = createRateLimiter({ limit: 5, windowMs: 15 * 60 * 1000 });
+const signInBurst = createRateLimiter({ limit: 60, windowMs: 60 * 1000 });
 
 function extractBearerToken(headers: Headers): string | null {
   const header = headers.get('authorization');
@@ -149,7 +152,14 @@ export async function authHandler({ body }: { body: unknown }): Promise<Response
       { status: 429, headers: { 'Retry-After': String(signIns.retryAfter(key)) } }
     );
   }
+  if (!signInBurst.attempt('all')) {
+    return Response.json(
+      { error: 'Too many failed sign-ins. Try again later.' },
+      { status: 429, headers: { 'Retry-After': String(signInBurst.retryAfter('all')) } }
+    );
+  }
 
+  const withinLimit = Buffer.byteLength(password, 'utf8') <= MAXIMUM_PASSWORD_BYTES;
   // An email is a user's whatever its case, as mail is delivered. Postgres finds those, and also
   // takes a few letters for others, such as İ for i, where lowercase here keeps them apart. So the
   // email has to be the same in lowercase here too, which is what sign-ins are counted by:
@@ -158,13 +168,18 @@ export async function authHandler({ body }: { body: unknown }): Promise<Response
   const found = await db.findMany(users, {
     where: ilike('email', matching(email)),
     orderBy: ['createdAt', 'asc'],
+    with: { roles: userRoleRows },
   });
   const user = found.find((candidate) => candidate.email.toLowerCase() === key);
-  const matches = await passwordMatches(password, user?.hash);
-  if (!user || !matches) {
+  const matches = await passwordMatches(
+    withinLimit ? password : password.slice(0, MAXIMUM_PASSWORD_BYTES),
+    user?.hash
+  );
+  if (!withinLimit || !user || !matches || !isAdmin(user)) {
     return Response.json({ error: 'Wrong email or password' }, { status: 401 });
   }
 
   signIns.reset(key);
+  signInBurst.reset('all');
   return Response.json({ token: await issueToken(user.id) });
 }

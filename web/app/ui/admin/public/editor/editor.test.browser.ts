@@ -481,7 +481,6 @@ describe('inline toolbar', () => {
     assert.deepEqual(positionInlineToolbar(rect(300, 200, 40), rect(100, 100, 600), 100), {
       left: 170,
       top: 58,
-      flush: false,
     });
   });
 
@@ -489,7 +488,6 @@ describe('inline toolbar', () => {
     assert.deepEqual(positionInlineToolbar(rect(110, 200, 20), rect(100, 100, 600), 100), {
       left: 0,
       top: 58,
-      flush: true,
     });
   });
 });

@@ -15,26 +15,36 @@ final class Freshness {
     private(set) var generation = 0
 
     @ObservationIgnored private var awaySince: ContinuousClock.Instant?
+    @ObservationIgnored private var awayDay: VenueDay?
     @ObservationIgnored private let clearCache: () async throws -> Void
     @ObservationIgnored private let now: () -> ContinuousClock.Instant
+    @ObservationIgnored private let today: () -> VenueDay
 
     init(
         clearCache: @escaping () async throws -> Void = { try await ApolloClient.highForThis.clearCache() },
-        now: @escaping () -> ContinuousClock.Instant = { .now }
+        now: @escaping () -> ContinuousClock.Instant = { .now },
+        today: @escaping () -> VenueDay = { VenueDay(newYorkDayOf: .now) }
     ) {
         self.clearCache = clearCache
         self.now = now
+        self.today = today
     }
 
-    /// Notes when the app stops being in use, and when it's back in use after a while away, starts a new generation.
+    /// Notes when the app stops being in use, and when it's back in use after a while away or on a new day in New York,
+    /// starts a new generation.
     func appIsActive(_ isActive: Bool) async {
         guard isActive else {
-            awaySince = awaySince ?? now()
+            if awaySince == nil {
+                awaySince = now()
+                awayDay = today()
+            }
             return
         }
         guard let awaySince else { return }
+        let awayDay = self.awayDay
         self.awaySince = nil
-        guard now() - awaySince >= Self.staleAfter else { return }
+        self.awayDay = nil
+        guard now() - awaySince >= Self.staleAfter || awayDay != today() else { return }
         do {
             try await clearCache()
         } catch {

@@ -46,8 +46,35 @@ describe('DarkMode', () => {
     t.after(() => {
       result.cleanup();
       localStorage.removeItem('darkMode');
+      document.documentElement.classList.remove('dark');
     });
     await result.act(() => {});
     assert.equal((result.$('input[type="checkbox"]') as HTMLInputElement).checked, true);
+  });
+
+  it('keeps desktop and mobile switches in sync when one is flipped', async (t) => {
+    localStorage.removeItem('darkMode');
+    document.documentElement.classList.remove('dark');
+    const view = render(
+      <>
+        <DarkMode id="dark-mode" label="Desktop" />
+        <DarkMode id="dark-mode-mobile" label="Mobile" />
+      </>
+    );
+    t.after(() => {
+      view.cleanup();
+      localStorage.removeItem('darkMode');
+      document.documentElement.classList.remove('dark');
+    });
+    const desktop = view.$('#dark-mode') as HTMLInputElement;
+    const mobile = view.$('#dark-mode-mobile') as HTMLInputElement;
+
+    await view.act(() => desktop.click());
+    assert.equal(desktop.checked, true);
+    assert.equal(mobile.checked, true);
+
+    await view.act(() => mobile.click());
+    assert.equal(desktop.checked, false);
+    assert.equal(mobile.checked, false);
   });
 });

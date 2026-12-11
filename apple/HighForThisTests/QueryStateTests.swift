@@ -93,4 +93,33 @@ struct QueryStateTests {
         await state.load(query)
         #expect(requests == 1)
     }
+
+    @Test func cancelledRefreshDoesNotWedgeAnInitialLoadOrEraseAPreviousError() async {
+        let initial = Suspended<ShowQuery.Data>()
+        let refresh = Suspended<ShowQuery.Data>()
+        let state = QueryState<ShowQuery> { _, policy in
+            try await (policy == .networkOnly ? refresh : initial).value()
+        }
+        let query = ShowQuery(id: "show")
+        let first = Task { await state.load(query) }
+        await initial.waitUntilStarted()
+        let second = Task { await state.load(query, refresh: true) }
+        await refresh.waitUntilStarted()
+        second.cancel()
+        refresh.finish(.failure(CancellationError()))
+        await second.value
+
+        #expect(state.isLoading)
+        initial.finish(.failure(Failure()))
+        await first.value
+        #expect(state.error is Failure)
+        #expect(!state.isLoading)
+
+        let retry = Task { await state.load(query, refresh: true) }
+        await refresh.waitUntilStarted()
+        retry.cancel()
+        refresh.finish(.failure(CancellationError()))
+        await retry.value
+        #expect(state.error is Failure)
+    }
 }

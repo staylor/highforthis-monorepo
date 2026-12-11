@@ -4,23 +4,12 @@ import { createFileResponse } from 'remix/response/file';
 import { createRedirectResponse } from 'remix/response/redirect';
 import { createContextKey, type Middleware, type RequestContext } from 'remix/router';
 
-import { isWordPressProbe } from '@highforthis/shared/probes';
-
 import { adminToken } from '#/lib/admin/session.ts';
 import { createGraphQLClient, graphqlHost, type GraphQLClient } from '#/lib/graphql.ts';
 import { getT, type TFunction } from '#/lib/i18n.ts';
 import { openObserveBundleFiles } from '#/lib/openobserve-bundles.ts';
 
 import { sameOrigin } from './admin.ts';
-
-export function rejectWordPress(): Middleware {
-  return (context, next) => {
-    if (isWordPressProbe(context.url.pathname)) {
-      return new Response(null, { status: 403 });
-    }
-    return next();
-  };
-}
 
 /** Serves the OpenObserve SDK bundles, and only those files, from their packages. */
 export function openObserveBundles(): Middleware {
@@ -44,6 +33,17 @@ const onlyPost = () =>
   new Response('Method Not Allowed', { status: 405, headers: { Allow: 'POST' } });
 const checkOrigin = sameOrigin();
 
+function forwardWithoutCookies(request: Request) {
+  if (!request.headers.has('cookie')) {
+    return graphqlProxy(request);
+  }
+  const headers = new Headers(request.headers);
+  headers.delete('cookie');
+  return graphqlProxy(
+    new Request(request, { headers, duplex: request.body ? 'half' : undefined } as RequestInit)
+  );
+}
+
 /**
  * The media upload page posts files from the browser, which can't read the httpOnly session
  * cookie, so the admin's token goes with them for GraphQL to check that the uploader is an admin.
@@ -56,11 +56,12 @@ function forwardUpload(context: RequestContext) {
     return onlyPost();
   }
   return checkOrigin(context, async () => {
-    const token = await adminToken(request.headers.get('cookie'));
+    const token = await adminToken(request);
     if (!token) {
-      return graphqlProxy(request);
+      return Response.json({ error: 'Authentication required' }, { status: 401 });
     }
     const headers = new Headers(request.headers);
+    headers.delete('cookie');
     headers.set('Authorization', `Bearer ${token}`);
     // A streamed body needs duplex: 'half' to be passed on
     return graphqlProxy(new Request(request, { headers, duplex: 'half' } as RequestInit));
@@ -73,26 +74,20 @@ function forwardUpload(context: RequestContext) {
  * form's posts are.
  */
 function forwardPasskeyStart({ request }: RequestContext) {
-  return request.method === 'POST' ? graphqlProxy(request) : onlyPost();
+  return request.method === 'POST' ? forwardWithoutCookies(request) : onlyPost();
 }
 
-// The only GraphQL paths the browser needs on this domain, besides the API itself
+// The only GraphQL paths the browser needs on this domain
 const exact: Record<string, (context: RequestContext) => Response | Promise<Response>> = {
   '/upload': forwardUpload,
   '/auth/passkeys/authenticate/options': forwardPasskeyStart,
+  '/graphql': ({ request }) => forwardWithoutCookies(request),
 };
-
-const isGraphQL = (pathname: string) =>
-  pathname === '/graphql' || pathname.startsWith('/graphql/') || pathname.startsWith('/graphql.');
 
 export function proxies(): Middleware {
   return (context, next) => {
-    const { pathname } = context.url;
-    const forward = exact[pathname];
-    if (forward) {
-      return forward(context);
-    }
-    return isGraphQL(pathname) ? graphqlProxy(context.request) : next();
+    const forward = exact[context.url.pathname];
+    return forward ? forward(context) : next();
   };
 }
 

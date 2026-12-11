@@ -118,10 +118,14 @@
 		A9949BD16A655316AF341441 /* Watch shared files */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				CarPlaySceneDelegate.swift,
 				ContentView.swift,
 				HighForThis.entitlements,
 				Info.plist,
+				Models/CarPlayArtwork.swift,
+				Models/ImageCache.swift,
 				Views/Podcasts/PlaybackControls.swift,
+				Views/Shared/FlowLayout.swift,
 				Views/Stats/ShowStats.swift,
 			);
 			target = EDB311EE4F16512EAE754AFC /* HighForThisWatch */;
@@ -143,16 +147,10 @@
 				Models/DateFormats.swift,
 				Models/NextShowMemory.swift,
 				Models/ShowSummary.swift,
+				Models/WatchShowLink.swift,
 				PrivacyInfo.xcprivacy,
 				Utilities/Logging.swift,
 				"Utilities/URL+Web.swift",
-			);
-			target = 7F368009D62658809835B78A /* HighForThisWatchWidgets */;
-		};
-		927BDA7756E95F9599F9F920 /* Widget show links */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				WatchShowLink.swift,
 			);
 			target = 7F368009D62658809835B78A /* HighForThisWatchWidgets */;
 		};
@@ -187,7 +185,6 @@
 		0673F41AD17F53C1865309D5 /* HighForThisWatch */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
-				927BDA7756E95F9599F9F920 /* Widget show links */,
 				3A8197C7E3765D199FC34A4E /* Watch Info */,
 			);
 			path = HighForThisWatch;

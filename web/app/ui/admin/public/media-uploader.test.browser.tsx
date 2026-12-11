@@ -11,8 +11,12 @@ class HeldRequest extends EventTarget {
   upload = new EventTarget();
   status = 0;
   responseText = '';
+  aborted = false;
   open() {}
   send() {}
+  abort() {
+    this.aborted = true;
+  }
 }
 
 function renderUploader(t: TestContext) {
@@ -105,5 +109,15 @@ describe('MediaUploader', () => {
     });
     assert.equal($('progress'), null);
     assert.equal(said(), 'low.mp3 Couldn’t upload this file.');
+  });
+
+  it('aborts an in-flight upload when unmounted', async (t) => {
+    const { act, requests, choose, cleanup } = renderUploader(t);
+
+    await act(() => choose('long.mp3'));
+    assert.equal(requests[0].aborted, false);
+
+    cleanup();
+    assert.equal(requests[0].aborted, true);
   });
 });

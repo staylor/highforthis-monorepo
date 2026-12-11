@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -6,9 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import handleUploads from '../handler.ts';
 
-const { db, newId, run } = vi.hoisted(() => ({
+const { db, newId, remove, run } = vi.hoisted(() => ({
   db: { create: vi.fn(), createMany: vi.fn(), findMany: vi.fn(), transaction: vi.fn() },
   newId: vi.fn(),
+  remove: vi.fn(),
   run: vi.fn(),
 }));
 
@@ -17,7 +19,9 @@ vi.mock('#/database/tables.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#/database/tables.ts')>()),
   newId,
 }));
-vi.mock('../adapter.ts', () => ({ default: () => ({ run }) }));
+vi.mock('../adapter.ts', () => ({ default: () => ({ remove, run }) }));
+
+const toneBytes = readFileSync(new URL('./fixtures/tone.ogg', import.meta.url));
 
 const upload = (...files: [string, File][]) => {
   const body = new FormData();
@@ -26,9 +30,9 @@ const upload = (...files: [string, File][]) => {
   }
   return new Request('http://localhost/upload', { method: 'POST', body });
 };
-// Audio whose metadata can't be read is still stored, so text stands in for it
-const audio = (name: string, contents: string, type = 'audio/mpeg') =>
-  new File([contents], name, { type });
+// Real Ogg audio bytes, optionally padded to distinguish payloads or test large streams
+const audio = (name: string, extra = '', type = 'audio/ogg') =>
+  new File([toneBytes, extra], name, { type });
 
 /** The files left in the upload folder */
 const filesIn = async (dir: string) =>
@@ -55,9 +59,9 @@ describe('handleUploads', () => {
 
   it('stores each file, copies it to the bucket, and answers the media IDs in order', async () => {
     // What each file held when the bucket got it
-    const copied = new Map<string, string>();
+    const copied = new Map<string, Buffer>();
     run.mockImplementation(async ([{ destination, fileName }]) => {
-      copied.set(fileName, await fs.readFile(path.join(destination, fileName), 'utf8'));
+      copied.set(fileName, await fs.readFile(path.join(destination, fileName)));
       return [];
     });
 
@@ -69,10 +73,21 @@ describe('handleUploads', () => {
     await expect(response.json()).resolves.toEqual(['media-1', 'media-2']);
     const records = db.create.mock.calls.map(([, data]) => data);
     expect(records).toEqual([
-      expect.objectContaining({ originalName: 'one.txt', mimeType: 'audio/mpeg', fileSize: 5 }),
-      expect.objectContaining({ originalName: 'two.txt', mimeType: 'audio/mpeg', fileSize: 6 }),
+      expect.objectContaining({
+        originalName: 'one.txt',
+        mimeType: 'audio/ogg',
+        fileSize: toneBytes.byteLength + 5,
+      }),
+      expect.objectContaining({
+        originalName: 'two.txt',
+        mimeType: 'audio/ogg',
+        fileSize: toneBytes.byteLength + 6,
+      }),
     ]);
-    expect(records.map(({ fileName }) => copied.get(fileName))).toEqual(['first', 'second']);
+    expect(records.map(({ fileName }) => copied.get(fileName)?.subarray(-6).toString())).toEqual([
+      expect.stringContaining('first'),
+      'second',
+    ]);
     expect(run).toHaveBeenCalledTimes(2);
   });
 
@@ -135,18 +150,20 @@ describe('handleUploads', () => {
     expect(data).toEqual(
       expect.objectContaining({
         originalName: 'song.html',
-        fileName: expect.stringMatching(/^[0-9a-f]{16}\.mp3$/),
+        fileName: expect.stringMatching(/^[0-9a-f]{16}\.ogg$/),
       })
     );
   });
 
-  it('refuses a file labelled as an image that is not one', async () => {
-    const response = await handleUploads(
-      upload(['uploads', audio('page.png', '<script>alert(1)</script>', 'image/png')]),
-      uploadDir
-    );
+  it('refuses a file labelled as an image, audio or video that is not one', async () => {
+    for (const type of ['image/png', 'audio/mpeg', 'video/mp4']) {
+      const response = await handleUploads(
+        upload(['uploads', new File(['<script>alert(1)</script>'], 'page', { type })]),
+        uploadDir
+      );
 
-    expect(response.status).toBe(415);
+      expect(response.status, type).toBe(415);
+    }
     expect(db.create).not.toHaveBeenCalled();
   });
 
@@ -162,7 +179,7 @@ describe('handleUploads', () => {
     expect(db.create).not.toHaveBeenCalled();
   });
 
-  it('rejects when a file fails to store, once the others are done', async () => {
+  it('rejects when a file fails to store, once the others are done, and cleans up copied files', async () => {
     run.mockResolvedValueOnce([]).mockRejectedValueOnce(new Error('bucket unavailable'));
 
     await expect(
@@ -172,6 +189,7 @@ describe('handleUploads', () => {
       )
     ).rejects.toThrow('bucket unavailable');
     expect(db.create).not.toHaveBeenCalled();
+    expect(remove).toHaveBeenCalledTimes(1);
     await expect(filesIn(uploadDir)).resolves.toEqual([]);
   });
 

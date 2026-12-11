@@ -1,7 +1,7 @@
 import type { Database } from 'remix/data-table';
 
 import { normalizeName } from '#/database/search.ts';
-import { uniqueSlug } from '#/database/slugs.ts';
+import { slugify } from '#/database/slugs.ts';
 import type { venues } from '#/database/tables.ts';
 import { artists, newId } from '#/database/tables.ts';
 
@@ -72,8 +72,17 @@ export async function namedRecords(database: Database, table: typeof artists | t
     return matches[0];
   }
 
+  function nextSlug(name: string): string {
+    const base = slugify(name);
+    let slug = base;
+    for (let i = 1; bySlug.has(slug); i += 1) {
+      slug = `${base}-${i}`;
+    }
+    return slug;
+  }
+
   async function add(name: string): Promise<Named> {
-    const row = { id: newId(), name, slug: await uniqueSlug(database, table, name) };
+    const row = { id: newId(), name, slug: nextSlug(name) };
     await database.create(table as typeof artists, row);
     byName.set(normalizeName(name), [row]);
     bySlug.set(row.slug, row);

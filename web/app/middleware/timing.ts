@@ -20,7 +20,7 @@ async function showTimings(request: Request): Promise<boolean> {
   if (process.env.NODE_ENV !== 'production') {
     return true;
   }
-  return (await adminToken(request.headers.get('cookie'))) !== null;
+  return (await adminToken(request)) !== null;
 }
 
 /**

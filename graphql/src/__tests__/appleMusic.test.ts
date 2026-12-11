@@ -128,10 +128,9 @@ describe('appleMusic', () => {
         id: '201955086',
         name: 'LCD Soundsystem',
         url: 'https://music.apple.com/us/artist/lcd-soundsystem/201955086',
-        genreNames: ['Alternative'],
         artwork: { width: 2400, height: 2400, url: artwork.url, bgColor: '101010' },
       },
-      { id: '2', name: 'LCD Soundsystem Tribute', url: null, genreNames: [], artwork: null },
+      { id: '2', name: 'LCD Soundsystem Tribute', url: null, artwork: null },
     ]);
     const { searchParams } = new URL(requests[0].url);
     expect(searchParams.get('types')).toBe('artists');

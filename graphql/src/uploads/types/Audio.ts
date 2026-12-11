@@ -1,21 +1,20 @@
+import { createReadStream } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { PassThrough } from 'node:stream';
 
 import type { IPicture } from 'music-metadata';
+
+import { UploadError } from '../mediaTypes.ts';
 
 import type { CropInfo } from './Image.ts';
 import Upload, { type FileData, type IncomingFile } from './Upload.ts';
 
 interface AudioMetadata {
   title: string;
-  artist: string[];
-  albumArtist: string[];
-  genre: string[];
   description: string;
   type: string;
   images: CropInfo[];
-  year?: number;
-  album?: string;
   duration?: number;
 }
 
@@ -42,6 +41,7 @@ export default class Audio extends Upload {
         const coverName = `${this.basename}-cover-${i}.${ext}`;
         return [
           sharp(data)
+            .autoOrient()
             .toFile(path.join(this.destination, coverName))
             .then((info) => ({
               fileName: coverName,
@@ -57,8 +57,6 @@ export default class Audio extends Upload {
     );
     const failure = results.find((result) => result.status === 'rejected');
     if (failure) {
-      // save() swallows this error and its cleanup only knows this.images, which stays empty, so
-      // the covers already written are removed here
       await Promise.allSettled(
         written.map(({ fileName }) => fs.rm(path.join(this.destination, fileName), { force: true }))
       );
@@ -71,57 +69,47 @@ export default class Audio extends Upload {
     const data = await super.save(file);
     const meta: AudioMetadata = {
       title: '',
-      artist: [],
-      albumArtist: [],
-      genre: [],
       description: '',
       type: 'audio',
       images: [],
     };
 
-    // A file whose tags can't be read is stored without them
     try {
       // Imported on first use, like the other libraries only uploads need
-      const { parseFile } = await import('music-metadata');
-      const { common, format } = await parseFile(path.join(this.destination, this.fileName), {
-        duration: true,
+      const { parseStream } = await import('music-metadata');
+      const fileStream = createReadStream(path.join(this.destination, this.fileName));
+      // Pipe through PassThrough so music-metadata sniffs magic bytes instead of ReadStream.path
+      const stream = fileStream.pipe(new PassThrough());
+      const { common, format } = await parseStream(
+        stream,
+        { size: data.fileSize },
+        { duration: true }
+      ).finally(() => {
+        stream.destroy();
+        fileStream.destroy();
       });
-      if (common.picture?.length) {
-        this.images = await this.extractCovers(common.picture);
-        meta.images = this.images;
+      if (!format.container) {
+        throw new UploadError(415, `${file.type} upload is not audio that can be read`);
       }
-
+      if (common.picture?.length) {
+        try {
+          this.images = await this.extractCovers(common.picture);
+          meta.images = this.images;
+        } catch {
+          // A corrupt embedded cover doesn't turn the audio itself down
+        }
+      }
       if (common.title) {
         meta.title = common.title;
       }
-
-      if (common.artists?.length) {
-        meta.artist = common.artists;
-      } else if (common.artist) {
-        meta.artist = [common.artist];
-      }
-
-      if (common.albumartist) {
-        meta.albumArtist = [common.albumartist];
-      }
-
-      if (common.genre) {
-        meta.genre = common.genre;
-      }
-
-      if (common.year) {
-        meta.year = common.year;
-      }
-
-      if (common.album) {
-        meta.album = common.album;
-      }
-
       if (format.duration) {
         meta.duration = format.duration;
       }
-    } catch {
-      // stored as it is
+    } catch (error) {
+      await this.removeLocalFiles();
+      throw error instanceof UploadError
+        ? error
+        : new UploadError(415, `${file.type} upload is not audio that can be read`);
     }
 
     return { ...data, ...meta };

@@ -182,12 +182,18 @@ describe('proxies', () => {
 
   it("forwards uploads to GraphQL with the admin's token, which the browser can't read", async (t) => {
     process.env.TOKEN_SECRET = testSecret;
-    const forwarded: { url: string; authorization: string | null; body: string }[] = [];
+    const forwarded: {
+      url: string;
+      authorization: string | null;
+      cookie: string | null;
+      body: string;
+    }[] = [];
     t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
       const request = new Request(input, init);
       forwarded.push({
         url: request.url,
         authorization: request.headers.get('authorization'),
+        cookie: request.headers.get('cookie'),
         body: await request.text(),
       });
       return Response.json(['upload-1']);
@@ -202,15 +208,16 @@ describe('proxies', () => {
       );
     try {
       assert.deepEqual(await (await upload(testSession)).json(), ['upload-1']);
-      await upload();
+      assert.equal((await upload()).status, 401);
     } finally {
       delete process.env.TOKEN_SECRET;
     }
+    assert.equal(forwarded.length, 1);
     assert.equal(new URL(forwarded[0].url).pathname, '/upload');
     assert.notEqual(new URL(forwarded[0].url).origin, origin);
     assert.equal(forwarded[0].authorization, `Bearer ${testToken}`);
+    assert.equal(forwarded[0].cookie, null);
     assert.equal(forwarded[0].body, 'file bytes');
-    assert.equal(forwarded[1].authorization, null);
   });
 
   it("won't turn the admin's cookie into a token for another site's upload", async (t) => {
@@ -236,26 +243,39 @@ describe('proxies', () => {
     assert.equal(fetch.mock.calls.length, 0);
   });
 
-  it('forwards passkey sign-in and the API to GraphQL, and leaves the rest to this app', async (t) => {
-    const forwarded: string[] = [];
-    t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL) => {
-      forwarded.push(new URL(input instanceof Request ? input.url : input).pathname);
+  it('forwards passkey sign-in and the API to GraphQL without cookies, and leaves the rest to this app', async (t) => {
+    const forwarded: { path: string; cookie: string | null }[] = [];
+    t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      forwarded.push({
+        path: new URL(request.url).pathname,
+        cookie: request.headers.get('cookie'),
+      });
       return new Response('from graphql');
     });
     const text = async (path: string, method = 'GET') =>
-      (await router.fetch(new Request(new URL(path, origin), { method }))).text();
+      (
+        await router.fetch(
+          new Request(new URL(path, origin), { method, headers: { cookie: 'a=1' } })
+        )
+      ).text();
 
     assert.equal(await text('/admin/user'), 'from web');
     assert.equal(await text('/auth/passkeys/authenticate/options', 'POST'), 'from graphql');
     assert.equal(await text('/graphql'), 'from graphql');
-    // Uploads are served from the bucket, and passkeys are managed through the admin
+    // Uploads are served from the bucket, passkeys are managed through the admin, and only exact /graphql proxies
     for (const path of [
       '/uploads/image.jpg',
       '/auth/passkeys',
       '/auth/passkeys/register/options',
+      '/graphql/extra',
+      '/graphql.json',
     ]) {
       assert.equal((await router.fetch(new Request(new URL(path, origin)))).status, 404, path);
     }
-    assert.deepEqual(forwarded, ['/auth/passkeys/authenticate/options', '/graphql']);
+    assert.deepEqual(forwarded, [
+      { path: '/auth/passkeys/authenticate/options', cookie: null },
+      { path: '/graphql', cookie: null },
+    ]);
   });
 });

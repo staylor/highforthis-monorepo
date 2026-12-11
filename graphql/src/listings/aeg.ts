@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { feedSchedule } from '#/show-schedule.ts';
 import { cached } from '#/utils/cache.ts';
 
-import { fetchText } from './http.ts';
+import { fetchText, httpLinkUrl } from './http.ts';
 import type { Listing } from './types.ts';
 
 // Bowery Presents and other AEG venue sites load their show lists from JSON feeds on this host
@@ -100,7 +100,11 @@ function parseSections(html: string): Section[] {
       [...tag.matchAll(SECTION_ATTRIBUTE)].map(([, name, value]) => [name, decodeEntities(value)])
     );
     const { file } = attributes;
-    if (!file || !URL.canParse(file) || new URL(file).hostname !== FEED_HOST) {
+    if (!file || !URL.canParse(file)) {
+      return [];
+    }
+    const parsed = new URL(file);
+    if (parsed.protocol !== 'https:' || parsed.hostname !== FEED_HOST) {
       return [];
     }
     return [{ file, venueIds: parseVenueIds(attributes.venue_id_filter) }];
@@ -125,7 +129,7 @@ function toListing(event: z.infer<typeof eventSchema>): FeedListing {
     support: parseSupport(event.title?.supportingText),
     status,
     cancelled: event.ticketing?.statusId === CANCELLED || /cancel/i.test(status ?? ''),
-    url: event.ticketing?.eventUrl || event.ticketing?.url || null,
+    url: httpLinkUrl(event.ticketing?.eventUrl) ?? httpLinkUrl(event.ticketing?.url),
   };
 }
 

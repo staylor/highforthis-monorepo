@@ -99,8 +99,6 @@ export const mediaUploads = table({
     height: c.integer().nullable(),
     caption: c.text().nullable(),
     altText: c.text().nullable(),
-    album: c.text().nullable(),
-    year: c.integer().nullable(),
     duration: c.decimal(53, 0).nullable(),
     createdAt: timestamp(),
     updatedAt: timestamp(),
@@ -163,16 +161,6 @@ export const appleMusicData = table({
   beforeWrite: skipUndefined,
 });
 
-export const appleMusicGenres = table({
-  name: 'AppleMusicGenre',
-  columns: {
-    id: c.text(),
-    appleMusicDataId: c.text(),
-    name: c.text(),
-  },
-  beforeWrite: skipUndefined,
-});
-
 export const appleMusicArtworks = table({
   name: 'AppleMusicArtwork',
   columns: {
@@ -184,8 +172,6 @@ export const appleMusicArtworks = table({
     bgColor: c.text().nullable(),
     textColor1: c.text().nullable(),
     textColor2: c.text().nullable(),
-    textColor3: c.text().nullable(),
-    textColor4: c.text().nullable(),
   },
   beforeWrite: skipUndefined,
 });
@@ -201,10 +187,7 @@ export const artistFeaturedMedia = table({
   beforeWrite: skipUndefined,
 });
 
-/**
- * An artist's Apple Music data, with its artwork. Its genres load only when a query asks for them,
- * which no page does.
- */
+/** An artist's Apple Music data, with its artwork */
 export const artistAppleMusic = hasOne(artists, appleMusicData, { foreignKey: 'artistId' }).with({
   artwork: hasOne(appleMusicData, appleMusicArtworks, { foreignKey: 'appleMusicDataId' }),
 });
@@ -234,24 +217,6 @@ export const imageUploadCrops = table({
   beforeWrite: skipUndefined,
 });
 
-export const audioArtists = table({
-  name: 'AudioArtist',
-  columns: { id: c.text(), mediaId: c.text(), name: c.text() },
-  beforeWrite: skipUndefined,
-});
-
-export const audioAlbumArtists = table({
-  name: 'AudioAlbumArtist',
-  columns: { id: c.text(), mediaId: c.text(), name: c.text() },
-  beforeWrite: skipUndefined,
-});
-
-export const audioGenres = table({
-  name: 'AudioGenre',
-  columns: { id: c.text(), mediaId: c.text(), name: c.text() },
-  beforeWrite: skipUndefined,
-});
-
 export const audioImages = table({
   name: 'AudioImage',
   columns: {
@@ -265,11 +230,7 @@ export const audioImages = table({
   beforeWrite: skipUndefined,
 });
 
-/**
- * An image's crops, and an audio file's cover images, which the media library shows. An audio
- * file's artists, album artists and genres load only when a query asks for them, which no page
- * does.
- */
+/** An image's crops, and an audio file's cover images, which the media library shows */
 export const mediaDetails = {
   crops: hasMany(mediaUploads, imageUploadCrops, { foreignKey: 'mediaId' }),
   audioImages: hasMany(mediaUploads, audioImages, { foreignKey: 'mediaId' }),

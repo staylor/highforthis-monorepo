@@ -26,12 +26,7 @@ export interface FileData {
   caption?: string;
   altText?: string;
   crops?: { fileName: string; fileSize: number; width: number; height: number }[];
-  // Audio fields
-  album?: string;
-  artist?: string[];
-  albumArtist?: string[];
-  genre?: string[];
-  year?: number;
+  // Audio and video fields
   duration?: number;
   description?: string;
   images?: { fileName: string; fileSize: number; width: number; height: number }[];
@@ -74,6 +69,10 @@ export default class Upload {
     this.fileName = `${this.basename}${this.ext}`;
   }
 
+  relativeDestination(): string {
+    return path.relative(this.uploadDir, this.destination).split(path.sep).join('/');
+  }
+
   /** Writes the file to the upload folder, and answers what the media library records of it. */
   async save(file: IncomingFile): Promise<FileData> {
     await this.setFileProps(file);
@@ -83,7 +82,7 @@ export default class Upload {
     await pipeline(file.stream(), outStream);
     return {
       fileName: this.fileName,
-      destination: this.destination.replace(`${this.uploadDir}/`, ''),
+      destination: this.relativeDestination(),
       mimeType: this.mimeType,
       originalName: file.name,
       fileSize: outStream.bytesWritten,

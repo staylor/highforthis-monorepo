@@ -61,6 +61,7 @@ function forAdmins<TFields extends { [Name in keyof TFields]?: AnyResolver }>(
 const adminQueries: (keyof QueryResolvers)[] = [
   'appleMusicAlbums',
   'media',
+  'mediaSettings',
   'uploads',
   'user',
   'users',

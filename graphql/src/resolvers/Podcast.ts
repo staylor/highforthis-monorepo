@@ -7,7 +7,7 @@ import { mediaUploads, newId, podcastMedia, podcasts } from '#/database/tables.t
 import type { Resolvers } from '#types/graphql.ts';
 
 import { parseConnection } from './utils/collection.ts';
-import { parseInput, removeRows, timestampResolver } from './utils/helpers.ts';
+import { parseInput, removeRows, timestampResolver, updateRow } from './utils/helpers.ts';
 import { podcastSchema } from './validations.ts';
 
 type PodcastMedia = typeof podcastMedia;
@@ -67,11 +67,8 @@ const resolvers = {
 
     async updatePodcast(_, { id, input }) {
       const { audio, image, ...data } = parseInput(podcastSchema, input);
-      return db.update(
-        podcasts,
-        id,
-        { ...data, audioId: audio, imageId: image },
-        { with: podcastMedia }
+      return updateRow(() =>
+        db.update(podcasts, id, { ...data, audioId: audio, imageId: image }, { with: podcastMedia })
       );
     },
 

@@ -118,10 +118,11 @@ export function PickerDialog(handle: Handle<PickerDialogProps>) {
   let endCursor: string | null = null;
   let hasNextPage = true;
   let loading = false;
+  let failed = false;
   let frame: HTMLElement | undefined;
 
   async function loadMore() {
-    if (loading || !hasNextPage) {
+    if (loading || failed || !hasNextPage || handle.signal.aborted) {
       return;
     }
     loading = true;
@@ -134,7 +135,10 @@ export function PickerDialog(handle: Handle<PickerDialogProps>) {
       url.searchParams.set('cursor', endCursor);
     }
     try {
-      const response = await fetch(url, { headers: { Accept: 'application/json' } });
+      const response = await fetch(url, {
+        headers: { Accept: 'application/json' },
+        signal: handle.signal,
+      });
       if (!response.ok) {
         throw new Error(`The picker got ${response.status}`);
       }
@@ -144,13 +148,21 @@ export function PickerDialog(handle: Handle<PickerDialogProps>) {
       endCursor = page.endCursor;
       hasNextPage = page.hasNextPage;
     } catch (error) {
-      hasNextPage = false;
+      if (handle.signal.aborted) {
+        return;
+      }
+      failed = true;
       console.error(error);
     } finally {
       loading = false;
     }
+    if (handle.signal.aborted) {
+      return;
+    }
     await handle.update();
-    fill();
+    if (!failed && !handle.signal.aborted) {
+      fill();
+    }
   }
 
   /**
@@ -159,12 +171,17 @@ export function PickerDialog(handle: Handle<PickerDialogProps>) {
    * dialog waits to be opened.
    */
   function fill() {
-    if (!handle.props.open) {
+    if (!handle.props.open || handle.signal.aborted) {
       return;
     }
     if (!frame || frame.scrollTop + frame.offsetHeight >= frame.scrollHeight - 200) {
       void loadMore();
     }
+  }
+
+  function retryFill() {
+    failed = false;
+    fill();
   }
 
   return () => {
@@ -175,9 +192,11 @@ export function PickerDialog(handle: Handle<PickerDialogProps>) {
         heading={heading}
         closeLabel={closeLabel}
         onClose={onClose}
-        onOpen={fill}
+        onOpen={retryFill}
       >
-        <div mix={[frameStyle, ref((node: HTMLElement) => (frame = node)), on('scroll', fill)]}>
+        <div
+          mix={[frameStyle, ref((node: HTMLElement) => (frame = node)), on('scroll', retryFill)]}
+        >
           {items.map((item) => (
             <button type="button" mix={[itemStyle, on('click', () => onPick(item))]}>
               {item.thumb ? <img alt="" src={item.thumb} /> : null}

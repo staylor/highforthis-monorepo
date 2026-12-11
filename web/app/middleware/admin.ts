@@ -35,7 +35,7 @@ export function requireAdmin(): Middleware<{
   property: 'admin';
 }> {
   return async (context, next) => {
-    const token = await adminToken(context.request.headers.get('cookie'));
+    const token = await adminToken(context.request);
     if (!token) {
       return loginRedirect();
     }

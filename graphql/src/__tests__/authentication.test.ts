@@ -157,10 +157,13 @@ describe('authentication', () => {
       const response = await signIn('  Admin@Example.TEST ', 'secret');
 
       expect(response.status).toBe(200);
-      expect(db.findMany).toHaveBeenCalledWith(expect.anything(), {
-        where: ilike('email', 'Admin@Example.TEST'),
-        orderBy: ['createdAt', 'asc'],
-      });
+      expect(db.findMany).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          where: ilike('email', 'Admin@Example.TEST'),
+          orderBy: ['createdAt', 'asc'],
+        })
+      );
     });
 
     // Postgres finds the admin by it, but failures are counted by the email in lowercase here,

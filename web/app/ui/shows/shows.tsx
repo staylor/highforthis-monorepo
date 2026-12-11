@@ -101,6 +101,9 @@ export const showsHeadings = (t: TFunction): ShowsHeadings => ({
 
 interface ListProps {
   shows: ShowsGrid_ShowsFragment;
+  showMonths?: boolean;
+  /** Most recent first, as the history goes, rather than soonest first */
+  newestFirst?: boolean;
   /**
    * When the show before these was, for a page of the history that goes on from the one before
    * it, so it doesn't head a year or month again
@@ -115,9 +118,6 @@ interface ListProps {
 
 interface GridProps extends ListProps {
   headings: ShowsHeadings;
-  showMonths?: boolean;
-  /** Most recent first, as the history goes, rather than soonest first */
-  newestFirst?: boolean;
 }
 
 /** The years and months that have their heading already: the previous show's, if there is one */
@@ -237,6 +237,7 @@ export function Shows(
         />
         <ShowsList
           shows={shows}
+          newestFirst={newestFirst}
           previous={previous}
           more={more?.('list')}
           hideVenue={hideVenue}
@@ -401,11 +402,19 @@ const listRow = css({
 /** The list's shows, which a page of the history adds to the list it goes on from */
 export function ShowsListItems(handle: Handle<Omit<ListProps, 'mix'>>) {
   return () => {
-    const { shows, previous, more, hideVenue } = handle.props;
+    const {
+      shows,
+      showMonths = true,
+      newestFirst = false,
+      previous,
+      more,
+      hideVenue,
+    } = handle.props;
     const { years, months } = headed(previous);
+    const sorted = [...shows.edges].sort(byDate(newestFirst));
     return (
       <>
-        {shows.edges.map(({ node }) => {
+        {sorted.map(({ node }) => {
           const d = formatSchedule(node.schedule);
           const month = node.schedule.localDate.slice(0, 7);
           const showRow = (
@@ -435,12 +444,14 @@ export function ShowsListItems(handle: Handle<Omit<ListProps, 'mix'>>) {
                 <p mix={css({ marginBottom: '0.25rem' })}>
                   <strong mix={css(text.lg)}>{d.year}</strong>
                 </p>
-                <p mix={css({ marginBottom: '0.25rem', ...label })}>{d.monthName}</p>
+                {showMonths && (
+                  <p mix={css({ marginBottom: '0.25rem', ...label })}>{d.monthName}</p>
+                )}
                 {showRow}
               </div>
             );
           }
-          if (!months.has(month)) {
+          if (showMonths && !months.has(month)) {
             months.add(month);
             return (
               <div key={node.id}>

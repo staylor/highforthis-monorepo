@@ -11,18 +11,10 @@ import {
 import { z } from 'zod';
 
 import db from '#/database/db.ts';
-import {
-  audioAlbumArtists,
-  audioArtists,
-  audioGenres,
-  audioImages,
-  imageUploadCrops,
-  mediaUploads,
-  newId,
-} from '#/database/tables.ts';
+import { audioImages, imageUploadCrops, mediaUploads, newId } from '#/database/tables.ts';
 
 import { storeFile } from './Storage.ts';
-import mediaAdapter from './adapter.ts';
+import mediaAdapter, { type FileInfo } from './adapter.ts';
 import { assertMedia, UploadError } from './mediaTypes.ts';
 import type { FileData } from './types/Upload.ts';
 
@@ -53,20 +45,29 @@ const uploadFileSchema = z.object({
   crops: z.array(storedImageSchema).optional(),
 
   // Audio-specific
-  album: z.string().optional(),
-  year: z.number().int().optional(),
   duration: z.number().optional(),
-  artist: z.array(z.string()).optional(),
-  albumArtist: z.array(z.string()).optional(),
-  genre: z.array(z.string()).optional(),
   images: z.array(storedImageSchema).optional(),
 });
 
-// Records a stored file in the media library, with an image's crops or an audio file's details
+/** Every stored file in the bucket for a media record: the original and any crops or audio covers */
+export function storedFilesOf(file: {
+  destination: string;
+  fileName: string;
+  crops?: { fileName: string }[];
+  images?: { fileName: string }[];
+  audioImages?: { fileName: string }[];
+}): FileInfo[] {
+  const extras = [...(file.crops ?? []), ...(file.images ?? []), ...(file.audioImages ?? [])];
+  return [
+    { destination: file.destination, fileName: file.fileName },
+    ...extras.map(({ fileName }) => ({ destination: file.destination, fileName })),
+  ];
+}
+
+// Records a stored file in the media library, with an image's crops or an audio file's covers
 export async function createMediaUpload(file: unknown) {
-  const { crops, images, artist, albumArtist, genre, ...data } = uploadFileSchema.parse(file);
+  const { crops, images, ...data } = uploadFileSchema.parse(file);
   const mediaId = newId();
-  const names = (list: string[]) => list.map((name) => ({ id: newId(), mediaId, name }));
 
   await db.transaction(async (tx) => {
     await tx.create(mediaUploads, { ...data, id: mediaId });
@@ -85,21 +86,6 @@ export async function createMediaUpload(file: unknown) {
         audioImages,
         images.map((image) => ({ ...image, id: newId(), mediaId }))
       );
-    }
-
-    // Audio artists
-    if (artist?.length) {
-      await tx.createMany(audioArtists, names(artist));
-    }
-
-    // Audio album artists
-    if (albumArtist?.length) {
-      await tx.createMany(audioAlbumArtists, names(albumArtist));
-    }
-
-    // Audio genres
-    if (genre?.length) {
-      await tx.createMany(audioGenres, names(genre));
     }
   });
 
@@ -169,14 +155,17 @@ export default async function handleUploads(request: Request, uploadDir: string)
   }
   // Even when one fails, wait for the others, so none is still writing when this answers
   const results = await Promise.allSettled(stored);
+  const fulfilled = results.flatMap((result) =>
+    result.status === 'fulfilled' ? [result.value] : []
+  );
   const failure = parseError ?? results.find((result) => result.status === 'rejected')?.reason;
   if (failure) {
+    await adapter.remove?.(fulfilled.flatMap(storedFilesOf));
     const response = refusal(failure);
     if (response) {
       return response;
     }
     throw failure;
   }
-  const files = results.map((result) => (result as PromiseFulfilledResult<FileData>).value);
-  return Response.json(await Promise.all(files.map(createMediaUpload)));
+  return Response.json(await Promise.all(fulfilled.map(createMediaUpload)));
 }

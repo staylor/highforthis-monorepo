@@ -21,48 +21,19 @@ struct ImageCacheTests {
         }
     }
 
-    /// A fetch that's held until the test finishes it.
-    private actor HeldFetch {
-        private(set) var count = 0
-        private var started: [CheckedContinuation<Void, Never>] = []
-        private var waiting: [CheckedContinuation<String?, Never>] = []
-
-        func fetch() async -> String? {
-            count += 1
-            for continuation in started {
-                continuation.resume()
-            }
-            started = []
-            return await withCheckedContinuation { waiting.append($0) }
-        }
-
-        /// Returns once a fetch has started.
-        func untilStarted() async {
-            guard count == 0 else { return }
-            await withCheckedContinuation { started.append($0) }
-        }
-
-        func finish(with image: String?) {
-            for continuation in waiting {
-                continuation.resume(returning: image)
-            }
-            waiting = []
-        }
-    }
-
     @Test func aURLIsFetchedOnceWhileItLoads() async {
-        let held = HeldFetch()
-        let cache = ImageCache<String> { _ in await held.fetch() }
+        let held = Suspended<String?>()
+        let cache = ImageCache<String> { _ in try? await held.value() }
 
         let first = Task { await cache.image(for: Self.url) }
-        await held.untilStarted()
+        await held.waitUntilStarted()
         // The second asks while the first's fetch is held, as finishing it has to wait for the main actor.
         let second = Task { await cache.image(for: Self.url) }
-        await held.finish(with: "picture")
+        held.finish(.success("picture"))
 
         #expect(await first.value == "picture")
         #expect(await second.value == "picture")
-        #expect(await held.count == 1)
+        #expect(held.calls == 1)
         #expect(cache[Self.url] == "picture")
     }
 
@@ -90,13 +61,13 @@ struct ImageCacheTests {
     }
 
     @Test func emptyingTheCacheForgetsAFetchStillRunning() async {
-        let held = HeldFetch()
-        let cache = ImageCache<String> { _ in await held.fetch() }
+        let held = Suspended<String?>()
+        let cache = ImageCache<String> { _ in try? await held.value() }
         let pending = Task { await cache.image(for: Self.url) }
-        await held.untilStarted()
+        await held.waitUntilStarted()
 
         cache.removeAll()
-        await held.finish(with: "picture")
+        held.finish(.success("picture"))
 
         #expect(await pending.value == nil)
         #expect(cache[Self.url] == nil)

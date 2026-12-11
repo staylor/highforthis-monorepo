@@ -65,14 +65,23 @@ export const MediaUploader = clientEntry(
       const formData = new FormData();
       formData.append('uploads', file);
       const xhr = new XMLHttpRequest();
+      const abort = () => xhr.abort();
+      handle.signal.addEventListener('abort', abort, { once: true });
       xhr.open('POST', '/upload');
       xhr.upload.addEventListener('progress', (event) => {
+        if (handle.signal.aborted) {
+          return;
+        }
         if (event.lengthComputable) {
           current.progress = Math.floor((event.loaded / event.total) * 100);
           handle.update();
         }
       });
       xhr.addEventListener('load', () => {
+        handle.signal.removeEventListener('abort', abort);
+        if (handle.signal.aborted) {
+          return;
+        }
         try {
           const ids: unknown = JSON.parse(xhr.responseText);
           if (xhr.status >= 400 || !Array.isArray(ids) || typeof ids[0] !== 'string') {
@@ -88,6 +97,10 @@ export const MediaUploader = clientEntry(
         handle.update();
       });
       xhr.addEventListener('error', () => {
+        handle.signal.removeEventListener('abort', abort);
+        if (handle.signal.aborted) {
+          return;
+        }
         fail();
         handle.update();
       });

@@ -2,7 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import resolvers from '../Video.ts';
 
-const db = vi.hoisted(() => ({ update: vi.fn(), create: vi.fn(), find: vi.fn(), count: vi.fn() }));
+const db = vi.hoisted(() => ({
+  update: vi.fn(),
+  create: vi.fn(),
+  find: vi.fn(),
+  count: vi.fn(),
+  transaction: vi.fn(),
+}));
 const { update } = db;
 
 vi.mock('#/database/db.ts', () => ({ default: db }));
@@ -11,6 +17,9 @@ const updateVideo = (input: Record<string, unknown>) =>
   resolvers.Mutation.updateVideo({}, { id: 'video-1', input });
 
 describe('createVideo', () => {
+  beforeEach(() => {
+    db.transaction.mockImplementation(async (run) => run(db));
+  });
   const input = {
     title: 'Show Night',
     year: 2026,

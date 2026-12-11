@@ -42,7 +42,6 @@ export const text = {
   xl: { fontSize: '1.25rem', lineHeight: 'calc(1.75 / 1.25)' },
   '2xl': { fontSize: '1.5rem', lineHeight: 'calc(2 / 1.5)' },
   '3xl': { fontSize: '1.875rem', lineHeight: 1.2 },
-  '4xl': { fontSize: '2.25rem', lineHeight: 'calc(2.5 / 2.25)' },
 } satisfies Record<string, Styles>;
 
 /** Eases changes of color, background and border. */

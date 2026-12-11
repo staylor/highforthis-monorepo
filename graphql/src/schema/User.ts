@@ -38,8 +38,6 @@ const User = `#graphql
     users(
       first: Int
       after: String
-      last: Int
-      before: String
       search: String
     ): UserConnection
     user(id: String!): User

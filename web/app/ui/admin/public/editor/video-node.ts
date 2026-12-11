@@ -62,15 +62,22 @@ function renderVideo(video: Video) {
 
   const link = element('a', '', figure);
   link.href = href;
+  link.target = '_blank';
+  link.rel = 'noreferrer';
   link.addEventListener('click', (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+      return;
+    }
     event.preventDefault();
     const iframe = element('iframe', '');
-    iframe.src = `https://www.youtube.com/embed/${video.dataId}?autoplay=1`;
+    iframe.src = `https://www.youtube.com/embed/${encodeURIComponent(video.dataId)}?autoplay=1`;
     link.replaceChildren(iframe);
   });
 
   const titleLink = element('a', '', video.title);
   titleLink.href = href;
+  titleLink.target = '_blank';
+  titleLink.rel = 'noreferrer';
 
   return [link, element('h3', '', titleLink)];
 }

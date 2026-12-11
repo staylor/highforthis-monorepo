@@ -63,4 +63,19 @@ struct FreshnessTests {
 
         #expect(freshness.generation == 1)
     }
+
+    @Test func crossingMidnightInNewYorkStartsANewGeneration() async {
+        var now = ContinuousClock.now
+        var day = VenueDay("2026-11-18")
+        var emptied = 0
+        let freshness = Freshness(clearCache: { emptied += 1 }, now: { now }, today: { day })
+
+        await freshness.appIsActive(false)
+        now += .seconds(30)
+        day = VenueDay("2026-11-19")
+        await freshness.appIsActive(true)
+
+        #expect(freshness.generation == 1)
+        #expect(emptied == 1)
+    }
 }

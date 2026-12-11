@@ -60,8 +60,9 @@ export default class Image extends Upload {
   }
 
   /**
-   * Makes the image's crops, into `crops`. When one fails, the rest are still made and kept track
-   * of, so they can be removed with the image.
+   * Makes the image's crops, into `crops`, one at a time so an animated image's frames aren't
+   * decoded many times at once. When one fails, the ones already written stay in `crops` so they're
+   * removed with the image.
    */
   async makeCrops(src: string, image: { width: number; height: number }) {
     // Each size once, by the name its file gets: two settings can come to the same size
@@ -70,13 +71,9 @@ export default class Image extends Upload {
       const [width = null, height = null] = cropSize(setting, image);
       sizes.set(`${width || 0}x${height || 0}`, [width, height]);
     }
-    const made = await Promise.allSettled(
-      [...sizes.values()].map((size) => this.handleCrop(src, size))
-    );
-    this.crops = made.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
-    const failure = made.find((result) => result.status === 'rejected');
-    if (failure) {
-      throw failure.reason;
+    this.crops = [];
+    for (const size of sizes.values()) {
+      this.crops.push(await this.handleCrop(src, size));
     }
   }
 
@@ -137,7 +134,7 @@ export default class Image extends Upload {
       fileName: this.fileName,
       mimeType: this.mimeType,
       originalName: file.name,
-      destination: this.destination.replace(`${this.uploadDir}/`, ''),
+      destination: this.relativeDestination(),
       title: '',
       caption: '',
       altText: '',

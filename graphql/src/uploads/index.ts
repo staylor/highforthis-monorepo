@@ -13,6 +13,8 @@ export const uploadHandler = ({ request }: { request: Request }) =>
   handleUploads(request, uploadDir);
 
 // Adds an image from the web to the media library, the same way uploading it would
+const MAX_REMOTE_IMAGE_BYTES = 25 * 1024 * 1024;
+
 export async function uploadFromUrl(
   url: string,
   name: string,
@@ -22,11 +24,31 @@ export async function uploadFromUrl(
   const mimetype = response.headers.get('content-type')?.split(';')[0].trim() ?? '';
   // Any image the library takes
   const ext = mimetype.startsWith('image/') ? mediaExtension(mimetype) : null;
-  if (!response.ok || !ext) {
+  if (!response.ok || !ext || !response.body) {
+    await response.body?.cancel();
     throw new Error(`Could not download ${url}: HTTP ${response.status}, ${mimetype || 'no type'}`);
   }
+  if (Number(response.headers.get('content-length')) > MAX_REMOTE_IMAGE_BYTES) {
+    await response.body.cancel();
+    throw new Error(`Image at ${url} exceeds 25 MB`);
+  }
 
-  const file = new File([await response.arrayBuffer()], `${name}${ext}`, { type: mimetype });
-  const stored = await storeFile(file, uploadDir, mediaAdapter(uploadDir));
+  let received = 0;
+  const body = (response.body as ReadableStream<Uint8Array<ArrayBuffer>>).pipeThrough(
+    new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
+      transform(chunk, controller) {
+        received += chunk.byteLength;
+        if (received > MAX_REMOTE_IMAGE_BYTES) {
+          throw new Error(`Image at ${url} exceeds 25 MB`);
+        }
+        controller.enqueue(chunk);
+      },
+    })
+  );
+  const stored = await storeFile(
+    { name: `${name}${ext}`, type: mimetype, stream: () => body },
+    uploadDir,
+    mediaAdapter(uploadDir)
+  );
   return createMediaUpload({ ...stored, ...details });
 }

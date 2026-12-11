@@ -1,6 +1,7 @@
 import { inList, type TableRow } from 'remix/data-table';
 
-import { oncePerTick } from '#/database/batch.ts';
+import { requireAdmin } from '#/authorization.ts';
+import { batchManyBy, oncePerTick } from '#/database/batch.ts';
 import db from '#/database/db.ts';
 import { anyContaining } from '#/database/search.ts';
 import { uniqueSlug } from '#/database/slugs.ts';
@@ -24,6 +25,7 @@ import {
   removeRows,
   replaceList,
   resolveJoin,
+  updateRow,
 } from './utils/helpers.ts';
 import { createVenueSchema, updateVenueSchema } from './validations.ts';
 
@@ -40,6 +42,14 @@ const withMedia = { with: { featuredMedia: venueMedia } };
  */
 export const venueBySlug = oncePerTick((slug: string) => db.findOne(venues, { where: { slug } }));
 
+const loadVenueMedia = batchManyBy('venueId', (ids: string[]) =>
+  db.findMany(venueFeaturedMedia, {
+    where: inList('venueId', ids),
+    orderBy: ['position', 'asc'],
+    with: { media: venueFeaturedMediaUpload },
+  })
+);
+
 const resolvers = {
   Venue: {
     // "Street" over "City, ST 12345", leaving out whatever isn't set
@@ -52,15 +62,11 @@ const resolvers = {
       if (venue.latitude === null && venue.longitude === null) return null;
       return { latitude: venue.latitude, longitude: venue.longitude };
     },
+    excludeFromSearch: requireAdmin((venue) => venue.excludeFromSearch),
     featuredMedia(venue) {
-      return resolveJoin(venue.featuredMedia, 'media', () =>
-        db.findMany(venueFeaturedMedia, {
-          where: { venueId: venue.id },
-          orderBy: ['position', 'asc'],
-          with: { media: venueFeaturedMediaUpload },
-        })
-      );
+      return resolveJoin(venue.featuredMedia, 'media', () => loadVenueMedia(venue.id));
     },
+    listingsUrl: requireAdmin((venue) => venue.listingsUrl),
   },
   Query: {
     async venues(_, args) {
@@ -93,7 +99,6 @@ const resolvers = {
   Mutation: {
     async createVenue(_, { input }) {
       const { featuredMedia, coordinates, ...data } = parseInput(createVenueSchema, input);
-      const slug = await uniqueSlug(db, venues, data.name);
       // Look the venue up unless its coordinates were entered
       const location =
         typeof coordinates?.latitude === 'number' && typeof coordinates.longitude === 'number'
@@ -101,6 +106,7 @@ const resolvers = {
           : await geocodeVenue(data);
       const id = newId();
       await db.transaction(async (tx) => {
+        const slug = await uniqueSlug(tx, venues, data.name);
         await tx.create(venues, { ...data, ...location, id, slug });
         await addList(tx, venueFeaturedMedia, { venueId: id }, 'mediaId', featuredMedia ?? []);
       });
@@ -115,18 +121,20 @@ const resolvers = {
         changes.longitude = coordinates.longitude;
       }
       // The media and the rest are saved together, so media that can't be saved aren't lost
-      const venue = await db.transaction(async (tx) => {
-        if (featuredMedia !== undefined) {
-          await replaceList(
-            tx,
-            venueFeaturedMedia,
-            { venueId: id },
-            'mediaId',
-            featuredMedia ?? []
-          );
-        }
-        return tx.update(venues, id, changes, withMedia);
-      });
+      const venue = await updateRow(() =>
+        db.transaction(async (tx) => {
+          if (featuredMedia !== undefined) {
+            await replaceList(
+              tx,
+              venueFeaturedMedia,
+              { venueId: id },
+              'mediaId',
+              featuredMedia ?? []
+            );
+          }
+          return tx.update(venues, id, changes, withMedia);
+        })
+      );
 
       // Saving an address for a venue without coordinates looks it up, which also fills in any
       // empty part of its address

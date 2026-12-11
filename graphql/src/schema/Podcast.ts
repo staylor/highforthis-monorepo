@@ -37,8 +37,6 @@ const Podcast = `#graphql
     podcasts(
       first: Int
       after: String
-      last: Int
-      before: String
       search: String
     ): PodcastConnection
     podcast(id: String): Podcast

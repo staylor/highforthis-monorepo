@@ -171,7 +171,7 @@ export function HistoryRows(
         {more}
       </>
     ) : (
-      <ShowsListItems shows={shows} previous={previous} more={more} />
+      <ShowsListItems shows={shows} newestFirst previous={previous} more={more} />
     );
   };
 }

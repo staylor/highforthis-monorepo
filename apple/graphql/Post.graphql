@@ -9,8 +9,13 @@ query Post($slug: String!) {
           ... on ElementNodeType {
             type
             children {
-              ...TextNodes_linebreakNode
-              ...TextNodes_textNode
+              ... on LinebreakNode {
+                __typename
+              }
+              ... on TextNode {
+                format
+                text
+              }
             }
           }
           ... on HeadingNode {

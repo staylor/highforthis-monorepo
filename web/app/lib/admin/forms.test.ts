@@ -96,9 +96,14 @@ describe('parseForm', () => {
     });
   });
 
-  it('ignores names that would reach an object prototype', () => {
-    const formData = form({ '__proto__[admin]': 'true', 'title[constructor]': 'x', title: 'Hi' });
-    assert.deepEqual(parseForm(formData), { title: 'Hi' });
+  it('ignores names that would reach an object prototype, and treats prototype method names as plain fields', () => {
+    const formData = form({
+      '__proto__[admin]': 'true',
+      'title[constructor]': 'x',
+      title: 'Hi',
+      toString: 'plain',
+    });
+    assert.deepEqual(parseForm(formData), { title: 'Hi', toString: 'plain' });
     assert.equal(({} as Record<string, unknown>).admin, undefined);
   });
 
@@ -341,13 +346,13 @@ describe('deleteSelected', () => {
     });
   });
 
-  it('says the delete was refused when GraphQL turns down what was picked', async () => {
+  it('says the delete was refused when GraphQL turns down what was picked, clearing prior flash params', async () => {
     const turnedDown = new GraphQLRequestError('DeleteThing failed: A venue with shows…');
     turnedDown.invalid = 'A venue with shows…';
     const result = await deleteSelected({
       gql: stubGraphQL(turnedDown).client,
       formData: form({ ids: ['1', '2'] }),
-      url: new URL('http://localhost/admin/thing?page=2'),
+      url: new URL('http://localhost/admin/thing?page=2&deleted=1&imported=3'),
       mutation: deleteMutation,
     });
     assert.deepEqual(result, {

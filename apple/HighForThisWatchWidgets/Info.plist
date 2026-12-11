@@ -6,6 +6,8 @@
 	<string>High For This</string>
 	<key>GraphQLEndpoint</key>
 	<string>$(GRAPHQL_ENDPOINT)</string>
+	<key>UploadsURL</key>
+	<string>$(UPLOADS_URL)</string>
 	<key>NSExtension</key>
 	<dict>
 		<key>NSExtensionPointIdentifier</key>

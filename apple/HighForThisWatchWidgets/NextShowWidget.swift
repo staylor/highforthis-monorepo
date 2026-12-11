@@ -43,13 +43,13 @@ private struct NextShowProvider: TimelineProvider {
         if context.isPreview {
             completion(placeholder(in: context))
         } else {
-            Task { completion(await entry()) }
+            Task { completion(await entry(recordFailure: false)) }
         }
     }
 
     func getTimeline(in context: Context, completion: @escaping @Sendable (Timeline<NextShowEntry>) -> Void) {
         Task {
-            let current = await entry()
+            let current = await entry(recordFailure: true)
             // The API's upcoming list changes at midnight in New York. Also check during the day for schedule edits.
             var calendar = Calendar(identifier: .gregorian)
             calendar.timeZone = .newYork
@@ -57,11 +57,15 @@ private struct NextShowProvider: TimelineProvider {
             let tomorrow = calendar.date(byAdding: .day, value: 1, to: midnight)!
             let wait = current.unavailable ? NextShowMemory.retryDelay(afterFailures: current.failures) : 3 * 60 * 60
             let refresh = min(tomorrow, current.date.addingTimeInterval(wait))
-            completion(Timeline(entries: [current], policy: .after(refresh)))
+            var entries = [current]
+            if let show = current.show, show.day <= VenueDay(newYorkDayOf: current.date) {
+                entries.append(NextShowEntry(date: tomorrow, show: nil, unavailable: true))
+            }
+            completion(Timeline(entries: entries, policy: .after(refresh)))
         }
     }
 
-    private func entry() async -> NextShowEntry {
+    private func entry(recordFailure: Bool) async -> NextShowEntry {
         var memory = NextShowMemory.load(from: .standard)
         do {
             let data = try await ApolloClient.highForThis.data(for: NextShowQuery(), cachePolicy: .networkOnly)
@@ -76,8 +80,10 @@ private struct NextShowProvider: TimelineProvider {
         } catch {
             Logger.api.error("Couldn't load next show: \(error.localizedDescription)")
             // The show the last fetch found, rather than none, until its day has passed
-            memory.failed()
-            memory.save(to: .standard)
+            if recordFailure {
+                memory.failed()
+                memory.save(to: .standard)
+            }
             let show = memory.fallback(at: .now)
             return NextShowEntry(date: .now, show: show.map { FeaturedShow($0) }, unavailable: true, failures: memory.failures)
         }

@@ -31,8 +31,8 @@ function eachTick<TValue>(answer: (requests: Requests<TValue>) => void) {
  * Apple Music data of a show's artists, then share a query. A source that takes only so many values
  * at once gets a query for each `maxBatchSize` of them.
  */
-export function batchBy<TRow, TColumn extends keyof TRow & string>(
-  column: TColumn,
+export function batchBy<TRow>(
+  column: keyof NoInfer<TRow> & string,
   load: (values: string[]) => Promise<TRow[]>,
   maxBatchSize = Infinity
 ) {
@@ -58,6 +58,18 @@ export function batchBy<TRow, TColumn extends keyof TRow & string>(
       run(new Map(asked.slice(start, start + maxBatchSize)));
     }
   });
+}
+
+/** Loads the rows matching each value of a foreign-key column, in one query for a tick */
+export function batchManyBy<TRow>(
+  column: keyof NoInfer<TRow> & string,
+  load: (values: string[]) => Promise<TRow[]>
+) {
+  const grouped = batchBy('key', async (values: string[]) => {
+    const byKey = Map.groupBy(await load(values), (row) => String(row[column]));
+    return Array.from(byKey, ([key, rows]) => ({ key, rows }));
+  });
+  return async (value: string): Promise<TRow[]> => (await grouped(value))?.rows ?? [];
 }
 
 /**

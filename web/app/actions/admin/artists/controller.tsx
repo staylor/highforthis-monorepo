@@ -20,7 +20,7 @@ import { EntityShows, PageLink } from '#/ui/admin/entity.tsx';
 import type { Field } from '#/ui/admin/form.tsx';
 import { TitleCell, toggleColumn } from '#/ui/admin/list-table.tsx';
 import { pinkLink } from '#/ui/admin/public/styles.ts';
-import { artworkUrl } from '#/ui/public/media.ts';
+import { artworkUrl, externalUrl } from '#/ui/public/media.ts';
 
 import {
   createArtist,
@@ -64,7 +64,7 @@ function artistFields(t: TFunction, artist?: Artist): Field[] {
     // The slug comes from the name when the artist is added
     ...(artist?.slug ? [{ label: t('entity.slug'), prop: 'slug', required: true }] : []),
     { label: t('entity.description'), prop: 'description', type: 'textarea' },
-    { label: t('entity.website'), prop: 'website' },
+    { label: t('entity.website'), prop: 'website', inputType: 'url' },
     mediaField({
       label: t('entity.featuredMedia'),
       prop: 'featuredMedia',
@@ -100,8 +100,9 @@ export const artistsList = adminController(artists.list, {
               mix={block}
             />
           );
-          return artist.appleMusic?.url ? (
-            <a href={artist.appleMusic.url} target="_blank" rel="noreferrer" mix={block}>
+          const appleUrl = externalUrl(artist.appleMusic?.url);
+          return appleUrl ? (
+            <a href={appleUrl} target="_blank" rel="noreferrer" mix={block}>
               {image}
             </a>
           ) : (
@@ -127,12 +128,16 @@ export const artistsList = adminController(artists.list, {
       ),
       {
         label: t('entity.website'),
-        render: (artist: ArtistRow) =>
-          artist.website && (
-            <a mix={pinkLink} href={artist.website} target="_blank" rel="noreferrer">
-              {artist.website}
+        render: (artist: ArtistRow) => {
+          const website = externalUrl(artist.website);
+          return website ? (
+            <a mix={pinkLink} href={website} target="_blank" rel="noreferrer">
+              {website}
             </a>
-          ),
+          ) : (
+            artist.website
+          );
+        },
       },
     ];
     return renderListPage(context, 'artists', { connection, columns });

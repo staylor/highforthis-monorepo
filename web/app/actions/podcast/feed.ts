@@ -20,7 +20,6 @@ export const feedQuery = gql`
           description
           title
           audio {
-            id
             destination
             duration
             fileName
@@ -28,7 +27,6 @@ export const feedQuery = gql`
             mimeType
           }
           image {
-            id
             destination
             fileName
           }
@@ -36,7 +34,6 @@ export const feedQuery = gql`
       }
     }
     podcastSettings {
-      id
       category
       copyrightText
       description
@@ -50,10 +47,12 @@ export const feedQuery = gql`
       title
       websiteLink
       image {
-        id
         destination
         fileName
       }
+    }
+    siteSettings {
+      siteUrl
     }
   }
 `;

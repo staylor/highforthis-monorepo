@@ -12,8 +12,6 @@ const artworkSchema = z.object({
   bgColor: z.string().optional(),
   textColor1: z.string().optional(),
   textColor2: z.string().optional(),
-  textColor3: z.string().optional(),
-  textColor4: z.string().optional(),
 });
 
 const albumSchema = z.object({
@@ -38,7 +36,6 @@ const artistSchema = z.object({
   attributes: z.object({
     name: z.string(),
     url: z.string().optional(),
-    genreNames: z.array(z.string()).optional(),
     artwork: artworkSchema.optional(),
   }),
 });
@@ -59,11 +56,10 @@ export interface Album {
 }
 
 /** An artist in Apple Music's catalog */
-export interface CatalogArtist {
+interface CatalogArtist {
   id: string;
   name: string;
   url: string | null;
-  genreNames: string[];
   artwork: Artwork | null;
 }
 
@@ -71,6 +67,9 @@ export interface CatalogArtist {
 export function hasAppleMusicKeys() {
   return Boolean(env.APPLE_MUSIC_KEY_ID && env.APPLE_MUSIC_TEAM_ID && env.APPLE_MUSIC_PRIVATE_KEY);
 }
+
+const TOKEN_TTL_MS = 55 * 60 * 1000;
+let cachedToken: { key: string; token: string; expiresAt: number } | undefined;
 
 // A developer token for the Apple Music API, signed with a MusicKit private key
 export function developerToken() {
@@ -84,12 +83,19 @@ export function developerToken() {
       'Set APPLE_MUSIC_KEY_ID, APPLE_MUSIC_TEAM_ID and APPLE_MUSIC_PRIVATE_KEY to search Apple Music.'
     );
   }
-  return jwt.sign({}, privateKey, {
+  const key = `${keyid}:${issuer}:${privateKey}`;
+  const now = Date.now();
+  if (cachedToken && cachedToken.key === key && cachedToken.expiresAt > now) {
+    return cachedToken.token;
+  }
+  const token = jwt.sign({}, privateKey, {
     algorithm: 'ES256',
     expiresIn: '1h',
     issuer,
     keyid,
   });
+  cachedToken = { key, token, expiresAt: now + TOKEN_TTL_MS };
+  return token;
 }
 
 async function catalog(path: string, params: Record<string, string>, timeoutMs = 10_000) {
@@ -130,7 +136,6 @@ export async function searchArtists(term: string): Promise<CatalogArtist[]> {
     id,
     name: attributes.name,
     url: attributes.url ?? null,
-    genreNames: attributes.genreNames ?? [],
     artwork: attributes.artwork ?? null,
   }));
 }

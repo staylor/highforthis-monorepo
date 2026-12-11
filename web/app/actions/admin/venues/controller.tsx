@@ -20,6 +20,7 @@ import { EntityShows, PageLink } from '#/ui/admin/entity.tsx';
 import type { Field } from '#/ui/admin/form.tsx';
 import { Thumbnail, TitleCell, toggleColumn } from '#/ui/admin/list-table.tsx';
 import { pinkLink, wideInput } from '#/ui/admin/public/styles.ts';
+import { externalUrl } from '#/ui/public/media.ts';
 import { text } from '#/ui/public/styles.ts';
 
 import {
@@ -60,7 +61,7 @@ function venueFields(t: TFunction, venue?: Venue, values?: SaveFailure['values']
     // The slug comes from the name when the venue is added
     ...(venue?.slug ? [{ label: t('entity.slug'), prop: 'slug', required: true }] : []),
     { label: t('entity.description'), prop: 'description', type: 'textarea' },
-    { label: t('entity.website'), prop: 'website' },
+    { label: t('entity.website'), prop: 'website', inputType: 'url' },
     {
       label: t('venues.listingsUrl'),
       prop: 'listingsUrl',
@@ -129,12 +130,16 @@ export const venuesList = adminController(venues.list, {
       { label: t('entity.slug'), render: (venue: VenueRow) => venue.slug },
       {
         label: t('entity.website'),
-        render: (venue: VenueRow) =>
-          venue.website && (
-            <a mix={pinkLink} href={venue.website} target="_blank" rel="noreferrer">
-              {venue.website}
+        render: (venue: VenueRow) => {
+          const website = externalUrl(venue.website);
+          return website ? (
+            <a mix={pinkLink} href={website} target="_blank" rel="noreferrer">
+              {website}
             </a>
-          ),
+          ) : (
+            venue.website
+          );
+        },
       },
       { label: t('venues.capacity'), render: (venue: VenueRow) => venue.capacity },
       { label: t('venues.address'), render: (venue: VenueRow) => venue.address },

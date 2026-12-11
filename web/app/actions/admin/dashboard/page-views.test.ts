@@ -96,6 +96,19 @@ describe('topPages', () => {
       ['/c', '/b']
     );
   });
+
+  it('ignores non-HTTP schemes and protocol-relative paths from untrusted RUM input', () => {
+    assert.deepEqual(
+      topPages([
+        { url: 'urn:@evil.com/phish', views: 50 },
+        { url: `${'javascript'}:alert(1)`, views: 40 },
+        { url: 'data:text/html,<script>alert(1)</script>', views: 30 },
+        { url: 'https://highforthis.com//evil.com/phish', views: 20 },
+        { url: 'https://highforthis.com/posts', views: 5 },
+      ]),
+      [{ path: '/posts', views: 5 }]
+    );
+  });
 });
 
 describe('openObserveConfig', () => {

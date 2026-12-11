@@ -6,9 +6,16 @@ import { userRoles, users } from '#/database/tables.ts';
 import resolvers from '../User.ts';
 
 const { db, tx } = vi.hoisted(() => ({
-  db: { count: vi.fn(), deleteMany: vi.fn(), find: vi.fn(), transaction: vi.fn() },
+  db: { deleteMany: vi.fn(), find: vi.fn(), transaction: vi.fn() },
   // A user and their roles are saved together or not at all
-  tx: { create: vi.fn(), createMany: vi.fn(), deleteMany: vi.fn(), update: vi.fn() },
+  tx: {
+    count: vi.fn(),
+    create: vi.fn(),
+    createMany: vi.fn(),
+    deleteMany: vi.fn(),
+    find: vi.fn(),
+    update: vi.fn(),
+  },
 }));
 
 vi.mock('#/database/db.ts', () => ({ default: db }));
@@ -19,7 +26,8 @@ const user = { id: 'user-1', email: 'scott@example.test', name: 'Scott' };
 function resetMocks() {
   vi.resetAllMocks();
   db.transaction.mockImplementation(async (save) => save(tx));
-  db.count.mockResolvedValue(0);
+  tx.count.mockResolvedValue(0);
+  tx.find.mockResolvedValue(user);
   db.find.mockResolvedValue(user);
   tx.update.mockResolvedValue(user);
 }
@@ -105,7 +113,7 @@ describe("users' emails", () => {
   beforeEach(resetMocks);
 
   it("turns away a new user with another user's email in another case", async () => {
-    db.count.mockResolvedValue(1);
+    tx.count.mockResolvedValue(1);
 
     await expect(
       resolvers.Mutation.createUser(
@@ -113,7 +121,7 @@ describe("users' emails", () => {
         { input: { email: ' Scott@Example.test ', password: 'a long enough secret' } }
       )
     ).rejects.toMatchObject({ message: 'Email already exists.' });
-    expect(db.count).toHaveBeenCalledWith(users, {
+    expect(tx.count).toHaveBeenCalledWith(users, {
       where: ilike('email', 'Scott@Example.test'),
     });
     expect(tx.create).not.toHaveBeenCalled();
@@ -125,7 +133,7 @@ describe("users' emails", () => {
       { id: 'user-1', input: { email: 'Scott@example.test' } }
     );
 
-    expect(db.count).toHaveBeenCalledWith(users, {
+    expect(tx.count).toHaveBeenCalledWith(users, {
       where: and(ilike('email', 'Scott@example.test'), ne('id', 'user-1')),
     });
     expect(tx.update).toHaveBeenCalledWith(
@@ -137,7 +145,7 @@ describe("users' emails", () => {
   });
 
   it("turns away a change to another user's email", async () => {
-    db.count.mockResolvedValue(1);
+    tx.count.mockResolvedValue(1);
 
     await expect(
       resolvers.Mutation.updateUser({}, { id: 'user-1', input: { email: 'other@example.test' } })
@@ -152,7 +160,7 @@ describe('the last admin', () => {
 
   /** How many admins there are besides the users a change is to */
   const otherAdmins = (count: number) =>
-    db.count.mockImplementation(async (table) => (table === userRoles ? count : 0));
+    tx.count.mockImplementation(async (table) => (table === userRoles ? count : 0));
 
   it("can't be deleted", async () => {
     otherAdmins(0);
@@ -160,10 +168,10 @@ describe('the last admin', () => {
     await expect(resolvers.Mutation.removeUser({}, { ids: ['user-1'] })).rejects.toMatchObject({
       message: "The site needs at least one admin, so the last one can't be deleted.",
     });
-    expect(db.count).toHaveBeenCalledWith(userRoles, {
+    expect(tx.count).toHaveBeenCalledWith(userRoles, {
       where: and({ name: 'admin' }, notInList('userId', ['user-1'])),
     });
-    expect(db.deleteMany).not.toHaveBeenCalled();
+    expect(tx.deleteMany).not.toHaveBeenCalled();
   });
 
   it("can't lose the admin role", async () => {
