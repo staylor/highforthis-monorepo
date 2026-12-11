@@ -10,7 +10,7 @@
     "submit": "Submit",
     "title": "Admin",
     "titleOf": "{{title}} » Admin",
-    "unanswered": "Something went wrong, so this may not have gone through. Try again.",
+    "unanswered": "We couldn’t confirm whether this went through. Check the result before trying again.",
     "viewSite": "View Site"
   },
   "artists": {

@@ -128,14 +128,10 @@ describe('admin users', () => {
     assert.match(form, /<option value="admin" selected/);
     assert.doesNotMatch(form, /<option value="editor" selected/);
     assert.match(form, /<textarea name="bio"[^>]*>Hi<\/textarea>/);
-    assert.match(form, /<input type="password" name="password" autocomplete="off" data-rmx-key="/);
+    const password = form.match(/<input type="password"[^>]*>/)?.[0] ?? '';
+    assert.match(password, /autocomplete="off"/);
+    assert.doesNotMatch(password, /\bvalue=/);
     assert.match(form, /User updated\./);
-
-    // Another save on the same page gets a fresh key so the password input clears again
-    const again = await (await get('/admin/user/u1?message=updated')).text();
-    const keyOf = (html: string) =>
-      html.match(/<input type="password"[^>]* data-rmx-key="([^"]+)"/)?.[1];
-    assert.ok(keyOf(form) && keyOf(again) && keyOf(form) !== keyOf(again));
 
     const response = await post(
       '/admin/user/u1',
@@ -160,9 +156,10 @@ describe('admin users', () => {
       UserEdit: { user: { id: 'u1', name: 'Ada', roles: ['admin'] } },
       UpdateUser: invalid('Invalid email'),
     });
-    const response = await post('/admin/user/u1', 'name=Ada&email=&password=&bio=');
+    const response = await post('/admin/user/u1', 'name=Ada&email=&password=unsaved-password&bio=');
     assert.equal(response.status, 422);
     const html = await response.text();
+    assert.doesNotMatch(html, /unsaved-password/);
     assert.match(html, /<select name="roles" multiple/);
     assert.doesNotMatch(html, /<option value="admin" selected/);
   });
