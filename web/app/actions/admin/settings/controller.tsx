@@ -1,5 +1,3 @@
-import { createController } from 'remix/router';
-
 import { mediaField } from '#/actions/admin/media/field.tsx';
 import {
   formActions,
@@ -9,7 +7,7 @@ import {
 } from '#/actions/admin/render-page.tsx';
 import type { SaveFailure } from '#/lib/admin/forms.ts';
 import { getAdminT } from '#/lib/i18n.ts';
-import { requireAdmin, sameOrigin } from '#/middleware/admin.ts';
+import { adminController } from '#/middleware/admin.ts';
 import { routes } from '#/routes.ts';
 import { AdminForm, type Field } from '#/ui/admin/form.tsx';
 import { Message } from '#/ui/admin/message.tsx';
@@ -79,10 +77,10 @@ async function sitePage(context: AdminContext, failure?: SaveFailure) {
   });
 }
 
-export const settingsSite = createController(settings.site, {
-  middleware: [sameOrigin(), requireAdmin()],
-  actions: formActions(sitePage, updateSiteSettings),
-});
+export const settingsSite = adminController(
+  settings.site,
+  formActions(sitePage, updateSiteSettings)
+);
 
 async function mediaPage(context: AdminContext, failure?: SaveFailure) {
   const t = getAdminT();
@@ -116,10 +114,10 @@ async function mediaPage(context: AdminContext, failure?: SaveFailure) {
   return renderSettingsPage(context, { heading: t('settings.media.heading'), fields, failure });
 }
 
-export const settingsMedia = createController(settings.media, {
-  middleware: [sameOrigin(), requireAdmin()],
-  actions: formActions(mediaPage, updateMediaSettings),
-});
+export const settingsMedia = adminController(
+  settings.media,
+  formActions(mediaPage, updateMediaSettings)
+);
 
 async function podcastPage(context: AdminContext, failure?: SaveFailure) {
   const t = getAdminT();
@@ -143,7 +141,7 @@ async function podcastPage(context: AdminContext, failure?: SaveFailure) {
   });
 }
 
-export const settingsPodcast = createController(settings.podcast, {
-  middleware: [sameOrigin(), requireAdmin()],
-  actions: formActions(podcastPage, updatePodcastSettings),
-});
+export const settingsPodcast = adminController(
+  settings.podcast,
+  formActions(podcastPage, updatePodcastSettings)
+);

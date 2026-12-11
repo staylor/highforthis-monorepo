@@ -1,11 +1,10 @@
 import { css } from 'remix/component';
 import { createRedirectResponse } from 'remix/response/redirect';
-import { createController } from 'remix/router';
 
 import { backTo, renderAdminPage, type AdminContext } from '#/actions/admin/render-page.tsx';
 import { isRedirect } from '#/lib/admin/forms.ts';
 import { getAdminT, type TFunction } from '#/lib/i18n.ts';
-import { requireAdmin, sameOrigin } from '#/middleware/admin.ts';
+import { adminController } from '#/middleware/admin.ts';
 import { routes } from '#/routes.ts';
 import type { VenueListingsAdminQuery } from '#/types/graphql.ts';
 import { Message } from '#/ui/admin/message.tsx';
@@ -159,25 +158,22 @@ async function renderListingsPage(
   );
 }
 
-export const showListings = createController(listingsRoute, {
-  middleware: [sameOrigin(), requireAdmin()],
-  actions: {
-    index(context) {
-      return renderListingsPage(context, context.params.venueId);
-    },
+export const showListings = adminController(listingsRoute, {
+  index(context) {
+    return renderListingsPage(context, context.params.venueId);
+  },
 
-    // Adds the picked listings, then comes back to the venue's listings, which say how many
-    async action(context) {
-      const { venueId } = context.params;
-      if (!venueId) {
-        return createRedirectResponse(listingsRoute.index.href(), 303);
-      }
-      const formData = await context.request.formData();
-      const result = await importListings({ gql: context.admin.gql, venueId, formData });
-      if (isRedirect(result)) {
-        return backTo(result);
-      }
-      return renderListingsPage(context, venueId, { failed: true });
-    },
+  // Adds the picked listings, then comes back to the venue's listings, which say how many
+  async action(context) {
+    const { venueId } = context.params;
+    if (!venueId) {
+      return createRedirectResponse(listingsRoute.index.href(), 303);
+    }
+    const formData = await context.request.formData();
+    const result = await importListings({ gql: context.admin.gql, venueId, formData });
+    if (isRedirect(result)) {
+      return backTo(result);
+    }
+    return renderListingsPage(context, venueId, { failed: true });
   },
 });

@@ -8,6 +8,7 @@ import {
   type FlagArgs,
   type FormArgs,
   type GraphQLClient,
+  type ParsedForm,
 } from '#/lib/admin/forms.ts';
 import { listVariables, type ListArgs } from '#/lib/admin/list-variables.ts';
 import { withEveryPage } from '#/lib/paging.ts';
@@ -167,9 +168,17 @@ const textFields = [
  * A venue's coordinates are saved as a pair. Parsing leaves out one that was emptied, and then
  * both are cleared, so the save looks the address up again.
  */
-function pairCoordinates(input: Record<string, any>) {
+function pairCoordinates(input: ParsedForm) {
   const { coordinates } = input;
-  if (coordinates && (coordinates.latitude === undefined || coordinates.longitude === undefined)) {
+  if (
+    typeof coordinates === 'object' &&
+    coordinates !== null &&
+    !Array.isArray(coordinates) &&
+    (!('latitude' in coordinates) ||
+      coordinates.latitude === undefined ||
+      !('longitude' in coordinates) ||
+      coordinates.longitude === undefined)
+  ) {
     input.coordinates = { latitude: null, longitude: null };
   }
 }

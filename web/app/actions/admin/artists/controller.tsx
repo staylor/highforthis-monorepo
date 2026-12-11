@@ -1,5 +1,4 @@
 import { css } from 'remix/component';
-import { createController } from 'remix/router';
 
 import { mediaField } from '#/actions/admin/media/field.tsx';
 import {
@@ -13,7 +12,7 @@ import {
 } from '#/actions/admin/render-page.tsx';
 import type { SaveFailure } from '#/lib/admin/forms.ts';
 import { getAdminT, type TFunction } from '#/lib/i18n.ts';
-import { requireAdmin, sameOrigin } from '#/middleware/admin.ts';
+import { adminController } from '#/middleware/admin.ts';
 import { routes } from '#/routes.ts';
 import type { ArtistEditQuery, ArtistsAdminQuery } from '#/types/graphql.ts';
 import { EntityShows, PageLink } from '#/ui/admin/entity.tsx';
@@ -77,88 +76,85 @@ function artistFields(t: TFunction, artist?: Artist): Field[] {
   ];
 }
 
-export const artistsList = createController(artists.list, {
-  middleware: [sameOrigin(), requireAdmin()],
-  actions: {
-    async index(context) {
-      const t = getAdminT();
-      const { artists: connection } = await loadArtists({
-        gql: context.admin.gql,
-        searchParams: context.url.searchParams,
-      });
-      const lastPage = pastLastPage(context.url, connection);
-      if (lastPage) {
-        return lastPage;
-      }
-      const columns = [
-        {
-          styles: { width: '4rem' },
-          render: (artist: ArtistRow) => {
-            const artwork = artist.appleMusic?.artwork?.url;
-            if (!artwork) {
-              return null;
-            }
-            const image = (
-              <img
-                src={artworkUrl(artwork, 44)}
-                alt={artist.name}
-                width={44}
-                height={44}
-                loading="lazy"
-                mix={block}
-              />
-            );
-            return artist.appleMusic?.url ? (
-              <a href={artist.appleMusic.url} target="_blank" rel="noreferrer" mix={block}>
-                {image}
-              </a>
-            ) : (
-              image
-            );
-          },
-        },
-        {
-          label: t('entity.name'),
-          render: (artist: ArtistRow) => (
-            <TitleCell
-              href={artists.edit.index.href({ id: artist.id })}
-              title={artist.name}
-              id={artist.id}
+export const artistsList = adminController(artists.list, {
+  async index(context) {
+    const t = getAdminT();
+    const { artists: connection } = await loadArtists({
+      gql: context.admin.gql,
+      searchParams: context.url.searchParams,
+    });
+    const lastPage = pastLastPage(context.url, connection);
+    if (lastPage) {
+      return lastPage;
+    }
+    const columns = [
+      {
+        styles: { width: '4rem' },
+        render: (artist: ArtistRow) => {
+          const artwork = artist.appleMusic?.artwork?.url;
+          if (!artwork) {
+            return null;
+          }
+          const image = (
+            <img
+              src={artworkUrl(artwork, 44)}
+              alt={artist.name}
+              width={44}
+              height={44}
+              loading="lazy"
+              mix={block}
             />
-          ),
+          );
+          return artist.appleMusic?.url ? (
+            <a href={artist.appleMusic.url} target="_blank" rel="noreferrer" mix={block}>
+              {image}
+            </a>
+          ) : (
+            image
+          );
         },
-        { label: t('entity.slug'), render: (artist: ArtistRow) => artist.slug },
-        toggleColumn(
-          'excludeFromSearch',
-          t('entity.excludeFromSearch'),
-          (artist: ArtistRow) => artist.name
+      },
+      {
+        label: t('entity.name'),
+        render: (artist: ArtistRow) => (
+          <TitleCell
+            href={artists.edit.index.href({ id: artist.id })}
+            title={artist.name}
+            id={artist.id}
+          />
         ),
-        {
-          label: t('entity.website'),
-          render: (artist: ArtistRow) =>
-            artist.website && (
-              <a mix={pinkLink} href={artist.website} target="_blank" rel="noreferrer">
-                {artist.website}
-              </a>
-            ),
-        },
-      ];
+      },
+      { label: t('entity.slug'), render: (artist: ArtistRow) => artist.slug },
+      toggleColumn(
+        'excludeFromSearch',
+        t('entity.excludeFromSearch'),
+        (artist: ArtistRow) => artist.name
+      ),
+      {
+        label: t('entity.website'),
+        render: (artist: ArtistRow) =>
+          artist.website && (
+            <a mix={pinkLink} href={artist.website} target="_blank" rel="noreferrer">
+              {artist.website}
+            </a>
+          ),
+      },
+    ];
 
-      return renderAdminPage(
-        context,
-        <>
-          <Heading>{t('artists.heading')}</Heading>
-          <HeaderAdd href={artists.add.index.href()} label={t('artists.add')} />
-          <Message param="deleted" text={(count) => t('artists.deleted', { count })} />
-          <Search placeholder={t('artists.search')} />
-          <ListTable connection={connection} columns={columns} />
-        </>,
-        { title: t('artists.heading') }
-      );
-    },
-
-    action: listAction(deleteArtists, { flags: ['excludeFromSearch'], save: saveArtistFlag }),
+    return renderAdminPage(
+      context,
+      <>
+        <Heading>{t('artists.heading')}</Heading>
+        <HeaderAdd href={artists.add.index.href()} label={t('artists.add')} />
+        <Message param="deleted" text={(count) => t('artists.deleted', { count })} />
+        <Search placeholder={t('artists.search')} />
+        <ListTable connection={connection} columns={columns} />
+      </>,
+      { title: t('artists.heading') }
+    );
   },
+
+  action: listAction(deleteArtists, { flags: ['excludeFromSearch'], save: saveArtistFlag }),
 });
 
 function addPage(context: AdminPageContext, failure?: SaveFailure) {
@@ -175,10 +171,7 @@ function addPage(context: AdminPageContext, failure?: SaveFailure) {
   );
 }
 
-export const artistsAdd = createController(artists.add, {
-  middleware: [sameOrigin(), requireAdmin()],
-  actions: formActions(addPage, createArtist),
-});
+export const artistsAdd = adminController(artists.add, formActions(addPage, createArtist));
 
 async function editPage(context: AdminEditContext, failure?: SaveFailure) {
   const t = getAdminT();
@@ -211,7 +204,4 @@ async function editPage(context: AdminEditContext, failure?: SaveFailure) {
   );
 }
 
-export const artistsEdit = createController(artists.edit, {
-  middleware: [sameOrigin(), requireAdmin()],
-  actions: formActions(editPage, updateArtist),
-});
+export const artistsEdit = adminController(artists.edit, formActions(editPage, updateArtist));

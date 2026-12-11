@@ -29,28 +29,32 @@ test('adds a passkey, signs in with it and removes it', async ({ page, prefix, g
   await expect(page).toHaveURL('/admin');
 
   const name = `${prefix} Passkey`;
-  await page.goto('/admin/passkeys');
-  await expect(page.getByRole('heading', { name: 'Passkeys', level: 1 })).toBeVisible();
-  // A name typed before the page hydrates stays in the field, but the button needs it hydrated
-  await page.getByLabel('Passkey name').fill(name);
-  const row = page.getByRole('listitem').filter({ hasText: name });
-  await hydrated(page);
-  await page.getByRole('button', { name: 'Add passkey' }).click();
-  await expect(row.getByText('Not used yet')).toBeVisible();
-  expect((await graphql.passkeys()).some((passkey) => passkey.name === name)).toBe(true);
+  try {
+    await page.goto('/admin/passkeys');
+    await expect(page.getByRole('heading', { name: 'Passkeys', level: 1 })).toBeVisible();
+    // A name typed before the page hydrates stays in the field, but the button needs it hydrated
+    await page.getByLabel('Passkey name').fill(name);
+    const row = page.getByRole('listitem').filter({ hasText: name });
+    await hydrated(page);
+    await page.getByRole('button', { name: 'Add passkey' }).click();
+    await expect(row.getByText('Not used yet')).toBeVisible();
+    expect((await graphql.passkeys()).some((passkey) => passkey.name === name)).toBe(true);
 
-  // Signing out keeps the authenticator, so the passkey can sign back in
-  await page.getByRole('button', { name: 'Log Out' }).click();
-  await expect(page).toHaveURL('/login');
-  await hydrated(page);
-  await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
-  await expect(page).toHaveURL('/admin');
-  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+    // Signing out keeps the authenticator, so the passkey can sign back in
+    await page.getByRole('button', { name: 'Log Out' }).click();
+    await expect(page).toHaveURL('/login');
+    await hydrated(page);
+    await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
+    await expect(page).toHaveURL('/admin');
+    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
 
-  await page.goto('/admin/passkeys');
-  await expect(row.getByText(/^Last used /)).toBeVisible();
-  page.once('dialog', (dialog) => dialog.accept());
-  await row.getByRole('button', { name: 'Remove' }).click();
-  await expect(row).toBeHidden();
-  expect((await graphql.passkeys()).some((passkey) => passkey.name === name)).toBe(false);
+    await page.goto('/admin/passkeys');
+    await expect(row.getByText(/^Last used /)).toBeVisible();
+    page.once('dialog', (dialog) => dialog.accept());
+    await row.getByRole('button', { name: 'Remove' }).click();
+    await expect(row).toBeHidden();
+    expect((await graphql.passkeys()).some((passkey) => passkey.name === name)).toBe(false);
+  } finally {
+    await graphql.removeMatchingPasskeys(prefix);
+  }
 });

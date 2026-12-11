@@ -1,5 +1,3 @@
-import { createController } from 'remix/router';
-
 import {
   formActions,
   listAction,
@@ -11,7 +9,7 @@ import {
 } from '#/actions/admin/render-page.tsx';
 import type { SaveFailure } from '#/lib/admin/forms.ts';
 import { getAdminT } from '#/lib/i18n.ts';
-import { requireAdmin, sameOrigin } from '#/middleware/admin.ts';
+import { adminController } from '#/middleware/admin.ts';
 import { routes } from '#/routes.ts';
 import type { User } from '#/types/graphql.ts';
 import { AdminForm, type Field } from '#/ui/admin/form.tsx';
@@ -52,51 +50,44 @@ function userFields(): Field[] {
   ];
 }
 
-export const usersList = createController(users.list, {
-  middleware: [sameOrigin(), requireAdmin()],
-  actions: {
-    async index(context) {
-      const t = getAdminT();
-      const { users: connection } = await loadUsers({
-        gql: context.admin.gql,
-        searchParams: context.url.searchParams,
-      });
-      const lastPage = pastLastPage(context.url, connection);
-      if (lastPage) {
-        return lastPage;
-      }
-      const columns = [
-        {
-          label: t('users.name'),
-          render: (user: User) => (
-            <TitleCell
-              href={users.edit.index.href({ id: user.id })}
-              title={user.name}
-              id={user.id}
-            />
-          ),
-        },
-      ];
+export const usersList = adminController(users.list, {
+  async index(context) {
+    const t = getAdminT();
+    const { users: connection } = await loadUsers({
+      gql: context.admin.gql,
+      searchParams: context.url.searchParams,
+    });
+    const lastPage = pastLastPage(context.url, connection);
+    if (lastPage) {
+      return lastPage;
+    }
+    const columns = [
+      {
+        label: t('users.name'),
+        render: (user: User) => (
+          <TitleCell href={users.edit.index.href({ id: user.id })} title={user.name} id={user.id} />
+        ),
+      },
+    ];
 
-      return renderAdminPage(
-        context,
-        <>
-          <Heading>{t('users.heading')}</Heading>
-          <HeaderAdd href={users.add.index.href()} label={t('users.add')} />
-          <Message param="deleted" text={(count) => t('users.deleted', { count })} />
-          <Search placeholder={t('users.search')} />
-          <ListTable
-            connection={connection}
-            columns={columns}
-            refused={(count) => t('users.deleteRefused', { count })}
-          />
-        </>,
-        { title: t('users.heading') }
-      );
-    },
-
-    action: listAction(deleteUsers),
+    return renderAdminPage(
+      context,
+      <>
+        <Heading>{t('users.heading')}</Heading>
+        <HeaderAdd href={users.add.index.href()} label={t('users.add')} />
+        <Message param="deleted" text={(count) => t('users.deleted', { count })} />
+        <Search placeholder={t('users.search')} />
+        <ListTable
+          connection={connection}
+          columns={columns}
+          refused={(count) => t('users.deleteRefused', { count })}
+        />
+      </>,
+      { title: t('users.heading') }
+    );
   },
+
+  action: listAction(deleteUsers),
 });
 
 function addPage(context: AdminPageContext, failure?: SaveFailure) {
@@ -112,10 +103,7 @@ function addPage(context: AdminPageContext, failure?: SaveFailure) {
   );
 }
 
-export const usersAdd = createController(users.add, {
-  middleware: [sameOrigin(), requireAdmin()],
-  actions: formActions(addPage, createUser),
-});
+export const usersAdd = adminController(users.add, formActions(addPage, createUser));
 
 async function editPage(context: AdminEditContext, failure?: SaveFailure) {
   const t = getAdminT();
@@ -139,7 +127,4 @@ async function editPage(context: AdminEditContext, failure?: SaveFailure) {
   );
 }
 
-export const usersEdit = createController(users.edit, {
-  middleware: [sameOrigin(), requireAdmin()],
-  actions: formActions(editPage, updateUser),
-});
+export const usersEdit = adminController(users.edit, formActions(editPage, updateUser));

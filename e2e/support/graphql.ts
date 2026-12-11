@@ -313,7 +313,10 @@ export class GraphQL {
    * starts with `prefix`.
    * Shows go first, since a venue can't be removed while a show is at it.
    */
-  async removeMatching(prefix: string) {
+  async removeMatching(
+    prefix: string,
+    { includePasskeys = false, includeUnnamedPasskeys = false } = {}
+  ) {
     const found = await this.query<{
       posts: Connection<Post>;
       shows: Connection<Show>;
@@ -371,10 +374,15 @@ export class GraphQL {
       }
     }
 
-    // The test admin only has the passkeys tests added, so one added without its name is removed
-    // too.
+    if (includePasskeys) {
+      await this.removeMatchingPasskeys(prefix, { includeUnnamed: includeUnnamedPasskeys });
+    }
+  }
+
+  /** Removes passkeys whose name starts with `prefix` (and unnamed ones only on pre-run cleanup). */
+  async removeMatchingPasskeys(prefix: string, { includeUnnamed = false } = {}) {
     for (const passkey of await this.passkeys()) {
-      if (passkey.name === null || passkey.name.startsWith(prefix)) {
+      if ((includeUnnamed && passkey.name === null) || passkey.name?.startsWith(prefix)) {
         await this.removePasskey(passkey.id);
       }
     }

@@ -1,5 +1,4 @@
 import { css } from 'remix/component';
-import { createController } from 'remix/router';
 
 import { clockAt } from '@highforthis/shared/time';
 
@@ -16,7 +15,7 @@ import {
 import { dateTime } from '#/lib/admin/date-time.ts';
 import type { SaveFailure } from '#/lib/admin/forms.ts';
 import { getAdminT, type TFunction } from '#/lib/i18n.ts';
-import { requireAdmin, sameOrigin } from '#/middleware/admin.ts';
+import { adminController } from '#/middleware/admin.ts';
 import { routes } from '#/routes.ts';
 import type { PostEditQuery, PostsAdminQuery } from '#/types/graphql.ts';
 import { AdminForm, FormField, type Field } from '#/ui/admin/form.tsx';
@@ -50,7 +49,7 @@ function bodyFields(t: TFunction, post?: Post, values?: Values): Field[] {
       render: () => (
         <HeadingField
           name="title"
-          value={values?.title ?? post?.title ?? ''}
+          value={typeof values?.title === 'string' ? values.title : (post?.title ?? '')}
           placeholder={t('posts.addTitle')}
         />
       ),
@@ -122,8 +121,11 @@ function info(t: TFunction, post?: Post, values?: Values) {
             id="field-date"
             name="dateLocal"
             value={
-              values?.dateLocal ??
-              (typeof date !== 'number' ? '' : clockAt(date).toString({ smallestUnit: 'minute' }))
+              typeof values?.dateLocal === 'string'
+                ? values.dateLocal
+                : typeof date !== 'number'
+                  ? ''
+                  : clockAt(date).toString({ smallestUnit: 'minute' })
             }
             aria-describedby="date-hint"
             mix={css(merge(input, { width: '100%', [sm]: { width: 'auto' } }))}
@@ -169,7 +171,7 @@ function info(t: TFunction, post?: Post, values?: Values) {
 function meta(t: TFunction, post?: Post, values?: Values) {
   // The tags as submitted: one is a string, several are a list, and none isn't there
   const tags = values
-    ? [values.artists ?? []].flat()
+    ? [values.artists ?? []].flat().filter((tag): tag is string => typeof tag === 'string')
     : (post?.artists ?? []).filter(Boolean).map((artist) => artist!.name);
   const fields: Field[] = [
     mediaField({
@@ -243,64 +245,55 @@ async function editPage(context: AdminEditContext, failure?: SaveFailure) {
   );
 }
 
-export const postsList = createController(posts.list, {
-  middleware: [sameOrigin(), requireAdmin()],
-  actions: {
-    async index(context) {
-      const t = getAdminT();
-      const { posts: connection } = await loadPosts({
-        gql: context.admin.gql,
-        searchParams: context.url.searchParams,
-      });
-      const lastPage = pastLastPage(context.url, connection);
-      if (lastPage) {
-        return lastPage;
-      }
-      const columns = [
-        {
-          label: t('posts.title'),
-          render: (post: PostRow) => {
-            const draft = post.status === 'DRAFT' ? ` - ${t('posts.status.draft')}` : '';
-            return (
-              <TitleCell
-                href={posts.edit.index.href({ id: post.id })}
-                title={`${post.title}${draft}`}
-                viewHref={routes.post.href({ slug: post.slug })}
-                id={post.id}
-              />
-            );
-          },
+export const postsList = adminController(posts.list, {
+  async index(context) {
+    const t = getAdminT();
+    const { posts: connection } = await loadPosts({
+      gql: context.admin.gql,
+      searchParams: context.url.searchParams,
+    });
+    const lastPage = pastLastPage(context.url, connection);
+    if (lastPage) {
+      return lastPage;
+    }
+    const columns = [
+      {
+        label: t('posts.title'),
+        render: (post: PostRow) => {
+          const draft = post.status === 'DRAFT' ? ` - ${t('posts.status.draft')}` : '';
+          return (
+            <TitleCell
+              href={posts.edit.index.href({ id: post.id })}
+              title={`${post.title}${draft}`}
+              viewHref={routes.post.href({ slug: post.slug })}
+              id={post.id}
+            />
+          );
         },
-        { label: t('posts.slug'), render: (post: PostRow) => post.slug },
-        {
-          label: t('posts.date'),
-          render: (post: PostRow) => typeof post.date === 'number' && dateTime(post.date),
-        },
-      ];
+      },
+      { label: t('posts.slug'), render: (post: PostRow) => post.slug },
+      {
+        label: t('posts.date'),
+        render: (post: PostRow) => typeof post.date === 'number' && dateTime(post.date),
+      },
+    ];
 
-      return renderAdminPage(
-        context,
-        <>
-          <Heading>{t('posts.heading')}</Heading>
-          <HeaderAdd href={posts.add.index.href()} label={t('posts.add')} />
-          <Message param="deleted" text={(count) => t('posts.deleted', { count })} />
-          <Search placeholder={t('posts.search')} />
-          <ListTable connection={connection} columns={columns} />
-        </>,
-        { title: t('posts.heading') }
-      );
-    },
-
-    action: listAction(deletePosts),
+    return renderAdminPage(
+      context,
+      <>
+        <Heading>{t('posts.heading')}</Heading>
+        <HeaderAdd href={posts.add.index.href()} label={t('posts.add')} />
+        <Message param="deleted" text={(count) => t('posts.deleted', { count })} />
+        <Search placeholder={t('posts.search')} />
+        <ListTable connection={connection} columns={columns} />
+      </>,
+      { title: t('posts.heading') }
+    );
   },
+
+  action: listAction(deletePosts),
 });
 
-export const postsAdd = createController(posts.add, {
-  middleware: [sameOrigin(), requireAdmin()],
-  actions: formActions(addPage, createPost),
-});
+export const postsAdd = adminController(posts.add, formActions(addPage, createPost));
 
-export const postsEdit = createController(posts.edit, {
-  middleware: [sameOrigin(), requireAdmin()],
-  actions: formActions(editPage, updatePost),
-});
+export const postsEdit = adminController(posts.edit, formActions(editPage, updatePost));

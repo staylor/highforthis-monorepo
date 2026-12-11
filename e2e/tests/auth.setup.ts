@@ -2,7 +2,7 @@ import { authFile, credentials } from '../support/env.ts';
 import { E2E_PREFIX, expect, test as setup } from '../support/test.ts';
 
 setup('remove what earlier runs left behind', async ({ graphql }) => {
-  await graphql.removeMatching(E2E_PREFIX);
+  await graphql.removeMatching(E2E_PREFIX, { includePasskeys: true, includeUnnamedPasskeys: true });
 });
 
 setup('sign in', async ({ page }) => {

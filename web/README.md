@@ -54,7 +54,7 @@ Signing in keeps the admin's GraphQL token in a cookie signed with `remix/cookie
 
 Signing in is at `/login`, and the admin's pages are under `/admin`.
 
-- Admin controllers list `sameOrigin()` and `requireAdmin()` (`app/middleware/admin.ts`). They reject cross-site form posts and require an admin session GraphQL accepts, which then sits on `context.admin` with a GraphQL client that sends the token.
+- Admin controllers use `adminController()` and `adminAction()` (`app/middleware/admin.ts`), which enforce `sameOrigin()` and `requireAdmin()`. They reject cross-site form posts and require an admin session GraphQL accepts, which then sits on `context.admin` with a GraphQL client that sends the token.
 - `renderAdminPage()` (`app/actions/admin/render-page.tsx`) renders a page in the admin's document and layout, from `app/ui/admin/`.
 - Each section's controllers share their actions from the same module: `listAction()` handles a list's deletes and its rows' boxes, and `formActions()` an add or edit page and its form's post. Lists show their rows with `ListTable`, `TitleCell` and `toggleColumn()` (`app/ui/admin/list-table.tsx`), and forms pick uploads with `mediaField()` (`app/actions/admin/media/field.tsx`).
 - Forms save through `submitForm()` (`app/lib/admin/forms.ts`). Each form's data module lists its text fields, which stay strings and are sent as null when emptied. A save that fails renders the form's page again with what was submitted: as a 422 that says why when GraphQL turned the input down, and as a 502 when GraphQL itself failed. The form stays the same element on the page, so its client entries, such as the post editor, keep what was typed.

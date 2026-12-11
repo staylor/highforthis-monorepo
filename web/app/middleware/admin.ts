@@ -1,13 +1,16 @@
 import { cop } from 'remix/middleware/cop';
 import { createRedirectResponse } from 'remix/response/redirect';
-import { createContextKey, type Middleware } from 'remix/router';
+import { createContextKey, type Action, type Controller, type Middleware } from 'remix/router';
+import type { Route, RouteMap } from 'remix/routes';
 
 import { adminToken, expiredAdminCookie } from '#/lib/adminSession.ts';
 import { createGraphQLClient, graphqlFetch, type GraphQLClient } from '#/lib/graphql.ts';
 import { logger } from '#/lib/logger.ts';
+import type { AppContext } from '#/router.ts';
 
-// List both on every admin controller, `sameOrigin()` first: controller middleware doesn't
-// apply to nested route maps.
+// Use `adminController()` / `adminAction()` on every admin route so `sameOrigin()` and
+// `requireAdmin()` are always enforced in that order (controller middleware doesn't apply to
+// nested route maps).
 
 interface AdminSession {
   token: string;
@@ -73,4 +76,32 @@ const crossOriginProtection = cop({
  */
 export function sameOrigin(): Middleware {
   return crossOriginProtection;
+}
+
+const adminMiddleware = [sameOrigin(), requireAdmin()] as const;
+
+type AdminActionHandler<R extends Route> = Exclude<
+  Action<R, AppContext, typeof adminMiddleware>,
+  (...args: never[]) => unknown
+>['handler'];
+
+/**
+ * Defines a form/list admin controller with `sameOrigin()` and `requireAdmin()` always enforced,
+ * so a new admin route cannot accidentally omit CSRF protection or session authentication.
+ */
+export function adminController<Routes extends RouteMap>(
+  routeMap: Routes,
+  actions: Controller<Routes, AppContext, typeof adminMiddleware>['actions']
+): Controller<Routes, AppContext, typeof adminMiddleware> {
+  void routeMap;
+  return { middleware: adminMiddleware, actions };
+}
+
+/** Defines a single admin route action with `sameOrigin()` and `requireAdmin()` enforced. */
+export function adminAction<R extends Route>(
+  route: R,
+  handler: AdminActionHandler<R>
+): Action<R, AppContext, typeof adminMiddleware> {
+  void route;
+  return { middleware: adminMiddleware, handler };
 }

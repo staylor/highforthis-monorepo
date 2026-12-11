@@ -6,6 +6,7 @@ import {
   submitForm,
   type FormArgs,
   type GraphQLClient,
+  type ParsedForm,
 } from '#/lib/admin/forms.ts';
 import { listVariables, type ListArgs } from '#/lib/admin/list-variables.ts';
 import type { PodcastEditQuery, PodcastsAdminQuery } from '#/types/graphql.ts';
@@ -79,7 +80,7 @@ const updatePodcastMutation = gql`
 const textFields = ['title', 'description'];
 
 /** A podcast always has a description, so one that was emptied is saved empty instead of null. */
-function emptyDescription(input: Record<string, any>) {
+function emptyDescription(input: ParsedForm) {
   if (input.description === null) {
     input.description = '';
   }

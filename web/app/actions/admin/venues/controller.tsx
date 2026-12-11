@@ -1,5 +1,4 @@
 import { css } from 'remix/component';
-import { createController } from 'remix/router';
 
 import { mediaField } from '#/actions/admin/media/field.tsx';
 import {
@@ -13,7 +12,7 @@ import {
 } from '#/actions/admin/render-page.tsx';
 import type { SaveFailure } from '#/lib/admin/forms.ts';
 import { getAdminT, type TFunction } from '#/lib/i18n.ts';
-import { requireAdmin, sameOrigin } from '#/middleware/admin.ts';
+import { adminController } from '#/middleware/admin.ts';
 import { routes } from '#/routes.ts';
 import type { VenueEditQuery, VenuesAdminQuery } from '#/types/graphql.ts';
 import { EntityShows, PageLink } from '#/ui/admin/entity.tsx';
@@ -60,7 +59,13 @@ function thumbnail(venue: VenueRow) {
 
 function venueFields(t: TFunction, venue?: Venue, values?: SaveFailure['values']): Field[] {
   // What a save that failed submitted, or what's saved
-  const coordinates = values ? values.coordinates : venue?.coordinates;
+  const submittedCoordinates =
+    values?.coordinates &&
+    typeof values.coordinates === 'object' &&
+    !Array.isArray(values.coordinates)
+      ? values.coordinates
+      : undefined;
+  const coordinates = values ? submittedCoordinates : venue?.coordinates;
   const coordinate = (axis: 'latitude' | 'longitude') => {
     const label = t(`venues.${axis}`);
     return (
@@ -114,70 +119,67 @@ function venueFields(t: TFunction, venue?: Venue, values?: SaveFailure['values']
   ];
 }
 
-export const venuesList = createController(venues.list, {
-  middleware: [sameOrigin(), requireAdmin()],
-  actions: {
-    async index(context) {
-      const t = getAdminT();
-      const { venues: connection } = await loadVenues({
-        gql: context.admin.gql,
-        searchParams: context.url.searchParams,
-      });
-      const lastPage = pastLastPage(context.url, connection);
-      if (lastPage) {
-        return lastPage;
-      }
-      const venueName = (venue: VenueRow) => venue.name;
-      const columns = [
-        { styles: { width: '4rem' }, render: thumbnail },
-        {
-          label: t('entity.name'),
-          render: (venue: VenueRow) => (
-            <TitleCell
-              href={venues.edit.index.href({ id: venue.id })}
-              title={venue.name}
-              id={venue.id}
-            />
-          ),
-        },
-        { label: t('entity.slug'), render: (venue: VenueRow) => venue.slug },
-        {
-          label: t('entity.website'),
-          render: (venue: VenueRow) =>
-            venue.website && (
-              <a mix={pinkLink} href={venue.website} target="_blank" rel="noreferrer">
-                {venue.website}
-              </a>
-            ),
-        },
-        { label: t('venues.capacity'), render: (venue: VenueRow) => venue.capacity },
-        { label: t('venues.address'), render: (venue: VenueRow) => venue.address },
-        toggleColumn('excludeFromSearch', t('entity.excludeFromSearch'), venueName),
-        toggleColumn('permanentlyClosed', t('venues.permanentlyClosed'), venueName),
-      ];
-
-      return renderAdminPage(
-        context,
-        <>
-          <Heading>{t('venues.heading')}</Heading>
-          <HeaderAdd href={venues.add.index.href()} label={t('venues.add')} />
-          <Message param="deleted" text={(count) => t('venues.deleted', { count })} />
-          <Search placeholder={t('venues.search')} />
-          <ListTable
-            connection={connection}
-            columns={columns}
-            refused={(count) => t('venues.deleteRefused', { count })}
+export const venuesList = adminController(venues.list, {
+  async index(context) {
+    const t = getAdminT();
+    const { venues: connection } = await loadVenues({
+      gql: context.admin.gql,
+      searchParams: context.url.searchParams,
+    });
+    const lastPage = pastLastPage(context.url, connection);
+    if (lastPage) {
+      return lastPage;
+    }
+    const venueName = (venue: VenueRow) => venue.name;
+    const columns = [
+      { styles: { width: '4rem' }, render: thumbnail },
+      {
+        label: t('entity.name'),
+        render: (venue: VenueRow) => (
+          <TitleCell
+            href={venues.edit.index.href({ id: venue.id })}
+            title={venue.name}
+            id={venue.id}
           />
-        </>,
-        { title: t('venues.heading') }
-      );
-    },
+        ),
+      },
+      { label: t('entity.slug'), render: (venue: VenueRow) => venue.slug },
+      {
+        label: t('entity.website'),
+        render: (venue: VenueRow) =>
+          venue.website && (
+            <a mix={pinkLink} href={venue.website} target="_blank" rel="noreferrer">
+              {venue.website}
+            </a>
+          ),
+      },
+      { label: t('venues.capacity'), render: (venue: VenueRow) => venue.capacity },
+      { label: t('venues.address'), render: (venue: VenueRow) => venue.address },
+      toggleColumn('excludeFromSearch', t('entity.excludeFromSearch'), venueName),
+      toggleColumn('permanentlyClosed', t('venues.permanentlyClosed'), venueName),
+    ];
 
-    action: listAction(deleteVenues, {
-      flags: ['excludeFromSearch', 'permanentlyClosed'],
-      save: saveVenueFlag,
-    }),
+    return renderAdminPage(
+      context,
+      <>
+        <Heading>{t('venues.heading')}</Heading>
+        <HeaderAdd href={venues.add.index.href()} label={t('venues.add')} />
+        <Message param="deleted" text={(count) => t('venues.deleted', { count })} />
+        <Search placeholder={t('venues.search')} />
+        <ListTable
+          connection={connection}
+          columns={columns}
+          refused={(count) => t('venues.deleteRefused', { count })}
+        />
+      </>,
+      { title: t('venues.heading') }
+    );
   },
+
+  action: listAction(deleteVenues, {
+    flags: ['excludeFromSearch', 'permanentlyClosed'],
+    save: saveVenueFlag,
+  }),
 });
 
 function addPage(context: AdminPageContext, failure?: SaveFailure) {
@@ -198,10 +200,7 @@ function addPage(context: AdminPageContext, failure?: SaveFailure) {
   );
 }
 
-export const venuesAdd = createController(venues.add, {
-  middleware: [sameOrigin(), requireAdmin()],
-  actions: formActions(addPage, createVenue),
-});
+export const venuesAdd = adminController(venues.add, formActions(addPage, createVenue));
 
 async function editPage(context: AdminEditContext, failure?: SaveFailure) {
   const t = getAdminT();
@@ -242,7 +241,4 @@ async function editPage(context: AdminEditContext, failure?: SaveFailure) {
   );
 }
 
-export const venuesEdit = createController(venues.edit, {
-  middleware: [sameOrigin(), requireAdmin()],
-  actions: formActions(editPage, updateVenue),
-});
+export const venuesEdit = adminController(venues.edit, formActions(editPage, updateVenue));

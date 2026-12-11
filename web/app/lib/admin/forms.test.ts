@@ -268,6 +268,26 @@ describe('submitForm', () => {
     });
   });
 
+  it('answers 422 instead of throwing when editorState is malformed or missing root', async () => {
+    for (const editorState of ['{not json', JSON.stringify({}), JSON.stringify({ root: null })]) {
+      const { client, calls } = stubGraphQL();
+      const result = await submitForm({
+        gql: client,
+        formData: form({ editorState }),
+        url: new URL('http://localhost/admin/post/1'),
+        mutation: saveMutation,
+        variables: { id: '1' },
+      });
+
+      assert.equal(calls.length, 0);
+      assert.deepEqual(result, {
+        values: { editorState },
+        status: 422,
+        reason: 'Invalid editor state',
+      });
+    }
+  });
+
   it('returns a redirect', async () => {
     const result = await submitForm({
       gql: stubGraphQL({ saveThing: { id: '1' } }).client,

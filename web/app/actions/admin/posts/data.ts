@@ -14,6 +14,7 @@ import {
   submitForm,
   type FormArgs,
   type GraphQLClient,
+  type ParsedForm,
 } from '#/lib/admin/forms.ts';
 import { listVariables, type ListArgs } from '#/lib/admin/list-variables.ts';
 import type { PostEditQuery, PostsAdminQuery } from '#/types/graphql.ts';
@@ -109,10 +110,10 @@ export function loadPost({ gql: client, id }: { gql: GraphQLClient; id: string }
 }
 
 // An untouched minute retains any saved seconds and the exact occurrence of a repeated hour.
-function publicationDate(input: Record<string, any>) {
+function publicationDate(input: ParsedForm) {
   const value = input.dateLocal;
   delete input.dateLocal;
-  if (!value) return;
+  if (typeof value !== 'string' || !value) return;
   try {
     const parts = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$/.exec(value);
     if (!parts) throw new RangeError();

@@ -1,5 +1,3 @@
-import { createController } from 'remix/router';
-
 import { mediaField } from '#/actions/admin/media/field.tsx';
 import {
   formActions,
@@ -12,7 +10,7 @@ import {
 } from '#/actions/admin/render-page.tsx';
 import type { SaveFailure } from '#/lib/admin/forms.ts';
 import { getAdminT, type TFunction } from '#/lib/i18n.ts';
-import { requireAdmin, sameOrigin } from '#/middleware/admin.ts';
+import { adminController } from '#/middleware/admin.ts';
 import { routes } from '#/routes.ts';
 import type { PodcastEditQuery, PodcastsAdminQuery } from '#/types/graphql.ts';
 import { AdminForm, type Field } from '#/ui/admin/form.tsx';
@@ -50,48 +48,45 @@ function podcastFields(t: TFunction, podcast?: Podcast): Field[] {
   ];
 }
 
-export const podcastsList = createController(podcasts.list, {
-  middleware: [sameOrigin(), requireAdmin()],
-  actions: {
-    async index(context) {
-      const t = getAdminT();
-      const { podcasts: connection } = await loadPodcasts({
-        gql: context.admin.gql,
-        searchParams: context.url.searchParams,
-      });
-      const lastPage = pastLastPage(context.url, connection);
-      if (lastPage) {
-        return lastPage;
-      }
-      const columns = [
-        {
-          label: t('podcasts.title'),
-          render: (podcast: PodcastRow) => (
-            <TitleCell
-              href={podcasts.edit.index.href({ id: podcast.id })}
-              title={podcast.title}
-              viewHref={routes.podcast.show.href({ id: podcast.id })}
-              id={podcast.id}
-            />
-          ),
-        },
-      ];
+export const podcastsList = adminController(podcasts.list, {
+  async index(context) {
+    const t = getAdminT();
+    const { podcasts: connection } = await loadPodcasts({
+      gql: context.admin.gql,
+      searchParams: context.url.searchParams,
+    });
+    const lastPage = pastLastPage(context.url, connection);
+    if (lastPage) {
+      return lastPage;
+    }
+    const columns = [
+      {
+        label: t('podcasts.title'),
+        render: (podcast: PodcastRow) => (
+          <TitleCell
+            href={podcasts.edit.index.href({ id: podcast.id })}
+            title={podcast.title}
+            viewHref={routes.podcast.show.href({ id: podcast.id })}
+            id={podcast.id}
+          />
+        ),
+      },
+    ];
 
-      return renderAdminPage(
-        context,
-        <>
-          <Heading>{t('podcasts.heading')}</Heading>
-          <HeaderAdd href={podcasts.add.index.href()} label={t('podcasts.add')} />
-          <Message param="deleted" text={(count) => t('podcasts.deleted', { count })} />
-          <Search placeholder={t('podcasts.search')} />
-          <ListTable connection={connection} columns={columns} />
-        </>,
-        { title: t('podcasts.heading') }
-      );
-    },
-
-    action: listAction(deletePodcasts),
+    return renderAdminPage(
+      context,
+      <>
+        <Heading>{t('podcasts.heading')}</Heading>
+        <HeaderAdd href={podcasts.add.index.href()} label={t('podcasts.add')} />
+        <Message param="deleted" text={(count) => t('podcasts.deleted', { count })} />
+        <Search placeholder={t('podcasts.search')} />
+        <ListTable connection={connection} columns={columns} />
+      </>,
+      { title: t('podcasts.heading') }
+    );
   },
+
+  action: listAction(deletePodcasts),
 });
 
 function addPage(context: AdminPageContext, failure?: SaveFailure) {
@@ -107,10 +102,7 @@ function addPage(context: AdminPageContext, failure?: SaveFailure) {
   );
 }
 
-export const podcastsAdd = createController(podcasts.add, {
-  middleware: [sameOrigin(), requireAdmin()],
-  actions: formActions(addPage, createPodcast),
-});
+export const podcastsAdd = adminController(podcasts.add, formActions(addPage, createPodcast));
 
 async function editPage(context: AdminEditContext, failure?: SaveFailure) {
   const t = getAdminT();
@@ -135,7 +127,4 @@ async function editPage(context: AdminEditContext, failure?: SaveFailure) {
   );
 }
 
-export const podcastsEdit = createController(podcasts.edit, {
-  middleware: [sameOrigin(), requireAdmin()],
-  actions: formActions(editPage, updatePodcast),
-});
+export const podcastsEdit = adminController(podcasts.edit, formActions(editPage, updatePodcast));

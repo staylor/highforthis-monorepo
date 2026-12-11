@@ -1,9 +1,8 @@
 import { css, type Handle } from 'remix/component';
-import { createAction } from 'remix/router';
 
 import { renderAdminPage } from '#/actions/admin/render-page.tsx';
 import { getAdminT } from '#/lib/i18n.ts';
-import { requireAdmin } from '#/middleware/admin.ts';
+import { adminAction } from '#/middleware/admin.ts';
 import { routes } from '#/routes.ts';
 import { getAdmin } from '#/ui/admin/context.tsx';
 import { Alert, Heading } from '#/ui/admin/page.tsx';
@@ -383,28 +382,25 @@ function PageViews(handle: Handle<{ pageViews: PageViewsData }>) {
   };
 }
 
-export const dashboard = createAction(routes.admin.dashboard, {
-  middleware: [requireAdmin()],
-  async handler(context) {
-    const t = getAdminT();
-    const [pageViews, performance] = await Promise.all([loadPageViews(), loadPerformance()]);
-    return renderAdminPage(
-      context,
-      <>
-        <Heading>{t('dashboard.label')}</Heading>
-        {/* Both come from OpenObserve, so they're set up together */}
-        {pageViews.status === 'unconfigured' ? (
-          <Alert>{t('dashboard.unconfigured')}</Alert>
-        ) : (
-          <>
-            {performance.status === 'ok' && <Performance performance={performance.performance} />}
-            {performance.status === 'error' && <Alert>{t('dashboard.performanceError')}</Alert>}
-            {pageViews.status === 'ok' && <PageViews pageViews={pageViews.pageViews} />}
-            {pageViews.status === 'error' && <Alert>{t('dashboard.error')}</Alert>}
-          </>
-        )}
-      </>,
-      { title: t('dashboard.label') }
-    );
-  },
+export const dashboard = adminAction(routes.admin.dashboard, async (context) => {
+  const t = getAdminT();
+  const [pageViews, performance] = await Promise.all([loadPageViews(), loadPerformance()]);
+  return renderAdminPage(
+    context,
+    <>
+      <Heading>{t('dashboard.label')}</Heading>
+      {/* Both come from OpenObserve, so they're set up together */}
+      {pageViews.status === 'unconfigured' ? (
+        <Alert>{t('dashboard.unconfigured')}</Alert>
+      ) : (
+        <>
+          {performance.status === 'ok' && <Performance performance={performance.performance} />}
+          {performance.status === 'error' && <Alert>{t('dashboard.performanceError')}</Alert>}
+          {pageViews.status === 'ok' && <PageViews pageViews={pageViews.pageViews} />}
+          {pageViews.status === 'error' && <Alert>{t('dashboard.error')}</Alert>}
+        </>
+      )}
+    </>,
+    { title: t('dashboard.label') }
+  );
 });

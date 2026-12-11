@@ -1,5 +1,4 @@
 import { css } from 'remix/component';
-import { createController } from 'remix/router';
 
 import { calendarDate } from '@highforthis/shared/time';
 
@@ -16,11 +15,10 @@ import {
 import { dateTime } from '#/lib/admin/date-time.ts';
 import { isRedirect, type SaveFailure } from '#/lib/admin/forms.ts';
 import { getAdminT, type TFunction } from '#/lib/i18n.ts';
-import { requireAdmin, sameOrigin } from '#/middleware/admin.ts';
+import { adminController } from '#/middleware/admin.ts';
 import { routes } from '#/routes.ts';
 import type { ShowEditQuery, ShowEntitiesQuery, ShowsAdminQuery } from '#/types/graphql.ts';
 import { AdminForm, type Field } from '#/ui/admin/form.tsx';
-import { documentLoad } from '#/ui/admin/links.ts';
 import { ListTable, Search, TitleCell, toggleColumn } from '#/ui/admin/list-table.tsx';
 import { Message } from '#/ui/admin/message.tsx';
 import { Alert, HeaderAdd, Heading } from '#/ui/admin/page.tsx';
@@ -67,8 +65,21 @@ function showFields(t: TFunction, data: ShowFormData, values?: SaveFailure['valu
   const show = data.show;
   const artists = choices(show?.artists ?? [], data.artists);
   // What a save that failed submitted, or what's saved
-  const venueId: string = values ? (values.venue ?? '') : (show?.venue?.id ?? '');
-  const schedule = values?.schedule ??
+  const venueId: string = values
+    ? typeof values.venue === 'string'
+      ? values.venue
+      : ''
+    : (show?.venue?.id ?? '');
+  const submittedSchedule =
+    values?.schedule && typeof values.schedule === 'object' && !Array.isArray(values.schedule)
+      ? {
+          localDate: typeof values.schedule.localDate === 'string' ? values.schedule.localDate : '',
+          localTime:
+            typeof values.schedule.localTime === 'string' ? values.schedule.localTime : null,
+          timeZone: typeof values.schedule.timeZone === 'string' ? values.schedule.timeZone : '',
+        }
+      : undefined;
+  const schedule = submittedSchedule ??
     show?.schedule ?? {
       localDate: calendarDate(Date.now()).toString(),
       localTime: null,
@@ -82,7 +93,6 @@ function showFields(t: TFunction, data: ShowFormData, values?: SaveFailure['valu
   const venueLink = (href: string, label: string, marginLeft: string) => (
     <a
       href={href}
-      data-rmx-document={documentLoad(href)}
       mix={css({ marginLeft, color: 'var(--pink-text)', textDecoration: 'underline' })}
     >
       {label}
@@ -182,90 +192,87 @@ function showFields(t: TFunction, data: ShowFormData, values?: SaveFailure['valu
   ];
 }
 
-export const showsList = createController(shows.list, {
-  middleware: [sameOrigin(), requireAdmin()],
-  actions: {
-    async index(context) {
-      const t = getAdminT();
-      const { searchParams } = context.url;
-      const { shows: connection } = await loadShows({ gql: context.admin.gql, searchParams });
-      const lastPage = pastLastPage(context.url, connection);
-      if (lastPage) {
-        return lastPage;
-      }
-      const columns = [
-        {
-          label: t('shows.title'),
-          render: (show: ShowRow) => (
-            <TitleCell
-              href={shows.edit.index.href({ id: show.id })}
-              title={show.title}
-              id={show.id}
-            />
-          ),
-        },
-        {
-          label: t('shows.artists'),
-          render: (show: ShowRow) => {
-            const [first] = show.artists;
-            // A show's artists can all have been deleted
-            if (!first) {
-              return t('shows.noArtists');
-            }
-            const more = show.artists.length > 1 ? ` + ${show.artists.length - 1}` : '';
-            return (
-              <TitleCell
-                href={routes.admin.artists.edit.index.href({ id: first.id })}
-                title={`${first.name}${more}`}
-                viewHref={formatShowLink(show)}
-              />
-            );
-          },
-        },
-        {
-          label: t('shows.venue'),
-          render: ({ venue }: ShowRow) => (
-            <TitleCell
-              href={routes.admin.venues.edit.index.href({ id: venue.id })}
-              title={venue.name}
-              viewHref={routes.venue.href({ slug: venue.slug })}
-            />
-          ),
-        },
-        toggleColumn('attended', t('shows.attended.label'), (show: ShowRow) => formatArtists(show)),
-        { label: t('shows.date'), render: (show: ShowRow) => dateTime(show.schedule) },
-      ];
-
-      return renderAdminPage(
-        context,
-        <>
-          <Heading>{t('shows.heading')}</Heading>
-          <HeaderAdd href={shows.add.index.href()} label={t('shows.add')} />{' '}
-          <HeaderAdd href={shows.bulk.index.href()} label={t('shows.bulk.nav')} />
-          <Message param="deleted" text={(count) => t('shows.deleted', { count })} />
-          <Message
-            param="imported"
-            text={(count) =>
-              t('shows.bulk.success', {
-                count,
-                artistsCreated: Number(searchParams.get('artistsCreated') || 0),
-                venuesCreated: Number(searchParams.get('venuesCreated') || 0),
-              })
-            }
+export const showsList = adminController(shows.list, {
+  async index(context) {
+    const t = getAdminT();
+    const { searchParams } = context.url;
+    const { shows: connection } = await loadShows({ gql: context.admin.gql, searchParams });
+    const lastPage = pastLastPage(context.url, connection);
+    if (lastPage) {
+      return lastPage;
+    }
+    const columns = [
+      {
+        label: t('shows.title'),
+        render: (show: ShowRow) => (
+          <TitleCell
+            href={shows.edit.index.href({ id: show.id })}
+            title={show.title}
+            id={show.id}
           />
-          <Search placeholder={t('shows.search')} />
-          <ListTable
-            connection={connection}
-            columns={columns}
-            rowName={(show: ShowRow) => formatArtists(show)}
+        ),
+      },
+      {
+        label: t('shows.artists'),
+        render: (show: ShowRow) => {
+          const [first] = show.artists;
+          // A show's artists can all have been deleted
+          if (!first) {
+            return t('shows.noArtists');
+          }
+          const more = show.artists.length > 1 ? ` + ${show.artists.length - 1}` : '';
+          return (
+            <TitleCell
+              href={routes.admin.artists.edit.index.href({ id: first.id })}
+              title={`${first.name}${more}`}
+              viewHref={formatShowLink(show)}
+            />
+          );
+        },
+      },
+      {
+        label: t('shows.venue'),
+        render: ({ venue }: ShowRow) => (
+          <TitleCell
+            href={routes.admin.venues.edit.index.href({ id: venue.id })}
+            title={venue.name}
+            viewHref={routes.venue.href({ slug: venue.slug })}
           />
-        </>,
-        { title: t('shows.heading') }
-      );
-    },
+        ),
+      },
+      toggleColumn('attended', t('shows.attended.label'), (show: ShowRow) => formatArtists(show)),
+      { label: t('shows.date'), render: (show: ShowRow) => dateTime(show.schedule) },
+    ];
 
-    action: listAction(deleteShows, { flags: ['attended'], save: saveShowFlag }),
+    return renderAdminPage(
+      context,
+      <>
+        <Heading>{t('shows.heading')}</Heading>
+        <HeaderAdd href={shows.add.index.href()} label={t('shows.add')} />{' '}
+        <HeaderAdd href={shows.bulk.index.href()} label={t('shows.bulk.nav')} />
+        <Message param="deleted" text={(count) => t('shows.deleted', { count })} />
+        <Message
+          param="imported"
+          text={(count) =>
+            t('shows.bulk.success', {
+              count,
+              artistsCreated: Number(searchParams.get('artistsCreated') || 0),
+              venuesCreated: Number(searchParams.get('venuesCreated') || 0),
+            })
+          }
+        />
+        <Search placeholder={t('shows.search')} />
+        <ListTable
+          connection={connection}
+          columns={columns}
+          rowName={(show: ShowRow) => formatArtists(show)}
+        />
+      </>,
+      { title: t('shows.heading') }
+    );
   },
+
+  action: listAction(deleteShows, { flags: ['attended'], save: saveShowFlag }),
 });
 
 async function addPage(context: AdminContext, failure?: SaveFailure) {
@@ -288,10 +295,7 @@ async function addPage(context: AdminContext, failure?: SaveFailure) {
   );
 }
 
-export const showsAdd = createController(shows.add, {
-  middleware: [sameOrigin(), requireAdmin()],
-  actions: formActions(addPage, createShow),
-});
+export const showsAdd = adminController(shows.add, formActions(addPage, createShow));
 
 async function editPage(context: AdminEditContext, failure?: SaveFailure) {
   const t = getAdminT();
@@ -317,10 +321,7 @@ async function editPage(context: AdminEditContext, failure?: SaveFailure) {
   );
 }
 
-export const showsEdit = createController(shows.edit, {
-  middleware: [sameOrigin(), requireAdmin()],
-  actions: formActions(editPage, updateShow),
-});
+export const showsEdit = adminController(shows.edit, formActions(editPage, updateShow));
 
 const exampleCsv =
   'artists,venue,date,attended\n"Artist One; Artist Two","The Venue",8/15/26,false\nArtist Three,"Venue, Inc.",5/10/24,true';
@@ -415,28 +416,25 @@ function bulkPage(t: TFunction, result?: BulkImportErrors) {
   );
 }
 
-export const showsBulk = createController(shows.bulk, {
-  middleware: [sameOrigin(), requireAdmin()],
-  actions: {
-    index(context) {
-      const t = getAdminT();
-      return renderAdminPage(context, bulkPage(t), {
-        title: t('shows.bulk.heading'),
-      });
-    },
+export const showsBulk = adminController(shows.bulk, {
+  index(context) {
+    const t = getAdminT();
+    return renderAdminPage(context, bulkPage(t), {
+      title: t('shows.bulk.heading'),
+    });
+  },
 
-    // Comes back to the form with its errors, or goes to the list, which says what was imported
-    async action(context) {
-      const t = getAdminT();
-      const formData = await context.request.formData();
-      const result = await importShows({ gql: context.admin.gql, formData });
-      if (isRedirect(result)) {
-        return backTo(result);
-      }
-      return renderAdminPage(context, bulkPage(t, result), {
-        title: t('shows.bulk.heading'),
-        status: 422,
-      });
-    },
+  // Comes back to the form with its errors, or goes to the list, which says what was imported
+  async action(context) {
+    const t = getAdminT();
+    const formData = await context.request.formData();
+    const result = await importShows({ gql: context.admin.gql, formData });
+    if (isRedirect(result)) {
+      return backTo(result);
+    }
+    return renderAdminPage(context, bulkPage(t, result), {
+      title: t('shows.bulk.heading'),
+      status: 422,
+    });
   },
 });
