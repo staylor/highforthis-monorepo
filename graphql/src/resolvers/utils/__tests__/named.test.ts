@@ -92,14 +92,6 @@ describe('namedRecords', () => {
     ]);
   });
 
-  it('finds the one spelled the same before others with the name, then the older', async () => {
-    await add(artists, ['dinosaur-jr-1', 'Dinosaur Jr'], ['dinosaur-jr-2', 'Dinosaur Jr']);
-    const named = await namedRecords(db, artists);
-
-    await expect(named.ids(['Dinosaur Jr.'])).resolves.toEqual(['dinosaur-jr']);
-    await expect(named.ids(['dinosaur jr'])).resolves.toEqual(['dinosaur-jr-1']);
-  });
-
   it('finds one by its slug when none has the name, even when another shares its normalized name', async () => {
     await add(artists, ['the-national-alt', 'The National!']);
     const named = await namedRecords(db, artists);
@@ -109,25 +101,57 @@ describe('namedRecords', () => {
     expect(named.find('  Dinosaur Jr.  ')?.id).toBe('dinosaur-jr');
   });
 
-  describe('strictly', () => {
-    it('turns down a name two share, saying which slugs tell them apart', async () => {
-      await add(venues, ['terminal-5', 'Terminal 5'], ['terminal-5-1', 'Terminal 5']);
-      const named = await namedRecords(db, venues, { strict: true });
+  it('takes the one spelled the same over others with the name', async () => {
+    await add(artists, ['dinosaur-jr-1', 'Dinosaur Jr']);
+    const named = await namedRecords(db, artists);
 
-      await expect(named.ids(['terminal 5'])).rejects.toMatchObject({
-        message:
-          'More than one venue is named terminal 5. Use the slug of the one you mean instead: terminal-5, terminal-5-1.',
-        extensions: { code: 'BAD_USER_INPUT' },
-      });
-      await expect(named.ids(['terminal-5'])).resolves.toEqual(['terminal-5']);
-      await expect(named.ids(['terminal-5-1'])).resolves.toEqual(['terminal-5-1']);
+    await expect(named.ids(['Dinosaur Jr.'])).resolves.toEqual(['dinosaur-jr']);
+    await expect(named.ids(['Dinosaur Jr'])).resolves.toEqual(['dinosaur-jr-1']);
+  });
+
+  it('turns down a name more than one has, with a slug: reference for each', async () => {
+    await add(venues, ['terminal-5', 'Terminal 5'], ['terminal-5-1', 'Terminal 5']);
+    const named = await namedRecords(db, venues);
+
+    await expect(named.ids(['terminal 5'])).rejects.toMatchObject({
+      message:
+        'More than one venue matches terminal 5. Use the slug of the one you mean: slug:terminal-5, slug:terminal-5-1.',
+      extensions: { code: 'BAD_USER_INPUT' },
     });
+    await expect(named.ids(['slug:terminal-5-1'])).resolves.toEqual(['terminal-5-1']);
+    await expect(named.ids(['terminal-5'])).resolves.toEqual(['terminal-5']);
+  });
 
-    it('takes the one spelled the same over others with the name', async () => {
-      await add(artists, ['dinosaur-jr-1', 'Dinosaur Jr']);
-      const named = await namedRecords(db, artists, { strict: true });
+  // A phone keyboard capitalizes the first letter, which mustn't turn the reference into a name
+  it('reads a slug: reference however its prefix is capitalized or spaced', async () => {
+    await add(artists, ['low', 'Low'], ['low-2', 'Low']);
+    const named = await namedRecords(db, artists);
 
-      await expect(named.ids(['Dinosaur Jr'])).resolves.toEqual(['dinosaur-jr-1']);
-    });
+    await expect(named.ids(['Low'])).rejects.toThrow('slug:low, slug:low-2');
+    await expect(named.ids(['Slug:low-2', 'SLUG: low', 'slug:low-2'])).resolves.toEqual([
+      'low-2',
+      'low',
+    ]);
+    expect(named.added).toEqual([]);
+  });
+
+  it('turns down a slug: reference to nothing, or to no one, without adding anyone', async () => {
+    const named = await namedRecords(db, artists);
+
+    await expect(named.ids(['Slug:   '])).rejects.toThrow('Missing artist slug after slug:.');
+    await expect(named.ids(['slug:missing'])).rejects.toThrow('No artist has the slug missing.');
+    // A slug is exact, so a differently capitalized one is someone else
+    await expect(named.ids(['slug:Sigur-Ros'])).rejects.toThrow(
+      'No artist has the slug Sigur-Ros.'
+    );
+    await expect(artistNames()).resolves.toHaveLength(3);
+  });
+
+  it('gives a name and a slug: reference to the same artist once', async () => {
+    const named = await namedRecords(db, artists);
+
+    await expect(named.ids(['slug:the-national', 'The National'])).resolves.toEqual([
+      'the-national',
+    ]);
   });
 });

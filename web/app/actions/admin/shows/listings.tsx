@@ -74,7 +74,7 @@ function listingRow(t: TFunction, listing: Listing): ListingRow {
 async function renderListingsPage(
   context: AdminContext,
   venueId: string | undefined,
-  options: { failed?: boolean } = {}
+  failure?: { status: number; reason?: string }
 ) {
   const t = getAdminT();
   const { venues, venueListings } = await loadVenueListings({ gql: context.admin.gql, venueId });
@@ -82,7 +82,6 @@ async function renderListingsPage(
     .map(({ node }) => node)
     .filter(({ listingsUrl }) => listingsUrl)
     .map(({ id, name }) => ({ label: name, href: listingsRoute.index.href({ venueId: id }) }));
-  const added = Number(context.url.searchParams.get('added') || 0);
   const label = t('shows.listings.heading');
 
   let table = null;
@@ -136,19 +135,21 @@ async function renderListingsPage(
           />
         </div>
       )}
-      {added > 0 && (
-        <Message
-          param="added"
-          text={t('shows.listings.success', {
-            count: added,
+      <Message
+        param="added"
+        hidden={Boolean(failure)}
+        text={(count) =>
+          t('shows.listings.success', {
+            count,
             artistsCreated: Number(context.url.searchParams.get('artistsCreated') || 0),
-          })}
-        />
-      )}
-      {options.failed && <Alert>{t('shows.listings.failed')}</Alert>}
+          })
+        }
+      />
+      {/* Always here, so the table is the same element whether or not the last add failed */}
+      <div>{failure && <Alert>{failure.reason ?? t('shows.listings.failed')}</Alert>}</div>
       {table}
     </>,
-    { title: label, status: options.failed ? 502 : undefined }
+    { title: label, status: failure?.status }
   );
 }
 
@@ -170,7 +171,7 @@ export const showListings = createController(listingsRoute, {
       if (isRedirect(result)) {
         return backTo(result);
       }
-      return renderListingsPage(context, venueId, { failed: true });
+      return renderListingsPage(context, venueId, result);
     },
   },
 });

@@ -29,6 +29,7 @@ const postFormFragment = gql`
     artists {
       id
       name
+      slug
     }
     editorState {
       forEditing

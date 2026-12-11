@@ -55,7 +55,7 @@ const savedPost = {
   status: 'DRAFT',
   summary: 'The year in music',
   date: postTime,
-  artists: [{ id: 'a1', name: 'Wilco' }],
+  artists: [{ id: 'a1', slug: 'wilco', name: 'Wilco' }],
   featuredMedia: [],
   editorState: { forEditing: JSON.stringify(editorState) },
 };
@@ -168,7 +168,9 @@ describe('admin posts', () => {
     assert.match(html, /<a href="\/post\/best-of-2024" target="_blank"[^>]*>View Post<\/a>/);
     assert.match(html, /Post updated\./);
     assert.deepEqual(JSON.parse(entryProps(html, 'PostEditor')?.editorState), editorState);
-    assert.deepEqual(entryProps(html, 'TagsInput')?.tags, ['Wilco']);
+    assert.deepEqual(entryProps(html, 'TagsInput')?.tags, [
+      { label: 'Wilco', value: 'slug:wilco' },
+    ]);
   });
 
   // A post without tags submits none, and GraphQL keeps the tags an edit leaves out
