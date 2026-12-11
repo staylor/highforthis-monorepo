@@ -1,0 +1,43 @@
+#!/bin/bash
+# Start each suite with its own copy of the seed. An explicit E2E_DATABASE_URL is caller-owned.
+set -euo pipefail
+mode="$1"
+shift
+cd "$(dirname "$0")/../graphql"
+pnpm --filter @highforthis/shared build
+
+name=highforthis_e2e
+if [ "$mode" != admin ]; then
+  name="highforthis_e2e_$(node -p 'crypto.randomUUID().replaceAll("-", "")')"
+fi
+# Read the optional override before exporting the connection for all the child commands.
+configured="$(node --env-file-if-exists=../e2e/.env -p 'process.env.E2E_DATABASE_URL || ""')"
+DATABASE_URL="$(node --input-type=module -e '
+  import { databaseUrl } from "../e2e/support/env.ts";
+  const url = databaseUrl(process.argv[1]);
+  if (!url) throw new Error("Set E2E_DATABASE_URL or run pnpm bootstrap to configure local Postgres.");
+  process.stdout.write(url);
+' "$name")"
+export DATABASE_URL
+export E2E_DATABASE_URL="$DATABASE_URL"
+
+if [ -z "$configured" ]; then
+  source tools/database/common
+  if [ "$mode" != admin ]; then
+    require_server
+    maintenance="$(maintenance_url)"
+    createdb --maintenance-db="$maintenance" "$name"
+    # Only this run's successful CREATE can install the cleanup.
+    trap 'dropdb --if-exists --maintenance-db="$maintenance" --force "$name"' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+  fi
+  pnpm db:setup
+fi
+pnpm db:e2e-admin
+if [ "$mode" != admin ]; then
+  cd ../e2e
+  pnpm exec playwright install chromium
+  if [ "$mode" = ui ]; then set -- --ui "$@"; fi
+  pnpm exec playwright test "$@"
+fi

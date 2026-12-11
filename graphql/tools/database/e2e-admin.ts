@@ -1,6 +1,7 @@
 // Creates the local admin user the end-to-end tests sign in as, or resets its password. Its
 // credentials live in e2e/.env (gitignored), which this copies from e2e/.env.example when it's
-// missing; an empty password is generated and saved there.
+// missing; an empty password is generated and saved there. With --dev (`pnpm db:admin`) it adds the
+// same admin to the database `pnpm dev` uses, graphql/.env's, as the seed has no users to sign in as.
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { stdout } from 'node:process';
@@ -25,13 +26,27 @@ if (!email.endsWith('.test')) {
 }
 const password = env.E2E_ADMIN_PASSWORD || randomBytes(24).toString('base64url');
 
-const connectionString = env.E2E_DATABASE_URL || env.DATABASE_URL;
+const dev = process.argv.includes('--dev');
+const connectionString = dev ? process.env.DATABASE_URL : env.E2E_DATABASE_URL;
 if (!connectionString) {
-  throw new Error('DATABASE_URL is not set. Add it to graphql/.env or set E2E_DATABASE_URL.');
+  throw new Error(
+    dev
+      ? 'DATABASE_URL is not set. Add it to graphql/.env or export it first.'
+      : 'Run pnpm e2e:admin to select and prepare the local test database.'
+  );
 }
-const { hostname } = new URL(connectionString);
-if (!['', 'localhost', '127.0.0.1', '[::1]'].includes(hostname)) {
-  throw new Error(`Refusing to add a test admin to a database on ${hostname}; use a local one.`);
+const url = new URL(connectionString);
+const local = (host: string) => ['', 'localhost', '127.0.0.1', '[::1]', '::1'].includes(host);
+const params = (key: string) => url.searchParams.getAll(key).flatMap((value) => value.split(','));
+if (
+  !['postgresql:', 'postgres:'].includes(url.protocol) ||
+  !local(url.hostname) ||
+  params('host').some((host) => !local(host) && !host.startsWith('/')) ||
+  params('hostaddr').some((host) => !local(host))
+) {
+  throw new Error(
+    `Refusing to add a test admin to ${url.hostname || 'a non-local database'}; use a local PostgreSQL connection.`
+  );
 }
 
 // Saves the values in e2e/.env, replacing the lines that set them
@@ -63,7 +78,7 @@ try {
       { id: newId(), userId: user!.id, name: 'admin' },
       { conflictTarget: ['userId', 'name'], update: {} }
     );
-  stdout.write(`Test admin ${email} is ready; its password is in e2e/.env.\n`);
+  stdout.write(`${dev ? 'Local' : 'Test'} admin ${email} is ready; its password is in e2e/.env.\n`);
 } finally {
   await db.close();
 }

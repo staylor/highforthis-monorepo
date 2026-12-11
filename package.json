@@ -40,6 +40,7 @@
     "codegen:ios": "sh apple/scripts/generate-api.sh",
     "db:refresh": "pnpm --filter @highforthis/graphql db:refresh",
     "db:reset": "pnpm --filter @highforthis/graphql db:reset",
+    "db:admin": "pnpm --filter @highforthis/graphql db:admin",
     "graphql:dev": "pnpm --filter @highforthis/graphql dev",
     "web:dev": "pnpm --filter @highforthis/web dev",
     "observability:dev": "pnpm observability:dev:docker",
@@ -53,8 +54,8 @@
     "test:graphql": "pnpm --filter @highforthis/graphql test",
     "test:web": "pnpm --filter @highforthis/web test",
     "test:browser": "NODE_ENV=test node web/node_modules/remix/dist/cli-entry.js test --type browser 'web/app/**/*.test.browser.{ts,tsx}'",
-    "test:e2e": "pnpm --filter @highforthis/shared build && pnpm e2e:admin && pnpm --filter @highforthis/e2e e2e",
-    "e2e:admin": "pnpm --filter @highforthis/graphql db:e2e-admin",
+    "test:e2e": "pnpm --filter @highforthis/e2e e2e",
+    "e2e:admin": "bash e2e/run admin",
     "typecheck": "pnpm --filter @highforthis/shared build && pnpm -r typecheck"
   }
 }

@@ -7,11 +7,11 @@ import { authFile, databaseUrl, graphqlUrl, ports, root, webUrl } from './suppor
 // Web forwards /upload, /auth/passkeys and the API to GraphQL, as in production. It runs in
 // production mode.
 
-const reuseExistingServer = !process.env.CI;
 const database = databaseUrl();
 
 export default defineConfig({
   testDir: 'tests',
+  globalSetup: './support/global-setup.ts',
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
@@ -46,7 +46,7 @@ export default defineConfig({
         WEBAUTHN_ORIGIN: webUrl,
         WEBAUTHN_RP_ID: 'localhost',
       },
-      reuseExistingServer,
+      reuseExistingServer: false,
     },
     {
       name: 'web',
@@ -60,10 +60,10 @@ export default defineConfig({
         PASSWORD_LOGIN_ENABLED: 'true',
         // Production won't start without one; this one signs only the tests' sessions
         TOKEN_SECRET: 'e2e-session-secret',
-        // Every test signs in from this machine, and runs reuse the server
+        // Every test signs in from this machine
         SIGN_IN_RATE_LIMITS: 'off',
       },
-      reuseExistingServer,
+      reuseExistingServer: false,
     },
   ],
 });

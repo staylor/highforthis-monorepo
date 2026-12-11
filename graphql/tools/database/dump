@@ -1,7 +1,7 @@
 #!/bin/bash
 # Saves the local database's rows as the seed that db:setup and db:reset load. The seed is public,
 # so it leaves out users, their roles, sessions and passkeys, and sign-in challenges: sign in
-# locally with the test admin from `pnpm e2e:admin`. It leaves out the migrations' journal too, as
+# locally with the admin from `pnpm db:admin`. It leaves out the migrations' journal too, as
 # db:setup has written it by the time it loads the seed.
 set -euo pipefail
 
