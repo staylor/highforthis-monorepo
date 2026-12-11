@@ -1,6 +1,6 @@
 [build]
-watchPatterns = ["shared/**", "web/**"]
-installCommand = "corepack enable && pnpm install"
+watchPatterns = ["shared/**", "web/**", "pnpm-lock.yaml", "pnpm-workspace.yaml"]
+installCommand = "corepack enable && pnpm install --frozen-lockfile"
 buildCommand = "pnpm --filter @highforthis/web build"
 
 [deploy]

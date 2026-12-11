@@ -11,7 +11,7 @@ A full-stack monorepo for [highforthis.com](https://highforthis.com) — a music
 | [`shared`](./shared)               | Logging and OpenTelemetry for GraphQL and web                    |
 | [`e2e`](./e2e)                     | Playwright end-to-end tests of the admin                         |
 | [`observability`](./observability) | OpenObserve backend and GUI deployment                           |
-| [`apple`](./apple)                 | iOS, iPadOS, macOS and tvOS app (SwiftUI, Apollo iOS)            |
+| [`apple`](./apple)                 | iOS, iPadOS, macOS, tvOS and watchOS app (SwiftUI, Apollo iOS)   |
 
 ## Requirements
 
@@ -42,7 +42,7 @@ Both Node services emit structured JSON logs. When an `OTEL_EXPORTER_OTLP_ENDPOI
 | `pnpm web:dev`                  | Start web app in development                               |
 | `pnpm observability:dev`        | Start OpenObserve with Docker                              |
 | `pnpm observability:dev:podman` | Start OpenObserve with Podman                              |
-| `pnpm build`                    | Build all workspaces for production                        |
+| `pnpm build`                    | Build `shared` and bundle `graphql` for production         |
 | `pnpm codegen`                  | Run GraphQL Codegen (TypeScript types, schema, Apollo iOS) |
 | `pnpm codegen:ios`              | Regenerate the app's Swift API from the committed schema   |
 | `pnpm db:reset`                 | Rebuild the local database from the seed data              |
@@ -51,6 +51,7 @@ Both Node services emit structured JSON logs. When an `OTEL_EXPORTER_OTLP_ENDPOI
 | `pnpm lint`                     | Lint with oxlint and ESLint (GraphQL), check formatting    |
 | `pnpm lint-fix`                 | Lint, auto-fix and format                                  |
 | `pnpm knip`                     | Find unused files, exports, and dependencies               |
+| `pnpm test:graphql`             | Run GraphQL workspace tests                                |
 | `pnpm test:web`                 | Run web workspace tests                                    |
 | `pnpm test:browser`             | Run web's in-browser tests, such as the post editor's      |
 | `pnpm test:e2e`                 | Run the end-to-end tests of the admin (see below)          |

@@ -41,7 +41,7 @@ To run the app against another server, override them, for example `xcodebuild â€
 
 ```sh
 pnpm codegen:ios   # regenerate HighForThisAPI from the committed schema
-pnpm codegen       # fetch the schema from the local GraphQL server first, and regenerate the web types too
+pnpm codegen       # build the schema from graphql/src/schema and regenerate the TypeScript and Swift types
 ```
 
 `scripts/generate-api.sh` downloads a pinned, checksum-verified Apollo iOS CLI into `.cache/` and installs it atomically. To upgrade Apollo, update `APOLLO_IOS_VERSION`, the archive's SHA-256, and the exact package version in `HighForThis.xcodeproj`, then regenerate. The generated `Package.swift` also pins that exact runtime version. Don't edit `HighForThisAPI` by hand; CI regenerates it and fails on any difference. The exception is `SchemaConfiguration.swift`, which codegen writes once and leaves alone: it gives every object its `id` as a cache key.
