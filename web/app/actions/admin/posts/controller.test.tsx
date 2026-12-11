@@ -243,6 +243,21 @@ describe('admin posts', () => {
     assert.match(html, /<textarea name="title"[^>]* required/);
   });
 
+  // The editor can't open an editor state that doesn't parse, so the page goes back to the saved one
+  it("doesn't save an editor state that doesn't parse, and shows the saved one", async (t) => {
+    const operations = stubGraphQL(t, { PostEdit: { post: savedPost } });
+    const response = await post('/admin/post/p1', 'title=Reunion&editorState=%7Bnot+json');
+    assert.equal(response.status, 422);
+    const html = await response.text();
+    assert.match(html, /Invalid editor state/);
+    assert.match(html, /name="title"[^>]*>Reunion<\/textarea>/);
+    assert.deepEqual(JSON.parse(entryProps(html, 'PostEditor')?.editorState), editorState);
+    assert.equal(
+      operations.some((op) => op.operationName === 'UpdatePost'),
+      false
+    );
+  });
+
   it("answers 404 for a post that doesn't exist", async (t) => {
     stubGraphQL(t, { PostEdit: { post: null } });
     const response = await get('/admin/post/nothing');

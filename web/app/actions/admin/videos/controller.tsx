@@ -1,5 +1,4 @@
 import { css } from 'remix/component';
-import { createController } from 'remix/router';
 
 import { SITE_TIME_ZONE } from '@highforthis/shared/time';
 
@@ -13,7 +12,7 @@ import {
 } from '#/actions/admin/render-page.tsx';
 import type { SaveFailure } from '#/lib/admin/forms.ts';
 import { getAdminT, type TFunction } from '#/lib/i18n.ts';
-import { requireAdmin, sameOrigin } from '#/middleware/admin.ts';
+import { adminController } from '#/middleware/admin.ts';
 import { routes } from '#/routes.ts';
 import type { VideoEditQuery, VideosAdminQuery } from '#/types/graphql.ts';
 import type { Field } from '#/ui/admin/form.tsx';
@@ -75,54 +74,51 @@ function videoFields(t: TFunction, video: Video): Field[] {
   ];
 }
 
-export const videosList = createController(videos.list, {
-  middleware: [sameOrigin(), requireAdmin()],
-  actions: {
-    async index(context) {
-      const t = getAdminT();
-      const { videos: connection } = await loadVideos({
-        gql: context.admin.gql,
-        searchParams: context.url.searchParams,
-      });
-      const columns = [
-        {
-          label: t('videos.title'),
-          render: (video: VideoRow) => (
-            <TitleCell
-              href={videos.edit.index.href({ id: video.id })}
-              title={video.title}
-              viewHref={routes.video.href({ slug: video.slug })}
-              id={video.id}
-            />
-          ),
-        },
-        { label: t('videos.slug'), render: (video: VideoRow) => video.slug },
-        { label: t('videos.year'), render: (video: VideoRow) => video.year },
-        {
-          label: t('videos.date'),
-          render: (video: VideoRow) => (
-            <>
-              {t('videos.published')}
-              <br />
-              {publishedDate(video.publishedAt)}
-            </>
-          ),
-        },
-      ];
-      const years = (connection?.years ?? []).map((year) => ({
-        label: String(year),
-        value: String(year),
-      }));
+export const videosList = adminController(videos.list, {
+  async index(context) {
+    const t = getAdminT();
+    const { videos: connection } = await loadVideos({
+      gql: context.admin.gql,
+      searchParams: context.url.searchParams,
+    });
+    const columns = [
+      {
+        label: t('videos.title'),
+        render: (video: VideoRow) => (
+          <TitleCell
+            href={videos.edit.index.href({ id: video.id })}
+            title={video.title}
+            viewHref={routes.video.href({ slug: video.slug })}
+            id={video.id}
+          />
+        ),
+      },
+      { label: t('videos.slug'), render: (video: VideoRow) => video.slug },
+      { label: t('videos.year'), render: (video: VideoRow) => video.year },
+      {
+        label: t('videos.date'),
+        render: (video: VideoRow) => (
+          <>
+            {t('videos.published')}
+            <br />
+            {publishedDate(video.publishedAt)}
+          </>
+        ),
+      },
+    ];
+    const years = (connection?.years ?? []).map((year) => ({
+      label: String(year),
+      value: String(year),
+    }));
 
-      return renderListPage(context, 'videos', {
-        connection,
-        columns,
-        filters: <ListFilter name="year" placeholder={t('videos.selectYear')} choices={years} />,
-      });
-    },
-
-    action: listAction(deleteVideos),
+    return renderListPage(context, 'videos', {
+      connection,
+      columns,
+      filters: <ListFilter name="year" placeholder={t('videos.selectYear')} choices={years} />,
+    });
   },
+
+  action: listAction(deleteVideos),
 });
 
 async function editPage(context: AdminEditContext, failure?: SaveFailure) {
@@ -137,7 +133,4 @@ async function editPage(context: AdminEditContext, failure?: SaveFailure) {
   });
 }
 
-export const videosEdit = createController(videos.edit, {
-  middleware: [sameOrigin(), requireAdmin()],
-  actions: formActions(editPage, updateVideo),
-});
+export const videosEdit = adminController(videos.edit, formActions(editPage, updateVideo));

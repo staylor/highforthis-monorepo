@@ -1,3 +1,4 @@
+import { submittedList } from '#/lib/admin/forms.ts';
 import { getAdminT } from '#/lib/i18n.ts';
 import type { FeaturedMedia_MediaFragment } from '#/types/graphql.ts';
 import type { Field } from '#/ui/admin/form.tsx';
@@ -39,9 +40,8 @@ export function mediaField({
         type={type}
         media={
           submitted
-            ? [submitted[prop] ?? []]
-                .flat()
-                .filter((id) => typeof id === 'string' && id)
+            ? submittedList(submitted[prop])
+                .filter(Boolean)
                 .map((id) => saved.find((upload) => upload.id === id) ?? { id, preview: null })
             : saved
         }

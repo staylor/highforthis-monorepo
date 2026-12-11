@@ -2,7 +2,9 @@ import * as assert from 'remix/assert';
 import { createRouter } from 'remix/router';
 import { afterEach, beforeEach, describe, it, type TestContext } from 'remix/test';
 
+import { get, post } from '#/actions/admin/test-support.ts';
 import { testSecret, testSession, testToken } from '#/lib/admin/session.fixtures.ts';
+import { routes } from '#/routes.ts';
 
 import { Admin, requireAdmin, sameOrigin } from './admin.ts';
 import { proxies } from './app.ts';
@@ -127,6 +129,50 @@ describe('sameOrigin', () => {
     assert.equal(sibling.status, 400, 'another subdomain of this site');
     assert.equal(await (await post({ 'sec-fetch-site': 'same-origin', origin })).text(), 'saved');
     assert.equal(await (await post({ 'sec-fetch-site': 'none' })).text(), 'saved');
+  });
+});
+
+interface AnyRoute {
+  method: string;
+  href: (params: Record<string, string>) => string;
+}
+
+/** Every route in a route map, however deep */
+function allRoutes(map: object): AnyRoute[] {
+  return Object.values(map).flatMap((value: AnyRoute | object) =>
+    'href' in value ? [value] : allRoutes(value)
+  );
+}
+
+// adminController() and adminAction() are how admin routes are made, so none can leave either out
+describe('every admin route', () => {
+  // Any value fills a route's params; an optional one is filled too
+  const params = new Proxy({}, { get: () => 'x' });
+  const adminRoutes = allRoutes(routes.admin).map((route) => ({
+    method: route.method,
+    path: route.href(params),
+  }));
+
+  it('sends someone signed out to log in, without asking GraphQL', async (t) => {
+    const asked = t.mock.method(globalThis, 'fetch', async () => new Response(null));
+    const pages = adminRoutes.filter(({ method }) => method === 'GET');
+    assert.ok(pages.length > 20);
+    for (const { path } of pages) {
+      const response = await get(path, '');
+      assert.equal(response.headers.get('location'), '/login/unauthorized', path);
+    }
+    assert.equal(asked.mock.callCount(), 0);
+  });
+
+  it('turns a post from another site away before its session is checked', async (t) => {
+    const asked = t.mock.method(globalThis, 'fetch', async () => new Response(null));
+    const posts = adminRoutes.filter(({ method }) => method === 'POST');
+    assert.ok(posts.length > 20);
+    for (const { path } of posts) {
+      const response = await post(path, '', 'https://evil.example');
+      assert.equal(response.status, 400, path);
+    }
+    assert.equal(asked.mock.callCount(), 0);
   });
 });
 

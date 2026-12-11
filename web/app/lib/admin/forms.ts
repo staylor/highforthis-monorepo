@@ -6,63 +6,59 @@ import { attempt, type GraphQLClient, type Variables } from '#/lib/graphql.ts';
 // a framework
 export type { GraphQLClient };
 
-// Turns submitted strings into the numbers and booleans GraphQL expects, and drops empty values.
-// A form's text fields are left as they were typed (see ParseFormOptions).
-function isObject(val: any) {
-  return val.constructor === Object;
+/** A nested map of raw strings as submitted in FormData. */
+type SubmittedValue = string | SubmittedValue[] | SubmittedValues;
+interface SubmittedValues {
+  [key: string]: SubmittedValue | undefined;
 }
 
-function isNumber(val: any) {
-  return !isNaN(parseFloat(val)) && isFinite(val);
+/** A parsed form payload ready to pass as GraphQL input variables. */
+export type ParsedForm = Record<string, unknown>;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function isBoolean(val: string) {
-  return val === 'false' || val === 'true';
+function isNumber(value: unknown): value is string {
+  return typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value));
 }
 
-function isArray(val: any) {
-  return Array.isArray(val);
+function isBoolean(value: unknown): value is 'true' | 'false' {
+  return value === 'false' || value === 'true';
 }
 
-function parseValue(val: any) {
-  if (typeof val === 'undefined' || val === '') {
+function parseValue(value: unknown): unknown {
+  if (value === undefined || value === '') {
     return null;
-  } else if (isBoolean(val)) {
-    return parseBoolean(val);
-  } else if (isArray(val)) {
-    return parseArray(val);
-  } else if (isObject(val)) {
-    return parseObject(val);
-  } else if (isNumber(val)) {
-    return parseNumber(val);
-  } else {
-    return val;
   }
+  if (isBoolean(value)) {
+    return value === 'true';
+  }
+  if (Array.isArray(value)) {
+    // Object.values skips an array's holes, as from crops[0] and crops[2] without crops[1]
+    return Object.values(value).map(parseValue);
+  }
+  if (isRecord(value)) {
+    return parseObject(value);
+  }
+  if (isNumber(value)) {
+    return Number(value);
+  }
+  return value;
 }
 
-// Object.values skips an array's holes, as from crops[0] and crops[2] without crops[1]
-function parseArray(arr: any[]): any[] {
-  return Object.values(arr).map(parseValue);
-}
-
-function parseNumber(val: any) {
-  return Number(val);
-}
-
-function parseBoolean(val: any) {
-  return val === 'true';
-}
-
-function parseObject(obj: Record<string, any>, textFields?: string[]) {
-  const result: Record<string, any> = {};
-  for (const key in obj) {
+function parseObject(obj: Record<string, unknown>, textFields?: string[]): ParsedForm {
+  const result: ParsedForm = {};
+  for (const [key, raw] of Object.entries(obj)) {
     if (textFields?.includes(key)) {
-      result[key] = obj[key] === '' ? null : obj[key];
+      result[key] = raw === '' ? null : raw;
       continue;
     }
 
-    const val = parseValue(obj[key]);
-    if (val !== null) result[key] = val;
+    const val = parseValue(raw);
+    if (val !== null) {
+      result[key] = val;
+    }
   }
   return result;
 }
@@ -82,7 +78,7 @@ export const isRedirect = (result: unknown): result is RedirectResult =>
  */
 export interface SaveFailure {
   /** The form's fields as they were submitted: nested as their names say, and still strings. */
-  values: Record<string, any>;
+  values: SubmittedValues;
   /** What GraphQL said was wrong with them, when that's why it failed. */
   reason?: string;
   /** The page's status: 422 for input GraphQL turned down, 502 when GraphQL itself failed. */
@@ -109,39 +105,64 @@ function fieldPath(name: string) {
 // Keys that would reach an object's prototype instead of setting a field
 const unsafeKeys = new Set(['__proto__', 'constructor', 'prototype']);
 
+type NestContainer = SubmittedValues | SubmittedValue[];
+
+function readSlot(container: NestContainer, key: string): SubmittedValue | undefined {
+  return Array.isArray(container) ? container[Number(key)] : container[key];
+}
+
+function writeSlot(container: NestContainer, key: string, value: SubmittedValue): void {
+  if (Array.isArray(container)) {
+    container[Number(key)] = value;
+  } else {
+    container[key] = value;
+  }
+}
+
 /**
  * The admin forms name nested fields like crops[0][width] and coordinates[latitude], which
  * FormData leaves flat. This puts them back together: a number in brackets indexes an array, []
  * adds to one, and a name given more than once, like a multiple select's, collects its values in
  * an array. Uploaded files are left out.
  */
-function nestFields(formData: FormData) {
-  const fields: Record<string, any> = {};
+function nestFields(formData: FormData): SubmittedValues {
+  const fields: SubmittedValues = {};
   for (const [name, value] of formData) {
     const path = fieldPath(name);
     if (typeof value !== 'string' || path.some((key) => unsafeKeys.has(key))) {
       continue;
     }
-    let parent: any = fields;
+    let parent: NestContainer = fields;
     path.forEach((key, i) => {
       const last = i === path.length - 1;
       if (key === '' && Array.isArray(parent)) {
         if (last) {
           parent.push(value);
         } else {
-          parent = parent[parent.push(/^\d*$/.test(path[i + 1]) ? [] : {}) - 1];
+          const next: NestContainer = /^\d*$/.test(path[i + 1]) ? [] : {};
+          parent.push(next);
+          parent = next;
         }
       } else if (last) {
-        const current = parent[key];
-        parent[key] =
+        const current = readSlot(parent, key);
+        writeSlot(
+          parent,
+          key,
           current === undefined
             ? value
             : Array.isArray(current)
               ? [...current, value]
-              : [current, value];
+              : [current, value]
+        );
       } else {
-        parent[key] ??= /^\d*$/.test(path[i + 1]) ? [] : {};
-        parent = parent[key];
+        const existing = readSlot(parent, key);
+        if (typeof existing === 'object' && existing !== null) {
+          parent = existing;
+        } else {
+          const next: NestContainer = /^\d*$/.test(path[i + 1]) ? [] : {};
+          writeSlot(parent, key, next);
+          parent = next;
+        }
       }
     });
   }
@@ -150,7 +171,7 @@ function nestFields(formData: FormData) {
 
 // parseObject turns the other fields' values into numbers and booleans, since GraphQL rejects an
 // `Int` sent as a string, and drops the ones left empty, such as a select nothing was chosen in
-export function parseForm(formData: FormData, options?: ParseFormOptions) {
+export function parseForm(formData: FormData, options?: ParseFormOptions): ParsedForm {
   return parseObject(nestFields(formData), options?.textFields);
 }
 
@@ -171,6 +192,47 @@ function clearElementFormats(node: SubmittedNode) {
   node.children.forEach(clearElementFormats);
 }
 
+function parseEditorState(raw: unknown): { root: SubmittedNode } | null {
+  if (typeof raw !== 'string') {
+    return null;
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!isRecord(parsed) || !isRecord(parsed.root)) {
+    return null;
+  }
+  const root = parsed.root as SubmittedNode;
+  clearElementFormats(root);
+  return { ...parsed, root };
+}
+
+// A page shown again after a failed save reads the fields it was sent, which are strings, lists of
+// them or groups of them, from SaveFailure's values with these
+
+/** A field's text, unless it wasn't sent as a single value */
+export function submittedText(value: SubmittedValue | undefined): string | undefined {
+  return typeof value === 'string' ? value : undefined;
+}
+
+/** The values of a field that can be sent more than once, such as a multiple select's */
+export function submittedList(value: SubmittedValue | undefined): string[] {
+  return [value ?? []].flat().filter((item): item is string => typeof item === 'string');
+}
+
+/** A group of fields, such as coordinates[latitude] and coordinates[longitude] */
+export function submittedGroup(value: SubmittedValue | undefined): SubmittedValues | undefined {
+  return typeof value === 'object' && !Array.isArray(value) ? value : undefined;
+}
+
+/** A post's submitted editor state, unless it doesn't parse: the editor can't open that */
+export function submittedEditorState(value: SubmittedValue | undefined): string | undefined {
+  return typeof value === 'string' && parseEditorState(value) ? value : undefined;
+}
+
 // A submitted form, and the page it was submitted on, which the redirect comes back to
 export interface FormArgs {
   gql: GraphQLClient;
@@ -188,7 +250,7 @@ interface SubmitFormArgs extends FormArgs, ParseFormOptions {
   createMutation?: string;
   // Changes the form's parsed fields before they're sent, for what a form means by them that
   // parsing can't know, such as a venue's coordinates being a pair
-  prepare?: (input: Record<string, any>) => void | string;
+  prepare?: (input: ParsedForm) => void | string;
 }
 
 // Saves an add or edit form, then comes back to the form's page with ?message=updated. When the
@@ -204,9 +266,12 @@ export async function submitForm({
   prepare,
 }: SubmitFormArgs): Promise<RedirectResult | SaveFailure> {
   const input = parseForm(formData, { textFields });
-  if (input.editorState) {
-    input.editorState = JSON.parse(input.editorState);
-    clearElementFormats(input.editorState.root);
+  if (input.editorState !== undefined) {
+    const editorState = parseEditorState(input.editorState);
+    if (!editorState) {
+      return { values: nestFields(formData), status: 422, reason: 'Invalid editor state' };
+    }
+    input.editorState = editorState;
   }
   const reason = prepare?.(input);
   if (reason) return { values: nestFields(formData), status: 422, reason };

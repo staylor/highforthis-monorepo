@@ -1,10 +1,9 @@
 import { css } from 'remix/component';
 import { createRedirectResponse } from 'remix/response/redirect';
-import { createAction, createController } from 'remix/router';
 
 import { renderAdminPage, type AdminPageContext } from '#/actions/admin/render-page.tsx';
 import { getAdminT } from '#/lib/i18n.ts';
-import { requireAdmin, sameOrigin } from '#/middleware/admin.ts';
+import { adminAction, adminController } from '#/middleware/admin.ts';
 import { routes } from '#/routes.ts';
 import { Alert, Heading } from '#/ui/admin/page.tsx';
 import { ConfirmButton } from '#/ui/admin/public/confirm-button.tsx';
@@ -115,23 +114,20 @@ async function passkeysPage(
   );
 }
 
-export const passkeysList = createController(passkeys.list, {
-  middleware: [sameOrigin(), requireAdmin()],
-  actions: {
-    index: (context) => passkeysPage(context),
+export const passkeysList = adminController(passkeys.list, {
+  index: (context) => passkeysPage(context),
 
-    // The remove buttons' forms
-    async action(context) {
-      try {
-        await deletePasskey(context.admin.token, await context.request.formData());
-      } catch (error) {
-        if (error instanceof PasskeyRequestError) {
-          return passkeysPage(context, error);
-        }
-        throw error;
+  // The remove buttons' forms
+  async action(context) {
+    try {
+      await deletePasskey(context.admin.token, await context.request.formData());
+    } catch (error) {
+      if (error instanceof PasskeyRequestError) {
+        return passkeysPage(context, error);
       }
-      return createRedirectResponse(passkeys.list.index.href(), 303);
-    },
+      throw error;
+    }
+    return createRedirectResponse(passkeys.list.index.href(), 303);
   },
 });
 
@@ -147,22 +143,16 @@ function passOn(response: Response) {
 }
 
 /** Starts adding a passkey: the options the browser's WebAuthn call needs. */
-export const passkeyOptions = createAction(passkeys.options, {
-  middleware: [sameOrigin(), requireAdmin()],
-  async handler(context) {
-    return passOn(await passkeyApi(context.admin.token, '/register/options', { method: 'POST' }));
-  },
+export const passkeyOptions = adminAction(passkeys.options, async (context) => {
+  return passOn(await passkeyApi(context.admin.token, '/register/options', { method: 'POST' }));
 });
 
 /** Finishes adding a passkey with the browser's answer. */
-export const passkeyVerify = createAction(passkeys.verify, {
-  middleware: [sameOrigin(), requireAdmin()],
-  async handler(context) {
-    return passOn(
-      await passkeyApi(context.admin.token, '/register/verify', {
-        method: 'POST',
-        body: await context.request.text(),
-      })
-    );
-  },
+export const passkeyVerify = adminAction(passkeys.verify, async (context) => {
+  return passOn(
+    await passkeyApi(context.admin.token, '/register/verify', {
+      method: 'POST',
+      body: await context.request.text(),
+    })
+  );
 });

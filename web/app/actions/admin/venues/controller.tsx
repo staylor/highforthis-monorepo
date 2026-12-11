@@ -1,5 +1,4 @@
 import { css } from 'remix/component';
-import { createController } from 'remix/router';
 
 import { mediaField } from '#/actions/admin/media/field.tsx';
 import {
@@ -12,9 +11,9 @@ import {
   type AdminEditContext,
   type AdminPageContext,
 } from '#/actions/admin/render-page.tsx';
-import type { SaveFailure } from '#/lib/admin/forms.ts';
+import { submittedGroup, type SaveFailure } from '#/lib/admin/forms.ts';
 import { getAdminT, type TFunction } from '#/lib/i18n.ts';
-import { requireAdmin, sameOrigin } from '#/middleware/admin.ts';
+import { adminController } from '#/middleware/admin.ts';
 import { routes } from '#/routes.ts';
 import type { VenueEditQuery, VenuesAdminQuery } from '#/types/graphql.ts';
 import { EntityShows, PageLink } from '#/ui/admin/entity.tsx';
@@ -42,7 +41,7 @@ type Venue = NonNullable<VenueEditQuery['venue']>;
 
 function venueFields(t: TFunction, venue?: Venue, values?: SaveFailure['values']): Field[] {
   // What a save that failed submitted, or what's saved
-  const coordinates = values ? values.coordinates : venue?.coordinates;
+  const coordinates = values ? submittedGroup(values.coordinates) : venue?.coordinates;
   const coordinate = (axis: 'latitude' | 'longitude') => {
     const label = t(`venues.${axis}`);
     return (
@@ -96,67 +95,64 @@ function venueFields(t: TFunction, venue?: Venue, values?: SaveFailure['values']
   ];
 }
 
-export const venuesList = createController(venues.list, {
-  middleware: [sameOrigin(), requireAdmin()],
-  actions: {
-    async index(context) {
-      const t = getAdminT();
-      const { venues: connection } = await loadVenues({
-        gql: context.admin.gql,
-        searchParams: context.url.searchParams,
-      });
-      const venueName = (venue: VenueRow) => venue.name;
-      const columns = [
-        {
-          styles: { width: '4rem' },
-          render: (venue: VenueRow) => {
-            const [media] = venue.featuredMedia ?? [];
-            return (
-              media &&
-              'crops' in media && (
-                <Thumbnail upload={{ destination: media.destination, crops: media.crops }} />
-              )
-            );
-          },
+export const venuesList = adminController(venues.list, {
+  async index(context) {
+    const t = getAdminT();
+    const { venues: connection } = await loadVenues({
+      gql: context.admin.gql,
+      searchParams: context.url.searchParams,
+    });
+    const venueName = (venue: VenueRow) => venue.name;
+    const columns = [
+      {
+        styles: { width: '4rem' },
+        render: (venue: VenueRow) => {
+          const [media] = venue.featuredMedia ?? [];
+          return (
+            media &&
+            'crops' in media && (
+              <Thumbnail upload={{ destination: media.destination, crops: media.crops }} />
+            )
+          );
         },
-        {
-          label: t('entity.name'),
-          render: (venue: VenueRow) => (
-            <TitleCell
-              href={venues.edit.index.href({ id: venue.id })}
-              title={venue.name}
-              id={venue.id}
-            />
+      },
+      {
+        label: t('entity.name'),
+        render: (venue: VenueRow) => (
+          <TitleCell
+            href={venues.edit.index.href({ id: venue.id })}
+            title={venue.name}
+            id={venue.id}
+          />
+        ),
+      },
+      { label: t('entity.slug'), render: (venue: VenueRow) => venue.slug },
+      {
+        label: t('entity.website'),
+        render: (venue: VenueRow) =>
+          venue.website && (
+            <a mix={pinkLink} href={venue.website} target="_blank" rel="noreferrer">
+              {venue.website}
+            </a>
           ),
-        },
-        { label: t('entity.slug'), render: (venue: VenueRow) => venue.slug },
-        {
-          label: t('entity.website'),
-          render: (venue: VenueRow) =>
-            venue.website && (
-              <a mix={pinkLink} href={venue.website} target="_blank" rel="noreferrer">
-                {venue.website}
-              </a>
-            ),
-        },
-        { label: t('venues.capacity'), render: (venue: VenueRow) => venue.capacity },
-        { label: t('venues.address'), render: (venue: VenueRow) => venue.address },
-        toggleColumn('excludeFromSearch', t('entity.excludeFromSearch'), venueName),
-        toggleColumn('permanentlyClosed', t('venues.permanentlyClosed'), venueName),
-      ];
+      },
+      { label: t('venues.capacity'), render: (venue: VenueRow) => venue.capacity },
+      { label: t('venues.address'), render: (venue: VenueRow) => venue.address },
+      toggleColumn('excludeFromSearch', t('entity.excludeFromSearch'), venueName),
+      toggleColumn('permanentlyClosed', t('venues.permanentlyClosed'), venueName),
+    ];
 
-      return renderListPage(context, 'venues', {
-        connection,
-        columns,
-        refused: (count) => t('venues.deleteRefused', { count }),
-      });
-    },
-
-    action: listAction(deleteVenues, {
-      flags: ['excludeFromSearch', 'permanentlyClosed'],
-      save: saveVenueFlag,
-    }),
+    return renderListPage(context, 'venues', {
+      connection,
+      columns,
+      refused: (count) => t('venues.deleteRefused', { count }),
+    });
   },
+
+  action: listAction(deleteVenues, {
+    flags: ['excludeFromSearch', 'permanentlyClosed'],
+    save: saveVenueFlag,
+  }),
 });
 
 function addPage(context: AdminPageContext, failure?: SaveFailure) {
@@ -166,10 +162,7 @@ function addPage(context: AdminPageContext, failure?: SaveFailure) {
   });
 }
 
-export const venuesAdd = createController(venues.add, {
-  middleware: [sameOrigin(), requireAdmin()],
-  actions: formActions(addPage, createVenue),
-});
+export const venuesAdd = adminController(venues.add, formActions(addPage, createVenue));
 
 async function editPage(context: AdminEditContext, failure?: SaveFailure) {
   const t = getAdminT();
@@ -203,7 +196,4 @@ async function editPage(context: AdminEditContext, failure?: SaveFailure) {
   });
 }
 
-export const venuesEdit = createController(venues.edit, {
-  middleware: [sameOrigin(), requireAdmin()],
-  actions: formActions(editPage, updateVenue),
-});
+export const venuesEdit = adminController(venues.edit, formActions(editPage, updateVenue));

@@ -1,5 +1,4 @@
-import { css, unsafeHTML } from 'remix/component';
-import { createAction, createController } from 'remix/router';
+import { css } from 'remix/component';
 
 import {
   formActions,
@@ -10,9 +9,9 @@ import {
   renderListPage,
   type AdminEditContext,
 } from '#/actions/admin/render-page.tsx';
-import type { SaveFailure } from '#/lib/admin/forms.ts';
+import { submittedText, type SaveFailure } from '#/lib/admin/forms.ts';
 import { getAdminT, type TFunction } from '#/lib/i18n.ts';
-import { requireAdmin, sameOrigin } from '#/middleware/admin.ts';
+import { adminAction, adminController } from '#/middleware/admin.ts';
 import { routes } from '#/routes.ts';
 import type { MediaAdminQuery, UploadsAdminQuery } from '#/types/graphql.ts';
 import type { Field } from '#/ui/admin/form.tsx';
@@ -64,108 +63,98 @@ function cropsOf(upload: { crops?: (Crop | null)[] | null; images?: (Crop | null
   return crops.sort((a, b) => a.width - b.width);
 }
 
-export const mediaList = createController(media.list, {
-  middleware: [sameOrigin(), requireAdmin()],
-  actions: {
-    async index(context) {
-      const t = getAdminT();
-      const { searchParams } = context.url;
-      const { uploads } = await loadMediaList({ gql: context.admin.gql, searchParams });
-      const filterHref = (key: string, value: string) =>
-        `${media.list.index.href()}?${new URLSearchParams({ [key]: value })}`;
-      const columns = [
-        {
-          styles: { width: '4rem' },
-          // A picture's crops, or the pictures that came with an audio file
-          render: (upload: UploadRow) => (
-            <Thumbnail
-              upload={{
-                destination: upload.destination,
-                crops: 'crops' in upload ? upload.crops : 'images' in upload ? upload.images : null,
-              }}
-            />
-          ),
-        },
-        {
-          label: t('media.title'),
-          styles: { width: '60%' },
-          render: (upload: UploadRow) => (
-            <TitleCell
-              href={media.edit.index.href({ id: upload.id })}
-              title={upload.title}
-              subtitle={upload.originalName}
-              id={upload.id}
-            />
-          ),
-        },
-        {
-          label: t('media.type'),
-          render: (upload: UploadRow) => (
-            <a href={filterHref('type', upload.type)}>{upload.type}</a>
-          ),
-        },
-        {
-          label: t('media.mimeType'),
-          render: (upload: UploadRow) => (
-            <a href={filterHref('mimeType', upload.mimeType)}>{upload.mimeType}</a>
-          ),
-        },
-      ];
-      const filters = (
-        <>
-          <ListFilter
-            name="type"
-            placeholder={t('media.selectMediaType')}
-            choices={(uploads?.types ?? []).map((type) => ({
-              value: type,
-              label: type.charAt(0).toUpperCase() + type.slice(1),
-            }))}
+export const mediaList = adminController(media.list, {
+  async index(context) {
+    const t = getAdminT();
+    const { searchParams } = context.url;
+    const { uploads } = await loadMediaList({ gql: context.admin.gql, searchParams });
+    const filterHref = (key: string, value: string) =>
+      `${media.list.index.href()}?${new URLSearchParams({ [key]: value })}`;
+    const columns = [
+      {
+        styles: { width: '4rem' },
+        // A picture's crops, or the pictures that came with an audio file
+        render: (upload: UploadRow) => (
+          <Thumbnail
+            upload={{
+              destination: upload.destination,
+              crops: 'crops' in upload ? upload.crops : 'images' in upload ? upload.images : null,
+            }}
           />
-          <ListFilter
-            name="mimeType"
-            placeholder={t('media.selectMimeType')}
-            choices={(uploads?.mimeTypes ?? []).map((type) => ({ value: type, label: type }))}
-          />
-        </>
-      );
-
-      return renderListPage(context, 'media', {
-        messages: (
-          <Message param="added" text={(count) => t('media.albumCovers.added', { count })} />
         ),
-        connection: uploads,
-        columns,
-        filters,
-      });
-    },
+      },
+      {
+        label: t('media.title'),
+        styles: { width: '60%' },
+        render: (upload: UploadRow) => (
+          <TitleCell
+            href={media.edit.index.href({ id: upload.id })}
+            title={upload.title}
+            subtitle={upload.originalName}
+            id={upload.id}
+          />
+        ),
+      },
+      {
+        label: t('media.type'),
+        render: (upload: UploadRow) => <a href={filterHref('type', upload.type)}>{upload.type}</a>,
+      },
+      {
+        label: t('media.mimeType'),
+        render: (upload: UploadRow) => (
+          <a href={filterHref('mimeType', upload.mimeType)}>{upload.mimeType}</a>
+        ),
+      },
+    ];
+    const filters = (
+      <>
+        <ListFilter
+          name="type"
+          placeholder={t('media.selectMediaType')}
+          choices={(uploads?.types ?? []).map((type) => ({
+            value: type,
+            label: type.charAt(0).toUpperCase() + type.slice(1),
+          }))}
+        />
+        <ListFilter
+          name="mimeType"
+          placeholder={t('media.selectMimeType')}
+          choices={(uploads?.mimeTypes ?? []).map((type) => ({ value: type, label: type }))}
+        />
+      </>
+    );
 
-    action: listAction(deleteMedia),
+    return renderListPage(context, 'media', {
+      messages: <Message param="added" text={(count) => t('media.albumCovers.added', { count })} />,
+      connection: uploads,
+      columns,
+      filters,
+    });
   },
+
+  action: listAction(deleteMedia),
 });
 
-export const mediaUpload = createAction(media.upload, {
-  middleware: [sameOrigin(), requireAdmin()],
-  handler(context) {
-    const t = getAdminT();
-    const label = t('media.upload');
-    return renderAdminPage(
-      context,
-      <>
-        <Heading>{label}</Heading>
-        <MediaUploader
-          editHref={media.edit.index.href({ id: 'ID' }).replace(/ID$/, '{id}')}
-          labels={{
-            dropFiles: t('media.dropFiles'),
-            chooseFiles: t('media.chooseFiles'),
-            edit: t('media.edit'),
-            failed: t('media.uploadFailed'),
-            uploaded: t('media.uploaded', { name: '{name}' }),
-          }}
-        />
-      </>,
-      { title: label }
-    );
-  },
+export const mediaUpload = adminAction(media.upload, (context) => {
+  const t = getAdminT();
+  const label = t('media.upload');
+  return renderAdminPage(
+    context,
+    <>
+      <Heading>{label}</Heading>
+      <MediaUploader
+        editHref={media.edit.index.href({ id: 'ID' }).replace(/ID$/, '{id}')}
+        labels={{
+          dropFiles: t('media.dropFiles'),
+          chooseFiles: t('media.chooseFiles'),
+          edit: t('media.edit'),
+          failed: t('media.uploadFailed'),
+          uploaded: t('media.uploaded', { name: '{name}' }),
+        }}
+      />
+    </>,
+    { title: label }
+  );
 });
 
 function preview(upload: Media) {
@@ -268,9 +257,12 @@ function details(t: TFunction, upload: Media) {
       : null;
     return (
       <>
-        {/* The translation has <strong> around its label */}
-        {duration && <span innerHTML={unsafeHTML(duration)} />}
-        {duration && <br />}
+        {duration && (
+          <>
+            <strong>{t('videos.durationLabel')}:</strong> {duration}
+            <br />
+          </>
+        )}
         <strong>{t('videos.dimensions')}:</strong> {upload.width}
         {' x '}
         {upload.height}
@@ -292,7 +284,7 @@ function mediaFields(t: TFunction, upload: Media, values?: SaveFailure['values']
         <input
           type="text"
           name="title"
-          value={values ? (values.title ?? '') : (upload.title ?? '')}
+          value={values ? (submittedText(values.title) ?? '') : (upload.title ?? '')}
           placeholder={placeholder}
           aria-label={placeholder}
           mix={css(
@@ -349,7 +341,4 @@ async function editPage(context: AdminEditContext, failure?: SaveFailure) {
   });
 }
 
-export const mediaEdit = createController(media.edit, {
-  middleware: [sameOrigin(), requireAdmin()],
-  actions: formActions(editPage, updateMedia),
-});
+export const mediaEdit = adminController(media.edit, formActions(editPage, updateMedia));
