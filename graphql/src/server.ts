@@ -6,14 +6,16 @@ import { ApolloServerPluginDrainHttpServer } from '@apollo/server/plugin/drainHt
 import { createRequestListener } from 'remix/node-fetch-server';
 
 import { createHttpLogger } from '@highforthis/shared/logger';
+import { shutdownObservability } from '@highforthis/shared/observability';
+import { isWordPressProbe } from '@highforthis/shared/probes';
 
 import { createApp, routes } from './app.ts';
 import type { AppContext } from './context.ts';
+import db from './database/db.ts';
 import env from './env.ts';
 import { errorOptions, queryLimits } from './hardening.ts';
 import cronJobs from './jobs/index.ts';
 import logger from './logger.ts';
-import { isWordPressProbe } from './rejectWordPress.ts';
 import resolvers from './resolvers/index.ts';
 import typeDefs from './schema/index.ts';
 
@@ -35,6 +37,9 @@ async function startServer(): Promise<void> {
 
   const server = new ApolloServer<AppContext>({
     ...errorOptions(logger),
+    // Shutdown below stops the server in its turn; Apollo's own handler would exit before the
+    // scheduled imports and the database are done
+    stopOnTerminationSignals: false,
     typeDefs,
     resolvers,
     plugins: [
@@ -64,12 +69,35 @@ async function startServer(): Promise<void> {
     listener(req, res);
   });
 
-  await new Promise<void>((resolve) =>
-    httpServer.listen({ port: GRAPHQL_PORT }, () => {
-      cronJobs();
-      resolve();
-    })
-  );
+  await new Promise<void>((resolve) => httpServer.listen({ port: GRAPHQL_PORT }, resolve));
+  const stopJobs = cronJobs();
+
+  let shuttingDown = false;
+  function shutdown() {
+    if (shuttingDown) {
+      return;
+    }
+    shuttingDown = true;
+    const forceExit = setTimeout(() => process.exit(0), 10_000).unref();
+    // Requests in flight and imports that are running both need the database until they finish,
+    // and the telemetry goes last, so it has their spans
+    void Promise.allSettled([stopJobs(), server.stop()])
+      .then((results) => {
+        for (const result of results) {
+          if (result.status === 'rejected') {
+            logger.error({ err: result.reason }, 'GraphQL server shutdown failed');
+          }
+        }
+        return Promise.allSettled([db.close(), shutdownObservability()]);
+      })
+      .finally(() => {
+        clearTimeout(forceExit);
+        process.exit(0);
+      });
+  }
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+
   logger.info({ port: GRAPHQL_PORT }, 'GraphQL server ready');
 }
 
