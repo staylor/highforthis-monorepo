@@ -1,6 +1,6 @@
 [build]
-watchPatterns = ["graphql/**", "shared/**"]
-installCommand = "corepack enable && pnpm install"
+watchPatterns = ["graphql/**", "shared/**", "pnpm-lock.yaml", "pnpm-workspace.yaml"]
+installCommand = "corepack enable && pnpm install --frozen-lockfile"
 buildCommand = "pnpm --filter @highforthis/graphql build"
 
 [deploy]

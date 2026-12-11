@@ -5,7 +5,7 @@
   "description": "GraphQL, Web, and Apps",
   "repository": "https://github.com/staylor/highforthis-monorepo",
   "author": "Scott Taylor <scott.c.taylor@mac.com>",
-  "license": "private",
+  "license": "UNLICENSED",
   "private": true,
   "engines": {
     "node": ">=24"

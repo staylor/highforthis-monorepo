@@ -34,7 +34,7 @@ jobs:
             ci=true
             e2e=true
           elif changed apple/graphql codegen.ts graphql.config.json eslint.config.js knip.json \
-            oxfmt.config.ts oxlint.config.ts .editorconfig .gitignore; then
+            oxfmt.config.ts oxlint.config.ts scripts .editorconfig .gitignore; then
             ci=true
           fi
           echo "ci=$ci" >> "$GITHUB_OUTPUT"

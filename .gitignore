@@ -3,12 +3,10 @@
 .env
 .env.*
 !.env.example
-.nyc_output
 .openobserve-data/
 
 node_modules
 
-graphql/lib
 graphql/dist
 graphql/public/uploads
 shared/dist
