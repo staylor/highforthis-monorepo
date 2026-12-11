@@ -29,7 +29,7 @@ export interface Field {
   placeholder?: string;
   choices?: Choice[];
   multiple?: boolean;
-  render?: () => RemixNode;
+  render?: (submitted?: SaveFailure['values']) => RemixNode;
   /** A custom field of several controls, or of none, which its label names together. */
   group?: boolean;
 }
@@ -166,7 +166,7 @@ export function FormField(
               {field.label}
             </label>
           )}
-          {field.render?.()}
+          {field.render?.(values)}
         </div>
       );
     }

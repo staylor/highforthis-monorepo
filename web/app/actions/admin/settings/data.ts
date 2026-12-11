@@ -122,35 +122,42 @@ export function loadMediaSettings({ gql: client }: { gql: GraphQLClient }) {
   return client.query<MediaSettingsQuery>(mediaSettingsQuery);
 }
 
-/**
- * The crop sizes the form submitted as crops[0][name], crops[0][width] and so on. A row without
- * a name is left out, since GraphQL requires one, and a name stays a string, even "300".
- */
-function submittedCrops(formData: FormData) {
-  const rows = new Map<number, Record<string, string>>();
-  for (const [key, value] of formData) {
-    const match = /^crops\[(\d+)\]\[(name|width|height)\]$/.exec(key);
-    if (match && typeof value === 'string') {
-      const index = Number(match[1]);
-      rows.set(index, { ...rows.get(index), [match[2]]: value.trim() });
-    }
-  }
-  const size = (value?: string) => (value ? Number(value) : null);
-  return [...rows.entries()]
-    .sort(([a], [b]) => a - b)
-    .map(([, row]) => row)
-    .filter((row) => row.name)
-    .map((row) => ({ name: row.name, width: size(row.width), height: size(row.height) }));
+/** The editable rows, including blank ones, in their submitted order. */
+export function cropRows(crops: unknown) {
+  if (!Array.isArray(crops)) return [];
+  return Object.values(crops).map((row) => ({
+    name: typeof row?.name === 'string' ? row.name : '',
+    width: typeof row?.width === 'string' ? row.width : '',
+    height: typeof row?.height === 'string' ? row.height : '',
+  }));
 }
 
-export function updateMediaSettings({ gql: client, formData, url }: FormArgs) {
-  // The crops are the form's only field, so the save is built from them rather than parsed
+export function updateMediaSettings(args: FormArgs) {
+  const dimension = (value: string) => {
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+    const parsed = Number(trimmed);
+    return Number.isInteger(parsed) ? parsed : Number.NaN;
+  };
   return submitForm({
-    gql: client,
-    url,
-    formData: new FormData(),
+    ...args,
     mutation: updateMediaSettingsMutation,
-    variables: { id: 'media', input: { crops: submittedCrops(formData) } },
+    variables: { id: 'media' },
+    // Keep nested fields as typed until the mutation input is built. A crop can be named "300".
+    textFields: ['crops'],
+    prepare(input) {
+      const rows = cropRows(input.crops)
+        .filter((row) => row.name.trim())
+        .map((row) => ({
+          name: row.name.trim(),
+          width: dimension(row.width),
+          height: dimension(row.height),
+        }));
+      if (rows.some((row) => Number.isNaN(row.width) || Number.isNaN(row.height))) {
+        return 'Crop dimensions must be whole numbers.';
+      }
+      input.crops = rows;
+    },
   });
 }
 

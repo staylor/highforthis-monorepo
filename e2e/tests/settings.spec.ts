@@ -36,7 +36,16 @@ test('adds a crop size and removes it again', async ({ page, prefix, graphql }) 
     await expect(names).toHaveCount(rows + 1);
     const row = rows + 1;
     await page.getByRole('textbox', { name: `Name ${row}` }).fill(name);
-    await page.getByRole('spinbutton', { name: `Width ${row}` }).fill('640');
+    const width = page.getByRole('spinbutton', { name: `Width ${row}` });
+    await width.fill('0');
+    // Submit a value the server rejects, even though the browser normally catches it first.
+    const update = page.getByRole('button', { name: 'Update Settings' });
+    await update.evaluate((button) => button.setAttribute('formnovalidate', ''));
+    await update.click();
+    await expect(page.getByRole('alert')).toContainText("Couldn't save");
+    await expect(page.getByRole('textbox', { name: `Name ${row}` })).toHaveValue(name);
+    await expect(width).toHaveValue('0');
+    await width.fill('640');
     await page.getByRole('spinbutton', { name: `Height ${row}` }).fill('360');
     await page.getByRole('button', { name: 'Update Settings' }).click();
     await expect(page.getByText('Settings Updated.')).toBeVisible();
