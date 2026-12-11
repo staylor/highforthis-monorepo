@@ -1,6 +1,7 @@
 // The venue listings table's picks. They run in a browser (`pnpm test:browser`), since a box's
 // checked state and what its form submits are the browser's. Client navigation keeps the table's
-// client entry and gives it the next page's listings, as rendering the root again does here.
+// client entry and gives it the same venue's next listings, as rendering the root again does here.
+// Each venue is a page of its own, which starts with a new table.
 import * as assert from 'remix/assert';
 import { render } from 'remix/component/test';
 import { describe, it, type TestContext } from 'remix/test';
@@ -31,11 +32,10 @@ const added = (sourceId: string) =>
 const addLabels = ['Add Shows', 'Add 1 Show', 'Add 2 Shows', 'Add 3 Shows'];
 
 /** The table as the page renders it, with a button label for each number of shows to pick. */
-function page(listings: ListingRow[], venueId = 'beacon') {
+function page(listings: ListingRow[]) {
   const addable = listings.filter(({ canAdd }) => canAdd).length;
   return (
     <ListingsForm
-      venueId={venueId}
       listings={listings}
       summary={`${listings.length} upcoming`}
       labels={{
@@ -54,9 +54,12 @@ function page(listings: ListingRow[], venueId = 'beacon') {
   );
 }
 
-function renderListings(t: TestContext, listings: ListingRow[], venueId = 'beacon') {
-  const view = render(page(listings, venueId));
-  t.after(view.cleanup);
+function renderListings(t: TestContext, listings: ListingRow[]) {
+  const view = render(page(listings));
+  t.after(() => {
+    view.cleanup();
+    sessionStorage.clear();
+  });
   const box = (sourceId: string) =>
     view.$(`input[name="selected"][value="${sourceId}"]`) as HTMLInputElement;
   const artists = (sourceId: string) =>
@@ -76,13 +79,16 @@ function renderListings(t: TestContext, listings: ListingRow[], venueId = 'beaco
         input.dispatchEvent(new Event('input', { bubbles: true }));
       }),
     /** The next page's listings, in the table that's already there. */
-    navigate: (next: ListingRow[], nextVenue = venueId) =>
-      view.act(() => view.root.render(page(next, nextVenue))),
+    navigate: (next: ListingRow[]) => view.act(() => view.root.render(page(next))),
+    hideAdded: () => view.act(() => (view.$('input:not([name])') as HTMLInputElement).click()),
+    /** How many rows are showing. */
+    rows: () => view.$$('tbody tr').length,
+    /** Lets the table's first tasks run, such as reading what was set before. */
+    settle: () => view.act(() => {}),
   };
 }
 
 const beaconTheatre = () => [listing('b1'), listing('b2'), listing('b3')];
-const brooklynSteel = () => [listing('s1'), listing('s2'), listing('s3')];
 
 describe('ListingsForm', () => {
   it('says how many shows are picked, and adds those', async (t) => {
@@ -115,42 +121,18 @@ describe('ListingsForm', () => {
     assert.deepEqual(submitted(), []);
   });
 
-  it("counts only the next venue's picks after shows were added from the last one", async (t) => {
-    const { button, submitted, pick, navigate } = renderListings(t, beaconTheatre());
-    await pick('b1');
-    await pick('b2');
-    await navigate([added('b1'), added('b2'), listing('b3')]);
+  it('keeps "Hide added" as it was set for the next venue', async (t) => {
+    const first = renderListings(t, [added('b1'), listing('b2')]);
+    assert.equal(first.rows(), 2);
+    await first.hideAdded();
+    assert.equal(first.rows(), 1);
 
-    await navigate(brooklynSteel(), 'brooklyn-steel');
-    assert.equal(button().textContent, 'Add Shows');
-    await pick('s1');
-    assert.equal(button().textContent, 'Add 1 Show');
-    assert.deepEqual(submitted(), ['s1']);
-  });
-
-  it('forgets the picks and the artists typed for a venue that was left', async (t) => {
-    const { box, artists, button, pick, type, navigate } = renderListings(t, beaconTheatre());
-    await pick('b1');
-    await type('b2', 'Wilco; Spoon');
-
-    await navigate(brooklynSteel(), 'brooklyn-steel');
-    assert.equal(button().textContent, 'Add Shows');
-
-    await navigate(beaconTheatre(), 'beacon');
-    assert.equal(box('b1').checked, false);
-    assert.equal(artists('b2').value, 'Headliner b2');
-    assert.equal(button().textContent, 'Add Shows');
-  });
-
-  it('starts over at another venue even when a listing shares a source ID', async (t) => {
-    const { box, artists, button, pick, type, navigate } = renderListings(t, beaconTheatre());
-    await pick('b1');
-    await type('b1', 'Wilco; Spoon');
-
-    await navigate([listing('b1'), listing('s2')], 'brooklyn-steel');
-    assert.equal(box('b1').checked, false);
-    assert.equal(artists('b1').value, 'Headliner b1');
-    assert.equal(button().textContent, 'Add Shows');
+    // The next venue's page, with a table of its own
+    const next = renderListings(t, [added('s1'), listing('s2'), listing('s3')]);
+    await next.settle();
+    assert.equal(next.rows(), 2);
+    await next.hideAdded();
+    assert.equal(next.rows(), 3);
   });
 
   it('keeps the picks and the artists typed when the same listings come back', async (t) => {

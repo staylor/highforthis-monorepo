@@ -1,6 +1,7 @@
 import { css, type Handle, type RemixNode } from 'remix/component';
 
 import { PER_PAGE } from '#/lib/admin/list-variables.ts';
+import { cropFor, uploadUrl } from '#/ui/public/media.ts';
 import { merge, sm, text, type Styles } from '#/ui/public/styles.ts';
 
 import { getAdmin } from './context.tsx';
@@ -76,7 +77,7 @@ export function TitleCell(handle: Handle<TitleCellProps>) {
     const { t } = getAdmin(handle);
     const { href, title, subtitle, viewHref, id } = handle.props;
     const actions: RemixNode[] = [
-      <a mix={underlineOnHover} href={href} data-rmx-document={documentLoad(href)}>
+      <a mix={underlineOnHover} href={href}>
         {t('table.edit')}
       </a>,
     ];
@@ -112,6 +113,26 @@ export function TitleCell(handle: Handle<TitleCellProps>) {
         </div>
       </>
     );
+  };
+}
+
+interface Picture {
+  destination: string;
+  crops?: readonly ({ fileName: string; width: number } | null)[] | null;
+}
+
+const thumbnail = css({ width: '4rem' });
+
+/** A row's picture: the smallest of an upload's crops, or nothing when it has none. */
+export function Thumbnail(handle: Handle<{ upload?: Picture | null }>) {
+  return () => {
+    const { upload } = handle.props;
+    const crops = (upload?.crops ?? []).filter((crop) => crop !== null);
+    if (!upload || crops.length === 0) {
+      return null;
+    }
+    const { fileName } = cropFor({ fileName: '', crops }, 0);
+    return <img mix={thumbnail} src={uploadUrl(upload.destination, fileName)} alt="" />;
   };
 }
 
@@ -313,7 +334,7 @@ function Pagination(handle: Handle<{ connection: Connection; perPage: number; to
   };
 }
 
-interface ListTableProps {
+export interface ListTableProps {
   connection?: Connection | null;
   columns: Column[];
   deletable?: boolean;

@@ -1,13 +1,13 @@
 import * as assert from 'remix/assert';
 import { afterEach, beforeEach, describe, it } from 'remix/test';
 
-import { testSecret, testSession, testToken } from './adminSession.fixtures.ts';
+import { testSecret, testSession, testToken } from './session.fixtures.ts';
 import {
   adminSessionCookie,
   adminToken,
   assertSessionSecret,
   expiredAdminCookie,
-} from './adminSession.ts';
+} from './session.ts';
 
 // A session without a token, which React Router signed with `testSecret` as it did testSession.
 // remix/cookie neither percent-encodes the value it writes nor decodes the one it reads, so both

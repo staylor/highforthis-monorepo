@@ -1,5 +1,6 @@
 import { css, on, ref, type Handle, type RemixNode } from 'remix/component';
 
+import { routes } from '#/routes.ts';
 import { colorTransition, sm, text } from '#/ui/public/styles.ts';
 
 import { Icon } from './icon.tsx';
@@ -125,7 +126,10 @@ export function PickerDialog(handle: Handle<PickerDialogProps>) {
     }
     loading = true;
     handle.update();
-    const url = new URL(`/admin/media-picker/${handle.props.type}`, window.location.href);
+    const url = new URL(
+      routes.admin.mediaPicker.href({ type: handle.props.type }),
+      window.location.href
+    );
     if (endCursor) {
       url.searchParams.set('cursor', endCursor);
     }

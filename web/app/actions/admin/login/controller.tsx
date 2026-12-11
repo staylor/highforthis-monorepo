@@ -4,7 +4,7 @@ import { createAction, createController } from 'remix/router';
 
 import { renderAdminPage } from '#/actions/admin/render-page.tsx';
 import { loadRootData } from '#/actions/render-page.tsx';
-import { adminSessionCookie, adminToken, expiredAdminCookie } from '#/lib/adminSession.ts';
+import { adminSessionCookie, adminToken, expiredAdminCookie } from '#/lib/admin/session.ts';
 import { clientAddress } from '#/lib/client.ts';
 import { getAdminT, type TFunction } from '#/lib/i18n.ts';
 import { signInAttempts } from '#/lib/rate-limits.ts';

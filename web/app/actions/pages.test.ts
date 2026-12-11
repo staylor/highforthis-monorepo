@@ -100,7 +100,6 @@ const App = {
     description: 'Talking about shows',
     feedLink: 'https://highforthis.com/podcast.xml',
     title: 'The Podcast',
-    websiteLink: 'https://highforthis.com/podcast',
     image: { id: 'i1', destination: '2024/01', fileName: 'podcast.jpg' },
   },
 };
@@ -986,11 +985,12 @@ describe('shows', () => {
     assert.deepEqual(operations.find((op) => op.operationName === 'Shows')?.variables, {
       first: 200,
     });
-    // The same shows laid out as a list are the same page to a search engine
-    const list = await page(routes.shows.list.href());
-    assert.equal(list.status, 200);
-    assert.equal(canonical(list.html), 'https://highforthis.com/shows');
-    assert.equal(meta(list.html, 'og:url'), 'https://highforthis.com/shows');
+  });
+
+  it('sends the old list of the same shows to the calendar, for good', async () => {
+    const response = await router.fetch(new URL(routes.shows.list.href(), origin));
+    assert.equal(response.status, 301);
+    assert.equal(response.headers.get('Location'), '/shows');
   });
 
   // The page was its heading and nothing under it

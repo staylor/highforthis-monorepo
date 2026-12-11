@@ -56,7 +56,8 @@ export const assets = createAssetServer({
   // module served gets an import map entry on every page, so large libraries are better
   // loaded as prebuilt bundles, as the OpenObserve SDKs are (lib/openobserve-bundles.ts).
   allowPackages: ['remix', '@simplewebauthn/browser', ...lexicalPackages],
-  denyFiles: ['app/**/*.test.*'],
+  // Tests, and what only tests use, such as the editor's (app/ui/admin/public/editor/*.fixtures.ts)
+  denyFiles: ['app/**/*.test.*', 'app/**/*.fixtures.*'],
   sourceMaps: isDevelopment ? 'external' : undefined,
   minify: !isDevelopment,
   fingerprint: isProduction,

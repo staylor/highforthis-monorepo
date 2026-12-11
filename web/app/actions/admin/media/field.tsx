@@ -3,7 +3,7 @@ import type { FeaturedMedia_MediaFragment } from '#/types/graphql.ts';
 import type { Field } from '#/ui/admin/form.tsx';
 import { FeaturedMedia } from '#/ui/admin/public/featured-media.tsx';
 
-import { selectedMedia } from './data.ts';
+import { selectedMedia } from './picker-data.ts';
 
 type Upload = FeaturedMedia_MediaFragment | null | undefined;
 

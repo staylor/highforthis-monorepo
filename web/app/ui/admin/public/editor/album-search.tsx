@@ -1,5 +1,6 @@
 import { css, on, type Handle } from 'remix/component';
 
+import { routes } from '#/routes.ts';
 import type { AlbumCoversAdminQuery } from '#/types/graphql.ts';
 import { button, input } from '#/ui/admin/public/styles.ts';
 import { sm, text } from '#/ui/public/styles.ts';
@@ -39,7 +40,7 @@ export function AlbumSearch(
     const { labels } = handle.props;
     message = labels.loading;
     handle.update();
-    const url = new URL('/admin/media-picker/album', window.location.href);
+    const url = new URL(routes.admin.mediaPicker.href({ type: 'album' }), window.location.href);
     url.searchParams.set('search', term.trim());
     try {
       const response = await fetch(url, {

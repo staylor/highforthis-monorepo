@@ -4,9 +4,10 @@ import { mediaField } from '#/actions/admin/media/field.tsx';
 import {
   formActions,
   listAction,
-  pastLastPage,
+  renderAddPage,
   renderAdminNotFound,
-  renderAdminPage,
+  renderEditPage,
+  renderListPage,
   type AdminEditContext,
   type AdminPageContext,
 } from '#/actions/admin/render-page.tsx';
@@ -15,10 +16,8 @@ import { getAdminT, type TFunction } from '#/lib/i18n.ts';
 import { requireAdmin, sameOrigin } from '#/middleware/admin.ts';
 import { routes } from '#/routes.ts';
 import type { PodcastEditQuery, PodcastsAdminQuery } from '#/types/graphql.ts';
-import { AdminForm, type Field } from '#/ui/admin/form.tsx';
-import { ListTable, Search, TitleCell } from '#/ui/admin/list-table.tsx';
-import { Message } from '#/ui/admin/message.tsx';
-import { HeaderAdd, Heading } from '#/ui/admin/page.tsx';
+import type { Field } from '#/ui/admin/form.tsx';
+import { TitleCell } from '#/ui/admin/list-table.tsx';
 
 import { createPodcast, deletePodcasts, loadPodcast, loadPodcasts, updatePodcast } from './data.ts';
 
@@ -59,10 +58,6 @@ export const podcastsList = createController(podcasts.list, {
         gql: context.admin.gql,
         searchParams: context.url.searchParams,
       });
-      const lastPage = pastLastPage(context.url, connection);
-      if (lastPage) {
-        return lastPage;
-      }
       const columns = [
         {
           label: t('podcasts.title'),
@@ -77,17 +72,7 @@ export const podcastsList = createController(podcasts.list, {
         },
       ];
 
-      return renderAdminPage(
-        context,
-        <>
-          <Heading>{t('podcasts.heading')}</Heading>
-          <HeaderAdd href={podcasts.add.index.href()} label={t('podcasts.add')} />
-          <Message param="deleted" text={(count) => t('podcasts.deleted', { count })} />
-          <Search placeholder={t('podcasts.search')} />
-          <ListTable connection={connection} columns={columns} />
-        </>,
-        { title: t('podcasts.heading') }
-      );
+      return renderListPage(context, 'podcasts', { connection, columns });
     },
 
     action: listAction(deletePodcasts),
@@ -95,16 +80,7 @@ export const podcastsList = createController(podcasts.list, {
 });
 
 function addPage(context: AdminPageContext, failure?: SaveFailure) {
-  const t = getAdminT();
-  const label = t('podcasts.add');
-  return renderAdminPage(
-    context,
-    <>
-      <Heading>{label}</Heading>
-      <AdminForm fields={podcastFields(t)} failure={failure} buttonLabel={label} />
-    </>,
-    { title: label, status: failure?.status }
-  );
+  return renderAddPage(context, 'podcasts', { fields: podcastFields(getAdminT()), failure });
 }
 
 export const podcastsAdd = createController(podcasts.add, {
@@ -113,26 +89,15 @@ export const podcastsAdd = createController(podcasts.add, {
 });
 
 async function editPage(context: AdminEditContext, failure?: SaveFailure) {
-  const t = getAdminT();
   const { podcast } = await loadPodcast({ gql: context.admin.gql, id: context.params.id });
   if (!podcast) {
     return renderAdminNotFound(context);
   }
-  const label = t('podcasts.edit');
-  return renderAdminPage(
-    context,
-    <>
-      <Heading>{label}</Heading>
-      <Message text={t('podcasts.updated')} hidden={Boolean(failure)} />
-      <AdminForm
-        fields={podcastFields(t, podcast)}
-        data={podcast}
-        failure={failure}
-        buttonLabel={t('podcasts.update')}
-      />
-    </>,
-    { title: label, status: failure?.status }
-  );
+  return renderEditPage(context, 'podcasts', {
+    fields: podcastFields(getAdminT(), podcast),
+    data: podcast,
+    failure,
+  });
 }
 
 export const podcastsEdit = createController(podcasts.edit, {

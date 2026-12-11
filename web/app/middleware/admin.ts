@@ -2,12 +2,13 @@ import { cop } from 'remix/middleware/cop';
 import { createRedirectResponse } from 'remix/response/redirect';
 import { createContextKey, type Middleware } from 'remix/router';
 
-import { adminToken, expiredAdminCookie } from '#/lib/adminSession.ts';
+import { adminToken, expiredAdminCookie } from '#/lib/admin/session.ts';
 import { createGraphQLClient, graphqlFetch, type GraphQLClient } from '#/lib/graphql.ts';
 import { logger } from '#/lib/logger.ts';
+import { routes } from '#/routes.ts';
 
-// List both on every admin controller, `sameOrigin()` first: controller middleware doesn't
-// apply to nested route maps.
+// Every admin controller lists `requireAdmin()`, after `sameOrigin()` when it takes a post:
+// controller middleware doesn't apply to nested route maps.
 
 interface AdminSession {
   token: string;
@@ -16,7 +17,8 @@ interface AdminSession {
 
 export const Admin = createContextKey<AdminSession>();
 
-const loginRedirect = (init?: ResponseInit) => createRedirectResponse('/login/unauthorized', init);
+const loginRedirect = (init?: ResponseInit) =>
+  createRedirectResponse(routes.login.index.href({ error: 'unauthorized' }), init);
 
 const unavailable = () => new Response('Unable to validate the admin session', { status: 503 });
 

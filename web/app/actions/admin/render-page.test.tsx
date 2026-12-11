@@ -9,7 +9,13 @@ import { graphql } from '#/middleware/app.ts';
 import type { AppContext } from '#/router.ts';
 import { Message } from '#/ui/admin/message.tsx';
 
-import { pastLastPage, renderAdminPage } from './render-page.tsx';
+import {
+  pastLastPage,
+  renderAddPage,
+  renderAdminPage,
+  renderEditPage,
+  type AdminSection,
+} from './render-page.tsx';
 
 const origin = 'http://localhost';
 const translate = getAdminT();
@@ -23,9 +29,18 @@ router.get('/admin/user', (context) =>
     { title: 'Users' }
   )
 );
-// A page that's the same page at several paths
-router.get('/admin/tour/:city', (context) =>
-  renderAdminPage(context as unknown as AppContext, <p>Dates</p>, { key: '/admin/tour' })
+// A section's add and edit pages, with a field to fill in
+const fields = [{ prop: 'name', label: 'Name', type: 'text' as const }];
+router.get('/admin/:section/new', (context) =>
+  renderAddPage(context as unknown as AppContext, context.params.section as AdminSection, {
+    fields,
+  })
+);
+router.get('/admin/:section/edit', (context) =>
+  renderEditPage(context as unknown as AppContext, context.params.section as AdminSection, {
+    fields,
+    data: { name: 'Wilco' },
+  })
 );
 
 // A page with the status in its path
@@ -116,9 +131,6 @@ describe('renderAdminPage', () => {
       / data-rmx-key="\/admin\/user"/,
       'the query is still the same page, as a list is after a delete'
     );
-    // A page that says what it is, at any of its paths
-    assert.match(main(await page('/admin/tour/chicago')) ?? '', / data-rmx-key="\/admin\/tour"/);
-    assert.match(main(await page('/admin/tour/austin')) ?? '', / data-rmx-key="\/admin\/tour"/);
   });
 
   it('gives every page its own menu for narrow screens, so one left open is gone', async (t) => {
@@ -167,6 +179,53 @@ describe('renderAdminPage', () => {
 });
 
 // Deleting every row on the last page came back to that page, which said there was nothing
+describe('renderAddPage and renderEditPage', () => {
+  const button = (html: string) => html.match(/<button type="submit"[^>]*>([^<]*)<\/button>/)?.[1];
+  // The page's own links, not the menu's
+  const named = (html: string, href: string) =>
+    html
+      .slice(html.indexOf('<main'))
+      .match(new RegExp(`<a[^>]*href="${href}"[^>]*>([^<]*)</a>`))?.[1];
+
+  it("link to the section's list, and an edit page to its add page", async (t) => {
+    stubAppQuery(t);
+    const add = await page('/admin/artists/new');
+    assert.match(add, /<h1[^>]*>Add Artist<\/h1>/);
+    assert.equal(named(add, '/admin/artist'), 'All Artists');
+    assert.equal(named(add, '/admin/artist/add'), undefined, 'the page is the add page');
+    assert.equal(button(add), 'Add Artist');
+
+    const edit = await page('/admin/artists/edit');
+    assert.match(edit, /<h1[^>]*>Edit Artist<\/h1>/);
+    assert.equal(named(edit, '/admin/artist'), 'All Artists');
+    assert.equal(named(edit, '/admin/artist/add'), 'Add Artist');
+    assert.equal(button(edit), 'Update Artist');
+    assert.match(edit, /<input type="text" name="name" value="Wilco"/);
+  });
+
+  it('say "Update" on every edit page, with an add link only where there is an add page', async (t) => {
+    const sections: AdminSection[] = [
+      'artists',
+      'media',
+      'podcasts',
+      'posts',
+      'shows',
+      'users',
+      'venues',
+      'videos',
+    ];
+    for (const section of sections) {
+      stubAppQuery(t);
+      const html = await page(`/admin/${section}/edit`);
+      assert.equal(button(html), translate(`${section}.update`), section);
+      assert.ok(html.includes(translate(`${section}.all`)), section);
+    }
+    // Media's add page is its upload page; videos come from YouTube
+    assert.equal(named(await page('/admin/media/edit'), '/admin/media/upload'), 'Add Media');
+    assert.doesNotMatch(await page('/admin/videos/edit'), /Add Video/);
+  });
+});
+
 describe('pastLastPage', () => {
   const rows = (count: number, onPage: number) => ({
     count,

@@ -2,7 +2,7 @@ import { gql } from 'graphql-tag';
 import { css, type RemixNode } from 'remix/component';
 import type { Middleware } from 'remix/router';
 
-import { adminToken } from '#/lib/adminSession.ts';
+import { adminToken } from '#/lib/admin/session.ts';
 import { siteImage, type SharedImage } from '#/lib/shared-images.ts';
 import type { Thing } from '#/lib/structured-data.ts';
 import { summarize } from '#/lib/summary.ts';
@@ -32,7 +32,6 @@ const appQuery = gql`
       description
       feedLink
       title
-      websiteLink
       image {
         id
         destination
@@ -100,11 +99,6 @@ interface PageOptions {
    * shared link under its picture.
    */
   description?: string | null;
-  /**
-   * The page's own path, when the request's is another way to the same page, as /shows/list is
-   * to /shows. A search engine keeps the two as one page, under this path.
-   */
-  canonical?: string;
   /** A picture to share the page with. A page without one has the site's own. */
   image?: SharedImage | null;
   /** What Open Graph calls the page, when it's more than a page of a website: an article, say. */
@@ -132,7 +126,7 @@ function pageMeta(context: AppContext, root: RootData, options: PageOptions): Pa
   return {
     title: options.title || name,
     description: summarize(options.description),
-    url: options.noindex ? undefined : `${site}${options.canonical ?? context.url.pathname}`,
+    url: options.noindex ? undefined : `${site}${context.url.pathname}`,
     image: options.image ?? siteImage(site, name),
     type: options.type ?? 'website',
     noindex: options.noindex,

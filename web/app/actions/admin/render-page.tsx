@@ -14,7 +14,11 @@ import { PER_PAGE } from '#/lib/admin/list-variables.ts';
 import type { GraphQLClient } from '#/lib/graphql.ts';
 import { getAdminT } from '#/lib/i18n.ts';
 import type { AppContext } from '#/router.ts';
-import { Heading } from '#/ui/admin/page.tsx';
+import { routes } from '#/routes.ts';
+import { AdminForm, type AdminFormProps } from '#/ui/admin/form.tsx';
+import { ListTable, Search, type ListTableProps } from '#/ui/admin/list-table.tsx';
+import { Message } from '#/ui/admin/message.tsx';
+import { HeaderAdd, Heading } from '#/ui/admin/page.tsx';
 
 import { AdminDocument } from './document.tsx';
 
@@ -23,13 +27,6 @@ interface AdminPageOptions {
   status?: number;
   /** Leaves out the nav, for signing in. */
   bare?: boolean;
-  /**
-   * What the page is, when that isn't its path. Remix's navigation changes the page that's showing
-   * into the next one, and the admin's shell lets it keep what was typed, ticked and picked only
-   * from one render of a page to the next of the same page. A page that's the same at several
-   * paths, as the venue listings are for every venue, says so with one key for them all.
-   */
-  key?: string;
 }
 
 // What rendering needs from a request's context. Admin controllers' contexts also carry
@@ -53,7 +50,6 @@ export async function renderAdminPage(
     t,
     url: context.url,
     siteUrl: siteSettings?.siteUrl || '/',
-    pageKey: options.key,
   };
   const title = titleTemplate(
     options.title ? t('admin.titleOf', { title: options.title }) : t('admin.title'),
@@ -154,3 +150,122 @@ export function listAction(
     return backToList(context.url);
   };
 }
+
+const admin = routes.admin;
+
+/**
+ * The sections with a list and add and edit pages, by the prefix of their strings in the admin's
+ * strings: `<section>.heading`, `.add`, `.all`, `.edit`, `.update` and the rest. Media's add page
+ * is its upload page, and videos come from YouTube, so they have none.
+ */
+export type AdminSection =
+  | 'artists'
+  | 'media'
+  | 'podcasts'
+  | 'posts'
+  | 'shows'
+  | 'users'
+  | 'venues'
+  | 'videos';
+
+const sections: Record<AdminSection, { list: string; add?: string }> = {
+  artists: { list: admin.artists.list.index.href(), add: admin.artists.add.index.href() },
+  media: { list: admin.media.list.index.href(), add: admin.media.upload.href() },
+  podcasts: { list: admin.podcasts.list.index.href(), add: admin.podcasts.add.index.href() },
+  posts: { list: admin.posts.list.index.href(), add: admin.posts.add.index.href() },
+  shows: { list: admin.shows.list.index.href(), add: admin.shows.add.index.href() },
+  users: { list: admin.users.list.index.href(), add: admin.users.add.index.href() },
+  venues: { list: admin.venues.list.index.href(), add: admin.venues.add.index.href() },
+  videos: { list: admin.videos.list.index.href() },
+};
+
+interface ListPageOptions extends ListTableProps {
+  /** More links beside the add page's, such as the shows' bulk add. */
+  links?: RemixNode;
+  /** More notices beside the delete's, such as how many shows a bulk add added. */
+  messages?: RemixNode;
+}
+
+/**
+ * A section's list: its heading with a link to its add page, what a delete left, the search and
+ * the table. A page past the last, as deleting every row on the last page leaves, goes to the last
+ * instead.
+ */
+export async function renderListPage(
+  context: AdminPageContext,
+  section: AdminSection,
+  { links, messages, ...table }: ListPageOptions
+) {
+  const lastPage = pastLastPage(context.url, table.connection);
+  if (lastPage) {
+    return lastPage;
+  }
+  const t = getAdminT();
+  const { add } = sections[section];
+  const heading = t(`${section}.heading`);
+  return renderAdminPage(
+    context,
+    <>
+      <Heading>{heading}</Heading>
+      {add && <HeaderAdd href={add} label={t(`${section}.add`)} />}
+      {links && <> {links}</>}
+      <Message param="deleted" text={(count) => t(`${section}.deleted`, { count })} />
+      {messages}
+      <Search placeholder={t(`${section}.search`)} />
+      <ListTable {...table} />
+    </>,
+    { title: heading }
+  );
+}
+
+interface FormPageOptions extends Omit<AdminFormProps, 'buttonLabel'> {
+  /** More links beside the section's, such as one to the artist's public page. */
+  links?: RemixNode;
+}
+
+/**
+ * A section's add or edit page: its heading, links to the section's list and, from an edit page,
+ * to add another, then the form, which says "Add" or "Update". An edit page also says the last
+ * save worked, unless the one after it failed, which the form shows again with what was entered.
+ */
+function renderFormPage(
+  context: AdminPageContext,
+  section: AdminSection,
+  edit: boolean,
+  { links, ...form }: FormPageOptions
+) {
+  const t = getAdminT();
+  const { list, add } = sections[section];
+  const heading = t(edit ? `${section}.edit` : `${section}.add`);
+  return renderAdminPage(
+    context,
+    <>
+      <Heading>{heading}</Heading>
+      <HeaderAdd href={list} label={t(`${section}.all`)} />
+      {edit && add && (
+        <>
+          {' '}
+          <HeaderAdd href={add} label={t(`${section}.add`)} />
+        </>
+      )}
+      {links}
+      {edit && <Message text={t(`${section}.updated`)} hidden={Boolean(form.failure)} />}
+      <AdminForm {...form} buttonLabel={edit ? t(`${section}.update`) : heading} />
+    </>,
+    { title: heading, status: form.failure?.status }
+  );
+}
+
+/** A section's add page. */
+export const renderAddPage = (
+  context: AdminPageContext,
+  section: AdminSection,
+  options: FormPageOptions
+) => renderFormPage(context, section, false, options);
+
+/** A section's edit page. */
+export const renderEditPage = (
+  context: AdminPageContext,
+  section: AdminSection,
+  options: FormPageOptions
+) => renderFormPage(context, section, true, options);

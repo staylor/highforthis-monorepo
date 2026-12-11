@@ -60,9 +60,10 @@ export const CoverPicker = clientEntry(
     });
 
     return () => {
+      // The page keys the picker by the search term, so another search starts a new one. If the
+      // same search re-renders with slightly different results (as after a failed add), keep only
+      // picks whose albums are still shown.
       const { albums, labels } = handle.props;
-      // Client navigation keeps this entry, and what's picked in it, while the albums change
-      // under it for another search. A cover stays picked only while its album is here.
       const here = new Set(albums.map(({ id }) => id));
       for (const id of selected) {
         if (!here.has(id)) {

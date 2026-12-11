@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, type TestContext } from 'remix/test';
 
-import { testSecret, testSession } from '#/lib/adminSession.fixtures.ts';
+import { testSecret, testSession } from '#/lib/admin/session.fixtures.ts';
 import { router } from '#/router.ts';
 
 // What the admin's controller tests share: GraphQL's stand-in, and requests from a signed-in admin

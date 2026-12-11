@@ -3,7 +3,7 @@ import { css, type Handle } from 'remix/component';
 
 import type { PostArtwork_PostFragment } from '#/types/graphql.ts';
 
-import { artworkUrl, uploadUrl } from './public/media.ts';
+import { artworkUrl, cropFor, uploadUrl } from './public/media.ts';
 import { linkHover, merge, type Styles } from './public/styles.ts';
 
 export const postArtworkFragment = gql`
@@ -133,9 +133,7 @@ const stackSize = {
 } satisfies Styles;
 
 function displayImage(image: ArtworkImage, targetWidth: number): DisplayImage {
-  const crops = [...image.crops].sort((a, b) => a.width - b.width);
-  const crop = crops.find(({ width }) => width >= targetWidth) || crops.at(-1);
-  return { id: image.id, src: uploadUrl(image.destination, crop?.fileName ?? image.fileName) };
+  return { id: image.id, src: uploadUrl(image.destination, cropFor(image, targetWidth).fileName) };
 }
 
 function hashString(value: string) {

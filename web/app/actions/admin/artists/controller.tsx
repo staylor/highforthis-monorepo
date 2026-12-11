@@ -5,9 +5,10 @@ import { mediaField } from '#/actions/admin/media/field.tsx';
 import {
   formActions,
   listAction,
-  pastLastPage,
+  renderAddPage,
   renderAdminNotFound,
-  renderAdminPage,
+  renderEditPage,
+  renderListPage,
   type AdminEditContext,
   type AdminPageContext,
 } from '#/actions/admin/render-page.tsx';
@@ -17,10 +18,8 @@ import { requireAdmin, sameOrigin } from '#/middleware/admin.ts';
 import { routes } from '#/routes.ts';
 import type { ArtistEditQuery, ArtistsAdminQuery } from '#/types/graphql.ts';
 import { EntityShows, PageLink } from '#/ui/admin/entity.tsx';
-import { AdminForm, type Field } from '#/ui/admin/form.tsx';
-import { ListTable, Search, TitleCell, toggleColumn } from '#/ui/admin/list-table.tsx';
-import { Message } from '#/ui/admin/message.tsx';
-import { HeaderAdd, Heading } from '#/ui/admin/page.tsx';
+import type { Field } from '#/ui/admin/form.tsx';
+import { TitleCell, toggleColumn } from '#/ui/admin/list-table.tsx';
 import { pinkLink } from '#/ui/admin/public/styles.ts';
 import { artworkUrl } from '#/ui/public/media.ts';
 
@@ -86,10 +85,6 @@ export const artistsList = createController(artists.list, {
         gql: context.admin.gql,
         searchParams: context.url.searchParams,
       });
-      const lastPage = pastLastPage(context.url, connection);
-      if (lastPage) {
-        return lastPage;
-      }
       const columns = [
         {
           styles: { width: '4rem' },
@@ -143,18 +138,7 @@ export const artistsList = createController(artists.list, {
             ),
         },
       ];
-
-      return renderAdminPage(
-        context,
-        <>
-          <Heading>{t('artists.heading')}</Heading>
-          <HeaderAdd href={artists.add.index.href()} label={t('artists.add')} />
-          <Message param="deleted" text={(count) => t('artists.deleted', { count })} />
-          <Search placeholder={t('artists.search')} />
-          <ListTable connection={connection} columns={columns} />
-        </>,
-        { title: t('artists.heading') }
-      );
+      return renderListPage(context, 'artists', { connection, columns });
     },
 
     action: listAction(deleteArtists, { flags: ['excludeFromSearch'], save: saveArtistFlag }),
@@ -162,17 +146,7 @@ export const artistsList = createController(artists.list, {
 });
 
 function addPage(context: AdminPageContext, failure?: SaveFailure) {
-  const t = getAdminT();
-  const label = t('artists.add');
-  return renderAdminPage(
-    context,
-    <>
-      <Heading>{label}</Heading>
-      <HeaderAdd href={artists.list.index.href()} label={t('artists.all')} />
-      <AdminForm fields={artistFields(t)} failure={failure} buttonLabel={label} />
-    </>,
-    { title: label, status: failure?.status }
-  );
+  return renderAddPage(context, 'artists', { fields: artistFields(getAdminT()), failure });
 }
 
 export const artistsAdd = createController(artists.add, {
@@ -186,29 +160,20 @@ async function editPage(context: AdminEditContext, failure?: SaveFailure) {
   if (!artist) {
     return renderAdminNotFound(context);
   }
-  const label = t('artists.edit');
   const artistShows = (shows?.edges ?? []).map(({ node }) => ({
     id: node.id,
     schedule: node.schedule,
     name: node.venue?.name ?? '',
   }));
-  return renderAdminPage(
-    context,
-    <>
-      <Heading>{label}</Heading>
-      <HeaderAdd href={artists.list.index.href()} label={t('artists.all')} />
+  return renderEditPage(context, 'artists', {
+    links: (
       <PageLink href={routes.artist.href({ slug: artist.slug })}>{t('artists.view')}</PageLink>
-      <Message text={t('artists.updated')} hidden={Boolean(failure)} />
-      <AdminForm
-        fields={artistFields(t, artist)}
-        data={artist}
-        failure={failure}
-        buttonLabel={label}
-        meta={artistShows.length > 0 && <EntityShows shows={artistShows} />}
-      />
-    </>,
-    { title: label, status: failure?.status }
-  );
+    ),
+    fields: artistFields(t, artist),
+    data: artist,
+    failure,
+    meta: artistShows.length > 0 && <EntityShows shows={artistShows} />,
+  });
 }
 
 export const artistsEdit = createController(artists.edit, {

@@ -49,7 +49,7 @@ export default createConfig({
       // The podcast's audio and uploaded media have no caption tracks
       files: [
         'web/app/actions/podcast/**/*.tsx',
-        'web/app/actions/admin/media/library.tsx',
+        'web/app/actions/admin/media/controller.tsx',
         'web/app/ui/admin/public/featured-media.tsx',
       ],
       rules: {

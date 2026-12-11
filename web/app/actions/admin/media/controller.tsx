@@ -2,44 +2,36 @@ import { css, unsafeHTML } from 'remix/component';
 import { createAction, createController } from 'remix/router';
 
 import {
-  backTo,
   formActions,
   listAction,
-  pastLastPage,
   renderAdminNotFound,
   renderAdminPage,
-  type AdminContext,
+  renderEditPage,
+  renderListPage,
   type AdminEditContext,
 } from '#/actions/admin/render-page.tsx';
-import { isRedirect, type SaveFailure } from '#/lib/admin/forms.ts';
+import type { SaveFailure } from '#/lib/admin/forms.ts';
 import { getAdminT, type TFunction } from '#/lib/i18n.ts';
 import { requireAdmin, sameOrigin } from '#/middleware/admin.ts';
 import { routes } from '#/routes.ts';
 import type { MediaAdminQuery, UploadsAdminQuery } from '#/types/graphql.ts';
-import { AdminForm, type Field } from '#/ui/admin/form.tsx';
-import { ListFilter, ListTable, Search, TitleCell } from '#/ui/admin/list-table.tsx';
+import type { Field } from '#/ui/admin/form.tsx';
+import { ListFilter, Thumbnail, TitleCell } from '#/ui/admin/list-table.tsx';
 import { Message } from '#/ui/admin/message.tsx';
-import { Alert, HeaderAdd, Heading } from '#/ui/admin/page.tsx';
-import { CoverPicker } from '#/ui/admin/public/cover-picker.tsx';
+import { Heading } from '#/ui/admin/page.tsx';
 import { MediaUploader } from '#/ui/admin/public/media-uploader.tsx';
 import { input, pinkLink } from '#/ui/admin/public/styles.ts';
 import { uploadUrl } from '#/ui/public/media.ts';
 import { merge, text } from '#/ui/public/styles.ts';
 
-import {
-  addAlbumCovers,
-  deleteMedia,
-  loadMedia,
-  loadMediaList,
-  searchAlbumCovers,
-  updateMedia,
-} from './library-data.ts';
+import { deleteMedia, loadMedia, loadMediaList, updateMedia } from './data.ts';
 
 const previewImage = css({ marginBlock: '0.625rem' });
 const player = css({ marginBlock: '0.625rem 1.25rem' });
 
-// Each route has its own controller, since controller middleware doesn't apply to nested route
-// maps.
+// The media list, upload and edit pages. Each route has its own controller, since controller
+// middleware doesn't apply to nested route maps. The album covers page is in album-covers.tsx, and
+// the pickers' JSON in picker.ts.
 
 const media = routes.admin.media;
 
@@ -72,17 +64,6 @@ function cropsOf(upload: { crops?: (Crop | null)[] | null; images?: (Crop | null
   return crops.sort((a, b) => a.width - b.width);
 }
 
-function thumbnail(upload: UploadRow) {
-  const [smallest] = cropsOf(upload as Parameters<typeof cropsOf>[0]);
-  return smallest ? (
-    <img
-      mix={css({ width: '4rem' })}
-      src={uploadUrl(upload.destination, smallest.fileName)}
-      alt=""
-    />
-  ) : null;
-}
-
 export const mediaList = createController(media.list, {
   middleware: [sameOrigin(), requireAdmin()],
   actions: {
@@ -90,14 +71,21 @@ export const mediaList = createController(media.list, {
       const t = getAdminT();
       const { searchParams } = context.url;
       const { uploads } = await loadMediaList({ gql: context.admin.gql, searchParams });
-      const lastPage = pastLastPage(context.url, uploads);
-      if (lastPage) {
-        return lastPage;
-      }
       const filterHref = (key: string, value: string) =>
         `${media.list.index.href()}?${new URLSearchParams({ [key]: value })}`;
       const columns = [
-        { styles: { width: '4rem' }, render: thumbnail },
+        {
+          styles: { width: '4rem' },
+          // A picture's crops, or the pictures that came with an audio file
+          render: (upload: UploadRow) => (
+            <Thumbnail
+              upload={{
+                destination: upload.destination,
+                crops: 'crops' in upload ? upload.crops : 'images' in upload ? upload.images : null,
+              }}
+            />
+          ),
+        },
         {
           label: t('media.title'),
           styles: { width: '60%' },
@@ -141,18 +129,14 @@ export const mediaList = createController(media.list, {
         </>
       );
 
-      return renderAdminPage(
-        context,
-        <>
-          <Heading>{t('media.heading')}</Heading>
-          <HeaderAdd href={media.upload.href()} label={t('media.add')} />
-          <Message param="deleted" text={(count) => t('media.deleted', { count })} />
+      return renderListPage(context, 'media', {
+        messages: (
           <Message param="added" text={(count) => t('media.albumCovers.added', { count })} />
-          <Search placeholder={t('media.search')} />
-          <ListTable connection={uploads} columns={columns} filters={filters} />
-        </>,
-        { title: t('media.heading') }
-      );
+        ),
+        connection: uploads,
+        columns,
+        filters,
+      });
     },
 
     action: listAction(deleteMedia),
@@ -160,7 +144,7 @@ export const mediaList = createController(media.list, {
 });
 
 export const mediaUpload = createAction(media.upload, {
-  middleware: [requireAdmin()],
+  middleware: [sameOrigin(), requireAdmin()],
   handler(context) {
     const t = getAdminT();
     const label = t('media.upload');
@@ -184,78 +168,6 @@ export const mediaUpload = createAction(media.upload, {
   },
 });
 
-async function renderAlbumCoversPage(context: AdminContext, options: { failed?: boolean } = {}) {
-  const t = getAdminT();
-  const { appleMusicAlbums: results } = await searchAlbumCovers({
-    gql: context.admin.gql,
-    searchParams: context.url.searchParams,
-  });
-  const label = t('media.albumCovers.heading');
-  let body;
-  if (results?.error) {
-    body = <Alert>{results.error}</Alert>;
-  } else if (!results) {
-    body = <p mix={css({ marginBlock: '1rem', ...text.sm })}>{t('media.albumCovers.hint')}</p>;
-  } else if (results.albums.length === 0) {
-    body = <p mix={css({ marginBlock: '2.5rem' })}>{t('media.albumCovers.empty')}</p>;
-  } else {
-    const albums = results.albums.map(({ id, name, artistName, releaseDate, cover, artwork }) => ({
-      id,
-      name,
-      artistName,
-      cover,
-      details: [
-        releaseDate?.slice(0, 4),
-        artwork.width && artwork.height && `${artwork.width} × ${artwork.height}`,
-      ]
-        .filter(Boolean)
-        .join(' · '),
-    }));
-    body = (
-      <CoverPicker
-        albums={albums}
-        labels={{
-          add: Array.from({ length: albums.length + 1 }, (_, count) =>
-            t('media.albumCovers.add', { count })
-          ),
-          adding: t('media.albumCovers.adding'),
-        }}
-      />
-    );
-  }
-  return renderAdminPage(
-    context,
-    <>
-      <Heading>{label}</Heading>
-      <Search placeholder={t('media.albumCovers.search')} />
-      <div mix={css({ clear: 'both' })}>
-        {options.failed && <Alert>{t('media.albumCovers.failed')}</Alert>}
-        {body}
-      </div>
-    </>,
-    { title: label, status: options.failed ? 502 : undefined }
-  );
-}
-
-export const mediaAlbumCovers = createController(media.albumCovers, {
-  middleware: [sameOrigin(), requireAdmin()],
-  actions: {
-    index(context) {
-      return renderAlbumCoversPage(context);
-    },
-
-    // Adds the picked covers, then goes to the media list, which says how many
-    async action(context) {
-      const formData = await context.request.formData();
-      const result = await addAlbumCovers({ gql: context.admin.gql, formData });
-      if (isRedirect(result)) {
-        return backTo(result);
-      }
-      return renderAlbumCoversPage(context, { failed: true });
-    },
-  },
-});
-
 function preview(upload: Media) {
   const url = uploadUrl(upload.destination, upload.fileName);
   if (upload.type === 'image' && 'crops' in upload) {
@@ -268,6 +180,7 @@ function preview(upload: Media) {
       />
     );
   }
+  // Uploaded media have no caption tracks
   if (upload.type === 'audio') {
     return <audio mix={player} controls src={url} />;
   }
@@ -421,29 +334,19 @@ async function editPage(context: AdminEditContext, failure?: SaveFailure) {
   if (!upload) {
     return renderAdminNotFound(context);
   }
-  const label = t('media.edit');
-  return renderAdminPage(
-    context,
-    <>
-      <Heading>{label}</Heading>
-      <Message text={t('media.updated')} hidden={Boolean(failure)} />
-      <AdminForm
-        fields={mediaFields(t, upload, failure?.values)}
-        data={upload}
-        failure={failure}
-        buttonLabel={t('media.update')}
-        meta={
-          <div mix={css({ marginBlock: '1.5rem', display: 'block' })}>
-            <h2 mix={css({ marginBottom: '0.5rem', ...text.sm, fontWeight: 700 })}>
-              {t('admin.details')}
-            </h2>
-            {details(t, upload)}
-          </div>
-        }
-      />
-    </>,
-    { title: label, status: failure?.status }
-  );
+  return renderEditPage(context, 'media', {
+    fields: mediaFields(t, upload, failure?.values),
+    data: upload,
+    failure,
+    meta: (
+      <div mix={css({ marginBlock: '1.5rem', display: 'block' })}>
+        <h2 mix={css({ marginBottom: '0.5rem', ...text.sm, fontWeight: 700 })}>
+          {t('admin.details')}
+        </h2>
+        {details(t, upload)}
+      </div>
+    ),
+  });
 }
 
 export const mediaEdit = createController(media.edit, {

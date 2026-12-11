@@ -107,13 +107,14 @@ function FieldInput(handle: Handle<{ field: Field; value: unknown; id: string }>
   };
 }
 
-type FormData = Record<string, unknown> | null;
+/** What the form is for, as it was saved: its fields read their values from it by `prop`. */
+type SavedData = Record<string, unknown> | null;
 
 /**
  * What a field shows: what's saved, or what was submitted when the save failed. A box that was
  * left unchecked isn't in what was submitted.
  */
-function fieldValue(field: Field, data?: FormData, values?: SaveFailure['values']) {
+function fieldValue(field: Field, data?: SavedData, values?: SaveFailure['values']) {
   if (!values) {
     return data?.[field.prop];
   }
@@ -124,9 +125,9 @@ function fieldValue(field: Field, data?: FormData, values?: SaveFailure['values'
   return field.prop in values ? values[field.prop] : data?.[field.prop];
 }
 
-interface AdminFormProps {
+export interface AdminFormProps {
   fields: Field[];
-  data?: FormData;
+  data?: SavedData;
   /** The save that just failed, whose fields the form shows again in place of what's saved. */
   failure?: SaveFailure;
   buttonLabel?: string;
@@ -141,7 +142,7 @@ interface AdminFormProps {
 
 /** A field with its label, for a form's own boxes, such as a post's date and status. */
 export function FormField(
-  handle: Handle<{ field: Field; data?: FormData; values?: SaveFailure['values'] }>
+  handle: Handle<{ field: Field; data?: SavedData; values?: SaveFailure['values'] }>
 ) {
   return () => {
     const { field, data, values } = handle.props;

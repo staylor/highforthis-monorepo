@@ -3,8 +3,8 @@ import { createAction } from 'remix/router';
 import { requireAdmin } from '#/middleware/admin.ts';
 import { routes } from '#/routes.ts';
 
-import { loadMediaPickerPage } from './data.ts';
-import { searchAlbumCovers } from './library-data.ts';
+import { searchAlbumCovers } from './data.ts';
+import { loadMediaPickerPage } from './picker-data.ts';
 
 // Uploads by type, and videos for the post editor's video block
 const mediaTypes = new Set(['image', 'audio', 'video']);

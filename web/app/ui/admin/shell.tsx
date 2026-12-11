@@ -12,7 +12,7 @@ import {
 } from '#/ui/public/styles.ts';
 
 import { getAdmin } from './context.tsx';
-import { adminHref, adminNav, isSectionActive, type NavSection } from './nav.ts';
+import { adminNav, isSectionActive, type NavSection } from './nav.ts';
 import { Icon } from './public/icon.tsx';
 import { NavCollapse } from './public/nav-collapse.tsx';
 
@@ -149,7 +149,7 @@ function SectionLink(handle: Handle<{ section: NavSection }>) {
       );
     }
 
-    const href = adminHref(section.path);
+    const { href } = section;
     if (section.signOut) {
       return (
         <form method="post" action={href} data-rmx-document>
@@ -172,11 +172,10 @@ function SectionLink(handle: Handle<{ section: NavSection }>) {
               {t(section.label)}
             </li>
             {section.pages.map((page) => {
-              const pageHref = adminHref(page.path);
-              const current = url.pathname === pageHref;
+              const current = url.pathname === page.href;
               return (
                 <li>
-                  <a href={pageHref} aria-current={current ? 'page' : undefined} mix={pageLink}>
+                  <a href={page.href} aria-current={current ? 'page' : undefined} mix={pageLink}>
                     {t(page.label)}
                   </a>
                 </li>
@@ -276,7 +275,7 @@ function Brand(handle: Handle<{ styles?: Styles }>) {
 
 export function AdminShell(handle: Handle<{ children?: RemixNode }>) {
   return () => {
-    const { t, url, pageKey = url.pathname } = getAdmin(handle);
+    const { t, url } = getAdmin(handle);
     return (
       <div mix={css({ minHeight: '100vh', backgroundColor: '#fff' })}>
         <a href="#main" mix={skipLink}>
@@ -396,7 +395,7 @@ export function AdminShell(handle: Handle<{ children?: RemixNode }>) {
           */}
           <main
             id="main"
-            data-rmx-key={pageKey}
+            data-rmx-key={url.pathname}
             tabIndex={-1}
             mix={css({
               position: 'relative',

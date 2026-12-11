@@ -1,110 +1,118 @@
+import { routes } from '#/routes.ts';
+
 import type { IconName } from './public/icon.tsx';
 
-// Paths are relative to /admin, except the site link, which opens the public site.
-
 interface NavPage {
-  path: string;
+  href: string;
   label: string;
 }
 
 export interface NavSection extends NavPage {
   icon: IconName;
-  /** Opens the public site in a new tab. */
+  /** Opens the public site in a new tab, so it has no href of its own. */
   site?: boolean;
-  /** Signs out: a button that posts to the path, since a link elsewhere mustn't sign you out. */
+  /** Signs out: a button that posts to the href, since a link elsewhere mustn't sign you out. */
   signOut?: boolean;
   pages?: NavPage[];
 }
 
-const listAndAdd = (path: string, all: string, add = 'nav.addNew'): NavPage[] => [
-  { path, label: all },
-  { path: `${path}/add`, label: add },
+const admin = routes.admin;
+
+/** A section's list and its add page. */
+const listAndAdd = (
+  section: { list: { index: { href(): string } }; add: { index: { href(): string } } },
+  all: string,
+  add = 'nav.addNew'
+): NavPage[] => [
+  { href: section.list.index.href(), label: all },
+  { href: section.add.index.href(), label: add },
 ];
 
 export const adminNav: NavSection[][] = [
   [
-    { path: '/', label: 'dashboard.label', icon: 'dashboard' },
-    { path: '', label: 'admin.viewSite', icon: 'external', site: true },
-    { path: '/logout', label: 'login.logout', icon: 'logout', signOut: true },
+    { href: admin.dashboard.href(), label: 'dashboard.label', icon: 'dashboard' },
+    { href: '', label: 'admin.viewSite', icon: 'external', site: true },
+    { href: admin.logout.href(), label: 'login.logout', icon: 'logout', signOut: true },
   ],
   [
     {
-      path: '/post',
+      href: admin.posts.list.index.href(),
       label: 'posts.heading',
       icon: 'post',
-      pages: listAndAdd('/post', 'posts.all'),
+      pages: listAndAdd(admin.posts, 'posts.all'),
     },
     {
-      path: '/media',
+      href: admin.media.list.index.href(),
       label: 'media.heading',
       icon: 'media',
       pages: [
-        { path: '/media', label: 'media.all' },
-        { path: '/media/upload', label: 'media.upload' },
-        { path: '/media/album-covers', label: 'media.albumCovers.heading' },
+        { href: admin.media.list.index.href(), label: 'media.all' },
+        { href: admin.media.upload.href(), label: 'media.upload' },
+        { href: admin.media.albumCovers.index.href(), label: 'media.albumCovers.heading' },
       ],
     },
   ],
   [
-    { path: '/video', label: 'videos.heading', icon: 'video' },
+    { href: admin.videos.list.index.href(), label: 'videos.heading', icon: 'video' },
     {
-      path: '/show',
+      href: admin.shows.list.index.href(),
       label: 'shows.heading',
       icon: 'calendar',
       pages: [
-        ...listAndAdd('/show', 'shows.all'),
-        { path: '/show/bulk', label: 'shows.bulk.nav' },
-        { path: '/show/listings', label: 'shows.listings.nav' },
+        ...listAndAdd(admin.shows, 'shows.all'),
+        { href: admin.shows.bulk.index.href(), label: 'shows.bulk.nav' },
+        { href: admin.shows.listings.index.href(), label: 'shows.listings.nav' },
       ],
     },
     {
-      path: '/podcast',
+      href: admin.podcasts.list.index.href(),
       label: 'podcasts.heading',
       icon: 'podcast',
-      pages: listAndAdd('/podcast', 'podcasts.all'),
+      pages: listAndAdd(admin.podcasts, 'podcasts.all'),
     },
   ],
   [
     {
-      path: '/artist',
+      href: admin.artists.list.index.href(),
       label: 'artists.heading',
       icon: 'artist',
-      pages: listAndAdd('/artist', 'artists.all'),
+      pages: listAndAdd(admin.artists, 'artists.all'),
     },
     {
-      path: '/venue',
+      href: admin.venues.list.index.href(),
       label: 'venues.heading',
       icon: 'venue',
-      pages: listAndAdd('/venue', 'venues.all'),
+      pages: listAndAdd(admin.venues, 'venues.all'),
     },
   ],
   [
     {
-      path: '/user',
+      href: admin.users.list.index.href(),
       label: 'users.heading',
       icon: 'users',
-      pages: listAndAdd('/user', 'users.all', 'users.add'),
+      pages: listAndAdd(admin.users, 'users.all', 'users.add'),
     },
-    { path: '/passkeys', label: 'passkeys.heading', icon: 'key' },
+    { href: admin.passkeys.list.index.href(), label: 'passkeys.heading', icon: 'key' },
     {
-      path: '/settings',
+      href: admin.settings.site.index.href(),
       label: 'settings.label',
       icon: 'settings',
       pages: [
-        { path: '/settings/site', label: 'settings.site.label' },
-        { path: '/settings/media', label: 'settings.media.label' },
-        { path: '/settings/podcast', label: 'settings.podcast.label' },
+        { href: admin.settings.site.index.href(), label: 'settings.site.label' },
+        { href: admin.settings.media.index.href(), label: 'settings.media.label' },
+        { href: admin.settings.podcast.index.href(), label: 'settings.podcast.label' },
       ],
     },
   ],
 ];
 
-export const adminHref = (path: string) => (path === '/' ? '/admin' : `/admin${path}`);
+// The part of the admin a path is in: its first segment after /admin, or none for the dashboard
+const area = (path: string) => path.split('/')[2];
 
+/** Whether a page is in a section: any page under its part of the admin, such as an edit page. */
 export function isSectionActive(section: NavSection, pathname: string): boolean {
-  if (section.site) {
+  if (section.site || (pathname !== '/admin' && !pathname.startsWith('/admin/'))) {
     return false;
   }
-  const href = adminHref(section.path);
-  return pathname === href || (href !== '/admin' && pathname.startsWith(`${href}/`));
+  return area(section.href) === area(pathname);
 }

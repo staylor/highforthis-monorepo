@@ -7,9 +7,10 @@ import { mediaField } from '#/actions/admin/media/field.tsx';
 import {
   formActions,
   listAction,
-  pastLastPage,
+  renderAddPage,
   renderAdminNotFound,
-  renderAdminPage,
+  renderEditPage,
+  renderListPage,
   type AdminEditContext,
   type AdminPageContext,
 } from '#/actions/admin/render-page.tsx';
@@ -19,10 +20,8 @@ import { getAdminT, type TFunction } from '#/lib/i18n.ts';
 import { requireAdmin, sameOrigin } from '#/middleware/admin.ts';
 import { routes } from '#/routes.ts';
 import type { PostEditQuery, PostsAdminQuery } from '#/types/graphql.ts';
-import { AdminForm, FormField, type Field } from '#/ui/admin/form.tsx';
-import { ListTable, Search, TitleCell } from '#/ui/admin/list-table.tsx';
-import { Message } from '#/ui/admin/message.tsx';
-import { HeaderAdd, Heading } from '#/ui/admin/page.tsx';
+import { FormField, type Field } from '#/ui/admin/form.tsx';
+import { TitleCell } from '#/ui/admin/list-table.tsx';
 import { PostEditor } from '#/ui/admin/public/editor/post-editor.tsx';
 import { HeadingField } from '#/ui/admin/public/heading-field.tsx';
 import { button, input } from '#/ui/admin/public/styles.ts';
@@ -199,22 +198,13 @@ function meta(t: TFunction, post?: Post, values?: Values) {
 
 function addPage(context: AdminPageContext, failure?: SaveFailure) {
   const t = getAdminT();
-  const label = t('posts.add');
   const values = failure?.values;
-  return renderAdminPage(
-    context,
-    <>
-      <Heading>{label}</Heading>
-      <AdminForm
-        fields={bodyFields(t, undefined, values)}
-        failure={failure}
-        buttonLabel={label}
-        info={info(t, undefined, values)}
-        meta={meta(t, undefined, values)}
-      />
-    </>,
-    { title: label, status: failure?.status }
-  );
+  return renderAddPage(context, 'posts', {
+    fields: bodyFields(t, undefined, values),
+    failure,
+    info: info(t, undefined, values),
+    meta: meta(t, undefined, values),
+  });
 }
 
 async function editPage(context: AdminEditContext, failure?: SaveFailure) {
@@ -223,24 +213,14 @@ async function editPage(context: AdminEditContext, failure?: SaveFailure) {
   if (!post) {
     return renderAdminNotFound(context);
   }
-  const label = t('posts.edit');
   const values = failure?.values;
-  return renderAdminPage(
-    context,
-    <>
-      <Heading>{label}</Heading>
-      <Message text={t('posts.updated')} hidden={Boolean(failure)} />
-      <AdminForm
-        fields={bodyFields(t, post, values)}
-        data={post}
-        failure={failure}
-        buttonLabel={t('posts.update')}
-        info={info(t, post, values)}
-        meta={meta(t, post, values)}
-      />
-    </>,
-    { title: label, status: failure?.status }
-  );
+  return renderEditPage(context, 'posts', {
+    fields: bodyFields(t, post, values),
+    data: post,
+    failure,
+    info: info(t, post, values),
+    meta: meta(t, post, values),
+  });
 }
 
 export const postsList = createController(posts.list, {
@@ -252,10 +232,6 @@ export const postsList = createController(posts.list, {
         gql: context.admin.gql,
         searchParams: context.url.searchParams,
       });
-      const lastPage = pastLastPage(context.url, connection);
-      if (lastPage) {
-        return lastPage;
-      }
       const columns = [
         {
           label: t('posts.title'),
@@ -278,17 +254,7 @@ export const postsList = createController(posts.list, {
         },
       ];
 
-      return renderAdminPage(
-        context,
-        <>
-          <Heading>{t('posts.heading')}</Heading>
-          <HeaderAdd href={posts.add.index.href()} label={t('posts.add')} />
-          <Message param="deleted" text={(count) => t('posts.deleted', { count })} />
-          <Search placeholder={t('posts.search')} />
-          <ListTable connection={connection} columns={columns} />
-        </>,
-        { title: t('posts.heading') }
-      );
+      return renderListPage(context, 'posts', { connection, columns });
     },
 
     action: listAction(deletePosts),

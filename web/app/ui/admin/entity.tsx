@@ -5,7 +5,6 @@ import { text } from '#/ui/public/styles.ts';
 import { formatSchedule } from '#/ui/shows/utils.ts';
 
 import { getAdmin } from './context.tsx';
-import { documentLoad } from './links.ts';
 import { label, pinkLink } from './public/styles.ts';
 
 export function PageLink(handle: Handle<{ href: string; children?: RemixNode }>) {
@@ -14,13 +13,7 @@ export function PageLink(handle: Handle<{ href: string; children?: RemixNode }>)
       href={handle.props.href}
       target="_blank"
       rel="noreferrer"
-      mix={css({
-        marginInline: '1rem',
-        display: 'inline-block',
-        ...text.sm,
-        color: 'var(--pink-text)',
-        textDecoration: 'underline',
-      })}
+      mix={[pinkLink, css({ marginInline: '1rem', display: 'inline-block', ...text.sm })]}
     >
       {handle.props.children}
     </a>
@@ -50,13 +43,12 @@ export function EntityShows(handle: Handle<{ shows: EntityShow[] }>) {
       const href = routes.admin.shows.edit.index.href({ id: show.id });
       return (
         <li mix={css({ marginBlock: '0.75rem' })}>
-          <a href={href} data-rmx-document={documentLoad(href)} mix={pinkLink}>
+          <a href={href} mix={pinkLink}>
             {date.formatted}/{date.year} {show.name}
           </a>
         </li>
       );
     };
-    const addHref = routes.admin.shows.add.index.href();
     return (
       <div mix={css({ marginBlock: '1.5rem', display: 'block' })}>
         <span mix={label}>{t('entity.shows')}</span>
@@ -70,8 +62,7 @@ export function EntityShows(handle: Handle<{ shows: EntityShow[] }>) {
           </details>
         )}
         <a
-          href={addHref}
-          data-rmx-document={documentLoad(addHref)}
+          href={routes.admin.shows.add.index.href()}
           mix={css({ marginTop: '2rem', display: 'inline-block', textDecoration: 'underline' })}
         >
           {t('shows.add')}
