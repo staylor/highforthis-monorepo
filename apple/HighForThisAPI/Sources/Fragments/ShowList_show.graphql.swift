@@ -6,7 +6,7 @@
 
 nonisolated public struct ShowList_show: HighForThisAPI.SelectionSet, Fragment {
   public static var fragmentDefinition: StaticString {
-    #"fragment ShowList_show on Show { __typename id title artists { __typename id name appleMusic { __typename id artwork { __typename ...Artwork_artwork } } } schedule { __typename localDate } venue { __typename id address city name state } }"#
+    #"fragment ShowList_show on Show { __typename id title artists { __typename id name appleMusic { __typename artwork { __typename ...Artwork_artwork } } } schedule { __typename localDate } venue { __typename id address city name state } }"#
   }
 
   @_spi(Unsafe) public let __data: DataDict
@@ -63,14 +63,12 @@ nonisolated public struct ShowList_show: HighForThisAPI.SelectionSet, Fragment {
       @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Objects.AppleMusicData }
       @_spi(Execution) public static var __selections: [ApolloAPI.Selection] { [
         .field("__typename", String.self),
-        .field("id", String?.self),
         .field("artwork", Artwork?.self),
       ] }
       @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
         ShowList_show.Artist.AppleMusic.self
       ] }
 
-      public var id: String? { __data["id"] }
       public var artwork: Artwork? { __data["artwork"] }
 
       /// Artist.AppleMusic.Artwork

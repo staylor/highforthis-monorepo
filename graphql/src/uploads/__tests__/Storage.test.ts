@@ -224,17 +224,12 @@ describe('storeFile', () => {
     }
   );
 
-  it("reads an audio file's tags and length, and stores its cover", async () => {
+  it("reads an audio file's title and length, and stores its cover the right way up", async () => {
     const stored = await storeFile(await fixture('tone.mp3', 'audio/mpeg'), uploadDir);
 
     expect(stored).toMatchObject({
       type: 'audio',
       title: 'Test Tone',
-      artist: ['The Testers'],
-      albumArtist: ['Various'],
-      album: 'Fixtures',
-      genre: ['Electronic'],
-      year: 2024,
       images: [
         { fileName: expect.stringMatching(/^[0-9a-f]{16}-cover-0\.jpg$/), width: 64, height: 64 },
       ],
@@ -243,6 +238,23 @@ describe('storeFile', () => {
     await expect(
       fs.access(path.join(uploadDir, stored.destination, stored.images?.[0].fileName ?? ''))
     ).resolves.toBeUndefined();
+  });
+
+  it('rotates an embedded audio cover with EXIF orientation right-way-up', async () => {
+    const sideways = await sharp({
+      create: { width: 20, height: 10, channels: 3, background: { r: 20, g: 40, b: 80 } },
+    })
+      .withMetadata({ orientation: 6 })
+      .jpeg()
+      .toBuffer();
+    const audio = new Audio({ uploadDir, settings: { crops: [] } });
+    await audio.setFileProps(new File([''], 'song.mp3', { type: 'audio/mpeg' }));
+
+    const [cover] = await audio.extractCovers([
+      { format: 'image/jpeg', data: new Uint8Array(sideways) },
+    ]);
+
+    expect(cover).toMatchObject({ width: 10, height: 20 });
   });
 
   // save() swallowed the error, and its cleanup never saw the covers written before it
@@ -269,9 +281,6 @@ describe('storeFile', () => {
     expect(stored).toMatchObject({
       type: 'audio',
       title: 'Test Tone',
-      artist: ['The Testers'],
-      album: 'Fixtures',
-      year: 2024,
       duration: 1,
     });
   });
@@ -296,20 +305,14 @@ describe('storeFile', () => {
     expect(path.extname(stored.fileName)).toBe(extension);
   });
 
-  it('stores audio and video whose details cannot be read, without them', async () => {
-    const audio = await storeFile(
-      new File(['not audio'], 'song.mp3', { type: 'audio/mpeg' }),
-      uploadDir
-    );
-    const video = await storeFile(
-      new File(['not video'], 'clip.mp4', { type: 'video/mp4' }),
-      uploadDir
-    );
-
-    expect(audio).toMatchObject({ type: 'audio', title: '', artist: [], fileSize: 9 });
-    expect(audio.duration).toBeUndefined();
-    expect(video).toMatchObject({ type: 'video', fileSize: 9 });
-    expect(video.width).toBeUndefined();
+  it('turns down audio and video that cannot be read, and removes what it wrote', async () => {
+    await expect(
+      storeFile(new File(['not audio'], 'song.mp3', { type: 'audio/mpeg' }), uploadDir)
+    ).rejects.toThrow('not audio that can be read');
+    await expect(
+      storeFile(new File(['not video'], 'clip.mp4', { type: 'video/mp4' }), uploadDir)
+    ).rejects.toThrow('not video that can be read');
+    await expect(filesIn(uploadDir)).resolves.toEqual([]);
   });
 
   it('copies an image and its crops to the bucket, then removes them from the upload folder', async () => {

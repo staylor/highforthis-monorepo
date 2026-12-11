@@ -8,7 +8,6 @@ query Show($id: String!) {
       name
       slug
       appleMusic {
-        id
         artwork {
           ...Artwork_artwork
         }

@@ -79,7 +79,7 @@ export const youtubeUrl = (dataId: string) =>
  * than take over a phone's screen.
  */
 export const youtubePlayer = (dataId: string) => ({
-  src: `https://www.youtube.com/embed/${dataId}?autoplay=1&playsinline=1`,
+  src: `https://www.youtube.com/embed/${encodeURIComponent(dataId)}?autoplay=1&playsinline=1`,
   allow: 'autoplay; encrypted-media; picture-in-picture',
   allowFullScreen: true,
 });

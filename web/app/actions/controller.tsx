@@ -40,7 +40,6 @@ import {
   prefetchRootData,
   renderNotFound,
   renderPage,
-  type RootData,
   siteName,
   siteUrl,
 } from './render-page.tsx';
@@ -64,7 +63,7 @@ const sortedStats = Object.fromEntries(Object.entries(songCounts).sort(([, a], [
 const prefetch = [prefetchRootData()];
 
 // Cache crawler responses only when their links use the configured site URL.
-const crawlerCacheControl = (root: RootData) =>
+const crawlerCacheControl = (root: { siteSettings?: { siteUrl?: string | null } | null }) =>
   root.siteSettings?.siteUrl ? 'public, max-age=3600' : 'no-store';
 
 export default createController(routes, {
@@ -301,8 +300,11 @@ export default createController(routes, {
 
     async podcastFeed(context) {
       const data = await context.gql.query<PodcastFeedQuery>(feedQuery, { first: ALL_EPISODES });
-      return new Response(feedTemplate(data, context.url.origin), {
-        headers: { 'Content-Type': 'application/xml' },
+      return new Response(feedTemplate(data, siteUrl(context, data)), {
+        headers: {
+          'Cache-Control': crawlerCacheControl(data),
+          'Content-Type': 'application/xml',
+        },
       });
     },
 

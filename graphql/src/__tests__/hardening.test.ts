@@ -6,7 +6,7 @@ import type { AppContext } from '#/context.ts';
 import { errorOptions, QUERY_LIMITS, queryLimits } from '#/hardening.ts';
 
 const typeDefs = `#graphql
-  type Show { id: String, artists: [Artist] }
+  type Show { id: String, artists: [Artist], related(first: Int, last: Int): ShowConnection }
   type Artist { name: String, show: Show }
   type ShowConnection { edges: [Show] }
   type Query {
@@ -150,6 +150,25 @@ describe('hardening', () => {
 
       expect(result.status).toBe(400);
       expect(result.errors?.[0].message).toMatch(/deep/);
+    });
+
+    it('counts paged list queries even when first and last are omitted', async () => {
+      const roots = Array.from(
+        { length: QUERY_LIMITS.rootFields - 1 },
+        (_, i) => `s${i}: shows { edges { id } }`
+      );
+      const query = `{ ${roots.join(' ')} show { a: related(first: 1) { edges { id } } b: related(first: 1) { edges { id } } } }`;
+
+      const result = await run(query);
+
+      expect(result.status).toBe(400);
+      expect(result.errors?.[0].message).toMatch(/page through at most/);
+    });
+
+    it('disables introspection outside development', async () => {
+      const result = await run('{ __schema { types { name } } }');
+
+      expect(result.errors?.[0].message).toMatch(/introspection/i);
     });
   });
 

@@ -69,3 +69,14 @@ export function cropFor<Crop extends { fileName: string; width: number }>(
 
 /** Apple Music's artwork URL at a size: it has {w} and {h} placeholders. */
 export const artworkUrl = (url: string, size: number) => url.replace(/\{[wh]\}/g, String(size));
+
+/** Keeps an external HTTP(S) URL safe for an href, or null for any other scheme. */
+export function externalUrl(raw?: string | null): string | null {
+  if (!raw || !URL.canParse(raw)) {
+    return null;
+  }
+  const { protocol, hostname, username, password } = new URL(raw);
+  return (protocol === 'https:' || protocol === 'http:') && hostname && !username && !password
+    ? raw
+    : null;
+}

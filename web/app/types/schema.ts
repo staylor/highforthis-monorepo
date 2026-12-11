@@ -22,7 +22,6 @@ export type AlbumNode = LexicalNode & {
   name?: Maybe<Scalars['String']['output']>;
   type?: Maybe<Scalars['String']['output']>;
   url?: Maybe<Scalars['String']['output']>;
-  version?: Maybe<Scalars['Int']['output']>;
 };
 
 export type AppleMusicAlbum = {
@@ -53,8 +52,6 @@ export type AppleMusicArtwork = {
   height?: Maybe<Scalars['Int']['output']>;
   textColor1?: Maybe<Scalars['String']['output']>;
   textColor2?: Maybe<Scalars['String']['output']>;
-  textColor3?: Maybe<Scalars['String']['output']>;
-  textColor4?: Maybe<Scalars['String']['output']>;
   url?: Maybe<Scalars['String']['output']>;
   width?: Maybe<Scalars['Int']['output']>;
 };
@@ -64,8 +61,6 @@ export type AppleMusicArtworkInput = {
   height?: InputMaybe<Scalars['Int']['input']>;
   textColor1?: InputMaybe<Scalars['String']['input']>;
   textColor2?: InputMaybe<Scalars['String']['input']>;
-  textColor3?: InputMaybe<Scalars['String']['input']>;
-  textColor4?: InputMaybe<Scalars['String']['input']>;
   url?: InputMaybe<Scalars['String']['input']>;
   width?: InputMaybe<Scalars['Int']['input']>;
 };
@@ -73,14 +68,12 @@ export type AppleMusicArtworkInput = {
 export type AppleMusicData = {
   __typename?: 'AppleMusicData';
   artwork?: Maybe<AppleMusicArtwork>;
-  genreNames?: Maybe<Array<Scalars['String']['output']>>;
   id?: Maybe<Scalars['String']['output']>;
   url?: Maybe<Scalars['String']['output']>;
 };
 
 export type AppleMusicDataInput = {
   artwork?: InputMaybe<AppleMusicArtworkInput>;
-  genreNames?: InputMaybe<Array<Scalars['String']['input']>>;
   id?: InputMaybe<Scalars['String']['input']>;
   url?: InputMaybe<Scalars['String']['input']>;
 };
@@ -112,22 +105,17 @@ export type ArtistEdge = {
 
 export type AudioUpload = MediaUpload & {
   __typename?: 'AudioUpload';
-  album?: Maybe<Scalars['String']['output']>;
-  albumArtist?: Maybe<Array<Maybe<Scalars['String']['output']>>>;
-  artist?: Maybe<Array<Maybe<Scalars['String']['output']>>>;
   description?: Maybe<Scalars['String']['output']>;
   destination: Scalars['String']['output'];
   duration?: Maybe<Scalars['Float']['output']>;
   fileName: Scalars['String']['output'];
   fileSize: Scalars['Int']['output'];
-  genre?: Maybe<Array<Maybe<Scalars['String']['output']>>>;
   id: Scalars['String']['output'];
   images?: Maybe<Array<Maybe<ImageUploadCrop>>>;
   mimeType: Scalars['String']['output'];
   originalName: Scalars['String']['output'];
   title?: Maybe<Scalars['String']['output']>;
   type: Scalars['String']['output'];
-  year?: Maybe<Scalars['Int']['output']>;
 };
 
 export type BulkCreateShowInput = {
@@ -147,12 +135,7 @@ export type BulkCreateShowsResult = {
 export type CodeNode = ElementNodeType & LexicalNode & {
   __typename?: 'CodeNode';
   children?: Maybe<Array<Maybe<EditorNode>>>;
-  direction?: Maybe<ElementDirection>;
-  format?: Maybe<Scalars['Int']['output']>;
-  indent?: Maybe<Scalars['Int']['output']>;
-  language?: Maybe<Scalars['String']['output']>;
   type?: Maybe<Scalars['String']['output']>;
-  version?: Maybe<Scalars['Int']['output']>;
 };
 
 export type CreateArtistInput = {
@@ -276,20 +259,12 @@ export type ElementDirection = typeof ElementDirection[keyof typeof ElementDirec
 export type ElementNode = ElementNodeType & LexicalNode & {
   __typename?: 'ElementNode';
   children?: Maybe<Array<Maybe<EditorNode>>>;
-  direction?: Maybe<ElementDirection>;
-  format?: Maybe<Scalars['Int']['output']>;
-  indent?: Maybe<Scalars['Int']['output']>;
   type?: Maybe<Scalars['String']['output']>;
-  version?: Maybe<Scalars['Int']['output']>;
 };
 
 export type ElementNodeType = {
   children?: Maybe<Array<Maybe<EditorNode>>>;
-  direction?: Maybe<ElementDirection>;
-  format?: Maybe<Scalars['Int']['output']>;
-  indent?: Maybe<Scalars['Int']['output']>;
   type?: Maybe<Scalars['String']['output']>;
-  version?: Maybe<Scalars['Int']['output']>;
 };
 
 export type EntityArg = {
@@ -313,12 +288,8 @@ export type FileUpload = MediaUpload & {
 export type HeadingNode = ElementNodeType & LexicalNode & {
   __typename?: 'HeadingNode';
   children?: Maybe<Array<Maybe<EditorNode>>>;
-  direction?: Maybe<ElementDirection>;
-  format?: Maybe<Scalars['Int']['output']>;
-  indent?: Maybe<Scalars['Int']['output']>;
   tag?: Maybe<HeadingTag>;
   type?: Maybe<Scalars['String']['output']>;
-  version?: Maybe<Scalars['Int']['output']>;
 };
 
 export const HeadingTag = {
@@ -334,13 +305,8 @@ export type HeadingTag = typeof HeadingTag[keyof typeof HeadingTag];
 export type ImageNode = ElementNodeType & LexicalNode & {
   __typename?: 'ImageNode';
   children?: Maybe<Array<Maybe<EditorNode>>>;
-  direction?: Maybe<ElementDirection>;
-  format?: Maybe<Scalars['Int']['output']>;
   image?: Maybe<ImageUpload>;
-  indent?: Maybe<Scalars['Int']['output']>;
-  size?: Maybe<Scalars['String']['output']>;
   type?: Maybe<Scalars['String']['output']>;
-  version?: Maybe<Scalars['Int']['output']>;
 };
 
 export type ImageUpload = MediaUpload & {
@@ -381,13 +347,11 @@ export type ImportListingsResult = {
 
 export type LexicalNode = {
   type?: Maybe<Scalars['String']['output']>;
-  version?: Maybe<Scalars['Int']['output']>;
 };
 
 export type LinebreakNode = LexicalNode & {
   __typename?: 'LinebreakNode';
   type?: Maybe<Scalars['String']['output']>;
-  version?: Maybe<Scalars['Int']['output']>;
 };
 
 /** A descendant of a list in reading order. A direct child's parentIndex is null. */
@@ -403,28 +367,18 @@ export type ListEntry = {
 
 export type ListItemNode = ElementNodeType & LexicalNode & {
   __typename?: 'ListItemNode';
-  checked?: Maybe<Scalars['Boolean']['output']>;
   children?: Maybe<Array<Maybe<EditorNode>>>;
-  direction?: Maybe<ElementDirection>;
-  format?: Maybe<Scalars['Int']['output']>;
-  indent?: Maybe<Scalars['Int']['output']>;
   type?: Maybe<Scalars['String']['output']>;
-  value?: Maybe<Scalars['Int']['output']>;
-  version?: Maybe<Scalars['Int']['output']>;
 };
 
 export type ListNode = ElementNodeType & LexicalNode & {
   __typename?: 'ListNode';
   children?: Maybe<Array<Maybe<EditorNode>>>;
-  direction?: Maybe<ElementDirection>;
   /** All list items, nested lists, text runs and line breaks at every depth. */
   entries: Array<ListEntry>;
-  format?: Maybe<Scalars['Int']['output']>;
-  indent?: Maybe<Scalars['Int']['output']>;
   listType?: Maybe<ListType>;
   start?: Maybe<Scalars['Int']['output']>;
   type?: Maybe<Scalars['String']['output']>;
-  version?: Maybe<Scalars['Int']['output']>;
 };
 
 export const ListType = {
@@ -823,10 +777,8 @@ export type QueryArtistArgs = {
 
 export type QueryArtistsArgs = {
   after?: InputMaybe<Scalars['String']['input']>;
-  before?: InputMaybe<Scalars['String']['input']>;
   filtered?: InputMaybe<Scalars['Boolean']['input']>;
   first?: InputMaybe<Scalars['Int']['input']>;
-  last?: InputMaybe<Scalars['Int']['input']>;
   search?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -843,9 +795,7 @@ export type QueryPodcastArgs = {
 
 export type QueryPodcastsArgs = {
   after?: InputMaybe<Scalars['String']['input']>;
-  before?: InputMaybe<Scalars['String']['input']>;
   first?: InputMaybe<Scalars['Int']['input']>;
-  last?: InputMaybe<Scalars['Int']['input']>;
   search?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -858,9 +808,7 @@ export type QueryPostArgs = {
 
 export type QueryPostsArgs = {
   after?: InputMaybe<Scalars['String']['input']>;
-  before?: InputMaybe<Scalars['String']['input']>;
   first?: InputMaybe<Scalars['Int']['input']>;
-  last?: InputMaybe<Scalars['Int']['input']>;
   search?: InputMaybe<Scalars['String']['input']>;
   status?: InputMaybe<PostStatus>;
 };
@@ -882,9 +830,7 @@ export type QueryShowsArgs = {
   after?: InputMaybe<Scalars['String']['input']>;
   artist?: InputMaybe<EntityArg>;
   attended?: InputMaybe<Scalars['Boolean']['input']>;
-  before?: InputMaybe<Scalars['String']['input']>;
   first?: InputMaybe<Scalars['Int']['input']>;
-  last?: InputMaybe<Scalars['Int']['input']>;
   latest?: InputMaybe<Scalars['Boolean']['input']>;
   mostRecentYear?: InputMaybe<Scalars['Boolean']['input']>;
   order?: InputMaybe<ShowOrder>;
@@ -896,9 +842,7 @@ export type QueryShowsArgs = {
 
 export type QueryUploadsArgs = {
   after?: InputMaybe<Scalars['String']['input']>;
-  before?: InputMaybe<Scalars['String']['input']>;
   first?: InputMaybe<Scalars['Int']['input']>;
-  last?: InputMaybe<Scalars['Int']['input']>;
   mimeType?: InputMaybe<Scalars['String']['input']>;
   search?: InputMaybe<Scalars['String']['input']>;
   type?: InputMaybe<Scalars['String']['input']>;
@@ -912,9 +856,7 @@ export type QueryUserArgs = {
 
 export type QueryUsersArgs = {
   after?: InputMaybe<Scalars['String']['input']>;
-  before?: InputMaybe<Scalars['String']['input']>;
   first?: InputMaybe<Scalars['Int']['input']>;
-  last?: InputMaybe<Scalars['Int']['input']>;
   search?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -932,10 +874,8 @@ export type QueryVenueListingsArgs = {
 
 export type QueryVenuesArgs = {
   after?: InputMaybe<Scalars['String']['input']>;
-  before?: InputMaybe<Scalars['String']['input']>;
   filtered?: InputMaybe<Scalars['Boolean']['input']>;
   first?: InputMaybe<Scalars['Int']['input']>;
-  last?: InputMaybe<Scalars['Int']['input']>;
   search?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -958,11 +898,7 @@ export type QueryVideosArgs = {
 export type QuoteNode = ElementNodeType & LexicalNode & {
   __typename?: 'QuoteNode';
   children?: Maybe<Array<Maybe<EditorNode>>>;
-  direction?: Maybe<ElementDirection>;
-  format?: Maybe<Scalars['Int']['output']>;
-  indent?: Maybe<Scalars['Int']['output']>;
   type?: Maybe<Scalars['String']['output']>;
-  version?: Maybe<Scalars['Int']['output']>;
 };
 
 export type RootNodeInput = {
@@ -1078,15 +1014,9 @@ export const TextModeType = {
 export type TextModeType = typeof TextModeType[keyof typeof TextModeType];
 export type TextNode = LexicalNode & {
   __typename?: 'TextNode';
-  detail?: Maybe<Scalars['Int']['output']>;
   format?: Maybe<Scalars['Int']['output']>;
-  mode?: Maybe<TextModeType>;
-  style?: Maybe<Scalars['String']['output']>;
   text?: Maybe<Scalars['String']['output']>;
-  textFormat?: Maybe<Scalars['Int']['output']>;
-  textStyle?: Maybe<Scalars['String']['output']>;
   type?: Maybe<Scalars['String']['output']>;
-  version?: Maybe<Scalars['Int']['output']>;
 };
 
 export type UpdateArtistInput = {
@@ -1277,11 +1207,7 @@ export type VideoEdge = {
 export type VideoNode = ElementNodeType & LexicalNode & {
   __typename?: 'VideoNode';
   children?: Maybe<Array<Maybe<EditorNode>>>;
-  direction?: Maybe<ElementDirection>;
-  format?: Maybe<Scalars['Int']['output']>;
-  indent?: Maybe<Scalars['Int']['output']>;
   type?: Maybe<Scalars['String']['output']>;
-  version?: Maybe<Scalars['Int']['output']>;
   video?: Maybe<Video>;
 };
 

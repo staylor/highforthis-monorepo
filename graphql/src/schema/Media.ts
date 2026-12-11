@@ -43,11 +43,6 @@ const Media = `#graphql
     mimeType: String!
     type: String!
     fileSize: Int!
-    artist: [String]
-    album: String
-    albumArtist: [String]
-    genre: [String]
-    year: Int
     duration: Float
     images: [ImageUploadCrop]
   }
@@ -96,8 +91,6 @@ const Media = `#graphql
     uploads(
       first: Int
       after: String
-      last: Int
-      before: String
       type: String
       mimeType: String
       search: String

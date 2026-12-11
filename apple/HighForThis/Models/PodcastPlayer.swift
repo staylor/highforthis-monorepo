@@ -30,8 +30,11 @@ final class PodcastPlayer {
     @ObservationIgnored private var itemObservation: NSKeyValueObservation?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var timeObserver: Any?
+    @ObservationIgnored private var seekRevision = 0
+    @ObservationIgnored private var isSeeking = false
     #if os(watchOS)
     @ObservationIgnored private var playbackObservation: NSKeyValueObservation?
+    @ObservationIgnored private var durationObservation: NSKeyValueObservation?
     #elseif os(iOS) || os(tvOS)
     @ObservationIgnored private var nowPlayingSession: MPNowPlayingSession?
     #endif
@@ -49,7 +52,7 @@ final class PodcastPlayer {
         timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 1, preferredTimescale: 600), queue: .main) {
             @Sendable [weak self] _ in
             Task { @MainActor in
-                guard let self, self.episode != nil else { return }
+                guard let self, self.episode != nil, !self.isSeeking else { return }
                 let seconds = self.player.currentTime().seconds
                 if seconds.isFinite { self.elapsed = max(0, seconds) }
             }
@@ -129,7 +132,10 @@ final class PodcastPlayer {
                 #if os(iOS) || os(tvOS)
                 _ = await nowPlayingSession?.becomeActiveIfPossible()
                 #endif
-                if hasEnded { await player.seek(to: .zero) }
+                if hasEnded {
+                    await player.seek(to: .zero)
+                    if self.revision == revision { elapsed = 0 }
+                }
                 try Task.checkCancellation()
                 guard self.revision == revision else { return }
                 hasEnded = false
@@ -164,8 +170,11 @@ final class PodcastPlayer {
         pause()
         player.replaceCurrentItem(with: nil)
         itemObservation = nil
+        seekRevision += 1
+        isSeeking = false
         episode = nil
         #if os(watchOS)
+        durationObservation = nil
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
         #endif
         elapsed = 0
@@ -177,8 +186,16 @@ final class PodcastPlayer {
         guard seconds.isFinite, duration > 0 else { return }
         hasEnded = false
         let target = min(max(0, seconds), duration)
-        player.seek(to: CMTime(seconds: target, preferredTimescale: 600))
+        seekRevision += 1
+        let revision = seekRevision
+        isSeeking = true
         elapsed = target
+        player.seek(to: CMTime(seconds: target, preferredTimescale: 600)) { @Sendable [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.seekRevision == revision else { return }
+                self.isSeeking = false
+            }
+        }
         #if os(watchOS)
         updateNowPlaying()
         #endif
@@ -193,6 +210,8 @@ final class PodcastPlayer {
         item.nowPlayingInfo = [MPMediaItemPropertyTitle: episode.title, MPMediaItemPropertyArtist: String(localized: .appName)]
         #endif
         self.episode = episode
+        seekRevision += 1
+        isSeeking = false
         elapsed = 0
         hasEnded = false
         error = nil
@@ -206,6 +225,15 @@ final class PodcastPlayer {
             }
         }
         player.replaceCurrentItem(with: item)
+        #if os(watchOS)
+        durationObservation = item.observe(\.duration, options: [.new]) { @Sendable [weak self] _, _ in
+            Task { @MainActor in
+                guard let self, self.player.currentItem.map(ObjectIdentifier.init) == identity else { return }
+                self.updateNowPlaying()
+            }
+        }
+        updateNowPlaying()
+        #endif
     }
 
     #if os(watchOS)

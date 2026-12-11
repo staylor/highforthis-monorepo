@@ -5,7 +5,7 @@ import slugifyUtil from 'slugify';
 const EMPTY_SLUG = 'untitled';
 
 /** The name in lowercase letters and digits, with hyphens between its words */
-function slugify(value: string): string {
+export function slugify(value: string): string {
   return slugifyUtil(value, { lower: true, strict: true }) || EMPTY_SLUG;
 }
 

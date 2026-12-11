@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { CatalogArtist } from '#/appleMusic.ts';
-import { appleMusicData, appleMusicGenres } from '#/database/tables.ts';
+import { appleMusicData } from '#/database/tables.ts';
 
 import { fillAppleMusic, fillAppleMusicLater, saveAppleMusic } from '../appleMusicData.ts';
 
@@ -17,8 +16,6 @@ const { query, tx, upsert, db } = vi.hoisted(() => {
   const upsert = vi.fn();
   const tx = {
     create: vi.fn(),
-    createMany: vi.fn(),
-    deleteMany: vi.fn(),
     findOne: vi.fn(),
     query: () => ({ upsert }),
     update: vi.fn(),
@@ -39,17 +36,27 @@ vi.mock('@highforthis/shared/logger', () => ({ createLogger: () => logger }));
 
 const artwork = { width: 2400, height: 2400, url: 'https://art/{w}x{h}.jpg' };
 
-const catalogArtist = (id: string, name: string, details: Partial<CatalogArtist> = {}) => ({
+type FoundArtist = {
+  id: string;
+  name: string;
+  url: string | null;
+  artwork: typeof artwork | null;
+};
+
+const catalogArtist = (
+  id: string,
+  name: string,
+  details: Partial<FoundArtist> = {}
+): FoundArtist => ({
   id,
   name,
   url: `https://music.apple.com/us/artist/${id}`,
-  genreNames: ['Rock'],
   artwork,
   ...details,
 });
 
 /** What Apple Music finds for each name */
-function catalog(found: Record<string, CatalogArtist[]>) {
+function catalog(found: Record<string, FoundArtist[]>) {
   appleMusic.searchArtists.mockImplementation(async (name: string) => found[name] ?? []);
 }
 
@@ -80,9 +87,6 @@ describe('fillAppleMusic', () => {
       id: 'new-id',
       artistId: 'artist-1',
     });
-    expect(tx.createMany).toHaveBeenCalledExactlyOnceWith(appleMusicGenres, [
-      { id: 'new-id', appleMusicDataId: 'new-id', name: 'Rock' },
-    ]);
     expect(upsert).toHaveBeenCalledExactlyOnceWith(
       { ...artwork, id: 'new-id', appleMusicDataId: 'new-id' },
       { conflictTarget: ['appleMusicDataId'], update: artwork }
@@ -91,13 +95,12 @@ describe('fillAppleMusic', () => {
 
   it('saves what there is of an artist without artwork', async () => {
     catalog({
-      "Gov't Mule": [catalogArtist('2', "Gov't Mule", { artwork: null, genreNames: [] })],
+      "Gov't Mule": [catalogArtist('2', "Gov't Mule", { artwork: null })],
     });
 
     await fillAppleMusic(['artist-1']);
 
     expect(tx.create).toHaveBeenCalledOnce();
-    expect(tx.createMany).not.toHaveBeenCalled();
     expect(upsert).not.toHaveBeenCalled();
   });
 
@@ -143,35 +146,11 @@ describe('fillAppleMusic', () => {
 describe('saveAppleMusic', () => {
   beforeEach(resetMocks);
 
-  it('replaces the genres of data an artist has, keeping what the form left out', async () => {
-    tx.findOne.mockResolvedValue({ id: 'data-1', artistId: 'artist-1' });
-
-    await saveAppleMusic('artist-1', { genreNames: ['Indie'] });
-
-    expect(tx.update).not.toHaveBeenCalled();
-    expect(tx.deleteMany).toHaveBeenCalledExactlyOnceWith(appleMusicGenres, {
-      where: { appleMusicDataId: 'data-1' },
-    });
-    expect(tx.createMany).toHaveBeenCalledExactlyOnceWith(appleMusicGenres, [
-      { id: 'new-id', appleMusicDataId: 'data-1', name: 'Indie' },
-    ]);
-  });
-
-  it('clears genres when the update explicitly supplies an empty list', async () => {
-    tx.findOne.mockResolvedValue({ id: 'data-1', artistId: 'artist-1' });
-    await saveAppleMusic('artist-1', { genreNames: [] });
-    expect(tx.deleteMany).toHaveBeenCalledExactlyOnceWith(appleMusicGenres, {
-      where: { appleMusicDataId: 'data-1' },
-    });
-    expect(tx.createMany).not.toHaveBeenCalled();
-  });
-
   it('updates the ID and URL it was given', async () => {
     tx.findOne.mockResolvedValue({ id: 'data-1', artistId: 'artist-1' });
 
     await saveAppleMusic('artist-1', { id: '9', url: null });
 
-    expect(tx.deleteMany).not.toHaveBeenCalled();
     expect(tx.update).toHaveBeenCalledExactlyOnceWith(appleMusicData, 'data-1', {
       appleId: '9',
       url: null,

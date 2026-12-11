@@ -21,7 +21,14 @@ import type { Resolvers } from '#types/graphql.ts';
 
 import { fillAppleMusicLater } from './utils/appleMusicData.ts';
 import { parseConnection } from './utils/collection.ts';
-import { addList, parseInput, removeRows, replaceList, resolveJoin } from './utils/helpers.ts';
+import {
+  addList,
+  parseInput,
+  removeRows,
+  replaceList,
+  resolveJoin,
+  updateRow,
+} from './utils/helpers.ts';
 import { namedRecords } from './utils/named.ts';
 import { createPostSchema, updatePostSchema } from './validations.ts';
 
@@ -99,7 +106,7 @@ const resolvers = {
       if (!post) return null;
 
       // A draft is as missing as a post that doesn't exist, so its slug can't be found out
-      if (post.status === 'DRAFT' && !isAdmin(authUser)) {
+      if (post.status !== 'PUBLISH' && !isAdmin(authUser)) {
         return null;
       }
 
@@ -115,12 +122,12 @@ const resolvers = {
         date,
         ...rest
       } = parseInput(createPostSchema, input);
-      const slug = await uniqueSlug(db, posts, rest.title);
       const contentBody = editorState ? extractText(editorState) : null;
 
       const id = newId();
       const newArtists: string[] = [];
       await db.transaction(async (tx) => {
+        const slug = await uniqueSlug(tx, posts, rest.title);
         const tags = await tagArtists(tx, inputArtists);
         await tx.create(posts, {
           ...rest,
@@ -159,17 +166,25 @@ const resolvers = {
       // Tags left out keep the ones the post has, as featured media left out do. The admin's form
       // sends an empty list once every tag is removed.
       const newArtists: string[] = [];
-      const post = await db.transaction(async (tx) => {
-        if (featuredMedia !== undefined) {
-          await replaceList(tx, postFeaturedMedia, { postId: id }, 'mediaId', featuredMedia ?? []);
-        }
-        if (inputArtists !== undefined) {
-          const tags = await tagArtists(tx, inputArtists);
-          await replaceList(tx, postArtists, { postId: id }, 'artistId', tags.ids);
-          newArtists.push(...tags.added);
-        }
-        return tx.update(posts, id, values, { with: postIncludes });
-      });
+      const post = await updateRow(() =>
+        db.transaction(async (tx) => {
+          if (featuredMedia !== undefined) {
+            await replaceList(
+              tx,
+              postFeaturedMedia,
+              { postId: id },
+              'mediaId',
+              featuredMedia ?? []
+            );
+          }
+          if (inputArtists !== undefined) {
+            const tags = await tagArtists(tx, inputArtists);
+            await replaceList(tx, postArtists, { postId: id }, 'artistId', tags.ids);
+            newArtists.push(...tags.added);
+          }
+          return tx.update(posts, id, values, { with: postIncludes });
+        })
+      );
       fillAppleMusicLater(newArtists);
       return post;
     },

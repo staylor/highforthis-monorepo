@@ -10,15 +10,12 @@ export type AppleMusicArtworkInput = {
   height?: number | null | undefined;
   textColor1?: string | null | undefined;
   textColor2?: string | null | undefined;
-  textColor3?: string | null | undefined;
-  textColor4?: string | null | undefined;
   url?: string | null | undefined;
   width?: number | null | undefined;
 };
 
 export type AppleMusicDataInput = {
   artwork?: AppleMusicArtworkInput | null | undefined;
-  genreNames?: Array<string> | null | undefined;
   id?: string | null | undefined;
   url?: string | null | undefined;
 };
@@ -396,7 +393,7 @@ export type UpdateArtistMutation = { updateArtist: { id: string, description: st
 
 type MediaForm_Media_AudioUpload_Fragment = { description: string | null, duration: number | null, id: string, destination: string, fileName: string, fileSize: number, mimeType: string, originalName: string, title: string | null, type: string, images: Array<{ fileName: string, fileSize: number, height: number, width: number } | null> | null };
 
-type MediaForm_Media_FileUpload_Fragment = { description: string | null, id: string, destination: string, fileName: string, fileSize: number, mimeType: string, originalName: string, title: string | null, type: string };
+type MediaForm_Media_FileUpload_Fragment = { id: string, destination: string, fileName: string, fileSize: number, mimeType: string, originalName: string, title: string | null, type: string };
 
 type MediaForm_Media_ImageUpload_Fragment = { altText: string | null, caption: string | null, height: number | null, width: number | null, id: string, destination: string, fileName: string, fileSize: number, mimeType: string, originalName: string, title: string | null, type: string, crops: Array<{ fileName: string, fileSize: number, height: number, width: number }> };
 
@@ -439,7 +436,7 @@ export type MediaAdminQueryVariables = Exact<{
 
 export type MediaAdminQuery = { media:
     | { description: string | null, duration: number | null, id: string, destination: string, fileName: string, fileSize: number, mimeType: string, originalName: string, title: string | null, type: string, images: Array<{ fileName: string, fileSize: number, height: number, width: number } | null> | null }
-    | { description: string | null, id: string, destination: string, fileName: string, fileSize: number, mimeType: string, originalName: string, title: string | null, type: string }
+    | { id: string, destination: string, fileName: string, fileSize: number, mimeType: string, originalName: string, title: string | null, type: string }
     | { altText: string | null, caption: string | null, height: number | null, width: number | null, id: string, destination: string, fileName: string, fileSize: number, mimeType: string, originalName: string, title: string | null, type: string, crops: Array<{ fileName: string, fileSize: number, height: number, width: number }> }
     | { description: string | null, duration: number | null, height: number | null, width: number | null, id: string, destination: string, fileName: string, fileSize: number, mimeType: string, originalName: string, title: string | null, type: string }
    | null };
@@ -452,7 +449,7 @@ export type UpdateMediaMutationVariables = Exact<{
 
 export type UpdateMediaMutation = { updateMediaUpload:
     | { description: string | null, duration: number | null, id: string, destination: string, fileName: string, fileSize: number, mimeType: string, originalName: string, title: string | null, type: string, images: Array<{ fileName: string, fileSize: number, height: number, width: number } | null> | null }
-    | { description: string | null, id: string, destination: string, fileName: string, fileSize: number, mimeType: string, originalName: string, title: string | null, type: string }
+    | { id: string, destination: string, fileName: string, fileSize: number, mimeType: string, originalName: string, title: string | null, type: string }
     | { altText: string | null, caption: string | null, height: number | null, width: number | null, id: string, destination: string, fileName: string, fileSize: number, mimeType: string, originalName: string, title: string | null, type: string, crops: Array<{ fileName: string, fileSize: number, height: number, width: number }> }
     | { description: string | null, duration: number | null, height: number | null, width: number | null, id: string, destination: string, fileName: string, fileSize: number, mimeType: string, originalName: string, title: string | null, type: string }
    | null };
@@ -616,38 +613,38 @@ export type UpdatePostMutation = { updatePost: { id: string, date: number | null
 export type SiteSettingsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type SiteSettingsQuery = { siteSettings: { id: string, copyrightText: string | null, emailAddress: string | null, language: string | null, siteTitle: string | null, siteUrl: string | null, tagline: string | null } };
+export type SiteSettingsQuery = { siteSettings: { copyrightText: string | null, emailAddress: string | null, language: string | null, siteTitle: string | null, siteUrl: string | null, tagline: string | null } };
 
 export type UpdateSiteSettingsMutationVariables = Exact<{
   input: Types.SiteSettingsInput;
 }>;
 
 
-export type UpdateSiteSettingsMutation = { updateSiteSettings: { id: string } | null };
+export type UpdateSiteSettingsMutation = { updateSiteSettings: { __typename: 'SiteSettings' } | null };
 
 export type MediaSettingsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type MediaSettingsQuery = { mediaSettings: { id: string, crops: Array<{ height: number | null, name: string, width: number | null }> } };
+export type MediaSettingsQuery = { mediaSettings: { crops: Array<{ height: number | null, name: string, width: number | null }> } };
 
 export type UpdateMediaSettingsMutationVariables = Exact<{
   input: Types.MediaSettingsInput;
 }>;
 
 
-export type UpdateMediaSettingsMutation = { updateMediaSettings: { id: string } | null };
+export type UpdateMediaSettingsMutation = { updateMediaSettings: { __typename: 'MediaSettings' } | null };
 
 export type PodcastSettingsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type PodcastSettingsQuery = { podcastSettings: { id: string, category: string | null, copyrightText: string | null, description: string | null, explicit: string | null, feedLink: string | null, generator: string | null, itunesEmail: string | null, itunesName: string | null, language: string | null, managingEditor: string | null, title: string | null, websiteLink: string | null, image: { id: string, destination: string, fileName: string, type: string, crops: Array<{ fileName: string, width: number }> } | null } };
+export type PodcastSettingsQuery = { podcastSettings: { category: string | null, copyrightText: string | null, description: string | null, explicit: string | null, feedLink: string | null, generator: string | null, itunesEmail: string | null, itunesName: string | null, language: string | null, managingEditor: string | null, title: string | null, websiteLink: string | null, image: { id: string, destination: string, fileName: string, type: string, crops: Array<{ fileName: string, width: number }> } | null } };
 
 export type UpdatePodcastSettingsMutationVariables = Exact<{
   input: Types.PodcastSettingsInput;
 }>;
 
 
-export type UpdatePodcastSettingsMutation = { updatePodcastSettings: { id: string } | null };
+export type UpdatePodcastSettingsMutation = { updatePodcastSettings: { __typename: 'PodcastSettings' } | null };
 
 export type ShowForm_ShowFragment = { id: string, attended: boolean | null, notes: string | null, title: string | null, url: string | null, artists: Array<{ id: string, name: string }>, schedule: { localDate: string, localTime: string | null, timeZone: string | null }, venue: { id: string, name: string } };
 
@@ -970,7 +967,7 @@ export type PodcastFeedQueryVariables = Exact<{
 }>;
 
 
-export type PodcastFeedQuery = { podcasts: { edges: Array<{ node: { id: string, date: number | null, description: string, title: string, audio: { id: string, destination: string, duration: number | null, fileName: string, fileSize: number, mimeType: string } | null, image: { id: string, destination: string, fileName: string } | null } }> } | null, podcastSettings: { id: string, category: string | null, copyrightText: string | null, description: string | null, explicit: string | null, feedLink: string | null, generator: string | null, itunesEmail: string | null, itunesName: string | null, language: string | null, managingEditor: string | null, title: string | null, websiteLink: string | null, image: { id: string, destination: string, fileName: string } | null } };
+export type PodcastFeedQuery = { podcasts: { edges: Array<{ node: { id: string, date: number | null, description: string, title: string, audio: { destination: string, duration: number | null, fileName: string, fileSize: number, mimeType: string } | null, image: { destination: string, fileName: string } | null } }> } | null, podcastSettings: { category: string | null, copyrightText: string | null, description: string | null, explicit: string | null, feedLink: string | null, generator: string | null, itunesEmail: string | null, itunesName: string | null, language: string | null, managingEditor: string | null, title: string | null, websiteLink: string | null, image: { destination: string, fileName: string } | null }, siteSettings: { siteUrl: string | null } };
 
 export type PostsQueryVariables = Exact<{
   after?: string | null | undefined;
@@ -1047,7 +1044,7 @@ export type PostQuery = { post: { id: string, date: number | null, slug: string,
 export type AppQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type AppQuery = { podcastSettings: { id: string, description: string | null, feedLink: string | null, title: string | null, image: { id: string, destination: string, fileName: string } | null }, siteSettings: { id: string, copyrightText: string | null, language: string | null, siteTitle: string | null, siteUrl: string | null, tagline: string | null } };
+export type AppQuery = { podcastSettings: { description: string | null, feedLink: string | null, title: string | null, image: { destination: string, fileName: string } | null }, siteSettings: { copyrightText: string | null, language: string | null, siteTitle: string | null, siteUrl: string | null, tagline: string | null } };
 
 export type ShowQueryVariables = Exact<{
   id?: string | null | undefined;
@@ -1188,10 +1185,6 @@ export type PostArtwork_PostFragment = { id: string, editorState: { root: { chil
     | { fileName: string, id: string, destination: string, crops: Array<{ fileName: string, width: number }> }
     | { id: string, destination: string }
   > | null };
-
-export type TextNodes_LinebreakNodeFragment = { type: string | null };
-
-export type TextNodes_TextNodeFragment = { format: number | null, text: string | null, type: string | null };
 
 export type ShowsGrid_ShowsFragment = { edges: Array<{ cursor: string, node: { id: string, title: string | null, url: string | null, artists: Array<{ id: string, name: string, slug: string, appleMusic: { id: string | null, artwork: { url: string | null } | null } | null }>, schedule: { localDate: string, localTime: string | null }, venue: { id: string, name: string, slug: string } } }>, pageInfo: { hasNextPage: boolean | null } };
 

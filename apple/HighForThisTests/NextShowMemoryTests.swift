@@ -72,4 +72,15 @@ struct NextShowMemoryTests {
 
         #expect(NextShowMemory.load(from: defaults) == NextShowMemory())
     }
+
+    @Test func watchShowLinksRoundTripAndRejectOtherURLs() throws {
+        let showLink = WatchShowLink(id: "show-1", title: "Phish")
+        #expect(WatchShowLink(url: showLink.url) == showLink)
+
+        let listLink = WatchShowLink()
+        #expect(WatchShowLink(url: listLink.url) == listLink)
+
+        #expect(WatchShowLink(url: try #require(URL(string: "https://highforthis.com/shows"))) == nil)
+        #expect(WatchShowLink(url: try #require(URL(string: "highforthis://shows/extra?id=1"))) == nil)
+    }
 }

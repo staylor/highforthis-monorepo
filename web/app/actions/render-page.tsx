@@ -18,7 +18,10 @@ import { Document, type PageMeta } from './document.tsx';
 const SITE_TITLE = 'High for This';
 const SITE_TAGLINE = 'Music as it happens.';
 
-export function titleTemplate(title: string | undefined | null, siteSettings?: SiteSettings) {
+export function titleTemplate(
+  title: string | undefined | null,
+  siteSettings?: Pick<SiteSettings, 'siteTitle' | 'tagline'>
+) {
   const template = `%s » ${siteSettings?.siteTitle || SITE_TITLE}`;
   return template.replace('%s', title || siteSettings?.tagline || SITE_TAGLINE);
 }
@@ -28,18 +31,15 @@ export function titleTemplate(title: string | undefined | null, siteSettings?: S
 const appQuery = gql`
   query App {
     podcastSettings {
-      id
       description
       feedLink
       title
       image {
-        id
         destination
         fileName
       }
     }
     siteSettings {
-      id
       copyrightText
       language
       siteTitle
@@ -75,7 +75,10 @@ export function loadRootData(context: Pick<AppContext, 'gql' | 'request'>): Prom
  * Where the site is, for links to its own pages: its setting, or failing that the request's.
  * Without a slash at its end, so a path follows it.
  */
-export function siteUrl(context: Pick<AppContext, 'url'>, { siteSettings }: RootData) {
+export function siteUrl(
+  context: Pick<AppContext, 'url'>,
+  { siteSettings }: { siteSettings?: { siteUrl?: string | null } | null }
+) {
   return (siteSettings?.siteUrl || context.url.origin).replace(/\/+$/, '');
 }
 
@@ -145,7 +148,7 @@ const reusable = { 'Cache-Control': 'private, max-age=30', Vary: 'Cookie' };
 export async function renderPage(context: AppContext, page: RemixNode, options: PageOptions = {}) {
   const root = await loadRootData(context);
   const app = { t: context.t, root, pathname: context.url.pathname };
-  const signedIn = (await adminToken(context.request.headers.get('cookie'))) !== null;
+  const signedIn = (await adminToken(context.request)) !== null;
   const status = options.status ?? 200;
   return context.render(
     <Document

@@ -23,6 +23,7 @@ import { resolveType } from './utils/helpers.ts';
 export interface EditorNodeData {
   children?: EditorNodeData[] | null;
   type?: string;
+  tag?: string;
   text?: string;
   format?: number | string;
   listType?: ListType;
@@ -111,25 +112,11 @@ function asksForAlbums({ operation, fragments }: GraphQLResolveInfo) {
 /** An album's saved title as the h3 that album titles were written as before album blocks. */
 function albumHeading({ artistName, name }: EditorNodeData): EditorNodeData | null {
   if (!artistName || !name) return null;
-  const title = {
-    type: 'text',
-    version: 1,
-    text: `${artistName} – ${name}`,
-    detail: 0,
-    format: 0,
-    mode: 'normal',
-    style: '',
-  };
-  const heading = {
+  return {
     type: 'heading',
-    version: 1,
     tag: 'h3',
-    direction: null,
-    format: 0,
-    indent: 0,
-    children: [title],
+    children: [{ type: 'text', text: `${artistName} – ${name}`, format: 0 }],
   };
-  return heading;
 }
 
 /**

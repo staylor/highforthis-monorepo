@@ -4,7 +4,7 @@ import env from '#/env.ts';
 import { feedSchedule } from '#/show-schedule.ts';
 import { cached } from '#/utils/cache.ts';
 
-import { fetchText } from './http.ts';
+import { fetchText, httpLinkUrl } from './http.ts';
 import type { Listing } from './types.ts';
 
 const API = 'https://app.ticketmaster.com/discovery/v2';
@@ -125,7 +125,7 @@ function toListing(event: TicketmasterEvent): Listing {
     support: attractions.slice(1).map(({ name }) => name),
     status: STATUS[code] ?? null,
     cancelled: code === 'canceled' || code === 'cancelled',
-    url: event.url ?? null,
+    url: httpLinkUrl(event.url),
   };
 }
 

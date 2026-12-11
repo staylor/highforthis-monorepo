@@ -55,6 +55,11 @@ function logged({ url = '/' }: http.IncomingMessage): boolean {
 // pino-http works on Node's req/res, so it wraps the fetch listener instead of
 // becoming Remix middleware.
 const server = http.createServer((req, res) => {
+  // Railway's edge overwrites X-Forwarded-* and X-Real-IP, not RFC 7239 Forwarded, which the
+  // request listener reads first when trustProxy is on.
+  if (behindRailway) {
+    delete req.headers.forwarded;
+  }
   if (logged(req)) {
     httpLogger(req, res);
   }

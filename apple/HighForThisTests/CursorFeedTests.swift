@@ -182,4 +182,38 @@ struct CursorFeedTests {
         #expect(feed.years.isEmpty)
         #expect(feed.hasLoaded)
     }
+
+    @Test func cancelledRefreshOrRetryDoesNotWedgeTheFeed() async {
+        let initial = Suspended<FeedPage<Item>>()
+        let refresh = Suspended<FeedPage<Item>>()
+        var succeed = false
+        let feed = Feed { _, _, policy in
+            if succeed { return Self.page(["recovered"]) }
+            return try await (policy == .networkOnly ? refresh : initial).value()
+        }
+        let first = Task { await feed.load(2025) }
+        await initial.waitUntilStarted()
+        let second = Task { await feed.load(2025, refresh: true) }
+        await refresh.waitUntilStarted()
+        second.cancel()
+        refresh.finish(.failure(CancellationError()))
+        await second.value
+
+        #expect(feed.isLoading)
+        initial.finish(.failure(Failure()))
+        await first.value
+        #expect(feed.error is Failure)
+
+        let cancelledRetry = Task { await feed.retry() }
+        await initial.waitUntilStarted()
+        cancelledRetry.cancel()
+        initial.finish(.failure(CancellationError()))
+        await cancelledRetry.value
+        #expect(feed.error is Failure)
+
+        succeed = true
+        await feed.retry()
+        #expect(feed.items.map(\.id) == ["recovered"])
+        #expect(feed.error == nil)
+    }
 }

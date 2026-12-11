@@ -190,7 +190,12 @@ function preview(upload: Media) {
 
 function details(t: TFunction, upload: Media) {
   const link = (crop: { fileName: string; width?: number | null; height?: number | null }) => (
-    <a mix={pinkLink} href={uploadUrl(upload.destination, crop.fileName)}>
+    <a
+      mix={pinkLink}
+      href={uploadUrl(upload.destination, crop.fileName)}
+      target="_blank"
+      rel="noreferrer"
+    >
       {crop.width}
       {' x '}
       {crop.height}

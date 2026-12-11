@@ -134,17 +134,13 @@ async function consumeRegistrationChallenge(id: string, userId: string) {
   const challenge = await db.find(webAuthnChallenges, id);
   // A challenge is answered once, valid or not. Deleting it is what uses it up, so of two requests
   // that answer the same one at once, only the one whose delete removed it goes on. A sign-in's
-  // answered challenge is never deleted here, which would let its answer be used again.
+  // answered challenge or another admin's challenge is never deleted here.
   const consumed =
     challenge?.type === REGISTRATION_CHALLENGE &&
+    challenge.userId === userId &&
     (await db.delete(webAuthnChallenges, challenge.id));
 
-  if (
-    !challenge ||
-    !consumed ||
-    challenge.expiresAt.getTime() < Date.now() ||
-    challenge.userId !== userId
-  ) {
+  if (!challenge || !consumed || challenge.expiresAt.getTime() < Date.now()) {
     throw expiredOrInvalid();
   }
 
@@ -322,17 +318,18 @@ export async function deletePasskeyHandler({
 }: AdminContext & { params: { credentialId: string } }): Promise<Response> {
   try {
     const credentialId = z.string().min(1).parse(params.credentialId);
-    const passkeys = await db.query(passkeysTable).where({ userId: user.id }).select('id').all();
-
-    if (!passkeys.some((passkey) => passkey.id === credentialId)) {
-      return errorResponse(new PasskeyError('Passkey not found'), 404);
-    }
-    if (!env.PASSWORD_LOGIN_ENABLED && passkeys.length === 1) {
-      return errorResponse(new PasskeyError('The last passkey cannot be removed'), 409);
-    }
-
-    await db.delete(passkeysTable, credentialId);
-    return new Response(null, { status: 204 });
+    const refusal = await db.transaction(async (tx) => {
+      const passkeys = await tx.query(passkeysTable).where({ userId: user.id }).select('id').all();
+      if (!passkeys.some((passkey) => passkey.id === credentialId)) {
+        return errorResponse(new PasskeyError('Passkey not found'), 404);
+      }
+      if (!env.PASSWORD_LOGIN_ENABLED && passkeys.length === 1) {
+        return errorResponse(new PasskeyError('The last passkey cannot be removed'), 409);
+      }
+      await tx.delete(passkeysTable, credentialId);
+      return null;
+    });
+    return refusal ?? new Response(null, { status: 204 });
   } catch (error) {
     return errorResponse(error);
   }

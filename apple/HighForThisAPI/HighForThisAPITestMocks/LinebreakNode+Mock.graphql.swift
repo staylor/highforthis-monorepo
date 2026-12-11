@@ -10,15 +10,5 @@ nonisolated public final class LinebreakNode: MockObject {
   public typealias MockValueCollectionType = Array<Mock<LinebreakNode>>
 
   public struct MockFields: Sendable {
-    @Field<String>("type") public var type
-  }
-}
-
-public extension Mock where O == LinebreakNode {
-  convenience init(
-    type: String? = nil
-  ) {
-    self.init()
-    _setScalar(type, for: \.type)
   }
 }

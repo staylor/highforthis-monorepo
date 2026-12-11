@@ -1,5 +1,6 @@
-import { ne, type TableRow } from 'remix/data-table';
+import { inList, ne, type TableRow } from 'remix/data-table';
 
+import { batchManyBy } from '#/database/batch.ts';
 import db from '#/database/db.ts';
 import { anyContaining } from '#/database/search.ts';
 import { uniqueSlug } from '#/database/slugs.ts';
@@ -8,10 +9,14 @@ import { newId, videos, videoThumbnailRows, videoThumbnails } from '#/database/t
 import type { Resolvers } from '#types/graphql.ts';
 
 import { parseConnection } from './utils/collection.ts';
-import { badInput, parseInput, removeRows, timestampResolver } from './utils/helpers.ts';
+import { badInput, parseInput, removeRows, timestampResolver, updateRow } from './utils/helpers.ts';
 import { createVideoSchema, updateVideoSchema } from './validations.ts';
 
 const videoIncludes = { thumbnails: videoThumbnailRows };
+
+const loadThumbnails = batchManyBy('videoId', (ids: string[]) =>
+  db.findMany(videoThumbnails, { where: inList('videoId', ids) })
+);
 
 /** A video, with its thumbnails when its query loaded them */
 export type VideoSource = TableRow<typeof videos> & {
@@ -37,7 +42,7 @@ const resolvers = {
     updatedAt: timestampResolver('updatedAt'),
     thumbnails(video) {
       if (video.thumbnails) return video.thumbnails;
-      return db.findMany(videoThumbnails, { where: { videoId: video.id } });
+      return loadThumbnails(video.id);
     },
   },
   VideoConnection: {
@@ -84,9 +89,11 @@ const resolvers = {
   Mutation: {
     async createVideo(_, { input }) {
       const { publishedAt, publishedISO, ...rest } = parseInput(createVideoSchema, input);
-      const slug = rest.slug || (await uniqueSlug(db, videos, rest.title));
       const id = newId();
-      await db.create(videos, { ...rest, id, slug, ...publication(publishedAt, publishedISO) });
+      await db.transaction(async (tx) => {
+        const slug = rest.slug || (await uniqueSlug(tx, videos, rest.title));
+        await tx.create(videos, { ...rest, id, slug, ...publication(publishedAt, publishedISO) });
+      });
       return db.find(videos, id, { with: videoIncludes });
     },
 
@@ -94,14 +101,16 @@ const resolvers = {
       const { dataId, publishedAt, publishedISO, ...rest } = parseInput(updateVideoSchema, input);
       const changes = { ...rest, ...publication(publishedAt, publishedISO) };
       const options = { with: videoIncludes };
-      if (dataId === undefined) return db.update(videos, id, changes, options);
+      if (dataId === undefined) return updateRow(() => db.update(videos, id, changes, options));
 
-      return db.transaction(async (tx) => {
-        // This write locks the row, so the comparison and replacement use the same YouTube ID.
-        const saved = await tx.update(videos, id, changes, options);
-        if (saved.dataId === dataId) return saved;
-        return tx.update(videos, id, { dataId, aspectRatio: null }, options);
-      });
+      return updateRow(() =>
+        db.transaction(async (tx) => {
+          // This write locks the row, so the comparison and replacement use the same YouTube ID.
+          const saved = await tx.update(videos, id, changes, options);
+          if (saved.dataId === dataId) return saved;
+          return tx.update(videos, id, { dataId, aspectRatio: null }, options);
+        })
+      );
     },
 
     async removeVideo(_, { ids }) {

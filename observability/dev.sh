@@ -55,7 +55,7 @@ echo
 
 exec "$runtime" run --rm \
   --name "$container_name" \
-  -p "$port:5080" \
+  -p "127.0.0.1:$port:5080" \
   -v "$volume" \
   -e "ZO_ROOT_USER_EMAIL=$root_email" \
   -e "ZO_ROOT_USER_PASSWORD=$root_password" \

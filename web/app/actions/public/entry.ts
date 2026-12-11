@@ -41,7 +41,16 @@ app
   .ready()
   .then(markHydrated)
   .catch((error) => console.error('Client entries failed to hydrate', error));
-window.navigation?.addEventListener('navigate', () => root.removeAttribute('data-hydrated'));
+window.navigation?.addEventListener('navigate', (event) => {
+  if (
+    event.canIntercept &&
+    !event.hashChange &&
+    !event.downloadRequest &&
+    !event.defaultPrevented
+  ) {
+    root.removeAttribute('data-hydrated');
+  }
+});
 window.navigation?.addEventListener('navigatesuccess', markHydrated);
 window.navigation?.addEventListener('navigateerror', markHydrated);
 

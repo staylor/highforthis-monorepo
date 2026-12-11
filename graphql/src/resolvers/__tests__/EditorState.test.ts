@@ -117,7 +117,6 @@ const savePost = /* GraphQL */ `
               }
             }
             ... on CodeNode {
-              language
               children {
                 ...Inline
               }
@@ -128,7 +127,6 @@ const savePost = /* GraphQL */ `
               children {
                 ... on ListItemNode {
                   type
-                  value
                   children {
                     ...Inline
                   }
@@ -179,7 +177,6 @@ describe('editor state', () => {
       { format: 0, text: 'second line', type: 'text' },
     ]);
     expect(code).toMatchObject({
-      language: 'javascript',
       children: [{ text: 'const a = 1;' }, { type: 'linebreak' }, { text: 'const b = 2;' }],
     });
     expect(bullets).toEqual({
@@ -187,10 +184,9 @@ describe('editor state', () => {
       listType: 'bullet',
       start: 1,
       children: [
-        { type: 'listitem', value: 1, children: [{ format: 0, text: 'One', type: 'text' }] },
+        { type: 'listitem', children: [{ format: 0, text: 'One', type: 'text' }] },
         {
           type: 'listitem',
-          value: 2,
           children: [
             { format: 0, text: 'Two ', type: 'text' },
             { format: 1, text: 'bold', type: 'text' },

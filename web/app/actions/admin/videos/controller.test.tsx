@@ -101,7 +101,7 @@ describe('admin videos', () => {
     assert.doesNotMatch(await response.text(), /i\.ytimg\.com/);
   });
 
-  it('saves an edit, keeping a title like "1999" a string', async (t) => {
+  it('saves an edit, keeping a title like "1999" a string and leaving an empty type out', async (t) => {
     const operations = stubGraphQL(t, { UpdateVideo: { updateVideo: video } });
     const response = await post('/admin/video/v1', 'title=1999&slug=1999&dataType=youtube%23video');
     assert.equal(
@@ -111,6 +111,13 @@ describe('admin videos', () => {
     assert.deepEqual(operations.at(-1), {
       operationName: 'UpdateVideo',
       variables: { id: 'v1', input: { title: '1999', slug: '1999', dataType: 'youtube#video' } },
+    });
+
+    const emptied = await post('/admin/video/v1', 'title=1999&slug=1999&dataType=');
+    assert.equal(emptied.status, 303);
+    assert.deepEqual(operations.at(-1), {
+      operationName: 'UpdateVideo',
+      variables: { id: 'v1', input: { title: '1999', slug: '1999' } },
     });
   });
 

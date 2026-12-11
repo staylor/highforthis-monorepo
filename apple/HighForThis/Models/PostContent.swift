@@ -63,26 +63,27 @@ nonisolated enum PostBlock: Equatable {
     }
 
     private static func block(_ node: Node) -> PostBlock? {
-        if let reference = node.asAlbumNode, let id = reference.albumId {
+        if let reference = node.asAlbumNode, let id = reference.albumId, !id.isEmpty {
             // What Apple Music has for the album now, or else what the post saved when the album was picked
             let album = reference.album
             let title = albumTitle(artist: album?.artistName ?? reference.artistName, name: album?.name ?? reference.name)
-            let url = [album?.url, reference.url, "https://music.apple.com/us/album/\(id)"].lazy
-                .compactMap { $0.flatMap(URL.webURL) }
-                .first
+            let fallback = URL(string: "https://music.apple.com/us/album")?.appending(component: id, directoryHint: .notDirectory)
+            let url = [album?.url, reference.url].lazy.compactMap { $0.flatMap(URL.webURL) }.first ?? fallback
             return .album(title: title, cover: album.flatMap { URL.webURL($0.cover) }, url: url)
         }
         // Images and videos are element nodes too, without text, so they come first.
         if let image = node.asImageNode?.image {
             let altText = image.altText ?? ""
-            if let crop = image.crops.filter({ $0.height > 0 }).best(forWidth: 640) {
+            if let crop = image.crops.filter({ $0.height > 0 }).best(forWidth: 640),
                 let url = AppConfiguration.uploadURL(destination: image.destination, fileName: crop.fileName)
+            {
                 return .image(url: url, aspectRatio: Double(crop.width) / Double(crop.height), altText: altText)
             }
             // Without crops, the picture as it was uploaded, as the website shows it, if it's known how big it is: the
             // image holds its place by its shape while it loads.
-            guard let width = image.width, let height = image.height, width > 0, height > 0 else { return nil }
-            let url = AppConfiguration.uploadURL(destination: image.destination, fileName: image.fileName)
+            guard let width = image.width, let height = image.height, width > 0, height > 0,
+                let url = AppConfiguration.uploadURL(destination: image.destination, fileName: image.fileName)
+            else { return nil }
             return .image(url: url, aspectRatio: Double(width) / Double(height), altText: altText)
         }
         if let video = node.asVideoNode?.video {

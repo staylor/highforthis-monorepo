@@ -18,6 +18,7 @@ const { db, passkeyQuery, challengeQuery, webAuthn } = vi.hoisted(() => ({
     find: vi.fn(),
     findMany: vi.fn(),
     query: vi.fn(),
+    transaction: vi.fn(),
     update: vi.fn(),
   },
   passkeyQuery: { all: vi.fn(), orderBy: vi.fn(), select: vi.fn(), where: vi.fn() },
@@ -84,6 +85,7 @@ describe('createApp', () => {
       [admin, editor].filter((user) => user.email === where.value.toLowerCase())
     );
     db.find.mockImplementation(async (_table, sessionId: string) => session(sessionId));
+    db.transaction.mockImplementation(async (run) => run(db));
     db.query.mockImplementation((table) =>
       table === webAuthnChallenges ? challengeQuery : passkeyQuery
     );
@@ -141,30 +143,13 @@ describe('createApp', () => {
       expect(post.headers.get('cache-control')).toBe('no-store');
     });
 
-    it('answers CORS preflights for any origin with the requested headers', async () => {
-      const response = await request('/graphql', {
-        method: 'OPTIONS',
-        headers: {
-          Origin: 'https://example.com',
-          'Access-Control-Request-Method': 'POST',
-          'Access-Control-Request-Headers': 'authorization,content-type',
-        },
-      });
-
-      expect(response.status).toBe(204);
-      expect(response.headers.get('access-control-allow-origin')).toBe('*');
-      expect(response.headers.get('access-control-allow-headers')).toBe(
-        'authorization,content-type'
-      );
-    });
-
-    it('adds CORS headers to responses', async () => {
+    it('leaves CORS headers off outside development', async () => {
       const response = await request(
         '/graphql',
         json({ query: '{ viewer }' }, { Origin: 'https://example.com' })
       );
 
-      expect(response.headers.get('access-control-allow-origin')).toBe('*');
+      expect(response.headers.get('access-control-allow-origin')).toBeNull();
     });
 
     it('rejects malformed JSON', async () => {
@@ -198,13 +183,23 @@ describe('createApp', () => {
       await expect(response.json()).resolves.toEqual({ token: expect.any(String) });
     });
 
-    it('accepts a URL-encoded body', async () => {
+    it('refuses a URL-encoded body, so another site cannot post a form to sign in', async () => {
       const response = await request('/auth', {
         method: 'POST',
         body: new URLSearchParams({ email: admin.email, password: 'secret' }),
       });
 
-      await expect(response.json()).resolves.toEqual({ token: expect.any(String) });
+      expect(response.status).toBe(400);
+    });
+
+    it('refuses a user who is not an admin', async () => {
+      const nonAdmin = { ...editor, email: 'editor@example.test' } as UserWithRoles;
+      db.findMany.mockResolvedValue([nonAdmin]);
+
+      const response = await request('/auth', json({ email: nonAdmin.email, password: 'secret' }));
+
+      expect(response.status).toBe(401);
+      expect(db.create).not.toHaveBeenCalled();
     });
 
     it('answers 401 for the wrong password', async () => {
@@ -447,6 +442,15 @@ describe('createApp', () => {
       // Removing it would let the sign-in's answer be used again
       it("never uses up a sign-in's answered challenge", async () => {
         saved = { ...challenge, type: 'authentication', userId: null };
+
+        const response = await answer();
+
+        expect(response.status).toBe(400);
+        expect(db.delete).not.toHaveBeenCalled();
+      });
+
+      it("never uses up another admin's registration challenge", async () => {
+        saved = { ...challenge, userId: 'other-admin' };
 
         const response = await answer();
 

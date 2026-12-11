@@ -3,13 +3,7 @@ import { eq, inList, isNull, type Database } from 'remix/data-table';
 import { hasAppleMusicKeys, searchArtists } from '#/appleMusic.ts';
 import db from '#/database/db.ts';
 import { normalizeName } from '#/database/search.ts';
-import {
-  appleMusicArtworks,
-  appleMusicData,
-  appleMusicGenres,
-  artists,
-  newId,
-} from '#/database/tables.ts';
+import { appleMusicArtworks, appleMusicData, artists, newId } from '#/database/tables.ts';
 import logger from '#/logger.ts';
 
 interface Artwork {
@@ -19,21 +13,18 @@ interface Artwork {
   bgColor?: string | null;
   textColor1?: string | null;
   textColor2?: string | null;
-  textColor3?: string | null;
-  textColor4?: string | null;
 }
 
 /** Apple Music's data for an artist, as Apple Music or the artist form gives it */
 interface AppleMusicDetails {
   id?: string | null;
   url?: string | null;
-  genreNames?: string[] | null;
   artwork?: Artwork | null;
 }
 
 /**
- * Saves an artist's Apple Music data: its ID and URL, its genres in place of any it had, and its
- * artwork when there is some. Given a transaction, it saves as part of it.
+ * Saves an artist's Apple Music data: its ID and URL, and its artwork when there is some. Given a
+ * transaction, it saves as part of it.
  */
 export async function saveAppleMusic(
   artistId: string,
@@ -46,19 +37,8 @@ export async function saveAppleMusic(
     const id = existing?.id ?? newId();
     if (!existing) {
       await tx.create(appleMusicData, { ...values, id, artistId });
-    } else {
-      if (values.appleId !== undefined || values.url !== undefined) {
-        await tx.update(appleMusicData, id, values);
-      }
-      if (details.genreNames !== undefined) {
-        await tx.deleteMany(appleMusicGenres, { where: { appleMusicDataId: id } });
-      }
-    }
-    if (details.genreNames?.length) {
-      await tx.createMany(
-        appleMusicGenres,
-        details.genreNames.map((name) => ({ id: newId(), appleMusicDataId: id, name }))
-      );
+    } else if (values.appleId !== undefined || values.url !== undefined) {
+      await tx.update(appleMusicData, id, values);
     }
     if (details.artwork) {
       await tx

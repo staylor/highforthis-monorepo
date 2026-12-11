@@ -28,6 +28,7 @@ final class CursorFeed<Filter: Equatable, Item: FeedItem> {
 
     @ObservationIgnored private let loader: Loader
     @ObservationIgnored private var generation = 0
+    @ObservationIgnored private var activeGenerations: [Int] = []
     @ObservationIgnored private var failedRequest: (cursor: String?, policy: CachePolicy.Query.SingleResponse)?
     @ObservationIgnored private var visitedCursors: Set<String> = []
     /// Where the pages after the first come from: where the first did, so pages cached before a refresh don't follow it
@@ -39,16 +40,19 @@ final class CursorFeed<Filter: Equatable, Item: FeedItem> {
 
     func load(_ filter: Filter, refresh: Bool = false) async {
         guard refresh || self.filter != filter || (!hasLoaded && !isLoading) else { return }
-        generation += 1
-        if self.filter != filter {
+        let changed = self.filter != filter
+        if changed {
             self.filter = filter
             items = []
             hasLoaded = false
             endCursor = nil
             hasNextPage = false
+            activeGenerations.removeAll()
+            error = nil
+            failedRequest = nil
         }
         pagePolicy = refresh ? .networkOnly : .cacheFirst
-        await fetch(after: nil, policy: pagePolicy)
+        await fetch(after: nil, policy: pagePolicy, resetGenerations: changed)
     }
 
     func loadMore() async {
@@ -61,18 +65,37 @@ final class CursorFeed<Filter: Equatable, Item: FeedItem> {
         await fetch(after: failedRequest.cursor, policy: failedRequest.policy)
     }
 
-    private func fetch(after cursor: String?, policy: CachePolicy.Query.SingleResponse) async {
+    private func fetch(after cursor: String?, policy: CachePolicy.Query.SingleResponse, resetGenerations: Bool = false) async {
         guard let filter else { return }
+        generation += 1
         let generation = generation
+        let previousError = resetGenerations ? nil : error
+        let previousFailedRequest = resetGenerations ? nil : failedRequest
+        if resetGenerations {
+            activeGenerations = [generation]
+        } else {
+            activeGenerations.append(generation)
+        }
         isLoading = true
         error = nil
         failedRequest = nil
         defer {
-            if generation == self.generation { isLoading = false }
+            isLoading = !activeGenerations.isEmpty
         }
         do {
             let page = try await loader(filter, cursor, policy)
-            guard generation == self.generation, !Task.isCancelled else { return }
+            guard activeGenerations.last == generation else {
+                activeGenerations.removeAll { $0 == generation }
+                return
+            }
+            guard !Task.isCancelled else {
+                activeGenerations.removeAll { $0 == generation }
+                if activeGenerations.isEmpty {
+                    error = previousError
+                    failedRequest = previousFailedRequest
+                }
+                return
+            }
             var visited = cursor == nil ? Set<String>() : visitedCursors
             if let cursor { visited.insert(cursor) }
             if page.hasNextPage {
@@ -80,6 +103,7 @@ final class CursorFeed<Filter: Equatable, Item: FeedItem> {
                     throw PaginationError()
                 }
             }
+            activeGenerations.removeAll()
             var ids = Set(cursor == nil ? [] : items.map(\.id))
             let newItems = page.items.filter { ids.insert($0.id).inserted }
             items = cursor == nil ? newItems : items + newItems
@@ -90,7 +114,19 @@ final class CursorFeed<Filter: Equatable, Item: FeedItem> {
             hasLoaded = true
             failedRequest = nil
         } catch {
-            guard generation == self.generation, !Task.isCancelled, !(error is CancellationError) else { return }
+            guard activeGenerations.last == generation else {
+                activeGenerations.removeAll { $0 == generation }
+                return
+            }
+            guard !Task.isCancelled, !(error is CancellationError) else {
+                activeGenerations.removeAll { $0 == generation }
+                if activeGenerations.isEmpty {
+                    self.error = previousError
+                    self.failedRequest = previousFailedRequest
+                }
+                return
+            }
+            activeGenerations.removeAll()
             self.error = error
             failedRequest = (cursor, policy)
         }

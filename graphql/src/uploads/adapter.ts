@@ -1,11 +1,17 @@
+import path from 'node:path';
+
 import type { Bucket } from '@google-cloud/storage';
 
 import env from '#/env.ts';
 import logger from '#/logger.ts';
 
-interface FileInfo {
+export interface FileInfo {
   fileName: string;
   destination: string;
+}
+
+function hasStorageCredentials() {
+  return Boolean(env.GCS_BUCKET && env.GCS_CLIENT_EMAIL && env.GCS_PRIVATE_KEY);
 }
 
 // One for the process, as a StorageAdapter is made for each upload: otherwise every upload signed
@@ -46,14 +52,22 @@ function getBucket(): Promise<Bucket> {
 class StorageAdapter {
   private uploadDir: string;
 
-  public constructor(uploadDir: string) {
+  public constructor(uploadDir = '') {
     this.uploadDir = uploadDir;
   }
 
-  public async upload({ fileName, destination }: FileInfo): Promise<boolean> {
+  private bucketPath({ fileName, destination }: FileInfo): string {
+    const folder =
+      this.uploadDir && path.isAbsolute(destination)
+        ? path.relative(this.uploadDir, destination).split(path.sep).join('/')
+        : destination;
+    return path.posix.join(folder, fileName);
+  }
+
+  public async upload(info: FileInfo): Promise<boolean> {
     const bucket = await getBucket();
-    const relativeFile = `${destination.replace(`${this.uploadDir}/`, '')}/${fileName}`;
-    const filePath = `${this.uploadDir}/${relativeFile}`;
+    const relativeFile = this.bucketPath(info);
+    const filePath = path.join(this.uploadDir, relativeFile);
 
     await bucket.upload(filePath, { destination: relativeFile });
     logger.info({ file: relativeFile, bucket: bucket.name }, 'Copied an upload to the bucket');
@@ -64,10 +78,27 @@ class StorageAdapter {
   public run(files: FileInfo[]): Promise<boolean[]> {
     return Promise.all(files.map(this.upload, this));
   }
+
+  public async remove(files: FileInfo[]): Promise<void> {
+    if (!files.length || !hasStorageCredentials()) {
+      return;
+    }
+    try {
+      const bucket = await getBucket();
+      await Promise.all(
+        files.map(async (info) => {
+          const relativeFile = this.bucketPath(info);
+          await bucket.file(relativeFile).delete({ ignoreNotFound: true });
+        })
+      );
+    } catch (error) {
+      logger.warn({ err: error }, 'Could not remove deleted media from the bucket');
+    }
+  }
 }
 
 export { StorageAdapter };
 
-const adapter = (uploadDir: string): StorageAdapter => new StorageAdapter(uploadDir);
+const adapter = (uploadDir = ''): StorageAdapter => new StorageAdapter(uploadDir);
 
 export default adapter;

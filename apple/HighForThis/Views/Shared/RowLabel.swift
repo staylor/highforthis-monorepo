@@ -35,7 +35,7 @@ struct PictureRow<Picture: View, Words: View>: View {
     let pictureWidth: CGFloat
     /// How wide it is where the row is wider, on iPad, Mac and Apple TV.
     let regularPictureWidth: CGFloat
-    @ViewBuilder let picture: Picture
+    @ViewBuilder let picture: () -> Picture
     @ViewBuilder let words: Words
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     #if !os(watchOS)
@@ -49,7 +49,7 @@ struct PictureRow<Picture: View, Words: View>: View {
         let stacked = dynamicTypeSize.isAccessibilitySize
         let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: .readable(12)))
         layout {
-            picture
+            picture()
                 .frame(width: stacked ? nil : horizontalSizeClass == .regular ? .readable(regularPictureWidth) : pictureWidth)
                 .clipShape(.rect(cornerRadius: 8))
                 .accessibilityHidden(true)

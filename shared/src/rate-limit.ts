@@ -9,8 +9,6 @@ interface Window {
 export interface RateLimiter {
   /** Records an attempt for `key`. False once `key` has used up its attempts in this window. */
   attempt(key: string): boolean;
-  /** Whether `key` has used up its attempts, without recording one. */
-  isLimited(key: string): boolean;
   /** Whole seconds until `key` can try again: 0 when it isn't limited. */
   retryAfter(key: string): number;
   /** Forgets `key`'s attempts, as after a successful sign-in. */
@@ -84,10 +82,6 @@ export function createRateLimiter({
       }
       window.count += 1;
       return window.count <= limit;
-    },
-    isLimited(key) {
-      const window = current(key);
-      return window !== undefined && window.count >= limit;
     },
     retryAfter(key) {
       const window = current(key);

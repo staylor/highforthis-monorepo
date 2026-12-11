@@ -3,7 +3,7 @@ import { css, type Handle, type RemixNode } from 'remix/component';
 import type { AppleMusicData } from '#/types/graphql.ts';
 
 import { getApp } from './app-context.tsx';
-import { artworkUrl } from './public/media.ts';
+import { artworkUrl, externalUrl } from './public/media.ts';
 import { md, pinkButton } from './public/styles.ts';
 
 // The picture is this wide, in a frame that's narrower on a screen that is
@@ -45,8 +45,9 @@ function Artwork(handle: Handle<{ name: string; data: AppleMusic }>) {
         height={IMAGE_SIZE}
       />
     );
-    return data.url ? (
-      <a href={data.url} target="_blank" rel="noreferrer" mix={frame}>
+    const href = externalUrl(data.url);
+    return href ? (
+      <a href={href} target="_blank" rel="noreferrer" mix={frame}>
         {image}
       </a>
     ) : (
@@ -89,8 +90,8 @@ export function ArtistLinks(handle: Handle<{ website?: string | null; data: Appl
   return () => {
     const { website, data } = handle.props;
     const links = [
-      { href: website, label: t('artists.website') },
-      { href: data.url, label: t('artists.listen') },
+      { href: externalUrl(website), label: t('artists.website') },
+      { href: externalUrl(data.url), label: t('artists.listen') },
     ].filter(({ href }) => href);
     if (links.length === 0) {
       return null;

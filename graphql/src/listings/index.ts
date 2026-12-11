@@ -1,6 +1,7 @@
 import { calendarDate, SITE_TIME_ZONE } from '@highforthis/shared/time';
 
 import { aegListings } from './aeg.ts';
+import { isPublicHttpsUrl } from './http.ts';
 import { isTicketmasterUrl, ticketmasterListings } from './ticketmaster.ts';
 import type { Listing, ListingSource } from './types.ts';
 
@@ -16,8 +17,8 @@ function byDate(a: Listing, b: Listing) {
 // Upcoming shows on a venue's listings page: a Bowery Presents/AEG venue page or feed,
 // or a ticketmaster.com venue page
 export async function getListings(listingsUrl: string) {
-  if (!URL.canParse(listingsUrl)) {
-    throw new Error(`${listingsUrl} isn't a URL.`);
+  if (!isPublicHttpsUrl(listingsUrl)) {
+    throw new Error(`${listingsUrl} isn't a public HTTPS URL.`);
   }
   const url = new URL(listingsUrl);
   const source: ListingSource = isTicketmasterUrl(url) ? 'ticketmaster' : 'aeg';

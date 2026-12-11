@@ -147,7 +147,19 @@ export function startObservability({
   registerInstrumentations({
     instrumentations: [
       new HttpInstrumentation(),
-      new UndiciInstrumentation(),
+      new UndiciInstrumentation({
+        startSpanHook: ({ origin, path }) => {
+          const secret = /([?&](?:api[-_]?)?key=)[^&#]*/gi;
+          if (!secret.test(path)) {
+            return {};
+          }
+          const url = new URL(path, origin);
+          return {
+            'url.full': url.toString().replace(secret, '$1REDACTED'),
+            'url.query': url.search.replace(secret, '$1REDACTED'),
+          };
+        },
+      }),
       new GraphQLInstrumentation({ ignoreTrivialResolveSpans: true, mergeItems: true }),
       new PgInstrumentation(),
       new RuntimeNodeInstrumentation(),

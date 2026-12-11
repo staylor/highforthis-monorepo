@@ -6,7 +6,6 @@ fragment StatsLeader_stat on ShowStat {
     ... on Artist {
       id
       appleMusic {
-        id
         artwork {
           ...Artwork_artwork
         }

@@ -87,8 +87,6 @@ const Show = `#graphql
     shows(
       first: Int
       after: String
-      last: Int
-      before: String
       # The shows to come, soonest first. Today's stay listed until the day is over in New York.
       latest: Boolean
       attended: Boolean

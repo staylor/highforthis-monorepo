@@ -8,10 +8,12 @@ struct FeedList<Filter: Hashable, Item: FeedItem, Rows: View>: View {
     @ViewBuilder let rows: ([Item]) -> Rows
     @Environment(Freshness.self) private var freshness: Freshness?
 
+    private var isCurrentFilter: Bool { feed.filter == filter }
+
     var body: some View {
         List {
-            rows(feed.filter == filter ? feed.items : [])
-            if feed.hasLoaded, feed.hasNextPage {
+            rows(isCurrentFilter ? feed.items : [])
+            if isCurrentFilter, feed.hasLoaded, feed.hasNextPage {
                 Button {
                     Task { await feed.loadMore() }
                 } label: {
@@ -32,7 +34,9 @@ struct FeedList<Filter: Hashable, Item: FeedItem, Rows: View>: View {
         .listStyle(.plain)
         .id(filter)
         .overlay {
-            if feed.items.isEmpty {
+            if !isCurrentFilter {
+                ProgressView(.loading).allowsHitTesting(false)
+            } else if feed.items.isEmpty {
                 if let error = feed.error {
                     LoadFailedView(error: error, isLoading: feed.isLoading) { await feed.retry() }
                 } else if !feed.hasLoaded || feed.isLoading {
@@ -43,7 +47,7 @@ struct FeedList<Filter: Hashable, Item: FeedItem, Rows: View>: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !feed.items.isEmpty, let error = feed.error {
+            if isCurrentFilter, !feed.items.isEmpty, let error = feed.error {
                 RetryBanner(error: error, isLoading: feed.isLoading) { await feed.retry() }
             }
         }

@@ -153,8 +153,9 @@ export function createHttpLogger(logger: Logger): HttpLogger {
     },
     customSuccessMessage: () => 'request completed',
     genReqId: (req, res) => {
-      const incomingRequestId = req.headers['x-request-id'];
-      const requestId = typeof incomingRequestId === 'string' ? incomingRequestId : randomUUID();
+      const incoming = req.headers['x-request-id'];
+      const requestId =
+        typeof incoming === 'string' && /^[\w.-]{1,128}$/.test(incoming) ? incoming : randomUUID();
 
       res.setHeader('x-request-id', requestId);
       return requestId;

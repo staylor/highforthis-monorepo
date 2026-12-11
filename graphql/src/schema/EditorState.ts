@@ -1,16 +1,11 @@
 const EditorState = `#graphql
   interface LexicalNode {
     type: String
-    version: Int
   }
 
   interface ElementNodeType implements LexicalNode {
     children: [EditorNode]
-    direction: ElementDirection
-    format: Int
-    indent: Int
     type: String
-    version: Int
   }
 
   enum ElementDirection {
@@ -50,63 +45,37 @@ const EditorState = `#graphql
     name: String
     url: String
     type: String
-    version: Int
   }
 
   type CodeNode implements LexicalNode & ElementNodeType {
     children: [EditorNode]
-    direction: ElementDirection
-    format: Int
-    indent: Int
-    language: String
     type: String
-    version: Int
   }
 
   type ElementNode implements LexicalNode & ElementNodeType {
     children: [EditorNode]
-    direction: ElementDirection
-    format: Int
-    indent: Int
     type: String
-    version: Int
   }
 
   type HeadingNode implements LexicalNode & ElementNodeType {
     children: [EditorNode]
-    direction: ElementDirection
-    format: Int
-    indent: Int
     tag: HeadingTag
     type: String
-    version: Int
   }
 
   type ImageNode implements LexicalNode & ElementNodeType {
     children: [EditorNode]
-    direction: ElementDirection
-    format: Int
-    indent: Int
     image: ImageUpload
-    size: String
     type: String
-    version: Int
   }
 
   type LinebreakNode implements LexicalNode {
     type: String
-    version: Int
   }
 
   type ListItemNode implements LexicalNode & ElementNodeType {
-    checked: Boolean
     children: [EditorNode]
-    direction: ElementDirection
-    format: Int
-    indent: Int
     type: String
-    value: Int
-    version: Int
   }
 
   """A descendant of a list in reading order. A direct child's parentIndex is null."""
@@ -123,44 +92,26 @@ const EditorState = `#graphql
     """All list items, nested lists, text runs and line breaks at every depth."""
     entries: [ListEntry!]!
     children: [EditorNode]
-    direction: ElementDirection
-    format: Int
-    indent: Int
     listType: ListType
     start: Int
     type: String
-    version: Int
   }
 
   type QuoteNode implements LexicalNode & ElementNodeType {
     children: [EditorNode]
-    direction: ElementDirection
-    format: Int
-    indent: Int
     type: String
-    version: Int
   }
 
   type TextNode implements LexicalNode {
-    detail: Int
     format: Int
-    mode: TextModeType
-    style: String
     text: String
-    textFormat: Int
-    textStyle: String
     type: String
-    version: Int
   }
 
   type VideoNode implements LexicalNode & ElementNodeType {
     children: [EditorNode]
-    direction: ElementDirection
-    format: Int
-    indent: Int
     video: Video
     type: String
-    version: Int
   }
 
   input EditorNodeInput {

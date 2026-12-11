@@ -16,6 +16,7 @@ import { compileWhereClause } from 'remix/data-table/sql-helpers';
 
 import { calendarDate, plainTime } from '@highforthis/shared/time';
 
+import { requireAdmin } from '#/authorization.ts';
 import { oncePerTick } from '#/database/batch.ts';
 import db from '#/database/db.ts';
 import { containing } from '#/database/search.ts';
@@ -43,6 +44,7 @@ import {
   removeRows,
   replaceList,
   resolveJoin,
+  updateRow,
 } from './utils/helpers.ts';
 import { namedRecords } from './utils/named.ts';
 import { bulkCreateShowsSchema, createShowSchema, updateShowSchema } from './validations.ts';
@@ -184,6 +186,7 @@ const resolvers = {
         })
       );
     },
+    notes: requireAdmin((show) => show.notes),
     async venue(show) {
       if (show.venue) {
         return show.venue;
@@ -366,33 +369,40 @@ const resolvers = {
 
       // A lineup that can't be saved, such as one with an artist deleted since, leaves the show
       // as it was rather than without its artists
-      return db.transaction(async (tx) => {
-        if (artistIds !== undefined) {
-          await replaceList(tx, showArtists, { showId: id }, 'artistId', artistIds);
-        }
-        if (!venue && !timing) return tx.update(shows, id, data, { with: showIncludes });
+      return updateRow(() =>
+        db.transaction(async (tx) => {
+          if (artistIds !== undefined) {
+            await replaceList(tx, showArtists, { showId: id }, 'artistId', artistIds);
+          }
+          if (!venue && !timing) return tx.update(shows, id, data, { with: showIncludes });
 
-        // Updating locks this show until the transaction completes. Compare with the clock
-        // stored on that row so resubmitting it preserves an independently supplied instant.
-        const saved = await tx.update(shows, id, data);
-        const move = venue && venue !== saved.venueId ? { venueId: venue } : undefined;
-        if (
-          timing &&
-          (typeof schedule?.startsAt === 'number' ||
-            saved.localDate !== timing.localDate ||
-            (saved.localTime && plainTime(saved.localTime)) !== timing.localTime ||
-            saved.timeZone !== timing.timeZone)
-        ) {
-          return tx.update(shows, id, { ...move, ...timing }, { with: showIncludes });
-        }
-        if (move) {
-          // Moving without a schedule keeps the advertised clock and clears the old venue's zone and instant.
-          return tx.update(shows, id, timing ? move : { ...move, timeZone: null, startsAt: null }, {
-            with: showIncludes,
-          });
-        }
-        return tx.find(shows, id, { with: showIncludes });
-      });
+          // Updating locks this show until the transaction completes. Compare with the clock
+          // stored on that row so resubmitting it preserves an independently supplied instant.
+          const saved = await tx.update(shows, id, data);
+          const move = venue && venue !== saved.venueId ? { venueId: venue } : undefined;
+          if (
+            timing &&
+            (typeof schedule?.startsAt === 'number' ||
+              saved.localDate !== timing.localDate ||
+              (saved.localTime && plainTime(saved.localTime)) !== timing.localTime ||
+              saved.timeZone !== timing.timeZone)
+          ) {
+            return tx.update(shows, id, { ...move, ...timing }, { with: showIncludes });
+          }
+          if (move) {
+            // Moving without a schedule keeps the advertised clock and clears the old venue's zone and instant.
+            return tx.update(
+              shows,
+              id,
+              timing ? move : { ...move, timeZone: null, startsAt: null },
+              {
+                with: showIncludes,
+              }
+            );
+          }
+          return tx.find(shows, id, { with: showIncludes });
+        })
+      );
     },
 
     async removeShow(_, { ids }) {

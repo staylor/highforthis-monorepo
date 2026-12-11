@@ -128,4 +128,23 @@ describe('VideoThumbnail', () => {
     assert.equal($('iframe'), null);
     assert.equal(link()!.getAttribute('aria-label'), 'Play Song xyz');
   });
+
+  it('lets a modified click open the video page in a new tab', async (t) => {
+    const { link, act, $ } = renderThumbnail(t, 16 / 9);
+    let defaultPrevented = false;
+    const stopNavigation = (event: MouseEvent) => {
+      defaultPrevented = event.defaultPrevented;
+      event.preventDefault();
+    };
+    addEventListener('click', stopNavigation);
+    t.after(() => removeEventListener('click', stopNavigation));
+
+    await act(() => {
+      link()!.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true })
+      );
+    });
+    assert.equal(defaultPrevented, false);
+    assert.equal($('iframe'), null);
+  });
 });

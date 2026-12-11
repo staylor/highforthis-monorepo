@@ -13,7 +13,6 @@ import type {
 const siteSettingsQuery = gql`
   query SiteSettings {
     siteSettings {
-      id
       copyrightText
       emailAddress
       language
@@ -27,7 +26,7 @@ const siteSettingsQuery = gql`
 const updateSiteSettingsMutation = gql`
   mutation UpdateSiteSettings($input: SiteSettingsInput!) {
     updateSiteSettings(input: $input) {
-      id
+      __typename
     }
   }
 `;
@@ -35,7 +34,6 @@ const updateSiteSettingsMutation = gql`
 const mediaSettingsQuery = gql`
   query MediaSettings {
     mediaSettings {
-      id
       crops {
         height
         name
@@ -48,7 +46,7 @@ const mediaSettingsQuery = gql`
 const updateMediaSettingsMutation = gql`
   mutation UpdateMediaSettings($input: MediaSettingsInput!) {
     updateMediaSettings(input: $input) {
-      id
+      __typename
     }
   }
 `;
@@ -56,7 +54,6 @@ const updateMediaSettingsMutation = gql`
 const podcastSettingsQuery = gql`
   query PodcastSettings {
     podcastSettings {
-      id
       category
       copyrightText
       description
@@ -80,7 +77,7 @@ const podcastSettingsQuery = gql`
 const updatePodcastSettingsMutation = gql`
   mutation UpdatePodcastSettings($input: PodcastSettingsInput!) {
     updatePodcastSettings(input: $input) {
-      id
+      __typename
     }
   }
 `;
@@ -165,6 +162,6 @@ export function updatePodcastSettings(args: FormArgs) {
   return submitForm({
     ...args,
     mutation: updatePodcastSettingsMutation,
-    textFields: ['title', 'description', 'image', ...podcastTextKeys],
+    textFields: ['title', 'description', ...podcastTextKeys],
   });
 }

@@ -192,6 +192,24 @@ describe('ShowsList', () => {
       [...order].sort((a, b) => a - b)
     );
   });
+
+  it('sorts newest first and omits month headings when asked, as in history', async () => {
+    const html = await renderToString(
+      <ShowsList
+        newestFirst
+        showMonths={false}
+        shows={{
+          edges: [
+            show('1', '2024-12-31T20:00:00', 'Lucy Dacus'),
+            show('2', '2025-02-01T20:00:00', 'Yo La Tengo'),
+          ].map((edge) => ({ ...edge, cursor: edge.node.id })),
+          pageInfo: { hasNextPage: false },
+        }}
+      />
+    );
+    assert.doesNotMatch(html, /February|December/);
+    assert.ok(html.indexOf('Yo La Tengo') < html.indexOf('Lucy Dacus'));
+  });
 });
 
 describe('Attended', () => {
@@ -224,11 +242,15 @@ describe('Attended', () => {
 describe('trans', () => {
   it('turns translated markup into elements', async () => {
     const html = await renderToString(
-      <p>{trans(getT(), 'sphere.stats.songs', { songCount: 3, setlistCount: 2 })}</p>
+      <p>
+        {trans(
+          getT(),
+          'shows.attended.venue',
+          { count: 3 },
+          { Bold: (children) => <b>{children}</b> }
+        )}
+      </p>
     );
-    assert.equal(
-      html,
-      '<p><strong>3</strong> songs played total during the residency (<strong>2</strong> shows)</p>'
-    );
+    assert.equal(html, '<p><b>3 Shows</b> we have attended at this venue</p>');
   });
 });

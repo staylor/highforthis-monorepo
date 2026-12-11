@@ -1,4 +1,4 @@
-import { and, ilike, ne, notInList, type TableRow } from 'remix/data-table';
+import { and, ilike, inList, ne, notInList, type Database, type TableRow } from 'remix/data-table';
 
 import { endSessions } from '#/authentication.ts';
 import db from '#/database/db.ts';
@@ -9,7 +9,7 @@ import { hashPassword } from '#/passwords.ts';
 import type { Resolvers } from '#types/graphql.ts';
 
 import { parseConnection } from './utils/collection.ts';
-import { badInput, parseInput, removeRows, resolveJoin, unique } from './utils/helpers.ts';
+import { badInput, parseInput, resolveJoin, unique } from './utils/helpers.ts';
 import { createUserSchema, updateUserSchema } from './validations.ts';
 
 /**
@@ -24,9 +24,11 @@ const userIncludes = { roles: userRoleRows };
  * Whether anyone besides these users is an admin. Without an admin, no one could sign in to the
  * admin to make another, so the last one can't be deleted or lose the role.
  */
-async function adminsBesides(userIds: string[]) {
+async function adminsBesides(database: Database, userIds: string[]) {
   return (
-    (await db.count(userRoles, { where: and({ name: 'admin' }, notInList('userId', userIds)) })) > 0
+    (await database.count(userRoles, {
+      where: and({ name: 'admin' }, notInList('userId', userIds)),
+    })) > 0
   );
 }
 
@@ -65,14 +67,14 @@ const resolvers = {
       if (!email || !password) {
         throw badInput('Email and Password are required.');
       }
-      const exists = await db.count(users, { where: withEmail(email) });
-      if (exists) {
-        throw badInput('Email already exists.');
-      }
       const hash = await hashPassword(password);
       const id = newId();
       const names = unique(roles ?? []);
       await db.transaction(async (tx) => {
+        const exists = await tx.count(users, { where: withEmail(email) });
+        if (exists) {
+          throw badInput('Email already exists.');
+        }
         await tx.create(users, { ...fields, id, email, hash });
         if (names.length) {
           await tx.createMany(
@@ -86,31 +88,34 @@ const resolvers = {
 
     async updateUser(_, { id, input }) {
       const { password, roles, ...fields } = parseInput(updateUserSchema, input);
-      const user = await db.find(users, id);
-      if (!user) throw badInput('User not found');
-
-      // Another user's, that is: changing the case of one's own email is fine
-      if (fields.email) {
-        const exists = await db.count(users, {
-          where: and(withEmail(fields.email), ne('id', id)),
-        });
-        if (exists) {
-          throw badInput('Email already exists.');
-        }
-      }
-
-      if (roles !== undefined && !roles?.includes('admin') && !(await adminsBesides([id]))) {
-        throw badInput('The site needs at least one admin, so the last one keeps the admin role.');
-      }
-
       const values: Partial<TableRow<typeof users>> = { ...fields };
       if (password) {
         values.hash = await hashPassword(password);
       }
 
-      // The roles and the rest are saved together: roles that can't be saved, such as a list with
-      // one twice, would otherwise leave the user with none, and an admin out of the admin
+      const losingAdmin = roles !== undefined && !roles?.includes('admin');
+      // The checks, roles and fields run in one transaction so concurrent edits can't leave two
+      // accounts with the same email or remove the last admin
       const updated = await db.transaction(async (tx) => {
+        const user = await tx.find(users, id);
+        if (!user) throw badInput('User not found');
+
+        // Another user's, that is: changing the case of one's own email is fine
+        if (fields.email) {
+          const exists = await tx.count(users, {
+            where: and(withEmail(fields.email), ne('id', id)),
+          });
+          if (exists) {
+            throw badInput('Email already exists.');
+          }
+        }
+
+        if (losingAdmin && !(await adminsBesides(tx, [id]))) {
+          throw badInput(
+            'The site needs at least one admin, so the last one keeps the admin role.'
+          );
+        }
+
         if (roles !== undefined) {
           const names = unique(roles ?? []);
           await tx.deleteMany(userRoles, { where: { userId: id } });
@@ -123,18 +128,21 @@ const resolvers = {
         }
         return tx.update(users, id, values, { with: userIncludes });
       });
-      if (password) {
-        // A new password signs the user out wherever they're signed in
+      if (password || losingAdmin) {
+        // A new password or losing the admin role ends the user's sessions everywhere
         await endSessions(id);
       }
       return updated;
     },
 
     async removeUser(_, { ids }) {
-      if (!(await adminsBesides(ids))) {
-        throw badInput("The site needs at least one admin, so the last one can't be deleted.");
-      }
-      return removeRows(users, ids);
+      await db.transaction(async (tx) => {
+        if (!(await adminsBesides(tx, ids))) {
+          throw badInput("The site needs at least one admin, so the last one can't be deleted.");
+        }
+        await tx.deleteMany(users, { where: inList('id', ids) });
+      });
+      return true;
     },
   },
 } satisfies Resolvers;

@@ -4,6 +4,8 @@ import { cors } from 'remix/middleware/cors';
 import { createRouter } from 'remix/router';
 import { del, get, post, route } from 'remix/routes';
 
+import { rejectWordPress } from '@highforthis/shared/probes';
+
 import { authHandler, jwt, sessionHandler, signOutHandler } from './authentication.ts';
 import { adminOnly } from './authorization.ts';
 import type { AppContext, UserWithRoles } from './context.ts';
@@ -16,7 +18,6 @@ import {
   registrationOptionsHandler,
   registrationVerificationHandler,
 } from './passkeys.ts';
-import rejectWordPress from './rejectWordPress.ts';
 import { uploadHandler } from './uploads/index.ts';
 
 export const routes = route({
@@ -105,7 +106,7 @@ export function createApp(server: ApolloServer<AppContext>) {
   router.map(routes.health, () => Response.json({ status: 'ok' }));
 
   router.map(routes.graphql, {
-    middleware: [jwt(), cors(), parseBody()],
+    middleware: [jwt(), ...(process.env.NODE_ENV === 'development' ? [cors()] : []), parseBody()],
     handler: graphqlHandler(server),
   });
 

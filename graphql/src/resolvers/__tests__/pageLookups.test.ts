@@ -1,4 +1,5 @@
 import { buildSchema, defaultFieldResolver, graphql, type GraphQLFieldResolver } from 'graphql';
+import { inList } from 'remix/data-table';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -216,7 +217,7 @@ describe("a venue's page", () => {
     await page(venuePage, 'ryman');
 
     expect(db.findMany).toHaveBeenCalledWith(venueFeaturedMedia, {
-      where: { venueId: 'venue-1' },
+      where: inList('venueId', ['venue-1']),
       orderBy: ['position', 'asc'],
       with: { media: venueFeaturedMediaUpload },
     });

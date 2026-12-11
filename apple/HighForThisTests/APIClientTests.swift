@@ -40,11 +40,12 @@ struct APIClientTests {
         #expect(nextPage.after == "100")
         #expect(!nextPage.includeYears)
 
-        // The years are the same for any year, so the menu keeps the ones it has.
+        // The years are the same for any year, so the menu keeps the ones it has, and refreshing reloads them.
         let chosen = ShowsQuery(ShowFilter(kind: .history, year: 2019), after: nil)
         #expect(chosen.mostRecentYear == .none)
         #expect(chosen.year == 2019)
         #expect(!chosen.includeYears)
+        #expect(ShowsQuery(ShowFilter(kind: .history, year: 2019), after: nil, refresh: true).includeYears)
 
         // An artist's or a venue's shows come whole, from every year, until one is chosen.
         let artist = ShowsQuery(ShowFilter(kind: .history, artist: "sample-artist"), after: nil)

@@ -51,8 +51,6 @@ const Post = `#graphql
     posts(
       first: Int
       after: String
-      last: Int
-      before: String
       status: PostStatus
       search: String
     ): PostConnection

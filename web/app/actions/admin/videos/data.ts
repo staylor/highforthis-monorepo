@@ -90,5 +90,16 @@ export function loadVideo({ gql: client, id }: { gql: GraphQLClient; id: string 
 }
 
 export function updateVideo({ id, ...args }: FormArgs & { id: string }) {
-  return submitForm({ ...args, mutation: updateVideoMutation, variables: { id }, textFields });
+  return submitForm({
+    ...args,
+    mutation: updateVideoMutation,
+    variables: { id },
+    textFields,
+    prepare(input) {
+      // dataType is non-nullable in Video, so an emptied field leaves the saved type alone
+      if (input.dataType === null) {
+        delete input.dataType;
+      }
+    },
+  });
 }

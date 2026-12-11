@@ -11,7 +11,6 @@ nonisolated public final class AppleMusicData: MockObject {
 
   public struct MockFields: Sendable {
     @Field<AppleMusicArtwork>("artwork") public var artwork
-    @Field<String>("id") public var id
     @Field<String>("url") public var url
   }
 }
@@ -19,12 +18,10 @@ nonisolated public final class AppleMusicData: MockObject {
 public extension Mock where O == AppleMusicData {
   convenience init(
     artwork: Mock<AppleMusicArtwork>? = nil,
-    id: String? = nil,
     url: String? = nil
   ) {
     self.init()
     _setEntity(artwork, for: \.artwork)
-    _setScalar(id, for: \.id)
     _setScalar(url, for: \.url)
   }
 }

@@ -1,4 +1,8 @@
+import { createReadStream } from 'node:fs';
 import path from 'node:path';
+import { PassThrough } from 'node:stream';
+
+import { UploadError } from '../mediaTypes.ts';
 
 import Upload, { type FileData, type IncomingFile } from './Upload.ts';
 
@@ -18,11 +22,18 @@ export default class Video extends Upload {
       type: 'video',
     };
 
-    // A file whose details can't be read is stored without its size and length
     try {
       // Imported on first use, like the other libraries only uploads need
-      const { parseFile } = await import('music-metadata');
-      const { format } = await parseFile(path.join(this.destination, this.fileName));
+      const { parseStream } = await import('music-metadata');
+      const fileStream = createReadStream(path.join(this.destination, this.fileName));
+      const stream = fileStream.pipe(new PassThrough());
+      const { format } = await parseStream(stream, { size: data.fileSize }).finally(() => {
+        stream.destroy();
+        fileStream.destroy();
+      });
+      if (!format.container) {
+        throw new UploadError(415, `${file.type} upload is not video that can be read`);
+      }
       const video = format.trackInfo?.find((track) => track.video)?.video;
 
       if (video?.pixelWidth) {
@@ -36,8 +47,11 @@ export default class Video extends Upload {
       if (format.duration) {
         meta.duration = format.duration;
       }
-    } catch {
-      // stored as it is
+    } catch (error) {
+      await this.removeLocalFiles();
+      throw error instanceof UploadError
+        ? error
+        : new UploadError(415, `${file.type} upload is not video that can be read`);
     }
 
     return { ...data, ...meta };

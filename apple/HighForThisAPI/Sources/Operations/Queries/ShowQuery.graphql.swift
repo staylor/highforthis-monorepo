@@ -8,7 +8,7 @@ nonisolated public struct ShowQuery: GraphQLQuery {
   public static let operationName: String = "Show"
   public static let operationDocument: ApolloAPI.OperationDocument = .init(
     definition: .init(
-      #"query Show($id: String!) { show(id: $id) { __typename id title url artists { __typename id name slug appleMusic { __typename id artwork { __typename ...Artwork_artwork } } } schedule { __typename localDate localTime } venue { __typename id name slug } } }"#,
+      #"query Show($id: String!) { show(id: $id) { __typename id title url artists { __typename id name slug appleMusic { __typename artwork { __typename ...Artwork_artwork } } } schedule { __typename localDate localTime } venue { __typename id name slug } } }"#,
       fragments: [Artwork_artwork.self]
     ))
 
@@ -96,14 +96,12 @@ nonisolated public struct ShowQuery: GraphQLQuery {
           @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Objects.AppleMusicData }
           @_spi(Execution) public static var __selections: [ApolloAPI.Selection] { [
             .field("__typename", String.self),
-            .field("id", String?.self),
             .field("artwork", Artwork?.self),
           ] }
           @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
             ShowQuery.Data.Show.Artist.AppleMusic.self
           ] }
 
-          public var id: String? { __data["id"] }
           public var artwork: Artwork? { __data["artwork"] }
 
           /// Show.Artist.AppleMusic.Artwork

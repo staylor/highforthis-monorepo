@@ -40,6 +40,8 @@ const operations = {
     // Web interpolates fragments into its gql tags, and Apollo iOS reads every file at once, so
     // nothing imports them with #import
     '@graphql-eslint/require-import-fragment': 'off',
+    // Web has no normalized client cache, and AppleMusicData/settings aren't normalized by `id`
+    '@graphql-eslint/require-selections': 'off',
     // Post lists read album covers from each post's editor state, eight levels down
     '@graphql-eslint/selection-set-depth': ['error', { maxDepth: 8 }],
     '@graphql-eslint/unique-fragment-name': 'off',

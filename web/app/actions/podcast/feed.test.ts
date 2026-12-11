@@ -10,7 +10,6 @@ type Episode = NonNullable<PodcastFeedQuery['podcasts']>['edges'][number]['node'
 const storage = 'https://storage.googleapis.com/wonderboymusic';
 
 const settings: PodcastFeedQuery['podcastSettings'] = {
-  id: 'podcast',
   category: 'Music',
   copyrightText: '&#xA9; 2026 High for This',
   description: 'Music as it happens.',
@@ -23,7 +22,7 @@ const settings: PodcastFeedQuery['podcastSettings'] = {
   managingEditor: 'podcast@highforthis.test (High for This)',
   title: 'High for This',
   websiteLink: 'https://highforthis.com/podcast',
-  image: { id: 'i1', destination: '2024/01', fileName: 'podcast.jpg' },
+  image: { destination: '2024/01', fileName: 'podcast.jpg' },
 };
 
 const episode = (fields: Partial<Episode> = {}): Episode => ({
@@ -32,7 +31,6 @@ const episode = (fields: Partial<Episode> = {}): Episode => ({
   description: 'Talking about shows',
   title: 'Episode One',
   audio: {
-    id: 'a1',
     destination: '2024/01',
     duration: 307.4,
     fileName: 'episode-one.mp3',
@@ -45,7 +43,11 @@ const episode = (fields: Partial<Episode> = {}): Episode => ({
 
 const feed = (episodes: Episode[], podcastSettings = settings) =>
   feedTemplate(
-    { podcastSettings, podcasts: { edges: episodes.map((node) => ({ node })) } },
+    {
+      podcastSettings,
+      siteSettings: { siteUrl: 'https://highforthis.com' },
+      podcasts: { edges: episodes.map((node) => ({ node })) },
+    },
     'http://localhost'
   );
 
@@ -94,7 +96,7 @@ describe('podcast feed', () => {
   it("gives an episode its own image, or the podcast's", () => {
     const [own, shared] = items(
       feed([
-        episode({ image: { id: 'i2', destination: '2024/02', fileName: 'episode.jpg' } }),
+        episode({ image: { destination: '2024/02', fileName: 'episode.jpg' } }),
         episode({ id: 'p2' }),
       ])
     );

@@ -5,7 +5,6 @@ import db from '#/database/db.ts';
 import {
   appleMusicArtworks,
   appleMusicData,
-  appleMusicGenres,
   artistFeaturedMedia,
   artists,
 } from '#/database/tables.ts';
@@ -19,7 +18,7 @@ vi.mock('#/database/db.ts', async () => {
 });
 vi.mock('../utils/appleMusicData.ts', () => ({ fillAppleMusic: vi.fn(), saveAppleMusic: vi.fn() }));
 
-const { AppleMusicData, Artist, Query } = resolvers;
+const { Artist, Query } = resolvers;
 
 const wilco = {
   id: 'data-1',
@@ -36,10 +35,8 @@ const artwork = {
   bgColor: '101010',
   textColor1: 'f0f0f0',
   textColor2: 'e0e0e0',
-  textColor3: 'c0c0c0',
-  textColor4: 'b0b0b0',
 };
-// Saved without artwork or genres, as an artist Apple Music has no picture of is
+// Saved without artwork, as an artist Apple Music has no picture of is
 const low = { id: 'data-2', artistId: 'artist-2', appleId: '6000', url: null };
 // Saved with artwork that has none of what artwork can have
 const spoon = { id: 'data-4', artistId: 'artist-4', appleId: null, url: null };
@@ -52,8 +49,6 @@ const bare = {
   bgColor: null,
   textColor1: null,
   textColor2: null,
-  textColor3: null,
-  textColor4: null,
 };
 
 /** The data of an artist loaded without it, as a show's artists are */
@@ -67,13 +62,7 @@ async function loadedAppleMusic(artistId: string) {
 
 describe("an artist's Apple Music data", () => {
   beforeAll(async () => {
-    const tables = [
-      artists,
-      appleMusicData,
-      appleMusicGenres,
-      appleMusicArtworks,
-      artistFeaturedMedia,
-    ];
+    const tables = [artists, appleMusicData, appleMusicArtworks, artistFeaturedMedia];
     for (const table of tables) {
       const columns = Object.keys(getTableColumns(table)).map((name) => `"${name}"`);
       await db.exec(`create table "${getTableName(table)}" (${columns})`);
@@ -84,11 +73,6 @@ describe("an artist's Apple Music data", () => {
     }
     await db.createMany(appleMusicData, [wilco, low, spoon]);
     await db.createMany(appleMusicArtworks, [artwork, bare]);
-    await db.createMany(appleMusicGenres, [
-      { id: 'genre-1', appleMusicDataId: 'data-1', name: 'Rock' },
-      { id: 'genre-2', appleMusicDataId: 'data-4', name: 'Indie Rock' },
-      { id: 'genre-3', appleMusicDataId: 'data-1', name: 'Alternative' },
-    ]);
   });
 
   afterEach(() => {
@@ -115,7 +99,7 @@ describe("an artist's Apple Music data", () => {
     await expect(appleMusic('artist-3')).resolves.toBeNull();
   });
 
-  it("takes one query for a show's artists, and none for their genres", async () => {
+  it("takes one query for a show's artists", async () => {
     const query = vi.spyOn(db, 'query');
     const findMany = vi.spyOn(db, 'findMany');
 
@@ -124,27 +108,5 @@ describe("an artist's Apple Music data", () => {
     expect(lineup.map((data) => data?.id)).toEqual(['data-1', 'data-2', undefined]);
     expect(query).toHaveBeenCalledExactlyOnceWith(appleMusicData);
     expect(findMany).not.toHaveBeenCalled();
-  });
-
-  describe('its genres', () => {
-    it('load when a query asks for them, in one query for the data of a tick', async () => {
-      const lineup = await Promise.all(['artist-1', 'artist-2', 'artist-4'].map(appleMusic));
-      const findMany = vi.spyOn(db, 'findMany');
-
-      const genres = await Promise.all(lineup.map((data) => AppleMusicData.genreNames(data!)));
-
-      expect(genres).toEqual([['Rock', 'Alternative'], [], ['Indie Rock']]);
-      expect(findMany).toHaveBeenCalledTimes(1);
-    });
-
-    // Nothing reads them on a page that loads an artist with its relations
-    it('are not loaded with the artist', async () => {
-      const data = await loadedAppleMusic('artist-1');
-      const findMany = vi.spyOn(db, 'findMany');
-
-      expect(data).not.toHaveProperty('genreNames');
-      await expect(AppleMusicData.genreNames(data)).resolves.toEqual(['Rock', 'Alternative']);
-      expect(findMany).toHaveBeenCalledOnce();
-    });
   });
 });

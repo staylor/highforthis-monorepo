@@ -1,4 +1,3 @@
-import { gql } from 'graphql-tag';
 import { css, type Handle, type RemixNode } from 'remix/component';
 
 import { uploadImage, type SharedImage } from '#/lib/shared-images.ts';
@@ -22,22 +21,6 @@ import type {
 import { headingLooks, PostHeading, type HeadingLook } from './heading.tsx';
 import { uploadUrl } from './public/media.ts';
 import { Video } from './videos.tsx';
-
-// What the renderer reads of a post's text: Lexical's other fields only matter to the admin's
-// editor, which gets the whole of a post's Lexical JSON instead.
-export const linebreakNodeFragment = gql`
-  fragment TextNodes_linebreakNode on LinebreakNode {
-    type
-  }
-`;
-
-export const textNodeFragment = gql`
-  fragment TextNodes_textNode on TextNode {
-    format
-    text
-    type
-  }
-`;
 
 // The bits of Lexical's text format that the editor's toolbar sets, each with the element that
 // shows it. Text with several is wrapped in each, the first innermost.

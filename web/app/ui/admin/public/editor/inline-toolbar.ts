@@ -30,8 +30,6 @@ interface Position {
   // the toolbar's offset from the editor's top left corner
   left: number;
   top: number;
-  // the toolbar is against the editor's left edge, so its arrow can't point at the selection
-  flush: boolean;
 }
 
 interface InlineToolbarState extends Position {
@@ -65,7 +63,6 @@ export function positionInlineToolbar(
   return {
     left,
     top: selection.top - editor.top - TOOLBAR_HEIGHT - TOOLBAR_OFFSET,
-    flush: left === 0,
   };
 }
 
@@ -78,7 +75,7 @@ interface InlineToolbar extends Store<InlineToolbarState> {
 /** The toolbar that floats over selected text, to format it. */
 export function createInlineToolbar(editor: LexicalEditor): InlineToolbar {
   const store = createStore<InlineToolbarState>(
-    { visible: false, formats: noFormats, left: 0, top: 0, flush: false },
+    { visible: false, formats: noFormats, left: 0, top: 0 },
     isEqual
   );
 

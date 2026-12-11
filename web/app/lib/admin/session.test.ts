@@ -37,6 +37,14 @@ describe('adminToken', () => {
     process.env.TOKEN_SECRET = 'other-secret';
     assert.equal(await adminToken(testSession), null);
   });
+
+  it('memoizes cookie verification per Request', async () => {
+    const request = new Request('http://localhost/', { headers: { cookie: testSession } });
+    const first = adminToken(request);
+    const second = adminToken(request);
+    assert.equal(first, second);
+    assert.equal(await first, testToken);
+  });
 });
 
 describe('adminSessionCookie', () => {
@@ -78,6 +86,10 @@ describe('adminSessionCookie', () => {
 describe('assertSessionSecret', () => {
   it('stops a deployed server without TOKEN_SECRET from starting', () => {
     assert.throws(() => assertSessionSecret({ NODE_ENV: 'production' }), /TOKEN_SECRET/);
+    assert.throws(
+      () => assertSessionSecret({ NODE_ENV: 'production', TOKEN_SECRET: '   ' }),
+      /TOKEN_SECRET/
+    );
     assert.throws(
       () => assertSessionSecret({ RAILWAY_ENVIRONMENT_NAME: 'staging' }),
       /TOKEN_SECRET/

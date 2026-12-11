@@ -1515,11 +1515,16 @@ describe('the podcast', () => {
       managingEditor: 'podcast@highforthis.test',
     };
     const operations = stubGraphQL(t, {
-      PodcastFeed: { podcasts: { edges: [{ node: episode }] }, podcastSettings },
+      PodcastFeed: {
+        podcasts: { edges: [{ node: episode }] },
+        podcastSettings,
+        siteSettings: { siteUrl: 'https://highforthis.com' },
+      },
     });
     const { status, html: xml, headers } = await page(routes.podcastFeed.href());
     assert.equal(status, 200);
     assert.equal(headers.get('content-type'), 'application/xml');
+    assert.equal(headers.get('cache-control'), 'public, max-age=3600');
     assert.match(xml, /^<\?xml version="1\.0" encoding="utf-8"\?>\s*<rss /);
     assert.match(xml, /<item>\s*<title>Episode One<\/title>/);
     assert.ok(xml.includes(`<enclosure url="${storage}/2024/01/one.mp3" type="audio/mpeg"`));

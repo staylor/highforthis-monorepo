@@ -11,14 +11,22 @@ struct PlaybackControls: View {
 
     private var isCurrent: Bool { player.episode?.id == episode.id }
 
+    private var displayedElapsed: Double {
+        #if os(tvOS)
+        player.elapsed
+        #else
+        isScrubbing ? scrubPosition : player.elapsed
+        #endif
+    }
+
     var body: some View {
         VStack(spacing: 16) {
             if isCurrent, player.duration > 0 {
                 VStack(spacing: 4) {
                     position
-                        .accessibilityValue(Duration.seconds(player.elapsed).formatted(.time(pattern: .minuteSecond)))
+                        .accessibilityValue(Duration.seconds(displayedElapsed).formatted(.time(pattern: .minuteSecond)))
                     HStack {
-                        Text(Duration.seconds(player.elapsed), format: .time(pattern: .minuteSecond))
+                        Text(Duration.seconds(displayedElapsed), format: .time(pattern: .minuteSecond))
                         Spacer()
                         Text(Duration.seconds(player.duration), format: .time(pattern: .minuteSecond))
                     }
@@ -85,6 +93,7 @@ struct PlaybackControls: View {
             @unknown default: break
             }
         }
+        .onDisappear { isScrubbing = false }
         #endif
     }
 }

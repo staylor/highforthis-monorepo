@@ -50,6 +50,7 @@ const resolverMappers = {
   Show: server('resolvers/Show', 'ShowSource'),
   ShowConnection: server('resolvers/Show', 'ShowConnectionSource'),
   ShowEntity: server('resolvers/ShowStats', 'ShowEntitySource'),
+  SiteSettings: server('resolvers/Settings', 'SiteSettingsSource'),
   TextNode: editorNode,
   User: server('resolvers/User', 'UserSource'),
   UserConnection: connection('UserSource'),

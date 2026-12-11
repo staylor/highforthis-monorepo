@@ -57,9 +57,6 @@ const mediaFormFragment = gql`
       height
       width
     }
-    ... on FileUpload {
-      description
-    }
   }
 `;
 

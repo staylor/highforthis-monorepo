@@ -1,5 +1,6 @@
 import type { TableRow } from 'remix/data-table';
 
+import { requireAdmin } from '#/authorization.ts';
 import db from '#/database/db.ts';
 import type { Loaded } from '#/database/tables.ts';
 import {
@@ -17,7 +18,11 @@ import type { Resolvers } from '#types/graphql.ts';
 import { parseInput } from './utils/helpers.ts';
 import { siteSettingsSchema, mediaSettingsSchema, podcastSettingsSchema } from './validations.ts';
 
+type SiteSettings = TableRow<typeof siteSettings>;
 type PodcastSettings = TableRow<typeof podcastSettings>;
+
+/** The site settings, or only the ID of settings that were never saved */
+export type SiteSettingsSource = Pick<SiteSettings, 'id'> & Partial<SiteSettings>;
 
 /** The media settings, whose crops their resolver loads */
 export type MediaSettingsSource = TableRow<typeof mediaSettings>;
@@ -30,6 +35,9 @@ export type PodcastSettingsSource = Pick<PodcastSettings, 'id'> &
   Partial<PodcastSettings & { image: Loaded<typeof podcastSettingsImage> }>;
 
 const resolvers = {
+  SiteSettings: {
+    emailAddress: requireAdmin((settings) => settings.emailAddress ?? null),
+  },
   MediaSettings: {
     async crops(settings) {
       return db.findMany(mediaCropSettings, { where: { mediaSettingsId: settings.id } });

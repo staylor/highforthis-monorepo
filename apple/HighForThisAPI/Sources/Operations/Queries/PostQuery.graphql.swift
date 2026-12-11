@@ -8,8 +8,8 @@ nonisolated public struct PostQuery: GraphQLQuery {
   public static let operationName: String = "Post"
   public static let operationDocument: ApolloAPI.OperationDocument = .init(
     definition: .init(
-      #"query Post($slug: String!) { post(slug: $slug) { __typename id date title editorState { __typename root { __typename children { __typename ... on ElementNodeType { type children { __typename ...TextNodes_linebreakNode ...TextNodes_textNode } } ... on HeadingNode { tag } ... on ListNode { listType start entries { __typename format listType parentIndex start text type } } ... on AlbumNode { albumId artistName name url album { __typename id artistName cover(size: 640) name url } } ... on ImageNode { image { __typename id altText destination fileName height width crops { __typename fileName height width } } } ... on VideoNode { video { __typename ...Video_video } } } } } } }"#,
-      fragments: [TextNodes_linebreakNode.self, TextNodes_textNode.self, Video_video.self]
+      #"query Post($slug: String!) { post(slug: $slug) { __typename id date title editorState { __typename root { __typename children { __typename ... on ElementNodeType { type children { __typename ... on LinebreakNode { __typename } ... on TextNode { format text } } } ... on HeadingNode { tag } ... on ListNode { listType start entries { __typename format listType parentIndex start text type } } ... on AlbumNode { albumId artistName name url album { __typename id artistName cover(size: 640) name url } } ... on ImageNode { image { __typename id altText destination fileName height width crops { __typename fileName height width } } } ... on VideoNode { video { __typename ...Video_video } } } } } } }"#,
+      fragments: [Video_video.self]
     ))
 
   public var slug: String
@@ -172,23 +172,10 @@ nonisolated public struct PostQuery: GraphQLQuery {
 
                   public typealias RootEntityType = PostQuery.Data.Post.EditorState.Root.Child.AsElementNodeType.Child
                   @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Objects.LinebreakNode }
-                  @_spi(Execution) public static var __selections: [ApolloAPI.Selection] { [
-                    .fragment(TextNodes_linebreakNode.self),
-                  ] }
                   @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
                     PostQuery.Data.Post.EditorState.Root.Child.AsElementNodeType.Child.self,
-                    PostQuery.Data.Post.EditorState.Root.Child.AsElementNodeType.Child.AsLinebreakNode.self,
-                    TextNodes_linebreakNode.self
+                    PostQuery.Data.Post.EditorState.Root.Child.AsElementNodeType.Child.AsLinebreakNode.self
                   ] }
-
-                  public var type: String? { __data["type"] }
-
-                  public struct Fragments: FragmentContainer {
-                    @_spi(Unsafe) public let __data: DataDict
-                    @_spi(Unsafe) public init(_dataDict: DataDict) { __data = _dataDict }
-
-                    public var textNodes_linebreakNode: TextNodes_linebreakNode { _toFragment() }
-                  }
                 }
 
                 /// Post.EditorState.Root.Child.AsElementNodeType.Child.AsTextNode
@@ -201,23 +188,16 @@ nonisolated public struct PostQuery: GraphQLQuery {
                   public typealias RootEntityType = PostQuery.Data.Post.EditorState.Root.Child.AsElementNodeType.Child
                   @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Objects.TextNode }
                   @_spi(Execution) public static var __selections: [ApolloAPI.Selection] { [
-                    .fragment(TextNodes_textNode.self),
+                    .field("format", Int?.self),
+                    .field("text", String?.self),
                   ] }
                   @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
                     PostQuery.Data.Post.EditorState.Root.Child.AsElementNodeType.Child.self,
-                    PostQuery.Data.Post.EditorState.Root.Child.AsElementNodeType.Child.AsTextNode.self,
-                    TextNodes_textNode.self
+                    PostQuery.Data.Post.EditorState.Root.Child.AsElementNodeType.Child.AsTextNode.self
                   ] }
 
                   public var format: Int? { __data["format"] }
                   public var text: String? { __data["text"] }
-
-                  public struct Fragments: FragmentContainer {
-                    @_spi(Unsafe) public let __data: DataDict
-                    @_spi(Unsafe) public init(_dataDict: DataDict) { __data = _dataDict }
-
-                    public var textNodes_textNode: TextNodes_textNode { _toFragment() }
-                  }
                 }
               }
             }

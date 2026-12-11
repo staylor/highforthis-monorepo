@@ -14,8 +14,9 @@ nonisolated struct PostArtworkImage: Hashable, Identifiable {
         self.url = url
     }
 
-    init(id: String, destination: String, fileName: String) {
-        self.init(id: id, url: AppConfiguration.uploadURL(destination: destination, fileName: fileName))
+    init?(id: String, destination: String, fileName: String) {
+        guard let url = AppConfiguration.uploadURL(destination: destination, fileName: fileName) else { return nil }
+        self.init(id: id, url: url)
     }
 
     /// `images` in an order set by `seed` alone: by the hash of the seed and each image's ID, FNV-1a over UTF-16 code
@@ -53,7 +54,7 @@ nonisolated extension PostsQuery.Data.Posts.Edge.Node {
             let fileName = image.crops.best(forWidth: width)?.fileName ?? image.fileName
             return PostArtworkImage(id: image.id, destination: image.destination, fileName: fileName)
         }.filter { seen.insert($0.id).inserted }
-        let featured = (featuredMedia ?? []).compactMap(\.asImageUpload).map { image in
+        let featured = (featuredMedia ?? []).compactMap(\.asImageUpload).compactMap { image in
             let fileName = image.crops.best(forWidth: width)?.fileName ?? image.fileName
             return PostArtworkImage(id: image.id, destination: image.destination, fileName: fileName)
         }

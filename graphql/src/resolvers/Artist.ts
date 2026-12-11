@@ -1,6 +1,7 @@
 import { eq, inList, type TableRow } from 'remix/data-table';
 
-import { batchBy } from '#/database/batch.ts';
+import { requireAdmin } from '#/authorization.ts';
+import { batchBy, batchManyBy } from '#/database/batch.ts';
 import db from '#/database/db.ts';
 import { anyContaining } from '#/database/search.ts';
 import { uniqueSlug } from '#/database/slugs.ts';
@@ -8,7 +9,6 @@ import type { Loaded } from '#/database/tables.ts';
 import {
   appleMusicArtworks,
   appleMusicData,
-  appleMusicGenres,
   artistAppleMusic,
   artistFeaturedMedia,
   artistFeaturedMediaUpload,
@@ -20,7 +20,14 @@ import type { Resolvers } from '#types/graphql.ts';
 
 import { fillAppleMusic, saveAppleMusic } from './utils/appleMusicData.ts';
 import { parseConnection } from './utils/collection.ts';
-import { addList, parseInput, removeRows, replaceList, resolveJoin } from './utils/helpers.ts';
+import {
+  addList,
+  parseInput,
+  removeRows,
+  replaceList,
+  resolveJoin,
+  updateRow,
+} from './utils/helpers.ts';
 import { createArtistSchema, updateArtistSchema } from './validations.ts';
 
 type Artist = TableRow<typeof artists>;
@@ -62,8 +69,6 @@ const loadAppleMusic = batchBy('artistId', async (artistIds: string[]) => {
       bgColor: appleMusicArtworks.bgColor,
       textColor1: appleMusicArtworks.textColor1,
       textColor2: appleMusicArtworks.textColor2,
-      textColor3: appleMusicArtworks.textColor3,
-      textColor4: appleMusicArtworks.textColor4,
     })
     .all();
   return rows.map(
@@ -80,13 +85,13 @@ const loadAppleMusic = batchBy('artistId', async (artistIds: string[]) => {
   );
 });
 
-// The genres load only when a query asks for them, which no page does: one query for a tick's
-// data, answered as a list of genres for each
-const loadGenres = batchBy('appleMusicDataId', async (ids: string[]) => {
-  const rows = await db.findMany(appleMusicGenres, { where: inList('appleMusicDataId', ids) });
-  const byData = Map.groupBy(rows, (genre) => genre.appleMusicDataId);
-  return Array.from(byData, ([appleMusicDataId, genres]) => ({ appleMusicDataId, genres }));
-});
+const loadArtistMedia = batchManyBy('artistId', (ids: string[]) =>
+  db.findMany(artistFeaturedMedia, {
+    where: inList('artistId', ids),
+    orderBy: ['position', 'asc'],
+    with: { media: artistFeaturedMediaUpload },
+  })
+);
 
 /**
  * A saved artist, with Apple Music's data looked up when the artist had none. Saving an artist
@@ -105,23 +110,14 @@ const resolvers = {
       if (artist.appleMusic !== undefined) return artist.appleMusic;
       return loadAppleMusic(artist.id);
     },
+    excludeFromSearch: requireAdmin((artist) => artist.excludeFromSearch),
     featuredMedia(artist) {
-      return resolveJoin(artist.featuredMedia, 'media', () =>
-        db.findMany(artistFeaturedMedia, {
-          where: { artistId: artist.id },
-          orderBy: ['position', 'asc'],
-          with: { media: artistFeaturedMediaUpload },
-        })
-      );
+      return resolveJoin(artist.featuredMedia, 'media', () => loadArtistMedia(artist.id));
     },
   },
   AppleMusicData: {
     id(data) {
       return data.appleId;
-    },
-    async genreNames(data) {
-      const genres = (await loadGenres(data.id))?.genres ?? [];
-      return genres.map((genre) => genre.name);
     },
   },
   Query: {
@@ -157,9 +153,9 @@ const resolvers = {
   Mutation: {
     async createArtist(_, { input }) {
       const { featuredMedia, ...data } = parseInput(createArtistSchema, input);
-      const slug = await uniqueSlug(db, artists, data.name);
       const id = newId();
       await db.transaction(async (tx) => {
+        const slug = await uniqueSlug(tx, artists, data.name);
         await tx.create(artists, { ...data, id, slug });
         await addList(tx, artistFeaturedMedia, { artistId: id }, 'mediaId', featuredMedia ?? []);
       });
@@ -170,21 +166,23 @@ const resolvers = {
     async updateArtist(_, { id, input }) {
       const { featuredMedia, appleMusic, ...data } = parseInput(updateArtistSchema, input);
       // All of it is saved, or none of it, so a list that can't be saved isn't left emptied
-      const artist = await db.transaction(async (tx) => {
-        if (featuredMedia !== undefined) {
-          await replaceList(
-            tx,
-            artistFeaturedMedia,
-            { artistId: id },
-            'mediaId',
-            featuredMedia ?? []
-          );
-        }
-        if (appleMusic) {
-          await saveAppleMusic(id, appleMusic, tx);
-        }
-        return tx.update(artists, id, data, { with: artistIncludes });
-      });
+      const artist = await updateRow(() =>
+        db.transaction(async (tx) => {
+          if (featuredMedia !== undefined) {
+            await replaceList(
+              tx,
+              artistFeaturedMedia,
+              { artistId: id },
+              'mediaId',
+              featuredMedia ?? []
+            );
+          }
+          if (appleMusic) {
+            await saveAppleMusic(id, appleMusic, tx);
+          }
+          return tx.update(artists, id, data, { with: artistIncludes });
+        })
+      );
       return withAppleMusic(artist);
     },
 

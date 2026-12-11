@@ -6,6 +6,9 @@ const SALT_ROUNDS = 10;
 /** The fewest characters a password can have, wherever it's set */
 export const MINIMUM_PASSWORD_LENGTH = 12;
 
+/** The most UTF-8 bytes bcrypt hashes before ignoring the rest */
+export const MAXIMUM_PASSWORD_BYTES = 72;
+
 // Compared against when no user has the email, so an unknown email takes as long as a wrong password
 const UNKNOWN_USER_HASH = '$2b$10$UB2COKhs.EjDJdDhQtWeAuESCXrYjeG1omp5MA/WQvUjOHq7XmL9C';
 

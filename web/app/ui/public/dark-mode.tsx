@@ -40,7 +40,22 @@ export const DarkMode = clientEntry(
     let checked = false;
 
     handle.queueTask(() => {
-      checked = Boolean(storage((store) => store.getItem(STORAGE_KEY)));
+      if (handle.signal.aborted) {
+        return;
+      }
+      const root = document.documentElement;
+      checked =
+        Boolean(storage((store) => store.getItem(STORAGE_KEY))) || root.classList.contains('dark');
+      root.classList.toggle('dark', checked);
+      const observer = new MutationObserver(() => {
+        const next = root.classList.contains('dark');
+        if (next !== checked) {
+          checked = next;
+          handle.update();
+        }
+      });
+      observer.observe(root, { attributes: true, attributeFilter: ['class'] });
+      handle.signal.addEventListener('abort', () => observer.disconnect(), { once: true });
       handle.update();
     });
 

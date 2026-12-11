@@ -7,7 +7,7 @@ import { getApp } from '#/ui/app-context.tsx';
 import { Link } from '#/ui/link.tsx';
 import { PageHeader } from '#/ui/page-header.tsx';
 import { PostArtwork, postArtworkFragment } from '#/ui/post-artwork.tsx';
-import { PostContent, linebreakNodeFragment, textNodeFragment } from '#/ui/post-content.tsx';
+import { PostContent } from '#/ui/post-content.tsx';
 import { card, cardGrid, cardSummary, cardTitle, merge, text } from '#/ui/public/styles.ts';
 import { videoFragment } from '#/ui/videos.tsx';
 
@@ -90,8 +90,14 @@ export const postQuery = gql`
             ... on ElementNodeType {
               type
               children {
-                ...TextNodes_linebreakNode
-                ...TextNodes_textNode
+                ... on LinebreakNode {
+                  type
+                }
+                ... on TextNode {
+                  format
+                  text
+                  type
+                }
               }
             }
             ... on HeadingNode {
@@ -163,8 +169,6 @@ export const postQuery = gql`
       }
     }
   }
-  ${linebreakNodeFragment}
-  ${textNodeFragment}
   ${videoFragment}
 `;
 

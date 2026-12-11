@@ -6,7 +6,9 @@ import UIKit
 nonisolated enum CarPlayArtwork {
     /// The image at `url`, cropped to fill a circle `size` points across. Nil if it couldn't be fetched or decoded.
     @concurrent static func circle(from url: URL, size: CGSize, scale: CGFloat) async -> UIImage? {
-        guard let (data, _) = try? await URLSession.shared.data(from: url), let image = UIImage(data: data),
+        guard let (data, response) = try? await URLSession.shared.data(from: url),
+            (response as? HTTPURLResponse)?.statusCode ?? 200 == 200,
+            let image = UIImage(data: data),
             image.size.width > 0, image.size.height > 0
         else { return nil }
         return circle(size: size, scale: scale) { bounds in

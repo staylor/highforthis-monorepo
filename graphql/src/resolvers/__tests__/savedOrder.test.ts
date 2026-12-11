@@ -5,7 +5,6 @@ import db from '#/database/db.ts';
 import {
   appleMusicArtworks,
   appleMusicData,
-  appleMusicGenres,
   artistFeaturedMedia,
   artists,
   imageUploadCrops,
@@ -112,7 +111,6 @@ describe('a list', () => {
       imageUploadCrops,
       artists,
       appleMusicData,
-      appleMusicGenres,
       appleMusicArtworks,
       shows,
       posts,

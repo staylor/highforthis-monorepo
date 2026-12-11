@@ -44,8 +44,6 @@ const Artist = `#graphql
     artists(
       first: Int
       after: String
-      last: Int
-      before: String
       search: String
       filtered: Boolean
     ): ArtistConnection

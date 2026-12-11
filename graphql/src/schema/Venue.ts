@@ -77,8 +77,6 @@ const Venue = `#graphql
     venues(
       first: Int
       after: String
-      last: Int
-      before: String
       search: String
       filtered: Boolean
     ): VenueConnection

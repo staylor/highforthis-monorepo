@@ -54,8 +54,15 @@ export function topPages(
   for (const { url, views } of urls) {
     let path: string;
     try {
-      path = new URL(url).pathname.replace(/(.)\/$/, '$1');
+      const parsed = new URL(url);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        continue;
+      }
+      path = parsed.pathname.replace(/(.)\/$/, '$1');
     } catch {
+      continue;
+    }
+    if (!path.startsWith('/') || path.startsWith('//')) {
       continue;
     }
     totals.set(path, (totals.get(path) ?? 0) + views);

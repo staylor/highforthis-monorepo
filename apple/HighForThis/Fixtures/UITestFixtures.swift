@@ -226,15 +226,12 @@ private nonisolated final class FixtureSession: ApolloURLSession {
     }
 
     private static func element(_ typename: String, type: String, fields: [String: Any]) -> [String: Any] {
-        ["__typename": typename, "type": type, "version": 1, "direction": null, "format": 0, "indent": 0]
+        ["__typename": typename, "type": type]
             .merging(fields) { _, new in new }
     }
 
     private static func text(_ text: String) -> [String: Any] {
-        [
-            "__typename": "TextNode", "text": text, "format": 0, "detail": 0, "mode": "normal", "style": "", "textFormat": 0,
-            "textStyle": "", "type": "text",
-        ]
+        ["__typename": "TextNode", "text": text, "format": 0, "type": "text"]
     }
 
     /// A list as GraphQL gives it: Lexical's nodes, and the same again as `entries`, each with the index of the entry

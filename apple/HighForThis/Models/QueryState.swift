@@ -12,6 +12,7 @@ final class QueryState<Query: GraphQLQuery> where Query.ResponseFormat == Single
     private(set) var isLoading = false
 
     @ObservationIgnored private var generation = 0
+    @ObservationIgnored private var activeGenerations: [Int] = []
     @ObservationIgnored private let loader: Loader
 
     init(loader: @escaping Loader = { try await ApolloClient.highForThis.data(for: $0, cachePolicy: $1) }) {
@@ -22,21 +23,43 @@ final class QueryState<Query: GraphQLQuery> where Query.ResponseFormat == Single
         guard refresh || self.query != query || (data == nil && !isLoading) else { return }
         generation += 1
         let generation = generation
+        let previousError = self.query == query ? error : nil
         if self.query != query {
             data = nil
             self.query = query
+            activeGenerations = [generation]
+        } else {
+            activeGenerations.append(generation)
         }
         error = nil
         isLoading = true
         defer {
-            if generation == self.generation { isLoading = false }
+            isLoading = !activeGenerations.isEmpty
         }
         do {
             let data = try await loader(query, refresh ? .networkOnly : .cacheFirst)
-            guard generation == self.generation, !Task.isCancelled else { return }
+            guard activeGenerations.last == generation else {
+                activeGenerations.removeAll { $0 == generation }
+                return
+            }
+            guard !Task.isCancelled else {
+                activeGenerations.removeAll { $0 == generation }
+                if activeGenerations.isEmpty { error = previousError }
+                return
+            }
+            activeGenerations.removeAll()
             self.data = data
         } catch {
-            guard generation == self.generation, !Task.isCancelled, !(error is CancellationError) else { return }
+            guard activeGenerations.last == generation else {
+                activeGenerations.removeAll { $0 == generation }
+                return
+            }
+            guard !Task.isCancelled, !(error is CancellationError) else {
+                activeGenerations.removeAll { $0 == generation }
+                if activeGenerations.isEmpty { self.error = previousError }
+                return
+            }
+            activeGenerations.removeAll()
             self.error = error
         }
     }

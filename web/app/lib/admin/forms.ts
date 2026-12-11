@@ -108,7 +108,10 @@ const unsafeKeys = new Set(['__proto__', 'constructor', 'prototype']);
 type NestContainer = SubmittedValues | SubmittedValue[];
 
 function readSlot(container: NestContainer, key: string): SubmittedValue | undefined {
-  return Array.isArray(container) ? container[Number(key)] : container[key];
+  if (Array.isArray(container)) {
+    return container[Number(key)];
+  }
+  return Object.hasOwn(container, key) ? container[key] : undefined;
 }
 
 function writeSlot(container: NestContainer, key: string, value: SubmittedValue): void {
@@ -253,6 +256,24 @@ interface SubmitFormArgs extends FormArgs, ParseFormOptions {
   prepare?: (input: ParsedForm) => void | string;
 }
 
+// One-shot flash parameters set by admin redirects; a fresh redirect clears any earlier ones
+const flashParams = [
+  'added',
+  'artistsCreated',
+  'deleted',
+  'deleteFailed',
+  'deleteRefused',
+  'imported',
+  'message',
+  'venuesCreated',
+];
+
+function clearFlashParams(url: URL) {
+  for (const param of flashParams) {
+    url.searchParams.delete(param);
+  }
+}
+
 // Saves an add or edit form, then comes back to the form's page with ?message=updated. When the
 // mutation doesn't succeed, it returns what the page needs to show the form again.
 export async function submitForm({
@@ -293,6 +314,7 @@ export async function submitForm({
   if (createMutation) {
     redirectUrl.pathname = redirectUrl.pathname.replace('/add', `/${saved.id}`);
   }
+  clearFlashParams(redirectUrl);
   redirectUrl.searchParams.set('message', 'updated');
 
   return { redirectTo: redirectUrl.toString() };
@@ -340,6 +362,7 @@ export async function deleteSelected({
 }: DeleteSelectedArgs): Promise<RedirectResult> {
   const ids = formData.getAll('ids');
   const redirectUrl = new URL(url);
+  clearFlashParams(redirectUrl);
   if (ids.length > 0) {
     // The remove mutations return true on success, and fail without an admin session
     const { data, error } = await attempt(gql.mutate<Record<string, unknown>>(mutation, { ids }));

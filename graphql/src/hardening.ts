@@ -48,6 +48,19 @@ function pageSize(value: ValueNode, variables: Variables): unknown {
   return undefined;
 }
 
+// Root list queries that page or rank records, whether or not the query spells out `first`
+const PAGED_ROOT_FIELDS = new Set([
+  'artists',
+  'podcasts',
+  'posts',
+  'shows',
+  'showStats',
+  'uploads',
+  'users',
+  'venues',
+  'videos',
+]);
+
 function walk(
   selectionSet: SelectionSetNode,
   depth: number,
@@ -64,19 +77,21 @@ function walk(
       if (++measure.fields > QUERY_LIMITS.fields) {
         throw new TooLarge(`Queries can ask for at most ${QUERY_LIMITS.fields} fields`);
       }
+      let isPaged = depth === 1 && PAGED_ROOT_FIELDS.has(selection.name.value);
       for (const argument of selection.arguments ?? []) {
         if (argument.name.value !== 'first' && argument.name.value !== 'last') {
           continue;
         }
+        isPaged = true;
         const size = pageSize(argument.value, variables);
         if (typeof size === 'number' && (size < 0 || size > QUERY_LIMITS.pageSize)) {
           throw new TooLarge(
             `\`${argument.name.value}\` must be between 0 and ${QUERY_LIMITS.pageSize}`
           );
         }
-        if (++measure.paged > QUERY_LIMITS.pagedFields) {
-          throw new TooLarge(`Queries can page through at most ${QUERY_LIMITS.pagedFields} lists`);
-        }
+      }
+      if (isPaged && ++measure.paged > QUERY_LIMITS.pagedFields) {
+        throw new TooLarge(`Queries can page through at most ${QUERY_LIMITS.pagedFields} lists`);
       }
       if (selection.selectionSet) {
         walk(selection.selectionSet, depth + 1, fragments, variables, measure);
@@ -193,9 +208,14 @@ export function queryLimits(): ApolloServerPlugin<AppContext> {
  */
 export function errorOptions(
   logger: Logger
-): Pick<ApolloServerOptions<AppContext>, 'formatError' | 'includeStacktraceInErrorResponses'> {
+): Pick<
+  ApolloServerOptions<AppContext>,
+  'formatError' | 'includeStacktraceInErrorResponses' | 'introspection'
+> {
+  const development = process.env.NODE_ENV === 'development';
   return {
-    includeStacktraceInErrorResponses: process.env.NODE_ENV === 'development',
+    introspection: development,
+    includeStacktraceInErrorResponses: development,
     formatError(formatted, error) {
       const original = unwrapResolverError(error);
       if (original instanceof DataTableError) {

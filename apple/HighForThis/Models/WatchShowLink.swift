@@ -1,7 +1,7 @@
 import Foundation
 
 /// The complication can open either its show or the upcoming list, including when the app is already browsing.
-nonisolated struct WatchShowLink {
+nonisolated struct WatchShowLink: Equatable {
     let id: String?
     let title: String?
 

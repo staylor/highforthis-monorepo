@@ -53,10 +53,20 @@ describe('resolvers', () => {
       ]),
       ['Query.appleMusicAlbums', resolvers.Query.appleMusicAlbums],
       ['Query.media', resolvers.Query.media],
+      ['Query.mediaSettings', resolvers.Query.mediaSettings],
       ['Query.uploads', resolvers.Query.uploads],
       ['Query.user', resolvers.Query.user],
       ['Query.users', resolvers.Query.users],
       ['Query.venueListings', resolvers.Query.venueListings],
+      ['SiteSettings.emailAddress', resolvers.SiteSettings?.emailAddress],
+      ['Show.notes', resolvers.Show?.notes],
+      ['Artist.excludeFromSearch', resolvers.Artist?.excludeFromSearch],
+      ['Venue.excludeFromSearch', resolvers.Venue?.excludeFromSearch],
+      ['Venue.listingsUrl', resolvers.Venue?.listingsUrl],
+      ['ImageUpload.originalName', resolvers.ImageUpload?.originalName],
+      ['AudioUpload.originalName', resolvers.AudioUpload?.originalName],
+      ['VideoUpload.originalName', resolvers.VideoUpload?.originalName],
+      ['FileUpload.originalName', resolvers.FileUpload?.originalName],
     ];
 
     for (const [name, resolver] of guarded) {

@@ -6,6 +6,8 @@ import { render } from 'remix/middleware/render';
 import { staticFiles } from 'remix/middleware/static';
 import { createRouter, type RouterContext } from 'remix/router';
 
+import { rejectWordPress } from '@highforthis/shared/probes';
+
 import { artistsAdd, artistsEdit, artistsList } from './actions/admin/artists/controller.tsx';
 import { dashboard } from './actions/admin/dashboard/controller.tsx';
 import { login, logout } from './actions/admin/login/controller.tsx';
@@ -39,7 +41,6 @@ import {
   graphql,
   openObserveBundles,
   proxies,
-  rejectWordPress,
   translations,
   withoutTrailingSlash,
 } from './middleware/app.ts';

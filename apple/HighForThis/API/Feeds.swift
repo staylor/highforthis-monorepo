@@ -38,15 +38,15 @@ nonisolated extension PodcastsQuery.Data.Podcasts.Edge.Node: FeedItem {}
 
 nonisolated extension ShowsQuery {
     /// A page of the shows a filter lists, after the cursor when there is one.
-    init(_ filter: ShowFilter, after cursor: String?) {
+    init(_ filter: ShowFilter, after cursor: String?, refresh: Bool = false) {
         self.init(
             after: cursor ?? .none,
             artist: filter.artist.map { EntityArg(slug: .some($0)) } ?? .none,
             attended: filter.kind == .history ? true : .none,
             // Enough for a year of the history in one request. Load More finishes one that has more.
             first: filter.isByYear ? 100 : 50,
-            // The years are the same whichever year is shown, so only the first page without a chosen year asks.
-            includeYears: cursor == nil && filter.kind == .history && filter.year == nil,
+            // The years are the same whichever year is shown, so switching years reuses them and refreshing reloads them.
+            includeYears: cursor == nil && filter.kind == .history && (filter.year == nil || refresh),
             latest: filter.kind == .upcoming ? true : .none,
             // GraphQL picks the most recent year, so the history needn't ask which years there are first.
             mostRecentYear: filter.isByYear && filter.year == nil ? true : .none,
@@ -59,7 +59,7 @@ nonisolated extension ShowsQuery {
 enum Feeds {
     static func shows(client: ApolloClient = .highForThis) -> ShowFeed {
         ShowFeed { filter, cursor, policy in
-            let query = ShowsQuery(filter, after: cursor)
+            let query = ShowsQuery(filter, after: cursor, refresh: policy == .networkOnly)
             guard let shows = try await client.data(for: query, cachePolicy: policy).shows else { throw MissingDataError() }
             return FeedPage(
                 items: shows.edges.map(\.node.fragments.showList_show),

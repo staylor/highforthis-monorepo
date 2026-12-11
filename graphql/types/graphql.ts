@@ -7,7 +7,11 @@ import type { EditorNodeData } from '../src/resolvers/EditorState.ts';
 import type { MediaUploadSource } from '../src/resolvers/Media.ts';
 import type { PodcastSource } from '../src/resolvers/Podcast.ts';
 import type { PostSource } from '../src/resolvers/Post.ts';
-import type { MediaSettingsSource, PodcastSettingsSource } from '../src/resolvers/Settings.ts';
+import type {
+  MediaSettingsSource,
+  PodcastSettingsSource,
+  SiteSettingsSource,
+} from '../src/resolvers/Settings.ts';
 import type { ShowSource, ShowConnectionSource } from '../src/resolvers/Show.ts';
 import type { ShowEntitySource } from '../src/resolvers/ShowStats.ts';
 import type { UserSource } from '../src/resolvers/User.ts';
@@ -46,7 +50,6 @@ export type AlbumNode = LexicalNode & {
   name?: Maybe<Scalars['String']['output']>;
   type?: Maybe<Scalars['String']['output']>;
   url?: Maybe<Scalars['String']['output']>;
-  version?: Maybe<Scalars['Int']['output']>;
 };
 
 export type AppleMusicAlbum = {
@@ -76,8 +79,6 @@ export type AppleMusicArtwork = {
   height?: Maybe<Scalars['Int']['output']>;
   textColor1?: Maybe<Scalars['String']['output']>;
   textColor2?: Maybe<Scalars['String']['output']>;
-  textColor3?: Maybe<Scalars['String']['output']>;
-  textColor4?: Maybe<Scalars['String']['output']>;
   url?: Maybe<Scalars['String']['output']>;
   width?: Maybe<Scalars['Int']['output']>;
 };
@@ -87,8 +88,6 @@ export type AppleMusicArtworkInput = {
   height?: InputMaybe<Scalars['Int']['input']>;
   textColor1?: InputMaybe<Scalars['String']['input']>;
   textColor2?: InputMaybe<Scalars['String']['input']>;
-  textColor3?: InputMaybe<Scalars['String']['input']>;
-  textColor4?: InputMaybe<Scalars['String']['input']>;
   url?: InputMaybe<Scalars['String']['input']>;
   width?: InputMaybe<Scalars['Int']['input']>;
 };
@@ -96,14 +95,12 @@ export type AppleMusicArtworkInput = {
 export type AppleMusicData = {
   __typename?: 'AppleMusicData';
   artwork?: Maybe<AppleMusicArtwork>;
-  genreNames?: Maybe<Array<Scalars['String']['output']>>;
   id?: Maybe<Scalars['String']['output']>;
   url?: Maybe<Scalars['String']['output']>;
 };
 
 export type AppleMusicDataInput = {
   artwork?: InputMaybe<AppleMusicArtworkInput>;
-  genreNames?: InputMaybe<Array<Scalars['String']['input']>>;
   id?: InputMaybe<Scalars['String']['input']>;
   url?: InputMaybe<Scalars['String']['input']>;
 };
@@ -135,22 +132,17 @@ export type ArtistEdge = {
 
 export type AudioUpload = MediaUpload & {
   __typename?: 'AudioUpload';
-  album?: Maybe<Scalars['String']['output']>;
-  albumArtist?: Maybe<Array<Maybe<Scalars['String']['output']>>>;
-  artist?: Maybe<Array<Maybe<Scalars['String']['output']>>>;
   description?: Maybe<Scalars['String']['output']>;
   destination: Scalars['String']['output'];
   duration?: Maybe<Scalars['Float']['output']>;
   fileName: Scalars['String']['output'];
   fileSize: Scalars['Int']['output'];
-  genre?: Maybe<Array<Maybe<Scalars['String']['output']>>>;
   id: Scalars['String']['output'];
   images?: Maybe<Array<Maybe<ImageUploadCrop>>>;
   mimeType: Scalars['String']['output'];
   originalName: Scalars['String']['output'];
   title?: Maybe<Scalars['String']['output']>;
   type: Scalars['String']['output'];
-  year?: Maybe<Scalars['Int']['output']>;
 };
 
 export type BulkCreateShowInput = {
@@ -171,12 +163,7 @@ export type CodeNode = ElementNodeType &
   LexicalNode & {
     __typename?: 'CodeNode';
     children?: Maybe<Array<Maybe<EditorNode>>>;
-    direction?: Maybe<ElementDirection>;
-    format?: Maybe<Scalars['Int']['output']>;
-    indent?: Maybe<Scalars['Int']['output']>;
-    language?: Maybe<Scalars['String']['output']>;
     type?: Maybe<Scalars['String']['output']>;
-    version?: Maybe<Scalars['Int']['output']>;
   };
 
 export type CreateArtistInput = {
@@ -311,20 +298,12 @@ export type ElementNode = ElementNodeType &
   LexicalNode & {
     __typename?: 'ElementNode';
     children?: Maybe<Array<Maybe<EditorNode>>>;
-    direction?: Maybe<ElementDirection>;
-    format?: Maybe<Scalars['Int']['output']>;
-    indent?: Maybe<Scalars['Int']['output']>;
     type?: Maybe<Scalars['String']['output']>;
-    version?: Maybe<Scalars['Int']['output']>;
   };
 
 export type ElementNodeType = {
   children?: Maybe<Array<Maybe<EditorNode>>>;
-  direction?: Maybe<ElementDirection>;
-  format?: Maybe<Scalars['Int']['output']>;
-  indent?: Maybe<Scalars['Int']['output']>;
   type?: Maybe<Scalars['String']['output']>;
-  version?: Maybe<Scalars['Int']['output']>;
 };
 
 export type EntityArg = {
@@ -349,12 +328,8 @@ export type HeadingNode = ElementNodeType &
   LexicalNode & {
     __typename?: 'HeadingNode';
     children?: Maybe<Array<Maybe<EditorNode>>>;
-    direction?: Maybe<ElementDirection>;
-    format?: Maybe<Scalars['Int']['output']>;
-    indent?: Maybe<Scalars['Int']['output']>;
     tag?: Maybe<HeadingTag>;
     type?: Maybe<Scalars['String']['output']>;
-    version?: Maybe<Scalars['Int']['output']>;
   };
 
 export enum HeadingTag {
@@ -370,13 +345,8 @@ export type ImageNode = ElementNodeType &
   LexicalNode & {
     __typename?: 'ImageNode';
     children?: Maybe<Array<Maybe<EditorNode>>>;
-    direction?: Maybe<ElementDirection>;
-    format?: Maybe<Scalars['Int']['output']>;
     image?: Maybe<ImageUpload>;
-    indent?: Maybe<Scalars['Int']['output']>;
-    size?: Maybe<Scalars['String']['output']>;
     type?: Maybe<Scalars['String']['output']>;
-    version?: Maybe<Scalars['Int']['output']>;
   };
 
 export type ImageUpload = MediaUpload & {
@@ -417,13 +387,11 @@ export type ImportListingsResult = {
 
 export type LexicalNode = {
   type?: Maybe<Scalars['String']['output']>;
-  version?: Maybe<Scalars['Int']['output']>;
 };
 
 export type LinebreakNode = LexicalNode & {
   __typename?: 'LinebreakNode';
   type?: Maybe<Scalars['String']['output']>;
-  version?: Maybe<Scalars['Int']['output']>;
 };
 
 /** A descendant of a list in reading order. A direct child's parentIndex is null. */
@@ -440,29 +408,19 @@ export type ListEntry = {
 export type ListItemNode = ElementNodeType &
   LexicalNode & {
     __typename?: 'ListItemNode';
-    checked?: Maybe<Scalars['Boolean']['output']>;
     children?: Maybe<Array<Maybe<EditorNode>>>;
-    direction?: Maybe<ElementDirection>;
-    format?: Maybe<Scalars['Int']['output']>;
-    indent?: Maybe<Scalars['Int']['output']>;
     type?: Maybe<Scalars['String']['output']>;
-    value?: Maybe<Scalars['Int']['output']>;
-    version?: Maybe<Scalars['Int']['output']>;
   };
 
 export type ListNode = ElementNodeType &
   LexicalNode & {
     __typename?: 'ListNode';
     children?: Maybe<Array<Maybe<EditorNode>>>;
-    direction?: Maybe<ElementDirection>;
     /** All list items, nested lists, text runs and line breaks at every depth. */
     entries: Array<ListEntry>;
-    format?: Maybe<Scalars['Int']['output']>;
-    indent?: Maybe<Scalars['Int']['output']>;
     listType?: Maybe<ListType>;
     start?: Maybe<Scalars['Int']['output']>;
     type?: Maybe<Scalars['String']['output']>;
-    version?: Maybe<Scalars['Int']['output']>;
   };
 
 export enum ListType {
@@ -827,10 +785,8 @@ export type QueryArtistArgs = {
 
 export type QueryArtistsArgs = {
   after?: InputMaybe<Scalars['String']['input']>;
-  before?: InputMaybe<Scalars['String']['input']>;
   filtered?: InputMaybe<Scalars['Boolean']['input']>;
   first?: InputMaybe<Scalars['Int']['input']>;
-  last?: InputMaybe<Scalars['Int']['input']>;
   search?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -844,9 +800,7 @@ export type QueryPodcastArgs = {
 
 export type QueryPodcastsArgs = {
   after?: InputMaybe<Scalars['String']['input']>;
-  before?: InputMaybe<Scalars['String']['input']>;
   first?: InputMaybe<Scalars['Int']['input']>;
-  last?: InputMaybe<Scalars['Int']['input']>;
   search?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -857,9 +811,7 @@ export type QueryPostArgs = {
 
 export type QueryPostsArgs = {
   after?: InputMaybe<Scalars['String']['input']>;
-  before?: InputMaybe<Scalars['String']['input']>;
   first?: InputMaybe<Scalars['Int']['input']>;
-  last?: InputMaybe<Scalars['Int']['input']>;
   search?: InputMaybe<Scalars['String']['input']>;
   status?: InputMaybe<PostStatus>;
 };
@@ -878,9 +830,7 @@ export type QueryShowsArgs = {
   after?: InputMaybe<Scalars['String']['input']>;
   artist?: InputMaybe<EntityArg>;
   attended?: InputMaybe<Scalars['Boolean']['input']>;
-  before?: InputMaybe<Scalars['String']['input']>;
   first?: InputMaybe<Scalars['Int']['input']>;
-  last?: InputMaybe<Scalars['Int']['input']>;
   latest?: InputMaybe<Scalars['Boolean']['input']>;
   mostRecentYear?: InputMaybe<Scalars['Boolean']['input']>;
   order?: InputMaybe<ShowOrder>;
@@ -891,9 +841,7 @@ export type QueryShowsArgs = {
 
 export type QueryUploadsArgs = {
   after?: InputMaybe<Scalars['String']['input']>;
-  before?: InputMaybe<Scalars['String']['input']>;
   first?: InputMaybe<Scalars['Int']['input']>;
-  last?: InputMaybe<Scalars['Int']['input']>;
   mimeType?: InputMaybe<Scalars['String']['input']>;
   search?: InputMaybe<Scalars['String']['input']>;
   type?: InputMaybe<Scalars['String']['input']>;
@@ -905,9 +853,7 @@ export type QueryUserArgs = {
 
 export type QueryUsersArgs = {
   after?: InputMaybe<Scalars['String']['input']>;
-  before?: InputMaybe<Scalars['String']['input']>;
   first?: InputMaybe<Scalars['Int']['input']>;
-  last?: InputMaybe<Scalars['Int']['input']>;
   search?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -922,10 +868,8 @@ export type QueryVenueListingsArgs = {
 
 export type QueryVenuesArgs = {
   after?: InputMaybe<Scalars['String']['input']>;
-  before?: InputMaybe<Scalars['String']['input']>;
   filtered?: InputMaybe<Scalars['Boolean']['input']>;
   first?: InputMaybe<Scalars['Int']['input']>;
-  last?: InputMaybe<Scalars['Int']['input']>;
   search?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -947,11 +891,7 @@ export type QuoteNode = ElementNodeType &
   LexicalNode & {
     __typename?: 'QuoteNode';
     children?: Maybe<Array<Maybe<EditorNode>>>;
-    direction?: Maybe<ElementDirection>;
-    format?: Maybe<Scalars['Int']['output']>;
-    indent?: Maybe<Scalars['Int']['output']>;
     type?: Maybe<Scalars['String']['output']>;
-    version?: Maybe<Scalars['Int']['output']>;
   };
 
 export type RootNodeInput = {
@@ -1064,15 +1004,9 @@ export enum TextModeType {
 
 export type TextNode = LexicalNode & {
   __typename?: 'TextNode';
-  detail?: Maybe<Scalars['Int']['output']>;
   format?: Maybe<Scalars['Int']['output']>;
-  mode?: Maybe<TextModeType>;
-  style?: Maybe<Scalars['String']['output']>;
   text?: Maybe<Scalars['String']['output']>;
-  textFormat?: Maybe<Scalars['Int']['output']>;
-  textStyle?: Maybe<Scalars['String']['output']>;
   type?: Maybe<Scalars['String']['output']>;
-  version?: Maybe<Scalars['Int']['output']>;
 };
 
 export type UpdateArtistInput = {
@@ -1264,11 +1198,7 @@ export type VideoNode = ElementNodeType &
   LexicalNode & {
     __typename?: 'VideoNode';
     children?: Maybe<Array<Maybe<EditorNode>>>;
-    direction?: Maybe<ElementDirection>;
-    format?: Maybe<Scalars['Int']['output']>;
-    indent?: Maybe<Scalars['Int']['output']>;
     type?: Maybe<Scalars['String']['output']>;
-    version?: Maybe<Scalars['Int']['output']>;
     video?: Maybe<Video>;
   };
 
@@ -1467,7 +1397,7 @@ export type ResolversTypes = {
     Omit<ShowStat, 'entity'> & { entity: ResolversTypes['ShowEntity'] }
   >;
   ShowTotals: ResolverTypeWrapper<ShowTotals>;
-  SiteSettings: ResolverTypeWrapper<SiteSettings>;
+  SiteSettings: ResolverTypeWrapper<SiteSettingsSource>;
   SiteSettingsInput: SiteSettingsInput;
   String: ResolverTypeWrapper<Scalars['String']['output']>;
   TextModeType: TextModeType;
@@ -1576,7 +1506,7 @@ export type ResolversParentTypes = {
   ShowScheduleInput: ShowScheduleInput;
   ShowStat: Omit<ShowStat, 'entity'> & { entity: ResolversParentTypes['ShowEntity'] };
   ShowTotals: ShowTotals;
-  SiteSettings: SiteSettings;
+  SiteSettings: SiteSettingsSource;
   SiteSettingsInput: SiteSettingsInput;
   String: Scalars['String']['output'];
   TextNode: EditorNodeData;
@@ -1624,7 +1554,6 @@ export type AlbumNodeResolvers<
   name?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   type?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   url?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  version?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 };
 
@@ -1665,8 +1594,6 @@ export type AppleMusicArtworkResolvers<
   height?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   textColor1?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   textColor2?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  textColor3?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  textColor4?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   url?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   width?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
 };
@@ -1677,7 +1604,6 @@ export type AppleMusicDataResolvers<
     ResolversParentTypes['AppleMusicData'],
 > = {
   artwork?: Resolver<Maybe<ResolversTypes['AppleMusicArtwork']>, ParentType, ContextType>;
-  genreNames?: Resolver<Maybe<Array<ResolversTypes['String']>>, ParentType, ContextType>;
   id?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   url?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
 };
@@ -1719,15 +1645,11 @@ export type AudioUploadResolvers<
   ContextType = AppContext,
   ParentType extends ResolversParentTypes['AudioUpload'] = ResolversParentTypes['AudioUpload'],
 > = {
-  album?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  albumArtist?: Resolver<Maybe<Array<Maybe<ResolversTypes['String']>>>, ParentType, ContextType>;
-  artist?: Resolver<Maybe<Array<Maybe<ResolversTypes['String']>>>, ParentType, ContextType>;
   description?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   destination?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   duration?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
   fileName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   fileSize?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
-  genre?: Resolver<Maybe<Array<Maybe<ResolversTypes['String']>>>, ParentType, ContextType>;
   id?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   images?: Resolver<
     Maybe<Array<Maybe<ResolversTypes['ImageUploadCrop']>>>,
@@ -1738,7 +1660,6 @@ export type AudioUploadResolvers<
   originalName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   title?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   type?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
-  year?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 };
 
@@ -1757,12 +1678,7 @@ export type CodeNodeResolvers<
   ParentType extends ResolversParentTypes['CodeNode'] = ResolversParentTypes['CodeNode'],
 > = {
   children?: Resolver<Maybe<Array<Maybe<ResolversTypes['EditorNode']>>>, ParentType, ContextType>;
-  direction?: Resolver<Maybe<ResolversTypes['ElementDirection']>, ParentType, ContextType>;
-  format?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
-  indent?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
-  language?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   type?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  version?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 };
 
@@ -1800,11 +1716,7 @@ export type ElementNodeResolvers<
   ParentType extends ResolversParentTypes['ElementNode'] = ResolversParentTypes['ElementNode'],
 > = {
   children?: Resolver<Maybe<Array<Maybe<ResolversTypes['EditorNode']>>>, ParentType, ContextType>;
-  direction?: Resolver<Maybe<ResolversTypes['ElementDirection']>, ParentType, ContextType>;
-  format?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
-  indent?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   type?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  version?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 };
 
@@ -1848,12 +1760,8 @@ export type HeadingNodeResolvers<
   ParentType extends ResolversParentTypes['HeadingNode'] = ResolversParentTypes['HeadingNode'],
 > = {
   children?: Resolver<Maybe<Array<Maybe<ResolversTypes['EditorNode']>>>, ParentType, ContextType>;
-  direction?: Resolver<Maybe<ResolversTypes['ElementDirection']>, ParentType, ContextType>;
-  format?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
-  indent?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   tag?: Resolver<Maybe<ResolversTypes['HeadingTag']>, ParentType, ContextType>;
   type?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  version?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 };
 
@@ -1862,13 +1770,8 @@ export type ImageNodeResolvers<
   ParentType extends ResolversParentTypes['ImageNode'] = ResolversParentTypes['ImageNode'],
 > = {
   children?: Resolver<Maybe<Array<Maybe<ResolversTypes['EditorNode']>>>, ParentType, ContextType>;
-  direction?: Resolver<Maybe<ResolversTypes['ElementDirection']>, ParentType, ContextType>;
-  format?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   image?: Resolver<Maybe<ResolversTypes['ImageUpload']>, ParentType, ContextType>;
-  indent?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
-  size?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   type?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  version?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 };
 
@@ -1938,7 +1841,6 @@ export type LinebreakNodeResolvers<
   ParentType extends ResolversParentTypes['LinebreakNode'] = ResolversParentTypes['LinebreakNode'],
 > = {
   type?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  version?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 };
 
@@ -1958,14 +1860,8 @@ export type ListItemNodeResolvers<
   ContextType = AppContext,
   ParentType extends ResolversParentTypes['ListItemNode'] = ResolversParentTypes['ListItemNode'],
 > = {
-  checked?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType>;
   children?: Resolver<Maybe<Array<Maybe<ResolversTypes['EditorNode']>>>, ParentType, ContextType>;
-  direction?: Resolver<Maybe<ResolversTypes['ElementDirection']>, ParentType, ContextType>;
-  format?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
-  indent?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   type?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  value?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
-  version?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 };
 
@@ -1974,14 +1870,10 @@ export type ListNodeResolvers<
   ParentType extends ResolversParentTypes['ListNode'] = ResolversParentTypes['ListNode'],
 > = {
   children?: Resolver<Maybe<Array<Maybe<ResolversTypes['EditorNode']>>>, ParentType, ContextType>;
-  direction?: Resolver<Maybe<ResolversTypes['ElementDirection']>, ParentType, ContextType>;
   entries?: Resolver<Array<ResolversTypes['ListEntry']>, ParentType, ContextType>;
-  format?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
-  indent?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   listType?: Resolver<Maybe<ResolversTypes['ListType']>, ParentType, ContextType>;
   start?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   type?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  version?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 };
 
@@ -2445,11 +2337,7 @@ export type QuoteNodeResolvers<
   ParentType extends ResolversParentTypes['QuoteNode'] = ResolversParentTypes['QuoteNode'],
 > = {
   children?: Resolver<Maybe<Array<Maybe<ResolversTypes['EditorNode']>>>, ParentType, ContextType>;
-  direction?: Resolver<Maybe<ResolversTypes['ElementDirection']>, ParentType, ContextType>;
-  format?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
-  indent?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   type?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  version?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 };
 
@@ -2540,15 +2428,9 @@ export type TextNodeResolvers<
   ContextType = AppContext,
   ParentType extends ResolversParentTypes['TextNode'] = ResolversParentTypes['TextNode'],
 > = {
-  detail?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   format?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
-  mode?: Resolver<Maybe<ResolversTypes['TextModeType']>, ParentType, ContextType>;
-  style?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   text?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  textFormat?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
-  textStyle?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   type?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  version?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 };
 
@@ -2682,11 +2564,7 @@ export type VideoNodeResolvers<
   ParentType extends ResolversParentTypes['VideoNode'] = ResolversParentTypes['VideoNode'],
 > = {
   children?: Resolver<Maybe<Array<Maybe<ResolversTypes['EditorNode']>>>, ParentType, ContextType>;
-  direction?: Resolver<Maybe<ResolversTypes['ElementDirection']>, ParentType, ContextType>;
-  format?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
-  indent?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   type?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  version?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   video?: Resolver<Maybe<ResolversTypes['Video']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 };
