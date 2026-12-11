@@ -343,7 +343,7 @@ export type UpdateArtistExcludeMutationVariables = Exact<{
 export type UpdateArtistExcludeMutation = { updateArtist: { id: string } | null };
 
 export type DeleteArtistMutationVariables = Exact<{
-  ids: Array<string | null | undefined> | string;
+  ids: Array<string> | string;
 }>;
 
 
@@ -465,7 +465,7 @@ export type UploadsAdminQuery = { uploads: { count: number, mimeTypes: Array<str
        }>, pageInfo: { hasNextPage: boolean | null } } | null };
 
 export type DeleteMediaMutationVariables = Exact<{
-  ids: Array<string | null | undefined> | string;
+  ids: Array<string> | string;
 }>;
 
 
@@ -527,7 +527,7 @@ export type PodcastsAdminQueryVariables = Exact<{
 export type PodcastsAdminQuery = { podcasts: { count: number, edges: Array<{ node: { id: string, title: string } }>, pageInfo: { hasNextPage: boolean | null } } | null };
 
 export type DeletePodcastMutationVariables = Exact<{
-  ids: Array<string | null | undefined> | string;
+  ids: Array<string> | string;
 }>;
 
 
@@ -572,7 +572,7 @@ export type PostsAdminQueryVariables = Exact<{
 export type PostsAdminQuery = { posts: { count: number, edges: Array<{ node: { id: string, date: number | null, slug: string, status: Types.PostStatus | null, title: string } }>, pageInfo: { hasNextPage: boolean | null } } | null };
 
 export type DeletePostMutationVariables = Exact<{
-  ids: Array<string | null | undefined> | string;
+  ids: Array<string> | string;
 }>;
 
 
@@ -621,7 +621,6 @@ export type SiteSettingsQueryVariables = Exact<{ [key: string]: never; }>;
 export type SiteSettingsQuery = { siteSettings: { id: string, copyrightText: string | null, emailAddress: string | null, language: string | null, siteTitle: string | null, siteUrl: string | null, tagline: string | null } };
 
 export type UpdateSiteSettingsMutationVariables = Exact<{
-  id: string;
   input: Types.SiteSettingsInput;
 }>;
 
@@ -634,7 +633,6 @@ export type MediaSettingsQueryVariables = Exact<{ [key: string]: never; }>;
 export type MediaSettingsQuery = { mediaSettings: { id: string, crops: Array<{ height: number | null, name: string, width: number | null }> } };
 
 export type UpdateMediaSettingsMutationVariables = Exact<{
-  id: string;
   input: Types.MediaSettingsInput;
 }>;
 
@@ -647,7 +645,6 @@ export type PodcastSettingsQueryVariables = Exact<{ [key: string]: never; }>;
 export type PodcastSettingsQuery = { podcastSettings: { id: string, category: string | null, copyrightText: string | null, description: string | null, explicit: string | null, feedLink: string | null, generator: string | null, itunesEmail: string | null, itunesName: string | null, language: string | null, managingEditor: string | null, title: string | null, websiteLink: string | null, image: { id: string, destination: string, fileName: string, type: string, crops: Array<{ fileName: string, width: number }> } | null } };
 
 export type UpdatePodcastSettingsMutationVariables = Exact<{
-  id: string;
   input: Types.PodcastSettingsInput;
 }>;
 
@@ -695,7 +692,7 @@ export type UpdateShowAttendedMutationVariables = Exact<{
 export type UpdateShowAttendedMutation = { updateShow: { id: string } | null };
 
 export type DeleteShowMutationVariables = Exact<{
-  ids: Array<string | null | undefined> | string;
+  ids: Array<string> | string;
 }>;
 
 
@@ -772,7 +769,7 @@ export type UsersAdminQueryVariables = Exact<{
 export type UsersAdminQuery = { users: { count: number, edges: Array<{ node: { id: string, name: string | null } }>, pageInfo: { hasNextPage: boolean | null } } | null };
 
 export type DeleteUserMutationVariables = Exact<{
-  ids: Array<string | null | undefined> | string;
+  ids: Array<string> | string;
 }>;
 
 
@@ -828,7 +825,7 @@ export type UpdateVenueFlagMutationVariables = Exact<{
 export type UpdateVenueFlagMutation = { updateVenue: { id: string } | null };
 
 export type DeleteVenueMutationVariables = Exact<{
-  ids: Array<string | null | undefined> | string;
+  ids: Array<string> | string;
 }>;
 
 
@@ -894,7 +891,7 @@ export type VideosAdminQueryVariables = Exact<{
 export type VideosAdminQuery = { videos: { count: number, years: Array<number> | null, edges: Array<{ node: { id: string, publishedAt: number, slug: string, title: string, year: number } }>, pageInfo: { hasNextPage: boolean | null } } | null };
 
 export type DeleteVideoMutationVariables = Exact<{
-  ids: Array<string | null | undefined> | string;
+  ids: Array<string> | string;
 }>;
 
 

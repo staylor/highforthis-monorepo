@@ -53,7 +53,7 @@ const Podcast = `#graphql
   extend type Mutation {
     createPodcast(input: CreatePodcastInput!): Podcast
     updatePodcast(id: String!, input: UpdatePodcastInput!): Podcast
-    removePodcast(ids: [String]!): Boolean
+    removePodcast(ids: [String!]!): Boolean
   }
 `;
 

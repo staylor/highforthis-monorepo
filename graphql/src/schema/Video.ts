@@ -74,7 +74,7 @@ const Video = `#graphql
   extend type Mutation {
     createVideo(input: CreateVideoInput!): Video
     updateVideo(id: String!, input: UpdateVideoInput!): Video
-    removeVideo(ids: [String]!): Boolean
+    removeVideo(ids: [String!]!): Boolean
   }
 `;
 

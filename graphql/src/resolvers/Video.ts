@@ -1,11 +1,11 @@
 import { ilike, ne, or, type TableRow } from 'remix/data-table';
-import type { Resolvers } from 'types/graphql';
 
 import db from '#/database/db';
 import { containing } from '#/database/search';
 import type { Loaded } from '#/database/tables';
 import { newId, videos, videoThumbnailRows, videoThumbnails } from '#/database/tables';
 import { getUniqueSlug, slugsIn } from '#/models/utils';
+import type { Resolvers } from '#types/graphql';
 
 import { parseConnection } from './utils/collection';
 import { badInput, parseInput, removeRows, timestampResolver } from './utils/helpers';

@@ -56,7 +56,6 @@ describe('admin settings', () => {
       {
         operationName: 'UpdateSiteSettings',
         variables: {
-          id: 'site',
           input: { siteTitle: '1999', tagline: null, copyrightText: '2024' },
         },
       },
@@ -106,7 +105,6 @@ describe('admin settings', () => {
       {
         operationName: 'UpdateMediaSettings',
         variables: {
-          id: 'media',
           input: {
             crops: [
               { name: '300', width: 300, height: 300 },
@@ -167,7 +165,6 @@ describe('admin settings', () => {
       {
         operationName: 'UpdatePodcastSettings',
         variables: {
-          id: 'podcast',
           input: { title: 'High for This', explicit: 'false', image: 'm2', generator: '1' },
         },
       },

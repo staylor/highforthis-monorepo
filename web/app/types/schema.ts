@@ -586,42 +586,42 @@ export type MutationImportListingsArgs = {
 
 
 export type MutationRemoveArtistArgs = {
-  ids: Array<InputMaybe<Scalars['String']['input']>>;
+  ids: Array<Scalars['String']['input']>;
 };
 
 
 export type MutationRemoveMediaUploadArgs = {
-  ids: Array<InputMaybe<Scalars['String']['input']>>;
+  ids: Array<Scalars['String']['input']>;
 };
 
 
 export type MutationRemovePodcastArgs = {
-  ids: Array<InputMaybe<Scalars['String']['input']>>;
+  ids: Array<Scalars['String']['input']>;
 };
 
 
 export type MutationRemovePostArgs = {
-  ids: Array<InputMaybe<Scalars['String']['input']>>;
+  ids: Array<Scalars['String']['input']>;
 };
 
 
 export type MutationRemoveShowArgs = {
-  ids: Array<InputMaybe<Scalars['String']['input']>>;
+  ids: Array<Scalars['String']['input']>;
 };
 
 
 export type MutationRemoveUserArgs = {
-  ids: Array<InputMaybe<Scalars['String']['input']>>;
+  ids: Array<Scalars['String']['input']>;
 };
 
 
 export type MutationRemoveVenueArgs = {
-  ids: Array<InputMaybe<Scalars['String']['input']>>;
+  ids: Array<Scalars['String']['input']>;
 };
 
 
 export type MutationRemoveVideoArgs = {
-  ids: Array<InputMaybe<Scalars['String']['input']>>;
+  ids: Array<Scalars['String']['input']>;
 };
 
 
@@ -632,7 +632,6 @@ export type MutationUpdateArtistArgs = {
 
 
 export type MutationUpdateMediaSettingsArgs = {
-  id: Scalars['String']['input'];
   input: MediaSettingsInput;
 };
 
@@ -650,7 +649,6 @@ export type MutationUpdatePodcastArgs = {
 
 
 export type MutationUpdatePodcastSettingsArgs = {
-  id: Scalars['String']['input'];
   input: PodcastSettingsInput;
 };
 
@@ -668,7 +666,6 @@ export type MutationUpdateShowArgs = {
 
 
 export type MutationUpdateSiteSettingsArgs = {
-  id: Scalars['String']['input'];
   input: SiteSettingsInput;
 };
 

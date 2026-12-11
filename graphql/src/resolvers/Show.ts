@@ -15,7 +15,6 @@ import {
   type TableRow,
 } from 'remix/data-table';
 import { compileWhereClause } from 'remix/data-table/sql-helpers';
-import type { Resolvers } from 'types/graphql';
 
 import { calendarDate, plainTime } from '@highforthis/shared/time';
 
@@ -35,6 +34,7 @@ import {
 } from '#/database/tables';
 import { getUniqueSlug, slugsIn } from '#/models/utils';
 import { resolveSchedule, type Schedule } from '#/show-schedule';
+import type { Resolvers } from '#types/graphql';
 
 import { venueBySlug } from './Venue';
 import { fillAppleMusicLater } from './utils/appleMusicData';

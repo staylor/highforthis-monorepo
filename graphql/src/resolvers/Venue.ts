@@ -1,5 +1,4 @@
 import { ilike, inList, or, type TableRow } from 'remix/data-table';
-import type { Resolvers } from 'types/graphql';
 
 import { oncePerTick } from '#/database/batch';
 import db from '#/database/db';
@@ -15,6 +14,7 @@ import {
 } from '#/database/tables';
 import { ADDRESS_FIELDS, geocodeVenue } from '#/geocode';
 import { getUniqueSlug, slugsIn } from '#/models/utils';
+import type { Resolvers } from '#types/graphql';
 
 import { parseConnection } from './utils/collection';
 import { badInput, parseInput, removeRows, resolveJoin, unique } from './utils/helpers';
@@ -157,8 +157,7 @@ const resolvers = {
 
     async removeVenue(_, { ids }) {
       // A show needs its venue, which the database holds to
-      const venueIds = ids.filter((id) => id !== null);
-      if (venueIds.length && (await db.count(shows, { where: inList('venueId', venueIds) }))) {
+      if (ids.length && (await db.count(shows, { where: inList('venueId', ids) }))) {
         throw badInput(
           "A venue with shows can't be deleted. Move its shows to another venue, or delete them, first."
         );

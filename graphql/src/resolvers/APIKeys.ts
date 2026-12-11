@@ -1,6 +1,5 @@
-import type { Resolvers } from 'types/graphql';
-
 import env from '#/env';
+import type { Resolvers } from '#types/graphql';
 
 const resolvers = {
   Query: {

@@ -5,7 +5,8 @@
   "license": "UNLICENSED",
   "type": "module",
   "imports": {
-    "#/*": "./src/*"
+    "#/*": "./src/*",
+    "#types/*": "./types/*"
   },
   "dependencies": {
     "@apollo/server": "5.5.2",

@@ -1,5 +1,3 @@
-import type { MutationResolvers, QueryResolvers, Resolvers } from 'types/graphql';
-
 import { type AnyResolver, requireAdmin } from '#/authorization';
 import APIKeys from '#/resolvers/APIKeys';
 import AppleMusic from '#/resolvers/AppleMusic';
@@ -14,6 +12,7 @@ import Show from '#/resolvers/Show';
 import User from '#/resolvers/User';
 import Venue from '#/resolvers/Venue';
 import Video from '#/resolvers/Video';
+import type { MutationResolvers, QueryResolvers, Resolvers } from '#types/graphql';
 
 const modules: Resolvers[] = [
   APIKeys,
@@ -55,10 +54,11 @@ function forAdmins<TFields extends { [Name in keyof TFields]?: AnyResolver }>(
   return guarded;
 }
 
-// Every mutation, and any query listed here, requires an admin. `uploads` lists the whole media
-// library, with each file's original name, including the images for posts not yet published.
+// Every mutation, and any query listed here, requires an admin. `uploads` and `media` expose the
+// media library, including each file's original name and media for posts not yet published.
 const adminQueries: (keyof QueryResolvers)[] = [
   'appleMusicAlbums',
+  'media',
   'uploads',
   'user',
   'users',

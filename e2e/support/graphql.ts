@@ -159,7 +159,7 @@ export class GraphQL {
 
   /** Removes a venue behind the admin's back, as someone deleting it in another tab would. */
   async removeVenue(id: string) {
-    await this.query(`mutation ($ids: [String]!) { removeVenue(ids: $ids) }`, { ids: [id] });
+    await this.query(`mutation ($ids: [String!]!) { removeVenue(ids: $ids) }`, { ids: [id] });
   }
 
   async venue(id: string) {
@@ -215,8 +215,6 @@ export class GraphQL {
           dataPlaylistId: `e2e-${input.year}`,
           dataType: 'youtube#video',
           publishedAt: Date.UTC(input.year, 0, 1),
-          // Optional in the schema, but the server requires it
-          publishedISO: new Date(Date.UTC(input.year, 0, 1)).toISOString(),
           ...input,
         },
       }
@@ -242,7 +240,7 @@ export class GraphQL {
   /** Puts general settings back, as a test that changes them must. */
   async updateSiteSettings(input: Partial<SiteSettings>) {
     await this.query(
-      `mutation ($input: SiteSettingsInput!) { updateSiteSettings(id: "site", input: $input) { id } }`,
+      `mutation ($input: SiteSettingsInput!) { updateSiteSettings(input: $input) { id } }`,
       { input }
     );
   }
@@ -257,7 +255,7 @@ export class GraphQL {
   /** Puts the crop sizes back, as a test that changes them must. */
   async updateMediaCrops(crops: MediaCrop[]) {
     await this.query(
-      `mutation ($input: MediaSettingsInput!) { updateMediaSettings(id: "media", input: $input) { id } }`,
+      `mutation ($input: MediaSettingsInput!) { updateMediaSettings(input: $input) { id } }`,
       { input: { crops } }
     );
   }
@@ -365,7 +363,7 @@ export class GraphQL {
         continue;
       }
       const result = await this.query<Record<string, boolean>>(
-        `mutation ($ids: [String]!) { ${mutation}(ids: $ids) }`,
+        `mutation ($ids: [String!]!) { ${mutation}(ids: $ids) }`,
         { ids: removing }
       );
       if (!result[mutation]) {

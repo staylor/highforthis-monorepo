@@ -1,5 +1,4 @@
 import type { TableRow } from 'remix/data-table';
-import type { Resolvers } from 'types/graphql';
 
 import db from '#/database/db';
 import type { Loaded } from '#/database/tables';
@@ -12,6 +11,7 @@ import {
   podcastSettingsImage,
   siteSettings,
 } from '#/database/tables';
+import type { Resolvers } from '#types/graphql';
 
 import { parseInput } from './utils/helpers';
 import { siteSettingsSchema, mediaSettingsSchema, podcastSettingsSchema } from './validations';
@@ -58,17 +58,19 @@ const resolvers = {
       return settings || { id: 'podcast' };
     },
   },
-  // Each saves its settings whether or not they were saved before. An upsert with nothing to
-  // update changes nothing and answers no row, so the row is read after.
+  // Each saves its fixed singleton document whether or not it was saved before. An upsert with
+  // nothing to update changes nothing and answers no row, so the row is read after.
   Mutation: {
-    async updateSiteSettings(_, { id, input }) {
+    async updateSiteSettings(_, { input }) {
+      const id = 'site';
       const data = parseInput(siteSettingsSchema, input);
       await db
         .query(siteSettings)
         .upsert({ ...data, id }, { conflictTarget: ['id'], update: data });
       return (await db.find(siteSettings, id))!;
     },
-    async updateMediaSettings(_, { id, input }) {
+    async updateMediaSettings(_, { input }) {
+      const id = 'media';
       const { crops } = parseInput(mediaSettingsSchema, input);
       // The sizes are replaced together, so a save that fails leaves uploads the ones they had
       await db.transaction(async (tx) => {
@@ -85,7 +87,8 @@ const resolvers = {
       });
       return (await db.find(mediaSettings, id))!;
     },
-    async updatePodcastSettings(_, { id, input }) {
+    async updatePodcastSettings(_, { input }) {
+      const id = 'podcast';
       const { image, ...data } = parseInput(podcastSettingsSchema, input);
       const values = { ...data, imageId: image };
       await db

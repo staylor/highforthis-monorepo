@@ -62,7 +62,7 @@ const Post = `#graphql
   extend type Mutation {
     createPost(input: CreatePostInput!): Post
     updatePost(id: String!, input: UpdatePostInput!): Post
-    removePost(ids: [String]!): Boolean
+    removePost(ids: [String!]!): Boolean
   }
 `;
 

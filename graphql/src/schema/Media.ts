@@ -115,7 +115,7 @@ const Media = `#graphql
 
   extend type Mutation {
     updateMediaUpload(id: String!, input: UpdateMediaUploadInput!): MediaUpload
-    removeMediaUpload(ids: [String]!): Boolean
+    removeMediaUpload(ids: [String!]!): Boolean
   }
 `;
 

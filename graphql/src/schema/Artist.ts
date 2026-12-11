@@ -55,7 +55,7 @@ const Artist = `#graphql
   extend type Mutation {
     createArtist(input: CreateArtistInput!): Artist
     updateArtist(id: String!, input: UpdateArtistInput!): Artist
-    removeArtist(ids: [String]!): Boolean
+    removeArtist(ids: [String!]!): Boolean
   }
 `;
 

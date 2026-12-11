@@ -126,9 +126,7 @@ describe('removeVenue', () => {
   it('deletes venues without shows', async () => {
     count.mockResolvedValue(0);
 
-    await expect(
-      resolvers.Mutation.removeVenue({}, { ids: ['venue-1', null] })
-    ).resolves.toBeTruthy();
+    await expect(resolvers.Mutation.removeVenue({}, { ids: ['venue-1'] })).resolves.toBeTruthy();
     expect(deleteMany).toHaveBeenCalledOnce();
   });
 });

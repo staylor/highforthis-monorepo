@@ -88,7 +88,7 @@ const Venue = `#graphql
   extend type Mutation {
     createVenue(input: CreateVenueInput!): Venue
     updateVenue(id: String!, input: UpdateVenueInput!): Venue
-    removeVenue(ids: [String]!): Boolean
+    removeVenue(ids: [String!]!): Boolean
   }
 `;
 

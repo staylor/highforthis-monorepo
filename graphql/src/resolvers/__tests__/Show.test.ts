@@ -1,5 +1,4 @@
 import { and, eq, gte, inList, lte, type TableRow } from 'remix/data-table';
-import type { ShowEntityType } from 'types/graphql';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -8,6 +7,7 @@ import {
   shows as showsTable,
   venues as venuesTable,
 } from '#/database/tables';
+import type { ShowEntityType } from '#types/graphql';
 
 import resolvers from '../Show';
 

@@ -1,12 +1,12 @@
 import bcrypt from 'bcryptjs';
 import { and, ilike, ne, notInList, or, type TableRow } from 'remix/data-table';
-import type { Resolvers } from 'types/graphql';
 
 import { endSessions } from '#/authentication';
 import db from '#/database/db';
 import { containing, matching } from '#/database/search';
 import type { Loaded } from '#/database/tables';
 import { newId, userRoleRows, userRoles, users } from '#/database/tables';
+import type { Resolvers } from '#types/graphql';
 
 import { parseConnection } from './utils/collection';
 import { badInput, parseInput, removeRows, resolveJoin, unique } from './utils/helpers';
@@ -145,7 +145,7 @@ const resolvers = {
     },
 
     async removeUser(_, { ids }) {
-      if (!(await adminsBesides(ids.filter((id) => id !== null)))) {
+      if (!(await adminsBesides(ids))) {
         throw badInput("The site needs at least one admin, so the last one can't be deleted.");
       }
       return removeRows(users, ids);

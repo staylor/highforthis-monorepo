@@ -1,5 +1,4 @@
 import { ilike, or, type TableRow } from 'remix/data-table';
-import type { Resolvers } from 'types/graphql';
 
 import { isAdmin } from '#/authorization';
 import db from '#/database/db';
@@ -17,6 +16,7 @@ import {
 } from '#/database/tables';
 import { getUniqueSlug, slugsIn } from '#/models/utils';
 import { extractText } from '#/utils/lexical';
+import type { Resolvers } from '#types/graphql';
 
 import { fillAppleMusicLater } from './utils/appleMusicData';
 import { parseConnection } from './utils/collection';

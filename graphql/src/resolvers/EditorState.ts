@@ -7,7 +7,6 @@ import {
   type InlineFragmentNode,
 } from 'graphql';
 import { inList } from 'remix/data-table';
-import type { ListEntry, ListType, Resolvers } from 'types/graphql';
 
 import { artworkUrl, getAlbums, hasAppleMusicKeys } from '#/appleMusic';
 import { requireAdmin } from '#/authorization';
@@ -16,6 +15,7 @@ import db from '#/database/db';
 import { mediaDetails, mediaUploads, videos, videoThumbnailRows } from '#/database/tables';
 import logger from '#/logger';
 import { refreshed } from '#/utils/cache';
+import type { ListEntry, ListType, Resolvers } from '#types/graphql';
 
 import { resolveType } from './utils/helpers';
 

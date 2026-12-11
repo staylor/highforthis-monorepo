@@ -134,7 +134,7 @@ const Show = `#graphql
     bulkCreateShows(input: [BulkCreateShowInput!]!): BulkCreateShowsResult!
     createShow(input: CreateShowInput!): Show
     updateShow(id: String!, input: UpdateShowInput!): Show
-    removeShow(ids: [String]!): Boolean
+    removeShow(ids: [String!]!): Boolean
   }
 `;
 

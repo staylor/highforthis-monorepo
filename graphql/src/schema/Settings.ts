@@ -79,9 +79,9 @@ const Settings = `#graphql
   }
 
   extend type Mutation {
-    updateSiteSettings(id: String!, input: SiteSettingsInput!): SiteSettings
-    updateMediaSettings(id: String!, input: MediaSettingsInput!): MediaSettings
-    updatePodcastSettings(id: String!, input: PodcastSettingsInput!): PodcastSettings
+    updateSiteSettings(input: SiteSettingsInput!): SiteSettings
+    updateMediaSettings(input: MediaSettingsInput!): MediaSettings
+    updatePodcastSettings(input: PodcastSettingsInput!): PodcastSettings
   }
 `;
 

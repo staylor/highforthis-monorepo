@@ -1,10 +1,10 @@
 import { inList } from 'remix/data-table';
-import type { Resolvers } from 'types/graphql';
 
 import { artworkUrl, getAlbums, searchAlbums } from '#/appleMusic';
 import db from '#/database/db';
 import { mediaDetails, mediaUploads } from '#/database/tables';
 import { uploadFromUrl } from '#/uploads';
+import type { Resolvers } from '#types/graphql';
 
 import { parseInput } from './utils/helpers';
 import { addAlbumCoversSchema } from './validations';

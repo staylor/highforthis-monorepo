@@ -1,5 +1,4 @@
 import { and, gte, inList, or, type Database } from 'remix/data-table';
-import type { Resolvers } from 'types/graphql';
 
 import { calendarDate } from '@highforthis/shared/time';
 
@@ -7,6 +6,7 @@ import db from '#/database/db';
 import { artists, newId, showArtists, showLineup, shows, venues } from '#/database/tables';
 import { getListings, matchListing, normalizeName } from '#/listings';
 import { getUniqueSlug, slugsIn } from '#/models/utils';
+import type { Resolvers } from '#types/graphql';
 
 import { fillAppleMusicLater } from './utils/appleMusicData';
 import { badInput, parseInput } from './utils/helpers';

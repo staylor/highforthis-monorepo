@@ -2,19 +2,20 @@
   "compilerOptions": {
     "lib": ["ES2024"],
     "isolatedModules": true,
+    "verbatimModuleSyntax": true,
     "esModuleInterop": true,
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "resolveJsonModule": true,
     "target": "ES2024",
     "strict": true,
-    "paths": {
-      "#/*": ["./src/*"],
-      "types/*": ["./types/*"]
-    },
     "skipLibCheck": true,
     "noEmit": true,
-    "forceConsistentCasingInFileNames": true
+    "forceConsistentCasingInFileNames": true,
+    "paths": {
+      "#/*": ["./src/*"],
+      "#types/*": ["./types/*"]
+    }
   },
   "include": ["src/**/*.ts", "types/*.ts", "tools/**/*.ts"]
 }

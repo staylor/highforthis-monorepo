@@ -1,10 +1,10 @@
 import { ilike, or, type TableRow } from 'remix/data-table';
-import type { Resolvers } from 'types/graphql';
 
 import db from '#/database/db';
 import { containing } from '#/database/search';
 import type { Loaded } from '#/database/tables';
 import { mediaUploads, newId, podcastMedia, podcasts } from '#/database/tables';
+import type { Resolvers } from '#types/graphql';
 
 import { parseConnection } from './utils/collection';
 import { parseInput, removeRows, timestampResolver } from './utils/helpers';

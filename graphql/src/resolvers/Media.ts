@@ -1,5 +1,4 @@
 import { ilike, or, type TableRow } from 'remix/data-table';
-import type { Resolvers } from 'types/graphql';
 
 import db from '#/database/db';
 import { containing } from '#/database/search';
@@ -13,6 +12,7 @@ import {
   mediaDetails,
   mediaUploads,
 } from '#/database/tables';
+import type { Resolvers } from '#types/graphql';
 
 import { parseConnection } from './utils/collection';
 import { parseInput, removeRows, resolveJoin, resolveType } from './utils/helpers';

@@ -124,9 +124,7 @@ describe('the last admin', () => {
   it("can't be deleted", async () => {
     otherAdmins(0);
 
-    await expect(
-      resolvers.Mutation.removeUser({}, { ids: ['user-1', null] })
-    ).rejects.toMatchObject({
+    await expect(resolvers.Mutation.removeUser({}, { ids: ['user-1'] })).rejects.toMatchObject({
       message: "The site needs at least one admin, so the last one can't be deleted.",
     });
     expect(db.count).toHaveBeenCalledWith(userRoles, {

@@ -1,5 +1,4 @@
 import { getTableColumns, getTableName, getTablePrimaryKey, type AnyTable } from 'remix/data-table';
-import type { PostStatus } from 'types/graphql';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import db from '#/database/db';
@@ -20,6 +19,7 @@ import {
   venues,
 } from '#/database/tables';
 import type { Listing } from '#/listings/types';
+import type { PostStatus } from '#types/graphql';
 
 import artistResolvers, { type ArtistSource } from '../Artist';
 import listingResolvers from '../Listing';

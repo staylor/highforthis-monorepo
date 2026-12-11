@@ -25,8 +25,8 @@ const siteSettingsQuery = gql`
 `;
 
 const updateSiteSettingsMutation = gql`
-  mutation UpdateSiteSettings($id: String!, $input: SiteSettingsInput!) {
-    updateSiteSettings(id: $id, input: $input) {
+  mutation UpdateSiteSettings($input: SiteSettingsInput!) {
+    updateSiteSettings(input: $input) {
       id
     }
   }
@@ -46,8 +46,8 @@ const mediaSettingsQuery = gql`
 `;
 
 const updateMediaSettingsMutation = gql`
-  mutation UpdateMediaSettings($id: String!, $input: MediaSettingsInput!) {
-    updateMediaSettings(id: $id, input: $input) {
+  mutation UpdateMediaSettings($input: MediaSettingsInput!) {
+    updateMediaSettings(input: $input) {
       id
     }
   }
@@ -78,8 +78,8 @@ const podcastSettingsQuery = gql`
 `;
 
 const updatePodcastSettingsMutation = gql`
-  mutation UpdatePodcastSettings($id: String!, $input: PodcastSettingsInput!) {
-    updatePodcastSettings(id: $id, input: $input) {
+  mutation UpdatePodcastSettings($input: PodcastSettingsInput!) {
+    updatePodcastSettings(input: $input) {
       id
     }
   }
@@ -111,7 +111,6 @@ export function updateSiteSettings(args: FormArgs) {
   return submitForm({
     ...args,
     mutation: updateSiteSettingsMutation,
-    variables: { id: 'site' },
     textFields: siteKeys,
   });
 }
@@ -148,7 +147,7 @@ export function updateMediaSettings({ gql: client, formData, url }: FormArgs) {
     url,
     formData: new FormData(),
     mutation: updateMediaSettingsMutation,
-    variables: { id: 'media', input: { crops: submittedCrops(formData) } },
+    variables: { input: { crops: submittedCrops(formData) } },
   });
 }
 
@@ -160,7 +159,6 @@ export function updatePodcastSettings(args: FormArgs) {
   return submitForm({
     ...args,
     mutation: updatePodcastSettingsMutation,
-    variables: { id: 'podcast' },
     textFields: ['title', 'description', 'image', ...podcastTextKeys],
   });
 }

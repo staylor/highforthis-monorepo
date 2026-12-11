@@ -1,8 +1,9 @@
 import { GraphQLError } from 'graphql';
-import { inList, type AnyTable } from 'remix/data-table';
+import { getTableName, inList, type AnyTable } from 'remix/data-table';
 import type { z } from 'zod';
 
 import db from '#/database/db';
+import logger from '#/logger';
 
 /** An error for something the request got wrong, which isn't the server's failure */
 export const badInput = (message: string) =>
@@ -33,11 +34,18 @@ export function parseInput<TSchema extends z.ZodType>(
 export const unique = (values: readonly string[]) => [...new Set(values)];
 
 /** Deletes the rows of a table that have these IDs, answering whether it could */
-export async function removeRows(table: AnyTable, ids: (string | null)[]): Promise<boolean> {
-  try {
-    await db.deleteMany(table, { where: inList('id', ids.filter(Boolean)) });
+export async function removeRows(table: AnyTable, ids: string[]): Promise<boolean> {
+  if (ids.length === 0) {
     return true;
-  } catch {
+  }
+  try {
+    await db.deleteMany(table, { where: inList('id', ids) });
+    return true;
+  } catch (error) {
+    logger.warn(
+      { err: error, table: getTableName(table), count: ids.length },
+      'Could not delete rows'
+    );
     return false;
   }
 }
