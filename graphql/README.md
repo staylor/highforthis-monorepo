@@ -13,7 +13,7 @@ GraphQL API server for High For This, built with Apollo Server, Remix's Fetch AP
 
 From the monorepo root, `pnpm bootstrap` sets everything up, and `pnpm dev` starts GraphQL with the web app. See the [root README](../README.md#setup).
 
-Bootstrap installs PostgreSQL 18 from the `Brewfile`, creates `graphql/.env` from [`.env.example`](.env.example), and runs `pnpm db:setup`. That creates the database if it's missing, applies the [migrations](#migrations), and loads `dump/highforthis-seed.dump` into an empty database. It's safe to run again; existing data is kept. The seed has no users: `pnpm e2e:admin` creates an admin to sign in with locally.
+Bootstrap installs PostgreSQL 18 from the `Brewfile`, creates `graphql/.env` from [`.env.example`](.env.example), and runs `pnpm db:setup`. That creates the database if it's missing, applies the [migrations](#migrations), and loads `dump/highforthis-seed.dump` into an empty database. It's safe to run again; existing data is kept. The seed has no users: `pnpm db:admin` creates an admin to sign in with locally, using the end-to-end tests' credentials in `e2e/.env`.
 
 `DATABASE_URL` connects as your macOS user, which Homebrew's Postgres sets up as a superuser with no password. Loading the seed needs a superuser, because the restore disables foreign key triggers.
 
@@ -126,6 +126,7 @@ The server keeps 10 connections to Postgres open between requests and opens up t
 | `pnpm db:refresh`                     | Replace local data with a fresh production snapshot           |
 | `pnpm db:setup`                       | Create, update, and seed the database if it's empty           |
 | `pnpm db:reset`                       | Drop the database and set it up again from the seed           |
+| `pnpm db:admin`                       | Create an admin to sign in with locally                       |
 | `pnpm db:reset-admin-password`        | Set a new password for an admin, and sign them out everywhere |
 | `pnpm db:e2e-admin`                   | Add the local admin the end-to-end tests sign in as           |
 | `pnpm tools:script:dev tools/<file>`  | Run a tool with `graphql/.env`, such as `tools/youtube.ts`    |

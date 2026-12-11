@@ -1,7 +1,5 @@
 import type { APIRequestContext } from '@playwright/test';
 
-import { credentials } from './env.ts';
-
 // The tests set up data, check what was saved and clean up through the GraphQL server directly,
 // signed in as the test admin. It's independent of the admin's UI, so a rewrite of the admin
 // can't break the setup or the cleanup.
@@ -99,20 +97,10 @@ interface Artist extends Entity {
 }
 
 export class GraphQL {
-  private constructor(
+  constructor(
     private readonly request: APIRequestContext,
     private readonly token: string
   ) {}
-
-  static async signIn(request: APIRequestContext) {
-    const { email, password } = credentials();
-    const response = await request.post('/auth', { data: { email, password } });
-    const { token, error } = await response.json();
-    if (!token) {
-      throw new Error(`The test admin couldn't sign in (${error}). Run \`pnpm e2e:admin\`.`);
-    }
-    return new GraphQL(request, token);
-  }
 
   async query<T>(query: string, variables?: Record<string, unknown>): Promise<T> {
     const response = await this.request.post('/graphql', {

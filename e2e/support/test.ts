@@ -23,8 +23,13 @@ export const test = base.extend<
   graphql: [
     async ({ playwright }, use) => {
       const request = await playwright.request.newContext({ baseURL: graphqlUrl });
-      await use(await GraphQL.signIn(request));
-      await request.dispose();
+      const token = process.env.E2E_GRAPHQL_TOKEN;
+      if (!token) throw new Error('Missing GraphQL session from Playwright global setup.');
+      try {
+        await use(new GraphQL(request, token));
+      } finally {
+        await request.dispose();
+      }
     },
     { scope: 'worker' },
   ],

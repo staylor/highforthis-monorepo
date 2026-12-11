@@ -46,6 +46,7 @@
     "db:refresh": "bash tools/database/refresh-production",
     "db:reset": "bash tools/database/reset",
     "db:setup": "bash tools/database/setup",
+    "db:admin": "node --env-file-if-exists=.env --import remix/node-tsx tools/database/e2e-admin.ts --dev",
     "db:reset-admin-password": "node --env-file-if-exists=.env --import remix/node-tsx tools/database/reset-admin-password.ts",
     "db:e2e-admin": "node --env-file-if-exists=.env --import remix/node-tsx tools/database/e2e-admin.ts",
     "tools:script:dev": "node --env-file-if-exists=.env --import remix/node-tsx",

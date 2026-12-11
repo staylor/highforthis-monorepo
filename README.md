@@ -47,6 +47,7 @@ Both Node services emit structured JSON logs. When an `OTEL_EXPORTER_OTLP_ENDPOI
 | `pnpm codegen:ios`              | Regenerate the app's Swift API from the committed schema   |
 | `pnpm db:reset`                 | Rebuild the local database from the seed data              |
 | `pnpm db:refresh`               | Replace the local database with the latest production data |
+| `pnpm db:admin`                 | Create an admin to sign in with locally, or reset it       |
 | `pnpm lint`                     | Lint with oxlint and ESLint (GraphQL), check formatting    |
 | `pnpm lint-fix`                 | Lint, auto-fix and format                                  |
 | `pnpm knip`                     | Find unused files, exports, and dependencies               |
@@ -64,12 +65,12 @@ Both Node services emit structured JSON logs. When an `OTEL_EXPORTER_OTLP_ENDPOI
 pnpm test:e2e
 ```
 
-That builds `shared`, runs `pnpm e2e:admin`, installs Playwright's Chromium if it's missing, and starts GraphQL on port 3202 and the public site, with the admin, on 3200, so it can run alongside `pnpm dev`. The tests sign in once, keep the session in `e2e/.auth/`, and run in parallel against http://localhost:3200.
+By default each run creates a uniquely named database on the local PostgreSQL server configured by `DATABASE_URL`, applies the migrations, loads the committed seed, and drops that database on exit. The command builds `shared`, creates the test admin, installs Chromium if needed, and starts its own servers on ports 3200 (web) and 3202 (GraphQL). Both ports must be available.
 
-- **Test admin:** `pnpm e2e:admin` copies `e2e/.env.example` to `e2e/.env` (gitignored), fills in a random password, and creates `e2e-admin@highforthis.test` in the local database or resets its password. It only accepts `.test` addresses and databases on this machine.
-- **Data:** the tests use the database in `graphql/.env`, or `E2E_DATABASE_URL` from `e2e/.env`. They create what they need through GraphQL, name it with an `[e2e]` prefix, and remove it afterwards; each run also removes anything an interrupted run left behind. The media picker test needs more than 50 images, which the seed has.
-- **Debugging:** `pnpm --filter @highforthis/e2e test:ui` opens Playwright's UI mode. A failed test keeps a screenshot and a trace in `e2e/test-results/`.
-- **Running servers:** outside CI, servers already listening on those ports are reused, and web's CSS isn't rebuilt. Stop them to test changes.
+- The test admin uses a generated password and a `.test` email address. Its credentials are stored in the ignored `e2e/.env`. Running `pnpm e2e:admin` separately prepares a persistent local database named `highforthis_e2e` by default.
+- Set `E2E_DATABASE_URL` to use a prepared, seeded local test database. This opt-in database stays in place. Tests create and remove prefixed records and also modify settings and media captions. CI uses its disposable Postgres service this way.
+- To debug a test, `pnpm --filter @highforthis/e2e test:ui` runs the same database setup and opens Playwright’s UI. A failed test keeps a screenshot and a trace in `e2e/test-results/`.
+
 - The "End-to-end tests" CI job runs when a pull request changes code or other inputs in `web`, `graphql`, `shared` or `e2e`, the Node or pnpm setup, or the CI workflow itself. Markdown-only changes skip the suite. The tests run against a Postgres 18 service loaded from the seed, with retries. When the suite fails, the job uploads the report, screenshots and traces as the `playwright-report` artifact. [CI workflow](./.github/workflows/ci.yml)
 
 ## GraphQL Codegen

@@ -6,8 +6,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "e2e": "playwright install chromium && playwright test",
-    "test:ui": "playwright test --ui",
+    "e2e": "bash run test",
+    "test:ui": "bash run ui",
     "typecheck": "tsgo"
   },
   "devDependencies": {

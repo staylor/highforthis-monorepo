@@ -27,16 +27,27 @@ export function credentials() {
   return { email, password };
 }
 
-/**
- * The database the tests' GraphQL server uses: E2E_DATABASE_URL, or GraphQL's own. Undefined
- * when there's neither, as in CI's lint job, which loads the config without running the tests;
- * `pnpm e2e:admin` says what's missing before the tests start.
- */
-export function databaseUrl() {
+/** A test database on the local cluster, or the explicitly configured E2E database. */
+export function databaseUrl(name = 'highforthis_e2e') {
   const graphqlEnv = new URL('../../graphql/.env', import.meta.url);
-  return (
-    process.env.E2E_DATABASE_URL ||
+  const configured = process.env.E2E_DATABASE_URL;
+  const connection =
+    configured ||
     process.env.DATABASE_URL ||
-    (existsSync(graphqlEnv) ? parseEnv(readFileSync(graphqlEnv, 'utf8')).DATABASE_URL : undefined)
-  );
+    (existsSync(graphqlEnv) && parseEnv(readFileSync(graphqlEnv, 'utf8')).DATABASE_URL);
+  if (!connection) return undefined;
+  const url = new URL(connection);
+  const local = (host: string) => ['', 'localhost', '127.0.0.1', '[::1]', '::1'].includes(host);
+  const params = (key: string) => url.searchParams.getAll(key).flatMap((value) => value.split(','));
+  if (
+    !['postgresql:', 'postgres:'].includes(url.protocol) ||
+    !local(url.hostname) ||
+    params('host').some((host) => !local(host) && !host.startsWith('/')) ||
+    params('hostaddr').some((host) => !local(host)) ||
+    url.searchParams.has('dbname')
+  ) {
+    throw new Error('Use a local PostgreSQL connection for the end-to-end tests.');
+  }
+  if (!configured) url.pathname = '/' + name;
+  return url.href;
 }
