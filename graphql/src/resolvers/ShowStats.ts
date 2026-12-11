@@ -2,7 +2,7 @@ import { inList, sql, type SqlStatement, type TableRow } from 'remix/data-table'
 
 import db from '#/database/db.ts';
 import { artists, venues } from '#/database/tables.ts';
-import type { Resolvers } from '#types/graphql.ts';
+import type { Resolvers, ShowEntityType } from '#types/graphql.ts';
 
 type Artist = TableRow<typeof artists>;
 type Venue = TableRow<typeof venues>;
@@ -27,16 +27,11 @@ async function countAttended(statement: SqlStatement) {
 async function getEntityStats<
   TEntity extends Artist | Venue,
   TType extends ShowEntitySource['type'],
->(
-  counts: AttendedCount[],
-  lookup: (ids: string[]) => Promise<TEntity[]>,
-  type: TType,
-  first?: number | null
-) {
+>(counts: AttendedCount[], lookup: (ids: string[]) => Promise<TEntity[]>, type: TType) {
   const ids = counts.map((c) => c.id);
   const entities = await lookup(ids);
   const entityMap = new Map(entities.map((e) => [e.id, e]));
-  const stats = counts
+  return counts
     .flatMap(({ id, count, firstLocalDate, lastLocalDate }) => {
       const entity = entityMap.get(id);
       // An artist or venue deleted since the count has nothing to show
@@ -52,8 +47,37 @@ async function getEntityStats<
         : [];
     })
     .sort((a, b) => b.count - a.count || a.entity.name.localeCompare(b.entity.name));
-  // The most seen first, so the first so many are the leaders
-  return typeof first === 'number' ? stats.slice(0, Math.max(0, first)) : stats;
+}
+
+/** Every artist or venue with attended shows, the most seen first */
+async function loadRankings(entity: ShowEntityType) {
+  if (entity.toLowerCase() === 'artist') {
+    const counts = await countAttended(sql`
+      select sa."artistId" as id, count(*)::int as count,
+        min(s."localDate") as "firstLocalDate", max(s."localDate") as "lastLocalDate"
+      from "ShowArtist" sa join "Show" s on s.id = sa."showId"
+      where s.attended
+      group by sa."artistId"
+    `);
+    return getEntityStats(
+      counts,
+      (ids) => db.findMany(artists, { where: inList('id', ids) }),
+      'artist'
+    );
+  }
+
+  const counts = await countAttended(sql`
+    select "venueId" as id, count(*)::int as count,
+      min("localDate") as "firstLocalDate", max("localDate") as "lastLocalDate"
+    from "Show"
+    where attended
+    group by "venueId"
+  `);
+  return getEntityStats(
+    counts,
+    (ids) => db.findMany(venues, { where: inList('id', ids) }),
+    'venue'
+  );
 }
 
 const resolvers = {
@@ -63,36 +87,12 @@ const resolvers = {
     },
   },
   Query: {
-    async showStats(_, { entity, first }) {
-      if (entity.toLowerCase() === 'artist') {
-        const counts = await countAttended(sql`
-          select sa."artistId" as id, count(*)::int as count,
-            min(s."localDate") as "firstLocalDate", max(s."localDate") as "lastLocalDate"
-          from "ShowArtist" sa join "Show" s on s.id = sa."showId"
-          where s.attended
-          group by sa."artistId"
-        `);
-        return getEntityStats(
-          counts,
-          (ids) => db.findMany(artists, { where: inList('id', ids) }),
-          'artist',
-          first
-        );
-      }
-
-      const counts = await countAttended(sql`
-        select "venueId" as id, count(*)::int as count,
-          min("localDate") as "firstLocalDate", max("localDate") as "lastLocalDate"
-        from "Show"
-        where attended
-        group by "venueId"
-      `);
-      return getEntityStats(
-        counts,
-        (ids) => db.findMany(venues, { where: inList('id', ids) }),
-        'venue',
-        first
-      );
+    // A page asks for the leaders and for everyone, so the two share the request's one ranking
+    async showStats(_, { entity, first }, context) {
+      const rankings = (context.showRankings ??= {});
+      const stats = await (rankings[entity] ??= loadRankings(entity));
+      // The most seen first, so the first so many are the leaders
+      return typeof first === 'number' ? stats.slice(0, Math.max(0, first)) : stats;
     },
 
     async showTotals() {

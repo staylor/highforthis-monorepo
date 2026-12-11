@@ -17,8 +17,8 @@ describe('showStats', () => {
   const artist = (id: string, name: string) => ({ id, name }) as Artist;
   const venue = (id: string, name: string) => ({ id, name }) as Venue;
   // The schema's enum, which tests can't import: the server only imports its types
-  const showStats = (entity: `${ShowEntityType}`, first?: number) =>
-    resolvers.Query.showStats({}, { entity: entity as ShowEntityType, first });
+  const showStats = (entity: `${ShowEntityType}`, first?: number, context = {}) =>
+    resolvers.Query.showStats({}, { entity: entity as ShowEntityType, first }, context);
 
   // The first and the latest of a count's shows, as Postgres answers them
   const firstLocalDate = '2009-07-04';
@@ -64,6 +64,24 @@ describe('showStats', () => {
     await expect(names(10)).resolves.toEqual(['Low', 'Spoon', 'Wilco']);
     await expect(names(0)).resolves.toEqual([]);
     await expect(names()).resolves.toEqual(['Low', 'Spoon', 'Wilco']);
+  });
+
+  it('shares concurrent rankings per entity only within one request', async () => {
+    db.exec.mockResolvedValue({ rows: [counted('one', 2), counted('two', 1)] });
+    db.findMany.mockResolvedValue([artist('one', 'First'), artist('two', 'Second')]);
+    const context = {};
+    const [leaders, everyone, venues] = await Promise.all([
+      showStats('ARTIST', 1, context),
+      showStats('ARTIST', undefined, context),
+      showStats('VENUE', undefined, context),
+    ]);
+    expect(leaders).toEqual(everyone.slice(0, 1));
+    expect(everyone).toHaveLength(2);
+    expect(venues[0].entity.type).toBe('venue');
+    expect(db.exec).toHaveBeenCalledTimes(2);
+    expect(db.findMany).toHaveBeenCalledTimes(2);
+    await showStats('ARTIST', 1, {});
+    expect(db.exec).toHaveBeenCalledTimes(3);
   });
 
   // It was answered as just { type: 'venue' }, and Venue.name can't be null, so the whole
