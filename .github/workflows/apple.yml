@@ -29,7 +29,7 @@ jobs:
       apple: ${{ steps.diff.outputs.apple }}
       schema: ${{ steps.diff.outputs.schema }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 2
       - id: diff
@@ -122,7 +122,7 @@ jobs:
       run:
         working-directory: apple
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # The tests build Debug for the simulators, so this archives Release for devices, as an App Store build would.
       # GitHub runs only five Mac jobs at once, so each Xcode archives its platforms one after another in one job: a job
       # for each platform waited longer for a runner than it took to archive. A failed archive doesn't stop the next.
@@ -181,7 +181,7 @@ jobs:
       run:
         working-directory: apple
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # For any simulator, so one build serves iPhone, iPhone Duo and iPad, and for Apple silicon only, as CI's
       # simulators are: a build for any simulator would otherwise build for Intel too. An artifact loses the
       # executables' permissions, which a tar keeps.
@@ -225,7 +225,7 @@ jobs:
           - name: iPad
             device: iPad Pro 11-inch (M5)
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/apple-test
         with:
           name: ${{ matrix.name }}
@@ -255,7 +255,7 @@ jobs:
             platform: macOS
             only-testing: HighForThisTests
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/apple-test
         with:
           name: ${{ matrix.name }}
@@ -295,7 +295,7 @@ jobs:
             build: 23L470
             device: Apple TV 4K (3rd generation)
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/apple-test
         with:
           name: ${{ matrix.name }}
@@ -313,7 +313,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/apple-test
         with:
           name: iPhone, iOS 26.0 player
@@ -330,7 +330,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # Fails when an operation or the schema changed without regenerating HighForThisAPI, or it was edited by hand.
       - name: Generate HighForThisAPI
         run: |
@@ -375,7 +375,7 @@ jobs:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # Archives are signed for development. Without that identity in the keychain, Xcode would create a new
       # certificate on every runner.
       - name: Install signing credentials

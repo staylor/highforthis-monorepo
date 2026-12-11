@@ -7,13 +7,16 @@ on:
     branches: [main]
     paths: ['.github/**']
 
+permissions:
+  contents: read
+
 jobs:
   actionlint:
     name: actionlint
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Install actionlint
         id: actionlint
         run: bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.12/scripts/download-actionlint.bash) 1.7.12
