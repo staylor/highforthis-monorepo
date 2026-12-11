@@ -34,9 +34,6 @@
     "lexical": "0.53.0",
     "remix": "3.4.0"
   },
-  "devDependencies": {
-    "typescript": "6.0.3"
-  },
   "scripts": {
     "dev": "pnpm --filter @highforthis/shared build && pnpm dev:service",
     "dev:service": "NODE_ENV=development node --env-file-if-exists=.env --watch --import remix/node-tsx server.ts",

@@ -20,7 +20,6 @@ export default createConfig({
   ignorePatterns: [
     // Only code and GraphQL operations were formatted before, through ESLint
     '**/*.{css,html,json,md,toml,yml,yaml}',
-    'graphql/generated/**',
     'graphql/public/**',
     'graphql/schema.graphql',
     'web/app/types/graphql.ts',

@@ -3,11 +3,6 @@
     ".": {
       "entry": [
         "scripts/bootstrap-env.js"
-      ],
-      "ignoreDependencies": [
-        "esbuild",
-        "tsconfig-paths",
-        "tsx"
       ]
     },
     "graphql": {

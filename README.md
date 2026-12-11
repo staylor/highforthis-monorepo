@@ -117,13 +117,13 @@ WEBAUTHN_RP_NAME=High For This Admin
 PASSWORD_LOGIN_ENABLED=true
 ```
 
-Set the WebAuthn variables on `graphql` and `PASSWORD_LOGIN_ENABLED` on `graphql` and `web`. Keep password login enabled until at least two passkeys have been registered and tested, then set `PASSWORD_LOGIN_ENABLED=false` on both. For local registration, override the relying party values with `WEBAUTHN_RP_ID=localhost` and `WEBAUTHN_ORIGIN=http://localhost:3000`.
+Set the WebAuthn variables on `graphql` and `PASSWORD_LOGIN_ENABLED` on `graphql` and `web`. Keep password login enabled until at least two passkeys have been registered and tested, then set `PASSWORD_LOGIN_ENABLED=false` on both. Locally, leave them unset: they default to `WEBAUTHN_RP_ID=localhost` and `WEBAUTHN_ORIGIN=http://localhost:3000`.
 
 The GraphQL Railway pre-deploy command applies the database migrations (`pnpm db:migrate`) before the new application starts.
 
 ## Production
 
-Each workspace has `build` and `start` scripts. Build bundles the app, start runs it with Node. Environment variables are loaded from `.env.production` via `--env-file-if-exists` (or set directly in the hosting platform).
+GraphQL and web each have `build` and `start` scripts. GraphQL's build bundles the server with esbuild and its start runs the bundle; web's build only builds `shared`, and its start runs the source through `remix/node-tsx`. In production, the environment variables are set on each Railway service; no `.env` file is read.
 
 ```bash
 # Build all workspaces
