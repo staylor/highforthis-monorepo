@@ -224,7 +224,7 @@ describe('admin posts', () => {
     stubGraphQL(t, { CreatePost: invalid('Invalid input (title: Too small)') });
     const response = await post(
       '/admin/post/add',
-      `title=&summary=In+short&status=DRAFT&date=${postTime}&artists=Wilco&artists=311`
+      `title=&summary=In+short&status=DRAFT&date=${postTime}&artists=Wilco&artists=311&featuredMedia=new-cover&editorState=${encodeURIComponent(JSON.stringify(editorState))}`
     );
     assert.equal(response.status, 422);
     const html = await response.text();
@@ -235,6 +235,8 @@ describe('admin posts', () => {
     assert.match(html, new RegExp(`<input type="hidden" name="date" value="${postTime}"`));
     assert.match(html, /<input type="hidden" name="artists" value="Wilco"/);
     assert.match(html, /<input type="hidden" name="artists" value="311"/);
+    assert.deepEqual(JSON.parse(entryProps(html, 'PostEditor')?.editorState), editorState);
+    assert.match(html, /name="featuredMedia" value="new-cover"/);
     // The browser doesn't send a post without a title
     assert.match(html, /<textarea name="title"[^>]* required/);
   });

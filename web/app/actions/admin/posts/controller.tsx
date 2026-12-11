@@ -60,7 +60,7 @@ function bodyFields(t: TFunction, post?: Post, values?: Values): Field[] {
       type: 'custom',
       render: () => (
         <PostEditor
-          editorState={post?.editorState?.forEditing ?? ''}
+          editorState={values?.editorState || post?.editorState?.forEditing || ''}
           labels={{
             placeholder: t('editor.placeholder'),
             formatting: t('editor.formatting'),

@@ -10,8 +10,8 @@ import { button, input, wideInput } from './styles.ts';
 
 interface Crop {
   name: string;
-  width: number | null;
-  height: number | null;
+  width: number | string | null;
+  height: number | string | null;
 }
 
 interface CropsEditorProps {
@@ -72,7 +72,7 @@ export const CropsEditor = clientEntry(
         name={`crops[${i}][${prop}]`}
         min={1}
         max={100_000_000}
-        defaultValue={crop[prop] === null ? '' : String(crop[prop])}
+        defaultValue={String(crop[prop] ?? '')}
         aria-label={`${handle.props.labels[prop]} ${i + 1}`}
         mix={sizeInput}
       />

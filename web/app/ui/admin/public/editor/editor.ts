@@ -49,7 +49,9 @@ function $canShowPlaceholder(editor: LexicalEditor) {
 interface LoadedNode extends SerializedLexicalNode {
   children?: LoadedNode[];
   image?: unknown;
+  imageId?: string;
   video?: unknown;
+  videoId?: string;
 }
 
 /**
@@ -60,8 +62,10 @@ function withoutMissingMedia<T extends LoadedNode>(node: T): T {
   if (!node.children) {
     return node;
   }
-  const gone = ({ type, image, video }: LoadedNode) =>
-    (type === 'image' && !image) || (type === 'video' && !video);
+  // GraphQL explicitly returns null for deleted media. A failed form posts the ID alone.
+  const gone = ({ type, image, imageId, video, videoId }: LoadedNode) =>
+    (type === 'image' && (image === null || (!image && !imageId))) ||
+    (type === 'video' && (video === null || (!video && !videoId)));
   return {
     ...node,
     children: node.children.filter((child) => !gone(child)).map(withoutMissingMedia),

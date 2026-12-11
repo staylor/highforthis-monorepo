@@ -237,6 +237,22 @@ describe('post editor', () => {
     assert.equal(saved().root.children.at(-1).children[0].text, 'Still saving');
   });
 
+  it('restores the image and video IDs submitted with a failed save', (t) => {
+    const blocks = [
+      { imageId: 'submitted-image', size: 'FEATURE', type: 'image', version: 1 },
+      { videoId: 'submitted-video', type: 'video', version: 1 },
+    ];
+    const { saved } = mountEditor(t, {
+      root: { ...savedPost.root, children: blocks },
+    } as unknown as typeof savedPost);
+    assert.deepEqual(
+      saved().root.children.filter(
+        (node: { type: string }) => node.type === 'image' || node.type === 'video'
+      ),
+      blocks
+    );
+  });
+
   it('saves a pasted image or video this page hasn’t shown by its id', async (t) => {
     const { editor, saved } = mountEditor(t);
     const copied = [

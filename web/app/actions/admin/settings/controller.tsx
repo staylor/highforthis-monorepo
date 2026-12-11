@@ -17,6 +17,7 @@ import { Heading } from '#/ui/admin/page.tsx';
 import { CropsEditor } from '#/ui/admin/public/crops-editor.tsx';
 
 import {
+  cropRows,
   loadMediaSettings,
   loadPodcastSettings,
   loadSiteSettings,
@@ -98,9 +99,9 @@ async function mediaPage(context: AdminContext, failure?: SaveFailure) {
       prop: 'crops',
       type: 'custom',
       group: true,
-      render: () => (
+      render: (submitted) => (
         <CropsEditor
-          crops={crops}
+          crops={submitted ? cropRows(submitted.crops) : crops}
           labels={{
             add: t('settings.media.crops.add'),
             remove: t('settings.media.crops.remove'),

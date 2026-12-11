@@ -118,6 +118,41 @@ describe('admin settings', () => {
     ]);
   });
 
+  it('renders the submitted crop rows when GraphQL rejects the save', async (t) => {
+    stubGraphQL(t, {
+      UpdateMediaSettings: invalid('Invalid crop dimensions'),
+      MediaSettings: { mediaSettings: { crops: [{ name: 'old-crop', width: 150, height: null }] } },
+    });
+    const response = await post(
+      '/admin/settings/media',
+      'crops[0][name]=007&crops[0][width]=0&crops[0][height]=&crops[2][name]=wide&crops[2][width]=640'
+    );
+    assert.equal(response.status, 422);
+    const html = await response.text();
+    assert.match(html, /Invalid crop dimensions/);
+    assert.match(html, /name="crops\[0\]\[name\]"[^>]*value="007"/);
+    assert.match(html, /name="crops\[0\]\[width\]"[^>]*value="0"/);
+    assert.match(html, /name="crops\[1\]\[name\]"[^>]*value="wide"/);
+    assert.doesNotMatch(html, /old-crop/);
+  });
+
+  it('rejects non-numeric crop dimensions without calling GraphQL and keeps the rows', async (t) => {
+    const operations = stubGraphQL(t, {
+      MediaSettings: { mediaSettings: { crops: [{ name: 'old-crop', width: 150, height: null }] } },
+    });
+    const response = await post(
+      '/admin/settings/media',
+      'crops[0][name]=wide&crops[0][width]=abc&crops[0][height]=360'
+    );
+    assert.equal(response.status, 422);
+    const html = await response.text();
+    assert.match(html, /Crop dimensions must be whole numbers\./);
+    assert.match(html, /name="crops\[0\]\[name\]"[^>]*value="wide"/);
+    assert.match(html, /name="crops\[0\]\[width\]"[^>]*value="abc"/);
+    assert.match(html, /name="crops\[0\]\[height\]"[^>]*value="360"/);
+    assert.ok(!operations.some((op) => op.operationName === 'UpdateMediaSettings'));
+  });
+
   it('shows the podcast settings with the podcast image', async (t) => {
     stubGraphQL(t, {
       PodcastSettings: {

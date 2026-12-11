@@ -27,16 +27,24 @@ export function mediaField({
   buttonText,
 }: MediaFieldOptions): Field {
   const t = getAdminT();
+  const saved = selectedMedia([media].flat());
   return {
     label,
     prop,
     type: 'custom',
     group: true,
-    render: () => (
+    render: (submitted) => (
       <FeaturedMedia
         name={prop}
         type={type}
-        media={selectedMedia([media].flat())}
+        media={
+          submitted
+            ? [submitted[prop] ?? []]
+                .flat()
+                .filter((id) => typeof id === 'string' && id)
+                .map((id) => saved.find((upload) => upload.id === id) ?? { id, preview: null })
+            : saved
+        }
         buttonText={buttonText}
         heading={t('media.heading')}
         closeLabel={t('admin.close')}
