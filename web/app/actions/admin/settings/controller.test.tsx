@@ -11,7 +11,6 @@ import {
 } from '#/actions/admin/test-support.ts';
 
 const siteSettings = {
-  id: 'site',
   siteTitle: 'High for This',
   tagline: 'Music, live',
   siteUrl: 'https://highforthis.com',
@@ -44,7 +43,7 @@ describe('admin settings', () => {
 
   it('saves the general settings, keeping every field a string and clearing empty ones', async (t) => {
     const operations = stubGraphQL(t, {
-      UpdateSiteSettings: { updateSiteSettings: { id: 'site' } },
+      UpdateSiteSettings: { updateSiteSettings: { __typename: 'SiteSettings' } },
     });
     const response = await post('/admin/settings', 'siteTitle=1999&tagline=&copyrightText=2024');
     assert.equal(response.status, 303);
@@ -66,7 +65,6 @@ describe('admin settings', () => {
     stubGraphQL(t, {
       MediaSettings: {
         mediaSettings: {
-          id: 'media',
           crops: [
             { name: 'thumbnail', width: 150, height: 150 },
             { name: 'wide', width: 1200, height: null },
@@ -87,7 +85,7 @@ describe('admin settings', () => {
 
   it('saves the crop sizes, leaving out rows without a name', async (t) => {
     const operations = stubGraphQL(t, {
-      UpdateMediaSettings: { updateMediaSettings: { id: 'media' } },
+      UpdateMediaSettings: { updateMediaSettings: { __typename: 'MediaSettings' } },
     });
     const response = await post(
       '/admin/settings/media',
@@ -155,7 +153,6 @@ describe('admin settings', () => {
     stubGraphQL(t, {
       PodcastSettings: {
         podcastSettings: {
-          id: 'podcast',
           title: 'High for This',
           description: 'A podcast',
           managingEditor: 'Scott',
@@ -190,7 +187,7 @@ describe('admin settings', () => {
 
   it('saves the podcast settings, keeping "explicit" a string', async (t) => {
     const operations = stubGraphQL(t, {
-      UpdatePodcastSettings: { updatePodcastSettings: { id: 'podcast' } },
+      UpdatePodcastSettings: { updatePodcastSettings: { __typename: 'PodcastSettings' } },
     });
     await post(
       '/admin/settings/podcast',
@@ -208,7 +205,7 @@ describe('admin settings', () => {
 
   it('shows the form again with what was entered when a save fails, and says why', async (t) => {
     stubGraphQL(t, {
-      SiteSettings: { siteSettings: { id: 'site', siteTitle: 'High for This', tagline: 'Old' } },
+      SiteSettings: { siteSettings: { siteTitle: 'High for This', tagline: 'Old' } },
       UpdateSiteSettings: invalid('Invalid input (siteUrl: Invalid URL)'),
     });
     // The last save worked, which the page's address still says

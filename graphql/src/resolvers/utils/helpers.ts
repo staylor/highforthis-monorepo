@@ -115,8 +115,15 @@ export function resolveJoin<TJoin, TKey extends keyof TJoin>(
 export function resolveType<const TName extends string>(
   typeMap: Record<string, TName>,
   fallback: TName
+): (record: { type?: string | null }) => TName;
+export function resolveType<const TName extends string>(
+  typeMap: Record<string, TName>
+): (record: { type?: string | null }) => TName | null;
+export function resolveType<const TName extends string>(
+  typeMap: Record<string, TName>,
+  fallback?: TName
 ) {
-  return (record: { type?: string | null }): TName => typeMap[record.type ?? ''] ?? fallback;
+  return (record: { type?: string | null }) => typeMap[record.type ?? ''] ?? fallback ?? null;
 }
 
 /** Resolves a date as milliseconds since the epoch */

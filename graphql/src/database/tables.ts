@@ -239,7 +239,7 @@ export const mediaDetails = {
 // --- Settings ---
 
 /** The ID of the one row of each kind of settings */
-export const SETTINGS_ID = { site: 'site', media: 'media', podcast: 'podcast' } as const;
+export const SETTINGS_ID = { site: 'site', podcast: 'podcast' } as const;
 
 export const siteSettings = table({
   name: 'SiteSettings',
@@ -252,12 +252,6 @@ export const siteSettings = table({
     language: c.text().nullable(),
     copyrightText: c.text().nullable(),
   },
-  beforeWrite: skipUndefined,
-});
-
-export const mediaSettings = table({
-  name: 'MediaSettings',
-  columns: { id: c.text() },
   beforeWrite: skipUndefined,
 });
 
@@ -287,12 +281,11 @@ export const podcastSettingsImage = belongsTo(podcastSettings, mediaUploads, {
   foreignKey: 'imageId',
 });
 
-/** The sizes an uploaded image is cropped to, which belong to the one media settings row */
+/** The sizes an uploaded image is cropped to */
 export const mediaCropSettings = table({
   name: 'MediaCropSetting',
   columns: {
     id: c.text(),
-    mediaSettingsId: c.text(),
     name: c.text(),
     width: c.integer().nullable(),
     height: c.integer().nullable(),

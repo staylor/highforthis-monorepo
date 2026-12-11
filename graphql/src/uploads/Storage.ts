@@ -1,5 +1,5 @@
 import db from '#/database/db.ts';
-import { mediaCropSettings, SETTINGS_ID } from '#/database/tables.ts';
+import { mediaCropSettings } from '#/database/tables.ts';
 
 import type { StorageAdapter } from './adapter.ts';
 import { assertMedia } from './mediaTypes.ts';
@@ -18,10 +18,7 @@ export interface UploadOpts {
 // the results to the bucket. Only images, audio and video are taken.
 export async function storeFile(file: IncomingFile, uploadDir: string, adapter?: StorageAdapter) {
   assertMedia(file.type);
-  // The crops belong to the one media settings row
-  const crops = await db.findMany(mediaCropSettings, {
-    where: { mediaSettingsId: SETTINGS_ID.media },
-  });
+  const crops = await db.findMany(mediaCropSettings);
 
   let upload: Upload;
   const uploadOpts: UploadOpts = { uploadDir, settings: { crops } };

@@ -246,18 +246,6 @@ input EntityArg {
   slug: String
 }
 
-type FileUpload implements MediaUpload {
-  description: String
-  destination: String!
-  fileName: String!
-  fileSize: Int!
-  id: String!
-  mimeType: String!
-  originalName: String!
-  title: String
-  type: String!
-}
-
 type HeadingNode implements ElementNodeType & LexicalNode {
   children: [EditorNode]
   tag: HeadingTag
@@ -382,7 +370,6 @@ input MediaCropSettingInput {
 
 type MediaSettings {
   crops: [MediaCropSetting!]!
-  id: String!
 }
 
 input MediaSettingsInput {
@@ -478,7 +465,6 @@ type PodcastSettings {
   explicit: String
   feedLink: String
   generator: String
-  id: String!
   image: ImageUpload
   itunesEmail: String
   itunesName: String
@@ -645,7 +631,6 @@ type ShowTotals {
 type SiteSettings {
   copyrightText: String
   emailAddress: String
-  id: String!
   language: String
   siteTitle: String
   siteUrl: String

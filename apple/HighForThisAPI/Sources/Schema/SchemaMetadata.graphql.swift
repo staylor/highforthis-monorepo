@@ -28,7 +28,6 @@ nonisolated public enum SchemaMetadata: ApolloAPI.SchemaMetadata {
     "CodeNode": HighForThisAPI.Objects.CodeNode,
     "EditorState": HighForThisAPI.Objects.EditorState,
     "ElementNode": HighForThisAPI.Objects.ElementNode,
-    "FileUpload": HighForThisAPI.Objects.FileUpload,
     "HeadingNode": HighForThisAPI.Objects.HeadingNode,
     "ImageNode": HighForThisAPI.Objects.ImageNode,
     "ImageUpload": HighForThisAPI.Objects.ImageUpload,

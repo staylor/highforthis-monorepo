@@ -33,14 +33,11 @@ const adminOriginalName = requireAdmin((media: MediaUploadSource) => media.origi
 
 const resolvers = {
   MediaUpload: {
-    __resolveType: resolveType(
-      {
-        image: 'ImageUpload',
-        audio: 'AudioUpload',
-        video: 'VideoUpload',
-      },
-      'FileUpload'
-    ),
+    __resolveType: resolveType({
+      image: 'ImageUpload',
+      audio: 'AudioUpload',
+      video: 'VideoUpload',
+    }),
   },
   ImageUpload: {
     originalName: adminOriginalName,
@@ -57,9 +54,6 @@ const resolvers = {
     },
   },
   VideoUpload: {
-    originalName: adminOriginalName,
-  },
-  FileUpload: {
     originalName: adminOriginalName,
   },
   MediaUploadConnection: {

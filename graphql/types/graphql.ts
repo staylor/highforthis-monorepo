@@ -311,19 +311,6 @@ export type EntityArg = {
   slug?: InputMaybe<Scalars['String']['input']>;
 };
 
-export type FileUpload = MediaUpload & {
-  __typename?: 'FileUpload';
-  description?: Maybe<Scalars['String']['output']>;
-  destination: Scalars['String']['output'];
-  fileName: Scalars['String']['output'];
-  fileSize: Scalars['Int']['output'];
-  id: Scalars['String']['output'];
-  mimeType: Scalars['String']['output'];
-  originalName: Scalars['String']['output'];
-  title?: Maybe<Scalars['String']['output']>;
-  type: Scalars['String']['output'];
-};
-
 export type HeadingNode = ElementNodeType &
   LexicalNode & {
     __typename?: 'HeadingNode';
@@ -460,7 +447,6 @@ export type MediaCropSettingInput = {
 export type MediaSettings = {
   __typename?: 'MediaSettings';
   crops: Array<MediaCropSetting>;
-  id: Scalars['String']['output'];
 };
 
 export type MediaSettingsInput = {
@@ -689,7 +675,6 @@ export type PodcastSettings = {
   explicit?: Maybe<Scalars['String']['output']>;
   feedLink?: Maybe<Scalars['String']['output']>;
   generator?: Maybe<Scalars['String']['output']>;
-  id: Scalars['String']['output'];
   image?: Maybe<ImageUpload>;
   itunesEmail?: Maybe<Scalars['String']['output']>;
   itunesName?: Maybe<Scalars['String']['output']>;
@@ -980,7 +965,6 @@ export type SiteSettings = {
   __typename?: 'SiteSettings';
   copyrightText?: Maybe<Scalars['String']['output']>;
   emailAddress?: Maybe<Scalars['String']['output']>;
-  id: Scalars['String']['output'];
   language?: Maybe<Scalars['String']['output']>;
   siteTitle?: Maybe<Scalars['String']['output']>;
   siteUrl?: Maybe<Scalars['String']['output']>;
@@ -1345,7 +1329,6 @@ export type ResolversTypes = {
   ElementNode: ResolverTypeWrapper<EditorNodeData>;
   ElementNodeType: ResolverTypeWrapper<EditorNodeData>;
   EntityArg: EntityArg;
-  FileUpload: ResolverTypeWrapper<MediaUploadSource>;
   Float: ResolverTypeWrapper<Scalars['Float']['output']>;
   HeadingNode: ResolverTypeWrapper<EditorNodeData>;
   HeadingTag: HeadingTag;
@@ -1463,7 +1446,6 @@ export type ResolversParentTypes = {
   ElementNode: EditorNodeData;
   ElementNodeType: EditorNodeData;
   EntityArg: EntityArg;
-  FileUpload: MediaUploadSource;
   Float: Scalars['Float']['output'];
   HeadingNode: EditorNodeData;
   ImageNode: EditorNodeData;
@@ -1739,22 +1721,6 @@ export type ElementNodeTypeResolvers<
   >;
 };
 
-export type FileUploadResolvers<
-  ContextType = AppContext,
-  ParentType extends ResolversParentTypes['FileUpload'] = ResolversParentTypes['FileUpload'],
-> = {
-  description?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  destination?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
-  fileName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
-  fileSize?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
-  id?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
-  mimeType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
-  originalName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
-  title?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  type?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
-  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
-};
-
 export type HeadingNodeResolvers<
   ContextType = AppContext,
   ParentType extends ResolversParentTypes['HeadingNode'] = ResolversParentTypes['HeadingNode'],
@@ -1909,7 +1875,6 @@ export type MediaSettingsResolvers<
   ParentType extends ResolversParentTypes['MediaSettings'] = ResolversParentTypes['MediaSettings'],
 > = {
   crops?: Resolver<Array<ResolversTypes['MediaCropSetting']>, ParentType, ContextType>;
-  id?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
 };
 
 export type MediaUploadResolvers<
@@ -1917,7 +1882,7 @@ export type MediaUploadResolvers<
   ParentType extends ResolversParentTypes['MediaUpload'] = ResolversParentTypes['MediaUpload'],
 > = {
   __resolveType: TypeResolveFn<
-    'AudioUpload' | 'FileUpload' | 'ImageUpload' | 'VideoUpload',
+    'AudioUpload' | 'ImageUpload' | 'VideoUpload',
     ParentType,
     ContextType
   >;
@@ -2174,7 +2139,6 @@ export type PodcastSettingsResolvers<
   explicit?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   feedLink?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   generator?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  id?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   image?: Resolver<Maybe<ResolversTypes['ImageUpload']>, ParentType, ContextType>;
   itunesEmail?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   itunesName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
@@ -2417,7 +2381,6 @@ export type SiteSettingsResolvers<
 > = {
   copyrightText?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   emailAddress?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  id?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   language?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   siteTitle?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   siteUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
@@ -2615,7 +2578,6 @@ export type Resolvers<ContextType = AppContext> = {
   EditorState?: EditorStateResolvers<ContextType>;
   ElementNode?: ElementNodeResolvers<ContextType>;
   ElementNodeType?: ElementNodeTypeResolvers<ContextType>;
-  FileUpload?: FileUploadResolvers<ContextType>;
   HeadingNode?: HeadingNodeResolvers<ContextType>;
   ImageNode?: ImageNodeResolvers<ContextType>;
   ImageUpload?: ImageUploadResolvers<ContextType>;

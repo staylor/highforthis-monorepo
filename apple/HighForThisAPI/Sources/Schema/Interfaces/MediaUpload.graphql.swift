@@ -9,7 +9,6 @@ public extension Interfaces {
     keyFields: nil,
     implementingObjects: [
       "AudioUpload",
-      "FileUpload",
       "ImageUpload",
       "VideoUpload"
     ]
