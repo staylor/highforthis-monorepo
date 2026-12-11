@@ -38,6 +38,7 @@ async function startServer(): Promise<void> {
 
   const server = new ApolloServer<AppContext>({
     ...errorOptions(logger),
+    stopOnTerminationSignals: false,
     typeDefs,
     resolvers,
     plugins: [
@@ -67,13 +68,8 @@ async function startServer(): Promise<void> {
     listener(req, res);
   });
 
-  let stopJobs: (() => void) | undefined;
-  await new Promise<void>((resolve) =>
-    httpServer.listen({ port: GRAPHQL_PORT }, () => {
-      stopJobs = cronJobs();
-      resolve();
-    })
-  );
+  await new Promise<void>((resolve) => httpServer.listen({ port: GRAPHQL_PORT }, resolve));
+  const stopJobs = cronJobs();
 
   let shuttingDown = false;
   function shutdown() {
@@ -81,14 +77,17 @@ async function startServer(): Promise<void> {
       return;
     }
     shuttingDown = true;
-    stopJobs?.();
-    // Drain active HTTP/GraphQL requests via ApolloServerPluginDrainHttpServer, then close the
-    // database pool and flush OpenTelemetry.
     const forceExit = setTimeout(() => process.exit(0), 10_000).unref();
-    void server
-      .stop()
-      .catch((error) => logger.error({ err: error }, 'GraphQL server shutdown failed'))
-      .then(() => Promise.allSettled([db.close(), shutdownObservability()]))
+    // Active requests and scheduled imports both need the database until they finish.
+    void Promise.allSettled([stopJobs(), server.stop()])
+      .then((results) => {
+        for (const result of results) {
+          if (result.status === 'rejected') {
+            logger.error({ err: result.reason }, 'GraphQL server shutdown failed');
+          }
+        }
+        return Promise.allSettled([db.close(), shutdownObservability()]);
+      })
       .finally(() => {
         clearTimeout(forceExit);
         process.exit(0);

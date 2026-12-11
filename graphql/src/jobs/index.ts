@@ -11,6 +11,7 @@ function schedule(name: string, cronTime: string, run: () => Promise<void>) {
   return CronJob.from({
     cronTime,
     onTick: run,
+    waitForCompletion: true,
     // A run that fails is logged, and the next one still happens
     errorHandler: (error) => logger.error({ err: error, job: name }, 'Scheduled job failed'),
     timeZone: SITE_TIME_ZONE,
@@ -18,15 +19,13 @@ function schedule(name: string, cronTime: string, run: () => Promise<void>) {
   });
 }
 
-function jobs(): () => void {
+function jobs(): () => Promise<void> {
   const scheduled = [
     schedule('youtube', '0 */4 * * *', youtubeData),
     schedule('shows', '0 0 * * *', showsData),
   ];
-  return () => {
-    for (const job of scheduled) {
-      void job.stop();
-    }
+  return async () => {
+    await Promise.all(scheduled.map((job) => job.stop()));
   };
 }
 
