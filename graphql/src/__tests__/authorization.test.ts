@@ -66,7 +66,6 @@ describe('resolvers', () => {
       ['ImageUpload.originalName', resolvers.ImageUpload?.originalName],
       ['AudioUpload.originalName', resolvers.AudioUpload?.originalName],
       ['VideoUpload.originalName', resolvers.VideoUpload?.originalName],
-      ['FileUpload.originalName', resolvers.FileUpload?.originalName],
     ];
 
     for (const [name, resolver] of guarded) {

@@ -272,19 +272,6 @@ export type EntityArg = {
   slug?: InputMaybe<Scalars['String']['input']>;
 };
 
-export type FileUpload = MediaUpload & {
-  __typename?: 'FileUpload';
-  description?: Maybe<Scalars['String']['output']>;
-  destination: Scalars['String']['output'];
-  fileName: Scalars['String']['output'];
-  fileSize: Scalars['Int']['output'];
-  id: Scalars['String']['output'];
-  mimeType: Scalars['String']['output'];
-  originalName: Scalars['String']['output'];
-  title?: Maybe<Scalars['String']['output']>;
-  type: Scalars['String']['output'];
-};
-
 export type HeadingNode = ElementNodeType & LexicalNode & {
   __typename?: 'HeadingNode';
   children?: Maybe<Array<Maybe<EditorNode>>>;
@@ -419,7 +406,6 @@ export type MediaCropSettingInput = {
 export type MediaSettings = {
   __typename?: 'MediaSettings';
   crops: Array<MediaCropSetting>;
-  id: Scalars['String']['output'];
 };
 
 export type MediaSettingsInput = {
@@ -677,7 +663,6 @@ export type PodcastSettings = {
   explicit?: Maybe<Scalars['String']['output']>;
   feedLink?: Maybe<Scalars['String']['output']>;
   generator?: Maybe<Scalars['String']['output']>;
-  id: Scalars['String']['output'];
   image?: Maybe<ImageUpload>;
   itunesEmail?: Maybe<Scalars['String']['output']>;
   itunesName?: Maybe<Scalars['String']['output']>;
@@ -989,7 +974,6 @@ export type SiteSettings = {
   __typename?: 'SiteSettings';
   copyrightText?: Maybe<Scalars['String']['output']>;
   emailAddress?: Maybe<Scalars['String']['output']>;
-  id: Scalars['String']['output'];
   language?: Maybe<Scalars['String']['output']>;
   siteTitle?: Maybe<Scalars['String']['output']>;
   siteUrl?: Maybe<Scalars['String']['output']>;

@@ -230,7 +230,7 @@ export class GraphQL {
   /** Puts general settings back, as a test that changes them must. */
   async updateSiteSettings(input: Partial<SiteSettings>) {
     await this.query(
-      `mutation ($input: SiteSettingsInput!) { updateSiteSettings(input: $input) { id } }`,
+      `mutation ($input: SiteSettingsInput!) { updateSiteSettings(input: $input) { __typename } }`,
       { input }
     );
   }
@@ -245,7 +245,7 @@ export class GraphQL {
   /** Puts the crop sizes back, as a test that changes them must. */
   async updateMediaCrops(crops: MediaCrop[]) {
     await this.query(
-      `mutation ($input: MediaSettingsInput!) { updateMediaSettings(input: $input) { id } }`,
+      `mutation ($input: MediaSettingsInput!) { updateMediaSettings(input: $input) { __typename } }`,
       { input: { crops } }
     );
   }

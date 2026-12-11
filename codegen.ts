@@ -30,7 +30,6 @@ const resolverMappers = {
   EditorNode: editorNode,
   ElementNode: editorNode,
   ElementNodeType: editorNode,
-  FileUpload: mediaUpload,
   HeadingNode: editorNode,
   ImageNode: editorNode,
   ImageUpload: mediaUpload,

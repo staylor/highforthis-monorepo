@@ -62,18 +62,6 @@ const Media = `#graphql
     duration: Float
   }
 
-  type FileUpload implements MediaUpload {
-    id: String!
-    title: String
-    description: String
-    originalName: String!
-    destination: String!
-    fileName: String!
-    mimeType: String!
-    type: String!
-    fileSize: Int!
-  }
-
   type MediaUploadEdge {
     node: MediaUpload!
     cursor: String!

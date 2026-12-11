@@ -5,7 +5,6 @@ import db from '#/database/db.ts';
 import type { Loaded } from '#/database/tables.ts';
 import {
   mediaCropSettings,
-  mediaSettings,
   mediaUploads,
   newId,
   podcastSettings,
@@ -21,18 +20,18 @@ import { siteSettingsSchema, mediaSettingsSchema, podcastSettingsSchema } from '
 type SiteSettings = TableRow<typeof siteSettings>;
 type PodcastSettings = TableRow<typeof podcastSettings>;
 
-/** The site settings, or only the ID of settings that were never saved */
-export type SiteSettingsSource = Pick<SiteSettings, 'id'> & Partial<SiteSettings>;
+/** The site settings, or empty when they were never saved */
+export type SiteSettingsSource = Partial<SiteSettings>;
 
-/** The media settings, whose crops their resolver loads */
-export type MediaSettingsSource = TableRow<typeof mediaSettings>;
+/** The media settings, with their crops when `updateMediaSettings` just saved them */
+export type MediaSettingsSource = {
+  crops?: TableRow<typeof mediaCropSettings>[];
+};
 
-/**
- * The podcast's settings, with their image when the query loaded it, or only the ID of settings
- * that were never saved
- */
-export type PodcastSettingsSource = Pick<PodcastSettings, 'id'> &
-  Partial<PodcastSettings & { image: Loaded<typeof podcastSettingsImage> }>;
+/** The podcast's settings, with their image when the query loaded it, or empty when never saved */
+export type PodcastSettingsSource = Partial<
+  PodcastSettings & { image: Loaded<typeof podcastSettingsImage> }
+>;
 
 const resolvers = {
   SiteSettings: {
@@ -40,7 +39,7 @@ const resolvers = {
   },
   MediaSettings: {
     async crops(settings) {
-      return db.findMany(mediaCropSettings, { where: { mediaSettingsId: settings.id } });
+      return settings.crops ?? db.findMany(mediaCropSettings);
     },
   },
   PodcastSettings: {
@@ -53,18 +52,16 @@ const resolvers = {
   },
   Query: {
     async siteSettings() {
-      const settings = await db.find(siteSettings, SETTINGS_ID.site);
-      return settings || { id: SETTINGS_ID.site };
+      return (await db.find(siteSettings, SETTINGS_ID.site)) ?? {};
     },
-    async mediaSettings() {
-      const settings = await db.find(mediaSettings, SETTINGS_ID.media);
-      return settings || { id: SETTINGS_ID.media };
+    mediaSettings() {
+      return {};
     },
     async podcastSettings() {
       const settings = await db.find(podcastSettings, SETTINGS_ID.podcast, {
         with: { image: podcastSettingsImage },
       });
-      return settings || { id: SETTINGS_ID.podcast };
+      return settings ?? {};
     },
   },
   // Each saves its settings whether or not they were saved before. An upsert with nothing to
@@ -79,22 +76,24 @@ const resolvers = {
       return (await db.find(siteSettings, id))!;
     },
     async updateMediaSettings(_, { input }) {
-      const id = SETTINGS_ID.media;
       const { crops } = parseInput(mediaSettingsSchema, input);
-      // The sizes are replaced together, so a save that fails leaves uploads the ones they had
-      await db.transaction(async (tx) => {
-        await tx.query(mediaSettings).upsert({ id }, { conflictTarget: ['id'], update: {} });
-        if (crops !== undefined) {
-          await tx.deleteMany(mediaCropSettings, { where: { mediaSettingsId: id } });
-          if (crops?.length) {
-            await tx.createMany(
-              mediaCropSettings,
-              crops.map((crop) => ({ ...crop, id: newId(), mediaSettingsId: id }))
-            );
+      if (crops !== undefined) {
+        // The sizes are replaced together, so a save that fails leaves uploads the ones they had
+        const rows = (crops ?? []).map((crop) => ({
+          id: newId(),
+          name: crop.name,
+          width: crop.width ?? null,
+          height: crop.height ?? null,
+        }));
+        await db.transaction(async (tx) => {
+          await tx.query(mediaCropSettings).delete();
+          if (rows.length) {
+            await tx.createMany(mediaCropSettings, rows);
           }
-        }
-      });
-      return (await db.find(mediaSettings, id))!;
+        });
+        return { crops: rows };
+      }
+      return {};
     },
     async updatePodcastSettings(_, { input }) {
       const id = SETTINGS_ID.podcast;

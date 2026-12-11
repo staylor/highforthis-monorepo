@@ -1,6 +1,5 @@
 const Settings = `#graphql      
   type SiteSettings {
-    id: String!
     siteTitle: String
     tagline: String
     siteUrl: String
@@ -19,7 +18,6 @@ const Settings = `#graphql
   }
 
   type PodcastSettings {
-    id: String!
     title: String
     description: String
     managingEditor: String
@@ -64,7 +62,6 @@ const Settings = `#graphql
   }
 
   type MediaSettings {
-    id: String!
     crops: [MediaCropSetting!]!
   }
 
