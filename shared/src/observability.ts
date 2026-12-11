@@ -163,7 +163,7 @@ export function startObservability({
 
   let shutdownPromise: Promise<void> | undefined;
   const shutdown = (): Promise<void> => {
-    shutdownPromise ??= Promise.all([
+    shutdownPromise ??= Promise.allSettled([
       tracerProvider.shutdown(),
       meterProvider.shutdown(),
       loggerProvider.shutdown(),
@@ -171,13 +171,14 @@ export function startObservability({
     return shutdownPromise;
   };
 
+  // Each service stops itself on SIGINT and SIGTERM, in its own order, and flushes this last: an
+  // exit from here would cut off the requests and jobs it's still finishing
   observability = { enabled: true, shutdown };
 
-  for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-    process.once(signal, () => {
-      void shutdown().finally(() => process.exit(0));
-    });
-  }
-
   return observability;
+}
+
+/** Flushes and stops the OpenTelemetry exporters, if this process started them */
+export function shutdownObservability(): Promise<void> {
+  return observability ? observability.shutdown() : Promise.resolve();
 }

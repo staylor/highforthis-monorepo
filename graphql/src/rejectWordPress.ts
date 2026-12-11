@@ -1,8 +1,6 @@
 import type { Middleware } from 'remix/router';
 
-const wpPattern = /^\/(?:wp-|xmlrpc\.php|\.env)/i;
-
-export const isWordPressProbe = (pathname: string) => wpPattern.test(pathname);
+import { isWordPressProbe } from '@highforthis/shared/probes';
 
 export default function rejectWordPress(): Middleware {
   return (context, next) => {
