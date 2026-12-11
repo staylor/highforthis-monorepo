@@ -630,7 +630,6 @@ export type MutationUpdateArtistArgs = {
 
 
 export type MutationUpdateMediaSettingsArgs = {
-  id?: InputMaybe<Scalars['String']['input']>;
   input: MediaSettingsInput;
 };
 
@@ -648,7 +647,6 @@ export type MutationUpdatePodcastArgs = {
 
 
 export type MutationUpdatePodcastSettingsArgs = {
-  id?: InputMaybe<Scalars['String']['input']>;
   input: PodcastSettingsInput;
 };
 
@@ -666,7 +664,6 @@ export type MutationUpdateShowArgs = {
 
 
 export type MutationUpdateSiteSettingsArgs = {
-  id?: InputMaybe<Scalars['String']['input']>;
   input: SiteSettingsInput;
 };
 
