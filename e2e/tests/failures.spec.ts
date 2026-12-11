@@ -7,7 +7,7 @@ import { addedId, field, hydrated } from '../support/ui.ts';
 // shows the next page in the document that's open. Remix turns away every answer of 500 and up,
 // and left alone that leaves the page as it was, saying nothing.
 
-const UNANSWERED = 'Something went wrong, so this may not have been saved. Try again.';
+const UNANSWERED = 'Something went wrong, so this may not have gone through. Try again.';
 
 /**
  * Marks the document that's open, and says whether a later page is still that document: one shown
@@ -97,4 +97,45 @@ test("loads a page in full when navigation can't get it", async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Venues' })).toBeVisible();
   await expect(page).toHaveURL('/admin/venue');
   expect(await still()).toBe(false);
+});
+
+test('loads the page a post was sent on to when that page fails under navigation', async ({
+  page,
+  prefix,
+  graphql,
+}) => {
+  const name = `${prefix} Artist`;
+
+  await page.goto('/admin/artist/add');
+  await hydrated(page);
+  const still = await sameDocument(page);
+  await field(page, 'Name').fill(name);
+
+  // Let the real POST create the artist and follow its 303 redirect, then turn the redirected
+  // response into a 500 so client navigation fails while the fallback full load succeeds.
+  await page.evaluate(() => {
+    const realFetch = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const response = await realFetch(input, init);
+      if (response.redirected) {
+        await response.body?.cancel();
+        const failed = new Response('Server Error', { status: 500 });
+        Object.defineProperties(failed, {
+          redirected: { value: true },
+          url: { value: response.url },
+        });
+        return failed;
+      }
+      return response;
+    };
+  });
+
+  await page.getByRole('main').getByRole('button', { name: 'Add Artist' }).click();
+
+  const id = await addedId(page, 'artist');
+  await expect(page.getByRole('heading', { name: 'Edit Artist' })).toBeVisible();
+  await expect(page.getByText('Artist updated.')).toBeVisible();
+  await expect(page.getByText(UNANSWERED)).toHaveCount(0);
+  expect(await still()).toBe(false);
+  expect((await graphql.artist(id))?.name).toBe(name);
 });

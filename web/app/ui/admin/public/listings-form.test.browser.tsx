@@ -31,10 +31,11 @@ const added = (sourceId: string) =>
 const addLabels = ['Add Shows', 'Add 1 Show', 'Add 2 Shows', 'Add 3 Shows'];
 
 /** The table as the page renders it, with a button label for each number of shows to pick. */
-function page(listings: ListingRow[]) {
+function page(listings: ListingRow[], venueId = 'beacon') {
   const addable = listings.filter(({ canAdd }) => canAdd).length;
   return (
     <ListingsForm
+      venueId={venueId}
       listings={listings}
       summary={`${listings.length} upcoming`}
       labels={{
@@ -53,8 +54,8 @@ function page(listings: ListingRow[]) {
   );
 }
 
-function renderListings(t: TestContext, listings: ListingRow[]) {
-  const view = render(page(listings));
+function renderListings(t: TestContext, listings: ListingRow[], venueId = 'beacon') {
+  const view = render(page(listings, venueId));
   t.after(view.cleanup);
   const box = (sourceId: string) =>
     view.$(`input[name="selected"][value="${sourceId}"]`) as HTMLInputElement;
@@ -75,7 +76,8 @@ function renderListings(t: TestContext, listings: ListingRow[]) {
         input.dispatchEvent(new Event('input', { bubbles: true }));
       }),
     /** The next page's listings, in the table that's already there. */
-    navigate: (next: ListingRow[]) => view.act(() => view.root.render(page(next))),
+    navigate: (next: ListingRow[], nextVenue = venueId) =>
+      view.act(() => view.root.render(page(next, nextVenue))),
   };
 }
 
@@ -119,7 +121,7 @@ describe('ListingsForm', () => {
     await pick('b2');
     await navigate([added('b1'), added('b2'), listing('b3')]);
 
-    await navigate(brooklynSteel());
+    await navigate(brooklynSteel(), 'brooklyn-steel');
     assert.equal(button().textContent, 'Add Shows');
     await pick('s1');
     assert.equal(button().textContent, 'Add 1 Show');
@@ -131,12 +133,23 @@ describe('ListingsForm', () => {
     await pick('b1');
     await type('b2', 'Wilco; Spoon');
 
-    await navigate(brooklynSteel());
+    await navigate(brooklynSteel(), 'brooklyn-steel');
     assert.equal(button().textContent, 'Add Shows');
 
-    await navigate(beaconTheatre());
+    await navigate(beaconTheatre(), 'beacon');
     assert.equal(box('b1').checked, false);
     assert.equal(artists('b2').value, 'Headliner b2');
+    assert.equal(button().textContent, 'Add Shows');
+  });
+
+  it('starts over at another venue even when a listing shares a source ID', async (t) => {
+    const { box, artists, button, pick, type, navigate } = renderListings(t, beaconTheatre());
+    await pick('b1');
+    await type('b1', 'Wilco; Spoon');
+
+    await navigate([listing('b1'), listing('s2')], 'brooklyn-steel');
+    assert.equal(box('b1').checked, false);
+    assert.equal(artists('b1').value, 'Headliner b1');
     assert.equal(button().textContent, 'Add Shows');
   });
 

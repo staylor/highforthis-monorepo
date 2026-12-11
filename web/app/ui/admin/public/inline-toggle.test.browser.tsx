@@ -20,10 +20,16 @@ const toggle = ({ id, checked }: Row) => (
 function renderToggle(t: TestContext, row: Row) {
   const saves: Record<string, string>[] = [];
   let failing = false;
+  let pending: PromiseWithResolvers<Response> | null = null;
   const realFetch = globalThis.fetch;
   const realError = console.error;
   globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
     saves.push(Object.fromEntries(init?.body as URLSearchParams));
+    if (pending) {
+      const held = pending;
+      pending = null;
+      return held.promise;
+    }
     return new Response(null, { status: failing ? 500 : 204 });
   }) as typeof fetch;
   // A save that fails is logged, which a test that makes one fail doesn't need to read
@@ -42,6 +48,21 @@ function renderToggle(t: TestContext, row: Row) {
     fail() {
       failing = true;
     },
+    /** Holds the next save until the caller resolves or fails it. */
+    holdNext() {
+      const held = Promise.withResolvers<Response>();
+      pending = held;
+      const settle = async (status: number) => {
+        held.resolve(new Response(null, { status }));
+        await view.act(() => new Promise((resolve) => setTimeout(resolve)));
+      };
+      return {
+        succeed: () => settle(204),
+        fail: () => settle(500),
+      };
+    },
+    /** A click, as a person makes it, without waiting for the save to settle. */
+    startClick: () => view.act(() => box().click()),
     /** A click, as a person makes it, and the save it starts, through to its answer. */
     async click() {
       const asked = saves.length;
@@ -106,5 +127,49 @@ describe('InlineToggle', () => {
     // And again, after the row was changed somewhere else
     await navigate({ id: 'a', checked: false });
     assert.equal(box().checked, false);
+  });
+
+  it("replaces a saved toggle when the list brings the row's original value again", async (t) => {
+    const { box, click, navigate } = renderToggle(t, { id: 'a', checked: false });
+    await click();
+    assert.equal(box().checked, true);
+
+    // Changed back somewhere else, then this list refreshed directly
+    await navigate({ id: 'a', checked: false });
+    assert.equal(box().checked, false);
+  });
+
+  it("lets a new row save without waiting on or being undone by the old row's save", async (t) => {
+    const { box, saves, holdNext, startClick, navigate } = renderToggle(t, {
+      id: 'a',
+      checked: false,
+    });
+    const first = holdNext();
+    await startClick();
+    assert.equal(box().checked, true);
+    assert.equal(box().disabled, true);
+
+    // Another row moves into this slot while the first row's save is still in flight
+    await navigate({ id: 'b', checked: false });
+    assert.equal(box().checked, false);
+    assert.equal(box().disabled, false);
+
+    // Saving the new row succeeds and isn't reverted or unlocked early by the old row's failure
+    const second = holdNext();
+    await startClick();
+    assert.equal(box().checked, true);
+    assert.equal(box().disabled, true);
+
+    await first.fail();
+    assert.equal(box().checked, true);
+    assert.equal(box().disabled, true);
+
+    await second.succeed();
+    assert.equal(box().checked, true);
+    assert.equal(box().disabled, false);
+    assert.deepEqual(saves, [
+      { intent: 'attended', id: 'a', attended: 'true' },
+      { intent: 'attended', id: 'b', attended: 'true' },
+    ]);
   });
 });

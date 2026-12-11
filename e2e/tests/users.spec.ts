@@ -24,11 +24,13 @@ test('adds a user, edits them and deletes them from the list', async ({
   expect((await graphql.user(id))?.name).toBe(name);
 
   await field(page, 'Bio').fill('Added by the end-to-end tests');
+  await field(page, 'Password').fill(randomBytes(12).toString('hex'));
   await page.getByRole('button', { name: 'Update User' }).click();
   // The message is already showing from the add, so wait for the save itself
   await expect
     .poll(async () => (await graphql.user(id))?.bio)
     .toBe('Added by the end-to-end tests');
+  await expect(field(page, 'Password')).toHaveValue('');
   await page.reload();
   await expect(field(page, 'Bio')).toHaveValue('Added by the end-to-end tests');
   await expect(field(page, 'Name')).toHaveValue(name);

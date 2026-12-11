@@ -31,7 +31,7 @@ export const resolveFrame: ResolveFrame = async (src, options) => {
     return await defaultResolveFrame(src, options, {
       async fetch(url, init) {
         answer = await fetch(url, init);
-        if (answer.redirected && options?.formData) {
+        if (answer.redirected && answer.url && options?.formData) {
           sentOn.set(options.formData, answer.url);
         }
         return answer;
@@ -39,7 +39,8 @@ export const resolveFrame: ResolveFrame = async (src, options) => {
     });
   } catch (error) {
     // Remix turns an answer away before it reads it, so the page is still there to show
-    if (answer?.headers.has(SHOW_PAGE) && !answer.bodyUsed) {
+    const isHtml = answer?.headers.get('Content-Type')?.toLowerCase().includes('text/html');
+    if (answer?.headers.has(SHOW_PAGE) && isHtml && !answer.bodyUsed) {
       return answer;
     }
     throw error;

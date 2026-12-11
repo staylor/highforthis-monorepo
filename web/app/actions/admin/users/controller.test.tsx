@@ -128,8 +128,14 @@ describe('admin users', () => {
     assert.match(form, /<option value="admin" selected/);
     assert.doesNotMatch(form, /<option value="editor" selected/);
     assert.match(form, /<textarea name="bio"[^>]*>Hi<\/textarea>/);
-    assert.match(form, /<input type="password" name="password" autocomplete="off"/);
+    assert.match(form, /<input type="password" name="password" autocomplete="off" data-rmx-key="/);
     assert.match(form, /User updated\./);
+
+    // Another save on the same page gets a fresh key so the password input clears again
+    const again = await (await get('/admin/user/u1?message=updated')).text();
+    const keyOf = (html: string) =>
+      html.match(/<input type="password"[^>]* data-rmx-key="([^"]+)"/)?.[1];
+    assert.ok(keyOf(form) && keyOf(again) && keyOf(form) !== keyOf(again));
 
     const response = await post(
       '/admin/user/u1',

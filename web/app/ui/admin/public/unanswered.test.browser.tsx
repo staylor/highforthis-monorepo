@@ -9,7 +9,7 @@ import { resolveFrame } from '#/actions/public/resolve-frame.ts';
 
 import { Unanswered } from './unanswered.tsx';
 
-const SAYS = 'Something went wrong, so this may not have been saved. Try again.';
+const SAYS = 'Something went wrong, so this may not have gone through. Try again.';
 
 function renderNotice(t: TestContext) {
   const view = render(<Unanswered says={SAYS} dismiss="Dismiss" />);

@@ -73,6 +73,11 @@ describe('resolveFrame', () => {
     await assert.rejects(() => Promise.resolve(resolveFrame('/admin/venue')), /503/);
   });
 
+  it('turns away a non-HTML failure even when it carries the show-page header', async (t) => {
+    server(t, new Response('Bad Gateway', { status: 502, headers: { [SHOW_PAGE]: '1' } }));
+    await assert.rejects(() => Promise.resolve(resolveFrame('/admin/venue')), /502/);
+  });
+
   it("fails when the server can't be reached", async (t) => {
     server(t, new TypeError('Failed to fetch'));
     await assert.rejects(() => Promise.resolve(resolveFrame('/admin/venue')), /Failed to fetch/);
@@ -93,6 +98,16 @@ describe('sentOnTo', () => {
       Promise.resolve(resolveFrame('/admin/venue/add', { method: 'post', formData }))
     );
     assert.equal(sentOnTo(formData), address);
+  });
+
+  it('has nothing when a redirected response carries no address', async (t) => {
+    server(t, from(page(500), ''));
+    const formData = new FormData();
+
+    await assert.rejects(() =>
+      Promise.resolve(resolveFrame('/admin/venue/add', { method: 'post', formData }))
+    );
+    assert.equal(sentOnTo(formData), undefined);
   });
 
   it('has nothing for a post the server answered itself, or for a link', async (t) => {
