@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
-import { epochMillis, isoInstant } from '#/time';
+import { MINIMUM_PASSWORD_LENGTH } from '#/passwords.ts';
+import { epochMillis, isoInstant } from '#/time.ts';
 
 // --- Artist ---
 
@@ -22,12 +23,12 @@ const appleMusicDataInput = z.object({
   url: z.string().nullish(),
 });
 
+// A new artist's slug is made from its name
 export const createArtistSchema = z.object({
   name: z.string().min(1),
   description: z.string().nullish(),
   excludeFromSearch: z.boolean().optional(),
   featuredMedia: z.array(z.string()).nullish(),
-  slug: z.string().nullish(),
   website: z.string().nullish(),
 });
 
@@ -55,14 +56,8 @@ export const addAlbumCoversSchema = z.array(z.string().regex(/^\d+$/)).min(1).ma
 
 // --- Podcast ---
 
-export const createPodcastSchema = z.object({
-  audio: z.string().nullish(),
-  description: z.string().optional(),
-  image: z.string().nullish(),
-  title: z.string().min(1),
-});
-
-export const updatePodcastSchema = z.object({
+// An episode is saved whole, whether it's new or edited
+export const podcastSchema = z.object({
   audio: z.string().nullish(),
   description: z.string().optional(),
   image: z.string().nullish(),
@@ -157,12 +152,17 @@ export const importListingsSchema = z
 
 // --- User ---
 
+// The same length `pnpm db:reset-admin-password` asks for
+const password = z
+  .string()
+  .min(MINIMUM_PASSWORD_LENGTH, `A password needs at least ${MINIMUM_PASSWORD_LENGTH} characters`);
+
 export const createUserSchema = z.object({
   bio: z.string().nullish(),
   // Signing in trims what's typed, so a saved email has no spaces around it either
   email: z.string().trim().nullish(),
   name: z.string().nullish(),
-  password: z.string().nullish(),
+  password: password.nullish(),
   roles: z.array(z.string()).nullish(),
 });
 
@@ -170,7 +170,8 @@ export const updateUserSchema = z.object({
   bio: z.string().nullish(),
   email: z.string().trim().min(1).optional(),
   name: z.string().nullish(),
-  password: z.string().nullish(),
+  // Left out or null, the user keeps the password they have
+  password: password.nullish(),
   roles: z.array(z.string()).nullish(),
 });
 
@@ -187,6 +188,7 @@ const listingsUrl = z
   .nullish()
   .transform((value) => (value === '' ? null : value));
 
+// A new venue's slug is made from its name
 export const createVenueSchema = z.object({
   capacity: z.string().nullish(),
   city: z.string().nullish(),
@@ -198,7 +200,6 @@ export const createVenueSchema = z.object({
   name: z.string().min(1),
   permanentlyClosed: z.boolean().optional(),
   postalCode: z.string().nullish(),
-  slug: z.string().nullish(),
   state: z.string().nullish(),
   streetAddress: z.string().nullish(),
   website: z.string().nullish(),

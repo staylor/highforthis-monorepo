@@ -2,8 +2,8 @@ import path from 'node:path';
 
 import type { IPicture } from 'music-metadata';
 
-import type { CropInfo } from './Image';
-import Upload, { type FileData, type IncomingFile } from './Upload';
+import type { CropInfo } from './Image.ts';
+import Upload, { type FileData, type IncomingFile } from './Upload.ts';
 
 interface AudioMetadata {
   title: string;

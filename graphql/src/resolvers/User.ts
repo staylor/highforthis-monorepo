@@ -1,18 +1,16 @@
-import bcrypt from 'bcryptjs';
-import { and, ilike, ne, notInList, or, type TableRow } from 'remix/data-table';
-import type { Resolvers } from 'types/graphql';
+import { and, ilike, ne, notInList, type TableRow } from 'remix/data-table';
 
-import { endSessions } from '#/authentication';
-import db from '#/database/db';
-import { containing, matching } from '#/database/search';
-import type { Loaded } from '#/database/tables';
-import { newId, userRoleRows, userRoles, users } from '#/database/tables';
+import { endSessions } from '#/authentication.ts';
+import db from '#/database/db.ts';
+import { anyContaining, matching } from '#/database/search.ts';
+import type { Loaded } from '#/database/tables.ts';
+import { newId, userRoleRows, userRoles, users } from '#/database/tables.ts';
+import { hashPassword } from '#/passwords.ts';
+import type { Resolvers } from '#types/graphql.ts';
 
-import { parseConnection } from './utils/collection';
-import { badInput, parseInput, removeRows, resolveJoin, unique } from './utils/helpers';
-import { createUserSchema, updateUserSchema } from './validations';
-
-const SALT_ROUNDS = 10;
+import { parseConnection } from './utils/collection.ts';
+import { badInput, parseInput, removeRows, resolveJoin, unique } from './utils/helpers.ts';
+import { createUserSchema, updateUserSchema } from './validations.ts';
 
 /**
  * Users with this email, whatever its case. Signing in matches an email whatever its case, so two
@@ -48,23 +46,11 @@ const resolvers = {
       const { search, ...connectionArgs } = args;
       let query = db.query(users);
       if (search) {
-        const pattern = containing(search);
-        query = query.where(
-          or(ilike('name', pattern), ilike('email', pattern), ilike('bio', pattern))
-        );
+        query = query.where(anyContaining(search, ['name', 'email', 'bio']));
       }
       return parseConnection(
-        {
-          count: () => query.count(),
-          findMany: ({ skip, take }) =>
-            query
-              .with(userIncludes)
-              .orderBy('name', 'asc')
-              .orderBy('id', 'asc')
-              .offset(skip)
-              .limit(take)
-              .all(),
-        },
+        query,
+        query.with(userIncludes).orderBy('name', 'asc').orderBy('id', 'asc'),
         connectionArgs
       );
     },
@@ -83,7 +69,7 @@ const resolvers = {
       if (exists) {
         throw badInput('Email already exists.');
       }
-      const hash = await bcrypt.hash(password, SALT_ROUNDS);
+      const hash = await hashPassword(password);
       const id = newId();
       const names = unique(roles ?? []);
       await db.transaction(async (tx) => {
@@ -119,7 +105,7 @@ const resolvers = {
 
       const values: Partial<TableRow<typeof users>> = { ...fields };
       if (password) {
-        values.hash = await bcrypt.hash(password, SALT_ROUNDS);
+        values.hash = await hashPassword(password);
       }
 
       // The roles and the rest are saved together: roles that can't be saved, such as a list with

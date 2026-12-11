@@ -47,7 +47,7 @@ const videosQuery = gql`
 `;
 
 const deleteVideoMutation = gql`
-  mutation DeleteVideo($ids: [String]!) {
+  mutation DeleteVideo($ids: [String!]!) {
     removeVideo(ids: $ids)
   }
 `;

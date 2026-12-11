@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import resolvers from '../Artist';
+import resolvers from '../Artist.ts';
 
 const db = vi.hoisted(() => ({
   count: vi.fn(),
@@ -11,12 +11,12 @@ const db = vi.hoisted(() => ({
 }));
 const fillAppleMusic = vi.hoisted(() => vi.fn());
 
-vi.mock('#/database/db', () => ({ default: db }));
-vi.mock('#/database/tables', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('#/database/tables')>()),
+vi.mock('#/database/db.ts', () => ({ default: db }));
+vi.mock('#/database/tables.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('#/database/tables.ts')>()),
   newId: () => 'artist-1',
 }));
-vi.mock('../utils/appleMusicData', () => ({ fillAppleMusic, saveAppleMusic: vi.fn() }));
+vi.mock('../utils/appleMusicData.ts', () => ({ fillAppleMusic, saveAppleMusic: vi.fn() }));
 
 const saved = { id: 'artist-1', name: 'Rostam', slug: 'rostam', appleMusic: null };
 const withData = { ...saved, appleMusic: { appleId: '9', artwork: { url: 'https://art' } } };

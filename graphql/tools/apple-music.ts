@@ -1,4 +1,4 @@
-import { fillAppleMusic, withoutAppleMusic } from '#/resolvers/utils/appleMusicData';
+import { fillAppleMusic, withoutAppleMusic } from '#/resolvers/utils/appleMusicData.ts';
 
 // Looks up Apple Music's data for every artist that has none, as saving an artist does for that
 // one artist: pnpm --filter @highforthis/graphql tools:script:dev tools/apple-music.ts

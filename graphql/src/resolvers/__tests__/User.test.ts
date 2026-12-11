@@ -1,9 +1,9 @@
 import { and, ilike, ne, notInList } from 'remix/data-table';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { userRoles, users } from '#/database/tables';
+import { userRoles, users } from '#/database/tables.ts';
 
-import resolvers from '../User';
+import resolvers from '../User.ts';
 
 const { db, tx } = vi.hoisted(() => ({
   db: { count: vi.fn(), deleteMany: vi.fn(), find: vi.fn(), transaction: vi.fn() },
@@ -11,7 +11,7 @@ const { db, tx } = vi.hoisted(() => ({
   tx: { create: vi.fn(), createMany: vi.fn(), deleteMany: vi.fn(), update: vi.fn() },
 }));
 
-vi.mock('#/database/db', () => ({ default: db }));
+vi.mock('#/database/db.ts', () => ({ default: db }));
 
 const user = { id: 'user-1', email: 'scott@example.test', name: 'Scott' };
 
@@ -57,13 +57,46 @@ describe("a user's roles", () => {
   it("are each given once to a new user, with the user's ID", async () => {
     await resolvers.Mutation.createUser(
       {},
-      { input: { email: 'new@example.test', password: 'secret', roles: ['admin', 'admin'] } }
+      {
+        input: {
+          email: 'new@example.test',
+          password: 'a long enough secret',
+          roles: ['admin', 'admin'],
+        },
+      }
     );
 
     const [[, created]] = tx.create.mock.calls;
     expect(tx.createMany).toHaveBeenCalledExactlyOnceWith(userRoles, [
       { id: expect.any(String), userId: created.id, name: 'admin' },
     ]);
+  });
+});
+
+// `pnpm db:reset-admin-password` asked for 12 characters, and the admin's form for any
+describe("a user's password", () => {
+  beforeEach(resetMocks);
+
+  it.each([
+    [
+      'given to a new user',
+      () =>
+        resolvers.Mutation.createUser(
+          {},
+          { input: { email: 'new@example.test', password: 'short' } }
+        ),
+    ],
+    [
+      'changed',
+      () => resolvers.Mutation.updateUser({}, { id: 'user-1', input: { password: 'short' } }),
+    ],
+  ])('needs at least 12 characters when %s', async (_, save) => {
+    await expect(save()).rejects.toMatchObject({
+      message: 'Invalid input (password: A password needs at least 12 characters)',
+      extensions: { code: 'BAD_USER_INPUT' },
+    });
+    expect(tx.create).not.toHaveBeenCalled();
+    expect(tx.update).not.toHaveBeenCalled();
   });
 });
 
@@ -77,7 +110,7 @@ describe("users' emails", () => {
     await expect(
       resolvers.Mutation.createUser(
         {},
-        { input: { email: ' Scott@Example.test ', password: 'secret' } }
+        { input: { email: ' Scott@Example.test ', password: 'a long enough secret' } }
       )
     ).rejects.toMatchObject({ message: 'Email already exists.' });
     expect(db.count).toHaveBeenCalledWith(users, {
@@ -124,9 +157,7 @@ describe('the last admin', () => {
   it("can't be deleted", async () => {
     otherAdmins(0);
 
-    await expect(
-      resolvers.Mutation.removeUser({}, { ids: ['user-1', null] })
-    ).rejects.toMatchObject({
+    await expect(resolvers.Mutation.removeUser({}, { ids: ['user-1'] })).rejects.toMatchObject({
       message: "The site needs at least one admin, so the last one can't be deleted.",
     });
     expect(db.count).toHaveBeenCalledWith(userRoles, {

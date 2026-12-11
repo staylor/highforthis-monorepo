@@ -1,11 +1,11 @@
 import { buildSchema, graphql } from 'graphql';
 import { describe, expect, it, vi } from 'vitest';
 
-import typeDefs from '#/schema';
+import typeDefs from '#/schema/index.ts';
 
-import resolvers from '../EditorState';
+import resolvers from '../EditorState.ts';
 
-vi.mock('#/database/db', () => ({ default: {} }));
+vi.mock('#/database/db.ts', () => ({ default: {} }));
 
 const schema = buildSchema(typeDefs);
 

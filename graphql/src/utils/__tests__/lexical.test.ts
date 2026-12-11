@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { extractText } from '../lexical';
+import { extractText } from '../lexical.ts';
 
 const text = (value: string) => ({ type: 'text', text: value });
 

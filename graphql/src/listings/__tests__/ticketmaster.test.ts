@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import env from '#/env';
+import env from '#/env.ts';
 
-import { ticketmasterListings } from '../ticketmaster';
+import { ticketmasterListings } from '../ticketmaster.ts';
 
 // Each test uses its own venue, since venue and event lookups are cached
 const venuePage = (legacyId: number) =>

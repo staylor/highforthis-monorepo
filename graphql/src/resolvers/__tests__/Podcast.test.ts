@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { podcastMedia, podcasts } from '#/database/tables';
+import { podcastMedia, podcasts } from '#/database/tables.ts';
 
-import resolvers, { type PodcastSource } from '../Podcast';
+import resolvers, { type PodcastSource } from '../Podcast.ts';
 
 const { update } = vi.hoisted(() => ({ update: vi.fn() }));
-vi.mock('#/database/db', () => ({ default: { update } }));
+vi.mock('#/database/db.ts', () => ({ default: { update } }));
 
 describe('updatePodcast', () => {
   it('clears media sent as null and preserves media left out', async () => {

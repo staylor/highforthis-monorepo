@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import handleUploads from '../handler';
+import handleUploads from '../handler.ts';
 
 const { db, newId, run } = vi.hoisted(() => ({
   db: { create: vi.fn(), createMany: vi.fn(), findMany: vi.fn(), transaction: vi.fn() },
@@ -12,12 +12,12 @@ const { db, newId, run } = vi.hoisted(() => ({
   run: vi.fn(),
 }));
 
-vi.mock('#/database/db', () => ({ default: db }));
-vi.mock('#/database/tables', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('#/database/tables')>()),
+vi.mock('#/database/db.ts', () => ({ default: db }));
+vi.mock('#/database/tables.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('#/database/tables.ts')>()),
   newId,
 }));
-vi.mock('../adapter', () => ({ default: () => ({ run }) }));
+vi.mock('../adapter.ts', () => ({ default: () => ({ run }) }));
 
 const upload = (...files: [string, File][]) => {
   const body = new FormData();

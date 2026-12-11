@@ -1,10 +1,10 @@
-import { eq, ilike, inList, or, type TableRow } from 'remix/data-table';
-import type { Resolvers } from 'types/graphql';
+import { eq, inList, type TableRow } from 'remix/data-table';
 
-import { batchBy } from '#/database/batch';
-import db from '#/database/db';
-import { containing } from '#/database/search';
-import type { Loaded } from '#/database/tables';
+import { batchBy } from '#/database/batch.ts';
+import db from '#/database/db.ts';
+import { anyContaining } from '#/database/search.ts';
+import { uniqueSlug } from '#/database/slugs.ts';
+import type { Loaded } from '#/database/tables.ts';
 import {
   appleMusicArtworks,
   appleMusicData,
@@ -15,13 +15,13 @@ import {
   artistMedia,
   artists,
   newId,
-} from '#/database/tables';
-import { getUniqueSlug, slugsIn } from '#/models/utils';
+} from '#/database/tables.ts';
+import type { Resolvers } from '#types/graphql.ts';
 
-import { fillAppleMusic, saveAppleMusic } from './utils/appleMusicData';
-import { parseConnection } from './utils/collection';
-import { parseInput, removeRows, resolveJoin, unique } from './utils/helpers';
-import { createArtistSchema, updateArtistSchema } from './validations';
+import { fillAppleMusic, saveAppleMusic } from './utils/appleMusicData.ts';
+import { parseConnection } from './utils/collection.ts';
+import { addList, parseInput, removeRows, replaceList, resolveJoin } from './utils/helpers.ts';
+import { createArtistSchema, updateArtistSchema } from './validations.ts';
 
 type Artist = TableRow<typeof artists>;
 
@@ -33,18 +33,17 @@ export type ArtistSource = Artist & {
   featuredMedia?: Loaded<typeof artistMedia>;
 };
 
-/** An artist's Apple Music data with its artwork, and with its genres when its query loaded them */
+/** An artist's Apple Music data, with its artwork */
 export type AppleMusicDataSource = TableRow<typeof appleMusicData> & {
   artwork: TableRow<typeof appleMusicArtworks> | null;
-  genreNames?: TableRow<typeof appleMusicGenres>[];
 };
 
 const findArtist = (id: string) => db.find(artists, id, { with: artistIncludes });
 
 // The artists loaded without their Apple Music data, such as a show's, look it up together: one
-// query for a tick's artists, as Prisma batched their findUnique calls. The query joins the
-// artwork, which every page asks for with the data. Loaded as the data's relations, the genres and
-// then the artwork each took a query more, one after the other.
+// query for a tick's artists. The query joins the artwork, which every page asks for with the
+// data. Loaded as the data's relations, the genres and then the artwork each took a query more,
+// one after the other.
 const loadAppleMusic = batchBy('artistId', async (artistIds: string[]) => {
   const rows = await db
     .query(appleMusicData)
@@ -81,8 +80,8 @@ const loadAppleMusic = batchBy('artistId', async (artistIds: string[]) => {
   );
 });
 
-// The genres load when a query asks for them, which no page does: one query for a tick's data,
-// answered as a list of genres for each
+// The genres load only when a query asks for them, which no page does: one query for a tick's
+// data, answered as a list of genres for each
 const loadGenres = batchBy('appleMusicDataId', async (ids: string[]) => {
   const rows = await db.findMany(appleMusicGenres, { where: inList('appleMusicDataId', ids) });
   const byData = Map.groupBy(rows, (genre) => genre.appleMusicDataId);
@@ -121,7 +120,7 @@ const resolvers = {
       return data.appleId;
     },
     async genreNames(data) {
-      const genres = data.genreNames ?? (await loadGenres(data.id))?.genres ?? [];
+      const genres = (await loadGenres(data.id))?.genres ?? [];
       return genres.map((genre) => genre.name);
     },
   },
@@ -130,24 +129,14 @@ const resolvers = {
       const { search, filtered, ...connectionArgs } = args;
       let query = db.query(artists);
       if (search) {
-        const pattern = containing(search);
-        query = query.where(or(ilike('name', pattern), ilike('slug', pattern)));
+        query = query.where(anyContaining(search, ['name', 'slug']));
       }
       if (filtered) {
         query = query.where({ excludeFromSearch: false });
       }
       return parseConnection(
-        {
-          count: () => query.count(),
-          findMany: ({ skip, take }) =>
-            query
-              .with(artistIncludes)
-              .orderBy('name', 'asc')
-              .orderBy('id', 'asc')
-              .offset(skip)
-              .limit(take)
-              .all(),
-        },
+        query,
+        query.with(artistIncludes).orderBy('name', 'asc').orderBy('id', 'asc'),
         connectionArgs
       );
     },
@@ -168,17 +157,11 @@ const resolvers = {
   Mutation: {
     async createArtist(_, { input }) {
       const { featuredMedia, ...data } = parseInput(createArtistSchema, input);
-      const media = unique(featuredMedia ?? []);
-      const slug = await getUniqueSlug(slugsIn(db, artists), data.name);
+      const slug = await uniqueSlug(db, artists, data.name);
       const id = newId();
       await db.transaction(async (tx) => {
         await tx.create(artists, { ...data, id, slug });
-        if (media.length) {
-          await tx.createMany(
-            artistFeaturedMedia,
-            media.map((mediaId, position) => ({ artistId: id, mediaId, position }))
-          );
-        }
+        await addList(tx, artistFeaturedMedia, { artistId: id }, 'mediaId', featuredMedia ?? []);
       });
       const artist = await findArtist(id);
       return artist && withAppleMusic(artist);
@@ -189,14 +172,13 @@ const resolvers = {
       // All of it is saved, or none of it, so a list that can't be saved isn't left emptied
       const artist = await db.transaction(async (tx) => {
         if (featuredMedia !== undefined) {
-          const media = unique(featuredMedia ?? []);
-          await tx.deleteMany(artistFeaturedMedia, { where: { artistId: id } });
-          if (media.length) {
-            await tx.createMany(
-              artistFeaturedMedia,
-              media.map((mediaId, position) => ({ artistId: id, mediaId, position }))
-            );
-          }
+          await replaceList(
+            tx,
+            artistFeaturedMedia,
+            { artistId: id },
+            'mediaId',
+            featuredMedia ?? []
+          );
         }
         if (appleMusic) {
           await saveAppleMusic(id, appleMusic, tx);

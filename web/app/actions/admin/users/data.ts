@@ -37,7 +37,7 @@ const usersQuery = gql`
 `;
 
 const deleteUserMutation = gql`
-  mutation DeleteUser($ids: [String]!) {
+  mutation DeleteUser($ids: [String!]!) {
     removeUser(ids: $ids)
   }
 `;

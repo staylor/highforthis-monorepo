@@ -82,7 +82,7 @@ const updateVenueFlagMutation = gql`
 `;
 
 const deleteVenueMutation = gql`
-  mutation DeleteVenue($ids: [String]!) {
+  mutation DeleteVenue($ids: [String!]!) {
     removeVenue(ids: $ids)
   }
 `;

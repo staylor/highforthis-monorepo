@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { requireAdmin } from '#/authorization';
-import type { AppContext, UserWithRoles } from '#/models';
-import resolvers from '#/resolvers';
+import { requireAdmin } from '#/authorization.ts';
+import type { AppContext, UserWithRoles } from '#/context.ts';
+import resolvers from '#/resolvers/index.ts';
 
 // Any resolver: requireAdmin turns the request away before the resolver reads its arguments
 type Resolver = (parent: unknown, args: unknown, context: AppContext, info: unknown) => unknown;
@@ -52,6 +52,7 @@ describe('resolvers', () => {
         resolver,
       ]),
       ['Query.appleMusicAlbums', resolvers.Query.appleMusicAlbums],
+      ['Query.media', resolvers.Query.media],
       ['Query.uploads', resolvers.Query.uploads],
       ['Query.user', resolvers.Query.user],
       ['Query.users', resolvers.Query.users],

@@ -13,7 +13,7 @@ import { DataTableError } from 'remix/data-table';
 
 import type { createLogger } from '@highforthis/shared/logger';
 
-import type { AppContext } from './models';
+import type { AppContext } from './context.ts';
 
 type Logger = ReturnType<typeof createLogger>;
 

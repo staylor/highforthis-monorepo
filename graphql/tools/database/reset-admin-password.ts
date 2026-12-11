@@ -2,13 +2,10 @@ import { stdin, stdout } from 'node:process';
 import { createInterface } from 'node:readline/promises';
 import { Writable } from 'node:stream';
 
-import bcrypt from 'bcryptjs';
-
-import { createDatabase } from '#/database/postgres';
-import { sessions, userRoleRows, users } from '#/database/tables';
-
-const SALT_ROUNDS = 10;
-const MINIMUM_PASSWORD_LENGTH = 12;
+import { isAdmin } from '#/authorization.ts';
+import { createDatabase } from '#/database/postgres.ts';
+import { sessions, userRoleRows, users } from '#/database/tables.ts';
+import { hashPassword, MINIMUM_PASSWORD_LENGTH } from '#/passwords.ts';
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
@@ -45,7 +42,7 @@ try {
   }
 
   const user = await db.findOne(users, { where: { email }, with: { roles: userRoleRows } });
-  if (!user?.roles.some((role) => role.name === 'admin')) {
+  if (!isAdmin(user)) {
     throw new Error(`No local admin user was found for ${email}.`);
   }
 
@@ -59,7 +56,7 @@ try {
     throw new Error('Passwords do not match.');
   }
 
-  const hash = await bcrypt.hash(password, SALT_ROUNDS);
+  const hash = await hashPassword(password);
   await db.update(users, user.id, { hash });
   // Signs them out everywhere
   await db.deleteMany(sessions, { where: { userId: user.id } });

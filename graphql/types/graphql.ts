@@ -1,18 +1,19 @@
 import type { GraphQLResolveInfo } from 'graphql';
 
-import type { Album } from '../src/appleMusic';
-import type { AppContext } from '../src/models';
-import type { AppleMusicDataSource, ArtistSource } from '../src/resolvers/Artist';
-import type { EditorNodeData } from '../src/resolvers/EditorState';
-import type { MediaUploadSource } from '../src/resolvers/Media';
-import type { PodcastSource } from '../src/resolvers/Podcast';
-import type { PostSource } from '../src/resolvers/Post';
-import type { MediaSettingsSource, PodcastSettingsSource } from '../src/resolvers/Settings';
-import type { ShowSource, ShowConnectionSource, ShowEntitySource } from '../src/resolvers/Show';
-import type { UserSource } from '../src/resolvers/User';
-import type { VenueSource } from '../src/resolvers/Venue';
-import type { VideoSource } from '../src/resolvers/Video';
-import type { Connection } from '../src/resolvers/utils/collection';
+import type { Album } from '../src/appleMusic.ts';
+import type { AppContext } from '../src/context.ts';
+import type { AppleMusicDataSource, ArtistSource } from '../src/resolvers/Artist.ts';
+import type { EditorNodeData } from '../src/resolvers/EditorState.ts';
+import type { MediaUploadSource } from '../src/resolvers/Media.ts';
+import type { PodcastSource } from '../src/resolvers/Podcast.ts';
+import type { PostSource } from '../src/resolvers/Post.ts';
+import type { MediaSettingsSource, PodcastSettingsSource } from '../src/resolvers/Settings.ts';
+import type { ShowSource, ShowConnectionSource } from '../src/resolvers/Show.ts';
+import type { ShowEntitySource } from '../src/resolvers/ShowStats.ts';
+import type { UserSource } from '../src/resolvers/User.ts';
+import type { VenueSource } from '../src/resolvers/Venue.ts';
+import type { VideoSource } from '../src/resolvers/Video.ts';
+import type { Connection } from '../src/resolvers/utils/collection.ts';
 export type Maybe<T> = T | null;
 export type InputMaybe<T> = Maybe<T>;
 export type ResolverFn<TResult, TParent, TContext, TArgs> = (
@@ -183,7 +184,6 @@ export type CreateArtistInput = {
   excludeFromSearch?: InputMaybe<Scalars['Boolean']['input']>;
   featuredMedia?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
   name: Scalars['String']['input'];
-  slug?: InputMaybe<Scalars['String']['input']>;
   website?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -233,7 +233,6 @@ export type CreateVenueInput = {
   name: Scalars['String']['input'];
   permanentlyClosed?: InputMaybe<Scalars['Boolean']['input']>;
   postalCode?: InputMaybe<Scalars['String']['input']>;
-  slug?: InputMaybe<Scalars['String']['input']>;
   state?: InputMaybe<Scalars['String']['input']>;
   streetAddress?: InputMaybe<Scalars['String']['input']>;
   website?: InputMaybe<Scalars['String']['input']>;
@@ -648,7 +647,7 @@ export type MutationUpdateArtistArgs = {
 };
 
 export type MutationUpdateMediaSettingsArgs = {
-  id: Scalars['String']['input'];
+  id?: InputMaybe<Scalars['String']['input']>;
   input: MediaSettingsInput;
 };
 
@@ -663,7 +662,7 @@ export type MutationUpdatePodcastArgs = {
 };
 
 export type MutationUpdatePodcastSettingsArgs = {
-  id: Scalars['String']['input'];
+  id?: InputMaybe<Scalars['String']['input']>;
   input: PodcastSettingsInput;
 };
 
@@ -678,7 +677,7 @@ export type MutationUpdateShowArgs = {
 };
 
 export type MutationUpdateSiteSettingsArgs = {
-  id: Scalars['String']['input'];
+  id?: InputMaybe<Scalars['String']['input']>;
   input: SiteSettingsInput;
 };
 
@@ -702,7 +701,6 @@ export type PageInfo = {
   endCursor?: Maybe<Scalars['String']['output']>;
   hasNextPage?: Maybe<Scalars['Boolean']['output']>;
   hasPreviousPage?: Maybe<Scalars['Boolean']['output']>;
-  startCursor?: Maybe<Scalars['String']['output']>;
 };
 
 export type Podcast = {
@@ -727,11 +725,6 @@ export type PodcastEdge = {
   cursor: Scalars['String']['output'];
   node: Podcast;
 };
-
-export enum PodcastOrder {
-  Asc = 'ASC',
-  Desc = 'DESC',
-}
 
 export type PodcastSettings = {
   __typename?: 'PodcastSettings';
@@ -857,7 +850,6 @@ export type QueryPodcastsArgs = {
   before?: InputMaybe<Scalars['String']['input']>;
   first?: InputMaybe<Scalars['Int']['input']>;
   last?: InputMaybe<Scalars['Int']['input']>;
-  order?: InputMaybe<PodcastOrder>;
   search?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -1043,7 +1035,6 @@ export type ShowTotals = {
   __typename?: 'ShowTotals';
   artists: Scalars['Int']['output'];
   firstLocalDate?: Maybe<Scalars['String']['output']>;
-  lastLocalDate?: Maybe<Scalars['String']['output']>;
   shows: Scalars['Int']['output'];
   venues: Scalars['Int']['output'];
 };
@@ -1245,12 +1236,10 @@ export type Video = {
   __typename?: 'Video';
   /** Width over height: 0.5625 for a video shot upright. Null until YouTube has said. */
   aspectRatio?: Maybe<Scalars['Float']['output']>;
-  createdAt: Scalars['Float']['output'];
   dataId: Scalars['String']['output'];
   dataPlaylistId: Scalars['String']['output'];
   dataType: Scalars['String']['output'];
   id: Scalars['String']['output'];
-  position: Scalars['Int']['output'];
   publishedAt: Scalars['Float']['output'];
   publishedISO: Scalars['String']['output'];
   slug: Scalars['String']['output'];
@@ -1460,7 +1449,6 @@ export type ResolversTypes = {
   Podcast: ResolverTypeWrapper<PodcastSource>;
   PodcastConnection: ResolverTypeWrapper<Connection<PodcastSource>>;
   PodcastEdge: ResolverTypeWrapper<Omit<PodcastEdge, 'node'> & { node: ResolversTypes['Podcast'] }>;
-  PodcastOrder: PodcastOrder;
   PodcastSettings: ResolverTypeWrapper<PodcastSettingsSource>;
   PodcastSettingsInput: PodcastSettingsInput;
   Post: ResolverTypeWrapper<PostSource>;
@@ -2189,7 +2177,7 @@ export type MutationResolvers<
     Maybe<ResolversTypes['MediaSettings']>,
     ParentType,
     ContextType,
-    RequireFields<MutationUpdateMediaSettingsArgs, 'id' | 'input'>
+    RequireFields<MutationUpdateMediaSettingsArgs, 'input'>
   >;
   updateMediaUpload?: Resolver<
     Maybe<ResolversTypes['MediaUpload']>,
@@ -2207,7 +2195,7 @@ export type MutationResolvers<
     Maybe<ResolversTypes['PodcastSettings']>,
     ParentType,
     ContextType,
-    RequireFields<MutationUpdatePodcastSettingsArgs, 'id' | 'input'>
+    RequireFields<MutationUpdatePodcastSettingsArgs, 'input'>
   >;
   updatePost?: Resolver<
     Maybe<ResolversTypes['Post']>,
@@ -2225,7 +2213,7 @@ export type MutationResolvers<
     Maybe<ResolversTypes['SiteSettings']>,
     ParentType,
     ContextType,
-    RequireFields<MutationUpdateSiteSettingsArgs, 'id' | 'input'>
+    RequireFields<MutationUpdateSiteSettingsArgs, 'input'>
   >;
   updateUser?: Resolver<
     Maybe<ResolversTypes['User']>,
@@ -2254,7 +2242,6 @@ export type PageInfoResolvers<
   endCursor?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   hasNextPage?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType>;
   hasPreviousPage?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType>;
-  startCursor?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
 };
 
 export type PodcastResolvers<
@@ -2535,7 +2522,6 @@ export type ShowTotalsResolvers<
 > = {
   artists?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   firstLocalDate?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  lastLocalDate?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   shows?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   venues?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
 };
@@ -2662,12 +2648,10 @@ export type VideoResolvers<
   ParentType extends ResolversParentTypes['Video'] = ResolversParentTypes['Video'],
 > = {
   aspectRatio?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
-  createdAt?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
   dataId?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   dataPlaylistId?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   dataType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   id?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
-  position?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   publishedAt?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
   publishedISO?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   slug?: Resolver<ResolversTypes['String'], ParentType, ContextType>;

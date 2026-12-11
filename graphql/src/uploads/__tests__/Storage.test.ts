@@ -5,13 +5,13 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { storeFile } from '../Storage';
-import type { StorageAdapter } from '../adapter';
-import Image from '../types/Image';
+import { storeFile } from '../Storage.ts';
+import type { StorageAdapter } from '../adapter.ts';
+import Image from '../types/Image.ts';
 
 const findMany = vi.hoisted(() => vi.fn());
 
-vi.mock('#/database/db', () => ({ default: { findMany } }));
+vi.mock('#/database/db.ts', () => ({ default: { findMany } }));
 
 const imageFile = (buffer: Buffer) =>
   new File([new Uint8Array(buffer)], 'cover.jpg', { type: 'image/jpeg' });

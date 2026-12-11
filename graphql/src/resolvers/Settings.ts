@@ -1,8 +1,7 @@
 import type { TableRow } from 'remix/data-table';
-import type { Resolvers } from 'types/graphql';
 
-import db from '#/database/db';
-import type { Loaded } from '#/database/tables';
+import db from '#/database/db.ts';
+import type { Loaded } from '#/database/tables.ts';
 import {
   mediaCropSettings,
   mediaSettings,
@@ -10,11 +9,13 @@ import {
   newId,
   podcastSettings,
   podcastSettingsImage,
+  SETTINGS_ID,
   siteSettings,
-} from '#/database/tables';
+} from '#/database/tables.ts';
+import type { Resolvers } from '#types/graphql.ts';
 
-import { parseInput } from './utils/helpers';
-import { siteSettingsSchema, mediaSettingsSchema, podcastSettingsSchema } from './validations';
+import { parseInput } from './utils/helpers.ts';
+import { siteSettingsSchema, mediaSettingsSchema, podcastSettingsSchema } from './validations.ts';
 
 type PodcastSettings = TableRow<typeof podcastSettings>;
 
@@ -44,31 +45,33 @@ const resolvers = {
   },
   Query: {
     async siteSettings() {
-      const settings = await db.find(siteSettings, 'site');
-      return settings || { id: 'site' };
+      const settings = await db.find(siteSettings, SETTINGS_ID.site);
+      return settings || { id: SETTINGS_ID.site };
     },
     async mediaSettings() {
-      const settings = await db.find(mediaSettings, 'media');
-      return settings || { id: 'media' };
+      const settings = await db.find(mediaSettings, SETTINGS_ID.media);
+      return settings || { id: SETTINGS_ID.media };
     },
     async podcastSettings() {
-      const settings = await db.find(podcastSettings, 'podcast', {
+      const settings = await db.find(podcastSettings, SETTINGS_ID.podcast, {
         with: { image: podcastSettingsImage },
       });
-      return settings || { id: 'podcast' };
+      return settings || { id: SETTINGS_ID.podcast };
     },
   },
   // Each saves its settings whether or not they were saved before. An upsert with nothing to
   // update changes nothing and answers no row, so the row is read after.
   Mutation: {
-    async updateSiteSettings(_, { id, input }) {
+    async updateSiteSettings(_, { input }) {
+      const id = SETTINGS_ID.site;
       const data = parseInput(siteSettingsSchema, input);
       await db
         .query(siteSettings)
         .upsert({ ...data, id }, { conflictTarget: ['id'], update: data });
       return (await db.find(siteSettings, id))!;
     },
-    async updateMediaSettings(_, { id, input }) {
+    async updateMediaSettings(_, { input }) {
+      const id = SETTINGS_ID.media;
       const { crops } = parseInput(mediaSettingsSchema, input);
       // The sizes are replaced together, so a save that fails leaves uploads the ones they had
       await db.transaction(async (tx) => {
@@ -85,7 +88,8 @@ const resolvers = {
       });
       return (await db.find(mediaSettings, id))!;
     },
-    async updatePodcastSettings(_, { id, input }) {
+    async updatePodcastSettings(_, { input }) {
+      const id = SETTINGS_ID.podcast;
       const { image, ...data } = parseInput(podcastSettingsSchema, input);
       const values = { ...data, imageId: image };
       await db

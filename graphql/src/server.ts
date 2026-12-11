@@ -5,20 +5,19 @@ import { ApolloServerPluginCacheControlDisabled } from '@apollo/server/plugin/di
 import { ApolloServerPluginDrainHttpServer } from '@apollo/server/plugin/drainHttpServer';
 import { createRequestListener } from 'remix/node-fetch-server';
 
-import { createHttpLogger, createLogger } from '@highforthis/shared/logger';
+import { createHttpLogger } from '@highforthis/shared/logger';
 
-import { createApp, routes } from './app';
-import env from './env';
-import { errorOptions, queryLimits } from './hardening';
-import cronJobs from './jobs';
-import type { AppContext } from './models';
-import { isWordPressProbe } from './rejectWordPress';
-import resolvers from './resolvers';
-import typeDefs from './schema';
+import { createApp, routes } from './app.ts';
+import type { AppContext } from './context.ts';
+import env from './env.ts';
+import { errorOptions, queryLimits } from './hardening.ts';
+import cronJobs from './jobs/index.ts';
+import logger from './logger.ts';
+import { isWordPressProbe } from './rejectWordPress.ts';
+import resolvers from './resolvers/index.ts';
+import typeDefs from './schema/index.ts';
 
 const GRAPHQL_PORT = env.GRAPHQL_PORT;
-const logger = createLogger({ serviceName: 'graphql' });
-
 // WordPress probes and the favicon are answered without being logged
 function logged({ method, url = '/' }: http.IncomingMessage): boolean {
   let pathname: string;

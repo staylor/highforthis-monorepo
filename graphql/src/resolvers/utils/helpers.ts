@@ -1,8 +1,8 @@
 import { GraphQLError } from 'graphql';
-import { inList, type AnyTable } from 'remix/data-table';
+import { inList, type AnyTable, type Database, type TableRow } from 'remix/data-table';
 import type { z } from 'zod';
 
-import db from '#/database/db';
+import db from '#/database/db.ts';
 
 /** An error for something the request got wrong, which isn't the server's failure */
 export const badInput = (message: string) =>
@@ -32,14 +32,47 @@ export function parseInput<TSchema extends z.ZodType>(
  */
 export const unique = (values: readonly string[]) => [...new Set(values)];
 
-/** Deletes the rows of a table that have these IDs, answering whether it could */
-export async function removeRows(table: AnyTable, ids: (string | null)[]): Promise<boolean> {
-  try {
-    await db.deleteMany(table, { where: inList('id', ids.filter(Boolean)) });
-    return true;
-  } catch {
-    return false;
+/**
+ * Deletes the rows of a table that have these IDs, skipping a null, which the schema still takes
+ * from the web release that declares its IDs as [String]. A failure is the server's, which the
+ * error formatter logs and answers with a plain message.
+ */
+export async function removeRows(table: AnyTable, ids: readonly (string | null)[]): Promise<true> {
+  const present = ids.filter((id) => id !== null);
+  await db.deleteMany(table, { where: inList('id', present) });
+  return true;
+}
+
+/**
+ * Saves a record's list in a join table: a row for each value, once, numbered from 0 in
+ * `position` in the order given. `owner` is the record's key in the join table, as
+ * `{ postId: id }`, and `key` the column the values go in.
+ */
+export async function addList<TTable extends AnyTable>(
+  database: Database,
+  table: TTable,
+  owner: Partial<TableRow<TTable>>,
+  key: keyof TableRow<TTable> & string,
+  values: readonly string[]
+) {
+  const rows = unique(values).map((value, position) => ({ ...owner, [key]: value, position }));
+  if (rows.length) {
+    await database.createMany(table, rows as Partial<TableRow<TTable>>[]);
   }
+}
+
+/** Saves a record's list in a join table in place of the list it had, as `addList` saves one */
+export async function replaceList<TTable extends AnyTable>(
+  database: Database,
+  table: TTable,
+  owner: Partial<TableRow<TTable>>,
+  key: keyof TableRow<TTable> & string,
+  values: readonly string[]
+) {
+  await database.deleteMany(table, {
+    where: owner as Parameters<Database['deleteMany']>[1]['where'],
+  });
+  await addList(database, table, owner, key, values);
 }
 
 /**

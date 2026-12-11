@@ -1,10 +1,10 @@
 import { z } from 'zod';
 
-import { feedSchedule } from '#/show-schedule';
-import { cached } from '#/utils/cache';
+import { feedSchedule } from '#/show-schedule.ts';
+import { cached } from '#/utils/cache.ts';
 
-import { fetchText } from './http';
-import type { Listing } from './types';
+import { fetchText } from './http.ts';
+import type { Listing } from './types.ts';
 
 // Bowery Presents and other AEG venue sites load their show lists from JSON feeds on this host
 const FEED_HOST = 'aegwebprod.blob.core.windows.net';

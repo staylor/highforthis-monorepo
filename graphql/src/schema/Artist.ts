@@ -21,9 +21,9 @@ const Artist = `#graphql
     pageInfo: PageInfo!
   }
 
+  # The slug is made from the name
   input CreateArtistInput {
     name: String!
-    slug: String
     description: String
     featuredMedia: [String]
     website: String
@@ -55,6 +55,7 @@ const Artist = `#graphql
   extend type Mutation {
     createArtist(input: CreateArtistInput!): Artist
     updateArtist(id: String!, input: UpdateArtistInput!): Artist
+    # [String] while a live web still declares it so; removeRows skips a null
     removeArtist(ids: [String]!): Boolean
   }
 `;

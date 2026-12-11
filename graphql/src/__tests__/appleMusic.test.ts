@@ -3,8 +3,8 @@ import { generateKeyPairSync } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { developerToken, hasAppleMusicKeys, searchAlbums, searchArtists } from '#/appleMusic';
-import env from '#/env';
+import { developerToken, hasAppleMusicKeys, searchAlbums, searchArtists } from '#/appleMusic.ts';
+import env from '#/env.ts';
 
 const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
 const { APPLE_MUSIC_KEY_ID, APPLE_MUSIC_TEAM_ID, APPLE_MUSIC_PRIVATE_KEY } = env;
@@ -27,11 +27,8 @@ describe('appleMusic', () => {
   beforeEach(() => {
     env.APPLE_MUSIC_KEY_ID = 'KEY123';
     env.APPLE_MUSIC_TEAM_ID = 'TEAM456';
-    // The way an env file holds it, with its line breaks escaped
-    env.APPLE_MUSIC_PRIVATE_KEY = privateKey
-      .export({ type: 'pkcs8', format: 'pem' })
-      .toString()
-      .replace(/\n/g, '\\n');
+    // As src/env.ts answers it, with its line breaks
+    env.APPLE_MUSIC_PRIVATE_KEY = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
   });
 
   afterEach(() => {

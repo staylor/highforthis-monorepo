@@ -1,4 +1,4 @@
-import shows from '#/jobs/shows';
+import shows from '#/jobs/shows.ts';
 
 await shows();
 

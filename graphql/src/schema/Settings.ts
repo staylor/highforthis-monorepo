@@ -78,10 +78,12 @@ const Settings = `#graphql
     podcastSettings: PodcastSettings!
   }
 
+  # Each kind of settings is saved as its one row, so id is ignored. Web sends it while a live
+  # GraphQL still requires it, and it goes once neither does.
   extend type Mutation {
-    updateSiteSettings(id: String!, input: SiteSettingsInput!): SiteSettings
-    updateMediaSettings(id: String!, input: MediaSettingsInput!): MediaSettings
-    updatePodcastSettings(id: String!, input: PodcastSettingsInput!): PodcastSettings
+    updateSiteSettings(id: String, input: SiteSettingsInput!): SiteSettings
+    updateMediaSettings(id: String, input: MediaSettingsInput!): MediaSettings
+    updatePodcastSettings(id: String, input: PodcastSettingsInput!): PodcastSettings
   }
 `;
 

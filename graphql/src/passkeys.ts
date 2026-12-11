@@ -5,19 +5,18 @@ import jsonwebtoken from 'jsonwebtoken';
 import { lt } from 'remix/data-table';
 import { z } from 'zod';
 
-import { createLogger } from '@highforthis/shared/logger';
-
-import { issueToken } from '#/authentication';
-import { isAdmin } from '#/authorization';
-import db from '#/database/db';
+import { issueToken } from '#/authentication.ts';
+import { isAdmin } from '#/authorization.ts';
+import type { UserWithRoles } from '#/context.ts';
+import db from '#/database/db.ts';
 import {
   newId,
   passkeys as passkeysTable,
   passkeyUser,
   webAuthnChallenges,
-} from '#/database/tables';
-import env from '#/env';
-import type { UserWithRoles } from '#/models';
+} from '#/database/tables.ts';
+import env from '#/env.ts';
+import logger from '#/logger.ts';
 
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 const AUTHENTICATION_CHALLENGE = 'authentication';
@@ -36,8 +35,6 @@ const challengeKey = crypto
 // An answered challenge is kept a minute past its signature, so an answer checked just before the
 // signature ran out can't find it already gone
 const USED_CHALLENGE_GRACE_MS = 60 * 1000;
-
-const logger = createLogger({ serviceName: 'graphql' });
 
 /** A failure whose message is meant for the browser. Any other error is logged, not shown. */
 class PasskeyError extends Error {}
@@ -60,14 +57,10 @@ const registrationVerificationSchema = authenticationVerificationSchema.extend({
 // What a signed challenge says: the challenge, and when its signature runs out
 const signedChallengeSchema = z.object({ challenge: z.string().min(1), exp: z.number() });
 
-// What the passkey routes read from the request context
-interface PasskeyContext {
-  authUser: UserWithRoles | null;
-  body: unknown;
-}
-
-function getAdminUser({ authUser }: PasskeyContext): UserWithRoles | null {
-  return isAdmin(authUser) ? authUser : null;
+// What the routes that add and manage an admin's passkeys read from the request context, behind
+// `adminOnly()`
+interface AdminContext {
+  admin: UserWithRoles;
 }
 
 /** A sign-in's challenge, signed to come back with its answer within five minutes */
@@ -186,9 +179,9 @@ export async function authenticationOptionsHandler(): Promise<Response> {
   }
 }
 
-export async function authenticationVerificationHandler(
-  context: PasskeyContext
-): Promise<Response> {
+export async function authenticationVerificationHandler(context: {
+  body: unknown;
+}): Promise<Response> {
   try {
     const body = authenticationVerificationSchema.parse(context.body);
     const response = body.response as unknown as AuthenticationResponseJSON;
@@ -232,13 +225,8 @@ export async function authenticationVerificationHandler(
   }
 }
 
-export async function registrationOptionsHandler(context: PasskeyContext): Promise<Response> {
+export async function registrationOptionsHandler({ admin: user }: AdminContext): Promise<Response> {
   try {
-    const user = getAdminUser(context);
-    if (!user) {
-      return errorResponse(new PasskeyError('Authentication required'), 401);
-    }
-
     const passkeys = await db.findMany(passkeysTable, { where: { userId: user.id } });
     const { generateRegistrationOptions } = await import('@simplewebauthn/server');
     const options = await generateRegistrationOptions({
@@ -266,14 +254,12 @@ export async function registrationOptionsHandler(context: PasskeyContext): Promi
   }
 }
 
-export async function registrationVerificationHandler(context: PasskeyContext): Promise<Response> {
+export async function registrationVerificationHandler({
+  admin: user,
+  body: requestBody,
+}: AdminContext & { body: unknown }): Promise<Response> {
   try {
-    const user = getAdminUser(context);
-    if (!user) {
-      return errorResponse(new PasskeyError('Authentication required'), 401);
-    }
-
-    const body = registrationVerificationSchema.parse(context.body);
+    const body = registrationVerificationSchema.parse(requestBody);
     const response = body.response as unknown as RegistrationResponseJSON;
     const expectedChallenge = await consumeRegistrationChallenge(body.challengeId, user.id);
     const { verifyRegistrationResponse } = await import('@simplewebauthn/server');
@@ -320,12 +306,7 @@ export async function registrationVerificationHandler(context: PasskeyContext): 
   }
 }
 
-export async function listPasskeysHandler(context: PasskeyContext): Promise<Response> {
-  const user = getAdminUser(context);
-  if (!user) {
-    return errorResponse(new PasskeyError('Authentication required'), 401);
-  }
-
+export async function listPasskeysHandler({ admin: user }: AdminContext): Promise<Response> {
   const passkeys = await db
     .query(passkeysTable)
     .where({ userId: user.id })
@@ -335,16 +316,12 @@ export async function listPasskeysHandler(context: PasskeyContext): Promise<Resp
   return Response.json({ passkeys });
 }
 
-export async function deletePasskeyHandler(
-  context: PasskeyContext & { params: { credentialId: string } }
-): Promise<Response> {
+export async function deletePasskeyHandler({
+  admin: user,
+  params,
+}: AdminContext & { params: { credentialId: string } }): Promise<Response> {
   try {
-    const user = getAdminUser(context);
-    if (!user) {
-      return errorResponse(new PasskeyError('Authentication required'), 401);
-    }
-
-    const credentialId = z.string().min(1).parse(context.params.credentialId);
+    const credentialId = z.string().min(1).parse(params.credentialId);
     const passkeys = await db.query(passkeysTable).where({ userId: user.id }).select('id').all();
 
     if (!passkeys.some((passkey) => passkey.id === credentialId)) {

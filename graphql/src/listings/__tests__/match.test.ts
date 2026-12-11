@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { matchListing } from '../match';
-import type { Listing } from '../types';
+import { matchListing } from '../match.ts';
+import type { Listing } from '../types.ts';
 
 function listing(overrides: Partial<Listing> = {}): Listing {
   return {

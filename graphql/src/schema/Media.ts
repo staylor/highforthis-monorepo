@@ -115,6 +115,7 @@ const Media = `#graphql
 
   extend type Mutation {
     updateMediaUpload(id: String!, input: UpdateMediaUploadInput!): MediaUpload
+    # [String] while a live web still declares it so; removeRows skips a null
     removeMediaUpload(ids: [String]!): Boolean
   }
 `;

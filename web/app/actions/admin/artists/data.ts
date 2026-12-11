@@ -70,7 +70,7 @@ const excludeArtistMutation = gql`
 `;
 
 const deleteArtistMutation = gql`
-  mutation DeleteArtist($ids: [String]!) {
+  mutation DeleteArtist($ids: [String!]!) {
     removeArtist(ids: $ids)
   }
 `;

@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { CatalogArtist } from '#/appleMusic';
-import { appleMusicData, appleMusicGenres } from '#/database/tables';
+import type { CatalogArtist } from '#/appleMusic.ts';
+import { appleMusicData, appleMusicGenres } from '#/database/tables.ts';
 
-import { fillAppleMusic, fillAppleMusicLater, saveAppleMusic } from '../appleMusicData';
+import { fillAppleMusic, fillAppleMusicLater, saveAppleMusic } from '../appleMusicData.ts';
 
 // The artists query, whose steps each answer the query, and the transaction's database
 const { query, tx, upsert, db } = vi.hoisted(() => {
@@ -29,12 +29,12 @@ const { query, tx, upsert, db } = vi.hoisted(() => {
 const appleMusic = vi.hoisted(() => ({ hasAppleMusicKeys: vi.fn(), searchArtists: vi.fn() }));
 const logger = vi.hoisted(() => ({ warn: vi.fn() }));
 
-vi.mock('#/database/db', () => ({ default: db }));
-vi.mock('#/database/tables', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('#/database/tables')>()),
+vi.mock('#/database/db.ts', () => ({ default: db }));
+vi.mock('#/database/tables.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('#/database/tables.ts')>()),
   newId: () => 'new-id',
 }));
-vi.mock('#/appleMusic', () => appleMusic);
+vi.mock('#/appleMusic.ts', () => appleMusic);
 vi.mock('@highforthis/shared/logger', () => ({ createLogger: () => logger }));
 
 const artwork = { width: 2400, height: 2400, url: 'https://art/{w}x{h}.jpg' };

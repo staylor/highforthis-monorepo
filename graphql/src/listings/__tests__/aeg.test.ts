@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { aegListings, parseSupport } from '../aeg';
+import { aegListings, parseSupport } from '../aeg.ts';
 
 const FEEDS = 'https://aegwebprod.blob.core.windows.net/json';
 const BROOKLYN_STEEL = '126144';

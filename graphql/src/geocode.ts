@@ -1,8 +1,7 @@
 import { z } from 'zod';
 
-import { createLogger } from '@highforthis/shared/logger';
-
-import env from '#/env';
+import env from '#/env.ts';
+import logger from '#/logger.ts';
 
 const API = 'https://maps.googleapis.com/maps/api/geocode/json';
 
@@ -37,8 +36,6 @@ const responseSchema = z.object({
     })
   ),
 });
-
-const logger = createLogger({ serviceName: 'graphql' });
 
 interface Place {
   name: string;

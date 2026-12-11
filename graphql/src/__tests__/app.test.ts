@@ -3,10 +3,10 @@ import { ApolloServerPluginCacheControlDisabled } from '@apollo/server/plugin/di
 import bcrypt from 'bcryptjs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createApp } from '#/app';
-import { signToken } from '#/authentication';
-import { passkeys, webAuthnChallenges } from '#/database/tables';
-import type { AppContext, UserWithRoles } from '#/models';
+import { createApp } from '#/app.ts';
+import { signToken } from '#/authentication.ts';
+import type { AppContext, UserWithRoles } from '#/context.ts';
+import { passkeys, webAuthnChallenges } from '#/database/tables.ts';
 
 // The admin's passkeys, whose query's steps each answer the query, and the answered sign-in
 // challenges, which are saved with an upsert
@@ -26,7 +26,7 @@ const { db, passkeyQuery, challengeQuery, webAuthn } = vi.hoisted(() => ({
   webAuthn: { verifyAuthenticationResponse: vi.fn(), verifyRegistrationResponse: vi.fn() },
 }));
 
-vi.mock('#/database/db', () => ({ default: db }));
+vi.mock('#/database/db.ts', () => ({ default: db }));
 vi.mock('@simplewebauthn/server', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@simplewebauthn/server')>()),
   ...webAuthn,

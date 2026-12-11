@@ -1,4 +1,4 @@
-import youtube from '#/jobs/youtube';
+import youtube from '#/jobs/youtube.ts';
 
 await youtube();
 

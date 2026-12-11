@@ -1,9 +1,9 @@
-import { ilike, or, type TableRow } from 'remix/data-table';
-import type { Resolvers } from 'types/graphql';
+import { inList, type TableRow } from 'remix/data-table';
 
-import db from '#/database/db';
-import { containing } from '#/database/search';
-import type { Loaded } from '#/database/tables';
+import { batchBy } from '#/database/batch.ts';
+import db from '#/database/db.ts';
+import { anyContaining } from '#/database/search.ts';
+import type { Loaded } from '#/database/tables.ts';
 import {
   audioAlbumArtists,
   audioArtists,
@@ -12,11 +12,12 @@ import {
   imageUploadCrops,
   mediaDetails,
   mediaUploads,
-} from '#/database/tables';
+} from '#/database/tables.ts';
+import type { Resolvers } from '#types/graphql.ts';
 
-import { parseConnection } from './utils/collection';
-import { parseInput, removeRows, resolveJoin, resolveType } from './utils/helpers';
-import { updateMediaUploadSchema } from './validations';
+import { parseConnection } from './utils/collection.ts';
+import { parseInput, removeRows, resolveType } from './utils/helpers.ts';
+import { updateMediaUploadSchema } from './validations.ts';
 
 type MediaDetails = typeof mediaDetails;
 
@@ -24,6 +25,22 @@ type MediaDetails = typeof mediaDetails;
 export type MediaUploadSource = TableRow<typeof mediaUploads> & {
   [TName in keyof MediaDetails]?: Loaded<MediaDetails[TName]>;
 };
+
+// Audio tags load only when a query asks for them: one batched query per tick for each table
+function batchAudioTag(table: typeof audioArtists | typeof audioAlbumArtists | typeof audioGenres) {
+  return batchBy('mediaId', async (ids: string[]) => {
+    const rows = await db.findMany(table, { where: inList('mediaId', ids) });
+    const byMedia = Map.groupBy(rows, (row) => row.mediaId);
+    return ids.map((mediaId) => ({
+      mediaId,
+      names: (byMedia.get(mediaId) ?? []).map((row) => row.name),
+    }));
+  });
+}
+
+const loadAudioArtists = batchAudioTag(audioArtists);
+const loadAudioAlbumArtists = batchAudioTag(audioAlbumArtists);
+const loadAudioGenres = batchAudioTag(audioGenres);
 
 const resolvers = {
   MediaUpload: {
@@ -43,20 +60,14 @@ const resolvers = {
     },
   },
   AudioUpload: {
-    artist(media) {
-      return resolveJoin(media.audioArtists, 'name', () =>
-        db.findMany(audioArtists, { where: { mediaId: media.id } })
-      );
+    async artist(media) {
+      return (await loadAudioArtists(media.id))?.names ?? [];
     },
-    albumArtist(media) {
-      return resolveJoin(media.audioAlbumArtists, 'name', () =>
-        db.findMany(audioAlbumArtists, { where: { mediaId: media.id } })
-      );
+    async albumArtist(media) {
+      return (await loadAudioAlbumArtists(media.id))?.names ?? [];
     },
-    genre(media) {
-      return resolveJoin(media.audioGenres, 'name', () =>
-        db.findMany(audioGenres, { where: { mediaId: media.id } })
-      );
+    async genre(media) {
+      return (await loadAudioGenres(media.id))?.names ?? [];
     },
     images(media) {
       if (media.audioImages) return media.audioImages;
@@ -90,21 +101,11 @@ const resolvers = {
       if (type) query = query.where({ type });
       if (mimeType) query = query.where({ mimeType });
       if (search) {
-        const pattern = containing(search);
-        query = query.where(or(ilike('title', pattern), ilike('originalName', pattern)));
+        query = query.where(anyContaining(search, ['title', 'originalName']));
       }
       return parseConnection(
-        {
-          count: () => query.count(),
-          findMany: ({ skip, take }) =>
-            query
-              .with(mediaDetails)
-              .orderBy('createdAt', 'desc')
-              .orderBy('id', 'desc')
-              .offset(skip)
-              .limit(take)
-              .all(),
-        },
+        query,
+        query.with(mediaDetails).orderBy('createdAt', 'desc').orderBy('id', 'desc'),
         connectionArgs
       );
     },

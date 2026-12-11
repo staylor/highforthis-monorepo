@@ -1,8 +1,8 @@
 import { GraphQLError, type GraphQLResolveInfo } from 'graphql';
 import type { Middleware } from 'remix/router';
 
-import { AuthUser } from '#/http';
-import type { AppContext, UserWithRoles } from '#/models';
+import type { AppContext, UserWithRoles } from '#/context.ts';
+import { Admin, AuthUser } from '#/http.ts';
 
 export function isAdmin(user?: UserWithRoles | null): user is UserWithRoles {
   return Boolean(user?.roles.some((role) => role.name === 'admin'));
@@ -30,12 +30,21 @@ export function requireAdmin<TResolver extends AnyResolver>(resolver: TResolver)
   return guarded as TResolver;
 }
 
-/** Answers 401 unless `jwt()` found an admin. */
-export function adminOnly(): Middleware {
+/**
+ * Answers 401 unless `jwt()` found an admin, and puts the admin on `context.admin`. Every admin
+ * route goes through this, after `jwt()`.
+ */
+export function adminOnly(): Middleware<{
+  key: typeof Admin;
+  value: UserWithRoles;
+  property: 'admin';
+}> {
   return (context, next) => {
-    if (!isAdmin(context.get(AuthUser))) {
+    const user = context.get(AuthUser);
+    if (!isAdmin(user)) {
       return Response.json({ error: 'Authentication required' }, { status: 401 });
     }
+    context.set(Admin, user, { property: 'admin' });
     return next();
   };
 }

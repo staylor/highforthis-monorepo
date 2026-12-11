@@ -11,6 +11,12 @@ const REQUIRED_OUTSIDE_DEVELOPMENT = [
   'YOUTUBE_API_KEY',
 ] as const;
 
+// A private key's line breaks, which a one-line variable holds as \n
+const privateKey = z
+  .string()
+  .optional()
+  .transform((key) => key?.replace(/\\n/g, '\n'));
+
 const envSchema = z
   .object({
     DATABASE_URL: z.string().min(1),
@@ -29,7 +35,7 @@ const envSchema = z
 
     // Google Cloud Storage, for uploads
     GCS_CLIENT_EMAIL: z.string().min(1).optional(),
-    GCS_PRIVATE_KEY: z.string().min(1).optional(),
+    GCS_PRIVATE_KEY: privateKey.pipe(z.string().min(1).optional()),
     GCS_BUCKET: z.string().min(1).optional(),
 
     // YouTube, for the job that imports videos
@@ -44,7 +50,7 @@ const envSchema = z
     // Apple Music, for album covers and artists' data: a MusicKit key and the team it belongs to
     APPLE_MUSIC_KEY_ID: z.string().optional(),
     APPLE_MUSIC_TEAM_ID: z.string().optional(),
-    APPLE_MUSIC_PRIVATE_KEY: z.string().optional(),
+    APPLE_MUSIC_PRIVATE_KEY: privateKey,
   })
   .superRefine((values, context) => {
     if (development) return;

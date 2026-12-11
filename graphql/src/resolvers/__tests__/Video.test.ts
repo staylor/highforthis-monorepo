@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import resolvers from '../Video';
+import resolvers from '../Video.ts';
 
 const db = vi.hoisted(() => ({ update: vi.fn(), create: vi.fn(), find: vi.fn(), count: vi.fn() }));
 const { update } = db;
 
-vi.mock('#/database/db', () => ({ default: db }));
+vi.mock('#/database/db.ts', () => ({ default: db }));
 
 const updateVideo = (input: Record<string, unknown>) =>
   resolvers.Mutation.updateVideo({}, { id: 'video-1', input });

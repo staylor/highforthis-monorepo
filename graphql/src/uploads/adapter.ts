@@ -1,10 +1,7 @@
 import type { Bucket } from '@google-cloud/storage';
 
-import { createLogger } from '@highforthis/shared/logger';
-
-import env from '#/env';
-
-const logger = createLogger({ serviceName: 'graphql' });
+import env from '#/env.ts';
+import logger from '#/logger.ts';
 
 interface FileInfo {
   fileName: string;
@@ -36,7 +33,7 @@ class StorageAdapter {
       // still works, but google-auth-library warns that it's deprecated.
       const authClient = new JWT({
         email: GCS_CLIENT_EMAIL,
-        key: GCS_PRIVATE_KEY.replace(/\\n/g, '\n'),
+        key: GCS_PRIVATE_KEY,
         scopes: ['https://www.googleapis.com/auth/devstorage.read_write'],
       });
       return new Storage({ authClient }).bucket(GCS_BUCKET);

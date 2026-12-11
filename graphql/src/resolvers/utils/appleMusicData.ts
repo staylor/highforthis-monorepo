@@ -1,19 +1,16 @@
 import { eq, inList, isNull, type Database } from 'remix/data-table';
 
-import { createLogger } from '@highforthis/shared/logger';
-
-import { hasAppleMusicKeys, searchArtists } from '#/appleMusic';
-import db from '#/database/db';
+import { hasAppleMusicKeys, searchArtists } from '#/appleMusic.ts';
+import db from '#/database/db.ts';
+import { normalizeName } from '#/database/search.ts';
 import {
   appleMusicArtworks,
   appleMusicData,
   appleMusicGenres,
   artists,
   newId,
-} from '#/database/tables';
-import { normalizeName } from '#/listings';
-
-const logger = createLogger({ serviceName: 'graphql' });
+} from '#/database/tables.ts';
+import logger from '#/logger.ts';
 
 interface Artwork {
   width?: number | null;

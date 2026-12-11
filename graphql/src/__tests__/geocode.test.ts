@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import env from '#/env';
-import { geocodeVenue } from '#/geocode';
+import env from '#/env.ts';
+import { geocodeVenue } from '#/geocode.ts';
 
 const RYMAN = {
   name: 'Ryman Auditorium',

@@ -3,10 +3,10 @@ import bcrypt from 'bcryptjs';
 import { ilike } from 'remix/data-table';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createApp } from '#/app';
-import { signToken } from '#/authentication';
-import { sessions } from '#/database/tables';
-import type { AppContext, UserWithRoles } from '#/models';
+import { createApp } from '#/app.ts';
+import { signToken } from '#/authentication.ts';
+import type { AppContext, UserWithRoles } from '#/context.ts';
+import { sessions } from '#/database/tables.ts';
 
 const db = vi.hoisted(() => ({
   create: vi.fn(),
@@ -15,9 +15,9 @@ const db = vi.hoisted(() => ({
   findMany: vi.fn(),
 }));
 
-vi.mock('#/database/db', () => ({ default: db }));
-vi.mock('#/database/tables', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('#/database/tables')>()),
+vi.mock('#/database/db.ts', () => ({ default: db }));
+vi.mock('#/database/tables.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('#/database/tables.ts')>()),
   newId: () => 'session-2',
 }));
 

@@ -1,10 +1,10 @@
 import { calendarDate, SITE_TIME_ZONE } from '@highforthis/shared/time';
 
-import { aegListings } from './aeg';
-import { isTicketmasterUrl, ticketmasterListings } from './ticketmaster';
-import type { Listing, ListingSource } from './types';
+import { aegListings } from './aeg.ts';
+import { isTicketmasterUrl, ticketmasterListings } from './ticketmaster.ts';
+import type { Listing, ListingSource } from './types.ts';
 
-export { matchListing, normalizeName } from './match';
+export { matchListing } from './match.ts';
 
 function byDate(a: Listing, b: Listing) {
   // listings without a date yet go last

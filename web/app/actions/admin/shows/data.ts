@@ -151,7 +151,7 @@ const attendedMutation = gql`
 `;
 
 const deleteShowMutation = gql`
-  mutation DeleteShow($ids: [String]!) {
+  mutation DeleteShow($ids: [String!]!) {
     removeShow(ids: $ids)
   }
 `;

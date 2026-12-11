@@ -1,13 +1,13 @@
 import { getTableColumns, getTableName } from 'remix/data-table';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import db from '#/database/db';
-import { videos, videoThumbnails } from '#/database/tables';
-import videoResolvers from '#/resolvers/Video';
+import db from '#/database/db.ts';
+import { videos, videoThumbnails } from '#/database/tables.ts';
+import videoResolvers from '#/resolvers/Video.ts';
 
-import importVideos from '../youtube';
+import importVideos from '../youtube.ts';
 
-vi.mock('#/database/db', async () => {
+vi.mock('#/database/db.ts', async () => {
   const { createSqliteDatabase } = await import('remix/data-table/sqlite');
   return { default: createSqliteDatabase({ filename: ':memory:' }) };
 });

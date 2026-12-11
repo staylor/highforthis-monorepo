@@ -10,12 +10,12 @@ import {
   venueFeaturedMedia,
   venueFeaturedMediaUpload,
   venues,
-} from '#/database/tables';
-import typeDefs from '#/schema';
+} from '#/database/tables.ts';
+import typeDefs from '#/schema/index.ts';
 
-import artistResolvers from '../Artist';
-import showResolvers from '../Show';
-import venueResolvers from '../Venue';
+import artistResolvers from '../Artist.ts';
+import showResolvers from '../Show.ts';
+import venueResolvers from '../Venue.ts';
 
 const db = vi.hoisted(() => ({
   exec: vi.fn(),
@@ -24,8 +24,8 @@ const db = vi.hoisted(() => ({
   query: vi.fn(),
 }));
 
-vi.mock('#/database/db', () => ({ default: db }));
-vi.mock('../utils/appleMusicData', () => ({
+vi.mock('#/database/db.ts', () => ({ default: db }));
+vi.mock('../utils/appleMusicData.ts', () => ({
   fillAppleMusic: vi.fn(),
   fillAppleMusicLater: vi.fn(),
   saveAppleMusic: vi.fn(),

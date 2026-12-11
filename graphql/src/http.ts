@@ -1,14 +1,17 @@
 import { createContextKey, type Middleware } from 'remix/router';
 
-import type { UserWithRoles } from '#/models';
+import type { UserWithRoles } from '#/context.ts';
 
 /** The user the request's bearer token belongs to, or null, set by `jwt()`. */
 export const AuthUser = createContextKey<UserWithRoles | null>(null);
 
+/** The admin the request's bearer token belongs to, set by `adminOnly()` once it has found one. */
+export const Admin = createContextKey<UserWithRoles>();
+
 /** The parsed request body, set by `parseBody()`. */
 export const Body = createContextKey<unknown>(undefined);
 
-// The default limit of express.json() and express.urlencoded(), which parsed bodies before
+// A JSON or form body is a GraphQL request or a sign-in, which this is plenty for
 const BODY_LIMIT = 100 * 1024;
 
 class BodyError extends Error {
@@ -34,8 +37,8 @@ async function readText(body: ReadableStream<Uint8Array>, contentLength: string 
 }
 
 /**
- * Reads a JSON or URL-encoded body the way express.json() and express.urlencoded() did: an empty
- * JSON body is `{}`, JSON must be an object or an array, and other bodies are left unread.
+ * Reads a JSON or URL-encoded body: an empty JSON body is `{}`, JSON must be an object or an array,
+ * and other bodies are left unread.
  */
 async function readBody(request: Request): Promise<unknown> {
   const type = request.headers.get('content-type')?.split(';')[0].trim().toLowerCase();

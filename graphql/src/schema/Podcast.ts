@@ -33,11 +33,6 @@ const Podcast = `#graphql
     audio: String
   }
 
-  enum PodcastOrder {
-    ASC
-    DESC
-  }
-
   extend type Query {
     podcasts(
       first: Int
@@ -45,7 +40,6 @@ const Podcast = `#graphql
       last: Int
       before: String
       search: String
-      order: PodcastOrder
     ): PodcastConnection
     podcast(id: String): Podcast
   }
@@ -53,6 +47,7 @@ const Podcast = `#graphql
   extend type Mutation {
     createPodcast(input: CreatePodcastInput!): Podcast
     updatePodcast(id: String!, input: UpdatePodcastInput!): Podcast
+    # [String] while a live web still declares it so; removeRows skips a null
     removePodcast(ids: [String]!): Boolean
   }
 `;

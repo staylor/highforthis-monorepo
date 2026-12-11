@@ -4,10 +4,10 @@ import { cors } from 'remix/middleware/cors';
 import { createRouter } from 'remix/router';
 import { del, get, post, route } from 'remix/routes';
 
-import { authHandler, jwt, sessionHandler, signOutHandler } from './authentication';
-import { adminOnly } from './authorization';
-import { parseBody } from './http';
-import type { AppContext, UserWithRoles } from './models';
+import { authHandler, jwt, sessionHandler, signOutHandler } from './authentication.ts';
+import { adminOnly } from './authorization.ts';
+import type { AppContext, UserWithRoles } from './context.ts';
+import { parseBody } from './http.ts';
 import {
   authenticationOptionsHandler,
   authenticationVerificationHandler,
@@ -15,9 +15,9 @@ import {
   listPasskeysHandler,
   registrationOptionsHandler,
   registrationVerificationHandler,
-} from './passkeys';
-import rejectWordPress from './rejectWordPress';
-import { uploadHandler } from './uploads';
+} from './passkeys.ts';
+import rejectWordPress from './rejectWordPress.ts';
+import { uploadHandler } from './uploads/index.ts';
 
 export const routes = route({
   favicon: get('/favicon.ico'),
@@ -109,22 +109,29 @@ export function createApp(server: ApolloServer<AppContext>) {
     handler: graphqlHandler(server),
   });
 
-  router.map(routes.passkeys, {
-    middleware: [jwt(), parseBody()],
-    actions: {
-      list: listPasskeysHandler,
-      authenticationOptions: authenticationOptionsHandler,
-      authenticationVerification: authenticationVerificationHandler,
-      registrationOptions: registrationOptionsHandler,
-      registrationVerification: registrationVerificationHandler,
-      remove: deletePasskeyHandler,
-    },
-  });
-  router.map(routes.session, { middleware: [jwt()], handler: sessionHandler });
-  router.map(routes.signOut, { middleware: [jwt()], handler: signOutHandler });
+  // Anyone can sign in
   router.map(routes.auth, { middleware: [parseBody()], handler: authHandler });
+  router.map(routes.passkeys.authenticationOptions, authenticationOptionsHandler);
+  router.map(routes.passkeys.authenticationVerification, {
+    middleware: [parseBody()],
+    handler: authenticationVerificationHandler,
+  });
+  router.map(routes.signOut, { middleware: [jwt()], handler: signOutHandler });
 
-  router.map(routes.upload, { middleware: [jwt(), adminOnly()], handler: uploadHandler });
+  // The rest are an admin's, and answer 401 to anyone else
+  const admin = [jwt(), adminOnly()] as const;
+  router.map(routes.session, { middleware: admin, handler: sessionHandler });
+  router.map(routes.passkeys.list, { middleware: admin, handler: listPasskeysHandler });
+  router.map(routes.passkeys.registrationOptions, {
+    middleware: admin,
+    handler: registrationOptionsHandler,
+  });
+  router.map(routes.passkeys.registrationVerification, {
+    middleware: [...admin, parseBody()],
+    handler: registrationVerificationHandler,
+  });
+  router.map(routes.passkeys.remove, { middleware: admin, handler: deletePasskeyHandler });
+  router.map(routes.upload, { middleware: admin, handler: uploadHandler });
 
   return router;
 }

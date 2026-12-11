@@ -36,20 +36,27 @@ The first migration, `20261123000000_baseline`, makes the tables as `prisma db p
 
 In development (`pnpm dev`), only `DATABASE_URL` is needed. Everything else is optional, and a feature that needs a missing value fails with a message naming it. Outside development, the server won't start without the required ones.
 
-| Variable                          | Required in production | Description                                       |
-| --------------------------------- | ---------------------- | ------------------------------------------------- |
-| `DATABASE_URL`                    | Yes                    | PostgreSQL connection string                      |
-| `TOKEN_SECRET`                    | Yes                    | Signs login tokens (development has a default)    |
-| `GCS_BUCKET`                      | Yes                    | Google Cloud Storage bucket for uploads           |
-| `GCS_CLIENT_EMAIL`                | Yes                    | GCS service account email                         |
-| `GCS_PRIVATE_KEY`                 | Yes                    | GCS service account private key                   |
-| `YOUTUBE_API_KEY`                 | Yes                    | YouTube Data API key, for the video import job    |
-| `APPLE_MUSIC_KEY_ID`              |                        | MusicKit key ID, for album covers and artist data |
-| `APPLE_MUSIC_TEAM_ID`             |                        | Apple Developer team ID                           |
-| `APPLE_MUSIC_PRIVATE_KEY`         |                        | MusicKit private key (the .p8 file's contents)    |
-| `GOOGLE_MAPS_GEOLOCATION_API_KEY` |                        | Google key for geocoding addresses (server only)  |
-| `GOOGLE_MAPS_BROWSER_API_KEY`     |                        | Public key for venue maps: Maps Static API only   |
-| `TICKETMASTER_API_KEY`            |                        | Ticketmaster Discovery API key for venue listings |
+| Variable                          | Required in production | Description                                                        |
+| --------------------------------- | ---------------------- | ------------------------------------------------------------------ |
+| `DATABASE_URL`                    | Yes                    | PostgreSQL connection string                                       |
+| `TOKEN_SECRET`                    | Yes                    | Signs login tokens (development has a default)                     |
+| `GCS_BUCKET`                      | Yes                    | Google Cloud Storage bucket for uploads                            |
+| `GCS_CLIENT_EMAIL`                | Yes                    | GCS service account email                                          |
+| `GCS_PRIVATE_KEY`                 | Yes                    | GCS service account private key                                    |
+| `YOUTUBE_API_KEY`                 | Yes                    | YouTube Data API key, for the video import job                     |
+| `GRAPHQL_PORT`                    |                        | The port the server listens on (8081)                              |
+| `PASSWORD_LOGIN_ENABLED`          |                        | `false` turns off signing in with a password (`true`)              |
+| `WEBAUTHN_RP_ID`                  |                        | The passkeys' relying party: the site's domain (`localhost`)       |
+| `WEBAUTHN_ORIGIN`                 |                        | The origin passkeys are used from (`http://localhost:3000`)        |
+| `WEBAUTHN_RP_NAME`                |                        | The name a passkey prompt shows (`High For This Admin`)            |
+| `APPLE_MUSIC_KEY_ID`              |                        | MusicKit key ID, for album covers and artist data                  |
+| `APPLE_MUSIC_TEAM_ID`             |                        | Apple Developer team ID                                            |
+| `APPLE_MUSIC_PRIVATE_KEY`         |                        | MusicKit private key (the .p8 file's contents)                     |
+| `GOOGLE_MAPS_GEOLOCATION_API_KEY` |                        | Google key for geocoding addresses (server only)                   |
+| `GOOGLE_MAPS_BROWSER_API_KEY`     |                        | Public key for venue maps: Maps Static API only                    |
+| `TICKETMASTER_API_KEY`            |                        | Ticketmaster Discovery API key for venue listings                  |
+
+A private key can be written on one line, with its line breaks as `\n`, or on several in quotes. The [root README](../README.md#passkey-authentication) has production's passkey settings.
 
 ### Refresh from production
 
@@ -86,7 +93,9 @@ pnpm dev
 # Server starts at http://localhost:8081/graphql
 ```
 
-Uses `tsx watch` for hot reloading. Run `pnpm dev` from the monorepo root to start the web app too.
+Node runs the TypeScript source through `remix/node-tsx` and restarts on changes (`node --watch`), as web does. Run `pnpm dev` from the monorepo root to start the web app too.
+
+Imports follow Node's resolution, as in the other workspaces: they name their files with `.ts` extensions, and `package.json`'s `imports` map `#/*` to `src/*` and `#types/*` to the generated `types/*`. The tools run the same way (`pnpm tools:script:dev tools/<script>.ts`).
 
 ## Production
 
@@ -100,25 +109,30 @@ pnpm start
 
 `build` bundles with esbuild to `dist/index.js`. `start` runs the bundled server with Node.
 
-The server keeps 10 connections to Postgres open between requests and opens up to 20 (`src/database/db.ts`), so a request seldom waits for one to open or come free. The tools use `pg`'s own pool, which closes a connection after 10 idle seconds.
+The server keeps 10 connections to Postgres open between requests and opens up to 20 (`src/database/db.ts`), so a request seldom waits for one to open or come free. The tools that run a job (`apple-music.ts`, `youtube.ts`, `shows.ts`, `listings-urls.ts`) use the server's pool. `db:check`, `db:e2e-admin` and `db:reset-admin-password` use `pg`'s own, which closes a connection after 10 idle seconds.
 
 ## Scripts
 
-| Script                       | Description                                         |
-| ---------------------------- | --------------------------------------------------- |
-| `pnpm dev`                   | Start in development with watch mode                |
-| `pnpm build`                 | Bundle for production                               |
-| `pnpm start`                 | Start the production server                         |
-| `pnpm db:migrate`            | Apply the migrations the database hasn't had        |
-| `pnpm db:status`             | List the migrations and whether each has run        |
-| `pnpm db:rollback`           | Undo the newest migration                           |
-| `pnpm db:check`              | Compare `src/database/tables.ts` with the database  |
-| `pnpm db:dump`               | Dump database to seed file                          |
-| `pnpm db:refresh`            | Replace local data with a fresh production snapshot |
-| `pnpm db:setup`              | Create, update, and seed the database if it's empty |
-| `pnpm db:reset`              | Drop the database and set it up again from the seed |
-| `pnpm test`                  | Run the tests                                       |
-| `pnpm typecheck`             | Type-check with TypeScript                          |
+| Script                                | Description                                                   |
+| ------------------------------------- | ------------------------------------------------------------- |
+| `pnpm dev`                            | Start in development with watch mode                          |
+| `pnpm build`                          | Bundle for production                                         |
+| `pnpm start`                          | Start the production server                                   |
+| `pnpm db:migrate`                     | Apply the migrations the database hasn't had                  |
+| `pnpm db:status`                      | List the migrations and whether each has run                  |
+| `pnpm db:rollback`                    | Undo the newest migration                                     |
+| `pnpm db:check`                       | Compare `src/database/tables.ts` with the database            |
+| `pnpm db:dump`                        | Dump database to seed file                                    |
+| `pnpm db:refresh`                     | Replace local data with a fresh production snapshot           |
+| `pnpm db:setup`                       | Create, update, and seed the database if it's empty           |
+| `pnpm db:reset`                       | Drop the database and set it up again from the seed           |
+| `pnpm db:reset-admin-password`        | Set a new password for an admin, and sign them out everywhere |
+| `pnpm db:e2e-admin`                   | Add the local admin the end-to-end tests sign in as           |
+| `pnpm tools:script:dev tools/<file>`  | Run a tool with `graphql/.env`, such as `tools/youtube.ts`    |
+| `pnpm test`                           | Run the tests                                                 |
+| `pnpm typecheck`                      | Type-check with TypeScript                                    |
+
+To run a tool against production, use `railway run` with the database's public URL; there is no production env file.
 
 ## Project Structure
 
@@ -127,19 +141,23 @@ src/
 ├── index.ts          # Entry point: starts observability, then server.ts
 ├── server.ts         # Node HTTP server, Apollo Server and request logging
 ├── app.ts            # Routes and middleware (Remix router)
+├── context.ts        # What each resolver is given: the signed-in user
+├── env.ts            # The environment variables, checked on start
+├── logger.ts         # The server's logger
 ├── authentication.ts # Password sign-in, sessions and the token middleware
+├── authorization.ts  # The admin checks, for routes and resolvers
+├── passwords.ts      # Password hashing, for sign-in, the admin and the tools
 ├── passkeys.ts       # Passkey sign-in and registration
 ├── hardening.ts      # Query size limits and error masking
-├── database/         # remix/data-table: the database and its tables
-├── models/           # Shared types and unique slugs
+├── database/         # remix/data-table: the database, its tables, search and unique slugs
 ├── resolvers/        # GraphQL resolvers
 ├── schema/           # GraphQL type definitions
 ├── listings/         # Venue listings from Bowery Presents/AEG and Ticketmaster
 ├── uploads/          # Media upload handling
-├── utils/            # Utility functions
+├── utils/            # A cache, and reading the post editor's text
 └── jobs/             # Scheduled tasks (cron)
 tools/
-├── database/         # Seed dump, reset, production refresh, and the tables.ts check
+├── database/         # Seed dump, reset, production refresh, the tables.ts check, and admin passwords
 ├── apple-music.ts    # Looks up Apple Music's data for the artists that have none
 ├── websites/         # A browser snippet that reads setlists from setlist.fm
 ├── youtube.ts        # Runs the YouTube import

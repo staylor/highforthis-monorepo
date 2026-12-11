@@ -1,8 +1,8 @@
 import { ilike } from 'remix/data-table';
 
-import db from '#/database/db';
-import { matching } from '#/database/search';
-import { venues } from '#/database/tables';
+import db from '#/database/db.ts';
+import { matching } from '#/database/search.ts';
+import { venues } from '#/database/tables.ts';
 
 // Sets the listings page of the venues shows get recommended at, unless one is already set:
 // pnpm --filter @highforthis/graphql tools:script:dev tools/listings-urls.ts

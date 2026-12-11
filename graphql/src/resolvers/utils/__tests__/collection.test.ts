@@ -1,11 +1,35 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { parseConnection } from '../collection';
+import { parseConnection as pageOf } from '../collection.ts';
 
-const delegate = (count: number, items: unknown[]) => ({
-  count: vi.fn(async () => count),
-  findMany: vi.fn(async () => items),
-});
+type Page = { skip: number; take: number };
+
+/** A query as parseConnection reads one: counted, and read a page at a time through `findMany` */
+function query<
+  TCount extends () => Promise<number>,
+  TFindMany extends (page: Page) => Promise<unknown[]>,
+>(count: TCount, findMany: TFindMany) {
+  return {
+    count,
+    findMany,
+    offset: (skip: number) => ({
+      limit: (take: number) => ({ all: () => findMany({ skip, take }) }),
+    }),
+  };
+}
+
+const delegate = (count: number, items: unknown[]) =>
+  query(
+    vi.fn(async () => count),
+    vi.fn(async (page: Page) => {
+      void page;
+      return items;
+    })
+  );
+
+/** The page a query answers, which it counts and reads */
+const parseConnection = (records: ReturnType<typeof query>, args: Parameters<typeof pageOf>[2]) =>
+  pageOf(records, records, args);
 
 describe('parseConnection', () => {
   it('asks for the count and the page at once', async () => {
@@ -73,10 +97,10 @@ describe('parseConnection', () => {
           ? undefined
           : Buffer.from(`arrayconnection:${offset}`).toString('base64');
       const page = await parseConnection(
-        {
-          count: async () => rows.length,
-          findMany: async ({ skip, take }) => rows.slice(skip, skip + take),
-        },
+        query(
+          async () => rows.length,
+          async ({ skip, take }) => rows.slice(skip, skip + take)
+        ),
         { first, last, before: cursor(before), after: cursor(after) }
       );
 
@@ -134,12 +158,10 @@ describe('parseConnection', () => {
   // It answered all of the first, numbered as if they were the last
   it('answers the last so many of the first so many, when asked for both', async () => {
     const rows = Array.from({ length: 10 }, (_, i) => ({ id: `show-${i}` }));
-    const records = {
-      count: vi.fn(async () => rows.length),
-      findMany: vi.fn(async ({ skip, take }: { skip: number; take: number }) =>
-        rows.slice(skip, skip + take)
-      ),
-    };
+    const records = query(
+      vi.fn(async () => rows.length),
+      vi.fn(async ({ skip, take }: Page) => rows.slice(skip, skip + take))
+    );
     const offsets = ({ edges }: Awaited<ReturnType<typeof parseConnection>>) =>
       edges.map(({ cursor }) => Buffer.from(cursor, 'base64').toString().split(':')[1]);
 

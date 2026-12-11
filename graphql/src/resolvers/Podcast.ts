@@ -1,14 +1,14 @@
-import { ilike, or, type TableRow } from 'remix/data-table';
-import type { Resolvers } from 'types/graphql';
+import type { TableRow } from 'remix/data-table';
 
-import db from '#/database/db';
-import { containing } from '#/database/search';
-import type { Loaded } from '#/database/tables';
-import { mediaUploads, newId, podcastMedia, podcasts } from '#/database/tables';
+import db from '#/database/db.ts';
+import { anyContaining } from '#/database/search.ts';
+import type { Loaded } from '#/database/tables.ts';
+import { mediaUploads, newId, podcastMedia, podcasts } from '#/database/tables.ts';
+import type { Resolvers } from '#types/graphql.ts';
 
-import { parseConnection } from './utils/collection';
-import { parseInput, removeRows, timestampResolver } from './utils/helpers';
-import { createPodcastSchema, updatePodcastSchema } from './validations';
+import { parseConnection } from './utils/collection.ts';
+import { parseInput, removeRows, timestampResolver } from './utils/helpers.ts';
+import { podcastSchema } from './validations.ts';
 
 type PodcastMedia = typeof podcastMedia;
 
@@ -34,25 +34,15 @@ const resolvers = {
   },
   Query: {
     async podcasts(_, args) {
-      const { search, order, ...connectionArgs } = args;
+      const { search, ...connectionArgs } = args;
       let query = db.query(podcasts);
       if (search) {
-        const pattern = containing(search);
-        query = query.where(or(ilike('title', pattern), ilike('description', pattern)));
+        query = query.where(anyContaining(search, ['title', 'description']));
       }
-      const direction = order === 'ASC' ? 'asc' : 'desc';
+      // The newest episode first
       return parseConnection(
-        {
-          count: () => query.count(),
-          findMany: ({ skip, take }) =>
-            query
-              .with(podcastMedia)
-              .orderBy('createdAt', direction)
-              .orderBy('id', direction)
-              .offset(skip)
-              .limit(take)
-              .all(),
-        },
+        query,
+        query.with(podcastMedia).orderBy('createdAt', 'desc').orderBy('id', 'desc'),
         connectionArgs
       );
     },
@@ -64,7 +54,7 @@ const resolvers = {
   },
   Mutation: {
     async createPodcast(_, { input }) {
-      const { audio, image, ...data } = parseInput(createPodcastSchema, input);
+      const { audio, image, ...data } = parseInput(podcastSchema, input);
       const id = newId();
       await db.create(podcasts, {
         ...data,
@@ -76,7 +66,7 @@ const resolvers = {
     },
 
     async updatePodcast(_, { id, input }) {
-      const { audio, image, ...data } = parseInput(updatePodcastSchema, input);
+      const { audio, image, ...data } = parseInput(podcastSchema, input);
       return db.update(
         podcasts,
         id,

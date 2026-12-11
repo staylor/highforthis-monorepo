@@ -4,7 +4,7 @@ import pg from 'pg';
 import { DataTableDatabaseError } from 'remix/data-table';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { createDatabase, createPool } from '../postgres';
+import { createDatabase, createPool } from '../postgres.ts';
 
 // Nothing here connects: a pool makes its first connection for its first query, and the
 // transactions' connections are stand-ins

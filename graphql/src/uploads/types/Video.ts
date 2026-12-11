@@ -1,6 +1,6 @@
 import path from 'node:path';
 
-import Upload, { type FileData, type IncomingFile } from './Upload';
+import Upload, { type FileData, type IncomingFile } from './Upload.ts';
 
 interface VideoMetadata {
   description: string;

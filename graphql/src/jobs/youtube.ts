@@ -1,13 +1,12 @@
 import { and, inList } from 'remix/data-table';
 import { z } from 'zod';
 
-import { createLogger } from '@highforthis/shared/logger';
-
-import db from '#/database/db';
-import { newId, videos, videoThumbnailRows, videoThumbnails } from '#/database/tables';
-import env from '#/env';
-import { getUniqueSlug, slugsIn } from '#/models/utils';
-import { isoInstant } from '#/time';
+import db from '#/database/db.ts';
+import { uniqueSlug } from '#/database/slugs.ts';
+import { newId, videos, videoThumbnailRows, videoThumbnails } from '#/database/tables.ts';
+import env from '#/env.ts';
+import logger from '#/logger.ts';
+import { isoInstant } from '#/time.ts';
 
 const API = 'https://www.googleapis.com/youtube/v3';
 const PER_PAGE = 50;
@@ -16,8 +15,6 @@ const LARGEST_PLAYER = '8192';
 const CHANNEL_ID = 'UCwQRSPBN5eGmO1nYE40t1hw';
 
 const API_KEY = env.YOUTUBE_API_KEY ?? '';
-
-const logger = createLogger({ serviceName: 'graphql' });
 
 const playlistSchema = z.object({
   id: z.string(),
@@ -210,7 +207,7 @@ async function saveVideo(
       await tx.create(videos, {
         ...data,
         id: videoId,
-        slug: await getUniqueSlug(slugsIn(tx, videos), snippet.title),
+        slug: await uniqueSlug(tx, videos, snippet.title),
       });
     } else if (changed) {
       await tx.update(videos, videoId, data);
