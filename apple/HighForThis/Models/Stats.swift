@@ -43,7 +43,7 @@ nonisolated struct StatsLeader: Identifiable {
     let years: ClosedRange<Int>
     /// Where a venue is, such as "Brooklyn, NY", or nil for an artist or a venue without a city or state.
     let place: String?
-    private let artwork: StatsLeader_stat.Entity.AsArtist.AppleMusic.Artwork?
+    private let artworkTemplate: ArtworkTemplate?
 
     var id: String { entity.id }
 
@@ -57,7 +57,7 @@ nonisolated struct StatsLeader: Identifiable {
     }
 
     init?(rank: Int, position: Int, stat: StatsLeader_stat) {
-        guard let entity = stat.entity.statsEntity,
+        guard let entity = stat.fragments.statsLineup_stat.entity.statsEntity,
             let first = Int(stat.firstLocalDate.prefix(4)), let last = Int(stat.lastLocalDate.prefix(4))
         else { return nil }
         self.rank = rank
@@ -66,12 +66,12 @@ nonisolated struct StatsLeader: Identifiable {
         self.count = stat.count
         self.years = min(first, last)...max(first, last)
         self.place = Place.name(city: stat.entity.asVenue?.city, state: stat.entity.asVenue?.state)
-        self.artwork = stat.entity.asArtist?.appleMusic?.artwork
+        self.artworkTemplate = stat.entity.asArtist?.appleMusic?.artwork?.fragments.artwork_artwork.template
     }
 
     /// An artist's Apple Music artwork, at most `maximumWidth` pixels wide. Venues have none.
     func artwork(maximumWidth: Int) -> Artwork? {
-        artwork.flatMap { Artwork(template: $0.url, width: $0.width, height: $0.height, maximumWidth: maximumWidth) }
+        artworkTemplate?.artwork(maximumWidth: maximumWidth)
     }
 }
 
@@ -147,18 +147,6 @@ nonisolated extension ShowStatsQuery.Data.ShowTotals {
     /// The venue calendar year of the first show we went to.
     var firstYear: Int? {
         firstLocalDate.flatMap { Int($0.prefix(4)) }
-    }
-}
-
-nonisolated extension StatsLeader_stat.Entity {
-    var statsEntity: StatsEntity? {
-        if let artist = asArtist {
-            return StatsEntity(kind: .artist, id: artist.id, name: artist.name, slug: artist.slug)
-        }
-        if let venue = asVenue {
-            return StatsEntity(kind: .venue, id: venue.id, name: venue.name, slug: venue.slug)
-        }
-        return nil
     }
 }
 

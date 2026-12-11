@@ -8,7 +8,8 @@ nonisolated public struct ShowQuery: GraphQLQuery {
   public static let operationName: String = "Show"
   public static let operationDocument: ApolloAPI.OperationDocument = .init(
     definition: .init(
-      #"query Show($id: String!) { show(id: $id) { __typename id title url artists { __typename id name slug appleMusic { __typename id url artwork { __typename height url width } } } schedule { __typename localDate localTime } venue { __typename id name slug } } }"#
+      #"query Show($id: String!) { show(id: $id) { __typename id title url artists { __typename id name slug appleMusic { __typename id artwork { __typename ...Artwork_artwork } } } schedule { __typename localDate localTime } venue { __typename id name slug } } }"#,
+      fragments: [Artwork_artwork.self]
     ))
 
   public var id: String
@@ -96,7 +97,6 @@ nonisolated public struct ShowQuery: GraphQLQuery {
           @_spi(Execution) public static var __selections: [ApolloAPI.Selection] { [
             .field("__typename", String.self),
             .field("id", String?.self),
-            .field("url", String?.self),
             .field("artwork", Artwork?.self),
           ] }
           @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
@@ -104,7 +104,6 @@ nonisolated public struct ShowQuery: GraphQLQuery {
           ] }
 
           public var id: String? { __data["id"] }
-          public var url: String? { __data["url"] }
           public var artwork: Artwork? { __data["artwork"] }
 
           /// Show.Artist.AppleMusic.Artwork
@@ -117,17 +116,23 @@ nonisolated public struct ShowQuery: GraphQLQuery {
             @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Objects.AppleMusicArtwork }
             @_spi(Execution) public static var __selections: [ApolloAPI.Selection] { [
               .field("__typename", String.self),
-              .field("height", Int?.self),
-              .field("url", String?.self),
-              .field("width", Int?.self),
+              .fragment(Artwork_artwork.self),
             ] }
             @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
-              ShowQuery.Data.Show.Artist.AppleMusic.Artwork.self
+              ShowQuery.Data.Show.Artist.AppleMusic.Artwork.self,
+              Artwork_artwork.self
             ] }
 
             public var height: Int? { __data["height"] }
             public var url: String? { __data["url"] }
             public var width: Int? { __data["width"] }
+
+            public struct Fragments: FragmentContainer {
+              @_spi(Unsafe) public let __data: DataDict
+              @_spi(Unsafe) public init(_dataDict: DataDict) { __data = _dataDict }
+
+              public var artwork_artwork: Artwork_artwork { _toFragment() }
+            }
           }
         }
       }

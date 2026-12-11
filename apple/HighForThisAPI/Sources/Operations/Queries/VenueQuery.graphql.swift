@@ -8,8 +8,8 @@ nonisolated public struct VenueQuery: GraphQLQuery {
   public static let operationName: String = "Venue"
   public static let operationDocument: ApolloAPI.OperationDocument = .init(
     definition: .init(
-      #"query Venue($slug: String!) { attended: shows(attended: true, first: 100, venue: { slug: $slug }) { __typename ...DatedShowsSection_shows count } shows(first: 100, latest: true, venue: { slug: $slug }) { __typename ...DatedShowsSection_shows } venue(slug: $slug) { __typename id address capacity name slug website coordinates { __typename latitude longitude } } }"#,
-      fragments: [DatedShowsSection_shows.self, ShowList_show.self]
+      #"query Venue($slug: String!) { attended: shows(attended: true, first: 100, venue: { slug: $slug }) { __typename ...DatedShowsSection_shows count } shows(first: 100, latest: true, venue: { slug: $slug }) { __typename ...DatedShowsSection_shows } venue(slug: $slug) { __typename id address capacity name website coordinates { __typename latitude longitude } } }"#,
+      fragments: [Artwork_artwork.self, DatedShowsSection_shows.self, ShowList_show.self]
     ))
 
   public var slug: String
@@ -126,7 +126,6 @@ nonisolated public struct VenueQuery: GraphQLQuery {
         .field("address", String?.self),
         .field("capacity", String?.self),
         .field("name", String.self),
-        .field("slug", String.self),
         .field("website", String?.self),
         .field("coordinates", Coordinates?.self),
       ] }
@@ -138,7 +137,6 @@ nonisolated public struct VenueQuery: GraphQLQuery {
       public var address: String? { __data["address"] }
       public var capacity: String? { __data["capacity"] }
       public var name: String { __data["name"] }
-      public var slug: String { __data["slug"] }
       public var website: String? { __data["website"] }
       public var coordinates: Coordinates? { __data["coordinates"] }
 

@@ -75,6 +75,29 @@ struct ShowListRow: View {
     }
 }
 
+/// Shows headed by month, each row with its day, as the show lists and an artist's or a venue's page set them. The
+/// rows leave out what `filter` says all of them have in common, such as the artist whose shows they are.
+struct ShowMonthSections: View {
+    let shows: [ShowList_show]
+    let filter: ShowFilter
+
+    var body: some View {
+        ForEach(ShowMonth.months(from: shows)) { month in
+            Section {
+                ForEach(month.shows, id: \.id) { show in
+                    RouteLink(.show(id: show.id, title: show.headline)) {
+                        ShowListRow(show: show, filter: filter)
+                    }
+                    .accessibilityIdentifier("show-\(show.id)")
+                }
+            } header: {
+                Text(month.date.formatted(.showMonth))
+                    .spacedSectionHeader()
+            }
+        }
+    }
+}
+
 /// An artist's or a venue's shows, set as the show lists set theirs: headed by month, each with its day. A heading over
 /// them says which shows they are, and when there are more than the page asked for, a link after them opens the rest.
 /// Without any, there's no heading either, as on the website.
@@ -96,19 +119,7 @@ struct DatedShowsSection: View {
                 // Close to the shows it's over, which the month's header already leaves room above
                 .listRowInsets(.bottom, 0)
                 .listRowSeparatorHidden()
-            ForEach(ShowMonth.months(from: rows)) { month in
-                Section {
-                    ForEach(month.shows, id: \.id) { show in
-                        RouteLink(.show(id: show.id, title: show.headline)) {
-                            ShowListRow(show: show, filter: all)
-                        }
-                        .accessibilityIdentifier("show-\(show.id)")
-                    }
-                } header: {
-                    Text(month.date.formatted(.showMonth))
-                        .spacedSectionHeader()
-                }
-            }
+            ShowMonthSections(shows: rows, filter: all)
             if shows?.pageInfo.hasNextPage == true {
                 RouteLink(.viewAllShows, route: .shows(all, name: name))
                     .accessibilityIdentifier(all.kind == .upcoming ? "view-all-upcoming" : "view-all-history")

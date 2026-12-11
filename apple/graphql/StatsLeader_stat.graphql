@@ -1,26 +1,20 @@
 fragment StatsLeader_stat on ShowStat {
-  count
+  ...StatsLineup_stat
   firstLocalDate
   lastLocalDate
   entity {
     ... on Artist {
       id
-      name
-      slug
       appleMusic {
         id
         artwork {
-          height
-          url
-          width
+          ...Artwork_artwork
         }
       }
     }
     ... on Venue {
       id
       city
-      name
-      slug
       state
     }
   }

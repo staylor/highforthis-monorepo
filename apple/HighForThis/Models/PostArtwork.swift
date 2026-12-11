@@ -46,10 +46,7 @@ nonisolated extension PostsQuery.Data.Posts.Edge.Node {
         var seen = Set<String>()
         let covers = (editorState?.root?.children ?? []).compactMap { child -> PostArtworkImage? in
             if let album = child?.asAlbumNode?.album {
-                let image = album.artwork
-                guard let artwork = Artwork(template: image.url, width: image.width, height: image.height, maximumWidth: width) else {
-                    return nil
-                }
+                guard let artwork = album.artwork.fragments.artwork_artwork.template?.artwork(maximumWidth: width) else { return nil }
                 return PostArtworkImage(id: "album-\(album.id)", url: artwork.url)
             }
             guard let image = child?.asImageNode?.image else { return nil }

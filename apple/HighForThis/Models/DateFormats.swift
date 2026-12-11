@@ -11,6 +11,11 @@ nonisolated struct VenueDay: Hashable {
 
     init(_ iso: String) { self.iso = iso }
 
+    /// The day it is at `date` in New York, where the API's list of shows to come changes at midnight.
+    init(newYorkDayOf date: Date) {
+        self.init(date.formatted(Date.ISO8601FormatStyle(timeZone: .newYork).year().month().day().dateSeparator(.dash)))
+    }
+
     var monthStart: VenueDay { VenueDay(String(iso.prefix(7)) + "-01") }
 
     func formatted(_ style: Date.FormatStyle) -> String {
@@ -24,6 +29,11 @@ nonisolated extension FormatStyle where Self == Date.FormatStyle {
     static var showDayNumber: Self { .dateTime.day(.twoDigits) }
     static var showWeekday: Self { .dateTime.weekday(.abbreviated) }
     static var showSpokenDay: Self { .dateTime.weekday(.wide).month(.wide).day() }
+
+    /// A show's day as the watch complication shows it, which has no room for the year: "Nov", "Nov 5", "Wed, Nov 5"
+    static var showShortMonth: Self { .dateTime.month(.abbreviated) }
+    static var showShortDay: Self { .dateTime.month(.abbreviated).day() }
+    static var showDayWithoutYear: Self { .dateTime.weekday(.abbreviated).month(.abbreviated).day() }
 
     /// The day an episode or a post was posted, as their lists show it.
     static var postedDate: Self { inNewYork(.dateTime.month(.abbreviated).day().year()) }

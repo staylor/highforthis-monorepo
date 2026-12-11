@@ -8,8 +8,8 @@ nonisolated public struct ArtistQuery: GraphQLQuery {
   public static let operationName: String = "Artist"
   public static let operationDocument: ApolloAPI.OperationDocument = .init(
     definition: .init(
-      #"query Artist($slug: String!) { artist(slug: $slug) { __typename id name slug website appleMusic { __typename id url artwork { __typename height url width } } } attended: shows(artist: { slug: $slug }, attended: true, first: 100) { __typename ...DatedShowsSection_shows count } shows(artist: { slug: $slug }, first: 100, latest: true) { __typename ...DatedShowsSection_shows } }"#,
-      fragments: [DatedShowsSection_shows.self, ShowList_show.self]
+      #"query Artist($slug: String!) { artist(slug: $slug) { __typename id name website appleMusic { __typename id url artwork { __typename ...Artwork_artwork } } } attended: shows(artist: { slug: $slug }, attended: true, first: 100) { __typename ...DatedShowsSection_shows count } shows(artist: { slug: $slug }, first: 100, latest: true) { __typename ...DatedShowsSection_shows } }"#,
+      fragments: [Artwork_artwork.self, DatedShowsSection_shows.self, ShowList_show.self]
     ))
 
   public var slug: String
@@ -58,7 +58,6 @@ nonisolated public struct ArtistQuery: GraphQLQuery {
         .field("__typename", String.self),
         .field("id", String.self),
         .field("name", String.self),
-        .field("slug", String.self),
         .field("website", String?.self),
         .field("appleMusic", AppleMusic?.self),
       ] }
@@ -68,7 +67,6 @@ nonisolated public struct ArtistQuery: GraphQLQuery {
 
       public var id: String { __data["id"] }
       public var name: String { __data["name"] }
-      public var slug: String { __data["slug"] }
       public var website: String? { __data["website"] }
       public var appleMusic: AppleMusic? { __data["appleMusic"] }
 
@@ -104,17 +102,23 @@ nonisolated public struct ArtistQuery: GraphQLQuery {
           @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Objects.AppleMusicArtwork }
           @_spi(Execution) public static var __selections: [ApolloAPI.Selection] { [
             .field("__typename", String.self),
-            .field("height", Int?.self),
-            .field("url", String?.self),
-            .field("width", Int?.self),
+            .fragment(Artwork_artwork.self),
           ] }
           @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
-            ArtistQuery.Data.Artist.AppleMusic.Artwork.self
+            ArtistQuery.Data.Artist.AppleMusic.Artwork.self,
+            Artwork_artwork.self
           ] }
 
           public var height: Int? { __data["height"] }
           public var url: String? { __data["url"] }
           public var width: Int? { __data["width"] }
+
+          public struct Fragments: FragmentContainer {
+            @_spi(Unsafe) public let __data: DataDict
+            @_spi(Unsafe) public init(_dataDict: DataDict) { __data = _dataDict }
+
+            public var artwork_artwork: Artwork_artwork { _toFragment() }
+          }
         }
       }
     }

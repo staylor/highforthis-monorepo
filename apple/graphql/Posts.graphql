@@ -13,9 +13,7 @@ query Posts($after: String, $first: Int!) {
                 album {
                   id
                   artwork {
-                    height
-                    url
-                    width
+                    ...Artwork_artwork
                   }
                 }
               }

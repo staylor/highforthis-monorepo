@@ -196,6 +196,18 @@
         }
       }
     },
+    "dateAndShow %@ %@" : {
+      "comment" : "A show's date and its title or artists, in one line, as the watch complication shows them.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
     "dateAndVenue %@ %@" : {
       "comment" : "A show's date and venue, in one line.",
       "extractionState" : "manual",

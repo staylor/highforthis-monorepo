@@ -147,7 +147,7 @@ private nonisolated final class FixtureSession: ApolloURLSession {
         case "Videos":
             let videos = (0..<5).map { index in
                 [
-                    "__typename": "Video", "id": "video-\(index)", "dataId": "video\(index)", "slug": "video-\(index)",
+                    "__typename": "Video", "id": "video-\(index)", "dataId": "video\(index)",
                     "title": "Sample Artist — A Long Song Title, Live at Sample Hall", "thumbnails": [],
                 ] as [String: Any]
             }

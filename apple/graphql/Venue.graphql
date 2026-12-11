@@ -12,7 +12,6 @@ query Venue($slug: String!) {
     address
     capacity
     name
-    slug
     website
     coordinates {
       latitude

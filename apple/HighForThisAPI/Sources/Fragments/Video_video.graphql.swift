@@ -6,7 +6,7 @@
 
 nonisolated public struct Video_video: HighForThisAPI.SelectionSet, Fragment {
   public static var fragmentDefinition: StaticString {
-    #"fragment Video_video on Video { __typename id dataId slug title thumbnails { __typename height url width } }"#
+    #"fragment Video_video on Video { __typename id dataId title thumbnails { __typename url width } }"#
   }
 
   @_spi(Unsafe) public let __data: DataDict
@@ -17,7 +17,6 @@ nonisolated public struct Video_video: HighForThisAPI.SelectionSet, Fragment {
     .field("__typename", String.self),
     .field("id", String.self),
     .field("dataId", String.self),
-    .field("slug", String.self),
     .field("title", String.self),
     .field("thumbnails", [Thumbnail].self),
   ] }
@@ -27,7 +26,6 @@ nonisolated public struct Video_video: HighForThisAPI.SelectionSet, Fragment {
 
   public var id: String { __data["id"] }
   public var dataId: String { __data["dataId"] }
-  public var slug: String { __data["slug"] }
   public var title: String { __data["title"] }
   public var thumbnails: [Thumbnail] { __data["thumbnails"] }
 
@@ -41,7 +39,6 @@ nonisolated public struct Video_video: HighForThisAPI.SelectionSet, Fragment {
     @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Objects.VideoThumbnail }
     @_spi(Execution) public static var __selections: [ApolloAPI.Selection] { [
       .field("__typename", String.self),
-      .field("height", Int.self),
       .field("url", String.self),
       .field("width", Int.self),
     ] }
@@ -49,7 +46,6 @@ nonisolated public struct Video_video: HighForThisAPI.SelectionSet, Fragment {
       Video_video.Thumbnail.self
     ] }
 
-    public var height: Int { __data["height"] }
     public var url: String { __data["url"] }
     public var width: Int { __data["width"] }
   }

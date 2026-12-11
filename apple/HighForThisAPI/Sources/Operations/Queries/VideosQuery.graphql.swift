@@ -113,7 +113,6 @@ nonisolated public struct VideosQuery: GraphQLQuery {
 
           public var id: String { __data["id"] }
           public var dataId: String { __data["dataId"] }
-          public var slug: String { __data["slug"] }
           public var title: String { __data["title"] }
           public var thumbnails: [Thumbnail] { __data["thumbnails"] }
 

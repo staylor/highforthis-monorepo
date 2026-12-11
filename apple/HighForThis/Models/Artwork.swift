@@ -1,4 +1,5 @@
 import Foundation
+import HighForThisAPI
 
 /// Apple Music artwork at a size that suits the screen. Apple Music describes artwork with a URL template whose
 /// `{w}` and `{h}` are replaced by the pixel size to download.
@@ -40,6 +41,11 @@ nonisolated struct ArtworkTemplate: Hashable {
 
     var aspectRatio: Double { Double(width) / Double(height) }
 
+    /// The artwork with its longer side at most `maximumWidth` pixels.
+    func artwork(maximumWidth: Int) -> Artwork? {
+        Artwork(template: template, width: width, height: height, maximumWidth: maximumWidth)
+    }
+
     /// The artwork filling a square of this many points: artwork that isn't square is drawn wider or taller than it.
     func filling(square side: Double, scale: Double) -> Artwork? {
         artwork(longerSide: side * max(aspectRatio, 1 / aspectRatio), scale: scale)
@@ -54,6 +60,11 @@ nonisolated struct ArtworkTemplate: Hashable {
     /// The artwork drawn with its longer side this many points long, on a screen of this scale
     private func artwork(longerSide points: Double, scale: Double) -> Artwork? {
         let pixels = Int((points * scale).rounded(.up))
-        return Artwork(template: template, width: width, height: height, maximumWidth: min(pixels, Artwork.largestWidth))
+        return artwork(maximumWidth: min(pixels, Artwork.largestWidth))
     }
+}
+
+nonisolated extension Artwork_artwork {
+    /// The artwork's URL template and full size, or nil when Apple Music didn't give all three.
+    var template: ArtworkTemplate? { ArtworkTemplate(template: url, width: width, height: height) }
 }

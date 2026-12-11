@@ -34,20 +34,7 @@ struct ShowList: View {
                         .spacedListRow()
                 }
                 #endif
-                ForEach(ShowMonth.months(from: shows)) { month in
-                    Section {
-                        ForEach(month.shows, id: \.id) { show in
-                            RouteLink(.show(id: show.id, title: show.headline)) {
-                                // Without the artist or the venue whose shows these are, which the header names
-                                ShowListRow(show: show, filter: filter)
-                            }
-                            .accessibilityIdentifier("show-\(show.id)")
-                        }
-                    } header: {
-                        Text(month.date.formatted(.showMonth))
-                            .spacedSectionHeader()
-                    }
-                }
+                ShowMonthSections(shows: shows, filter: filter)
             }
         )
         #if !os(tvOS) && !os(watchOS)

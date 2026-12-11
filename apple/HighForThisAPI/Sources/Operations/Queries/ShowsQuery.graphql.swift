@@ -9,7 +9,7 @@ nonisolated public struct ShowsQuery: GraphQLQuery {
   public static let operationDocument: ApolloAPI.OperationDocument = .init(
     definition: .init(
       #"query Shows($after: String, $artist: EntityArg, $attended: Boolean, $first: Int!, $includeYears: Boolean!, $latest: Boolean, $mostRecentYear: Boolean, $venue: EntityArg, $year: Int) { shows( after: $after artist: $artist attended: $attended first: $first latest: $latest mostRecentYear: $mostRecentYear venue: $venue year: $year ) { __typename years @include(if: $includeYears) edges { __typename node { __typename ...ShowList_show } } pageInfo { __typename endCursor hasNextPage } } }"#,
-      fragments: [ShowList_show.self]
+      fragments: [Artwork_artwork.self, ShowList_show.self]
     ))
 
   public var after: GraphQLNullable<String>

@@ -10,7 +10,6 @@ nonisolated public final class VideoThumbnail: MockObject {
   public typealias MockValueCollectionType = Array<Mock<VideoThumbnail>>
 
   public struct MockFields: Sendable {
-    @Field<Int>("height") public var height
     @Field<String>("url") public var url
     @Field<Int>("width") public var width
   }
@@ -18,12 +17,10 @@ nonisolated public final class VideoThumbnail: MockObject {
 
 public extension Mock where O == VideoThumbnail {
   convenience init(
-    height: Int = 0,
     url: String = "",
     width: Int = 0
   ) {
     self.init()
-    _setScalar(height, for: \.height)
     _setScalar(url, for: \.url)
     _setScalar(width, for: \.width)
   }
