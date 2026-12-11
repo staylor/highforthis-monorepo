@@ -50,9 +50,8 @@ describe('parseInput', () => {
 });
 
 describe('removeRows', () => {
-  // The web release before this one declares the IDs as [String], so one can be null
-  it('deletes the rows with the IDs, skipping a null', async () => {
-    await expect(removeRows(posts, ['post-1', null, 'post-2'])).resolves.toBeTruthy();
+  it('deletes the rows with the IDs', async () => {
+    await expect(removeRows(posts, ['post-1', 'post-2'])).resolves.toBeTruthy();
     expect(db.deleteMany).toHaveBeenCalledWith(posts, {
       where: inList('id', ['post-1', 'post-2']),
     });

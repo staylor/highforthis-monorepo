@@ -62,8 +62,7 @@ const Post = `#graphql
   extend type Mutation {
     createPost(input: CreatePostInput!): Post
     updatePost(id: String!, input: UpdatePostInput!): Post
-    # [String] while a live web still declares it so; removeRows skips a null
-    removePost(ids: [String]!): Boolean
+    removePost(ids: [String!]!): Boolean
   }
 `;
 

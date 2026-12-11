@@ -33,13 +33,11 @@ export function parseInput<TSchema extends z.ZodType>(
 export const unique = (values: readonly string[]) => [...new Set(values)];
 
 /**
- * Deletes the rows of a table that have these IDs, skipping a null, which the schema still takes
- * from the web release that declares its IDs as [String]. A failure is the server's, which the
- * error formatter logs and answers with a plain message.
+ * Deletes the rows of a table that have these IDs. A failure is the server's, which the error
+ * formatter logs and answers with a plain message.
  */
-export async function removeRows(table: AnyTable, ids: readonly (string | null)[]): Promise<true> {
-  const present = ids.filter((id) => id !== null);
-  await db.deleteMany(table, { where: inList('id', present) });
+export async function removeRows(table: AnyTable, ids: readonly string[]): Promise<true> {
+  await db.deleteMany(table, { where: inList('id', ids) });
   return true;
 }
 

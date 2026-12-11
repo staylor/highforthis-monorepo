@@ -131,7 +131,7 @@ const resolvers = {
     },
 
     async removeUser(_, { ids }) {
-      if (!(await adminsBesides(ids.filter((id) => id !== null)))) {
+      if (!(await adminsBesides(ids))) {
         throw badInput("The site needs at least one admin, so the last one can't be deleted.");
       }
       return removeRows(users, ids);

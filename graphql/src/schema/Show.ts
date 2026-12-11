@@ -107,8 +107,7 @@ const Show = `#graphql
     bulkCreateShows(input: [BulkCreateShowInput!]!): BulkCreateShowsResult!
     createShow(input: CreateShowInput!): Show
     updateShow(id: String!, input: UpdateShowInput!): Show
-    # [String] while a live web still declares it so; removeRows skips a null
-    removeShow(ids: [String]!): Boolean
+    removeShow(ids: [String!]!): Boolean
   }
 `;
 

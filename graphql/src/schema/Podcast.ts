@@ -47,8 +47,7 @@ const Podcast = `#graphql
   extend type Mutation {
     createPodcast(input: CreatePodcastInput!): Podcast
     updatePodcast(id: String!, input: UpdatePodcastInput!): Podcast
-    # [String] while a live web still declares it so; removeRows skips a null
-    removePodcast(ids: [String]!): Boolean
+    removePodcast(ids: [String!]!): Boolean
   }
 `;
 

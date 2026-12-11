@@ -470,14 +470,14 @@ type Mutation {
   createVenue(input: CreateVenueInput!): Venue
   createVideo(input: CreateVideoInput!): Video
   importListings(input: [ImportListingInput!]!, venueId: String!): ImportListingsResult!
-  removeArtist(ids: [String]!): Boolean
-  removeMediaUpload(ids: [String]!): Boolean
-  removePodcast(ids: [String]!): Boolean
-  removePost(ids: [String]!): Boolean
-  removeShow(ids: [String]!): Boolean
-  removeUser(ids: [String]!): Boolean
-  removeVenue(ids: [String]!): Boolean
-  removeVideo(ids: [String]!): Boolean
+  removeArtist(ids: [String!]!): Boolean
+  removeMediaUpload(ids: [String!]!): Boolean
+  removePodcast(ids: [String!]!): Boolean
+  removePost(ids: [String!]!): Boolean
+  removeShow(ids: [String!]!): Boolean
+  removeUser(ids: [String!]!): Boolean
+  removeVenue(ids: [String!]!): Boolean
+  removeVideo(ids: [String!]!): Boolean
   updateArtist(id: String!, input: UpdateArtistInput!): Artist
   updateMediaSettings(id: String, input: MediaSettingsInput!): MediaSettings
   updateMediaUpload(id: String!, input: UpdateMediaUploadInput!): MediaUpload

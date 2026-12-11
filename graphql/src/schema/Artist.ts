@@ -55,8 +55,7 @@ const Artist = `#graphql
   extend type Mutation {
     createArtist(input: CreateArtistInput!): Artist
     updateArtist(id: String!, input: UpdateArtistInput!): Artist
-    # [String] while a live web still declares it so; removeRows skips a null
-    removeArtist(ids: [String]!): Boolean
+    removeArtist(ids: [String!]!): Boolean
   }
 `;
 
