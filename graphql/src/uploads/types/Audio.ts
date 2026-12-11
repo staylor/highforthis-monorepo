@@ -1,3 +1,4 @@
+import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import type { IPicture } from 'music-metadata';
@@ -32,7 +33,7 @@ export default class Audio extends Upload {
 
   async extractCovers(pictures: IPicture[]): Promise<CropInfo[]> {
     const { default: sharp } = await import('sharp');
-    return Promise.all(
+    const results = await Promise.allSettled(
       pictures.flatMap(({ data, format }, i) => {
         const ext = COVER_EXTENSIONS[format.toLowerCase()];
         if (!ext) {
@@ -51,6 +52,18 @@ export default class Audio extends Upload {
         ];
       })
     );
+    const written = results.flatMap((result) =>
+      result.status === 'fulfilled' ? [result.value] : []
+    );
+    const failure = results.find((result) => result.status === 'rejected');
+    if (failure) {
+      // Remove any covers already written so a partial failure doesn't leak local temp files.
+      await Promise.allSettled(
+        written.map(({ fileName }) => fs.rm(path.join(this.destination, fileName), { force: true }))
+      );
+      throw failure.reason;
+    }
+    return written;
   }
 
   async save(file: IncomingFile): Promise<FileData> {

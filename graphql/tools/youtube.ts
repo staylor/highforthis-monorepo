@@ -1,5 +1,8 @@
+import db from '#/database/db';
 import youtube from '#/jobs/youtube';
 
-await youtube();
-
-process.exit(0);
+try {
+  await youtube();
+} finally {
+  await db.close();
+}

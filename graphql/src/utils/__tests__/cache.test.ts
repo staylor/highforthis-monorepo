@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { refreshed } from '../cache';
+import { cached, refreshed } from '../cache';
 
 const HOUR = 60 * 60 * 1000;
 const MINUTE = 60 * 1000;
@@ -79,5 +79,53 @@ describe('refreshed', () => {
     await expect(refreshed('missing', times, load)).resolves.toBeNull();
 
     expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('evicts the least-recently-used key once maxEntries is reached', async () => {
+    const loadA = vi.fn(async () => 'a');
+    const loadB = vi.fn(async () => 'b');
+    const loadC = vi.fn(async () => 'c');
+
+    await refreshed('evict-a', { ...times, maxEntries: 2 }, loadA);
+    await refreshed('evict-b', { ...times, maxEntries: 2 }, loadB);
+    // Touch A so B becomes the least-recently-used key
+    await refreshed('evict-a', { ...times, maxEntries: 2 }, loadA);
+    await refreshed('evict-c', { ...times, maxEntries: 2 }, loadC);
+
+    await refreshed('evict-a', { ...times, maxEntries: 2 }, loadA);
+    await refreshed('evict-b', { ...times, maxEntries: 2 }, loadB);
+
+    expect(loadA).toHaveBeenCalledTimes(1);
+    expect(loadB).toHaveBeenCalledTimes(2);
+    expect(loadC).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('cached', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('evicts expired and oldest entries once maxEntries is reached', async () => {
+    const load1 = vi.fn(async () => 'one');
+    const load2 = vi.fn(async () => 'two');
+    const load3 = vi.fn(async () => 'three');
+
+    await expect(cached('cap-1', MINUTE, load1, 2)).resolves.toBe('one');
+    await expect(cached('cap-2', MINUTE, load2, 2)).resolves.toBe('two');
+    // Touch cap-1 so cap-2 is evicted when cap-3 arrives
+    await expect(cached('cap-1', MINUTE, load1, 2)).resolves.toBe('one');
+    await expect(cached('cap-3', MINUTE, load3, 2)).resolves.toBe('three');
+
+    await expect(cached('cap-1', MINUTE, load1, 2)).resolves.toBe('one');
+    await expect(cached('cap-2', MINUTE, load2, 2)).resolves.toBe('two');
+
+    expect(load1).toHaveBeenCalledTimes(1);
+    expect(load2).toHaveBeenCalledTimes(2);
+    expect(load3).toHaveBeenCalledTimes(1);
   });
 });

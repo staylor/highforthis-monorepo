@@ -49,8 +49,8 @@
     "db:setup": "bash tools/database/setup",
     "db:reset-admin-password": "tsx --env-file-if-exists=.env tools/database/reset-admin-password.ts",
     "db:e2e-admin": "tsx --env-file-if-exists=.env tools/database/e2e-admin.ts",
-    "tools:script:dev": "tsx --env-file-if-exists=.env",
-    "tools:script:prod": "tsx --env-file-if-exists=.env.production",
+    "tools:script:dev": "NODE_ENV=development GRAPHQL_TOOL=1 tsx --env-file-if-exists=.env",
+    "tools:script:prod": "GRAPHQL_TOOL=1 tsx --env-file-if-exists=.env.production",
     "test": "vitest run",
     "typecheck": "tsgo"
   }

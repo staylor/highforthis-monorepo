@@ -167,6 +167,9 @@ export default async function handleUploads(request: Request, uploadDir: string)
       uploadDir,
       adapter
     );
+    // Attach a handler before returning so a failure while later parts still stream cannot raise
+    // an unhandled rejection before Promise.allSettled collects it.
+    saved.catch(() => undefined);
     stored.push(saved);
     return Promise.race([received, saved]).then(() => undefined);
   }

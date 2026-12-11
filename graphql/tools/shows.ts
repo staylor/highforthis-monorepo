@@ -1,5 +1,8 @@
+import db from '#/database/db';
 import shows from '#/jobs/shows';
 
-await shows();
-
-process.exit(0);
+try {
+  await shows();
+} finally {
+  await db.close();
+}

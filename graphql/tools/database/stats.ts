@@ -1,7 +1,14 @@
-import { sql, type SqlStatement } from 'remix/data-table';
+import { inList, sql, type SqlStatement } from 'remix/data-table';
 
-import db from '#/database/db';
+import { createDatabase } from '#/database/postgres';
 import { artists, venues } from '#/database/tables';
+
+const connectionString = process.env.DATABASE_URL;
+if (!connectionString) {
+  throw new Error('DATABASE_URL is not set. Add it to graphql/.env or export it first.');
+}
+
+const db = createDatabase(connectionString);
 
 /** The IDs and counts a query selects */
 async function counts(statement: SqlStatement) {
@@ -9,46 +16,45 @@ async function counts(statement: SqlStatement) {
   return rows as { id: string; count: number }[];
 }
 
-async function logArtistStats() {
-  const results = await counts(sql`
-    select "artistId" as id, count(*)::int as count from "ShowArtist"
-    where "showId" in (select id from "Show" where attended)
-    group by "artistId"
-  `);
+async function logStats(label: string, table: typeof artists | typeof venues, query: SqlStatement) {
+  const results = (await counts(query)).filter(({ count }) => count > 1);
+  const rows = results.length
+    ? await db.findMany(table, {
+        where: inList(
+          'id',
+          results.map(({ id }) => id)
+        ),
+      })
+    : [];
+  const names = new Map(rows.map((row) => [row.id, row.name]));
+  const stats = results
+    .map((r) => ({ entity: names.get(r.id), count: r.count }))
+    .sort((a, b) => b.count - a.count);
 
-  const stats = await Promise.all(
-    results.map(async (r) => {
-      const artist = await db.find(artists, r.id);
-      return { entity: artist?.name, count: r.count };
-    })
-  );
-
-  console.log(
-    'Artists:',
-    stats.filter(({ count }) => count > 1).sort((a, b) => b.count - a.count)
-  );
+  console.log(`${label}:`, stats);
 }
 
-async function logVenueStats() {
-  const results = await counts(sql`
-    select "venueId" as id, count(*)::int as count from "Show"
-    where attended
-    group by "venueId"
-  `);
-
-  const stats = await Promise.all(
-    results.map(async (r) => {
-      const venue = await db.find(venues, r.id);
-      return { entity: venue?.name, count: r.count };
-    })
-  );
-
-  console.log(
-    'Venues:',
-    stats.filter(({ count }) => count > 1).sort((a, b) => b.count - a.count)
-  );
+try {
+  await Promise.all([
+    logStats(
+      'Artists',
+      artists,
+      sql`
+        select "artistId" as id, count(*)::int as count from "ShowArtist"
+        where "showId" in (select id from "Show" where attended)
+        group by "artistId"
+      `
+    ),
+    logStats(
+      'Venues',
+      venues,
+      sql`
+        select "venueId" as id, count(*)::int as count from "Show"
+        where attended
+        group by "venueId"
+      `
+    ),
+  ]);
+} finally {
+  await db.close();
 }
-
-await Promise.all([logArtistStats(), logVenueStats()]);
-
-process.exit(0);

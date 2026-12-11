@@ -14,7 +14,9 @@ import { createDatabase } from './postgres';
  * A connection that stays open can lose its other end unnoticed, so TCP checks on the idle ones,
  * and one that fails leaves the pool (see `createPool`).
  */
-const settings = { min: 10, max: 20, keepAlive: true, keepAliveInitialDelayMillis: 30_000 };
+const settings = process.env.GRAPHQL_TOOL
+  ? undefined
+  : { min: 10, max: 20, keepAlive: true, keepAliveInitialDelayMillis: 30_000 };
 
 // The server's database, through remix/data-table
 const db = createDatabase(

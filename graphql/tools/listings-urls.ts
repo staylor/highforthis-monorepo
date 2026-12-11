@@ -1,6 +1,6 @@
 import { ilike } from 'remix/data-table';
 
-import db from '#/database/db';
+import { createDatabase } from '#/database/postgres';
 import { matching } from '#/database/search';
 import { venues } from '#/database/tables';
 
@@ -61,16 +61,25 @@ const listingsUrls: Record<string, string> = {
   'Yankee Stadium': `${TICKETMASTER}/yankee-stadium-tickets-bronx/venue/237572`,
 };
 
-for (const [name, listingsUrl] of Object.entries(listingsUrls)) {
-  const venue = await db.findOne(venues, { where: ilike('name', matching(name)) });
-  if (!venue) {
-    console.log('No venue named', name);
-  } else if (venue.listingsUrl) {
-    console.log('Already set:', name, venue.listingsUrl);
-  } else {
-    await db.update(venues, venue.id, { listingsUrl });
-    console.log('Set', name, listingsUrl);
-  }
+const connectionString = process.env.DATABASE_URL;
+if (!connectionString) {
+  throw new Error('DATABASE_URL is not set. Add it to graphql/.env or export it first.');
 }
 
-process.exit(0);
+const db = createDatabase(connectionString);
+
+try {
+  for (const [name, listingsUrl] of Object.entries(listingsUrls)) {
+    const venue = await db.findOne(venues, { where: ilike('name', matching(name)) });
+    if (!venue) {
+      console.log('No venue named', name);
+    } else if (venue.listingsUrl) {
+      console.log('Already set:', name, venue.listingsUrl);
+    } else {
+      await db.update(venues, venue.id, { listingsUrl });
+      console.log('Set', name, listingsUrl);
+    }
+  }
+} finally {
+  await db.close();
+}

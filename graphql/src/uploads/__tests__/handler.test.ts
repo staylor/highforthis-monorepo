@@ -175,6 +175,39 @@ describe('handleUploads', () => {
     await expect(filesIn(uploadDir)).resolves.toEqual([]);
   });
 
+  it('handles an earlier file failing while a later file is still streaming', async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      // File 1 finishes streaming, then fails to copy while file 2 is still copying
+      const { promise: secondStarted, resolve: markSecondStarted } = Promise.withResolvers<void>();
+      const { promise: finishSecond, resolve: releaseSecond } = Promise.withResolvers<[]>();
+      run
+        .mockImplementationOnce(async () => {
+          await secondStarted;
+          throw new Error('first bucket write failed');
+        })
+        .mockImplementationOnce(async () => {
+          markSecondStarted();
+          setTimeout(() => releaseSecond([]), 25);
+          return finishSecond;
+        });
+
+      await expect(
+        handleUploads(
+          upload(['uploads', audio('one.txt', 'first')], ['uploads', audio('two.txt', 'second')]),
+          uploadDir
+        )
+      ).rejects.toThrow('first bucket write failed');
+      expect(unhandled).toEqual([]);
+      expect(db.create).not.toHaveBeenCalled();
+      await expect(filesIn(uploadDir)).resolves.toEqual([]);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
+  });
+
   it('answers no files for a body that is not multipart', async () => {
     const request = new Request('http://localhost/upload', {
       method: 'POST',

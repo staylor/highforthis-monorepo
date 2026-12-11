@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { storeFile } from '../Storage';
 import type { StorageAdapter } from '../adapter';
+import Audio from '../types/Audio';
 import Image from '../types/Image';
 
 const findMany = vi.hoisted(() => vi.fn());
@@ -242,6 +243,20 @@ describe('storeFile', () => {
     await expect(
       fs.access(path.join(uploadDir, stored.destination, stored.images?.[0].fileName ?? ''))
     ).resolves.toBeUndefined();
+  });
+
+  it('cleans up partial audio covers when a later embedded cover cannot be decoded', async () => {
+    const audio = new Audio({ uploadDir, settings: { crops: [] } });
+    await audio.setFileProps(new File([''], 'song.mp3', { type: 'audio/mpeg' }));
+
+    await expect(
+      audio.extractCovers([
+        { format: 'image/jpeg', data: new Uint8Array(await jpeg()) },
+        { format: 'image/jpeg', data: new Uint8Array(Buffer.from('not an image')) },
+      ])
+    ).rejects.toThrow(/unsupported image format/i);
+
+    await expect(filesIn(uploadDir)).resolves.toEqual([]);
   });
 
   it('reads the tags of an Ogg file', async () => {
