@@ -14,9 +14,8 @@ import {
 import { createDatabase } from '#/database/postgres.ts';
 import * as definitions from '#/database/tables.ts';
 
-// Tables that tables.ts leaves out: the migrations' journal, and DashboardSettings, which nothing
-// has used since the Google Analytics settings were removed
-const UNDESCRIBED = new Set(['data_table_migrations', 'DashboardSettings']);
+// Tables that tables.ts leaves out: the migrations' journal
+const UNDESCRIBED = new Set(['data_table_migrations']);
 
 // `text[]` columns, which tables.ts describes as text, as there's no array column type
 const ARRAYS = new Set(['Passkey.transports']);

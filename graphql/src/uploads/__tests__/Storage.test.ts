@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { storeFile } from '../Storage.ts';
 import type { StorageAdapter } from '../adapter.ts';
+import Audio from '../types/Audio.ts';
 import Image from '../types/Image.ts';
 
 const findMany = vi.hoisted(() => vi.fn());
@@ -242,6 +243,24 @@ describe('storeFile', () => {
     await expect(
       fs.access(path.join(uploadDir, stored.destination, stored.images?.[0].fileName ?? ''))
     ).resolves.toBeUndefined();
+  });
+
+  // save() swallowed the error, and its cleanup never saw the covers written before it
+  it("removes the covers already written when a later embedded cover can't be read", async () => {
+    const audio = new Audio({ uploadDir, settings: { crops: [] } });
+    await audio.setFileProps(new File([''], 'song.mp3', { type: 'audio/mpeg' }));
+
+    await expect(
+      audio.extractCovers([
+        { format: 'image/jpeg', data: new Uint8Array(await jpeg()) },
+        { format: 'image/jpeg', data: new Uint8Array(Buffer.from('not an image')) },
+      ])
+    ).rejects.toThrow(/unsupported image format/i);
+
+    // The bad cover fails first, while the good one is still being written, so a leaked file
+    // shows up only after the error: give it time to
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    await expect(filesIn(uploadDir)).resolves.toEqual([]);
   });
 
   it('reads the tags of an Ogg file', async () => {
