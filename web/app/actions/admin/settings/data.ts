@@ -24,11 +24,9 @@ const siteSettingsQuery = gql`
   }
 `;
 
-// GraphQL ignores the settings' id, but the release before it requires one, so web sends it until
-// that GraphQL is gone
 const updateSiteSettingsMutation = gql`
-  mutation UpdateSiteSettings($id: String!, $input: SiteSettingsInput!) {
-    updateSiteSettings(id: $id, input: $input) {
+  mutation UpdateSiteSettings($input: SiteSettingsInput!) {
+    updateSiteSettings(input: $input) {
       id
     }
   }
@@ -48,8 +46,8 @@ const mediaSettingsQuery = gql`
 `;
 
 const updateMediaSettingsMutation = gql`
-  mutation UpdateMediaSettings($id: String!, $input: MediaSettingsInput!) {
-    updateMediaSettings(id: $id, input: $input) {
+  mutation UpdateMediaSettings($input: MediaSettingsInput!) {
+    updateMediaSettings(input: $input) {
       id
     }
   }
@@ -80,8 +78,8 @@ const podcastSettingsQuery = gql`
 `;
 
 const updatePodcastSettingsMutation = gql`
-  mutation UpdatePodcastSettings($id: String!, $input: PodcastSettingsInput!) {
-    updatePodcastSettings(id: $id, input: $input) {
+  mutation UpdatePodcastSettings($input: PodcastSettingsInput!) {
+    updatePodcastSettings(input: $input) {
       id
     }
   }
@@ -113,7 +111,6 @@ export function updateSiteSettings(args: FormArgs) {
   return submitForm({
     ...args,
     mutation: updateSiteSettingsMutation,
-    variables: { id: 'site' },
     textFields: siteKeys,
   });
 }
@@ -142,7 +139,6 @@ export function updateMediaSettings(args: FormArgs) {
   return submitForm({
     ...args,
     mutation: updateMediaSettingsMutation,
-    variables: { id: 'media' },
     // Keep nested fields as typed until the mutation input is built. A crop can be named "300".
     textFields: ['crops'],
     prepare(input) {
@@ -169,7 +165,6 @@ export function updatePodcastSettings(args: FormArgs) {
   return submitForm({
     ...args,
     mutation: updatePodcastSettingsMutation,
-    variables: { id: 'podcast' },
     textFields: ['title', 'description', 'image', ...podcastTextKeys],
   });
 }

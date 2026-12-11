@@ -48,8 +48,7 @@ const User = `#graphql
   extend type Mutation {
     createUser(input: CreateUserInput!): User
     updateUser(id: String!, input: UpdateUserInput!): User
-    # [String] while a live web still declares it so; removeRows skips a null
-    removeUser(ids: [String]!): Boolean
+    removeUser(ids: [String!]!): Boolean
   }
 `;
 

@@ -619,7 +619,6 @@ export type SiteSettingsQueryVariables = Exact<{ [key: string]: never; }>;
 export type SiteSettingsQuery = { siteSettings: { id: string, copyrightText: string | null, emailAddress: string | null, language: string | null, siteTitle: string | null, siteUrl: string | null, tagline: string | null } };
 
 export type UpdateSiteSettingsMutationVariables = Exact<{
-  id: string;
   input: Types.SiteSettingsInput;
 }>;
 
@@ -632,7 +631,6 @@ export type MediaSettingsQueryVariables = Exact<{ [key: string]: never; }>;
 export type MediaSettingsQuery = { mediaSettings: { id: string, crops: Array<{ height: number | null, name: string, width: number | null }> } };
 
 export type UpdateMediaSettingsMutationVariables = Exact<{
-  id: string;
   input: Types.MediaSettingsInput;
 }>;
 
@@ -645,7 +643,6 @@ export type PodcastSettingsQueryVariables = Exact<{ [key: string]: never; }>;
 export type PodcastSettingsQuery = { podcastSettings: { id: string, category: string | null, copyrightText: string | null, description: string | null, explicit: string | null, feedLink: string | null, generator: string | null, itunesEmail: string | null, itunesName: string | null, language: string | null, managingEditor: string | null, title: string | null, websiteLink: string | null, image: { id: string, destination: string, fileName: string, type: string, crops: Array<{ fileName: string, width: number }> } | null } };
 
 export type UpdatePodcastSettingsMutationVariables = Exact<{
-  id: string;
   input: Types.PodcastSettingsInput;
 }>;
 

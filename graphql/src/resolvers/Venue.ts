@@ -140,8 +140,7 @@ const resolvers = {
 
     async removeVenue(_, { ids }) {
       // A show needs its venue, which the database holds to
-      const venueIds = ids.filter((id) => id !== null);
-      if (venueIds.length && (await db.count(shows, { where: inList('venueId', venueIds) }))) {
+      if (ids.length && (await db.count(shows, { where: inList('venueId', ids) }))) {
         throw badInput(
           "A venue with shows can't be deleted. Move its shows to another venue, or delete them, first."
         );
