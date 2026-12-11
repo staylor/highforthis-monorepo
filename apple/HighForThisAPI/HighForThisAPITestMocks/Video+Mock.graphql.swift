@@ -12,7 +12,6 @@ nonisolated public final class Video: MockObject {
   public struct MockFields: Sendable {
     @Field<String>("dataId") public var dataId
     @Field<String>("id") public var id
-    @Field<String>("slug") public var slug
     @Field<[VideoThumbnail]>("thumbnails") public var thumbnails
     @Field<String>("title") public var title
   }
@@ -22,14 +21,12 @@ public extension Mock where O == Video {
   convenience init(
     dataId: String = "",
     id: String = "",
-    slug: String = "",
     thumbnails: [Mock<VideoThumbnail>] = [],
     title: String = ""
   ) {
     self.init()
     _setScalar(dataId, for: \.dataId)
     _setScalar(id, for: \.id)
-    _setScalar(slug, for: \.slug)
     _setList(thumbnails, for: \.thumbnails)
     _setScalar(title, for: \.title)
   }

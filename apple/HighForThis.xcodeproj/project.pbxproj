@@ -138,11 +138,11 @@
 			membershipExceptions = (
 				API/AppConfiguration.swift,
 				API/HighForThisClient.swift,
+				Fixtures/UITestFixtures.swift,
 				Localizable.xcstrings,
 				Models/DateFormats.swift,
 				Models/NextShowMemory.swift,
 				Models/ShowSummary.swift,
-				PreviewSupport/UITestFixtures.swift,
 				PrivacyInfo.xcprivacy,
 				Utilities/Logging.swift,
 				"Utilities/URL+Web.swift",
@@ -974,7 +974,6 @@
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
 				SUPPORTED_PLATFORMS = "watchos watchsimulator";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
-				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 6.0;
@@ -995,7 +994,6 @@
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
 				SUPPORTED_PLATFORMS = "watchos watchsimulator";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
-				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 6.0;

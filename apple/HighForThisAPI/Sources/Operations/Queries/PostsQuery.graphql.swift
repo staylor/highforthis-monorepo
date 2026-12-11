@@ -8,7 +8,8 @@ nonisolated public struct PostsQuery: GraphQLQuery {
   public static let operationName: String = "Posts"
   public static let operationDocument: ApolloAPI.OperationDocument = .init(
     definition: .init(
-      #"query Posts($after: String, $first: Int!) { posts(after: $after, first: $first, status: PUBLISH) { __typename edges { __typename node { __typename id date slug title editorState { __typename root { __typename children { __typename ... on AlbumNode { album { __typename id artwork { __typename height url width } } } ... on ImageNode { image { __typename id destination fileName crops { __typename fileName width } } } } } } featuredMedia { __typename id destination ... on ImageUpload { fileName crops { __typename fileName width } } } } } pageInfo { __typename endCursor hasNextPage } } }"#
+      #"query Posts($after: String, $first: Int!) { posts(after: $after, first: $first, status: PUBLISH) { __typename edges { __typename node { __typename id date slug title editorState { __typename root { __typename children { __typename ... on AlbumNode { album { __typename id artwork { __typename ...Artwork_artwork } } } ... on ImageNode { image { __typename id destination fileName crops { __typename fileName width } } } } } } featuredMedia { __typename id destination ... on ImageUpload { fileName crops { __typename fileName width } } } } } pageInfo { __typename endCursor hasNextPage } } }"#,
+      fragments: [Artwork_artwork.self]
     ))
 
   public var after: GraphQLNullable<String>
@@ -216,17 +217,23 @@ nonisolated public struct PostsQuery: GraphQLQuery {
                       @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Objects.AppleMusicArtwork }
                       @_spi(Execution) public static var __selections: [ApolloAPI.Selection] { [
                         .field("__typename", String.self),
-                        .field("height", Int?.self),
-                        .field("url", String?.self),
-                        .field("width", Int?.self),
+                        .fragment(Artwork_artwork.self),
                       ] }
                       @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
-                        PostsQuery.Data.Posts.Edge.Node.EditorState.Root.Child.AsAlbumNode.Album.Artwork.self
+                        PostsQuery.Data.Posts.Edge.Node.EditorState.Root.Child.AsAlbumNode.Album.Artwork.self,
+                        Artwork_artwork.self
                       ] }
 
                       public var height: Int? { __data["height"] }
                       public var url: String? { __data["url"] }
                       public var width: Int? { __data["width"] }
+
+                      public struct Fragments: FragmentContainer {
+                        @_spi(Unsafe) public let __data: DataDict
+                        @_spi(Unsafe) public init(_dataDict: DataDict) { __data = _dataDict }
+
+                        public var artwork_artwork: Artwork_artwork { _toFragment() }
+                      }
                     }
                   }
                 }

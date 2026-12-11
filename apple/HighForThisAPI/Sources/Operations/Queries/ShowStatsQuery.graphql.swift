@@ -9,7 +9,7 @@ nonisolated public struct ShowStatsQuery: GraphQLQuery {
   public static let operationDocument: ApolloAPI.OperationDocument = .init(
     definition: .init(
       #"query ShowStats($leaders: Int!) { artistLeaders: showStats(entity: ARTIST, first: $leaders) { __typename ...StatsLeader_stat } artists: showStats(entity: ARTIST) { __typename ...StatsLineup_stat } showTotals { __typename artists firstLocalDate shows venues } venueLeaders: showStats(entity: VENUE, first: $leaders) { __typename ...StatsLeader_stat } venues: showStats(entity: VENUE) { __typename ...StatsLineup_stat } }"#,
-      fragments: [StatsLeader_stat.self, StatsLineup_stat.self]
+      fragments: [Artwork_artwork.self, StatsLeader_stat.self, StatsLineup_stat.self]
     ))
 
   public var leaders: Int32
@@ -62,22 +62,97 @@ nonisolated public struct ShowStatsQuery: GraphQLQuery {
       ] }
       @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
         ShowStatsQuery.Data.ArtistLeader.self,
-        StatsLeader_stat.self
+        StatsLeader_stat.self,
+        StatsLineup_stat.self
       ] }
 
-      public var count: Int { __data["count"] }
       public var firstLocalDate: String { __data["firstLocalDate"] }
       public var lastLocalDate: String { __data["lastLocalDate"] }
       public var entity: Entity { __data["entity"] }
+      public var count: Int { __data["count"] }
 
       public struct Fragments: FragmentContainer {
         @_spi(Unsafe) public let __data: DataDict
         @_spi(Unsafe) public init(_dataDict: DataDict) { __data = _dataDict }
 
         public var statsLeader_stat: StatsLeader_stat { _toFragment() }
+        public var statsLineup_stat: StatsLineup_stat { _toFragment() }
       }
 
-      public typealias Entity = StatsLeader_stat.Entity
+      /// ArtistLeader.Entity
+      ///
+      /// Parent Type: `ShowEntity`
+      nonisolated public struct Entity: HighForThisAPI.SelectionSet {
+        @_spi(Unsafe) public let __data: DataDict
+        @_spi(Unsafe) public init(_dataDict: DataDict) { __data = _dataDict }
+
+        @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Unions.ShowEntity }
+        @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
+          ShowStatsQuery.Data.ArtistLeader.Entity.self
+        ] }
+
+        public var asArtist: AsArtist? { _asInlineFragment() }
+        public var asVenue: AsVenue? { _asInlineFragment() }
+
+        /// ArtistLeader.Entity.AsArtist
+        ///
+        /// Parent Type: `Artist`
+        nonisolated public struct AsArtist: HighForThisAPI.InlineFragment, ApolloAPI.CompositeInlineFragment {
+          @_spi(Unsafe) public let __data: DataDict
+          @_spi(Unsafe) public init(_dataDict: DataDict) { __data = _dataDict }
+
+          public typealias RootEntityType = ShowStatsQuery.Data.ArtistLeader.Entity
+          @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Objects.Artist }
+          @_spi(Execution) public static var __mergedSources: [any ApolloAPI.SelectionSet.Type] { [
+            StatsLeader_stat.Entity.AsArtist.self,
+            StatsLineup_stat.Entity.AsArtist.self
+          ] }
+          @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
+            ShowStatsQuery.Data.ArtistLeader.Entity.self,
+            ShowStatsQuery.Data.ArtistLeader.Entity.AsArtist.self,
+            StatsLeader_stat.Entity.self,
+            StatsLeader_stat.Entity.AsArtist.self,
+            StatsLineup_stat.Entity.self,
+            StatsLineup_stat.Entity.AsArtist.self
+          ] }
+
+          public var id: String { __data["id"] }
+          public var appleMusic: AppleMusic? { __data["appleMusic"] }
+          public var name: String { __data["name"] }
+          public var slug: String { __data["slug"] }
+
+          public typealias AppleMusic = StatsLeader_stat.Entity.AsArtist.AppleMusic
+        }
+
+        /// ArtistLeader.Entity.AsVenue
+        ///
+        /// Parent Type: `Venue`
+        nonisolated public struct AsVenue: HighForThisAPI.InlineFragment, ApolloAPI.CompositeInlineFragment {
+          @_spi(Unsafe) public let __data: DataDict
+          @_spi(Unsafe) public init(_dataDict: DataDict) { __data = _dataDict }
+
+          public typealias RootEntityType = ShowStatsQuery.Data.ArtistLeader.Entity
+          @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Objects.Venue }
+          @_spi(Execution) public static var __mergedSources: [any ApolloAPI.SelectionSet.Type] { [
+            StatsLeader_stat.Entity.AsVenue.self,
+            StatsLineup_stat.Entity.AsVenue.self
+          ] }
+          @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
+            ShowStatsQuery.Data.ArtistLeader.Entity.self,
+            ShowStatsQuery.Data.ArtistLeader.Entity.AsVenue.self,
+            StatsLeader_stat.Entity.self,
+            StatsLeader_stat.Entity.AsVenue.self,
+            StatsLineup_stat.Entity.self,
+            StatsLineup_stat.Entity.AsVenue.self
+          ] }
+
+          public var id: String { __data["id"] }
+          public var city: String? { __data["city"] }
+          public var state: String? { __data["state"] }
+          public var name: String { __data["name"] }
+          public var slug: String { __data["slug"] }
+        }
+      }
     }
 
     /// Artist
@@ -149,22 +224,97 @@ nonisolated public struct ShowStatsQuery: GraphQLQuery {
       ] }
       @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
         ShowStatsQuery.Data.VenueLeader.self,
-        StatsLeader_stat.self
+        StatsLeader_stat.self,
+        StatsLineup_stat.self
       ] }
 
-      public var count: Int { __data["count"] }
       public var firstLocalDate: String { __data["firstLocalDate"] }
       public var lastLocalDate: String { __data["lastLocalDate"] }
       public var entity: Entity { __data["entity"] }
+      public var count: Int { __data["count"] }
 
       public struct Fragments: FragmentContainer {
         @_spi(Unsafe) public let __data: DataDict
         @_spi(Unsafe) public init(_dataDict: DataDict) { __data = _dataDict }
 
         public var statsLeader_stat: StatsLeader_stat { _toFragment() }
+        public var statsLineup_stat: StatsLineup_stat { _toFragment() }
       }
 
-      public typealias Entity = StatsLeader_stat.Entity
+      /// VenueLeader.Entity
+      ///
+      /// Parent Type: `ShowEntity`
+      nonisolated public struct Entity: HighForThisAPI.SelectionSet {
+        @_spi(Unsafe) public let __data: DataDict
+        @_spi(Unsafe) public init(_dataDict: DataDict) { __data = _dataDict }
+
+        @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Unions.ShowEntity }
+        @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
+          ShowStatsQuery.Data.VenueLeader.Entity.self
+        ] }
+
+        public var asArtist: AsArtist? { _asInlineFragment() }
+        public var asVenue: AsVenue? { _asInlineFragment() }
+
+        /// VenueLeader.Entity.AsArtist
+        ///
+        /// Parent Type: `Artist`
+        nonisolated public struct AsArtist: HighForThisAPI.InlineFragment, ApolloAPI.CompositeInlineFragment {
+          @_spi(Unsafe) public let __data: DataDict
+          @_spi(Unsafe) public init(_dataDict: DataDict) { __data = _dataDict }
+
+          public typealias RootEntityType = ShowStatsQuery.Data.VenueLeader.Entity
+          @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Objects.Artist }
+          @_spi(Execution) public static var __mergedSources: [any ApolloAPI.SelectionSet.Type] { [
+            StatsLeader_stat.Entity.AsArtist.self,
+            StatsLineup_stat.Entity.AsArtist.self
+          ] }
+          @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
+            ShowStatsQuery.Data.VenueLeader.Entity.self,
+            ShowStatsQuery.Data.VenueLeader.Entity.AsArtist.self,
+            StatsLeader_stat.Entity.self,
+            StatsLeader_stat.Entity.AsArtist.self,
+            StatsLineup_stat.Entity.self,
+            StatsLineup_stat.Entity.AsArtist.self
+          ] }
+
+          public var id: String { __data["id"] }
+          public var appleMusic: AppleMusic? { __data["appleMusic"] }
+          public var name: String { __data["name"] }
+          public var slug: String { __data["slug"] }
+
+          public typealias AppleMusic = StatsLeader_stat.Entity.AsArtist.AppleMusic
+        }
+
+        /// VenueLeader.Entity.AsVenue
+        ///
+        /// Parent Type: `Venue`
+        nonisolated public struct AsVenue: HighForThisAPI.InlineFragment, ApolloAPI.CompositeInlineFragment {
+          @_spi(Unsafe) public let __data: DataDict
+          @_spi(Unsafe) public init(_dataDict: DataDict) { __data = _dataDict }
+
+          public typealias RootEntityType = ShowStatsQuery.Data.VenueLeader.Entity
+          @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Objects.Venue }
+          @_spi(Execution) public static var __mergedSources: [any ApolloAPI.SelectionSet.Type] { [
+            StatsLeader_stat.Entity.AsVenue.self,
+            StatsLineup_stat.Entity.AsVenue.self
+          ] }
+          @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
+            ShowStatsQuery.Data.VenueLeader.Entity.self,
+            ShowStatsQuery.Data.VenueLeader.Entity.AsVenue.self,
+            StatsLeader_stat.Entity.self,
+            StatsLeader_stat.Entity.AsVenue.self,
+            StatsLineup_stat.Entity.self,
+            StatsLineup_stat.Entity.AsVenue.self
+          ] }
+
+          public var id: String { __data["id"] }
+          public var city: String? { __data["city"] }
+          public var state: String? { __data["state"] }
+          public var name: String { __data["name"] }
+          public var slug: String { __data["slug"] }
+        }
+      }
     }
 
     /// Venue

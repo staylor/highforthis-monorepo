@@ -9,11 +9,8 @@ query Show($id: String!) {
       slug
       appleMusic {
         id
-        url
         artwork {
-          height
-          url
-          width
+          ...Artwork_artwork
         }
       }
     }

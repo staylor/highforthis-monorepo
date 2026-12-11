@@ -2,15 +2,12 @@ query Artist($slug: String!) {
   artist(slug: $slug) {
     id
     name
-    slug
     website
     appleMusic {
       id
       url
       artwork {
-        height
-        url
-        width
+        ...Artwork_artwork
       }
     }
   }

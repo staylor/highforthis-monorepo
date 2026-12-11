@@ -6,7 +6,7 @@
 
 nonisolated public struct StatsLeader_stat: HighForThisAPI.SelectionSet, Fragment {
   public static var fragmentDefinition: StaticString {
-    #"fragment StatsLeader_stat on ShowStat { __typename count firstLocalDate lastLocalDate entity { __typename ... on Artist { id name slug appleMusic { __typename id artwork { __typename height url width } } } ... on Venue { id city name slug state } } }"#
+    #"fragment StatsLeader_stat on ShowStat { __typename ...StatsLineup_stat firstLocalDate lastLocalDate entity { __typename ... on Artist { id appleMusic { __typename id artwork { __typename ...Artwork_artwork } } } ... on Venue { id city state } } }"#
   }
 
   @_spi(Unsafe) public let __data: DataDict
@@ -15,19 +15,27 @@ nonisolated public struct StatsLeader_stat: HighForThisAPI.SelectionSet, Fragmen
   @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Objects.ShowStat }
   @_spi(Execution) public static var __selections: [ApolloAPI.Selection] { [
     .field("__typename", String.self),
-    .field("count", Int.self),
     .field("firstLocalDate", String.self),
     .field("lastLocalDate", String.self),
     .field("entity", Entity.self),
+    .fragment(StatsLineup_stat.self),
   ] }
   @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
-    StatsLeader_stat.self
+    StatsLeader_stat.self,
+    StatsLineup_stat.self
   ] }
 
-  public var count: Int { __data["count"] }
   public var firstLocalDate: String { __data["firstLocalDate"] }
   public var lastLocalDate: String { __data["lastLocalDate"] }
   public var entity: Entity { __data["entity"] }
+  public var count: Int { __data["count"] }
+
+  public struct Fragments: FragmentContainer {
+    @_spi(Unsafe) public let __data: DataDict
+    @_spi(Unsafe) public init(_dataDict: DataDict) { __data = _dataDict }
+
+    public var statsLineup_stat: StatsLineup_stat { _toFragment() }
+  }
 
   /// Entity
   ///
@@ -60,19 +68,19 @@ nonisolated public struct StatsLeader_stat: HighForThisAPI.SelectionSet, Fragmen
       @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Objects.Artist }
       @_spi(Execution) public static var __selections: [ApolloAPI.Selection] { [
         .field("id", String.self),
-        .field("name", String.self),
-        .field("slug", String.self),
         .field("appleMusic", AppleMusic?.self),
       ] }
       @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
         StatsLeader_stat.Entity.self,
-        StatsLeader_stat.Entity.AsArtist.self
+        StatsLeader_stat.Entity.AsArtist.self,
+        StatsLineup_stat.Entity.self,
+        StatsLineup_stat.Entity.AsArtist.self
       ] }
 
       public var id: String { __data["id"] }
+      public var appleMusic: AppleMusic? { __data["appleMusic"] }
       public var name: String { __data["name"] }
       public var slug: String { __data["slug"] }
-      public var appleMusic: AppleMusic? { __data["appleMusic"] }
 
       /// Entity.AsArtist.AppleMusic
       ///
@@ -104,17 +112,23 @@ nonisolated public struct StatsLeader_stat: HighForThisAPI.SelectionSet, Fragmen
           @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Objects.AppleMusicArtwork }
           @_spi(Execution) public static var __selections: [ApolloAPI.Selection] { [
             .field("__typename", String.self),
-            .field("height", Int?.self),
-            .field("url", String?.self),
-            .field("width", Int?.self),
+            .fragment(Artwork_artwork.self),
           ] }
           @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
-            StatsLeader_stat.Entity.AsArtist.AppleMusic.Artwork.self
+            StatsLeader_stat.Entity.AsArtist.AppleMusic.Artwork.self,
+            Artwork_artwork.self
           ] }
 
           public var height: Int? { __data["height"] }
           public var url: String? { __data["url"] }
           public var width: Int? { __data["width"] }
+
+          public struct Fragments: FragmentContainer {
+            @_spi(Unsafe) public let __data: DataDict
+            @_spi(Unsafe) public init(_dataDict: DataDict) { __data = _dataDict }
+
+            public var artwork_artwork: Artwork_artwork { _toFragment() }
+          }
         }
       }
     }
@@ -131,20 +145,20 @@ nonisolated public struct StatsLeader_stat: HighForThisAPI.SelectionSet, Fragmen
       @_spi(Execution) public static var __selections: [ApolloAPI.Selection] { [
         .field("id", String.self),
         .field("city", String?.self),
-        .field("name", String.self),
-        .field("slug", String.self),
         .field("state", String?.self),
       ] }
       @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
         StatsLeader_stat.Entity.self,
-        StatsLeader_stat.Entity.AsVenue.self
+        StatsLeader_stat.Entity.AsVenue.self,
+        StatsLineup_stat.Entity.self,
+        StatsLineup_stat.Entity.AsVenue.self
       ] }
 
       public var id: String { __data["id"] }
       public var city: String? { __data["city"] }
+      public var state: String? { __data["state"] }
       public var name: String { __data["name"] }
       public var slug: String { __data["slug"] }
-      public var state: String? { __data["state"] }
     }
   }
 }

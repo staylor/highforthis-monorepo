@@ -4,13 +4,10 @@ fragment ShowList_show on Show {
   artists {
     id
     name
-    slug
     appleMusic {
       id
       artwork {
-        height
-        url
-        width
+        ...Artwork_artwork
       }
     }
   }
@@ -22,7 +19,6 @@ fragment ShowList_show on Show {
     address
     city
     name
-    slug
     state
   }
 }

@@ -35,7 +35,7 @@ final class PodcastPlayer {
     #elseif os(iOS) || os(tvOS)
     @ObservationIgnored private var nowPlayingSession: MPNowPlayingSession?
     #endif
-    #if os(iOS) || os(tvOS) || os(watchOS)
+    #if !os(macOS)
     @ObservationIgnored private var remoteCommands: [(command: MPRemoteCommand, target: Any)] = []
     @ObservationIgnored private var resumeAfterInterruption = false
     #endif
@@ -55,7 +55,7 @@ final class PodcastPlayer {
             }
         }
         observePlaybackEvents()
-        #if os(iOS) || os(tvOS) || os(watchOS)
+        #if !os(macOS)
         configureRemoteCommands()
         observeAudioSession()
         #endif
@@ -65,7 +65,7 @@ final class PodcastPlayer {
         activation?.cancel()
         if let timeObserver { player.removeTimeObserver(timeObserver) }
         for observer in observers { NotificationCenter.default.removeObserver(observer) }
-        #if os(iOS) || os(tvOS) || os(watchOS)
+        #if !os(macOS)
         for (command, target) in remoteCommands { command.removeTarget(target) }
         #endif
     }
@@ -148,7 +148,7 @@ final class PodcastPlayer {
         isPreparing = false
         wantsPlayback = false
         player.pause()
-        #if os(iOS) || os(tvOS) || os(watchOS)
+        #if !os(macOS)
         resumeAfterInterruption = false
         #endif
         let revision = revision
@@ -190,7 +190,7 @@ final class PodcastPlayer {
         pause()
         let item = AVPlayerItem(url: episode.url)
         #if os(iOS) || os(tvOS)
-        item.nowPlayingInfo = [MPMediaItemPropertyTitle: episode.title, MPMediaItemPropertyArtist: "High For This"]
+        item.nowPlayingInfo = [MPMediaItemPropertyTitle: episode.title, MPMediaItemPropertyArtist: String(localized: .appName)]
         #endif
         self.episode = episode
         elapsed = 0
@@ -213,7 +213,7 @@ final class PodcastPlayer {
         guard let episode else { return }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = [
             MPMediaItemPropertyTitle: episode.title,
-            MPMediaItemPropertyArtist: "High For This",
+            MPMediaItemPropertyArtist: String(localized: .appName),
             MPMediaItemPropertyPlaybackDuration: duration,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: elapsed,
             MPNowPlayingInfoPropertyPlaybackRate: player.timeControlStatus == .playing ? player.rate : 0,
@@ -252,7 +252,7 @@ final class PodcastPlayer {
         Logger.playback.error("Playback failed: \(error.localizedDescription)")
     }
 
-    #if os(iOS) || os(tvOS) || os(watchOS)
+    #if !os(macOS)
     private func configureRemoteCommands() {
         #if os(watchOS)
         // MPNowPlayingSession is unavailable on watchOS. Publish when playback actually starts, buffers or pauses.
@@ -335,7 +335,7 @@ private actor PlaybackAudioSession {
     func setActive(_ active: Bool, revision: Int) async throws {
         guard revision >= self.revision else { return }
         self.revision = revision
-        #if os(iOS) || os(tvOS) || os(watchOS)
+        #if !os(macOS)
         #if os(watchOS)
         // Activation may wait for the route picker. Finish it before applying a newer play or pause.
         if let activation {

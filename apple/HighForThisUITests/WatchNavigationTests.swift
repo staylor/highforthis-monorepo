@@ -1,7 +1,7 @@
 #if os(watchOS)
 import XCTest
 
-nonisolated final class WatchNavigationTests: XCTestCase {
+final class WatchNavigationTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
     }

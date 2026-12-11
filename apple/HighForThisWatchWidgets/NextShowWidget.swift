@@ -34,8 +34,8 @@ private struct NextShowEntry: TimelineEntry {
 private struct NextShowProvider: TimelineProvider {
     func placeholder(in context: Context) -> NextShowEntry {
         let now = Date()
-        let day = VenueDay(now.formatted(.iso8601.year().month().day().dateSeparator(.dash)))
-        let sample = FeaturedShow(id: nil, title: String(localized: .nextShow), venue: String(localized: .venue), day: day)
+        let sample = FeaturedShow(
+            id: nil, title: String(localized: .nextShow), venue: String(localized: .venue), day: VenueDay(newYorkDayOf: now))
         return NextShowEntry(date: now, show: sample)
     }
 
@@ -95,15 +95,15 @@ private struct NextShowFace: View {
                 switch family {
                 case .accessoryCircular:
                     VStack(spacing: 0) {
-                        Text(day.formatted(.dateTime.month(.abbreviated))).font(.caption)
+                        Text(day.formatted(.showShortMonth)).font(.caption)
                         Text(day.formatted(.showDayNumber)).font(.title2.bold())
                     }
-                    .accessibilityLabel(Text(.dateAndVenue(day.formatted(.showSpokenDay), show.title)))
+                    .accessibilityLabel(Text(.dateAndShow(day.formatted(.showSpokenDay), show.title)))
                 case .accessoryInline:
-                    Text(.dateAndVenue(day.formatted(.dateTime.month(.abbreviated).day()), show.title))
+                    Text(.dateAndShow(day.formatted(.showShortDay), show.title))
                 default:
                     VStack(alignment: .leading) {
-                        Label(day.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()), systemImage: "calendar")
+                        Label(day.formatted(.showDayWithoutYear), systemImage: "calendar")
                             .font(.caption).widgetAccentable()
                         Text(show.title).font(.headline)
                         Text(show.venue).font(.caption)

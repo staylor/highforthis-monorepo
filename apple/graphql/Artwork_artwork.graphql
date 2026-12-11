@@ -1,0 +1,5 @@
+fragment Artwork_artwork on AppleMusicArtwork {
+  height
+  url
+  width
+}

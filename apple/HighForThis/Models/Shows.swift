@@ -8,8 +8,7 @@ nonisolated extension ShowList_show: ShowSummary {
     /// The main artist's Apple Music artwork, at most `maximumWidth` pixels wide. The main artist is the first, as on
     /// the website, so a show whose main artist has none has none, rather than another artist's.
     func headlinerArtwork(maximumWidth: Int) -> Artwork? {
-        guard let artwork = artists.first?.appleMusic?.artwork else { return nil }
-        return Artwork(template: artwork.url, width: artwork.width, height: artwork.height, maximumWidth: maximumWidth)
+        artists.first?.appleMusic?.artwork?.fragments.artwork_artwork.template?.artwork(maximumWidth: maximumWidth)
     }
 
     /// Where the show is: its venue's city and state.
@@ -64,7 +63,8 @@ nonisolated struct ShowMonth: Identifiable {
     }
 }
 
-/// CarPlay displays venue days in API order, with each day's shows sorted by headline.
+/// The shows on one of the venues' days, in the API's order of days, each day's shows sorted by headline. CarPlay
+/// sections its list by them, and the show lists' months are made of them.
 nonisolated struct ShowDay: Identifiable {
     let date: VenueDay
     let shows: [ShowList_show]

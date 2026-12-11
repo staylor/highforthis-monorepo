@@ -1,10 +1,8 @@
 fragment Video_video on Video {
   id
   dataId
-  slug
   title
   thumbnails {
-    height
     url
     width
   }

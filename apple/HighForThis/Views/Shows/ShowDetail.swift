@@ -46,10 +46,7 @@ struct ShowDetail: View {
 extension ShowQuery.Data.Show {
     /// The first artist's artwork that Apple Music has.
     fileprivate var artwork: ArtworkTemplate? {
-        artists.lazy
-            .compactMap(\.appleMusic?.artwork)
-            .compactMap { ArtworkTemplate(template: $0.url, width: $0.width, height: $0.height) }
-            .first
+        artists.lazy.compactMap(\.appleMusic?.artwork?.fragments.artwork_artwork.template).first
     }
 }
 

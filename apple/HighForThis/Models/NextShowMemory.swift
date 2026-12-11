@@ -32,7 +32,7 @@ nonisolated struct NextShowMemory: Codable, Equatable {
     /// The show to keep showing when a fetch fails: the last one found, while its day hasn't passed in New York, where
     /// the API's list of shows to come changes at midnight
     func fallback(at now: Date) -> Show? {
-        guard let show, show.localDate >= now.formatted(Self.newYorkDay) else { return nil }
+        guard let show, show.localDate >= VenueDay(newYorkDayOf: now).iso else { return nil }
         return show
     }
 
@@ -41,7 +41,6 @@ nonisolated struct NextShowMemory: Codable, Equatable {
         [15.0, 30, 60][min(max(failures, 1), 3) - 1] * 60
     }
 
-    private static let newYorkDay = Date.ISO8601FormatStyle(timeZone: .newYork).year().month().day().dateSeparator(.dash)
     private static let key = "nextShowMemory"
 
     /// What an earlier run kept, or nothing when there's nothing it can read
