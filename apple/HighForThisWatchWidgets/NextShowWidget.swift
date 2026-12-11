@@ -34,7 +34,7 @@ private struct NextShowEntry: TimelineEntry {
 private struct NextShowProvider: TimelineProvider {
     func placeholder(in context: Context) -> NextShowEntry {
         let now = Date()
-        let day = VenueDay(now.formatted(.iso8601.year().month().day().dateSeparator(.dash)))
+        let day = VenueDay(now.formatted(NextShowMemory.newYorkDay))
         let sample = FeaturedShow(id: nil, title: String(localized: .nextShow), venue: String(localized: .venue), day: day)
         return NextShowEntry(date: now, show: sample)
     }

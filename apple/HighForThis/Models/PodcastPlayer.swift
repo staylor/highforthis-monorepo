@@ -190,7 +190,7 @@ final class PodcastPlayer {
         pause()
         let item = AVPlayerItem(url: episode.url)
         #if os(iOS) || os(tvOS)
-        item.nowPlayingInfo = [MPMediaItemPropertyTitle: episode.title, MPMediaItemPropertyArtist: "High For This"]
+        item.nowPlayingInfo = [MPMediaItemPropertyTitle: episode.title, MPMediaItemPropertyArtist: String(localized: .appName)]
         #endif
         self.episode = episode
         elapsed = 0
@@ -213,7 +213,7 @@ final class PodcastPlayer {
         guard let episode else { return }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = [
             MPMediaItemPropertyTitle: episode.title,
-            MPMediaItemPropertyArtist: "High For This",
+            MPMediaItemPropertyArtist: String(localized: .appName),
             MPMediaItemPropertyPlaybackDuration: duration,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: elapsed,
             MPNowPlayingInfoPropertyPlaybackRate: player.timeControlStatus == .playing ? player.rate : 0,

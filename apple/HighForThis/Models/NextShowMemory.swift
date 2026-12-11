@@ -41,7 +41,7 @@ nonisolated struct NextShowMemory: Codable, Equatable {
         [15.0, 30, 60][min(max(failures, 1), 3) - 1] * 60
     }
 
-    private static let newYorkDay = Date.ISO8601FormatStyle(timeZone: .newYork).year().month().day().dateSeparator(.dash)
+    static let newYorkDay = Date.ISO8601FormatStyle(timeZone: .newYork).year().month().day().dateSeparator(.dash)
     private static let key = "nextShowMemory"
 
     /// What an earlier run kept, or nothing when there's nothing it can read
