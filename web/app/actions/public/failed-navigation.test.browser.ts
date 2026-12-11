@@ -13,13 +13,24 @@ function page() {
   const events = new EventTarget();
   const navigation = new EventTarget();
   const loads: string[] = [];
-  loadFailedPages(navigation, {
-    addEventListener: events.addEventListener.bind(events) as Window['addEventListener'],
-    location: {
-      reload: () => loads.push('reload'),
-      replace: (url) => loads.push(`replace ${url}`),
+  const dispatch = (info?: unknown) =>
+    navigation.dispatchEvent(Object.assign(new Event('navigate'), { info }));
+  loadFailedPages(
+    {
+      addEventListener: navigation.addEventListener.bind(navigation),
+      reload(options) {
+        loads.push('reload');
+        dispatch(options?.info);
+        return {};
+      },
+      navigate(url, options) {
+        loads.push(`${options?.history} ${url}`);
+        dispatch(options?.info);
+        return {};
+      },
     },
-  });
+    events
+  );
   // After Remix's place in the queue: what Remix would hear
   let heard = 0;
   navigation.addEventListener('navigate', () => {
@@ -28,18 +39,8 @@ function page() {
 
   return {
     loads,
-    /** How many of these navigations Remix heard of. */
-    remixHears(count: number) {
-      heard = 0;
-      for (let index = 0; index < count; index += 1) {
-        navigation.dispatchEvent(new Event('navigate'));
-      }
-      return heard;
-    },
-    /** The page shown again: out of the browser's cache of pages that were left, or not. */
-    shownAgain(persisted: boolean) {
-      events.dispatchEvent(Object.assign(new Event('pageshow'), { persisted }));
-    },
+    dispatch,
+    remixHeard: () => heard,
     /** A navigation Remix took, as its event tells of it. Gives the event and what settles it. */
     navigate(init: { method: string; formData?: FormData }) {
       const finished = Promise.withResolvers<AbortSignal>();
@@ -114,40 +115,25 @@ describe('loadFailedPages', () => {
   it('goes on to the page a post was sent on to, when that page fails', async (t) => {
     const address = new URL('/admin/artist/a1?message=updated', location.href).href;
     const formData = await sentOn(t, address);
-    const { loads, navigate } = page();
+    const { loads, navigate, remixHeard } = page();
 
     const post = navigate({ method: 'post', formData });
     await post.failed();
     assert.deepEqual(loads, [`replace ${address}`]);
+    assert.equal(remixHeard(), 0);
     assert.equal(unanswered(post.event), false);
   });
 
-  it('keeps Remix from taking the load for its own', async () => {
-    const { navigate, remixHears } = page();
-    assert.equal(remixHears(2), 2);
-
+  it('bypasses Remix only for the fallback, even when the document stays open', async () => {
+    const { loads, navigate, dispatch, remixHeard } = page();
     await navigate({ method: 'get' }).failed();
-    assert.equal(remixHears(2), 0);
-  });
+    assert.equal(remixHeard(), 0);
 
-  it('loads a page once, whatever fails after', async () => {
-    const { loads, navigate } = page();
-    await navigate({ method: 'get' }).failed();
-    await navigate({ method: 'get' }).failed();
-    assert.deepEqual(loads, ['reload']);
-  });
-
-  // Back, after the page that was loaded in full: the browser can show this one as it was left
-  it("lets Remix navigate again in a page that comes back from the browser's cache", async () => {
-    const { loads, navigate, remixHears, shownAgain } = page();
-    await navigate({ method: 'get' }).failed();
-    shownAgain(false);
-    assert.equal(remixHears(1), 0);
-
-    shownAgain(true);
-    assert.equal(remixHears(1), 1);
+    dispatch();
+    assert.equal(remixHeard(), 1);
     await navigate({ method: 'get' }).failed();
     assert.deepEqual(loads, ['reload', 'reload']);
+    assert.equal(remixHeard(), 1);
   });
 });
 

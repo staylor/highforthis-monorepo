@@ -7,7 +7,8 @@ import { addedId, field, hydrated } from '../support/ui.ts';
 // shows the next page in the document that's open. Remix turns away every answer of 500 and up,
 // and left alone that leaves the page as it was, saying nothing.
 
-const UNANSWERED = 'Something went wrong, so this may not have gone through. Try again.';
+const UNANSWERED =
+  'We couldn’t confirm whether this went through. Check the result before trying again.';
 
 /**
  * Marks the document that's open, and says whether a later page is still that document: one shown
@@ -97,6 +98,28 @@ test("loads a page in full when navigation can't get it", async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Venues' })).toBeVisible();
   await expect(page).toHaveURL('/admin/venue');
   expect(await still()).toBe(false);
+});
+
+test('keeps client navigation working after a canceled fallback load', async ({ page }) => {
+  await page.goto('/admin/artist/add');
+  await hydrated(page);
+  const still = await sameDocument(page);
+  const sidebar = page.getByRole('complementary');
+
+  // A 204 response cancels the document navigation and leaves the current document in place.
+  await page.route('**/admin/venue', (route) =>
+    route.request().resourceType() === 'document'
+      ? route.fulfill({ status: 204 })
+      : route.abort('failed')
+  );
+  const fallback = page.waitForResponse((response) => response.request().isNavigationRequest());
+  await sidebar.getByRole('link', { name: 'Venues', exact: true }).click();
+  expect((await fallback).status()).toBe(204);
+  expect(await still()).toBe(true);
+
+  await sidebar.getByRole('link', { name: 'Artists', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Artists', exact: true })).toBeVisible();
+  expect(await still()).toBe(true);
 });
 
 test('loads the page a post was sent on to when that page fails under navigation', async ({

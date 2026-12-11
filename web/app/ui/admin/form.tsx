@@ -5,6 +5,7 @@ import { lg, sm, text } from '#/ui/public/styles.ts';
 
 import { getAdmin } from './context.tsx';
 import { Alert } from './page.tsx';
+import { PasswordInput } from './public/password-input.tsx';
 import { checkbox, label, saveButton, select, wideInput } from './public/styles.ts';
 
 // A plain POST form whose fields are described by data. A custom field renders what it's
@@ -33,12 +34,7 @@ export interface Field {
   group?: boolean;
 }
 
-// Fresh key per successful same-path save so a password field doesn't keep what was just saved
-let passwordReset = 0;
-
-function FieldInput(
-  handle: Handle<{ field: Field; value: unknown; id: string; failed?: boolean }>
-) {
+function FieldInput(handle: Handle<{ field: Field; value: unknown; id: string }>) {
   return () => {
     const { field, value, id } = handle.props;
     if (field.type === 'hidden') {
@@ -88,25 +84,8 @@ function FieldInput(
       );
     }
     const autocomplete = field.autoComplete === false ? 'off' : undefined;
-    // A password field never shows the saved value; leaving it empty keeps the password. After a
-    // successful save on the same edit page (?message=...), a fresh key replaces the input so what
-    // was just saved doesn't sit in the field and get submitted again on the next edit.
     if (field.inputType === 'password') {
-      const { url } = getAdmin(handle);
-      const resetKey =
-        !handle.props.failed && url.searchParams.has('message')
-          ? String(++passwordReset)
-          : undefined;
-      return (
-        <input
-          type="password"
-          name={field.prop}
-          autocomplete={autocomplete}
-          data-rmx-key={resetKey}
-          mix={wideInput}
-          id={id}
-        />
-      );
+      return <PasswordInput name={field.prop} id={id} autocomplete={autocomplete} />;
     }
     const props = {
       name: field.prop,
@@ -197,12 +176,7 @@ export function FormField(
             {field.label}
           </label>
         )}
-        <FieldInput
-          field={field}
-          value={fieldValue(field, data, values)}
-          id={id}
-          failed={Boolean(values)}
-        />
+        <FieldInput field={field} value={fieldValue(field, data, values)} id={id} />
       </div>
     );
   };
