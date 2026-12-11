@@ -2,9 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 
-import { mediaExtension, UploadError } from '../mediaTypes';
+import { mediaExtension, UploadError } from '../mediaTypes.ts';
 
-import Upload, { type FileData, type IncomingFile } from './Upload';
+import Upload, { type FileData, type IncomingFile } from './Upload.ts';
 
 export type CropInfo = {
   fileName: string;

@@ -10,6 +10,8 @@ export default createConfig({
   ],
   rules: {
     'i18next/no-literal-string': 'error',
+    // With verbatimModuleSyntax, import { type X } keeps the module as a side-effect import
+    'typescript/no-import-type-side-effects': 'error',
   },
   overrides: [
     {

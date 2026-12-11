@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 
-import env from '#/env';
+import env from '#/env.ts';
 
 const CATALOG = 'https://api.music.apple.com/v1/catalog/us';
 
@@ -84,8 +84,7 @@ export function developerToken() {
       'Set APPLE_MUSIC_KEY_ID, APPLE_MUSIC_TEAM_ID and APPLE_MUSIC_PRIVATE_KEY to search Apple Music.'
     );
   }
-  // Env files hold the key's line breaks as \n
-  return jwt.sign({}, privateKey.replace(/\\n/g, '\n'), {
+  return jwt.sign({}, privateKey, {
     algorithm: 'ES256',
     expiresIn: '1h',
     issuer,

@@ -1,11 +1,11 @@
 import { z } from 'zod';
 
-import env from '#/env';
-import { feedSchedule } from '#/show-schedule';
-import { cached } from '#/utils/cache';
+import env from '#/env.ts';
+import { feedSchedule } from '#/show-schedule.ts';
+import { cached } from '#/utils/cache.ts';
 
-import { fetchText } from './http';
-import type { Listing } from './types';
+import { fetchText } from './http.ts';
+import type { Listing } from './types.ts';
 
 const API = 'https://app.ticketmaster.com/discovery/v2';
 const SOURCE = 'Ticketmaster';

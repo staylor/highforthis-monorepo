@@ -27,7 +27,7 @@ const createMutation = gql`
 `;
 
 const deleteMutation = gql`
-  mutation DeleteThing($ids: [String]!) {
+  mutation DeleteThing($ids: [String!]!) {
     removeThing(ids: $ids)
   }
 `;

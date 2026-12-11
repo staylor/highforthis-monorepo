@@ -1,12 +1,10 @@
 import { and, lt } from 'remix/data-table';
 
-import { createLogger } from '@highforthis/shared/logger';
 import { calendarDate } from '@highforthis/shared/time';
 
-import db from '#/database/db';
-import { shows } from '#/database/tables';
-
-const logger = createLogger({ serviceName: 'graphql' });
+import db from '#/database/db.ts';
+import { shows } from '#/database/tables.ts';
+import logger from '#/logger.ts';
 
 /** Removes the shows from more than 180 days ago that weren't attended. */
 async function cleanupShows() {

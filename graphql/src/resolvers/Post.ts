@@ -1,11 +1,12 @@
-import { ilike, or, type TableRow } from 'remix/data-table';
-import type { Resolvers } from 'types/graphql';
+import type { Database, TableRow } from 'remix/data-table';
 
-import { isAdmin } from '#/authorization';
-import db from '#/database/db';
-import { containing } from '#/database/search';
-import type { Loaded } from '#/database/tables';
+import { isAdmin } from '#/authorization.ts';
+import db from '#/database/db.ts';
+import { anyContaining } from '#/database/search.ts';
+import { uniqueSlug } from '#/database/slugs.ts';
+import type { Loaded } from '#/database/tables.ts';
 import {
+  artists,
   newId,
   postArtists,
   postFeaturedMedia,
@@ -14,19 +15,28 @@ import {
   posts,
   postTagArtist,
   postTags,
-} from '#/database/tables';
-import { getUniqueSlug, slugsIn } from '#/models/utils';
-import { extractText } from '#/utils/lexical';
+} from '#/database/tables.ts';
+import { extractText } from '#/utils/lexical.ts';
+import type { Resolvers } from '#types/graphql.ts';
 
-import { fillAppleMusicLater } from './utils/appleMusicData';
-import { parseConnection } from './utils/collection';
-import { parseInput, removeRows, resolveJoin, unique } from './utils/helpers';
-import resolveTags from './utils/resolveTags';
-import { createPostSchema, updatePostSchema } from './validations';
+import { fillAppleMusicLater } from './utils/appleMusicData.ts';
+import { parseConnection } from './utils/collection.ts';
+import { addList, parseInput, removeRows, replaceList, resolveJoin } from './utils/helpers.ts';
+import { namedRecords } from './utils/named.ts';
+import { createPostSchema, updatePostSchema } from './validations.ts';
 
 type Post = TableRow<typeof posts>;
 
 const postIncludes = { featuredMedia: postMedia, artists: postTags };
+
+/** The IDs of the artists a post's tags name, in order, and of the ones added for new names */
+async function tagArtists(tx: Database, names: readonly string[] | null | undefined) {
+  if (!names?.length) {
+    return { ids: [], added: [] };
+  }
+  const tags = await namedRecords(tx, artists);
+  return { ids: await tags.ids(names), added: tags.added };
+}
 
 /** A post, with its featured media and artists when its query loaded them */
 export type PostSource = Post & {
@@ -69,28 +79,11 @@ const resolvers = {
         query = query.where({ status });
       }
       if (search) {
-        const pattern = containing(search);
-        query = query.where(
-          or(
-            ilike('title', pattern),
-            ilike('slug', pattern),
-            ilike('summary', pattern),
-            ilike('contentBody', pattern)
-          )
-        );
+        query = query.where(anyContaining(search, ['title', 'slug', 'summary', 'contentBody']));
       }
       return parseConnection(
-        {
-          count: () => query.count(),
-          findMany: ({ skip, take }) =>
-            query
-              .with(postIncludes)
-              .orderBy('date', 'desc')
-              .orderBy('id', 'desc')
-              .offset(skip)
-              .limit(take)
-              .all(),
-        },
+        query,
+        query.with(postIncludes).orderBy('date', 'desc').orderBy('id', 'desc'),
         connectionArgs
       );
     },
@@ -122,14 +115,13 @@ const resolvers = {
         date,
         ...rest
       } = parseInput(createPostSchema, input);
-      const slug = await getUniqueSlug(slugsIn(db, posts), rest.title);
+      const slug = await uniqueSlug(db, posts, rest.title);
       const contentBody = editorState ? extractText(editorState) : null;
-      const media = unique(featuredMedia ?? []);
 
-      const newArtists: string[] = [];
       const id = newId();
+      const newArtists: string[] = [];
       await db.transaction(async (tx) => {
-        const artistIds = unique(await resolveTags(tx, inputArtists ?? [], newArtists));
+        const tags = await tagArtists(tx, inputArtists);
         await tx.create(posts, {
           ...rest,
           id,
@@ -138,18 +130,9 @@ const resolvers = {
           editorState: editorState ?? undefined,
           date: typeof date === 'number' ? new Date(date) : new Date(),
         });
-        if (media.length) {
-          await tx.createMany(
-            postFeaturedMedia,
-            media.map((mediaId, position) => ({ postId: id, mediaId, position }))
-          );
-        }
-        if (artistIds.length) {
-          await tx.createMany(
-            postArtists,
-            artistIds.map((artistId, position) => ({ postId: id, artistId, position }))
-          );
-        }
+        await addList(tx, postFeaturedMedia, { postId: id }, 'mediaId', featuredMedia ?? []);
+        await addList(tx, postArtists, { postId: id }, 'artistId', tags.ids);
+        newArtists.push(...tags.added);
       });
       fillAppleMusicLater(newArtists);
       return db.find(posts, id, { with: postIncludes });
@@ -178,24 +161,12 @@ const resolvers = {
       const newArtists: string[] = [];
       const post = await db.transaction(async (tx) => {
         if (featuredMedia !== undefined) {
-          const media = unique(featuredMedia ?? []);
-          await tx.deleteMany(postFeaturedMedia, { where: { postId: id } });
-          if (media.length) {
-            await tx.createMany(
-              postFeaturedMedia,
-              media.map((mediaId, position) => ({ postId: id, mediaId, position }))
-            );
-          }
+          await replaceList(tx, postFeaturedMedia, { postId: id }, 'mediaId', featuredMedia ?? []);
         }
         if (inputArtists !== undefined) {
-          const artistIds = unique(await resolveTags(tx, inputArtists ?? [], newArtists));
-          await tx.deleteMany(postArtists, { where: { postId: id } });
-          if (artistIds.length) {
-            await tx.createMany(
-              postArtists,
-              artistIds.map((artistId, position) => ({ postId: id, artistId, position }))
-            );
-          }
+          const tags = await tagArtists(tx, inputArtists);
+          await replaceList(tx, postArtists, { postId: id }, 'artistId', tags.ids);
+          newArtists.push(...tags.added);
         }
         return tx.update(posts, id, values, { with: postIncludes });
       });

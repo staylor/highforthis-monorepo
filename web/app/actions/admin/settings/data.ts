@@ -24,6 +24,8 @@ const siteSettingsQuery = gql`
   }
 `;
 
+// GraphQL ignores the settings' id, but the release before it requires one, so web sends it until
+// that GraphQL is gone
 const updateSiteSettingsMutation = gql`
   mutation UpdateSiteSettings($id: String!, $input: SiteSettingsInput!) {
     updateSiteSettings(id: $id, input: $input) {

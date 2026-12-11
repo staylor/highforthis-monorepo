@@ -10,7 +10,7 @@ import {
 } from 'remix/form-data-parser/future';
 import { z } from 'zod';
 
-import db from '#/database/db';
+import db from '#/database/db.ts';
 import {
   audioAlbumArtists,
   audioArtists,
@@ -19,21 +19,15 @@ import {
   imageUploadCrops,
   mediaUploads,
   newId,
-} from '#/database/tables';
+} from '#/database/tables.ts';
 
-import { storeFile } from './Storage';
-import mediaAdapter from './adapter';
-import { mediaExtension, UploadError } from './mediaTypes';
-import type { FileData } from './types/Upload';
+import { storeFile } from './Storage.ts';
+import mediaAdapter from './adapter.ts';
+import { assertMedia, UploadError } from './mediaTypes.ts';
+import type { FileData } from './types/Upload.ts';
 
-const imageCropSchema = z.object({
-  fileName: z.string(),
-  fileSize: z.number().int(),
-  width: z.number().int(),
-  height: z.number().int(),
-});
-
-const audioImageSchema = z.object({
+// An image's crop, or a cover image in an audio file, as it was stored
+const storedImageSchema = z.object({
   fileName: z.string(),
   fileSize: z.number().int(),
   width: z.number().int(),
@@ -56,7 +50,7 @@ const uploadFileSchema = z.object({
   height: z.number().int().optional(),
   caption: z.string().optional(),
   altText: z.string().optional(),
-  crops: z.array(imageCropSchema).optional(),
+  crops: z.array(storedImageSchema).optional(),
 
   // Audio-specific
   album: z.string().optional(),
@@ -65,7 +59,7 @@ const uploadFileSchema = z.object({
   artist: z.array(z.string()).optional(),
   albumArtist: z.array(z.string()).optional(),
   genre: z.array(z.string()).optional(),
-  images: z.array(audioImageSchema).optional(),
+  images: z.array(storedImageSchema).optional(),
 });
 
 // Records a stored file in the media library, with an image's crops or an audio file's details
@@ -141,7 +135,7 @@ function refusal(error: unknown): Response | null {
  * bucket carry on while the next file arrives.
  */
 export default async function handleUploads(request: Request, uploadDir: string) {
-  // multer only read multipart bodies, and found no files in anything else
+  // Only a multipart body has files
   if (!/^multipart\//i.test(request.headers.get('content-type') ?? '')) {
     return Response.json([]);
   }
@@ -153,12 +147,8 @@ export default async function handleUploads(request: Request, uploadDir: string)
     if (upload.fieldName !== 'uploads') {
       throw new UploadError(400, `Unexpected field: ${upload.fieldName}`);
     }
-    if (!mediaExtension(upload.type)) {
-      throw new UploadError(
-        415,
-        `Uploads must be images, audio or video, not ${upload.type || 'untyped files'}`
-      );
-    }
+    // Turned down before it streams in, not once it has
+    assertMedia(upload.type);
     // The parser moves on to the next part once this file has streamed in
     const { promise: received, resolve } = Promise.withResolvers<void>();
     const stream = upload.stream().pipeThrough(new TransformStream({ flush: () => resolve() }));

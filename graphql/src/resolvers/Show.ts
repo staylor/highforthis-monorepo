@@ -8,21 +8,18 @@ import {
   or,
   rawSql,
   sql,
-  type Database,
   type Predicate,
-  type SqlStatement,
   type TableColumnName,
   type TableRow,
 } from 'remix/data-table';
 import { compileWhereClause } from 'remix/data-table/sql-helpers';
-import type { Resolvers } from 'types/graphql';
 
 import { calendarDate, plainTime } from '@highforthis/shared/time';
 
-import { oncePerTick } from '#/database/batch';
-import db from '#/database/db';
-import { containing, matching } from '#/database/search';
-import type { Loaded } from '#/database/tables';
+import { oncePerTick } from '#/database/batch.ts';
+import db from '#/database/db.ts';
+import { containing } from '#/database/search.ts';
+import type { Loaded } from '#/database/tables.ts';
 import {
   artists,
   lineupArtist,
@@ -32,20 +29,26 @@ import {
   shows,
   showVenue,
   venues,
-} from '#/database/tables';
-import { getUniqueSlug, slugsIn } from '#/models/utils';
-import { resolveSchedule, type Schedule } from '#/show-schedule';
+} from '#/database/tables.ts';
+import { resolveSchedule, type Schedule } from '#/show-schedule.ts';
+import type { Resolvers } from '#types/graphql.ts';
 
-import { venueBySlug } from './Venue';
-import { fillAppleMusicLater } from './utils/appleMusicData';
-import { type Connection, parseConnection, emptyConnection } from './utils/collection';
-import { badInput, parseInput, removeRows, resolveJoin, unique } from './utils/helpers';
-import { bulkCreateShowsSchema, createShowSchema, updateShowSchema } from './validations';
+import { venueBySlug } from './Venue.ts';
+import { fillAppleMusicLater } from './utils/appleMusicData.ts';
+import { type Connection, parseConnection, emptyConnection } from './utils/collection.ts';
+import {
+  addList,
+  badInput,
+  parseInput,
+  removeRows,
+  replaceList,
+  resolveJoin,
+} from './utils/helpers.ts';
+import { namedRecords } from './utils/named.ts';
+import { bulkCreateShowsSchema, createShowSchema, updateShowSchema } from './validations.ts';
 
 type Show = TableRow<typeof shows>;
 type ShowFilter = Predicate<TableColumnName<typeof shows>>;
-type Artist = TableRow<typeof artists>;
-type Venue = TableRow<typeof venues>;
 
 const showIncludes = { artists: showLineup, venue: showVenue };
 
@@ -60,9 +63,6 @@ export interface ShowConnectionSource extends Connection<ShowSource> {
   // What the shows were filtered by, apart from the selected year, or null when none can match
   filter?: ShowFilter | null;
 }
-
-/** An artist or a venue in the show stats, and which of the two it is */
-export type ShowEntitySource = (Artist & { type: 'artist' }) | (Venue & { type: 'venue' });
 
 /**
  * Adds each show's venue and artists, as loading `showIncludes` would. That finds the artists with
@@ -157,69 +157,6 @@ function whereClause(filter: ShowFilter) {
   return rawSql(text, values);
 }
 
-/** An artist's or a venue's attended shows: how many, and when the first and the latest were */
-type AttendedCount = {
-  id: string;
-  count: number;
-  firstLocalDate: string;
-  lastLocalDate: string;
-};
-
-/** How many attended shows each artist or venue has, as the rows a query selects */
-async function countAttended(statement: SqlStatement) {
-  const { rows = [] } = await db.exec(statement);
-  return rows as AttendedCount[];
-}
-
-async function getEntityStats<
-  TEntity extends Artist | Venue,
-  TType extends ShowEntitySource['type'],
->(
-  counts: AttendedCount[],
-  lookup: (ids: string[]) => Promise<TEntity[]>,
-  type: TType,
-  first?: number | null
-) {
-  const ids = counts.map((c) => c.id);
-  const entities = await lookup(ids);
-  const entityMap = new Map(entities.map((e) => [e.id, e]));
-  const stats = counts
-    .flatMap(({ id, count, firstLocalDate, lastLocalDate }) => {
-      const entity = entityMap.get(id);
-      // An artist or venue deleted since the count has nothing to show
-      return entity
-        ? [
-            {
-              count,
-              firstLocalDate,
-              lastLocalDate,
-              entity: { ...entity, type },
-            },
-          ]
-        : [];
-    })
-    .sort((a, b) => b.count - a.count || a.entity.name.localeCompare(b.entity.name));
-  // The most seen first, so the first so many are the leaders
-  return typeof first === 'number' ? stats.slice(0, Math.max(0, first)) : stats;
-}
-
-/**
- * The artist or venue a bulk import names: the one with the name, whatever its case, or else the
- * one with it as its slug, which tells apart two with the same name. Picking one of two with the
- * name would be a guess, so the import is turned down instead.
- */
-async function namedId(database: Database, table: typeof artists | typeof venues, name: string) {
-  const named = await database.findMany(table, { where: ilike('name', matching(name)) });
-  if (named.length > 1) {
-    const kind = table === artists ? 'artist' : 'venue';
-    const slugs = named.map(({ slug }) => slug).join(', ');
-    throw badInput(
-      `More than one ${kind} is named ${name}. Use the slug of the one you mean instead: ${slugs}.`
-    );
-  }
-  return (named[0] ?? (await database.findOne(table, { where: { slug: name } })))?.id;
-}
-
 function scheduleColumns(schedule: Schedule) {
   try {
     return resolveSchedule(schedule);
@@ -257,11 +194,6 @@ const resolvers = {
         throw new Error(`Show ${show.id} has no venue`);
       }
       return venue;
-    },
-  },
-  ShowEntity: {
-    __resolveType(entity) {
-      return entity.type === 'artist' ? 'Artist' : 'Venue';
     },
   },
   ShowConnection: {
@@ -359,19 +291,13 @@ const resolvers = {
       const query = db.query(shows).where(showYear ? and(filter, inYear(showYear)) : filter);
       const direction = order === 'ASC' || (!order && latest) ? 'asc' : 'desc';
       const connection = await parseConnection<ShowSource>(
-        {
-          count: () => query.count(),
-          // Shows can start at the same time, so the ID keeps their order the same from one page
-          // to the next, without which a page can repeat a show and leave one out
-          findMany: ({ skip, take }) =>
-            query
-              .orderBy('localDate', direction)
-              .orderBy('localTime', direction)
-              .orderBy('id', direction)
-              .offset(skip)
-              .limit(take)
-              .all(),
-        },
+        query,
+        // Shows can start at the same time, so the ID keeps their order the same from one page to
+        // the next, without which a page can repeat a show and leave one out
+        query
+          .orderBy('localDate', direction)
+          .orderBy('localTime', direction)
+          .orderBy('id', direction),
         connectionArgs
       );
       await includeVenuesAndArtists(connection.edges.map(({ node }) => node));
@@ -387,68 +313,6 @@ const resolvers = {
       }
       return null;
     },
-
-    async showStats(_, { entity, first }) {
-      if (entity.toLowerCase() === 'artist') {
-        const counts = await countAttended(sql`
-          select sa."artistId" as id, count(*)::int as count,
-            min(s."localDate") as "firstLocalDate", max(s."localDate") as "lastLocalDate"
-          from "ShowArtist" sa join "Show" s on s.id = sa."showId"
-          where s.attended
-          group by sa."artistId"
-        `);
-        return getEntityStats(
-          counts,
-          (ids) => db.findMany(artists, { where: inList('id', ids) }),
-          'artist',
-          first
-        );
-      }
-
-      const counts = await countAttended(sql`
-        select "venueId" as id, count(*)::int as count,
-          min("localDate") as "firstLocalDate", max("localDate") as "lastLocalDate"
-        from "Show"
-        where attended
-        group by "venueId"
-      `);
-      return getEntityStats(
-        counts,
-        (ids) => db.findMany(venues, { where: inList('id', ids) }),
-        'venue',
-        first
-      );
-    },
-
-    async showTotals() {
-      const [{ rows: [shows] = [] }, { rows: [lineups] = [] }] = await Promise.all([
-        db.exec(sql`
-          select count(*)::int as shows, count(distinct "venueId")::int as venues,
-            min("localDate") as "firstLocalDate", max("localDate") as "lastLocalDate"
-          from "Show"
-          where attended
-        `),
-        db.exec(sql`
-          select count(distinct "artistId")::int as artists from "ShowArtist"
-          where "showId" in (select id from "Show" where attended)
-        `),
-      ]);
-      const totals = shows as
-        | {
-            shows: number;
-            venues: number;
-            firstLocalDate: string | null;
-            lastLocalDate: string | null;
-          }
-        | undefined;
-      return {
-        shows: totals?.shows ?? 0,
-        artists: (lineups as { artists: number } | undefined)?.artists ?? 0,
-        venues: totals?.venues ?? 0,
-        firstLocalDate: totals?.firstLocalDate ?? null,
-        lastLocalDate: totals?.lastLocalDate ?? null,
-      };
-    },
   },
   Mutation: {
     async bulkCreateShows(_, { input }) {
@@ -456,58 +320,14 @@ const resolvers = {
       const newArtists: string[] = [];
 
       const result = await db.transaction(async (tx) => {
-        const artistIds = new Map<string, string>();
-        const venueIds = new Map<string, string>();
-        let artistsCreated = 0;
-        let venuesCreated = 0;
-
-        const findOrCreateArtist = async (name: string) => {
-          const key = name.toLocaleLowerCase();
-          const cached = artistIds.get(key);
-          if (cached) return cached;
-
-          let id = await namedId(tx, artists, name);
-          if (!id) {
-            id = newId();
-            await tx.create(artists, {
-              id,
-              name,
-              slug: await getUniqueSlug(slugsIn(tx, artists), name),
-            });
-            artistsCreated += 1;
-            newArtists.push(id);
-          }
-          artistIds.set(key, id);
-          return id;
+        // A name two artists or two venues have is turned down, not guessed at
+        const named = {
+          artists: await namedRecords(tx, artists, { strict: true }),
+          venues: await namedRecords(tx, venues, { strict: true }),
         };
-
-        const findOrCreateVenue = async (name: string) => {
-          const key = name.toLocaleLowerCase();
-          const cached = venueIds.get(key);
-          if (cached) return cached;
-
-          let id = await namedId(tx, venues, name);
-          if (!id) {
-            id = newId();
-            await tx.create(venues, {
-              id,
-              name,
-              slug: await getUniqueSlug(slugsIn(tx, venues), name),
-            });
-            venuesCreated += 1;
-          }
-          venueIds.set(key, id);
-          return id;
-        };
-
         for (const show of entries) {
-          const venueId = await findOrCreateVenue(show.venue);
-          const ids: string[] = [];
-          for (const artistName of show.artists) {
-            ids.push(await findOrCreateArtist(artistName));
-          }
-          const uniqueArtistIds = [...new Set(ids)];
-
+          const [venueId] = await named.venues.ids([show.venue]);
+          const lineup = await named.artists.ids(show.artists);
           const showId = newId();
           await tx.create(shows, {
             id: showId,
@@ -515,16 +335,14 @@ const resolvers = {
             ...scheduleColumns(show.schedule),
             venueId,
           });
-          await tx.createMany(
-            showArtists,
-            uniqueArtistIds.map((artistId, position) => ({ showId, artistId, position }))
-          );
+          await addList(tx, showArtists, { showId }, 'artistId', lineup);
         }
 
+        newArtists.push(...named.artists.added);
         return {
-          artistsCreated,
+          artistsCreated: named.artists.added.length,
           showsCreated: entries.length,
-          venuesCreated,
+          venuesCreated: named.venues.added.length,
         };
       });
       fillAppleMusicLater(newArtists);
@@ -533,14 +351,10 @@ const resolvers = {
 
     async createShow(_, { input }) {
       const { artists: artistIds, venue, schedule, ...data } = parseInput(createShowSchema, input);
-      const lineup = unique(artistIds);
       const id = newId();
       await db.transaction(async (tx) => {
         await tx.create(shows, { ...data, id, ...scheduleColumns(schedule), venueId: venue });
-        await tx.createMany(
-          showArtists,
-          lineup.map((artistId, position) => ({ showId: id, artistId, position }))
-        );
+        await addList(tx, showArtists, { showId: id }, 'artistId', artistIds);
       });
       return db.find(shows, id, { with: showIncludes });
     },
@@ -554,11 +368,7 @@ const resolvers = {
       // as it was rather than without its artists
       return db.transaction(async (tx) => {
         if (artistIds !== undefined) {
-          await tx.deleteMany(showArtists, { where: { showId: id } });
-          await tx.createMany(
-            showArtists,
-            unique(artistIds).map((artistId, position) => ({ showId: id, artistId, position }))
-          );
+          await replaceList(tx, showArtists, { showId: id }, 'artistId', artistIds);
         }
         if (!venue && !timing) return tx.update(shows, id, data, { with: showIncludes });
 

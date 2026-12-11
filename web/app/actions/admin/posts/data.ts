@@ -61,7 +61,7 @@ const postsQuery = gql`
 `;
 
 const deletePostMutation = gql`
-  mutation DeletePost($ids: [String]!) {
+  mutation DeletePost($ids: [String!]!) {
     removePost(ids: $ids)
   }
 `;

@@ -1,10 +1,10 @@
-import { ilike, inList, or, type TableRow } from 'remix/data-table';
-import type { Resolvers } from 'types/graphql';
+import { inList, type TableRow } from 'remix/data-table';
 
-import { oncePerTick } from '#/database/batch';
-import db from '#/database/db';
-import { containing } from '#/database/search';
-import type { Loaded } from '#/database/tables';
+import { oncePerTick } from '#/database/batch.ts';
+import db from '#/database/db.ts';
+import { anyContaining } from '#/database/search.ts';
+import { uniqueSlug } from '#/database/slugs.ts';
+import type { Loaded } from '#/database/tables.ts';
 import {
   newId,
   shows,
@@ -12,13 +12,20 @@ import {
   venueFeaturedMediaUpload,
   venueMedia,
   venues,
-} from '#/database/tables';
-import { ADDRESS_FIELDS, geocodeVenue } from '#/geocode';
-import { getUniqueSlug, slugsIn } from '#/models/utils';
+} from '#/database/tables.ts';
+import { ADDRESS_FIELDS, geocodeVenue } from '#/geocode.ts';
+import type { Resolvers } from '#types/graphql.ts';
 
-import { parseConnection } from './utils/collection';
-import { badInput, parseInput, removeRows, resolveJoin, unique } from './utils/helpers';
-import { createVenueSchema, updateVenueSchema } from './validations';
+import { parseConnection } from './utils/collection.ts';
+import {
+  addList,
+  badInput,
+  parseInput,
+  removeRows,
+  replaceList,
+  resolveJoin,
+} from './utils/helpers.ts';
+import { createVenueSchema, updateVenueSchema } from './validations.ts';
 
 type Venue = TableRow<typeof venues>;
 
@@ -60,31 +67,14 @@ const resolvers = {
       const { search, filtered, ...connectionArgs } = args;
       let query = db.query(venues);
       if (search) {
-        const pattern = containing(search);
-        query = query.where(
-          or(
-            ilike('name', pattern),
-            ilike('slug', pattern),
-            ilike('city', pattern),
-            ilike('state', pattern)
-          )
-        );
+        query = query.where(anyContaining(search, ['name', 'slug', 'city', 'state']));
       }
       if (filtered) {
         query = query.where({ excludeFromSearch: false, permanentlyClosed: false });
       }
       return parseConnection(
-        {
-          count: () => query.count(),
-          findMany: ({ skip, take }) =>
-            query
-              .with(withMedia.with)
-              .orderBy('name', 'asc')
-              .orderBy('id', 'asc')
-              .offset(skip)
-              .limit(take)
-              .all(),
-        },
+        query,
+        query.with(withMedia.with).orderBy('name', 'asc').orderBy('id', 'asc'),
         connectionArgs
       );
     },
@@ -103,8 +93,7 @@ const resolvers = {
   Mutation: {
     async createVenue(_, { input }) {
       const { featuredMedia, coordinates, ...data } = parseInput(createVenueSchema, input);
-      const media = unique(featuredMedia ?? []);
-      const slug = await getUniqueSlug(slugsIn(db, venues), data.name);
+      const slug = await uniqueSlug(db, venues, data.name);
       // Look the venue up unless its coordinates were entered
       const location =
         typeof coordinates?.latitude === 'number' && typeof coordinates.longitude === 'number'
@@ -113,12 +102,7 @@ const resolvers = {
       const id = newId();
       await db.transaction(async (tx) => {
         await tx.create(venues, { ...data, ...location, id, slug });
-        if (media.length) {
-          await tx.createMany(
-            venueFeaturedMedia,
-            media.map((mediaId, position) => ({ venueId: id, mediaId, position }))
-          );
-        }
+        await addList(tx, venueFeaturedMedia, { venueId: id }, 'mediaId', featuredMedia ?? []);
       });
       return db.find(venues, id, withMedia);
     },
@@ -133,14 +117,13 @@ const resolvers = {
       // The media and the rest are saved together, so media that can't be saved aren't lost
       const venue = await db.transaction(async (tx) => {
         if (featuredMedia !== undefined) {
-          const media = unique(featuredMedia ?? []);
-          await tx.deleteMany(venueFeaturedMedia, { where: { venueId: id } });
-          if (media.length) {
-            await tx.createMany(
-              venueFeaturedMedia,
-              media.map((mediaId, position) => ({ venueId: id, mediaId, position }))
-            );
-          }
+          await replaceList(
+            tx,
+            venueFeaturedMedia,
+            { venueId: id },
+            'mediaId',
+            featuredMedia ?? []
+          );
         }
         return tx.update(venues, id, changes, withMedia);
       });

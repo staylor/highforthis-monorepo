@@ -38,6 +38,16 @@ export function mediaExtension(mimeType: string): string | null {
   return Object.hasOwn(MEDIA_EXTENSIONS, type) ? MEDIA_EXTENSIONS[type] : null;
 }
 
+/** Turns down a file that isn't one of the media the library takes. */
+export function assertMedia(mimeType: string) {
+  if (!mediaExtension(mimeType)) {
+    throw new UploadError(
+      415,
+      `Uploads must be images, audio or video, not ${mimeType || 'untyped files'}`
+    );
+  }
+}
+
 /** An upload turned down, with the status and message to answer it with. */
 export class UploadError extends Error {
   constructor(

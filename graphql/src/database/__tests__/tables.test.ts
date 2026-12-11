@@ -1,7 +1,7 @@
 import { getTableBeforeWrite } from 'remix/data-table';
 import { describe, expect, it } from 'vitest';
 
-import { newId, venues } from '../tables';
+import { newId, venues } from '../tables.ts';
 
 describe('writing a row', () => {
   const beforeWrite = getTableBeforeWrite(venues)!;

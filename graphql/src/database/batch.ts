@@ -27,8 +27,7 @@ function eachTick<TValue>(answer: (requests: Requests<TValue>) => void) {
 }
 
 /**
- * Loads rows by a unique column, asking for the values of one tick in one query, as Prisma batched
- * the findUnique calls of a tick. Resolvers that each load one row, such as a post's images or the
+ * Loads rows by a unique column, asking for the values of one tick in one query. Resolvers that each load one row, such as a post's images or the
  * Apple Music data of a show's artists, then share a query. A source that takes only so many values
  * at once gets a query for each `maxBatchSize` of them.
  */

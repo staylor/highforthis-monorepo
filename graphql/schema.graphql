@@ -137,7 +137,6 @@ input CreateArtistInput {
   excludeFromSearch: Boolean
   featuredMedia: [String]
   name: String!
-  slug: String
   website: String
 }
 
@@ -187,7 +186,6 @@ input CreateVenueInput {
   name: String!
   permanentlyClosed: Boolean
   postalCode: String
-  slug: String
   state: String
   streetAddress: String
   website: String
@@ -481,13 +479,13 @@ type Mutation {
   removeVenue(ids: [String]!): Boolean
   removeVideo(ids: [String]!): Boolean
   updateArtist(id: String!, input: UpdateArtistInput!): Artist
-  updateMediaSettings(id: String!, input: MediaSettingsInput!): MediaSettings
+  updateMediaSettings(id: String, input: MediaSettingsInput!): MediaSettings
   updateMediaUpload(id: String!, input: UpdateMediaUploadInput!): MediaUpload
   updatePodcast(id: String!, input: UpdatePodcastInput!): Podcast
-  updatePodcastSettings(id: String!, input: PodcastSettingsInput!): PodcastSettings
+  updatePodcastSettings(id: String, input: PodcastSettingsInput!): PodcastSettings
   updatePost(id: String!, input: UpdatePostInput!): Post
   updateShow(id: String!, input: UpdateShowInput!): Show
-  updateSiteSettings(id: String!, input: SiteSettingsInput!): SiteSettings
+  updateSiteSettings(id: String, input: SiteSettingsInput!): SiteSettings
   updateUser(id: String!, input: UpdateUserInput!): User
   updateVenue(id: String!, input: UpdateVenueInput!): Venue
   updateVideo(id: String!, input: UpdateVideoInput!): Video
@@ -497,7 +495,6 @@ type PageInfo {
   endCursor: String
   hasNextPage: Boolean
   hasPreviousPage: Boolean
-  startCursor: String
 }
 
 type Podcast {
@@ -518,11 +515,6 @@ type PodcastConnection {
 type PodcastEdge {
   cursor: String!
   node: Podcast!
-}
-
-enum PodcastOrder {
-  ASC
-  DESC
 }
 
 type PodcastSettings {
@@ -595,7 +587,7 @@ type Query {
   mediaSettings: MediaSettings!
   podcast(id: String): Podcast
   podcastSettings: PodcastSettings!
-  podcasts(after: String, before: String, first: Int, last: Int, order: PodcastOrder, search: String): PodcastConnection
+  podcasts(after: String, before: String, first: Int, last: Int, search: String): PodcastConnection
   post(id: String, slug: String): Post
   posts(after: String, before: String, first: Int, last: Int, search: String, status: PostStatus): PostConnection
   show(id: String, lastAdded: Boolean): Show
@@ -696,7 +688,6 @@ type ShowStat {
 type ShowTotals {
   artists: Int!
   firstLocalDate: String
-  lastLocalDate: String
   shows: Int!
   venues: Int!
 }
@@ -889,12 +880,10 @@ type Video {
   Width over height: 0.5625 for a video shot upright. Null until YouTube has said.
   """
   aspectRatio: Float
-  createdAt: Float!
   dataId: String!
   dataPlaylistId: String!
   dataType: String!
   id: String!
-  position: Int!
   publishedAt: Float!
   publishedISO: String!
   slug: String!

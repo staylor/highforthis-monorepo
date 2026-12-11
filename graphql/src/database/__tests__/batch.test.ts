@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { batchBy, oncePerTick } from '../batch';
+import { batchBy, oncePerTick } from '../batch.ts';
 
 const row = (id: string) => ({ id });
 

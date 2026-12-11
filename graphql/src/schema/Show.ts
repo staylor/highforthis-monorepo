@@ -78,30 +78,6 @@ const Show = `#graphql
     DESC
   }
 
-  enum ShowEntityType {
-    ARTIST
-    VENUE
-  }
-
-  union ShowEntity = Artist | Venue
-
-  type ShowStat {
-    count: Int!
-    # The advertised venue days (YYYY-MM-DD) of the first and latest shows
-    firstLocalDate: String!
-    lastLocalDate: String!
-    entity: ShowEntity!
-  }
-
-  # The shows we've been to, all told
-  type ShowTotals {
-    shows: Int!
-    artists: Int!
-    venues: Int!
-    firstLocalDate: String
-    lastLocalDate: String
-  }
-
   input EntityArg {
     id: String
     slug: String
@@ -125,15 +101,13 @@ const Show = `#graphql
       order: ShowOrder
     ): ShowConnection
     show(id: String, lastAdded: Boolean): Show
-    # The artists or venues we've seen the most, most first, and only the first so many if asked
-    showStats(entity: ShowEntityType!, first: Int): [ShowStat!]!
-    showTotals: ShowTotals!
   }
 
   extend type Mutation {
     bulkCreateShows(input: [BulkCreateShowInput!]!): BulkCreateShowsResult!
     createShow(input: CreateShowInput!): Show
     updateShow(id: String!, input: UpdateShowInput!): Show
+    # [String] while a live web still declares it so; removeRows skips a null
     removeShow(ids: [String]!): Boolean
   }
 `;

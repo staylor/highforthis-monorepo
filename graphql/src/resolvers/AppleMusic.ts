@@ -1,13 +1,13 @@
 import { inList } from 'remix/data-table';
-import type { Resolvers } from 'types/graphql';
 
-import { artworkUrl, getAlbums, searchAlbums } from '#/appleMusic';
-import db from '#/database/db';
-import { mediaDetails, mediaUploads } from '#/database/tables';
-import { uploadFromUrl } from '#/uploads';
+import { artworkUrl, getAlbums, searchAlbums } from '#/appleMusic.ts';
+import db from '#/database/db.ts';
+import { mediaDetails, mediaUploads } from '#/database/tables.ts';
+import { uploadFromUrl } from '#/uploads/index.ts';
+import type { Resolvers } from '#types/graphql.ts';
 
-import { parseInput } from './utils/helpers';
-import { addAlbumCoversSchema } from './validations';
+import { parseInput } from './utils/helpers.ts';
+import { addAlbumCoversSchema } from './validations.ts';
 
 const resolvers = {
   AppleMusicAlbum: {

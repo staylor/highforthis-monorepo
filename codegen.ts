@@ -7,7 +7,7 @@ import typeDefs from './graphql/src/schema/index.ts';
 const SCHEMA_TYPES = './schema.ts';
 
 // A type from the server's code, as graphql/types/graphql.ts imports it
-const server = (module: string, type: string) => `../src/${module}#${type}`;
+const server = (module: string, type: string) => `../src/${module}.ts#${type}`;
 
 // A page of records from parseConnection, its node one of the types the mappers import
 const connection = (node: string) => server('resolvers/utils/collection', `Connection<${node}>`);
@@ -49,7 +49,7 @@ const resolverMappers = {
   QuoteNode: editorNode,
   Show: server('resolvers/Show', 'ShowSource'),
   ShowConnection: server('resolvers/Show', 'ShowConnectionSource'),
-  ShowEntity: server('resolvers/Show', 'ShowEntitySource'),
+  ShowEntity: server('resolvers/ShowStats', 'ShowEntitySource'),
   TextNode: editorNode,
   User: server('resolvers/User', 'UserSource'),
   UserConnection: connection('UserSource'),
@@ -92,7 +92,7 @@ const config: CodegenConfig = {
     './graphql/types/graphql.ts': {
       plugins: ['typescript', 'typescript-resolvers'],
       config: {
-        contextType: server('models', 'AppContext'),
+        contextType: server('context', 'AppContext'),
         // A field without arguments gets {} for them, so reading one, as ShowConnection.years
         // once read `attended`, doesn't compile. The plugin's own Record<PropertyKey, never>
         // has every argument, as never.

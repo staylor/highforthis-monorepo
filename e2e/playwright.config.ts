@@ -33,13 +33,12 @@ export default defineConfig({
   webServer: [
     {
       name: 'graphql',
-      command: 'pnpm exec tsx src/index.ts',
+      command: 'node --import remix/node-tsx src/index.ts',
       cwd: path.join(root, 'graphql'),
       url: `${graphqlUrl}/health`,
       env: {
         // Development needs no API keys or TOKEN_SECRET; graphql/.env isn't loaded
         NODE_ENV: 'development',
-        NODE_OPTIONS: '--disable-warning=DEP0040',
         ...(database ? { DATABASE_URL: database } : {}),
         GRAPHQL_PORT: String(ports.graphql),
         PASSWORD_LOGIN_ENABLED: 'true',

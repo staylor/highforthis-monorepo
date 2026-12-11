@@ -1,5 +1,4 @@
 import { and, eq, gte, inList, lte, type TableRow } from 'remix/data-table';
-import type { ShowEntityType } from 'types/graphql';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -7,9 +6,9 @@ import {
   showArtists as showArtistsTable,
   shows as showsTable,
   venues as venuesTable,
-} from '#/database/tables';
+} from '#/database/tables.ts';
 
-import resolvers from '../Show';
+import resolvers from '../Show.ts';
 
 type Artist = TableRow<typeof artistsTable>;
 type Show = TableRow<typeof showsTable>;
@@ -53,13 +52,14 @@ const { db, showsQuery, searchQuery, tx } = vi.hoisted(() => ({
     find: vi.fn(),
     findMany: vi.fn(),
     findOne: vi.fn(),
+    query: vi.fn(),
     update: vi.fn(),
   },
 }));
 const fillAppleMusicLater = vi.hoisted(() => vi.fn());
 
-vi.mock('#/database/db', () => ({ default: db }));
-vi.mock('../utils/appleMusicData', () => ({ fillAppleMusicLater }));
+vi.mock('#/database/db.ts', () => ({ default: db }));
+vi.mock('../utils/appleMusicData.ts', () => ({ fillAppleMusicLater }));
 
 /** Resets the mocks, with the shows query and the queries a search makes each answering itself */
 function resetMocks() {
@@ -75,14 +75,27 @@ function resetMocks() {
 }
 
 describe('bulkCreateShows', () => {
+  type Named = Pick<Artist, 'id' | 'name' | 'slug'>;
+
+  /** The artists and the venues there are, which the import reads once each */
+  function existing(rows: { artists?: Named[]; venues?: Named[] }) {
+    tx.query.mockImplementation((table) => {
+      const query = chain();
+      for (const step of ['orderBy', 'select'] as const) {
+        query[step].mockReturnValue(query);
+      }
+      query.all.mockResolvedValue((table === venuesTable ? rows.venues : rows.artists) ?? []);
+      return query;
+    });
+  }
+
   beforeEach(() => {
     resetMocks();
     tx.count.mockResolvedValue(0);
-    tx.findMany.mockImplementation(async (table, { where }) => {
-      if (table === venuesTable) return [{ id: 'venue-1', slug: 'madison-square-garden' }];
-      return where.value === 'Phish' ? [{ id: 'artist-phish', slug: 'phish' }] : [];
+    existing({
+      artists: [{ id: 'artist-phish', name: 'Phish', slug: 'phish' }],
+      venues: [{ id: 'venue-1', name: 'Madison Square Garden', slug: 'madison-square-garden' }],
     });
-    tx.findOne.mockResolvedValue(null);
   });
 
   const shows = [
@@ -115,18 +128,60 @@ describe('bulkCreateShows', () => {
       .map(([, artist]) => artist);
     expect(added.map(({ name }) => name)).toEqual(['Goose', 'Geese']);
     expect(fillAppleMusicLater).toHaveBeenCalledExactlyOnceWith(added.map(({ id }) => id));
+    expect(tx.createMany).toHaveBeenCalledWith(showArtistsTable, [
+      expect.objectContaining({ artistId: 'artist-phish', position: 0 }),
+      expect.objectContaining({ artistId: added[0].id, position: 1 }),
+    ]);
+  });
+
+  it('finds an artist and a venue whatever the case or punctuation of their names', async () => {
+    db.transaction.mockImplementation(async (save) => save(tx));
+
+    await expect(
+      resolvers.Mutation.bulkCreateShows(
+        {},
+        {
+          input: [
+            {
+              artists: ['PHISH'],
+              schedule: { localDate: '2026-12-30' },
+              venue: 'madison square garden',
+            },
+          ],
+        }
+      )
+    ).resolves.toEqual({ artistsCreated: 0, showsCreated: 1, venuesCreated: 0 });
+    expect(tx.create).toHaveBeenCalledExactlyOnceWith(
+      showsTable,
+      expect.objectContaining({ venueId: 'venue-1' })
+    );
+  });
+
+  it('adds a venue it does not know, once for all its shows', async () => {
+    db.transaction.mockImplementation(async (save) => save(tx));
+    const at = (localDate: string) => ({
+      artists: ['Phish'],
+      schedule: { localDate },
+      venue: 'The Sphere',
+    });
+
+    await expect(
+      resolvers.Mutation.bulkCreateShows({}, { input: [at('2026-12-30'), at('2026-12-31')] })
+    ).resolves.toEqual({ artistsCreated: 0, showsCreated: 2, venuesCreated: 1 });
+    expect(tx.create).toHaveBeenCalledWith(
+      venuesTable,
+      expect.objectContaining({ slug: 'the-sphere' })
+    );
   });
 
   it('turns down a name two venues share, saying which slugs tell them apart', async () => {
     db.transaction.mockImplementation(async (save) => save(tx));
-    tx.findMany.mockImplementation(async (table) =>
-      table === venuesTable
-        ? [
-            { id: 'venue-1', slug: 'the-basement' },
-            { id: 'venue-2', slug: 'the-basement-2' },
-          ]
-        : []
-    );
+    existing({
+      venues: [
+        { id: 'venue-1', name: 'The Basement', slug: 'the-basement' },
+        { id: 'venue-2', name: 'The Basement', slug: 'the-basement-2' },
+      ],
+    });
 
     await expect(
       resolvers.Mutation.bulkCreateShows(
@@ -145,10 +200,12 @@ describe('bulkCreateShows', () => {
 
   it('finds a venue by its slug, which a name two venues share can be told apart by', async () => {
     db.transaction.mockImplementation(async (save) => save(tx));
-    tx.findMany.mockResolvedValue([]);
-    tx.findOne.mockImplementation(async (table, { where }) =>
-      table === venuesTable && where.slug === 'the-basement-2' ? { id: 'venue-2' } : null
-    );
+    existing({
+      venues: [
+        { id: 'venue-1', name: 'The Basement', slug: 'the-basement' },
+        { id: 'venue-2', name: 'The Basement', slug: 'the-basement-2' },
+      ],
+    });
 
     await expect(
       resolvers.Mutation.bulkCreateShows(
@@ -664,110 +721,5 @@ describe("shows by an artist's or a venue's slug", () => {
 
     expect(connection).toMatchObject({ count: 0, edges: [], filter: null });
     expect(db.query).not.toHaveBeenCalled();
-  });
-});
-
-describe('showStats', () => {
-  const artist = (id: string, name: string) => ({ id, name }) as Artist;
-  const venue = (id: string, name: string) => ({ id, name }) as Venue;
-  // The schema's enum, which tests can't import: the server only imports its types
-  const showStats = (entity: `${ShowEntityType}`, first?: number) =>
-    resolvers.Query.showStats({}, { entity: entity as ShowEntityType, first });
-
-  // The first and the latest of a count's shows, as Postgres answers them
-  const firstLocalDate = '2009-07-04';
-  const lastLocalDate = '2025-06-21';
-  const counted = (id: string, count: number) => ({ id, count, firstLocalDate, lastLocalDate });
-  const dates = { firstLocalDate, lastLocalDate };
-
-  beforeEach(() => {
-    resetMocks();
-  });
-
-  it('counts the shows seen of each artist, most first, with the first and the latest', async () => {
-    db.exec.mockResolvedValue({ rows: [counted('artist-1', 2), counted('artist-2', 5)] });
-    db.findMany.mockResolvedValue([artist('artist-1', 'Wilco'), artist('artist-2', 'Spoon')]);
-
-    const stats = await showStats('ARTIST');
-
-    expect(stats).toEqual([
-      { count: 5, ...dates, entity: { id: 'artist-2', name: 'Spoon', type: 'artist' } },
-      { count: 2, ...dates, entity: { id: 'artist-1', name: 'Wilco', type: 'artist' } },
-    ]);
-    expect(stats.map(({ entity }) => resolvers.ShowEntity.__resolveType(entity))).toEqual([
-      'Artist',
-      'Artist',
-    ]);
-  });
-
-  // The stats page asks for the leaders' artwork, not every artist's
-  it('keeps to the most seen when asked for the first so many, ties by name', async () => {
-    db.exec.mockResolvedValue({
-      rows: [counted('artist-1', 2), counted('artist-2', 5), counted('artist-3', 5)],
-    });
-    db.findMany.mockResolvedValue([
-      artist('artist-1', 'Wilco'),
-      artist('artist-2', 'Spoon'),
-      artist('artist-3', 'Low'),
-    ]);
-
-    const names = async (first?: number) =>
-      (await showStats('ARTIST', first)).map(({ entity }) => entity.name);
-
-    await expect(names(2)).resolves.toEqual(['Low', 'Spoon']);
-    await expect(names(10)).resolves.toEqual(['Low', 'Spoon', 'Wilco']);
-    await expect(names(0)).resolves.toEqual([]);
-    await expect(names()).resolves.toEqual(['Low', 'Spoon', 'Wilco']);
-  });
-
-  // It was answered as just { type: 'venue' }, and Venue.name can't be null, so the whole
-  // query failed
-  it('leaves out a venue deleted after its shows were counted', async () => {
-    db.exec.mockResolvedValue({ rows: [counted('venue-1', 3), counted('venue-gone', 4)] });
-    db.findMany.mockResolvedValue([venue('venue-1', 'Brooklyn Steel')]);
-
-    await expect(showStats('VENUE')).resolves.toEqual([
-      { count: 3, ...dates, entity: { id: 'venue-1', name: 'Brooklyn Steel', type: 'venue' } },
-    ]);
-  });
-});
-
-describe('showTotals', () => {
-  beforeEach(() => {
-    resetMocks();
-  });
-
-  it('counts the shows, artists and venues, and when the first and the latest were', async () => {
-    const firstLocalDate = '1989-08-01';
-    const lastLocalDate = '2025-06-21';
-    db.exec.mockImplementation(async (statement) =>
-      statement.text.includes('"artistId"')
-        ? { rows: [{ artists: 249 }] }
-        : { rows: [{ shows: 458, venues: 65, firstLocalDate, lastLocalDate }] }
-    );
-
-    await expect(resolvers.Query.showTotals()).resolves.toEqual({
-      shows: 458,
-      artists: 249,
-      venues: 65,
-      firstLocalDate,
-      lastLocalDate,
-    });
-  });
-
-  it('has no dates before the first show', async () => {
-    db.exec.mockImplementation(async (statement) =>
-      statement.text.includes('"artistId"')
-        ? { rows: [{ artists: 0 }] }
-        : { rows: [{ shows: 0, venues: 0, firstLocalDate: null, lastLocalDate: null }] }
-    );
-
-    await expect(resolvers.Query.showTotals()).resolves.toEqual({
-      shows: 0,
-      artists: 0,
-      venues: 0,
-      firstLocalDate: null,
-      lastLocalDate: null,
-    });
   });
 });

@@ -105,7 +105,7 @@ const uploadsQuery = gql`
 `;
 
 const deleteMediaMutation = gql`
-  mutation DeleteMedia($ids: [String]!) {
+  mutation DeleteMedia($ids: [String!]!) {
     removeMediaUpload(ids: $ids)
   }
 `;

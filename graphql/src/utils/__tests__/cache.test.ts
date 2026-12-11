@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { refreshed } from '../cache';
+import { refreshed } from '../cache.ts';
 
 const HOUR = 60 * 60 * 1000;
 const MINUTE = 60 * 1000;

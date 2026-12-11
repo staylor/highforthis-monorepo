@@ -3,11 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 
-import type { UploadOpts } from '../Storage';
-import type { StorageAdapter } from '../adapter';
-import { mediaExtension, standardType } from '../mediaTypes';
+import type { UploadOpts } from '../Storage.ts';
+import type { StorageAdapter } from '../adapter.ts';
+import { mediaExtension, standardType } from '../mediaTypes.ts';
 
-import { type CropSetting } from './Image';
+import type { CropSetting } from './Image.ts';
 
 // A file to store: a `File`, or a file upload as it streams in from the request
 export type IncomingFile = Pick<File, 'name' | 'type' | 'stream'>;

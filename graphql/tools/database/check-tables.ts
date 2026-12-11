@@ -11,8 +11,8 @@ import {
   type ColumnDefinition,
 } from 'remix/data-table';
 
-import { createDatabase } from '#/database/postgres';
-import * as definitions from '#/database/tables';
+import { createDatabase } from '#/database/postgres.ts';
+import * as definitions from '#/database/tables.ts';
 
 // Tables that tables.ts leaves out: the migrations' journal, and DashboardSettings, which nothing
 // has used since the Google Analytics settings were removed

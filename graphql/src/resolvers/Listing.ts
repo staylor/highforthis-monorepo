@@ -1,19 +1,21 @@
 import { and, gte, inList, or, type Database } from 'remix/data-table';
-import type { Resolvers } from 'types/graphql';
 
 import { calendarDate } from '@highforthis/shared/time';
 
-import db from '#/database/db';
-import { artists, newId, showArtists, showLineup, shows, venues } from '#/database/tables';
-import { getListings, matchListing, normalizeName } from '#/listings';
-import { getUniqueSlug, slugsIn } from '#/models/utils';
+import db from '#/database/db.ts';
+import { artists, newId, showArtists, showLineup, shows, venues } from '#/database/tables.ts';
+import { getListings, matchListing } from '#/listings/index.ts';
+import type { Resolvers } from '#types/graphql.ts';
 
-import { fillAppleMusicLater } from './utils/appleMusicData';
-import { badInput, parseInput } from './utils/helpers';
-import { importListingsSchema } from './validations';
+import { fillAppleMusicLater } from './utils/appleMusicData.ts';
+import { addList, badInput, parseInput } from './utils/helpers.ts';
+import { namedRecords } from './utils/named.ts';
+import { importListingsSchema } from './validations.ts';
 
-// Listings start today; the margin covers shows in other time zones
-
+/**
+ * The venue's shows a listing could already be: the ones added from the listings, and those from
+ * two days ago on. Listings start today; the margin covers shows in other time zones.
+ */
 function matchingShows(database: Database, venueId: string, sourceIds: string[]) {
   return database.findMany(shows, {
     where: and(
@@ -48,15 +50,15 @@ const resolvers = {
         return { source: null, error: (error as Error).message, listings: [] };
       }
 
-      const [candidates, names] = await Promise.all([
+      // The artists are found as importing them would find them
+      const [candidates, named] = await Promise.all([
         matchingShows(
           db,
           venueId,
           result.listings.map(({ sourceId }) => sourceId)
         ),
-        db.query(artists).select('name').all(),
+        namedRecords(db, artists),
       ]);
-      const known = new Set(names.map(({ name }) => normalizeName(name)));
 
       return {
         source: result.source,
@@ -65,7 +67,7 @@ const resolvers = {
           ...listing,
           ...matchListing(listing, candidates),
           newArtists: [...listing.headliners, ...listing.support].filter(
-            (name) => !known.has(normalizeName(name))
+            (name) => !named.find(name)
           ),
         })),
       };
@@ -83,13 +85,7 @@ const resolvers = {
       const result = await db.transaction(
         async (tx) => {
           const candidates = await matchingShows(tx, venueId, [...selections.keys()]);
-          const artistIds = new Map(
-            (await tx.query(artists).select('id', 'name').all()).map(({ id, name }) => [
-              normalizeName(name),
-              id,
-            ])
-          );
-          let artistsCreated = 0;
+          const named = await namedRecords(tx, artists);
           let showsCreated = 0;
 
           for (const { sourceId, artists: names } of selections.values()) {
@@ -101,24 +97,7 @@ const resolvers = {
               continue;
             }
 
-            const ids = new Set<string>();
-            for (const name of names) {
-              const key = normalizeName(name);
-              let id = artistIds.get(key);
-              if (!id) {
-                id = newId();
-                await tx.create(artists, {
-                  id,
-                  name,
-                  slug: await getUniqueSlug(slugsIn(tx, artists), name),
-                });
-                artistIds.set(key, id);
-                artistsCreated += 1;
-                newArtists.push(id);
-              }
-              ids.add(id);
-            }
-
+            const lineup = await named.ids(names);
             const showId = newId();
             await tx.create(shows, {
               id: showId,
@@ -132,14 +111,12 @@ const resolvers = {
               source: listing.source,
               sourceId,
             });
-            await tx.createMany(
-              showArtists,
-              [...ids].map((artistId, position) => ({ showId, artistId, position }))
-            );
+            await addList(tx, showArtists, { showId }, 'artistId', lineup);
             showsCreated += 1;
           }
 
-          return { artistsCreated, showsCreated };
+          newArtists.push(...named.added);
+          return { artistsCreated: named.added.length, showsCreated };
         },
         { isolationLevel: 'serializable' }
       );

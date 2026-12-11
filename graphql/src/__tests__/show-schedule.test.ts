@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { feedSchedule, resolveSchedule } from '#/show-schedule';
+import { feedSchedule, resolveSchedule } from '#/show-schedule.ts';
 
 describe('show schedules', () => {
   const fold = { localDate: '2026-11-01', localTime: '01:30', timeZone: 'America/New_York' };

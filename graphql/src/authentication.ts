@@ -1,4 +1,3 @@
-import bcrypt from 'bcryptjs';
 import jsonwebtoken from 'jsonwebtoken';
 import { ilike, lt } from 'remix/data-table';
 import type { Middleware } from 'remix/router';
@@ -6,13 +5,13 @@ import { z } from 'zod';
 
 import { createRateLimiter } from '@highforthis/shared/rate-limit';
 
-import { isAdmin } from '#/authorization';
-import db from '#/database/db';
-import { matching } from '#/database/search';
-import { newId, sessions, sessionUser, users } from '#/database/tables';
-import env from '#/env';
-import { AuthUser } from '#/http';
-import type { UserWithRoles } from '#/models';
+import type { UserWithRoles } from '#/context.ts';
+import db from '#/database/db.ts';
+import { matching } from '#/database/search.ts';
+import { newId, sessions, sessionUser, users } from '#/database/tables.ts';
+import env from '#/env.ts';
+import { AuthUser } from '#/http.ts';
+import { passwordMatches } from '#/passwords.ts';
 
 type JWTPayload = {
   userId: string;
@@ -61,9 +60,6 @@ const authBodySchema = z.object({
   password: z.string().min(1),
 });
 
-// Compared against when no user has the email, so an unknown email takes as long as a wrong password
-const UNKNOWN_USER_HASH = '$2b$10$UB2COKhs.EjDJdDhQtWeAuESCXrYjeG1omp5MA/WQvUjOHq7XmL9C';
-
 // Sign-ins per email: 5 in 15 minutes, wherever they come from. Each is counted as it starts, and
 // a success forgets the count, so it's failures that use them up.
 const signIns = createRateLimiter({ limit: 5, windowMs: 15 * 60 * 1000 });
@@ -102,12 +98,9 @@ export function jwt(): Middleware<{
   };
 }
 
-export function sessionHandler({ authUser }: { authUser: UserWithRoles | null }): Response {
-  if (!isAdmin(authUser)) {
-    return Response.json({ error: 'Authentication required' }, { status: 401 });
-  }
-
-  return Response.json({ user: { id: authUser.id, email: authUser.email, name: authUser.name } });
+/** `GET /auth/session`: the admin the request's token belongs to, behind `adminOnly()` */
+export function sessionHandler({ admin }: { admin: UserWithRoles }): Response {
+  return Response.json({ user: { id: admin.id, email: admin.email, name: admin.name } });
 }
 
 /** `POST /auth/signout`: ends the session the request's token belongs to, and only that one. */
@@ -167,7 +160,7 @@ export async function authHandler({ body }: { body: unknown }): Promise<Response
     orderBy: ['createdAt', 'asc'],
   });
   const user = found.find((candidate) => candidate.email.toLowerCase() === key);
-  const matches = await bcrypt.compare(password, user?.hash ?? UNKNOWN_USER_HASH);
+  const matches = await passwordMatches(password, user?.hash);
   if (!user || !matches) {
     return Response.json({ error: 'Wrong email or password' }, { status: 401 });
   }

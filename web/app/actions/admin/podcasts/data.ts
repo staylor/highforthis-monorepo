@@ -45,7 +45,7 @@ const podcastsQuery = gql`
 `;
 
 const deletePodcastMutation = gql`
-  mutation DeletePodcast($ids: [String]!) {
+  mutation DeletePodcast($ids: [String!]!) {
     removePodcast(ids: $ids)
   }
 `;

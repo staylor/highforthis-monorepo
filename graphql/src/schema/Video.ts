@@ -12,8 +12,6 @@ const Video = `#graphql
     thumbnails: [VideoThumbnail!]!
     """Width over height: 0.5625 for a video shot upright. Null until YouTube has said."""
     aspectRatio: Float
-    position: Int!
-    createdAt: Float!
     updatedAt: Float!
   }
 
@@ -74,6 +72,7 @@ const Video = `#graphql
   extend type Mutation {
     createVideo(input: CreateVideoInput!): Video
     updateVideo(id: String!, input: UpdateVideoInput!): Video
+    # [String] while a live web still declares it so; removeRows skips a null
     removeVideo(ids: [String]!): Boolean
   }
 `;

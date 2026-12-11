@@ -7,18 +7,17 @@ import {
   type InlineFragmentNode,
 } from 'graphql';
 import { inList } from 'remix/data-table';
-import type { ListEntry, ListType, Resolvers } from 'types/graphql';
 
-import { createLogger } from '@highforthis/shared/logger';
+import { artworkUrl, getAlbums, hasAppleMusicKeys } from '#/appleMusic.ts';
+import { requireAdmin } from '#/authorization.ts';
+import { batchBy } from '#/database/batch.ts';
+import db from '#/database/db.ts';
+import { mediaDetails, mediaUploads, videos, videoThumbnailRows } from '#/database/tables.ts';
+import logger from '#/logger.ts';
+import { refreshed } from '#/utils/cache.ts';
+import type { ListEntry, ListType, Resolvers } from '#types/graphql.ts';
 
-import { artworkUrl, getAlbums, hasAppleMusicKeys } from '#/appleMusic';
-import { requireAdmin } from '#/authorization';
-import { batchBy } from '#/database/batch';
-import db from '#/database/db';
-import { mediaDetails, mediaUploads, videos, videoThumbnailRows } from '#/database/tables';
-import { refreshed } from '#/utils/cache';
-
-import { resolveType } from './utils/helpers';
+import { resolveType } from './utils/helpers.ts';
 
 /** A node of a post's editor state, as Lexical saved it: the fields resolvers read */
 export interface EditorNodeData {
@@ -51,8 +50,6 @@ const loadVideo = batchBy('id', (ids: string[]) =>
 const ALBUM_TTL = 60 * 60 * 1000;
 const ALBUM_RETRY = 60 * 1000;
 const ALBUM_TIMEOUT = 3000;
-
-const logger = createLogger({ serviceName: 'graphql' });
 const catalogAlbum = batchBy(
   'id',
   async (ids: string[]) => {

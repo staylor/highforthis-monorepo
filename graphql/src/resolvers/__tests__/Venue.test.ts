@@ -1,9 +1,9 @@
 import { inList, type TableRow } from 'remix/data-table';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { shows, type venues } from '#/database/tables';
+import { shows, type venues } from '#/database/tables.ts';
 
-import resolvers from '../Venue';
+import resolvers from '../Venue.ts';
 
 type Venue = TableRow<typeof venues>;
 
@@ -14,7 +14,7 @@ const { count, deleteMany, update, geocodeVenue } = vi.hoisted(() => ({
   geocodeVenue: vi.fn(),
 }));
 
-vi.mock('#/database/db', () => {
+vi.mock('#/database/db.ts', () => {
   // The featured media and the venue are saved in a transaction
   const db = {
     count,
@@ -24,8 +24,8 @@ vi.mock('#/database/db', () => {
   };
   return { default: db };
 });
-vi.mock('#/geocode', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('#/geocode')>()),
+vi.mock('#/geocode.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('#/geocode.ts')>()),
   geocodeVenue,
 }));
 
@@ -126,9 +126,7 @@ describe('removeVenue', () => {
   it('deletes venues without shows', async () => {
     count.mockResolvedValue(0);
 
-    await expect(
-      resolvers.Mutation.removeVenue({}, { ids: ['venue-1', null] })
-    ).resolves.toBeTruthy();
+    await expect(resolvers.Mutation.removeVenue({}, { ids: ['venue-1'] })).resolves.toBeTruthy();
     expect(deleteMany).toHaveBeenCalledOnce();
   });
 });

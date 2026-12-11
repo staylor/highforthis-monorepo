@@ -1,19 +1,19 @@
-import type { MutationResolvers, QueryResolvers, Resolvers } from 'types/graphql';
-
-import { type AnyResolver, requireAdmin } from '#/authorization';
-import APIKeys from '#/resolvers/APIKeys';
-import AppleMusic from '#/resolvers/AppleMusic';
-import Artist from '#/resolvers/Artist';
-import EditorState from '#/resolvers/EditorState';
-import Listing from '#/resolvers/Listing';
-import Media from '#/resolvers/Media';
-import Podcast from '#/resolvers/Podcast';
-import Post from '#/resolvers/Post';
-import Settings from '#/resolvers/Settings';
-import Show from '#/resolvers/Show';
-import User from '#/resolvers/User';
-import Venue from '#/resolvers/Venue';
-import Video from '#/resolvers/Video';
+import { type AnyResolver, requireAdmin } from '#/authorization.ts';
+import APIKeys from '#/resolvers/APIKeys.ts';
+import AppleMusic from '#/resolvers/AppleMusic.ts';
+import Artist from '#/resolvers/Artist.ts';
+import EditorState from '#/resolvers/EditorState.ts';
+import Listing from '#/resolvers/Listing.ts';
+import Media from '#/resolvers/Media.ts';
+import Podcast from '#/resolvers/Podcast.ts';
+import Post from '#/resolvers/Post.ts';
+import Settings from '#/resolvers/Settings.ts';
+import Show from '#/resolvers/Show.ts';
+import ShowStats from '#/resolvers/ShowStats.ts';
+import User from '#/resolvers/User.ts';
+import Venue from '#/resolvers/Venue.ts';
+import Video from '#/resolvers/Video.ts';
+import type { MutationResolvers, QueryResolvers, Resolvers } from '#types/graphql.ts';
 
 const modules: Resolvers[] = [
   APIKeys,
@@ -26,6 +26,7 @@ const modules: Resolvers[] = [
   Post,
   Settings,
   Show,
+  ShowStats,
   User,
   Venue,
   Video,
@@ -55,10 +56,11 @@ function forAdmins<TFields extends { [Name in keyof TFields]?: AnyResolver }>(
   return guarded;
 }
 
-// Every mutation, and any query listed here, requires an admin. `uploads` lists the whole media
-// library, with each file's original name, including the images for posts not yet published.
+// Every mutation, and any query listed here, requires an admin. `uploads` and `media` expose the
+// media library, with each file's original name, including images for posts not yet published.
 const adminQueries: (keyof QueryResolvers)[] = [
   'appleMusicAlbums',
+  'media',
   'uploads',
   'user',
   'users',

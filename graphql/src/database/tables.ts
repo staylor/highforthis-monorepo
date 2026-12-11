@@ -28,12 +28,12 @@ export type Loaded<TRelation> =
 // `timestamp()` is untyped, and the driver reads these columns back as dates
 const timestamp = () => c.timestamp() as ColumnBuilder<Date>;
 
-// Prisma's `@updatedAt` is set by the client, as these are
+// Set by each write, not by the database
 const timestamps = { createdAt: 'createdAt', updatedAt: 'updatedAt' };
 
 /**
- * Leaves out the columns a write gives as `undefined`, which Prisma skipped and pg would write as
- * NULL. Every table writes through this.
+ * Leaves out the columns a write gives as `undefined`, which pg would otherwise write as NULL.
+ * Every table writes through this.
  */
 function skipUndefined<TRow extends Record<string, unknown>>({
   value,
@@ -201,9 +201,11 @@ export const artistFeaturedMedia = table({
   beforeWrite: skipUndefined,
 });
 
-/** An artist's Apple Music data, with its genres and artwork */
+/**
+ * An artist's Apple Music data, with its artwork. Its genres load only when a query asks for them,
+ * which no page does.
+ */
 export const artistAppleMusic = hasOne(artists, appleMusicData, { foreignKey: 'artistId' }).with({
-  genreNames: hasMany(appleMusicData, appleMusicGenres, { foreignKey: 'appleMusicDataId' }),
   artwork: hasOne(appleMusicData, appleMusicArtworks, { foreignKey: 'appleMusicDataId' }),
 });
 
@@ -263,18 +265,21 @@ export const audioImages = table({
   beforeWrite: skipUndefined,
 });
 
-/** An upload's crops, and an audio file's details */
+/**
+ * An image's crops, and an audio file's cover images, which the media library shows. An audio
+ * file's artists, album artists and genres load only when a query asks for them, which no page
+ * does.
+ */
 export const mediaDetails = {
   crops: hasMany(mediaUploads, imageUploadCrops, { foreignKey: 'mediaId' }),
-  audioArtists: hasMany(mediaUploads, audioArtists, { foreignKey: 'mediaId' }),
-  audioAlbumArtists: hasMany(mediaUploads, audioAlbumArtists, { foreignKey: 'mediaId' }),
-  audioGenres: hasMany(mediaUploads, audioGenres, { foreignKey: 'mediaId' }),
   audioImages: hasMany(mediaUploads, audioImages, { foreignKey: 'mediaId' }),
 };
 
 // --- Settings ---
 
-/** The one row of each kind of settings has the ID 'site', 'media' or 'podcast' */
+/** The ID of the one row of each kind of settings */
+export const SETTINGS_ID = { site: 'site', media: 'media', podcast: 'podcast' } as const;
+
 export const siteSettings = table({
   name: 'SiteSettings',
   columns: {
@@ -533,8 +538,8 @@ export const userRoles = table({
   beforeWrite: skipUndefined,
 });
 
-// The tables below have only a creation time. Prisma's `@default(now())` set it in UTC, where
-// the column's default would take the database's time zone, so it's set here as for the others.
+// The tables below have only a creation time. The column's default would take the database's time
+// zone, where the others are UTC, so it's set here as for the others.
 const createdOnly = { createdAt: 'createdAt' };
 
 /** A signed-in user's session, which their token names */

@@ -1,15 +1,20 @@
+import type { Database } from 'remix/data-table';
 import { describe, expect, it, vi } from 'vitest';
 
-import { getUniqueSlug } from '../utils';
+import { uniqueSlug } from '../slugs.ts';
+import { artists } from '../tables.ts';
 
-/** A table where `taken` slugs are in use */
-const table = (...taken: string[]) => ({
-  count: vi.fn(async ({ where }: { where: { slug: string } }) =>
-    Number(taken.includes(where.slug))
-  ),
-});
+/** A database whose artists have the `taken` slugs */
+const table = (...taken: string[]) =>
+  ({
+    count: vi.fn(async (_table: unknown, { where }: { where: { slug: string } }) =>
+      Number(taken.includes(where.slug))
+    ),
+  }) as unknown as Database;
 
-describe('getUniqueSlug', () => {
+const getUniqueSlug = (database: Database, name: string) => uniqueSlug(database, artists, name);
+
+describe('uniqueSlug', () => {
   it.each([
     ['Blink-182', 'blink-182'],
     ['311', '311'],

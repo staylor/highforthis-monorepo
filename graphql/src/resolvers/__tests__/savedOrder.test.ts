@@ -1,8 +1,7 @@
 import { getTableColumns, getTableName, getTablePrimaryKey, type AnyTable } from 'remix/data-table';
-import type { PostStatus } from 'types/graphql';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
-import db from '#/database/db';
+import db from '#/database/db.ts';
 import {
   appleMusicArtworks,
   appleMusicData,
@@ -18,15 +17,16 @@ import {
   shows,
   venueFeaturedMedia,
   venues,
-} from '#/database/tables';
-import type { Listing } from '#/listings/types';
+} from '#/database/tables.ts';
+import type { Listing } from '#/listings/types.ts';
+import type { PostStatus } from '#types/graphql.ts';
 
-import artistResolvers, { type ArtistSource } from '../Artist';
-import listingResolvers from '../Listing';
-import postResolvers, { type PostSource } from '../Post';
-import showResolvers, { type ShowSource } from '../Show';
-import venueResolvers, { type VenueSource } from '../Venue';
-import { fillAppleMusicLater } from '../utils/appleMusicData';
+import artistResolvers, { type ArtistSource } from '../Artist.ts';
+import listingResolvers from '../Listing.ts';
+import postResolvers, { type PostSource } from '../Post.ts';
+import showResolvers, { type ShowSource } from '../Show.ts';
+import venueResolvers, { type VenueSource } from '../Venue.ts';
+import { fillAppleMusicLater } from '../utils/appleMusicData.ts';
 
 const { fillAppleMusic, getListings } = vi.hoisted(() => ({
   fillAppleMusic: vi.fn(async () => 0),
@@ -34,17 +34,17 @@ const { fillAppleMusic, getListings } = vi.hoisted(() => ({
 }));
 
 // The resolvers save and read through an in-memory SQLite database, which runs their queries
-vi.mock('#/database/db', async () => {
+vi.mock('#/database/db.ts', async () => {
   const { createSqliteDatabase } = await import('remix/data-table/sqlite');
   return { default: createSqliteDatabase({ filename: ':memory:' }) };
 });
-vi.mock('../utils/appleMusicData', () => ({
+vi.mock('../utils/appleMusicData.ts', () => ({
   fillAppleMusic,
   fillAppleMusicLater: vi.fn(),
   saveAppleMusic: vi.fn(),
 }));
-vi.mock('#/listings', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('#/listings')>()),
+vi.mock('#/listings/index.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('#/listings/index.ts')>()),
   getListings,
 }));
 

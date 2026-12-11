@@ -2,7 +2,8 @@ import { ApolloServer } from '@apollo/server';
 import { inList } from 'remix/data-table';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getAlbums, hasAppleMusicKeys } from '#/appleMusic';
+import { getAlbums, hasAppleMusicKeys } from '#/appleMusic.ts';
+import type { AppContext, UserWithRoles } from '#/context.ts';
 import {
   mediaDetails,
   mediaUploads,
@@ -12,12 +13,11 @@ import {
   postTags,
   videos,
   videoThumbnailRows,
-} from '#/database/tables';
-import type { AppContext, UserWithRoles } from '#/models';
-import resolvers from '#/resolvers';
-import typeDefs from '#/schema';
+} from '#/database/tables.ts';
+import resolvers from '#/resolvers/index.ts';
+import typeDefs from '#/schema/index.ts';
 
-import postResolvers from '../Post';
+import postResolvers from '../Post.ts';
 
 const { db, postsQuery } = vi.hoisted(() => ({
   db: {
@@ -39,9 +39,8 @@ const { db, postsQuery } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock('#/appleMusic', { spy: true });
-vi.mock('#/database', () => ({ default: {} }));
-vi.mock('#/database/db', () => ({ default: db }));
+vi.mock('#/appleMusic.ts', { spy: true });
+vi.mock('#/database/db.ts', () => ({ default: db }));
 
 const crops = (id: string) => [{ fileName: `${id}-640.jpg`, width: 640, height: 480, fileSize: 1 }];
 

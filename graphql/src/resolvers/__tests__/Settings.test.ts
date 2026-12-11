@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { mediaUploads } from '#/database/tables';
+import { mediaUploads } from '#/database/tables.ts';
 
-import resolvers, { type PodcastSettingsSource } from '../Settings';
-import { mediaSettingsSchema } from '../validations';
+import resolvers, { type PodcastSettingsSource } from '../Settings.ts';
+import { mediaSettingsSchema } from '../validations.ts';
 
 const db = vi.hoisted(() => ({ find: vi.fn() }));
 
-vi.mock('#/database/db', () => ({ default: db }));
+vi.mock('#/database/db.ts', () => ({ default: db }));
 
 describe('PodcastSettings.image', () => {
   const image = { id: 'image-1', type: 'image' };

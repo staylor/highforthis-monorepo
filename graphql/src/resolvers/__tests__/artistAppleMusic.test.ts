@@ -1,23 +1,23 @@
 import { getTableColumns, getTableName } from 'remix/data-table';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import db from '#/database/db';
+import db from '#/database/db.ts';
 import {
   appleMusicArtworks,
   appleMusicData,
   appleMusicGenres,
   artistFeaturedMedia,
   artists,
-} from '#/database/tables';
+} from '#/database/tables.ts';
 
-import resolvers, { type ArtistSource } from '../Artist';
+import resolvers, { type ArtistSource } from '../Artist.ts';
 
 // The resolvers read through an in-memory SQLite database, which runs their queries
-vi.mock('#/database/db', async () => {
+vi.mock('#/database/db.ts', async () => {
   const { createSqliteDatabase } = await import('remix/data-table/sqlite');
   return { default: createSqliteDatabase({ filename: ':memory:' }) };
 });
-vi.mock('../utils/appleMusicData', () => ({ fillAppleMusic: vi.fn(), saveAppleMusic: vi.fn() }));
+vi.mock('../utils/appleMusicData.ts', () => ({ fillAppleMusic: vi.fn(), saveAppleMusic: vi.fn() }));
 
 const { AppleMusicData, Artist, Query } = resolvers;
 
@@ -59,7 +59,7 @@ const bare = {
 /** The data of an artist loaded without it, as a show's artists are */
 const appleMusic = (artistId: string) => Artist.appleMusic({ id: artistId } as ArtistSource);
 
-/** The data of an artist loaded with it, genres and artwork included, as the admin loads one */
+/** The data of an artist loaded with it, artwork included, as the admin loads one */
 async function loadedAppleMusic(artistId: string) {
   const artist: ArtistSource | null = await Query.artist({}, { id: artistId });
   return artist!.appleMusic!;
@@ -99,11 +99,8 @@ describe("an artist's Apple Music data", () => {
     await expect(appleMusic('artist-1')).resolves.toEqual({ ...wilco, artwork });
   });
 
-  it('is what loading the artist with its relations answers, but for the genres', async () => {
-    const { genreNames, ...withArtwork } = await loadedAppleMusic('artist-1');
-
-    expect(genreNames).toHaveLength(2);
-    await expect(appleMusic('artist-1')).resolves.toEqual(withArtwork);
+  it('is what loading the artist with its relations answers', async () => {
+    await expect(appleMusic('artist-1')).resolves.toEqual(await loadedAppleMusic('artist-1'));
   });
 
   it('has no artwork when it was saved without any', async () => {
@@ -140,12 +137,14 @@ describe("an artist's Apple Music data", () => {
       expect(findMany).toHaveBeenCalledTimes(1);
     });
 
-    it('are not asked for again when they were loaded with the data', async () => {
+    // Nothing reads them on a page that loads an artist with its relations
+    it('are not loaded with the artist', async () => {
       const data = await loadedAppleMusic('artist-1');
       const findMany = vi.spyOn(db, 'findMany');
 
+      expect(data).not.toHaveProperty('genreNames');
       await expect(AppleMusicData.genreNames(data)).resolves.toEqual(['Rock', 'Alternative']);
-      expect(findMany).not.toHaveBeenCalled();
+      expect(findMany).toHaveBeenCalledOnce();
     });
   });
 });

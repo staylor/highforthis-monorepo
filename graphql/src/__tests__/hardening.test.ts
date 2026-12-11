@@ -2,8 +2,8 @@ import { ApolloServer } from '@apollo/server';
 import { DataTableDatabaseError, DataTableValidationError } from 'remix/data-table';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { errorOptions, QUERY_LIMITS, queryLimits } from '#/hardening';
-import type { AppContext } from '#/models';
+import type { AppContext } from '#/context.ts';
+import { errorOptions, QUERY_LIMITS, queryLimits } from '#/hardening.ts';
 
 const typeDefs = `#graphql
   type Show { id: String, artists: [Artist] }

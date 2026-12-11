@@ -1,15 +1,15 @@
-import { ilike, ne, or, type TableRow } from 'remix/data-table';
-import type { Resolvers } from 'types/graphql';
+import { ne, type TableRow } from 'remix/data-table';
 
-import db from '#/database/db';
-import { containing } from '#/database/search';
-import type { Loaded } from '#/database/tables';
-import { newId, videos, videoThumbnailRows, videoThumbnails } from '#/database/tables';
-import { getUniqueSlug, slugsIn } from '#/models/utils';
+import db from '#/database/db.ts';
+import { anyContaining } from '#/database/search.ts';
+import { uniqueSlug } from '#/database/slugs.ts';
+import type { Loaded } from '#/database/tables.ts';
+import { newId, videos, videoThumbnailRows, videoThumbnails } from '#/database/tables.ts';
+import type { Resolvers } from '#types/graphql.ts';
 
-import { parseConnection } from './utils/collection';
-import { badInput, parseInput, removeRows, timestampResolver } from './utils/helpers';
-import { createVideoSchema, updateVideoSchema } from './validations';
+import { parseConnection } from './utils/collection.ts';
+import { badInput, parseInput, removeRows, timestampResolver } from './utils/helpers.ts';
+import { createVideoSchema, updateVideoSchema } from './validations.ts';
 
 const videoIncludes = { thumbnails: videoThumbnailRows };
 
@@ -34,7 +34,6 @@ function publication(publishedAt?: number, publishedISO?: string | null) {
 const resolvers = {
   Video: {
     publishedAt: timestampResolver('publishedAt'),
-    createdAt: timestampResolver('createdAt'),
     updatedAt: timestampResolver('updatedAt'),
     thumbnails(video) {
       if (video.thumbnails) return video.thumbnails;
@@ -59,22 +58,15 @@ const resolvers = {
       let query = db.query(videos);
       if (year) query = query.where({ year });
       if (search) {
-        const pattern = containing(search);
-        query = query.where(or(ilike('title', pattern), ilike('slug', pattern)));
+        query = query.where(anyContaining(search, ['title', 'slug']));
       }
       return parseConnection(
-        {
-          count: () => query.count(),
-          findMany: ({ skip, take }) =>
-            query
-              .with(videoIncludes)
-              .orderBy('year', 'desc')
-              .orderBy('position', 'desc')
-              .orderBy('id', 'desc')
-              .offset(skip)
-              .limit(take)
-              .all(),
-        },
+        query,
+        query
+          .with(videoIncludes)
+          .orderBy('year', 'desc')
+          .orderBy('position', 'desc')
+          .orderBy('id', 'desc'),
         connectionArgs
       );
     },
@@ -92,7 +84,7 @@ const resolvers = {
   Mutation: {
     async createVideo(_, { input }) {
       const { publishedAt, publishedISO, ...rest } = parseInput(createVideoSchema, input);
-      const slug = rest.slug || (await getUniqueSlug(slugsIn(db, videos), rest.title));
+      const slug = rest.slug || (await uniqueSlug(db, videos, rest.title));
       const id = newId();
       await db.create(videos, { ...rest, id, slug, ...publication(publishedAt, publishedISO) });
       return db.find(videos, id, { with: videoIncludes });

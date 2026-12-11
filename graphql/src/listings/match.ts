@@ -1,21 +1,12 @@
-import type { Listing } from './types';
+import { normalizeName } from '#/database/search.ts';
+
+import type { Listing } from './types.ts';
 
 interface ExistingShow {
   localDate: string;
   source: string | null;
   sourceId: string | null;
   artists: { artist: { name: string } | null }[];
-}
-
-// Compares artist names without regard to case, accents or punctuation: "Dinosaur Jr." = "dinosaur jr"
-export function normalizeName(name: string) {
-  const key = name
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-  return key || name.trim().toLowerCase();
 }
 
 // A listing is already in the data when a show was added from it, or, for shows entered by hand

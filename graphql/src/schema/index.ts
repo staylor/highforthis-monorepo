@@ -1,16 +1,17 @@
-import APIKeys from '#/schema/APIKeys';
-import AppleMusic from '#/schema/AppleMusic';
-import Artist from '#/schema/Artist';
-import EditorState from '#/schema/EditorState';
-import Listing from '#/schema/Listing';
-import Media from '#/schema/Media';
-import Podcast from '#/schema/Podcast';
-import Post from '#/schema/Post';
-import Settings from '#/schema/Settings';
-import Show from '#/schema/Show';
-import User from '#/schema/User';
-import Venue from '#/schema/Venue';
-import Video from '#/schema/Video';
+import APIKeys from '#/schema/APIKeys.ts';
+import AppleMusic from '#/schema/AppleMusic.ts';
+import Artist from '#/schema/Artist.ts';
+import EditorState from '#/schema/EditorState.ts';
+import Listing from '#/schema/Listing.ts';
+import Media from '#/schema/Media.ts';
+import Podcast from '#/schema/Podcast.ts';
+import Post from '#/schema/Post.ts';
+import Settings from '#/schema/Settings.ts';
+import Show from '#/schema/Show.ts';
+import ShowStats from '#/schema/ShowStats.ts';
+import User from '#/schema/User.ts';
+import Venue from '#/schema/Venue.ts';
+import Video from '#/schema/Video.ts';
 
 const modules = [
   APIKeys,
@@ -23,6 +24,7 @@ const modules = [
   Post,
   Settings,
   Show,
+  ShowStats,
   User,
   Venue,
   Video,
@@ -34,7 +36,6 @@ const typeDefs = `#graphql
   type Mutation
 
   type PageInfo {
-    startCursor: String
     endCursor: String
     hasPreviousPage: Boolean
     hasNextPage: Boolean

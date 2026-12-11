@@ -160,7 +160,6 @@ export type CreateArtistInput = {
   excludeFromSearch?: InputMaybe<Scalars['Boolean']['input']>;
   featuredMedia?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
   name: Scalars['String']['input'];
-  slug?: InputMaybe<Scalars['String']['input']>;
   website?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -210,7 +209,6 @@ export type CreateVenueInput = {
   name: Scalars['String']['input'];
   permanentlyClosed?: InputMaybe<Scalars['Boolean']['input']>;
   postalCode?: InputMaybe<Scalars['String']['input']>;
-  slug?: InputMaybe<Scalars['String']['input']>;
   state?: InputMaybe<Scalars['String']['input']>;
   streetAddress?: InputMaybe<Scalars['String']['input']>;
   website?: InputMaybe<Scalars['String']['input']>;
@@ -632,7 +630,7 @@ export type MutationUpdateArtistArgs = {
 
 
 export type MutationUpdateMediaSettingsArgs = {
-  id: Scalars['String']['input'];
+  id?: InputMaybe<Scalars['String']['input']>;
   input: MediaSettingsInput;
 };
 
@@ -650,7 +648,7 @@ export type MutationUpdatePodcastArgs = {
 
 
 export type MutationUpdatePodcastSettingsArgs = {
-  id: Scalars['String']['input'];
+  id?: InputMaybe<Scalars['String']['input']>;
   input: PodcastSettingsInput;
 };
 
@@ -668,7 +666,7 @@ export type MutationUpdateShowArgs = {
 
 
 export type MutationUpdateSiteSettingsArgs = {
-  id: Scalars['String']['input'];
+  id?: InputMaybe<Scalars['String']['input']>;
   input: SiteSettingsInput;
 };
 
@@ -695,7 +693,6 @@ export type PageInfo = {
   endCursor?: Maybe<Scalars['String']['output']>;
   hasNextPage?: Maybe<Scalars['Boolean']['output']>;
   hasPreviousPage?: Maybe<Scalars['Boolean']['output']>;
-  startCursor?: Maybe<Scalars['String']['output']>;
 };
 
 export type Podcast = {
@@ -721,12 +718,6 @@ export type PodcastEdge = {
   node: Podcast;
 };
 
-export const PodcastOrder = {
-  Asc: 'ASC',
-  Desc: 'DESC'
-} as const;
-
-export type PodcastOrder = typeof PodcastOrder[keyof typeof PodcastOrder];
 export type PodcastSettings = {
   __typename?: 'PodcastSettings';
   category?: Maybe<Scalars['String']['output']>;
@@ -858,7 +849,6 @@ export type QueryPodcastsArgs = {
   before?: InputMaybe<Scalars['String']['input']>;
   first?: InputMaybe<Scalars['Int']['input']>;
   last?: InputMaybe<Scalars['Int']['input']>;
-  order?: InputMaybe<PodcastOrder>;
   search?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -1058,7 +1048,6 @@ export type ShowTotals = {
   __typename?: 'ShowTotals';
   artists: Scalars['Int']['output'];
   firstLocalDate?: Maybe<Scalars['String']['output']>;
-  lastLocalDate?: Maybe<Scalars['String']['output']>;
   shows: Scalars['Int']['output'];
   venues: Scalars['Int']['output'];
 };
@@ -1261,12 +1250,10 @@ export type Video = {
   __typename?: 'Video';
   /** Width over height: 0.5625 for a video shot upright. Null until YouTube has said. */
   aspectRatio?: Maybe<Scalars['Float']['output']>;
-  createdAt: Scalars['Float']['output'];
   dataId: Scalars['String']['output'];
   dataPlaylistId: Scalars['String']['output'];
   dataType: Scalars['String']['output'];
   id: Scalars['String']['output'];
-  position: Scalars['Int']['output'];
   publishedAt: Scalars['Float']['output'];
   publishedISO: Scalars['String']['output'];
   slug: Scalars['String']['output'];

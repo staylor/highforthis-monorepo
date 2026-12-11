@@ -7,12 +7,10 @@ import { stdout } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
 
-import bcrypt from 'bcryptjs';
+import { createDatabase } from '#/database/postgres.ts';
+import { newId, userRoles, users } from '#/database/tables.ts';
+import { hashPassword } from '#/passwords.ts';
 
-import { createDatabase } from '#/database/postgres';
-import { newId, userRoles, users } from '#/database/tables';
-
-const SALT_ROUNDS = 10;
 const envFile = fileURLToPath(new URL('../../../e2e/.env', import.meta.url));
 const exampleFile = fileURLToPath(new URL('../../../e2e/.env.example', import.meta.url));
 
@@ -51,7 +49,7 @@ writeFileSync(envFile, envText, { mode: 0o600 });
 const db = createDatabase(connectionString);
 
 try {
-  const hash = await bcrypt.hash(password, SALT_ROUNDS);
+  const hash = await hashPassword(password);
   await db
     .query(users)
     .upsert(
