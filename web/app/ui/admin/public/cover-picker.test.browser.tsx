@@ -42,6 +42,16 @@ function renderPicker(t: TestContext, ids: string[]) {
     pick: (id: string) => view.act(() => box(id).click()),
     /** The next search's albums, in the picker that's already there. */
     navigate: (next: string[]) => view.act(() => view.root.render(page(next))),
+    /** Native form submission without Navigation API, where no rmx:navigation event fires. */
+    nativeSubmit: () =>
+      view.act(() => {
+        form().dispatchEvent(new SubmitEvent('submit', { bubbles: true, cancelable: true }));
+      }),
+    /** The page shown again from the browser's back-forward cache. */
+    shownFromCache: () =>
+      view.act(() => {
+        window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+      }),
     /**
      * The form's submission as Remix's navigation makes it: the form hears of it, and `finished`
      * settles once the page it leads to has rendered, or rejects when there's no page to render.
@@ -148,5 +158,18 @@ describe('CoverPicker', () => {
     assert.equal(button().disabled, false);
     assert.equal(box('w1').checked, true);
     assert.deepEqual(submitted(), ['w1']);
+  });
+
+  it('still disables during a native submit and recovers from back-forward cache', async (t) => {
+    const { button, pick, nativeSubmit, shownFromCache } = renderPicker(t, wilco);
+    await pick('w1');
+
+    await nativeSubmit();
+    assert.equal(button().textContent, 'Adding Covers…');
+    assert.equal(button().disabled, true);
+
+    await shownFromCache();
+    assert.equal(button().textContent, 'Add 1 Cover');
+    assert.equal(button().disabled, false);
   });
 });

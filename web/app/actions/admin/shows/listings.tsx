@@ -88,11 +88,12 @@ async function renderListingsPage(
   let table = null;
   if (venueListings?.error) {
     table = <Alert>{venueListings.error}</Alert>;
-  } else if (venueListings) {
+  } else if (venueListings && venueId) {
     const listings = venueListings.listings.map((listing) => listingRow(t, listing));
     const addable = listings.filter((listing) => listing.canAdd).length;
     table = (
       <ListingsForm
+        venueId={venueId}
         listings={listings}
         summary={t('shows.listings.summary', {
           source: t(`shows.listings.source.${venueListings.source}`),

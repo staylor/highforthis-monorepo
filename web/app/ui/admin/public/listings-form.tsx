@@ -47,6 +47,7 @@ export interface ListingRow {
 }
 
 interface ListingsFormProps {
+  venueId: string;
   listings: ListingRow[];
   summary: string;
   labels: {
@@ -83,17 +84,18 @@ export const ListingsForm = clientEntry(
   function ListingsForm(handle: Handle<ListingsFormProps>) {
     const selected = new Set<string>();
     const artists = new Map<string, string>();
+    let currentVenue = handle.props.venueId;
     let hideAdded = false;
 
     const row = (listing: ListingRow) => {
-      const { labels } = handle.props;
+      const { venueId, labels } = handle.props;
       const value = artists.get(listing.sourceId) ?? listing.artists;
       const names = splitArtists(value);
       const missingSupport = listing.support.filter((name) => !names.includes(name));
       const checked = selected.has(listing.sourceId);
       return (
         <tr
-          key={listing.sourceId}
+          key={`${venueId}:${listing.sourceId}`}
           data-disabled={!listing.canAdd || undefined}
           mix={css({
             borderBottom: '1px solid var(--detail)',
@@ -217,21 +219,28 @@ export const ListingsForm = clientEntry(
     };
 
     return () => {
-      const { listings, summary, labels } = handle.props;
+      const { venueId, listings, summary, labels } = handle.props;
       // Client navigation keeps this entry, and what's picked in it, while the listings change
-      // under it: to another venue's, or to these once the picked shows are added. A listing
-      // stays picked, with the artists typed for it, only while it's here and can be added.
-      const addable = new Set(
-        listings.filter(({ canAdd }) => canAdd).map(({ sourceId }) => sourceId)
-      );
-      for (const sourceId of selected) {
-        if (!addable.has(sourceId)) {
-          selected.delete(sourceId);
+      // under it: to another venue's, or to these once the picked shows are added. Another venue
+      // starts over outright; on the same venue, a listing stays picked, with the artists typed
+      // for it, only while it's here and can be added.
+      if (venueId !== currentVenue) {
+        currentVenue = venueId;
+        selected.clear();
+        artists.clear();
+      } else {
+        const addable = new Set(
+          listings.filter(({ canAdd }) => canAdd).map(({ sourceId }) => sourceId)
+        );
+        for (const sourceId of selected) {
+          if (!addable.has(sourceId)) {
+            selected.delete(sourceId);
+          }
         }
-      }
-      for (const sourceId of artists.keys()) {
-        if (!addable.has(sourceId)) {
-          artists.delete(sourceId);
+        for (const sourceId of artists.keys()) {
+          if (!addable.has(sourceId)) {
+            artists.delete(sourceId);
+          }
         }
       }
       const visible = hideAdded ? listings.filter((listing) => !listing.showHref) : listings;

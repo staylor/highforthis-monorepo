@@ -44,6 +44,21 @@ export const CoverPicker = clientEntry(
     const selected = new Set<string>();
     let submitting = false;
 
+    // Without Navigation API, native submit leaves the button disabled until unload; coming back
+    // from bfcache restores that state unless it's cleared here.
+    handle.queueTask(() => {
+      window.addEventListener(
+        'pageshow',
+        (event) => {
+          if (event.persisted && submitting) {
+            submitting = false;
+            handle.update();
+          }
+        },
+        { signal: handle.signal }
+      );
+    });
+
     return () => {
       const { albums, labels } = handle.props;
       // Client navigation keeps this entry, and what's picked in it, while the albums change
@@ -58,22 +73,32 @@ export const CoverPicker = clientEntry(
       return (
         <form
           method="post"
-          mix={on('rmx:navigation', async (event, signal) => {
-            submitting = true;
-            handle.update();
-            try {
-              await event.finished;
-            } catch {
-              // An add that failed leaves the picks as they were
-            }
-            // An add that worked goes to the media list, which takes this form away. Any other
-            // way, the form is still here, to add again.
-            if (signal.aborted) {
-              return;
-            }
-            submitting = false;
-            handle.update();
-          })}
+          mix={[
+            on('submit', (event) => {
+              if (!event.defaultPrevented && !submitting) {
+                submitting = true;
+                handle.update();
+              }
+            }),
+            on('rmx:navigation', async (event, signal) => {
+              if (!submitting) {
+                submitting = true;
+                handle.update();
+              }
+              try {
+                await event.finished;
+              } catch {
+                // An add that failed leaves the picks as they were
+              }
+              // An add that worked goes to the media list, which takes this form away. Any other
+              // way, the form is still here, to add again.
+              if (signal.aborted) {
+                return;
+              }
+              submitting = false;
+              handle.update();
+            }),
+          ]}
         >
           <button
             type="submit"
