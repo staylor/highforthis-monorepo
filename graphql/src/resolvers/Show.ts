@@ -322,8 +322,8 @@ const resolvers = {
       const result = await db.transaction(async (tx) => {
         // A name two artists or two venues have is turned down, not guessed at
         const named = {
-          artists: await namedRecords(tx, artists, { strict: true }),
-          venues: await namedRecords(tx, venues, { strict: true }),
+          artists: await namedRecords(tx, artists),
+          venues: await namedRecords(tx, venues),
         };
         for (const show of entries) {
           const [venueId] = await named.venues.ids([show.venue]);

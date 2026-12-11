@@ -1,7 +1,13 @@
 import * as assert from 'remix/assert';
 import { describe, it } from 'remix/test';
 
-import { acceptTestSession, get, post, stubGraphQL } from '#/actions/admin/test-support.ts';
+import {
+  acceptTestSession,
+  get,
+  invalid,
+  post,
+  stubGraphQL,
+} from '#/actions/admin/test-support.ts';
 
 const venues = {
   edges: [
@@ -154,6 +160,21 @@ describe('admin venue listings', () => {
         },
       },
     ]);
+  });
+
+  it('shows the available slugs for an ambiguous artist', async (t) => {
+    stubGraphQL(t, {
+      ImportListings: invalid('Use slug:low or slug:low-2.'),
+      VenueListingsAdmin: { venues, venueListings },
+    });
+    const response = await post('/admin/show/listings/v1?added=2', 'selected=l1&artists-l1=Low');
+    assert.equal(response.status, 422);
+    const html = await response.text();
+    assert.match(html, /role="alert"[^>]*>Use slug:low or slug:low-2\./);
+    assert.doesNotMatch(html, /Added 2 shows\./);
+    // The alert lives in a wrapper that is already there before a failure, so client navigation
+    // keeps the listings form and its picks
+    assert.match(html, /<div><div role="alert"[^>]*>Use slug:low or slug:low-2\.<\/div><\/div>/);
   });
 
   it("says so when the listings couldn't be added", async (t) => {

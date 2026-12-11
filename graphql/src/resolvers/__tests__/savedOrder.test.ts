@@ -206,6 +206,51 @@ describe('a list', () => {
       await expect(artistsOf(show!.id)).resolves.toEqual([lineup, lineup, lineup]);
     });
 
+    it('requires an explicit choice for colliding listing names and honors it on retry', async () => {
+      const venueId = 'collision-club';
+      await db.create(venues, {
+        id: venueId,
+        name: 'Club',
+        slug: venueId,
+        listingsUrl: 'https://example.com',
+      });
+      await db.createMany(artists, [
+        { id: 'low-a', name: 'Löw', slug: 'low' },
+        { id: 'low-b', name: 'Low!', slug: 'low-2' },
+      ]);
+      const sourceId = 'collision-listing';
+      getListings.mockResolvedValue({
+        listings: [
+          {
+            sourceId,
+            source: 'aeg',
+            localDate: '2030-08-02',
+            headliners: ['Low'],
+            support: [],
+          },
+        ],
+      });
+      const save = (name: string) =>
+        listingResolvers.Mutation.importListings(
+          {},
+          {
+            venueId,
+            input: [{ sourceId, artists: [name] }],
+          }
+        );
+      await expect(save('Low')).rejects.toThrow('slug:low, slug:low-2');
+      await expect(save('slug:missing')).rejects.toThrow('No artist has the slug missing');
+      await expect(save('Slug:missing')).rejects.toThrow('No artist has the slug missing');
+      await expect(save('slug:')).rejects.toThrow('Missing artist slug after slug:.');
+      await expect(db.findOne(shows, { where: { sourceId } })).resolves.toBeNull();
+      await expect(save('slug:low-2')).resolves.toMatchObject({
+        artistsCreated: 0,
+        showsCreated: 1,
+      });
+      const show = await db.findOne(shows, { where: { sourceId } });
+      expect((await artistsOf(show!.id))[0]).toEqual(['low-b']);
+    });
+
     it("keeps the order of a show added from a venue's listings", async () => {
       await db.create(venues, {
         id: 'venue-2',

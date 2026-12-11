@@ -193,7 +193,7 @@ describe('bulkCreateShows', () => {
         }
       )
     ).rejects.toThrow(
-      'More than one venue is named The Basement. Use the slug of the one you mean instead: the-basement, the-basement-2.'
+      'More than one venue matches The Basement. Use the slug of the one you mean: slug:the-basement, slug:the-basement-2.'
     );
     expect(tx.create).not.toHaveBeenCalled();
   });

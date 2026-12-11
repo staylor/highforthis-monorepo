@@ -105,7 +105,7 @@ export async function importListings({
   gql: GraphQLClient;
   venueId: string;
   formData: FormData;
-}): Promise<{ failed: true } | RedirectResult> {
+}): Promise<{ status: number; reason?: string } | RedirectResult> {
   const input = formData.getAll('selected').map((value) => {
     const sourceId = value.toString();
     return {
@@ -114,12 +114,12 @@ export async function importListings({
     };
   });
 
-  const { data } = await attempt(
+  const { data, error } = await attempt(
     client.mutate<ImportListingsMutation>(importMutation, { venueId, input })
   );
   const imported = data?.importListings;
   if (!imported) {
-    return { failed: true };
+    return { status: error?.invalid ? 422 : 502, reason: error?.invalid };
   }
 
   const search = new URLSearchParams({

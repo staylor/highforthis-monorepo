@@ -167,9 +167,16 @@ function info(t: TFunction, post?: Post, values?: Values) {
 
 function meta(t: TFunction, post?: Post, values?: Values) {
   // The tags as submitted: one is a string, several are a list, and none isn't there
+  const savedTags = (post?.artists ?? []).flatMap((artist) =>
+    artist ? [{ label: artist.name, value: 'slug:' + artist.slug }] : []
+  );
   const tags = values
-    ? [values.artists ?? []].flat()
-    : (post?.artists ?? []).filter(Boolean).map((artist) => artist!.name);
+    ? [values.artists ?? []]
+        .flat()
+        .map(
+          (value: string) => savedTags.find((tag) => tag.value === value) ?? { label: value, value }
+        )
+    : savedTags;
   const fields: Field[] = [
     mediaField({
       label: t('posts.featuredMedia'),

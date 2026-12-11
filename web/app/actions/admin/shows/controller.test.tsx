@@ -295,7 +295,7 @@ describe('admin shows', () => {
   it('comes back to the bulk add page with what GraphQL turned down', async (t) => {
     stubGraphQL(t, {
       BulkCreateShows: invalid(
-        'More than one venue is named The Basement. Use the slug of the one you mean instead: the-basement, the-basement-2.'
+        'More than one venue matches The Basement. Use the slug of the one you mean: slug:the-basement, slug:the-basement-2.'
       ),
     });
     const response = await post('/admin/show/bulk', 'csv=Wilco%2CThe+Basement%2C2024-05-10');
@@ -303,7 +303,7 @@ describe('admin shows', () => {
     const html = await response.text();
     assert.match(
       html,
-      /<li>More than one venue is named The Basement\. Use the slug of the one you mean instead: the-basement, the-basement-2\.<\/li>/
+      /<li>More than one venue matches The Basement\. Use the slug of the one you mean: slug:the-basement, slug:the-basement-2\.<\/li>/
     );
   });
 
