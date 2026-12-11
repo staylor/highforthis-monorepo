@@ -1,10 +1,9 @@
 import { css } from 'remix/component';
-import { createController } from 'remix/router';
 
 import { backTo, renderAdminPage } from '#/actions/admin/render-page.tsx';
 import { isRedirect } from '#/lib/admin/forms.ts';
 import { getAdminT, type TFunction } from '#/lib/i18n.ts';
-import { requireAdmin, sameOrigin } from '#/middleware/admin.ts';
+import { adminController } from '#/middleware/admin.ts';
 import { routes } from '#/routes.ts';
 import { Alert, HeaderAdd, Heading } from '#/ui/admin/page.tsx';
 import { input, saveButton } from '#/ui/admin/public/styles.ts';
@@ -110,28 +109,25 @@ function bulkPage(t: TFunction, result?: BulkImportErrors) {
   );
 }
 
-export const showsBulk = createController(shows.bulk, {
-  middleware: [sameOrigin(), requireAdmin()],
-  actions: {
-    index(context) {
-      const t = getAdminT();
-      return renderAdminPage(context, bulkPage(t), {
-        title: t('shows.bulk.heading'),
-      });
-    },
+export const showsBulk = adminController(shows.bulk, {
+  index(context) {
+    const t = getAdminT();
+    return renderAdminPage(context, bulkPage(t), {
+      title: t('shows.bulk.heading'),
+    });
+  },
 
-    // Comes back to the form with its errors, or goes to the list, which says what was imported
-    async action(context) {
-      const t = getAdminT();
-      const formData = await context.request.formData();
-      const result = await importShows({ gql: context.admin.gql, formData });
-      if (isRedirect(result)) {
-        return backTo(result);
-      }
-      return renderAdminPage(context, bulkPage(t, result), {
-        title: t('shows.bulk.heading'),
-        status: 422,
-      });
-    },
+  // Comes back to the form with its errors, or goes to the list, which says what was imported
+  async action(context) {
+    const t = getAdminT();
+    const formData = await context.request.formData();
+    const result = await importShows({ gql: context.admin.gql, formData });
+    if (isRedirect(result)) {
+      return backTo(result);
+    }
+    return renderAdminPage(context, bulkPage(t, result), {
+      title: t('shows.bulk.heading'),
+      status: 422,
+    });
   },
 });

@@ -1,10 +1,9 @@
 import { css } from 'remix/component';
-import { createController } from 'remix/router';
 
 import { backTo, renderAdminPage, type AdminContext } from '#/actions/admin/render-page.tsx';
 import { isRedirect } from '#/lib/admin/forms.ts';
 import { getAdminT } from '#/lib/i18n.ts';
-import { requireAdmin, sameOrigin } from '#/middleware/admin.ts';
+import { adminController } from '#/middleware/admin.ts';
 import { routes } from '#/routes.ts';
 import { Search } from '#/ui/admin/list-table.tsx';
 import { Alert, Heading } from '#/ui/admin/page.tsx';
@@ -76,21 +75,18 @@ async function renderAlbumCoversPage(context: AdminContext, options: { failed?: 
   );
 }
 
-export const mediaAlbumCovers = createController(media.albumCovers, {
-  middleware: [sameOrigin(), requireAdmin()],
-  actions: {
-    index(context) {
-      return renderAlbumCoversPage(context);
-    },
+export const mediaAlbumCovers = adminController(media.albumCovers, {
+  index(context) {
+    return renderAlbumCoversPage(context);
+  },
 
-    // Adds the picked covers, then goes to the media list, which says how many
-    async action(context) {
-      const formData = await context.request.formData();
-      const result = await addAlbumCovers({ gql: context.admin.gql, formData });
-      if (isRedirect(result)) {
-        return backTo(result);
-      }
-      return renderAlbumCoversPage(context, { failed: true });
-    },
+  // Adds the picked covers, then goes to the media list, which says how many
+  async action(context) {
+    const formData = await context.request.formData();
+    const result = await addAlbumCovers({ gql: context.admin.gql, formData });
+    if (isRedirect(result)) {
+      return backTo(result);
+    }
+    return renderAlbumCoversPage(context, { failed: true });
   },
 });

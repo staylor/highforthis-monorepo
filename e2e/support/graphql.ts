@@ -301,9 +301,10 @@ export class GraphQL {
   /**
    * Removes the posts, shows, venues, artists, users, podcasts and videos whose title or name
    * starts with `prefix`.
-   * Shows go first, since a venue can't be removed while a show is at it.
+   * Shows go first, since a venue can't be removed while a show is at it. Passkeys named with
+   * `prefix` go too, and with `unnamedPasskeys`, those added without a name.
    */
-  async removeMatching(prefix: string) {
+  async removeMatching(prefix: string, { unnamedPasskeys = false } = {}) {
     const found = await this.query<{
       posts: Connection<Pick<Post, 'id' | 'title'>>;
       shows: Connection<Pick<Show, 'id' | 'title' | 'venue'>>;
@@ -361,10 +362,11 @@ export class GraphQL {
       }
     }
 
-    // The test admin only has the passkeys tests added, so one added without its name is removed
-    // too.
+    // The test admin only has the passkeys tests added, so one an earlier run added without its
+    // name is removed before a run. A test's own cleanup leaves those, as one can be a passkey test
+    // that's still going in another worker.
     for (const passkey of await this.passkeys()) {
-      if (passkey.name === null || passkey.name.startsWith(prefix)) {
+      if (passkey.name === null ? unnamedPasskeys : passkey.name.startsWith(prefix)) {
         await this.removePasskey(passkey.id);
       }
     }

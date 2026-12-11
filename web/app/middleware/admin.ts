@@ -1,14 +1,16 @@
 import { cop } from 'remix/middleware/cop';
 import { createRedirectResponse } from 'remix/response/redirect';
-import { createContextKey, type Middleware } from 'remix/router';
+import { createContextKey, type Action, type Controller, type Middleware } from 'remix/router';
+import type { Route, RouteMap } from 'remix/routes';
 
 import { adminToken, expiredAdminCookie } from '#/lib/admin/session.ts';
 import { createGraphQLClient, graphqlFetch, type GraphQLClient } from '#/lib/graphql.ts';
 import { logger } from '#/lib/logger.ts';
+import type { AppContext } from '#/router.ts';
 import { routes } from '#/routes.ts';
 
-// Every admin controller lists `requireAdmin()`, after `sameOrigin()` when it takes a post:
-// controller middleware doesn't apply to nested route maps.
+// Admin routes are made with `adminController()` and `adminAction()`, below, so none can leave out
+// either middleware: a controller's middleware doesn't reach the route maps nested in its own.
 
 interface AdminSession {
   token: string;
@@ -75,4 +77,31 @@ const crossOriginProtection = cop({
  */
 export function sameOrigin(): Middleware {
   return crossOriginProtection;
+}
+
+// `sameOrigin()` first, so a forged post is turned away before GraphQL is asked about its cookie.
+// It checks only posts and other unsafe methods, so a page that only shows things takes it too.
+const adminMiddleware = [sameOrigin(), requireAdmin()] as const;
+type AdminMiddleware = typeof adminMiddleware;
+
+/**
+ * A controller for a section of the admin, behind `sameOrigin()` and `requireAdmin()`. Like remix's
+ * `createController()`, it takes the route map only for its types.
+ */
+export function adminController<routeMap extends RouteMap>(
+  _routeMap: routeMap,
+  actions: Controller<routeMap, AppContext, AdminMiddleware>['actions']
+): Controller<routeMap, AppContext, AdminMiddleware> {
+  return { middleware: adminMiddleware, actions };
+}
+
+/** One admin route's handler, behind `sameOrigin()` and `requireAdmin()`, like `createAction()` */
+export function adminAction<route extends Route>(
+  _route: route,
+  handler: Exclude<
+    Action<route, AppContext, AdminMiddleware>,
+    (...args: never[]) => unknown
+  >['handler']
+): Action<route, AppContext, AdminMiddleware> {
+  return { middleware: adminMiddleware, handler };
 }
