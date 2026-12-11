@@ -61,16 +61,18 @@ const listingsUrls: Record<string, string> = {
   'Yankee Stadium': `${TICKETMASTER}/yankee-stadium-tickets-bronx/venue/237572`,
 };
 
-for (const [name, listingsUrl] of Object.entries(listingsUrls)) {
-  const venue = await db.findOne(venues, { where: ilike('name', matching(name)) });
-  if (!venue) {
-    console.log('No venue named', name);
-  } else if (venue.listingsUrl) {
-    console.log('Already set:', name, venue.listingsUrl);
-  } else {
-    await db.update(venues, venue.id, { listingsUrl });
-    console.log('Set', name, listingsUrl);
+try {
+  for (const [name, listingsUrl] of Object.entries(listingsUrls)) {
+    const venue = await db.findOne(venues, { where: ilike('name', matching(name)) });
+    if (!venue) {
+      console.log('No venue named', name);
+    } else if (venue.listingsUrl) {
+      console.log('Already set:', name, venue.listingsUrl);
+    } else {
+      await db.update(venues, venue.id, { listingsUrl });
+      console.log('Set', name, listingsUrl);
+    }
   }
+} finally {
+  await db.close();
 }
-
-process.exit(0);
