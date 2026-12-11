@@ -37,6 +37,7 @@ test('picks featured media for a post, scrolling the picker to load more', async
   await expect(page.getByText('Post updated.')).toBeVisible();
   const [featured] = (await graphql.post(post.id))?.featuredMedia ?? [];
   expect(featured, 'the post has featured media').toBeDefined();
-  const crop = featured.crops.find(({ width }) => width === 150);
+  const crop = featured.crops?.find(({ width }) => width === 150);
+  expect(crop, 'the selected image has a thumbnail').toBeDefined();
   expect(thumbnail).toContain(`/${featured.destination}/${crop?.fileName}`);
 });

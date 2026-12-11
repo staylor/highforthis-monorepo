@@ -14,19 +14,19 @@ interface Connection<T> {
 interface MediaUpload {
   id: string;
   destination: string;
-  crops: { fileName: string; width: number }[];
+  crops?: { fileName: string; width: number }[];
 }
 
 interface Post {
   id: string;
   title: string;
-  featuredMedia: MediaUpload[];
+  featuredMedia: MediaUpload[] | null;
 }
 
 interface Show {
   id: string;
   title: string | null;
-  attended: boolean;
+  attended: boolean | null;
   schedule: {
     localDate: string;
     localTime: string | null;
@@ -38,8 +38,8 @@ interface Show {
 
 interface User {
   id: string;
-  name: string;
-  bio?: string | null;
+  name: string | null;
+  bio: string | null;
 }
 
 interface Entity {
@@ -49,7 +49,7 @@ interface Entity {
 
 interface Venue extends Entity {
   capacity: string | null;
-  coordinates: { latitude: number; longitude: number } | null;
+  coordinates: { latitude: number | null; longitude: number | null } | null;
   excludeFromSearch: boolean | null;
   permanentlyClosed: boolean | null;
   featuredMedia: { id: string }[] | null;
@@ -127,7 +127,7 @@ export class GraphQL {
   }
 
   async createPost(input: { title: string; date?: number }) {
-    const { createPost } = await this.query<{ createPost: Post }>(
+    const { createPost } = await this.query<{ createPost: Pick<Post, 'id' | 'title'> }>(
       `mutation ($input: CreatePostInput!) { createPost(input: $input) { id title } }`,
       // Drafts stay off the public site
       { input: { status: 'DRAFT', ...input } }
@@ -287,7 +287,7 @@ export class GraphQL {
   }
 
   async createShow(input: { title: string; artists: string[]; venue: string }) {
-    const { createShow } = await this.query<{ createShow: Show }>(
+    const { createShow } = await this.query<{ createShow: Pick<Show, 'id' | 'title'> }>(
       `mutation ($input: CreateShowInput!) { createShow(input: $input) { id title } }`,
       { input: { schedule: { localDate: '2026-05-10' }, ...input } }
     );
@@ -317,13 +317,13 @@ export class GraphQL {
    */
   async removeMatching(prefix: string) {
     const found = await this.query<{
-      posts: Connection<Post>;
-      shows: Connection<Show>;
+      posts: Connection<Pick<Post, 'id' | 'title'>>;
+      shows: Connection<Pick<Show, 'id' | 'title' | 'venue'>>;
       venues: Connection<Entity>;
       artists: Connection<Entity>;
-      users: Connection<User>;
-      podcasts: Connection<Podcast>;
-      videos: Connection<Video>;
+      users: Connection<Pick<User, 'id' | 'name'>>;
+      podcasts: Connection<Pick<Podcast, 'id' | 'title'>>;
+      videos: Connection<Pick<Video, 'id' | 'title'>>;
     }>(
       `query ($search: String) {
         posts(search: $search, first: 500) { count edges { node { id title } } }
@@ -356,7 +356,7 @@ export class GraphQL {
       ['removeVenue', ids(found.venues, (venue) => venue.name.startsWith(prefix))],
       ['removeArtist', ids(found.artists, (artist) => artist.name.startsWith(prefix))],
       ['removePost', ids(found.posts, (post) => post.title.startsWith(prefix))],
-      ['removeUser', ids(found.users, (user) => user.name.startsWith(prefix))],
+      ['removeUser', ids(found.users, (user) => Boolean(user.name?.startsWith(prefix)))],
       ['removePodcast', ids(found.podcasts, (podcast) => podcast.title.startsWith(prefix))],
       ['removeVideo', ids(found.videos, (video) => video.title.startsWith(prefix))],
     ];
