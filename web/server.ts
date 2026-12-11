@@ -7,7 +7,7 @@ import { startObservability } from '@highforthis/shared/observability';
 
 startObservability({ serviceName: 'web' });
 
-const { assertSessionSecret } = await import('./app/lib/adminSession.ts');
+const { assertSessionSecret } = await import('./app/lib/admin/session.ts');
 assertSessionSecret();
 const { assets } = await import('./app/assets.ts');
 const { router } = await import('./app/router.ts');

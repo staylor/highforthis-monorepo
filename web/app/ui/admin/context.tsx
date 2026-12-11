@@ -7,8 +7,6 @@ export interface AdminValue {
   /** The request URL: its path picks the active nav section, and its query holds messages. */
   url: URL;
   siteUrl: string;
-  /** What the page is, when that isn't its path. See `renderAdminPage`'s `key`. */
-  pageKey?: string;
 }
 
 export function AdminProvider(

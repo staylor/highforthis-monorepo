@@ -130,6 +130,8 @@ describe('admin media library', () => {
     assert.match(html, /<strong[^>]*>Yankee Hotel Foxtrot<\/strong>Wilco/);
     assert.match(html, /2002 · 3000 × 3000/);
     assert.match(html, /<button type="submit" disabled[^>]*>Add Covers<\/button>/);
+    // Picks last only for the same search term: another search starts a new picker
+    assert.match(html, /<div data-rmx-key="wilco">/);
     assert.deepEqual(operations.find((op) => op.operationName === 'AlbumCoversAdmin')?.variables, {
       term: 'wilco',
     });

@@ -33,13 +33,16 @@ export function ShowsNav(handle: Handle) {
   return () => {
     const calendar = routes.shows.index.href();
     const history = routes.shows.history.href();
+    const [artistStats, venueStats] = (['artist', 'venue'] as const).map((entity) =>
+      routes.shows.stats.href({ entity })
+    );
     const pages = [
       { href: calendar, label: t('shows.nav.calendar'), current: pathname === calendar },
       { href: history, label: t('shows.nav.history'), current: pathname.startsWith(history) },
       {
-        href: routes.shows.stats.href({ entity: 'artist' }),
+        href: artistStats,
         label: t('shows.nav.stats'),
-        current: pathname.startsWith('/shows/stats/'),
+        current: pathname === artistStats || pathname === venueStats,
       },
     ];
     return (

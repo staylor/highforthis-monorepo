@@ -1,6 +1,6 @@
 // The post editor without a UI framework, as the client entry hosting it gets it. It runs in a
 // browser (`pnpm test:browser`).
-import './browser-env.ts';
+import './browser-env.fixtures.ts';
 import { $isListNode } from '@lexical/list';
 import { $isHeadingNode } from '@lexical/rich-text';
 import {
@@ -20,8 +20,8 @@ import * as assert from 'remix/assert';
 import { describe, it, type TestContext } from 'remix/test';
 
 import { createBlockToolbar } from './block-toolbar.ts';
+import { image, savedImage, savedPost, savedVideo, video } from './editor.fixtures.ts';
 import { createPostEditor } from './editor.ts';
-import { image, savedImage, savedPost, savedVideo, video } from './fixtures.ts';
 import { createInlineToolbar, positionInlineToolbar } from './inline-toolbar.ts';
 import { $createVideoNode } from './video-node.ts';
 

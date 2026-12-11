@@ -6,9 +6,9 @@ import { SITE_TIME_ZONE } from '@highforthis/shared/time';
 import {
   formActions,
   listAction,
-  pastLastPage,
   renderAdminNotFound,
-  renderAdminPage,
+  renderEditPage,
+  renderListPage,
   type AdminEditContext,
 } from '#/actions/admin/render-page.tsx';
 import type { SaveFailure } from '#/lib/admin/forms.ts';
@@ -16,10 +16,8 @@ import { getAdminT, type TFunction } from '#/lib/i18n.ts';
 import { requireAdmin, sameOrigin } from '#/middleware/admin.ts';
 import { routes } from '#/routes.ts';
 import type { VideoEditQuery, VideosAdminQuery } from '#/types/graphql.ts';
-import { AdminForm, type Field } from '#/ui/admin/form.tsx';
-import { ListFilter, ListTable, Search, TitleCell } from '#/ui/admin/list-table.tsx';
-import { Message } from '#/ui/admin/message.tsx';
-import { Heading } from '#/ui/admin/page.tsx';
+import type { Field } from '#/ui/admin/form.tsx';
+import { ListFilter, TitleCell } from '#/ui/admin/list-table.tsx';
 
 import { deleteVideos, loadVideo, loadVideos, updateVideo } from './data.ts';
 
@@ -36,7 +34,27 @@ const publishedFormatter = new Intl.DateTimeFormat('en-US', { timeZone: SITE_TIM
 const publishedDate = (timestamp: number) => publishedFormatter.format(timestamp);
 
 function videoFields(t: TFunction, video: Video): Field[] {
+  // A video added outside YouTube's import has no thumbnails yet
+  const thumbnail = video.thumbnails.find((thumb) => thumb.width === 480);
   return [
+    ...(thumbnail
+      ? [
+          {
+            label: '',
+            prop: 'thumbnail',
+            type: 'custom' as const,
+            render: () => (
+              <figure mix={css({ maxWidth: '100%', overflow: 'hidden' })}>
+                <img
+                  mix={css({ position: 'relative', zIndex: 10 })}
+                  src={thumbnail.url}
+                  alt={video.title}
+                />
+              </figure>
+            ),
+          },
+        ]
+      : []),
     { label: t('videos.title'), prop: 'title', required: true },
     { label: t('videos.slug'), prop: 'slug', required: true },
     { label: t('videos.type'), prop: 'dataType' },
@@ -66,10 +84,6 @@ export const videosList = createController(videos.list, {
         gql: context.admin.gql,
         searchParams: context.url.searchParams,
       });
-      const lastPage = pastLastPage(context.url, connection);
-      if (lastPage) {
-        return lastPage;
-      }
       const columns = [
         {
           label: t('videos.title'),
@@ -100,22 +114,11 @@ export const videosList = createController(videos.list, {
         value: String(year),
       }));
 
-      return renderAdminPage(
-        context,
-        <>
-          <Heading>{t('videos.heading')}</Heading>
-          <Message param="deleted" text={(count) => t('videos.deleted', { count })} />
-          <Search placeholder={t('videos.search')} />
-          <ListTable
-            connection={connection}
-            columns={columns}
-            filters={
-              <ListFilter name="year" placeholder={t('videos.selectYear')} choices={years} />
-            }
-          />
-        </>,
-        { title: t('videos.heading') }
-      );
+      return renderListPage(context, 'videos', {
+        connection,
+        columns,
+        filters: <ListFilter name="year" placeholder={t('videos.selectYear')} choices={years} />,
+      });
     },
 
     action: listAction(deleteVideos),
@@ -123,37 +126,15 @@ export const videosList = createController(videos.list, {
 });
 
 async function editPage(context: AdminEditContext, failure?: SaveFailure) {
-  const t = getAdminT();
   const { video } = await loadVideo({ gql: context.admin.gql, id: context.params.id });
   if (!video) {
     return renderAdminNotFound(context);
   }
-  const label = t('videos.edit');
-  // A video added outside YouTube's import has no thumbnails yet
-  const thumbnail = video.thumbnails.find((thumb) => thumb.width === 480);
-  return renderAdminPage(
-    context,
-    <>
-      <Heading>{label}</Heading>
-      <Message text={t('videos.updated')} hidden={Boolean(failure)} />
-      {thumbnail && (
-        <figure mix={css({ marginBottom: '1.5rem', maxWidth: '100%', overflow: 'hidden' })}>
-          <img
-            mix={css({ position: 'relative', zIndex: 10 })}
-            src={thumbnail.url}
-            alt={video.title}
-          />
-        </figure>
-      )}
-      <AdminForm
-        fields={videoFields(t, video)}
-        data={video}
-        failure={failure}
-        buttonLabel={t('videos.update')}
-      />
-    </>,
-    { title: label, status: failure?.status }
-  );
+  return renderEditPage(context, 'videos', {
+    fields: videoFields(getAdminT(), video),
+    data: video,
+    failure,
+  });
 }
 
 export const videosEdit = createController(videos.edit, {

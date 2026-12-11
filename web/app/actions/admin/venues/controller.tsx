@@ -5,9 +5,10 @@ import { mediaField } from '#/actions/admin/media/field.tsx';
 import {
   formActions,
   listAction,
-  pastLastPage,
+  renderAddPage,
   renderAdminNotFound,
-  renderAdminPage,
+  renderEditPage,
+  renderListPage,
   type AdminEditContext,
   type AdminPageContext,
 } from '#/actions/admin/render-page.tsx';
@@ -17,12 +18,9 @@ import { requireAdmin, sameOrigin } from '#/middleware/admin.ts';
 import { routes } from '#/routes.ts';
 import type { VenueEditQuery, VenuesAdminQuery } from '#/types/graphql.ts';
 import { EntityShows, PageLink } from '#/ui/admin/entity.tsx';
-import { AdminForm, type Field } from '#/ui/admin/form.tsx';
-import { ListTable, Search, TitleCell, toggleColumn } from '#/ui/admin/list-table.tsx';
-import { Message } from '#/ui/admin/message.tsx';
-import { HeaderAdd, Heading } from '#/ui/admin/page.tsx';
+import type { Field } from '#/ui/admin/form.tsx';
+import { Thumbnail, TitleCell, toggleColumn } from '#/ui/admin/list-table.tsx';
 import { pinkLink, wideInput } from '#/ui/admin/public/styles.ts';
-import { uploadUrl } from '#/ui/public/media.ts';
 import { text } from '#/ui/public/styles.ts';
 
 import {
@@ -41,22 +39,6 @@ const venues = routes.admin.venues;
 
 type VenueRow = NonNullable<VenuesAdminQuery['venues']>['edges'][number]['node'];
 type Venue = NonNullable<VenueEditQuery['venue']>;
-
-function thumbnail(venue: VenueRow) {
-  const [media] = venue.featuredMedia ?? [];
-  const crops = media && 'crops' in media ? [...(media.crops ?? [])] : [];
-  const [smallest] = crops.sort((a, b) => a.width - b.width);
-  if (!media || !('destination' in media) || !smallest) {
-    return null;
-  }
-  return (
-    <img
-      mix={css({ width: '4rem' })}
-      src={uploadUrl(media.destination, smallest.fileName)}
-      alt=""
-    />
-  );
-}
 
 function venueFields(t: TFunction, venue?: Venue, values?: SaveFailure['values']): Field[] {
   // What a save that failed submitted, or what's saved
@@ -123,13 +105,20 @@ export const venuesList = createController(venues.list, {
         gql: context.admin.gql,
         searchParams: context.url.searchParams,
       });
-      const lastPage = pastLastPage(context.url, connection);
-      if (lastPage) {
-        return lastPage;
-      }
       const venueName = (venue: VenueRow) => venue.name;
       const columns = [
-        { styles: { width: '4rem' }, render: thumbnail },
+        {
+          styles: { width: '4rem' },
+          render: (venue: VenueRow) => {
+            const [media] = venue.featuredMedia ?? [];
+            return (
+              media &&
+              'crops' in media && (
+                <Thumbnail upload={{ destination: media.destination, crops: media.crops }} />
+              )
+            );
+          },
+        },
         {
           label: t('entity.name'),
           render: (venue: VenueRow) => (
@@ -156,21 +145,11 @@ export const venuesList = createController(venues.list, {
         toggleColumn('permanentlyClosed', t('venues.permanentlyClosed'), venueName),
       ];
 
-      return renderAdminPage(
-        context,
-        <>
-          <Heading>{t('venues.heading')}</Heading>
-          <HeaderAdd href={venues.add.index.href()} label={t('venues.add')} />
-          <Message param="deleted" text={(count) => t('venues.deleted', { count })} />
-          <Search placeholder={t('venues.search')} />
-          <ListTable
-            connection={connection}
-            columns={columns}
-            refused={(count) => t('venues.deleteRefused', { count })}
-          />
-        </>,
-        { title: t('venues.heading') }
-      );
+      return renderListPage(context, 'venues', {
+        connection,
+        columns,
+        refused: (count) => t('venues.deleteRefused', { count }),
+      });
     },
 
     action: listAction(deleteVenues, {
@@ -181,21 +160,10 @@ export const venuesList = createController(venues.list, {
 });
 
 function addPage(context: AdminPageContext, failure?: SaveFailure) {
-  const t = getAdminT();
-  const label = t('venues.add');
-  return renderAdminPage(
-    context,
-    <>
-      <Heading>{label}</Heading>
-      <HeaderAdd href={venues.list.index.href()} label={t('venues.all')} />
-      <AdminForm
-        fields={venueFields(t, undefined, failure?.values)}
-        failure={failure}
-        buttonLabel={label}
-      />
-    </>,
-    { title: label, status: failure?.status }
-  );
+  return renderAddPage(context, 'venues', {
+    fields: venueFields(getAdminT(), undefined, failure?.values),
+    failure,
+  });
 }
 
 export const venuesAdd = createController(venues.add, {
@@ -209,37 +177,30 @@ async function editPage(context: AdminEditContext, failure?: SaveFailure) {
   if (!venue) {
     return renderAdminNotFound(context);
   }
-  const label = t('venues.edit');
   const venueShows = (shows?.edges ?? []).map(({ node }) => ({
     id: node.id,
     schedule: node.schedule,
     name: node.title || node.artists.map((artist) => artist.name).join(' / '),
   }));
-  return renderAdminPage(
-    context,
-    <>
-      <Heading>{label}</Heading>
-      <HeaderAdd href={venues.list.index.href()} label={t('venues.all')} />
-      <PageLink href={routes.venue.href({ slug: venue.slug })}>{t('venues.view')}</PageLink>
-      {venue.listingsUrl && (
-        <a
-          href={routes.admin.shows.listings.index.href({ venueId: venue.id })}
-          mix={[pinkLink, css({ display: 'inline-block', ...text.sm })]}
-        >
-          {t('shows.listings.view')}
-        </a>
-      )}
-      <Message text={t('venues.updated')} hidden={Boolean(failure)} />
-      <AdminForm
-        fields={venueFields(t, venue, failure?.values)}
-        data={venue}
-        failure={failure}
-        buttonLabel={label}
-        meta={venueShows.length > 0 && <EntityShows shows={venueShows} />}
-      />
-    </>,
-    { title: label, status: failure?.status }
-  );
+  return renderEditPage(context, 'venues', {
+    links: (
+      <>
+        <PageLink href={routes.venue.href({ slug: venue.slug })}>{t('venues.view')}</PageLink>
+        {venue.listingsUrl && (
+          <a
+            href={routes.admin.shows.listings.index.href({ venueId: venue.id })}
+            mix={[pinkLink, css({ display: 'inline-block', ...text.sm })]}
+          >
+            {t('shows.listings.view')}
+          </a>
+        )}
+      </>
+    ),
+    fields: venueFields(t, venue, failure?.values),
+    data: venue,
+    failure,
+    meta: venueShows.length > 0 && <EntityShows shows={venueShows} />,
+  });
 }
 
 export const venuesEdit = createController(venues.edit, {

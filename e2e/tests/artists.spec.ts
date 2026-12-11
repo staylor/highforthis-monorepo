@@ -41,7 +41,7 @@ test('adds an artist with featured media, edits them, toggles search and deletes
   expect(added?.featuredMedia?.map((media) => media.id)).toEqual([picked]);
 
   await field(page, 'Exclude from search').check();
-  await page.getByRole('button', { name: 'Edit Artist' }).click();
+  await page.getByRole('button', { name: 'Update Artist' }).click();
   // The message is already showing from the add, so wait for the save itself
   await expect.poll(async () => (await graphql.artist(id))?.excludeFromSearch).toBe(true);
   await page.reload();

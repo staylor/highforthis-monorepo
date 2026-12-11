@@ -89,7 +89,7 @@ export const displayType = {
 } satisfies Styles;
 
 /** A link in the text: pink, and underlined when hovered. */
-export const pinkLink = {
+export const textLink = {
   color: 'var(--pink-text)',
   '&:hover': { textDecoration: 'underline' },
 } satisfies Styles;

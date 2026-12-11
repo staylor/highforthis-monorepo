@@ -1,11 +1,11 @@
 // The post editor's toolbars from the keyboard, as its client entry renders them. It runs in a
 // browser (`pnpm test:browser`).
-import './browser-env.ts';
+import './browser-env.fixtures.ts';
 import * as assert from 'remix/assert';
 import { render } from 'remix/component/test';
 import { describe, it, type TestContext } from 'remix/test';
 
-import { editorLabels } from './fixtures.ts';
+import { editorLabels } from './editor.fixtures.ts';
 import { PostEditor } from './post-editor.tsx';
 
 // the editor's changes commit on a microtask, and a selection is heard of on a task

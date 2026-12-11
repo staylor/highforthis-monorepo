@@ -86,18 +86,9 @@ export const postQuery = gql`
       title
       editorState {
         root {
-          direction
-          format
-          indent
-          type
-          version
           children {
             ... on ElementNodeType {
-              direction
-              format
-              indent
               type
-              version
               children {
                 ...TextNodes_linebreakNode
                 ...TextNodes_textNode

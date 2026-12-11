@@ -23,24 +23,19 @@ import { headingLooks, PostHeading, type HeadingLook } from './heading.tsx';
 import { uploadUrl } from './public/media.ts';
 import { Video } from './videos.tsx';
 
+// What the renderer reads of a post's text: Lexical's other fields only matter to the admin's
+// editor, which gets the whole of a post's Lexical JSON instead.
 export const linebreakNodeFragment = gql`
   fragment TextNodes_linebreakNode on LinebreakNode {
     type
-    version
   }
 `;
 
 export const textNodeFragment = gql`
   fragment TextNodes_textNode on TextNode {
-    detail
     format
-    mode
-    style
     text
-    textFormat
-    textStyle
     type
-    version
   }
 `;
 

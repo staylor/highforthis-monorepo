@@ -1,7 +1,7 @@
 // The album cover picker's picks and its button. They run in a browser (`pnpm test:browser`),
-// since a box's checked state and what its form submits are the browser's. Client navigation
-// keeps the picker's client entry and gives it the next search's albums, as rendering the root
-// again does here.
+// since a box's checked state and what its form submits are the browser's. The page keys the
+// picker by the search term, so another search starts a new one; the same search, as after an add
+// that failed, keeps it, as rendering the root again does here.
 import * as assert from 'remix/assert';
 import { render } from 'remix/component/test';
 import { describe, it, type TestContext } from 'remix/test';
@@ -40,7 +40,7 @@ function renderPicker(t: TestContext, ids: string[]) {
     submitted: () => new FormData(form()).getAll('selected'),
     // A click, as a person makes it, which changes the box and fires its change event
     pick: (id: string) => view.act(() => box(id).click()),
-    /** The next search's albums, in the picker that's already there. */
+    /** The same albums again, in the picker that's already there. */
     navigate: (next: string[]) => view.act(() => view.root.render(page(next))),
     /** Native form submission without Navigation API, where no rmx:navigation event fires. */
     nativeSubmit: () =>
@@ -78,7 +78,6 @@ function renderPicker(t: TestContext, ids: string[]) {
 }
 
 const wilco = ['w1', 'w2', 'w3'];
-const spoon = ['s1', 's2', 's3'];
 
 describe('CoverPicker', () => {
   it('says how many covers are picked, and adds those', async (t) => {
@@ -97,35 +96,12 @@ describe('CoverPicker', () => {
     assert.deepEqual(submitted(), ['w3']);
   });
 
-  it("counts only the next search's picks", async (t) => {
-    const { button, submitted, pick, navigate } = renderPicker(t, wilco);
-    await pick('w1');
-    await pick('w2');
-
-    await navigate(spoon);
-    assert.equal(button().textContent, 'Add Covers');
-    assert.equal(button().disabled, true);
-    await pick('s1');
-    assert.equal(button().textContent, 'Add 1 Cover');
-    assert.deepEqual(submitted(), ['s1']);
-  });
-
-  it('forgets the picks of a search that was left', async (t) => {
-    const { box, button, pick, navigate } = renderPicker(t, wilco);
-    await pick('w1');
-
-    await navigate(spoon);
-    await navigate(wilco);
-    assert.equal(box('w1').checked, false);
-    assert.equal(button().textContent, 'Add Covers');
-  });
-
-  it('keeps the picks that are still there when the search changes', async (t) => {
+  it('prunes picks that disappear if the same search re-renders with updated results', async (t) => {
     const { box, button, submitted, pick, navigate } = renderPicker(t, wilco);
     await pick('w1');
     await pick('w2');
 
-    await navigate(['w2', 's1']);
+    await navigate(['w2', 'w3', 'w4']);
     assert.equal(box('w2').checked, true);
     assert.equal(button().textContent, 'Add 1 Cover');
     assert.deepEqual(submitted(), ['w2']);

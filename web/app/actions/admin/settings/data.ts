@@ -1,6 +1,6 @@
 import { gql } from 'graphql-tag';
 
-import { featuredMediaFragment } from '#/actions/admin/media/data.ts';
+import { featuredMediaFragment } from '#/actions/admin/media/picker-data.ts';
 import { submitForm, type FormArgs, type GraphQLClient } from '#/lib/admin/forms.ts';
 import type {
   MediaSettingsQuery,

@@ -1,42 +1,88 @@
 import { gql } from 'graphql-tag';
 
-import type { GraphQLClient } from '#/lib/admin/forms.ts';
+import {
+  deleteSelected,
+  submitForm,
+  type FormArgs,
+  type GraphQLClient,
+  type RedirectResult,
+} from '#/lib/admin/forms.ts';
+import { listVariables, type ListArgs } from '#/lib/admin/list-variables.ts';
+import { attempt } from '#/lib/graphql.ts';
+import { routes } from '#/routes.ts';
 import type {
-  FeaturedMedia_MediaFragment,
-  MediaPickerQuery,
-  VideoPickerQuery,
+  AddAlbumCoversMutation,
+  AlbumCoversAdminQuery,
+  MediaAdminQuery,
+  UploadsAdminQuery,
 } from '#/types/graphql.ts';
-import type { SelectedMedia } from '#/ui/admin/public/featured-media.tsx';
-import type { MediaPickerItem } from '#/ui/admin/public/picker-dialog.tsx';
-import { uploadUrl } from '#/ui/public/media.ts';
 
-// The browser gets URLs it can show, not the uploads themselves.
+// The featured media field's picker has its own data, in picker-data.ts.
 
-/** What a form's query asks for to fill its featured media field. */
-export const featuredMediaFragment = gql`
-  fragment FeaturedMedia_media on MediaUpload {
+const mediaFormFragment = gql`
+  fragment MediaForm_media on MediaUpload {
     id
     destination
     fileName
+    fileSize
+    mimeType
+    originalName
+    title
     type
     ... on ImageUpload {
+      altText
+      caption
+      height
+      width
       crops {
         fileName
+        fileSize
+        height
         width
       }
+    }
+    ... on AudioUpload {
+      description
+      duration
+      images {
+        fileName
+        fileSize
+        height
+        width
+      }
+    }
+    ... on VideoUpload {
+      description
+      duration
+      height
+      width
+    }
+    ... on FileUpload {
+      description
     }
   }
 `;
 
-const mediaPickerQuery = gql`
-  query MediaPicker($cursor: String, $first: Int, $type: String) {
-    uploads(after: $cursor, first: $first, type: $type) {
+const uploadsQuery = gql`
+  query UploadsAdmin(
+    $after: String
+    $first: Int
+    $mimeType: String
+    $search: String
+    $type: String
+  ) {
+    uploads(after: $after, first: $first, mimeType: $mimeType, search: $search, type: $type) {
+      count
+      mimeTypes
+      types
       edges {
         node {
           id
           destination
-          fileName
+          mimeType
+          originalName
           title
+          type
           ... on ImageUpload {
             crops {
               fileName
@@ -52,154 +98,119 @@ const mediaPickerQuery = gql`
         }
       }
       pageInfo {
-        endCursor
         hasNextPage
       }
     }
   }
 `;
 
-const videoPickerQuery = gql`
-  query VideoPicker($cursor: String, $first: Int) {
-    videos(after: $cursor, first: $first) {
-      edges {
-        node {
-          id
-          dataId
-          slug
-          title
-          thumbnails {
-            height
-            url
-            width
-          }
+const deleteMediaMutation = gql`
+  mutation DeleteMedia($ids: [String!]!) {
+    removeMediaUpload(ids: $ids)
+  }
+`;
+
+const mediaQuery = gql`
+  query MediaAdmin($id: String!) {
+    media(id: $id) {
+      ...MediaForm_media
+    }
+  }
+  ${mediaFormFragment}
+`;
+
+const updateMediaMutation = gql`
+  mutation UpdateMedia($id: String!, $input: UpdateMediaUploadInput!) {
+    updateMediaUpload(id: $id, input: $input) {
+      ...MediaForm_media
+    }
+  }
+  ${mediaFormFragment}
+`;
+
+const albumsQuery = gql`
+  query AlbumCoversAdmin($term: String!) {
+    appleMusicAlbums(term: $term) {
+      error
+      albums {
+        id
+        artistName
+        cover(size: 600)
+        name
+        releaseDate
+        url
+        artwork {
+          height
+          width
         }
       }
-      pageInfo {
-        endCursor
-        hasNextPage
-      }
     }
   }
 `;
 
-const PAGE_SIZE = 50;
-
-interface Crop {
-  fileName: string;
-  width: number;
-}
-
-const cropUrl = (
-  destination: string,
-  crops: ReadonlyArray<Crop | null> | null | undefined,
-  width: number,
-  original?: string
-) => {
-  const crop = crops?.find((c) => c?.width === width);
-  const fileName = crop?.fileName ?? original;
-  return fileName ? uploadUrl(destination, fileName) : null;
-};
-
-export function selectedMedia(
-  media: ReadonlyArray<FeaturedMedia_MediaFragment | null | undefined>
-): SelectedMedia[] {
-  return (media ?? []).filter(Boolean).map((upload) => ({
-    id: upload!.id,
-    preview:
-      'crops' in upload!
-        ? cropUrl(upload!.destination, upload!.crops, 300, upload!.fileName)
-        : null,
-    audio: upload!.type === 'audio' ? uploadUrl(upload!.destination, upload!.fileName) : null,
-  }));
-}
-
-interface MediaPickerPage {
-  items: MediaPickerItem[];
-  endCursor: string | null;
-  hasNextPage: boolean;
-}
-
-/**
- * A page of uploads of one type for the picker: 150px thumbnails, and what the field shows once
- * one is picked, its 300px crop or, for audio, the file to play.
- */
-export async function loadMediaPickerPage({
-  gql: client,
-  type,
-  cursor,
-}: {
-  gql: GraphQLClient;
-  type: string;
-  cursor?: string | null;
-}): Promise<MediaPickerPage> {
-  if (type === 'video') {
-    return loadVideoPickerPage({ gql: client, cursor });
+const addAlbumCoversMutation = gql`
+  mutation AddAlbumCovers($ids: [String!]!) {
+    addAlbumCovers(ids: $ids) {
+      id
+    }
   }
-  const { uploads } = await client.query<MediaPickerQuery>(mediaPickerQuery, {
-    first: PAGE_SIZE,
-    type,
-    ...(cursor ? { cursor } : {}),
-  });
-  const items = (uploads?.edges ?? []).map(({ node }) => {
-    const crops = 'crops' in node ? node.crops : 'images' in node ? node.images : null;
-    const original = 'crops' in node ? node.fileName : undefined;
-    return {
-      id: node.id,
-      title: node.title ?? '',
-      thumb: cropUrl(node.destination, crops, 150, original),
-      preview: cropUrl(node.destination, crops, 300, original),
-      audio: 'images' in node ? uploadUrl(node.destination, node.fileName) : null,
-      // What the post editor's image block keeps
-      image:
-        'crops' in node
-          ? {
-              id: node.id,
-              destination: node.destination,
-              fileName: node.fileName,
-              crops: node.crops.filter(Boolean).map((crop) => ({
-                fileName: crop!.fileName,
-                width: crop!.width,
-              })),
-            }
-          : null,
-    };
-  });
-  return {
-    items,
-    endCursor: uploads?.pageInfo.endCursor ?? null,
-    hasNextPage: Boolean(uploads?.pageInfo.hasNextPage),
-  };
+`;
+
+export function loadMediaList({ gql: client, searchParams }: ListArgs) {
+  const variables = listVariables(searchParams);
+  for (const key of ['type', 'mimeType']) {
+    const value = searchParams.get(key);
+    if (value) {
+      variables[key] = value;
+    }
+  }
+  return client.query<UploadsAdminQuery>(uploadsQuery, variables);
 }
 
-/** A page of videos for the post editor's video block, with their 120px thumbnails. */
-async function loadVideoPickerPage({
+export function deleteMedia(args: FormArgs) {
+  return deleteSelected({ ...args, mutation: deleteMediaMutation });
+}
+
+export function loadMedia({ gql: client, id }: { gql: GraphQLClient; id: string }) {
+  return client.query<MediaAdminQuery>(mediaQuery, { id });
+}
+
+export function updateMedia({ id, ...args }: FormArgs & { id: string }) {
+  return submitForm({
+    ...args,
+    mutation: updateMediaMutation,
+    variables: { id },
+    textFields: ['title', 'description', 'caption', 'altText'],
+  });
+}
+
+/** Searches Apple Music for albums by ?search=. Without a search there's nothing to show yet. */
+export async function searchAlbumCovers({
   gql: client,
-  cursor,
+  searchParams,
+}: ListArgs): Promise<{ appleMusicAlbums?: AlbumCoversAdminQuery['appleMusicAlbums'] | null }> {
+  const term = searchParams.get('search')?.trim();
+  if (!term) {
+    return { appleMusicAlbums: null };
+  }
+  return client.query<AlbumCoversAdminQuery>(albumsQuery, { term });
+}
+
+/** Adds the checked albums' covers to the media library. */
+export async function addAlbumCovers({
+  gql: client,
+  formData,
 }: {
   gql: GraphQLClient;
-  cursor?: string | null;
-}): Promise<MediaPickerPage> {
-  const { videos } = await client.query<VideoPickerQuery>(videoPickerQuery, {
-    first: PAGE_SIZE,
-    ...(cursor ? { cursor } : {}),
-  });
-  const items = (videos?.edges ?? []).map(({ node }) => ({
-    id: node.id,
-    title: node.title,
-    thumb: node.thumbnails.find((thumb) => thumb.width === 120)?.url ?? null,
-    preview: null,
-    video: {
-      id: node.id,
-      dataId: node.dataId,
-      slug: node.slug,
-      title: node.title,
-      thumbnails: node.thumbnails.map(({ url, width, height }) => ({ url, width, height })),
-    },
-  }));
-  return {
-    items,
-    endCursor: videos?.pageInfo.endCursor ?? null,
-    hasNextPage: Boolean(videos?.pageInfo.hasNextPage),
-  };
+  formData: FormData;
+}): Promise<{ failed: true } | RedirectResult> {
+  const ids = formData.getAll('selected').map(String);
+  const { data } = await attempt(
+    client.mutate<AddAlbumCoversMutation>(addAlbumCoversMutation, { ids })
+  );
+  const added = data?.addAlbumCovers;
+  if (!added) {
+    return { failed: true };
+  }
+  return { redirectTo: `${routes.admin.media.list.index.href()}?added=${added.length}` };
 }

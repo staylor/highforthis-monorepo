@@ -9,13 +9,9 @@ import { createRouter, type RouterContext } from 'remix/router';
 import { artistsAdd, artistsEdit, artistsList } from './actions/admin/artists/controller.tsx';
 import { dashboard } from './actions/admin/dashboard/controller.tsx';
 import { login, logout } from './actions/admin/login/controller.tsx';
-import { mediaPicker } from './actions/admin/media/controller.ts';
-import {
-  mediaAlbumCovers,
-  mediaEdit,
-  mediaList,
-  mediaUpload,
-} from './actions/admin/media/library.tsx';
+import { mediaAlbumCovers } from './actions/admin/media/album-covers.tsx';
+import { mediaEdit, mediaList, mediaUpload } from './actions/admin/media/controller.tsx';
+import { mediaPicker } from './actions/admin/media/picker.ts';
 import {
   passkeyOptions,
   passkeysList,
@@ -28,7 +24,8 @@ import {
   settingsPodcast,
   settingsSite,
 } from './actions/admin/settings/controller.tsx';
-import { showsAdd, showsBulk, showsEdit, showsList } from './actions/admin/shows/controller.tsx';
+import { showsBulk } from './actions/admin/shows/bulk.tsx';
+import { showsAdd, showsEdit, showsList } from './actions/admin/shows/controller.tsx';
 import { showListings } from './actions/admin/shows/listings.tsx';
 import { usersAdd, usersEdit, usersList } from './actions/admin/users/controller.tsx';
 import { venuesAdd, venuesEdit, venuesList } from './actions/admin/venues/controller.tsx';

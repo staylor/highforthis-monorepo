@@ -6,7 +6,7 @@ import { routes } from '#/routes.ts';
 import type { Attended_ShowsFragment, ShowsGrid_ShowsFragment } from '#/types/graphql.ts';
 import { getApp } from '#/ui/app-context.tsx';
 import { Link } from '#/ui/link.tsx';
-import { colorTransition, label, md, pinkLink, sm, srOnly, text, xs } from '#/ui/public/styles.ts';
+import { colorTransition, label, md, sm, srOnly, text, textLink, xs } from '#/ui/public/styles.ts';
 import { SectionHeader } from '#/ui/section-header.tsx';
 import { trans } from '#/ui/trans.tsx';
 
@@ -199,7 +199,7 @@ function columnHeadings(names: string[], narrowHidesLast: boolean) {
   );
 }
 // A row's show is its link in pink, and anything else it links to takes pink when hovered
-const showLink = css(pinkLink);
+const showLink = css(textLink);
 const plainLink = css({
   ...colorTransition,
   '&:hover': { color: 'var(--pink-text)' },

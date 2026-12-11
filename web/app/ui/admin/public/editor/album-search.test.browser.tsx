@@ -1,9 +1,9 @@
-import './browser-env.ts';
+import './browser-env.fixtures.ts';
 import * as assert from 'remix/assert';
 import { render } from 'remix/component/test';
 import { it } from 'remix/test';
 
-import { editorLabels } from './fixtures.ts';
+import { editorLabels } from './editor.fixtures.ts';
 import { PostEditor } from './post-editor.tsx';
 
 it('searches from the post editor and leaves the caret below the selected album', async (t) => {

@@ -2,7 +2,7 @@
 
 The public High For This site and its admin, built with [Remix 3](https://github.com/remix-run/remix). This server forwards the API (`/graphql`) and the start of a passkey sign-in (`/auth/passkeys/authenticate/options`) to GraphQL, so passkeys belong to the site's domain. It forwards media uploads (`/upload`) too, adding the admin's token from the session cookie, which the upload page can't read.
 
-Remix 3 has no bundler. The server renders every page, the browser runtime turns same-origin links into client navigations, and the few interactive parts (dark mode, the mobile menu, video thumbnails, the sphere setlists) hydrate as client entries. The asset server compiles browser modules on request and serves them unbundled through an import map, fingerprinted in production.
+Remix 3 has no bundler. The server renders every page, the browser runtime turns same-origin links into client navigations, and the few interactive parts (dark mode, the mobile menu, the year select, video thumbnails and tiles, the sphere setlists) hydrate as client entries. The asset server compiles browser modules on request and serves them unbundled through an import map, fingerprinted in production.
 
 A client navigation gets its page with `fetch`, and Remix turns away an answer of 500 and up, which leaves the page as it was and says nothing. So the browser entry gets pages with its own resolver (`app/actions/public/resolve-frame.ts`): a page the server sends with an `X-Show-Page` header is shown whatever its status. `renderAdminPage()` sends it with its failure pages, such as a form whose save GraphQL failed. A navigation that still fails loads in full instead (`app/actions/public/failed-navigation.ts`), so the browser shows the server's error page, or its own. The exception is a form's post that got no answer: posting again is for the person to decide, so the page stays as it was and the admin says the post may not have gone through (`app/ui/admin/public/unanswered.tsx`).
 
@@ -48,18 +48,19 @@ pnpm web:dev   # just this app
 | `OPENOBSERVE_RUM_ENVIRONMENT` | Deployment environment (defaults to the Railway environment or `NODE_ENV`) |
 | `OPENOBSERVE_RUM_VERSION` | Deployed version (defaults to the Railway Git SHA) |
 
-Signing in keeps the admin's GraphQL token in a cookie signed with `remix/cookie` (`app/lib/adminSession.ts`), for 12 hours. Public pages only read it to know someone is signed in: an admin's pages aren't cached, so they show edits right away.
+Signing in keeps the admin's GraphQL token in a cookie signed with `remix/cookie` (`app/lib/admin/session.ts`), for 12 hours. Public pages only read it to know someone is signed in: an admin's pages aren't cached, so they show edits right away.
 
 ### Admin pages
 
 Signing in is at `/login`, and the admin's pages are under `/admin`.
 
-- Admin controllers list `sameOrigin()` and `requireAdmin()` (`app/middleware/admin.ts`). They reject cross-site form posts and require an admin session GraphQL accepts, which then sits on `context.admin` with a GraphQL client that sends the token.
-- `renderAdminPage()` (`app/actions/admin/render-page.tsx`) renders a page in the admin's document and layout, from `app/ui/admin/`.
+- Admin controllers list `requireAdmin()`, after `sameOrigin()` when they take a post (`app/middleware/admin.ts`). They reject cross-site form posts and require an admin session GraphQL accepts, which then sits on `context.admin` with a GraphQL client that sends the token.
+- `renderAdminPage()` (`app/actions/admin/render-page.tsx`) renders a page in the admin's document and layout, from `app/ui/admin/`. Its content is keyed by the page's path, so client navigation to another page, a venue's listings after another's say, starts it over, and only the same page, such as a form whose save failed, keeps what was typed, ticked and picked.
+- A section's list, add and edit pages render with `renderListPage()`, `renderAddPage()` and `renderEditPage()` from the same module, which give each the section's heading and links from its strings (`<section>.heading`, `.all`, `.add`, `.edit`, `.update`): an add or edit page links to the section's list, an edit page to its add page too, and an edit page's button says "Update". Pages that are neither, such as the shows' bulk add and the album covers, use `renderAdminPage()`.
 - Each section's controllers share their actions from the same module: `listAction()` handles a list's deletes and its rows' boxes, and `formActions()` an add or edit page and its form's post. Lists show their rows with `ListTable`, `TitleCell` and `toggleColumn()` (`app/ui/admin/list-table.tsx`), and forms pick uploads with `mediaField()` (`app/actions/admin/media/field.tsx`).
 - Forms save through `submitForm()` (`app/lib/admin/forms.ts`). Each form's data module lists its text fields, which stay strings and are sent as null when emptied. A save that fails renders the form's page again with what was submitted: as a 422 that says why when GraphQL turned the input down, and as a 502 when GraphQL itself failed. The form stays the same element on the page, so its client entries, such as the post editor, keep what was typed.
 - Admin pages use `admin.css` (see [Styles](#styles)) and their own strings, `app/lib/admin/strings.en.json`, loaded the first time an admin page asks for them.
-- Their client entries, such as the featured media picker and the list's inline toggle, live in `app/ui/admin/public/`. Links out of the admin, such as a list's "View" links to the public site, set `data-rmx-document={documentLoad(href)}` (`app/ui/admin/links.ts`), so they load in full instead of through client navigation.
+- Their client entries, such as the featured media picker and the list's inline toggle, live in `app/ui/admin/public/`. The admin's menu and its client entries build their links from `routes` (`app/routes.ts`). Links out of the admin, such as a list's "View" links to the public site, set `data-rmx-document={documentLoad(href)}` (`app/ui/admin/links.ts`), so they load in full instead of through client navigation.
 
 ### Search and sharing
 
@@ -68,9 +69,9 @@ Signing in is at `/login`, and the admin's pages are under `/admin`.
 - `description`: a sentence or two, which is cut at about 160 characters. Its strings are in `app/lib/strings.en.json`, with the page's others.
 - `image`: the page's picture, from `app/lib/shared-images.ts`: an upload in a size fit to share, an artist's artwork or a video's thumbnail.
 - `data`: what the page is about in schema.org's terms, built by `app/lib/structured-data.ts` and carried as one JSON-LD script. A show is a `MusicEvent`, a post a `BlogPosting`, a video a `VideoObject`.
-- `noindex` keeps a page out of search results, as a list's later pages and a year with nothing in it are. `canonical` names the page's own path when the request's is another way to it, as `/shows/list` is to `/shows`.
+- `noindex` keeps a page out of search results, as a list's later pages and a year with nothing in it are.
 
-`/robots.txt` keeps crawlers out of the admin and the API and names `/sitemap.xml`, which lists every page there is to find (`app/actions/sitemap.ts`): a new kind of page needs adding there. A path with a slash at its end redirects to the path without it.
+`/robots.txt` keeps crawlers out of the admin and the API and names `/sitemap.xml`, which lists every page there is to find (`app/actions/sitemap.ts`): a new kind of page needs adding there. A path with a slash at its end redirects to the path without it, and `/shows/list`, the calendar's shows as a list, to `/shows`.
 
 ### Styles
 
@@ -131,6 +132,9 @@ app/
 ├── styles/public/     # Global stylesheets: tokens, reset, and the site's and admin's base styles
 └── types/             # Generated GraphQL schema and operation types
 server.ts              # Node HTTP server and logging
+hmr.ts                 # `pnpm hmr`: the server with hot module reload
+await-api.ts           # `pnpm await-api`: Railway's pre-deploy wait for GraphQL
+railway.toml           # Railway's build, pre-deploy and start commands
 public/                # Static files
 ```
 

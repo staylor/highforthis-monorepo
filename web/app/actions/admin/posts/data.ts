@@ -8,7 +8,7 @@ import {
   plainTime,
 } from '@highforthis/shared/time';
 
-import { featuredMediaFragment } from '#/actions/admin/media/data.ts';
+import { featuredMediaFragment } from '#/actions/admin/media/picker-data.ts';
 import {
   deleteSelected,
   submitForm,

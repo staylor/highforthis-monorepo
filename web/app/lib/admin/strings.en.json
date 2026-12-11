@@ -21,6 +21,7 @@
     "edit": "Edit Artist",
     "heading": "Artists",
     "search": "Search Artists",
+    "update": "Update Artist",
     "updated": "Artist updated.",
     "view": "View Artist"
   },
@@ -448,10 +449,12 @@
     "search": "Search Venues",
     "state": "State",
     "streetAddress": "Street Address",
+    "update": "Update Venue",
     "updated": "Venue updated.",
     "view": "View Venue"
   },
   "videos": {
+    "all": "All Videos",
     "date": "Date",
     "deleted_one": "Deleted {{count}} video.",
     "deleted_other": "Deleted {{count}} videos.",

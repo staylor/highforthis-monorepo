@@ -4,7 +4,7 @@ import { createFileResponse } from 'remix/response/file';
 import { createRedirectResponse } from 'remix/response/redirect';
 import { createContextKey, type Middleware, type RequestContext } from 'remix/router';
 
-import { adminToken } from '#/lib/adminSession.ts';
+import { adminToken } from '#/lib/admin/session.ts';
 import { createGraphQLClient, graphqlHost, type GraphQLClient } from '#/lib/graphql.ts';
 import { getT, type TFunction } from '#/lib/i18n.ts';
 import { openObserveBundleFiles } from '#/lib/openobserve-bundles.ts';

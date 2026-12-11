@@ -1,5 +1,6 @@
 import { gql } from 'graphql-tag';
 import { css } from 'remix/component';
+import { createRedirectResponse } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
 import {
@@ -24,7 +25,7 @@ import { Link } from '#/ui/link.tsx';
 import { PageHeader } from '#/ui/page-header.tsx';
 import { colorTransition, pinkButton, text } from '#/ui/public/styles.ts';
 import { ShowsNav } from '#/ui/shows/nav.tsx';
-import { Shows, ShowsList, showsHeadings } from '#/ui/shows/shows.tsx';
+import { Shows, showsHeadings } from '#/ui/shows/shows.tsx';
 import { formatArtists, formatDay, formatSchedule, formatToday } from '#/ui/shows/utils.ts';
 
 import {
@@ -110,34 +111,10 @@ export default createController(routes.shows, {
       },
     },
 
-    list: {
-      middleware: prefetch,
-      async handler(context) {
-        const { t } = context;
-        const shows = await everyUpcomingShow(context.gql);
-        return renderPage(
-          context,
-          <article>
-            <PageHeader
-              display
-              eyebrow={t('shows.today', { date: formatToday() })}
-              title={t('shows.recommended')}
-              nav={<ShowsNav />}
-            />
-            {shows?.edges.length ? (
-              <ShowsList shows={shows} />
-            ) : (
-              <p mix={css({ ...text.sm, color: 'var(--muted)' })}>{t('shows.noRecommended')}</p>
-            )}
-          </article>,
-          {
-            title: t('shows.heading'),
-            description: t('shows.description'),
-            // The calendar's shows, laid out another way: the same page to a search engine
-            canonical: routes.shows.index.href(),
-          }
-        );
-      },
+    // The calendar's shows, as a list, were the calendar's own page under another path. A link
+    // to it goes to the calendar for good.
+    list() {
+      return createRedirectResponse(routes.shows.index.href(), 301);
     },
 
     // The shows we've been to, newest first, a page at a time. Each page ends with a lazy frame

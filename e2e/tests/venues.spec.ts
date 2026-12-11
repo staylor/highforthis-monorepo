@@ -42,7 +42,7 @@ test('adds a venue with its details, closes it from the list and deletes it', as
   await expect(page.getByRole('textbox', { name: 'Latitude' })).toHaveValue('36.1612');
 
   await field(page, 'Exclude from search').check();
-  await page.getByRole('button', { name: 'Edit Venue' }).click();
+  await page.getByRole('button', { name: 'Update Venue' }).click();
   // The message is already showing from the add, so wait for the save itself
   await expect.poll(async () => (await graphql.venue(id))?.excludeFromSearch).toBe(true);
 

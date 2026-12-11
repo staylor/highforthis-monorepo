@@ -2,7 +2,7 @@ import * as assert from 'remix/assert';
 import { createRouter } from 'remix/router';
 import { afterEach, beforeEach, describe, it, type TestContext } from 'remix/test';
 
-import { testSecret, testSession, testToken } from '#/lib/adminSession.fixtures.ts';
+import { testSecret, testSession, testToken } from '#/lib/admin/session.fixtures.ts';
 
 import { Admin, requireAdmin, sameOrigin } from './admin.ts';
 import { proxies } from './app.ts';

@@ -6,7 +6,7 @@ import type { ShowsGrid_ShowsFragment, ShowsHistoryQuery } from '#/types/graphql
 import { getApp } from '#/ui/app-context.tsx';
 import { Link } from '#/ui/link.tsx';
 import { PageHeader } from '#/ui/page-header.tsx';
-import { pinkButton, pinkLink, text } from '#/ui/public/styles.ts';
+import { pinkButton, text, textLink } from '#/ui/public/styles.ts';
 import { YearSelect } from '#/ui/public/year-select.tsx';
 import { ShowsNav } from '#/ui/shows/nav.tsx';
 import {
@@ -112,7 +112,7 @@ export function HistoryPage(
           title={t('shows.historyHeading')}
           lede={
             year && (
-              <Link mix={css({ ...text.sm, fontWeight: 600, ...pinkLink })} href={allYears}>
+              <Link mix={css({ ...text.sm, fontWeight: 600, ...textLink })} href={allYears}>
                 ← {t('shows.viewFullHistory')}
               </Link>
             )

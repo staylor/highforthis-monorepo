@@ -5,7 +5,8 @@ import { createFetchProxy } from 'remix/fetch-proxy';
 import { createRequestListener } from 'remix/node-fetch-server';
 import { createHmrReadyFetch, run } from 'remix/node-hmr';
 
-const hmrProxyPort = process.env.PORT ? Number.parseInt(process.env.PORT, 10) : 3000;
+// The port the browser asks, as `server.ts` takes it
+const hmrProxyPort = Number.parseInt(process.env.PORT || process.env.SERVER_PORT || '3000', 10);
 const hmrEventPort = process.env.HMR_PORT
   ? Number.parseInt(process.env.HMR_PORT, 10)
   : hmrProxyPort + 1;

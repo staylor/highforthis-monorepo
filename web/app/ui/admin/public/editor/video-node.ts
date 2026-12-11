@@ -1,6 +1,7 @@
 import { $applyNodeReplacement, DecoratorNode } from 'lexical';
 import type { NodeKey, SerializedLexicalNode, Spread } from 'lexical';
 
+import { routes } from '#/routes.ts';
 import type { Video } from '#/types/graphql.ts';
 import { findThumbnail } from '#/ui/public/media.ts';
 
@@ -45,7 +46,7 @@ function playIcon() {
  * in place when clicked, and its title.
  */
 function renderVideo(video: Video) {
-  const href = `/video/${video.slug}`;
+  const href = routes.video.href({ slug: video.slug });
 
   const figure = element('figure', '');
   const thumb = findThumbnail(video.thumbnails);

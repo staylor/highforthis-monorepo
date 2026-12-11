@@ -93,7 +93,6 @@ async function renderListingsPage(
     const addable = listings.filter((listing) => listing.canAdd).length;
     table = (
       <ListingsForm
-        venueId={venueId}
         listings={listings}
         summary={t('shows.listings.summary', {
           source: t(`shows.listings.source.${venueListings.source}`),
@@ -149,13 +148,7 @@ async function renderListingsPage(
       {options.failed && <Alert>{t('shows.listings.failed')}</Alert>}
       {table}
     </>,
-    {
-      title: label,
-      status: options.failed ? 502 : undefined,
-      // One page whichever venue it shows, so "Hide added" stays as it's set from venue to venue.
-      // The table forgets its own picks when the listings change.
-      key: listingsRoute.index.href(),
-    }
+    { title: label, status: options.failed ? 502 : undefined }
   );
 }
 

@@ -1,7 +1,7 @@
 import * as assert from 'remix/assert';
 import { describe, it, type TestContext } from 'remix/test';
 
-import { testSecret, testSession } from '#/lib/adminSession.fixtures.ts';
+import { testSecret, testSession } from '#/lib/admin/session.fixtures.ts';
 import { graphqlHost } from '#/lib/graphql.ts';
 import { openObserveBundleFiles, openObserveScripts } from '#/lib/openobserve-bundles.ts';
 import { router } from '#/router.ts';

@@ -47,7 +47,6 @@ export interface ListingRow {
 }
 
 interface ListingsFormProps {
-  venueId: string;
   listings: ListingRow[];
   summary: string;
   labels: {
@@ -70,6 +69,9 @@ const cell = { padding: '0.5rem 0.625rem', verticalAlign: 'top', ...text.sm };
 const cellStyle = css(cell);
 
 // Whether an artist is new to the data or already in it
+// "Hide added" stays as it's set from venue to venue, each of which is a page of its own
+const HIDE_ADDED = 'listingsHideAdded';
+
 const pill = css({
   borderRadius: '9999px',
   border: '1px solid var(--green-700)',
@@ -84,18 +86,28 @@ export const ListingsForm = clientEntry(
   function ListingsForm(handle: Handle<ListingsFormProps>) {
     const selected = new Set<string>();
     const artists = new Map<string, string>();
-    let currentVenue = handle.props.venueId;
     let hideAdded = false;
 
+    handle.queueTask(() => {
+      try {
+        hideAdded = sessionStorage.getItem(HIDE_ADDED) === '1';
+      } catch {
+        // Storage that's turned off leaves every venue's added shows showing
+      }
+      if (hideAdded) {
+        handle.update();
+      }
+    });
+
     const row = (listing: ListingRow) => {
-      const { venueId, labels } = handle.props;
+      const { labels } = handle.props;
       const value = artists.get(listing.sourceId) ?? listing.artists;
       const names = splitArtists(value);
       const missingSupport = listing.support.filter((name) => !names.includes(name));
       const checked = selected.has(listing.sourceId);
       return (
         <tr
-          key={`${venueId}:${listing.sourceId}`}
+          key={listing.sourceId}
           data-disabled={!listing.canAdd || undefined}
           mix={css({
             borderBottom: '1px solid var(--detail)',
@@ -167,12 +179,8 @@ export const ListingsForm = clientEntry(
                     <button
                       type="button"
                       mix={[
-                        css({
-                          cursor: 'pointer',
-                          ...text.xs,
-                          color: 'var(--pink-text)',
-                          textDecoration: 'underline',
-                        }),
+                        pinkLink,
+                        css({ cursor: 'pointer', ...text.xs }),
                         on('click', () => {
                           artists.set(listing.sourceId, [...names, ...missingSupport].join('; '));
                           handle.update();
@@ -219,28 +227,22 @@ export const ListingsForm = clientEntry(
     };
 
     return () => {
-      const { venueId, listings, summary, labels } = handle.props;
-      // Client navigation keeps this entry, and what's picked in it, while the listings change
-      // under it: to another venue's, or to these once the picked shows are added. Another venue
-      // starts over outright; on the same venue, a listing stays picked, with the artists typed
-      // for it, only while it's here and can be added.
-      if (venueId !== currentVenue) {
-        currentVenue = venueId;
-        selected.clear();
-        artists.clear();
-      } else {
-        const addable = new Set(
-          listings.filter(({ canAdd }) => canAdd).map(({ sourceId }) => sourceId)
-        );
-        for (const sourceId of selected) {
-          if (!addable.has(sourceId)) {
-            selected.delete(sourceId);
-          }
+      const { listings, summary, labels } = handle.props;
+      // Each venue's listings are a page of their own, which starts over. Client navigation keeps
+      // this entry, and what's picked in it, while the same venue's listings change under it, as
+      // once the picked shows are added: a listing stays picked, with the artists typed for it,
+      // only while it's here and can be added.
+      const addable = new Set(
+        listings.filter(({ canAdd }) => canAdd).map(({ sourceId }) => sourceId)
+      );
+      for (const sourceId of selected) {
+        if (!addable.has(sourceId)) {
+          selected.delete(sourceId);
         }
-        for (const sourceId of artists.keys()) {
-          if (!addable.has(sourceId)) {
-            artists.delete(sourceId);
-          }
+      }
+      for (const sourceId of artists.keys()) {
+        if (!addable.has(sourceId)) {
+          artists.delete(sourceId);
         }
       }
       const visible = hideAdded ? listings.filter((listing) => !listing.showHref) : listings;
@@ -265,6 +267,15 @@ export const ListingsForm = clientEntry(
                   checkbox,
                   on('change', (event) => {
                     hideAdded = event.currentTarget.checked;
+                    try {
+                      if (hideAdded) {
+                        sessionStorage.setItem(HIDE_ADDED, '1');
+                      } else {
+                        sessionStorage.removeItem(HIDE_ADDED);
+                      }
+                    } catch {
+                      // It holds for this venue's page only
+                    }
                     handle.update();
                   }),
                 ]}
