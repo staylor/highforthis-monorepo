@@ -1,10 +1,7 @@
-import { createLogger } from '@highforthis/shared/logger';
-
 import env from '#/env';
+import logger from '#/logger';
 
 import { createDatabase } from './postgres';
-
-const logger = createLogger({ serviceName: 'graphql' });
 
 /**
  * The server's pool keeps 10 connections and opens up to 20. pg's own closes one after 10 idle

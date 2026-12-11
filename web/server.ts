@@ -4,8 +4,9 @@ import { createRequestListener, type ClientAddress } from 'remix/node-fetch-serv
 
 import { createHttpLogger } from '@highforthis/shared/logger';
 import { startObservability } from '@highforthis/shared/observability';
+import { isWordPressProbe } from '@highforthis/shared/probes';
 
-startObservability({ serviceName: 'web' });
+const observability = startObservability({ serviceName: 'web' });
 
 const { assertSessionSecret } = await import('./app/lib/adminSession.ts');
 assertSessionSecret();
@@ -42,10 +43,21 @@ const listener = createRequestListener(
   }
 );
 
+// WordPress and .env scanner probes are answered 403 without flooding logs or OpenObserve.
+function logged({ url = '/' }: http.IncomingMessage): boolean {
+  try {
+    return !isWordPressProbe(new URL(url, 'http://localhost').pathname);
+  } catch {
+    return true;
+  }
+}
+
 // pino-http works on Node's req/res, so it wraps the fetch listener instead of
 // becoming Remix middleware.
 const server = http.createServer((req, res) => {
-  httpLogger(req, res);
+  if (logged(req)) {
+    httpLogger(req, res);
+  }
   listener(req, res);
 });
 
@@ -65,8 +77,16 @@ function shutdown() {
     return;
   }
   shuttingDown = true;
-  server.close(() => assets.close().finally(() => process.exit(0)));
-  server.closeAllConnections();
+  // Let in-flight requests finish while closing idle keep-alive sockets immediately, with a
+  // fallback timeout so a stuck socket cannot hold up a deploy.
+  const forceExit = setTimeout(() => process.exit(0), 10_000).unref();
+  server.close(() => {
+    void Promise.allSettled([assets.close(), observability.shutdown()]).finally(() => {
+      clearTimeout(forceExit);
+      process.exit(0);
+    });
+  });
+  server.closeIdleConnections();
 }
 
 process.on('SIGINT', shutdown);

@@ -1,11 +1,10 @@
 import { and, inList } from 'remix/data-table';
 import { z } from 'zod';
 
-import { createLogger } from '@highforthis/shared/logger';
-
 import db from '#/database/db';
 import { newId, videos, videoThumbnailRows, videoThumbnails } from '#/database/tables';
 import env from '#/env';
+import logger from '#/logger';
 import { getUniqueSlug, slugsIn } from '#/models/utils';
 import { isoInstant } from '#/time';
 
@@ -16,8 +15,6 @@ const LARGEST_PLAYER = '8192';
 const CHANNEL_ID = 'UCwQRSPBN5eGmO1nYE40t1hw';
 
 const API_KEY = env.YOUTUBE_API_KEY ?? '';
-
-const logger = createLogger({ serviceName: 'graphql' });
 
 const playlistSchema = z.object({
   id: z.string(),

@@ -4,8 +4,7 @@ try {
   startObservability({ serviceName: 'graphql' });
   await import('./server');
 } catch (error) {
-  const { createLogger } = await import('@highforthis/shared/logger');
-  const logger = createLogger({ serviceName: 'graphql' });
+  const { default: logger } = await import('./logger');
   logger.fatal({ err: error }, 'GraphQL server failed to start');
   process.exitCode = 1;
 }

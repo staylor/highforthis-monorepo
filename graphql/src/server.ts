@@ -5,19 +5,21 @@ import { ApolloServerPluginCacheControlDisabled } from '@apollo/server/plugin/di
 import { ApolloServerPluginDrainHttpServer } from '@apollo/server/plugin/drainHttpServer';
 import { createRequestListener } from 'remix/node-fetch-server';
 
-import { createHttpLogger, createLogger } from '@highforthis/shared/logger';
+import { createHttpLogger } from '@highforthis/shared/logger';
+import { shutdownObservability } from '@highforthis/shared/observability';
 
 import { createApp, routes } from './app';
+import db from './database/db';
 import env from './env';
 import { errorOptions, queryLimits } from './hardening';
 import cronJobs from './jobs';
+import logger from './logger';
 import type { AppContext } from './models';
 import { isWordPressProbe } from './rejectWordPress';
 import resolvers from './resolvers';
 import typeDefs from './schema';
 
 const GRAPHQL_PORT = env.GRAPHQL_PORT;
-const logger = createLogger({ serviceName: 'graphql' });
 
 // WordPress probes and the favicon are answered without being logged
 function logged({ method, url = '/' }: http.IncomingMessage): boolean {
@@ -65,12 +67,36 @@ async function startServer(): Promise<void> {
     listener(req, res);
   });
 
+  let stopJobs: (() => void) | undefined;
   await new Promise<void>((resolve) =>
     httpServer.listen({ port: GRAPHQL_PORT }, () => {
-      cronJobs();
+      stopJobs = cronJobs();
       resolve();
     })
   );
+
+  let shuttingDown = false;
+  function shutdown() {
+    if (shuttingDown) {
+      return;
+    }
+    shuttingDown = true;
+    stopJobs?.();
+    // Drain active HTTP/GraphQL requests via ApolloServerPluginDrainHttpServer, then close the
+    // database pool and flush OpenTelemetry.
+    const forceExit = setTimeout(() => process.exit(0), 10_000).unref();
+    void server
+      .stop()
+      .catch((error) => logger.error({ err: error }, 'GraphQL server shutdown failed'))
+      .then(() => Promise.allSettled([db.close(), shutdownObservability()]))
+      .finally(() => {
+        clearTimeout(forceExit);
+        process.exit(0);
+      });
+  }
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+
   logger.info({ port: GRAPHQL_PORT }, 'GraphQL server ready');
 }
 

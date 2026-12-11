@@ -5,8 +5,6 @@ import jsonwebtoken from 'jsonwebtoken';
 import { lt } from 'remix/data-table';
 import { z } from 'zod';
 
-import { createLogger } from '@highforthis/shared/logger';
-
 import { issueToken } from '#/authentication';
 import { isAdmin } from '#/authorization';
 import db from '#/database/db';
@@ -17,6 +15,7 @@ import {
   webAuthnChallenges,
 } from '#/database/tables';
 import env from '#/env';
+import logger from '#/logger';
 import type { UserWithRoles } from '#/models';
 
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
@@ -36,8 +35,6 @@ const challengeKey = crypto
 // An answered challenge is kept a minute past its signature, so an answer checked just before the
 // signature ran out can't find it already gone
 const USED_CHALLENGE_GRACE_MS = 60 * 1000;
-
-const logger = createLogger({ serviceName: 'graphql' });
 
 /** A failure whose message is meant for the browser. Any other error is logged, not shown. */
 class PasskeyError extends Error {}

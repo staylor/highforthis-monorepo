@@ -163,7 +163,7 @@ export function startObservability({
 
   let shutdownPromise: Promise<void> | undefined;
   const shutdown = (): Promise<void> => {
-    shutdownPromise ??= Promise.all([
+    shutdownPromise ??= Promise.allSettled([
       tracerProvider.shutdown(),
       meterProvider.shutdown(),
       loggerProvider.shutdown(),
@@ -173,11 +173,10 @@ export function startObservability({
 
   observability = { enabled: true, shutdown };
 
-  for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-    process.once(signal, () => {
-      void shutdown().finally(() => process.exit(0));
-    });
-  }
-
   return observability;
+}
+
+/** Flushes and stops OpenTelemetry exporters if observability was started in this process. */
+export function shutdownObservability(): Promise<void> {
+  return observability ? observability.shutdown() : Promise.resolve();
 }

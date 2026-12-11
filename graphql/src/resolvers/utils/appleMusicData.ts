@@ -1,7 +1,5 @@
 import { eq, inList, isNull, type Database } from 'remix/data-table';
 
-import { createLogger } from '@highforthis/shared/logger';
-
 import { hasAppleMusicKeys, searchArtists } from '#/appleMusic';
 import db from '#/database/db';
 import {
@@ -12,8 +10,7 @@ import {
   newId,
 } from '#/database/tables';
 import { normalizeName } from '#/listings';
-
-const logger = createLogger({ serviceName: 'graphql' });
+import logger from '#/logger';
 
 interface Artwork {
   width?: number | null;

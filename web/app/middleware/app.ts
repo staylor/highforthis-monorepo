@@ -4,6 +4,8 @@ import { createFileResponse } from 'remix/response/file';
 import { createRedirectResponse } from 'remix/response/redirect';
 import { createContextKey, type Middleware, type RequestContext } from 'remix/router';
 
+import { isWordPressProbe } from '@highforthis/shared/probes';
+
 import { adminToken } from '#/lib/adminSession.ts';
 import { createGraphQLClient, graphqlHost, type GraphQLClient } from '#/lib/graphql.ts';
 import { getT, type TFunction } from '#/lib/i18n.ts';
@@ -11,11 +13,9 @@ import { openObserveBundleFiles } from '#/lib/openobserve-bundles.ts';
 
 import { sameOrigin } from './admin.ts';
 
-const wpPattern = /^\/(?:wp-|xmlrpc\.php|\.env)/i;
-
 export function rejectWordPress(): Middleware {
   return (context, next) => {
-    if (wpPattern.test(context.url.pathname)) {
+    if (isWordPressProbe(context.url.pathname)) {
       return new Response(null, { status: 403 });
     }
     return next();

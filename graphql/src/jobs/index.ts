@@ -1,15 +1,14 @@
 import { CronJob } from 'cron';
 
-import { createLogger } from '@highforthis/shared/logger';
 import { SITE_TIME_ZONE } from '@highforthis/shared/time';
+
+import logger from '#/logger';
 
 import showsData from './shows';
 import youtubeData from './youtube';
 
-const logger = createLogger({ serviceName: 'graphql' });
-
 function schedule(name: string, cronTime: string, run: () => Promise<void>) {
-  CronJob.from({
+  return CronJob.from({
     cronTime,
     onTick: run,
     // A run that fails is logged, and the next one still happens
@@ -19,9 +18,16 @@ function schedule(name: string, cronTime: string, run: () => Promise<void>) {
   });
 }
 
-function jobs(): void {
-  schedule('youtube', '0 */4 * * *', youtubeData);
-  schedule('shows', '0 0 * * *', showsData);
+function jobs(): () => void {
+  const scheduled = [
+    schedule('youtube', '0 */4 * * *', youtubeData),
+    schedule('shows', '0 0 * * *', showsData),
+  ];
+  return () => {
+    for (const job of scheduled) {
+      void job.stop();
+    }
+  };
 }
 
 export default jobs;

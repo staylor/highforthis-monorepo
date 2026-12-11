@@ -9,13 +9,12 @@ import {
 import { inList } from 'remix/data-table';
 import type { ListEntry, ListType, Resolvers } from 'types/graphql';
 
-import { createLogger } from '@highforthis/shared/logger';
-
 import { artworkUrl, getAlbums, hasAppleMusicKeys } from '#/appleMusic';
 import { requireAdmin } from '#/authorization';
 import { batchBy } from '#/database/batch';
 import db from '#/database/db';
 import { mediaDetails, mediaUploads, videos, videoThumbnailRows } from '#/database/tables';
+import logger from '#/logger';
 import { refreshed } from '#/utils/cache';
 
 import { resolveType } from './utils/helpers';
@@ -52,7 +51,6 @@ const ALBUM_TTL = 60 * 60 * 1000;
 const ALBUM_RETRY = 60 * 1000;
 const ALBUM_TIMEOUT = 3000;
 
-const logger = createLogger({ serviceName: 'graphql' });
 const catalogAlbum = batchBy(
   'id',
   async (ids: string[]) => {

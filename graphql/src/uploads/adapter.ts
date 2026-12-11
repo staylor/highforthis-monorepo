@@ -1,10 +1,7 @@
 import type { Bucket } from '@google-cloud/storage';
 
-import { createLogger } from '@highforthis/shared/logger';
-
 import env from '#/env';
-
-const logger = createLogger({ serviceName: 'graphql' });
+import logger from '#/logger';
 
 interface FileInfo {
   fileName: string;
