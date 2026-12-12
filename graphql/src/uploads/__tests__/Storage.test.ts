@@ -306,6 +306,43 @@ describe('storeFile', () => {
     expect(path.extname(stored.fileName)).toBe('.m4a');
   });
 
+  // An .mp4 can lead with M4V's or 3GPP's brand, and a .mov with MP4's, as an .mp4 can QuickTime's
+  it.each([
+    ['M4V ', 'video/mp4', '.mp4'],
+    ['3gp4', 'video/mp4', '.mp4'],
+    ['isom', 'video/quicktime', '.mov'],
+    ['qt  ', 'video/mp4', '.mp4'],
+  ])('accepts a video that leads with the %s brand as %s', async (brand, type, extension) => {
+    const bytes = await fs.readFile(new URL('./fixtures/clip.mp4', import.meta.url));
+    expect(bytes.toString('latin1', 4, 8)).toBe('ftyp');
+    bytes.write(brand, 8, 'latin1');
+
+    const stored = await storeFile(new File([new Uint8Array(bytes)], 'clip', { type }), uploadDir);
+
+    expect(stored).toMatchObject({ type: 'video', mimeType: type, width: 64, height: 48 });
+    expect(path.extname(stored.fileName)).toBe(extension);
+  });
+
+  // As after a tag that's a little longer than it says it is
+  it('accepts an MP3 whose first frame starts a few bytes after its tag ends', async () => {
+    const bytes = await fs.readFile(new URL('./fixtures/tone.mp3', import.meta.url));
+    expect(bytes.toString('latin1', 0, 3)).toBe('ID3');
+    // The tag's length is four 7-bit bytes, and doesn't count its 10-byte header
+    const tagEnd = 10 + bytes.subarray(6, 10).reduce((size, byte) => size * 128 + byte, 0);
+    const shifted = Buffer.concat([
+      bytes.subarray(0, tagEnd),
+      Buffer.alloc(4),
+      bytes.subarray(tagEnd),
+    ]);
+
+    const stored = await storeFile(
+      new File([new Uint8Array(shifted)], 'episode.mp3', { type: 'audio/mpeg' }),
+      uploadDir
+    );
+
+    expect(stored).toMatchObject({ type: 'audio', mimeType: 'audio/mpeg', title: 'Test Tone' });
+  });
+
   it.each([
     ['tone.mp3', 'video/mp4'],
     ['audio-only.mp4', 'video/mp4'],
@@ -327,6 +364,23 @@ describe('storeFile', () => {
       storeFile(new File(['not video'], 'clip.mp4', { type: 'video/mp4' }), uploadDir)
     ).rejects.toThrow('not video that can be read');
     await expect(filesIn(uploadDir)).resolves.toEqual([]);
+  });
+
+  // A fault of the server's, which a 415 would blame on the upload and keep out of the log
+  it('rejects with the error itself when a file cannot be read for a reason other than its content', async () => {
+    const fault = new Error('EIO: i/o error, read');
+    vi.doMock('file-type', () => ({ fileTypeFromFile: () => Promise.reject(fault) }));
+    try {
+      await expect(storeFile(await fixture('tone.mp3', 'audio/mpeg'), uploadDir)).rejects.toBe(
+        fault
+      );
+      await expect(storeFile(await fixture('clip.mp4', 'video/mp4'), uploadDir)).rejects.toBe(
+        fault
+      );
+      await expect(filesIn(uploadDir)).resolves.toEqual([]);
+    } finally {
+      vi.doUnmock('file-type');
+    }
   });
 
   it('copies an image and its crops to the bucket, then removes them from the upload folder', async () => {

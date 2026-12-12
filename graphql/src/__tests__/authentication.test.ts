@@ -4,7 +4,7 @@ import { ilike } from 'remix/data-table';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createApp } from '#/app.ts';
-import { signToken } from '#/authentication.ts';
+import { authHandler, signToken } from '#/authentication.ts';
 import type { AppContext, UserWithRoles } from '#/context.ts';
 import { sessions } from '#/database/tables.ts';
 
@@ -207,6 +207,60 @@ describe('authentication', () => {
 
       expect(statuses.filter((status) => status === 401)).toHaveLength(5);
       expect(statuses.filter((status) => status === 429)).toHaveLength(15);
+    });
+
+    it('checks one password at a time, however many sign-ins arrive at once', async () => {
+      let underWay = 0;
+      let most = 0;
+      const compare = vi.spyOn(bcrypt, 'compare').mockImplementation(async () => {
+        underWay += 1;
+        most = Math.max(most, underWay);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        underWay -= 1;
+        return false;
+      });
+
+      await Promise.all(
+        ['one', 'two', 'three'].map((name) => signIn(`${name}@example.test`, 'wrong'))
+      );
+
+      expect(compare).toHaveBeenCalledTimes(3);
+      expect(most).toBe(1);
+      compare.mockRestore();
+    });
+
+    it('turns sign-ins away while ten are in line, without counting them against their email', async () => {
+      const users = db.findMany.getMockImplementation()!;
+      const held = Promise.withResolvers<void>();
+      db.findMany.mockImplementation(async (...found) => {
+        await held.promise;
+        return users(...found);
+      });
+      // Called as the router would: each is in line by the time its call returns
+      const inLine = Array.from({ length: 10 }, (_, i) =>
+        authHandler({ body: { email: `nobody-${i}@example.test`, password: 'wrong' } })
+      );
+
+      // One more than the tries an email gets
+      for (let i = 0; i < 6; i++) {
+        const refused = await authHandler({ body: { email: admin.email, password: 'secret' } });
+        expect(refused.status).toBe(429);
+        expect(refused.headers.get('retry-after')).toBe('1');
+      }
+
+      held.resolve();
+      const statuses = (await Promise.all(inLine)).map((response) => response.status);
+      expect(statuses).toEqual(Array(10).fill(401));
+      expect((await signIn(admin.email, 'secret')).status).toBe(200);
+    });
+
+    // Set before new passwords had to fit in the 72 bytes bcrypt reads
+    it('takes a password longer than 72 bytes that was set as one', async () => {
+      const long = 'correct horse battery staple, '.repeat(3);
+      expect(Buffer.byteLength(long)).toBeGreaterThan(72);
+      db.findMany.mockResolvedValue([{ ...admin, hash: bcrypt.hashSync(long, 4) }]);
+
+      expect((await signIn(admin.email, long)).status).toBe(200);
     });
 
     it('starts counting again after a success', async () => {

@@ -6,6 +6,7 @@ import db from '#/database/db.ts';
 import { anyContaining } from '#/database/search.ts';
 import type { Loaded } from '#/database/tables.ts';
 import { audioImages, imageUploadCrops, mediaDetails, mediaUploads } from '#/database/tables.ts';
+import env from '#/env.ts';
 import mediaAdapter from '#/uploads/adapter.ts';
 import { storedFilesOf } from '#/uploads/handler.ts';
 import type { Resolvers } from '#types/graphql.ts';
@@ -108,6 +109,10 @@ const resolvers = {
     },
 
     async removeMediaUpload(_, { ids }) {
+      // The files go too only where the bucket is this environment's to delete from: see env.ts
+      if (!env.GCS_DELETE_REMOVED_MEDIA) {
+        return removeRows(mediaUploads, ids);
+      }
       const rows = ids.length
         ? await db.findMany(mediaUploads, { where: inList('id', ids), with: mediaDetails })
         : [];

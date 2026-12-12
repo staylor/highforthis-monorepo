@@ -3,7 +3,6 @@ import path from 'node:path';
 
 import type { IPicture } from 'music-metadata';
 
-import { UploadError } from '../mediaTypes.ts';
 import { readMediaMetadata } from '../metadata.ts';
 
 import type { CropInfo } from './Image.ts';
@@ -94,9 +93,7 @@ export default class Audio extends Upload {
       }
     } catch (error) {
       await this.removeLocalFiles();
-      throw error instanceof UploadError
-        ? error
-        : new UploadError(415, `${file.type} upload is not audio that can be read`);
+      throw error;
     }
 
     return { ...data, ...meta };

@@ -37,6 +37,14 @@ const envSchema = z
     GCS_CLIENT_EMAIL: z.string().min(1).optional(),
     GCS_PRIVATE_KEY: privateKey.pipe(z.string().min(1).optional()),
     GCS_BUCKET: z.string().min(1).optional(),
+    // Whether deleting media deletes its files from the bucket too. Off until it's turned on,
+    // which is for the environment the bucket belongs to: a database loaded from a production
+    // snapshot points at production's files, which the live site still serves.
+    GCS_DELETE_REMOVED_MEDIA: z
+      .enum(['true', 'false'])
+      .optional()
+      .default('false')
+      .transform((value) => value === 'true'),
 
     // YouTube, for the job that imports videos
     YOUTUBE_API_KEY: z.string().min(1).optional(),

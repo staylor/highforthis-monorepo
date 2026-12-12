@@ -49,6 +49,7 @@ In development (`pnpm dev`), only `DATABASE_URL` is needed. Everything else is o
 | `WEBAUTHN_RP_ID`                  |                        | The passkeys' relying party: the site's domain (`localhost`)       |
 | `WEBAUTHN_ORIGIN`                 |                        | The origin passkeys are used from (`http://localhost:3000`)        |
 | `WEBAUTHN_RP_NAME`                |                        | The name a passkey prompt shows (`High For This Admin`)            |
+| `GCS_DELETE_REMOVED_MEDIA`        |                        | `true` deletes a removed upload's files from the bucket (`false`)  |
 | `APPLE_MUSIC_KEY_ID`              |                        | MusicKit key ID, for album covers and artist data                  |
 | `APPLE_MUSIC_TEAM_ID`             |                        | Apple Developer team ID                                            |
 | `APPLE_MUSIC_PRIVATE_KEY`         |                        | MusicKit private key (the .p8 file's contents)                     |
