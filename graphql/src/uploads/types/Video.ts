@@ -1,6 +1,5 @@
 import path from 'node:path';
 
-import { UploadError } from '../mediaTypes.ts';
 import { readMediaMetadata } from '../metadata.ts';
 
 import Upload, { type FileData, type IncomingFile } from './Upload.ts';
@@ -41,9 +40,7 @@ export default class Video extends Upload {
       }
     } catch (error) {
       await this.removeLocalFiles();
-      throw error instanceof UploadError
-        ? error
-        : new UploadError(415, `${file.type} upload is not video that can be read`);
+      throw error;
     }
 
     return { ...data, ...meta };

@@ -92,7 +92,11 @@ class StorageAdapter {
         })
       );
     } catch (error) {
-      logger.warn({ err: error }, 'Could not remove deleted media from the bucket');
+      // Named, as their rows are gone by now and nothing else says which files were left behind
+      logger.warn(
+        { err: error, files: files.map((info) => this.bucketPath(info)) },
+        'Could not remove deleted media from the bucket'
+      );
     }
   }
 }
