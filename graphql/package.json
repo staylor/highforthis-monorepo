@@ -15,14 +15,17 @@
     "@simplewebauthn/server": "14.1.0",
     "bcryptjs": "3.0.3",
     "cron": "4.4.0",
+    "file-type": "22.3.0",
     "google-auth-library": "11.3.4",
     "graphql": "16.15.0",
+    "ipaddr.js": "2.5.0",
     "jsonwebtoken": "9.0.3",
     "music-metadata": "12.3.5",
     "pg": "8.23.1",
     "remix": "3.4.0",
     "sharp": "0.35.5",
     "slugify": "1.6.9",
+    "undici": "8.12.4",
     "zod": "4.6.7"
   },
   "devDependencies": {

@@ -21,15 +21,16 @@ final class CursorFeed<Filter: Equatable, Item: FeedItem> {
     private(set) var items: [Item] = []
     private(set) var years: [Int] = []
     private(set) var hasLoaded = false
-    private(set) var isLoading = false
-    private(set) var error: (any Error)?
+    private var loadError: (any Error)?
+    var isLoading: Bool { loads.isLoading }
+    var error: (any Error)? { isLoading ? nil : loadError }
     private(set) var endCursor: String?
     private(set) var hasNextPage = false
 
     @ObservationIgnored private let loader: Loader
-    @ObservationIgnored private var generation = 0
-    @ObservationIgnored private var activeGenerations: [Int] = []
-    @ObservationIgnored private var failedRequest: (cursor: String?, policy: CachePolicy.Query.SingleResponse)?
+    private typealias Request = (cursor: String?, policy: CachePolicy.Query.SingleResponse)
+    private var loads = PendingLoads<Request, FeedPage<Item>>()
+    @ObservationIgnored private var failedRequest: Request?
     @ObservationIgnored private var visitedCursors: Set<String> = []
     /// Where the pages after the first come from: where the first did, so pages cached before a refresh don't follow it
     @ObservationIgnored private var pagePolicy: CachePolicy.Query.SingleResponse = .cacheFirst
@@ -47,12 +48,10 @@ final class CursorFeed<Filter: Equatable, Item: FeedItem> {
             hasLoaded = false
             endCursor = nil
             hasNextPage = false
-            activeGenerations.removeAll()
-            error = nil
+            loadError = nil
             failedRequest = nil
         }
-        pagePolicy = refresh ? .networkOnly : .cacheFirst
-        await fetch(after: nil, policy: pagePolicy, resetGenerations: changed)
+        await fetch(after: nil, policy: refresh ? .networkOnly : .cacheFirst, replacing: changed)
     }
 
     func loadMore() async {
@@ -65,37 +64,19 @@ final class CursorFeed<Filter: Equatable, Item: FeedItem> {
         await fetch(after: failedRequest.cursor, policy: failedRequest.policy)
     }
 
-    private func fetch(after cursor: String?, policy: CachePolicy.Query.SingleResponse, resetGenerations: Bool = false) async {
+    private func fetch(after cursor: String?, policy: CachePolicy.Query.SingleResponse, replacing: Bool = false) async {
         guard let filter else { return }
-        generation += 1
-        let generation = generation
-        let previousError = resetGenerations ? nil : error
-        let previousFailedRequest = resetGenerations ? nil : failedRequest
-        if resetGenerations {
-            activeGenerations = [generation]
-        } else {
-            activeGenerations.append(generation)
-        }
-        isLoading = true
-        error = nil
-        failedRequest = nil
-        defer {
-            isLoading = !activeGenerations.isEmpty
-        }
+        let id = loads.begin(replacing: replacing)
+        let result: Result<FeedPage<Item>, any Error>
         do {
-            let page = try await loader(filter, cursor, policy)
-            guard activeGenerations.last == generation else {
-                activeGenerations.removeAll { $0 == generation }
-                return
-            }
-            guard !Task.isCancelled else {
-                activeGenerations.removeAll { $0 == generation }
-                if activeGenerations.isEmpty {
-                    error = previousError
-                    failedRequest = previousFailedRequest
-                }
-                return
-            }
+            result = .success(try await loader(filter, cursor, policy))
+        } catch {
+            result = .failure(error)
+        }
+        guard let completed = loads.finish(id, request: (cursor, policy), result: result) else { return }
+        let cursor = completed.request.cursor
+        do {
+            let page = try completed.result.get()
             var visited = cursor == nil ? Set<String>() : visitedCursors
             if let cursor { visited.insert(cursor) }
             if page.hasNextPage {
@@ -103,7 +84,6 @@ final class CursorFeed<Filter: Equatable, Item: FeedItem> {
                     throw PaginationError()
                 }
             }
-            activeGenerations.removeAll()
             var ids = Set(cursor == nil ? [] : items.map(\.id))
             let newItems = page.items.filter { ids.insert($0.id).inserted }
             items = cursor == nil ? newItems : items + newItems
@@ -112,23 +92,12 @@ final class CursorFeed<Filter: Equatable, Item: FeedItem> {
             hasNextPage = page.hasNextPage
             if let years = page.years { self.years = Array(Set(years)).sorted(by: >) }
             hasLoaded = true
+            pagePolicy = completed.request.policy
+            loadError = nil
             failedRequest = nil
         } catch {
-            guard activeGenerations.last == generation else {
-                activeGenerations.removeAll { $0 == generation }
-                return
-            }
-            guard !Task.isCancelled, !(error is CancellationError) else {
-                activeGenerations.removeAll { $0 == generation }
-                if activeGenerations.isEmpty {
-                    self.error = previousError
-                    self.failedRequest = previousFailedRequest
-                }
-                return
-            }
-            activeGenerations.removeAll()
-            self.error = error
-            failedRequest = (cursor, policy)
+            loadError = error
+            failedRequest = completed.request
         }
     }
 }

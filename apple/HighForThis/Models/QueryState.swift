@@ -8,11 +8,11 @@ final class QueryState<Query: GraphQLQuery> where Query.ResponseFormat == Single
 
     private(set) var query: Query?
     private(set) var data: Query.Data?
-    private(set) var error: (any Error)?
-    private(set) var isLoading = false
+    private var loadError: (any Error)?
+    private var loads = PendingLoads<Void, Query.Data>()
+    var isLoading: Bool { loads.isLoading }
+    var error: (any Error)? { isLoading ? nil : loadError }
 
-    @ObservationIgnored private var generation = 0
-    @ObservationIgnored private var activeGenerations: [Int] = []
     @ObservationIgnored private let loader: Loader
 
     init(loader: @escaping Loader = { try await ApolloClient.highForThis.data(for: $0, cachePolicy: $1) }) {
@@ -21,46 +21,26 @@ final class QueryState<Query: GraphQLQuery> where Query.ResponseFormat == Single
 
     func load(_ query: Query, refresh: Bool = false) async {
         guard refresh || self.query != query || (data == nil && !isLoading) else { return }
-        generation += 1
-        let generation = generation
-        let previousError = self.query == query ? error : nil
-        if self.query != query {
+        let changed = self.query != query
+        if changed {
             data = nil
+            loadError = nil
             self.query = query
-            activeGenerations = [generation]
-        } else {
-            activeGenerations.append(generation)
         }
-        error = nil
-        isLoading = true
-        defer {
-            isLoading = !activeGenerations.isEmpty
-        }
+        let id = loads.begin(replacing: changed)
+        let result: Result<Query.Data, any Error>
         do {
-            let data = try await loader(query, refresh ? .networkOnly : .cacheFirst)
-            guard activeGenerations.last == generation else {
-                activeGenerations.removeAll { $0 == generation }
-                return
-            }
-            guard !Task.isCancelled else {
-                activeGenerations.removeAll { $0 == generation }
-                if activeGenerations.isEmpty { error = previousError }
-                return
-            }
-            activeGenerations.removeAll()
-            self.data = data
+            result = .success(try await loader(query, refresh ? .networkOnly : .cacheFirst))
         } catch {
-            guard activeGenerations.last == generation else {
-                activeGenerations.removeAll { $0 == generation }
-                return
-            }
-            guard !Task.isCancelled, !(error is CancellationError) else {
-                activeGenerations.removeAll { $0 == generation }
-                if activeGenerations.isEmpty { self.error = previousError }
-                return
-            }
-            activeGenerations.removeAll()
-            self.error = error
+            result = .failure(error)
+        }
+        guard let completed = loads.finish(id, request: (), result: result) else { return }
+        switch completed.result {
+        case .success(let data):
+            self.data = data
+            loadError = nil
+        case .failure(let error):
+            loadError = error
         }
     }
 }

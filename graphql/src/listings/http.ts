@@ -1,8 +1,32 @@
-import { isIP } from 'node:net';
+import { lookup } from 'node:dns';
+import { isIP, type LookupFunction } from 'node:net';
+
+import ipaddr from 'ipaddr.js';
+import { Agent, fetch, type Response } from 'undici';
 
 const USER_AGENT = 'HighForThis/1.0 (+https://highforthis.com)';
 const MAX_BYTES = 10 * 1024 * 1024;
 const MAX_REDIRECTS = 5;
+
+const globalIPv6 = ipaddr.IPv6.parseCIDR('2000::/3');
+
+/** Resolves at socket creation so TLS connects to one of the addresses we checked. */
+export const publicLookup: LookupFunction = (host, options, callback) => {
+  lookup(host, { ...options, all: true }, (error, records) => {
+    if (error) return callback(error, []);
+    const publicOnly =
+      records.length > 0 &&
+      records.every(({ address }) => {
+        const ip = ipaddr.parse(address);
+        return ip.range() === 'unicast' && (ip.kind() === 'ipv4' || ip.match(globalIPv6));
+      });
+    if (!publicOnly) return callback(new Error('Listings require a public IP address'), []);
+    if (options.all) return callback(null, records);
+    callback(null, records[0].address, records[0].family);
+  });
+};
+
+const listingsAgent = new Agent({ connect: { lookup: publicLookup } });
 
 /** Whether a URL is an HTTPS page on a public DNS host */
 export function isPublicHttpsUrl(raw: string): boolean {
@@ -62,6 +86,7 @@ export async function fetchText(url: string, source: string) {
     let response: Response;
     try {
       response = await fetch(current, {
+        dispatcher: listingsAgent,
         headers: { 'User-Agent': USER_AGENT },
         redirect: 'manual',
         signal: AbortSignal.timeout(20_000),

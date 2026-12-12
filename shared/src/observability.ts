@@ -35,6 +35,21 @@ import {
   ATTR_SERVICE_VERSION,
 } from '@opentelemetry/semantic-conventions';
 
+/** Keyed requests can also carry signed URL credentials. Keep only the origin and path in traces. */
+export function outboundUrlAttributes({
+  origin,
+  path,
+}: {
+  origin: string;
+  path: string;
+}): Record<string, string> {
+  const url = URL.parse(path, origin);
+  if (!url || !Array.from(url.searchParams.keys()).some((key) => /^(?:api[-_]?)?key$/i.test(key))) {
+    return {};
+  }
+  return { 'url.full': url.origin + url.pathname, 'url.query': 'REDACTED' };
+}
+
 interface ObservabilityOptions {
   serviceName: string;
   serviceVersion?: string;
@@ -148,17 +163,7 @@ export function startObservability({
     instrumentations: [
       new HttpInstrumentation(),
       new UndiciInstrumentation({
-        startSpanHook: ({ origin, path }) => {
-          const secret = /([?&](?:api[-_]?)?key=)[^&#]*/gi;
-          if (!secret.test(path)) {
-            return {};
-          }
-          const url = new URL(path, origin);
-          return {
-            'url.full': url.toString().replace(secret, '$1REDACTED'),
-            'url.query': url.search.replace(secret, '$1REDACTED'),
-          };
-        },
+        startSpanHook: outboundUrlAttributes,
       }),
       new GraphQLInstrumentation({ ignoreTrivialResolveSpans: true, mergeItems: true }),
       new PgInstrumentation(),

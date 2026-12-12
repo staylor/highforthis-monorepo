@@ -216,4 +216,34 @@ struct CursorFeedTests {
         #expect(feed.items.map(\.id) == ["recovered"])
         #expect(feed.error == nil)
     }
+
+    @Test func completedFirstPageSurvivesACancelledRefresh() async {
+        let initial = Suspended<FeedPage<Item>>()
+        let refresh = Suspended<FeedPage<Item>>()
+        var pagePolicy: CachePolicy.Query.SingleResponse?
+        let feed = Feed { _, cursor, policy in
+            if cursor != nil {
+                pagePolicy = policy
+                return Self.page(["b"])
+            }
+            return try await (policy == .networkOnly ? refresh : initial).value()
+        }
+        let first = Task { await feed.load(2025) }
+        await initial.waitUntilStarted()
+        let second = Task { await feed.load(2025, refresh: true) }
+        await refresh.waitUntilStarted()
+        initial.finish(.success(Self.page(["a"], next: "next")))
+        await first.value
+        #expect(feed.items.isEmpty)
+        #expect(feed.isLoading)
+
+        second.cancel()
+        refresh.finish(.failure(CancellationError()))
+        await second.value
+        #expect(feed.hasLoaded)
+        #expect(!feed.isLoading)
+        await feed.loadMore()
+        #expect(feed.items.map(\.id) == ["a", "b"])
+        #expect(pagePolicy == .cacheFirst)
+    }
 }

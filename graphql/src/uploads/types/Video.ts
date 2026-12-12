@@ -1,8 +1,7 @@
-import { createReadStream } from 'node:fs';
 import path from 'node:path';
-import { PassThrough } from 'node:stream';
 
 import { UploadError } from '../mediaTypes.ts';
+import { readMediaMetadata } from '../metadata.ts';
 
 import Upload, { type FileData, type IncomingFile } from './Upload.ts';
 
@@ -23,17 +22,10 @@ export default class Video extends Upload {
     };
 
     try {
-      // Imported on first use, like the other libraries only uploads need
-      const { parseStream } = await import('music-metadata');
-      const fileStream = createReadStream(path.join(this.destination, this.fileName));
-      const stream = fileStream.pipe(new PassThrough());
-      const { format } = await parseStream(stream, { size: data.fileSize }).finally(() => {
-        stream.destroy();
-        fileStream.destroy();
-      });
-      if (!format.container) {
-        throw new UploadError(415, `${file.type} upload is not video that can be read`);
-      }
+      const { format } = await readMediaMetadata(
+        path.join(this.destination, this.fileName),
+        data.mimeType
+      );
       const video = format.trackInfo?.find((track) => track.video)?.video;
 
       if (video?.pixelWidth) {

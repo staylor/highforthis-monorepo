@@ -294,15 +294,29 @@ describe('storeFile', () => {
     expect(stored).toMatchObject({ type: 'video', width: 64, height: 48, duration: 1 });
   });
 
-  it.each([
-    ['audio/mp3', 'audio/mpeg', '.mp3'],
-    ['audio/x-m4a', 'audio/mp4', '.m4a'],
-    ['audio/x-wav', 'audio/wav', '.wav'],
-  ])('records audio a browser calls %s as %s', async (given, standard, extension) => {
-    const stored = await storeFile(await fixture('tone.mp3', given), uploadDir);
+  it('records the standard MIME type for an MP3 browser alias', async () => {
+    const stored = await storeFile(await fixture('tone.mp3', 'audio/mp3'), uploadDir);
+    expect(stored).toMatchObject({ type: 'audio', mimeType: 'audio/mpeg' });
+    expect(path.extname(stored.fileName)).toBe('.mp3');
+  });
 
-    expect(stored).toMatchObject({ type: 'audio', mimeType: standard });
-    expect(path.extname(stored.fileName)).toBe(extension);
+  it('accepts an audio-only MP4 with a generic container brand and a browser MIME alias', async () => {
+    const stored = await storeFile(await fixture('audio-only.mp4', 'audio/x-m4a'), uploadDir);
+    expect(stored.mimeType).toBe('audio/mp4');
+    expect(path.extname(stored.fileName)).toBe('.m4a');
+  });
+
+  it.each([
+    ['tone.mp3', 'video/mp4'],
+    ['audio-only.mp4', 'video/mp4'],
+    ['clip.mp4', 'audio/mp4'],
+    ['tone.mp3', 'audio/x-wav'],
+    ['clip.webm', 'video/mp4'],
+  ])('rejects %s when its content does not match %s', async (name, type) => {
+    await expect(storeFile(await fixture(name, type), uploadDir)).rejects.toMatchObject({
+      status: 415,
+    });
+    await expect(filesIn(uploadDir)).resolves.toEqual([]);
   });
 
   it('turns down audio and video that cannot be read, and removes what it wrote', async () => {

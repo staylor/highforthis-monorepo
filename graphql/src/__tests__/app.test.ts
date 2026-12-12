@@ -12,6 +12,7 @@ import { passkeys, webAuthnChallenges } from '#/database/tables.ts';
 // challenges, which are saved with an upsert
 const { db, passkeyQuery, challengeQuery, webAuthn } = vi.hoisted(() => ({
   db: {
+    exec: vi.fn(),
     create: vi.fn(),
     delete: vi.fn(),
     deleteMany: vi.fn(),
@@ -258,6 +259,7 @@ describe('createApp', () => {
       });
 
       expect(response.status).toBe(204);
+      expect(db.exec).toHaveBeenCalledBefore(passkeyQuery.all);
       expect(db.delete).toHaveBeenCalledWith(passkeys, 'a/b');
     });
 

@@ -66,6 +66,13 @@ describe('showStats', () => {
     await expect(names()).resolves.toEqual(['Low', 'Spoon', 'Wilco']);
   });
 
+  it('includes every ranked artist when the stats page omits first', async () => {
+    const rows = Array.from({ length: 1001 }, (_, i) => counted(String(i), 1));
+    db.exec.mockResolvedValue({ rows });
+    db.findMany.mockResolvedValue(rows.map(({ id }) => artist(id, id)));
+    await expect(showStats('ARTIST')).resolves.toHaveLength(rows.length);
+  });
+
   it('shares concurrent rankings per entity only within one request', async () => {
     db.exec.mockResolvedValue({ rows: [counted('one', 2), counted('two', 1)] });
     db.findMany.mockResolvedValue([artist('one', 'First'), artist('two', 'Second')]);
