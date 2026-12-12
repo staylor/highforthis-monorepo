@@ -2,7 +2,6 @@ import { inList, sql, type SqlStatement, type TableRow } from 'remix/data-table'
 
 import db from '#/database/db.ts';
 import { artists, venues } from '#/database/tables.ts';
-import { QUERY_LIMITS } from '#/hardening.ts';
 import type { Resolvers, ShowEntityType } from '#types/graphql.ts';
 
 type Artist = TableRow<typeof artists>;
@@ -93,8 +92,7 @@ const resolvers = {
       const rankings = (context.showRankings ??= {});
       const stats = await (rankings[entity] ??= loadRankings(entity));
       // The most seen first, so the first so many are the leaders
-      const limit = typeof first === 'number' ? Math.max(0, first) : QUERY_LIMITS.pageSize;
-      return stats.slice(0, limit);
+      return typeof first === 'number' ? stats.slice(0, Math.max(0, first)) : stats;
     },
 
     async showTotals() {

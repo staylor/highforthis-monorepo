@@ -1,4 +1,13 @@
-import { and, ilike, inList, ne, notInList, type Database, type TableRow } from 'remix/data-table';
+import {
+  and,
+  ilike,
+  inList,
+  ne,
+  notInList,
+  sql,
+  type Database,
+  type TableRow,
+} from 'remix/data-table';
 
 import { endSessions } from '#/authentication.ts';
 import db from '#/database/db.ts';
@@ -25,6 +34,8 @@ const userIncludes = { roles: userRoleRows };
  * admin to make another, so the last one can't be deleted or lose the role.
  */
 async function adminsBesides(database: Database, userIds: string[]) {
+  // Admin removals must take turns even when they affect different users.
+  await database.exec(sql`lock table "UserRole" in share row exclusive mode`);
   return (
     (await database.count(userRoles, {
       where: and({ name: 'admin' }, notInList('userId', userIds)),
@@ -94,8 +105,6 @@ const resolvers = {
       }
 
       const losingAdmin = roles !== undefined && !roles?.includes('admin');
-      // The checks, roles and fields run in one transaction so concurrent edits can't leave two
-      // accounts with the same email or remove the last admin
       const updated = await db.transaction(async (tx) => {
         const user = await tx.find(users, id);
         if (!user) throw badInput('User not found');

@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simplewebauthn/server';
 import jsonwebtoken from 'jsonwebtoken';
-import { lt } from 'remix/data-table';
+import { lt, sql } from 'remix/data-table';
 import { z } from 'zod';
 
 import { issueToken } from '#/authentication.ts';
@@ -319,6 +319,8 @@ export async function deletePasskeyHandler({
   try {
     const credentialId = z.string().min(1).parse(params.credentialId);
     const refusal = await db.transaction(async (tx) => {
+      // Lock the owner so two deletions see each other's committed passkey count.
+      await tx.exec(sql`select id from "User" where id = ${user.id} for update`);
       const passkeys = await tx.query(passkeysTable).where({ userId: user.id }).select('id').all();
       if (!passkeys.some((passkey) => passkey.id === credentialId)) {
         return errorResponse(new PasskeyError('Passkey not found'), 404);

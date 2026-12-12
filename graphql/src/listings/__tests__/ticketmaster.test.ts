@@ -4,6 +4,12 @@ import env from '#/env.ts';
 
 import { ticketmasterListings } from '../ticketmaster.ts';
 
+const { fetch } = vi.hoisted(() => ({ fetch: vi.fn() }));
+vi.mock('undici', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('undici')>()),
+  fetch,
+}));
+
 // Each test uses its own venue, since venue and event lookups are cached
 const venuePage = (legacyId: number) =>
   new URL(`https://www.ticketmaster.com/barclays-center-tickets-brooklyn/venue/${legacyId}`);
@@ -30,31 +36,28 @@ function event(id: string, name: string, overrides: Record<string, unknown> = {}
 
 function serve(events: unknown[]) {
   const requests: URL[] = [];
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: string) => {
-      const url = new URL(input);
-      requests.push(url);
-      if (url.pathname.endsWith('/venues.json')) {
-        return Response.json({
-          _embedded: {
-            venues: [
-              { id: 'KovZpZAEF7FA', url: 'https://www.ticketmaster.com/other/venue/3990' },
-              ...[399, 400, 401, 403, 404, 405].map((legacyId) => ({
-                id: `KovZ${legacyId}`,
-                url: `https://www.ticketmaster.com/barclays-center-tickets-brooklyn/venue/${legacyId}`,
-              })),
-              {
-                id: 'KovZ591368',
-                url: 'https://www.ticketmaster.com/venue/flushing-meadows-corona-park-queens-ny/591368',
-              },
-            ],
-          },
-        });
-      }
-      return Response.json({ _embedded: { events }, page: { totalPages: 1 } });
-    })
-  );
+  fetch.mockImplementation(async (input: string) => {
+    const url = new URL(input);
+    requests.push(url);
+    if (url.pathname.endsWith('/venues.json')) {
+      return Response.json({
+        _embedded: {
+          venues: [
+            { id: 'KovZpZAEF7FA', url: 'https://www.ticketmaster.com/other/venue/3990' },
+            ...[399, 400, 401, 403, 404, 405].map((legacyId) => ({
+              id: `KovZ${legacyId}`,
+              url: `https://www.ticketmaster.com/barclays-center-tickets-brooklyn/venue/${legacyId}`,
+            })),
+            {
+              id: 'KovZ591368',
+              url: 'https://www.ticketmaster.com/venue/flushing-meadows-corona-park-queens-ny/591368',
+            },
+          ],
+        },
+      });
+    }
+    return Response.json({ _embedded: { events }, page: { totalPages: 1 } });
+  });
   return requests;
 }
 
@@ -67,7 +70,7 @@ describe('ticketmasterListings', () => {
 
   afterEach(() => {
     env.TICKETMASTER_API_KEY = TICKETMASTER_API_KEY;
-    vi.unstubAllGlobals();
+    fetch.mockReset();
   });
 
   it("lists the music at the venue the page's legacy ID belongs to", async () => {

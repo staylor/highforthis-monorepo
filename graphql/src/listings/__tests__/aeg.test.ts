@@ -2,6 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { aegListings, parseSupport } from '../aeg.ts';
 
+const { fetch } = vi.hoisted(() => ({ fetch: vi.fn() }));
+vi.mock('undici', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('undici')>()),
+  fetch,
+}));
+
 const FEEDS = 'https://aegwebprod.blob.core.windows.net/json';
 const BROOKLYN_STEEL = '126144';
 
@@ -29,21 +35,18 @@ function section(file: string, venueIds?: string[]) {
 }
 
 function serve(responses: Record<string, unknown>) {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string) => {
-      const body = responses[url];
-      if (body === undefined) {
-        return new Response('missing', { status: 404 });
-      }
-      return new Response(typeof body === 'string' ? body : JSON.stringify(body));
-    })
-  );
+  fetch.mockImplementation(async (url: string) => {
+    const body = responses[url];
+    if (body === undefined) {
+      return new Response('missing', { status: 404 });
+    }
+    return new Response(typeof body === 'string' ? body : JSON.stringify(body));
+  });
 }
 
 describe('aegListings', () => {
   afterEach(() => {
-    vi.unstubAllGlobals();
+    fetch.mockReset();
   });
 
   it("keeps one venue's shows from the shared feeds its page filters", async () => {
@@ -170,10 +173,7 @@ describe('aegListings', () => {
     'https://[::ffff:169.254.169.254]/',
     'https://graphql.railway.internal/graphql',
   ])('refuses non-public or non-HTTPS URL %s, directly or on redirect', async (unsafe) => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => new Response(null, { status: 302, headers: { location: unsafe } }))
-    );
+    fetch.mockResolvedValue(new Response(null, { status: 302, headers: { location: unsafe } }));
 
     await expect(aegListings(new URL(unsafe))).rejects.toThrow(/public HTTPS URL/);
     await expect(aegListings(new URL('https://bowerypresents.com/redirect-test/'))).rejects.toThrow(

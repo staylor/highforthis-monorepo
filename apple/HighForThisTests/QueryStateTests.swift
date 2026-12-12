@@ -122,4 +122,27 @@ struct QueryStateTests {
         await retry.value
         #expect(state.error is Failure)
     }
+
+    @Test func completedInitialQuerySurvivesACancelledRefresh() async {
+        let initial = Suspended<ShowQuery.Data>()
+        let refresh = Suspended<ShowQuery.Data>()
+        let state = QueryState<ShowQuery> { _, policy in
+            try await (policy == .networkOnly ? refresh : initial).value()
+        }
+        let query = ShowQuery(id: "show")
+        let first = Task { await state.load(query) }
+        await initial.waitUntilStarted()
+        let second = Task { await state.load(query, refresh: true) }
+        await refresh.waitUntilStarted()
+        initial.finish(.success(await Self.data("show")))
+        await first.value
+        #expect(state.data == nil)
+        #expect(state.isLoading)
+
+        second.cancel()
+        refresh.finish(.failure(CancellationError()))
+        await second.value
+        #expect(state.data?.show?.id == "show")
+        #expect(!state.isLoading)
+    }
 }

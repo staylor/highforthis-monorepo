@@ -1,11 +1,10 @@
-import { createReadStream } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { PassThrough } from 'node:stream';
 
 import type { IPicture } from 'music-metadata';
 
 import { UploadError } from '../mediaTypes.ts';
+import { readMediaMetadata } from '../metadata.ts';
 
 import type { CropInfo } from './Image.ts';
 import Upload, { type FileData, type IncomingFile } from './Upload.ts';
@@ -75,22 +74,10 @@ export default class Audio extends Upload {
     };
 
     try {
-      // Imported on first use, like the other libraries only uploads need
-      const { parseStream } = await import('music-metadata');
-      const fileStream = createReadStream(path.join(this.destination, this.fileName));
-      // Pipe through PassThrough so music-metadata sniffs magic bytes instead of ReadStream.path
-      const stream = fileStream.pipe(new PassThrough());
-      const { common, format } = await parseStream(
-        stream,
-        { size: data.fileSize },
-        { duration: true }
-      ).finally(() => {
-        stream.destroy();
-        fileStream.destroy();
-      });
-      if (!format.container) {
-        throw new UploadError(415, `${file.type} upload is not audio that can be read`);
-      }
+      const { common, format } = await readMediaMetadata(
+        path.join(this.destination, this.fileName),
+        data.mimeType
+      );
       if (common.picture?.length) {
         try {
           this.images = await this.extractCovers(common.picture);

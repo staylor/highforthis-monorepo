@@ -9,6 +9,7 @@ const { db, tx } = vi.hoisted(() => ({
   db: { deleteMany: vi.fn(), find: vi.fn(), transaction: vi.fn() },
   // A user and their roles are saved together or not at all
   tx: {
+    exec: vi.fn(),
     count: vi.fn(),
     create: vi.fn(),
     createMany: vi.fn(),
@@ -168,6 +169,7 @@ describe('the last admin', () => {
     await expect(resolvers.Mutation.removeUser({}, { ids: ['user-1'] })).rejects.toMatchObject({
       message: "The site needs at least one admin, so the last one can't be deleted.",
     });
+    expect(tx.exec).toHaveBeenCalledBefore(tx.count);
     expect(tx.count).toHaveBeenCalledWith(userRoles, {
       where: and({ name: 'admin' }, notInList('userId', ['user-1'])),
     });
