@@ -63,6 +63,7 @@ describe('media settings', () => {
   it('replaces all crop rows inside a transaction on updateMediaSettings', async () => {
     const deleteAll = vi.fn().mockResolvedValue(undefined);
     const tx = {
+      exec: vi.fn(),
       query: vi.fn(() => ({ delete: deleteAll })),
       createMany: vi.fn().mockResolvedValue(undefined),
     };
@@ -76,6 +77,7 @@ describe('media settings', () => {
     );
 
     expect(tx.query).toHaveBeenCalledWith(mediaCropSettings);
+    expect(tx.exec).toHaveBeenCalledBefore(deleteAll);
     expect(deleteAll).toHaveBeenCalledOnce();
     expect(tx.createMany).toHaveBeenCalledWith(mediaCropSettings, [
       expect.objectContaining({
