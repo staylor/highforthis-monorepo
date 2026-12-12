@@ -1,4 +1,4 @@
-import type { TableRow } from 'remix/data-table';
+import { sql, type TableRow } from 'remix/data-table';
 
 import { requireAdmin } from '#/authorization.ts';
 import db from '#/database/db.ts';
@@ -86,6 +86,8 @@ const resolvers = {
           height: crop.height ?? null,
         }));
         await db.transaction(async (tx) => {
+          // Two replacements must take turns even when there are no crop rows to lock.
+          await tx.exec(sql`lock table "MediaCropSetting" in share row exclusive mode`);
           await tx.query(mediaCropSettings).delete();
           if (rows.length) {
             await tx.createMany(mediaCropSettings, rows);
