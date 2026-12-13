@@ -325,11 +325,11 @@ describe('admin', () => {
       assert.match(visitor.headers.get('vary') ?? '', /\bCookie\b/);
 
       const admin = await page(routes.sphere.href(), testSession);
-      assert.equal(admin.headers.get('cache-control'), null);
+      assert.equal(admin.headers.get('cache-control'), 'no-store');
 
       const missing = await page('/no/such/page');
       assert.equal(missing.status, 404);
-      assert.equal(missing.headers.get('cache-control'), null);
+      assert.equal(missing.headers.get('cache-control'), 'no-store');
     } finally {
       delete process.env.TOKEN_SECRET;
     }

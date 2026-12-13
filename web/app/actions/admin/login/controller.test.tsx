@@ -66,12 +66,21 @@ describe('signing in', () => {
     assert.match(throttled, /role="alert"[^>]*>Too many sign-in attempts\./);
   });
 
-  it('leaves out the password form when password login is off', async (t) => {
+  it('hides the password form and declines password sign-ins when password login is off', async (t) => {
     t.mock.property(process, 'env', { ...process.env, PASSWORD_LOGIN_ENABLED: 'false' });
-    stubGraphQL(t, {});
+    const sent = stubGraphQL(t, { token: testToken });
     const html = await (await router.fetch(new URL('/login', origin))).text();
     assert.match(html, /Sign in with a passkey/);
     assert.doesNotMatch(html, /name="password"/);
+
+    const response = await signIn({
+      intent: 'password',
+      email: 'admin@example.com',
+      password: 'test-pass',
+    });
+    assert.equal(response.headers.get('location'), '/login/failed');
+    assert.equal(response.headers.get('set-cookie'), null);
+    assert.deepEqual(sent, []);
   });
 
   it('sends someone already signed in on to the admin', async () => {
@@ -99,7 +108,8 @@ describe('signing in', () => {
     ]);
   });
 
-  it("signs in with a passkey's answer", async (t) => {
+  it('signs in with a passkey when password login is off', async (t) => {
+    t.mock.property(process, 'env', { ...process.env, PASSWORD_LOGIN_ENABLED: 'false' });
     const sent = stubGraphQL(t, { token: testToken });
     const response = await signIn({
       intent: 'passkey',

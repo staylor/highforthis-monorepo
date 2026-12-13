@@ -58,12 +58,13 @@ export async function renderAdminPage(
   // A page that says the server failed is still this page, with what went wrong on it and what
   // was entered: a save that GraphQL failed. Remix's navigation turns such an answer away unless
   // it's told that the page is the one to show.
-  const failed = options.status !== undefined && options.status >= 500;
+  const headers = new Headers({ 'Cache-Control': 'no-store' });
+  if (options.status !== undefined && options.status >= 500) headers.set(SHOW_PAGE, '1');
   return context.render(
     <AdminDocument admin={admin} title={title} bare={options.bare} nonce={context.nonce}>
       {page}
     </AdminDocument>,
-    { status: options.status, headers: failed ? { [SHOW_PAGE]: '1' } : undefined }
+    { status: options.status, headers }
   );
 }
 
