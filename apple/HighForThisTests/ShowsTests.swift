@@ -134,6 +134,20 @@ struct ShowsTests {
     }
 
     private static let english = Locale(identifier: "en_US")
+    private static let spanish = Locale(identifier: "es_MX")
+
+    // Spanish writes days and months in lower case, and each of these stands on its own as a label
+    @Test func datesFollowTheLocalesOrderAndStartWithACapital() {
+        let day = VenueDay("2026-12-13")
+
+        #expect(day.formatted(Date.FormatStyle.showMonth.locale(Self.spanish)) == "Diciembre de 2026")
+        #expect(day.formatted(Date.FormatStyle.showWeekday.locale(Self.spanish)) == "Dom")
+        #expect(day.formatted(Date.FormatStyle.showSpokenDay.locale(Self.spanish)) == "Domingo, 13 de diciembre")
+        #expect(day.formatted(Date.FormatStyle.showDay.locale(Self.spanish)) == "Dom, 13 de dic de 2026")
+        #expect(venueScheduleLabel(day: "2026-12-13", time: nil, locale: Self.spanish) == "Domingo, 13 de diciembre de 2026")
+        let evening = venueScheduleLabel(day: "2026-12-13", time: "20:00", locale: Self.spanish)
+        #expect(evening?.hasPrefix("Domingo, 13 de diciembre de 2026, 8:00") == true)
+    }
 
     @Test func showsAreHeadedByTheirVenueMonth() async {
         let november = await ShowList_show.from(Mock<Show>(id: "november", schedule: Mock<ShowSchedule>(localDate: "2026-11-30")))
