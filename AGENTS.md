@@ -14,6 +14,11 @@
 
 ## Git
 
-- **Always confirm with the user before committing.** Present a summary of the changes and the proposed commit message, then ask for a simple yes/no before running `git commit`.
+- **Always confirm with the user before committing.** Present a summary of the changes and the proposed commit message, then ask for a simple yes/no before creating a commit, including through `gh stack add -m`.
 - When amending, confirm as well unless the user explicitly says "amend" in the same message as the change request.
 - **Automatically push after every commit or amend** (`git push` or `git push --force-with-lease` for amends).
+
+### Stacked pull requests
+
+- Use [GitHub's `gh-stack` skill](.agents/skills/gh-stack/SKILL.md) for dependent PRs. Start with `gh stack init <branch>` and add each dependent branch with `gh stack add <branch>`. Give each branch the prefix configured for your agent.
+- After an approved commit or amend on a stack, use `gh stack push`. If a lower layer changed, run `gh stack rebase --upstack` first. Use `gh stack submit --auto` when asked to publish the PRs.
