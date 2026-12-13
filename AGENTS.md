@@ -10,8 +10,8 @@
 
 ## Translations
 
-- **Every string a reader sees is in English and Spanish**, on the site and in the Apple and Android apps. [`TRANSLATIONS.md`](./TRANSLATIONS.md) has where each surface's strings are, the words to use, and how the site's pages follow their language. The admin is in English alone.
-- **Add a string's translations with it.** `pnpm --filter @highforthis/shared test` fails on a string without one, and on English that two surfaces translate differently.
+- **Every string a reader sees is in English and Spanish**, on the site and in the Apple and Android apps. [`TRANSLATIONS.md`](./TRANSLATIONS.md) has how a string is written, the words to use, and how the site's pages follow their language. The admin is in English alone.
+- **Write a string in `shared/strings/catalog.json`, in every language, and run `pnpm strings`**, which generates the site's `strings.*.json`, the Apple apps' `Localizable.xcstrings` and the Android apps' `strings.xml`. Commit them with the catalog, and never edit them by hand: `pnpm --filter @highforthis/shared test` fails when one isn't what the catalog makes, on a string without a translation, and on English that is translated two ways.
 
 ## iOS app
 
