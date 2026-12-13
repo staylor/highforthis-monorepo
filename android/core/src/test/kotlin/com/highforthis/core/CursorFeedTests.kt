@@ -1,0 +1,281 @@
+package com.highforthis.core
+
+import com.highforthis.core.api.CachePolicy
+import com.highforthis.core.model.CursorFeed
+import com.highforthis.core.model.FeedPage
+import com.highforthis.core.model.PaginationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class CursorFeedTests {
+    private data class Item(
+        val id: String,
+        val label: String,
+    )
+
+    @Test
+    fun deduplicatesWithinAndAcrossPagesAndPropagatesNetworkPolicy() =
+        runTest {
+            val seenPolicies = mutableListOf<CachePolicy>()
+            val feed =
+                CursorFeed<String, Item>(idOf = { it.id }) { _, cursor, policy ->
+                    seenPolicies.add(policy)
+                    when (cursor) {
+                        null -> {
+                            FeedPage(
+                                items = listOf(Item("1", "a"), Item("1", "dup"), Item("2", "b")),
+                                endCursor = "c1",
+                                hasNextPage = true,
+                                years = listOf(2022, 2025, 2025, 2020),
+                            )
+                        }
+
+                        "c1" -> {
+                            FeedPage(
+                                items = listOf(Item("2", "dup-prev"), Item("3", "c")),
+                                endCursor = null,
+                                hasNextPage = false,
+                            )
+                        }
+
+                        else -> {
+                            error("unexpected cursor $cursor")
+                        }
+                    }
+                }
+
+            feed.load("all", refresh = true)
+            assertEquals(listOf("1", "2"), feed.items.map { it.id })
+            assertEquals(listOf(2025, 2022, 2020), feed.years)
+
+            feed.loadMore()
+            assertEquals(listOf("1", "2", "3"), feed.items.map { it.id })
+            assertEquals(listOf(CachePolicy.NETWORK_ONLY, CachePolicy.NETWORK_ONLY), seenPolicies)
+            assertFalse(feed.hasNextPage)
+        }
+
+    @Test
+    fun filterSwitchPreservesYearsAndDiscardsStaleResponses() =
+        runTest {
+            val firstGate = CompletableDeferred<FeedPage<Item>>()
+            val secondGate = CompletableDeferred<FeedPage<Item>>()
+            val feed =
+                CursorFeed<String, Item>(idOf = { it.id }) { filter, _, _ ->
+                    if (filter == "a") firstGate.await() else secondGate.await()
+                }
+
+            val jobA = launch { feed.load("a") }
+            advanceUntilIdle()
+            val jobB = launch { feed.load("b") }
+            advanceUntilIdle()
+
+            secondGate.complete(FeedPage(items = listOf(Item("b1", "B")), years = listOf(2025, 2024)))
+            advanceUntilIdle()
+            firstGate.complete(FeedPage(items = listOf(Item("a1", "A")), years = listOf(1999)))
+            advanceUntilIdle()
+
+            jobA.join()
+            jobB.join()
+            assertEquals(listOf("b1"), feed.items.map { it.id })
+            assertEquals(listOf(2025, 2024), feed.years)
+        }
+
+    @Test
+    fun repeatedOrMissingCursorRaisesPaginationExceptionWithoutDroppingItems() =
+        runTest {
+            val feed =
+                CursorFeed<String, Item>(idOf = { it.id }) { _, cursor, _ ->
+                    when (cursor) {
+                        null -> FeedPage(items = listOf(Item("1", "one")), endCursor = "c1", hasNextPage = true)
+                        "c1" -> FeedPage(items = listOf(Item("2", "two")), endCursor = "c1", hasNextPage = true)
+                        else -> error("unexpected")
+                    }
+                }
+
+            feed.load("all")
+            feed.loadMore()
+            assertTrue(feed.error is PaginationException)
+            assertEquals(listOf("1"), feed.items.map { it.id })
+
+            val missingCursorFeed =
+                CursorFeed<String, Item>(idOf = { it.id }) { _, _, _ ->
+                    FeedPage(items = listOf(Item("1", "one")), endCursor = null, hasNextPage = true)
+                }
+            missingCursorFeed.load("all")
+            assertTrue(missingCursorFeed.error is PaginationException)
+        }
+
+    @Test
+    fun retryReplaysFailedRefreshAndFailedNextPage() =
+        runTest {
+            var failNext = true
+            val requests = mutableListOf<Pair<String?, CachePolicy>>()
+            val feed =
+                CursorFeed<String, Item>(idOf = { it.id }) { _, cursor, policy ->
+                    requests.add(cursor to policy)
+                    if (cursor == null && policy == CachePolicy.NETWORK_ONLY && failNext) {
+                        failNext = false
+                        throw IllegalStateException("refresh failed")
+                    }
+                    if (cursor == "c1" && failNext) {
+                        failNext = false
+                        throw IllegalStateException("page 2 failed")
+                    }
+                    if (cursor == null) {
+                        FeedPage(items = listOf(Item("1", "one")), endCursor = "c1", hasNextPage = true)
+                    } else {
+                        FeedPage(items = listOf(Item("2", "two")), endCursor = null, hasNextPage = false)
+                    }
+                }
+
+            feed.load("all")
+            assertEquals(listOf("1"), feed.items.map { it.id })
+
+            feed.load("all", refresh = true)
+            assertNotNull(feed.error)
+            assertEquals(listOf("1"), feed.items.map { it.id })
+
+            feed.retry()
+            assertNull(feed.error)
+            assertEquals(null to CachePolicy.NETWORK_ONLY, requests.last())
+
+            failNext = true
+            feed.loadMore()
+            assertNotNull(feed.error)
+            feed.retry()
+            assertNull(feed.error)
+            assertEquals(listOf("1", "2"), feed.items.map { it.id })
+        }
+
+    @Test
+    fun completedInitialPageSurvivesCancelledRefresh() =
+        runTest {
+            val initialGate = CompletableDeferred<FeedPage<Item>>()
+            val refreshGate = CompletableDeferred<FeedPage<Item>>()
+            val feed =
+                CursorFeed<String, Item>(idOf = { it.id }) { _, _, policy ->
+                    if (policy == CachePolicy.CACHE_FIRST) initialGate.await() else refreshGate.await()
+                }
+
+            val initialJob = launch { feed.load("all", refresh = false) }
+            advanceUntilIdle()
+            val refreshJob = launch { feed.load("all", refresh = true) }
+            advanceUntilIdle()
+
+            initialGate.complete(FeedPage(items = listOf(Item("1", "initial"))))
+            advanceUntilIdle()
+            assertTrue(feed.isLoading)
+
+            refreshJob.cancel()
+            advanceUntilIdle()
+            initialJob.join()
+
+            assertFalse(feed.isLoading)
+            assertEquals(listOf("1"), feed.items.map { it.id })
+            assertNull(feed.error)
+        }
+
+    @Test
+    fun concurrentLoadMoreCoalescesAndRefreshCanEmptyItemsAndYears() =
+        runTest {
+            val page2Gate = CompletableDeferred<FeedPage<Item>>()
+            var page2Calls = 0
+            var returnEmpty = false
+            val feed =
+                CursorFeed<String, Item>(idOf = { it.id }) { _, cursor, _ ->
+                    if (returnEmpty) {
+                        FeedPage(items = emptyList(), endCursor = null, hasNextPage = false, years = emptyList())
+                    } else if (cursor == null) {
+                        FeedPage(items = listOf(Item("1", "one")), endCursor = "c1", hasNextPage = true, years = listOf(2025))
+                    } else {
+                        page2Calls += 1
+                        page2Gate.await()
+                    }
+                }
+
+            feed.load("all")
+            val j1 = launch { feed.loadMore() }
+            val j2 = launch { feed.loadMore() }
+            advanceUntilIdle()
+            assertEquals(1, page2Calls)
+            page2Gate.complete(FeedPage(items = listOf(Item("2", "two"))))
+            j1.join()
+            j2.join()
+            assertEquals(listOf("1", "2"), feed.items.map { it.id })
+
+            returnEmpty = true
+            feed.load("all", refresh = true)
+            assertTrue(feed.items.isEmpty())
+            assertTrue(feed.years.isEmpty())
+        }
+
+    @Test
+    fun cancelledRetryOrRefreshPreservesPriorErrorAndIsLoadingMore() =
+        runTest {
+            var shouldFail = true
+            val gate = CompletableDeferred<FeedPage<Item>>()
+            var blockOnGate = false
+            val feed =
+                CursorFeed<String, Item>(idOf = { it.id }) { _, cursor, _ ->
+                    if (blockOnGate) {
+                        gate.await()
+                    } else if (shouldFail) {
+                        throw IllegalStateException("initial failure")
+                    } else if (cursor == null) {
+                        FeedPage(items = listOf(Item("1", "one")), endCursor = "c1", hasNextPage = true)
+                    } else {
+                        gate.await()
+                    }
+                }
+
+            feed.load("all")
+            assertNotNull(feed.error)
+            assertFalse(feed.hasLoaded)
+
+            // Start retry, then cancel it -> prior error must remain visible
+            blockOnGate = true
+            val retryJob = launch { feed.retry() }
+            advanceUntilIdle()
+            assertNull(feed.error)
+            assertTrue(feed.isLoading)
+            retryJob.cancel()
+            advanceUntilIdle()
+            retryJob.join()
+            assertFalse(feed.isLoading)
+            assertEquals("initial failure", feed.error?.message)
+
+            // Succeed initial load, then overlap loadMore() with a cancelled refresh
+            blockOnGate = false
+            shouldFail = false
+            feed.load("all", refresh = true)
+            assertEquals(listOf("1"), feed.items.map { it.id })
+
+            val moreJob = launch { feed.loadMore() }
+            advanceUntilIdle()
+            assertTrue(feed.isLoadingMore)
+
+            blockOnGate = true
+            val refreshJob = launch { feed.load("all", refresh = true) }
+            advanceUntilIdle()
+            refreshJob.cancel()
+            advanceUntilIdle()
+            refreshJob.join()
+            assertTrue(feed.isLoadingMore)
+
+            gate.complete(FeedPage(items = listOf(Item("2", "two")), endCursor = null, hasNextPage = false))
+            advanceUntilIdle()
+            moreJob.join()
+            assertFalse(feed.isLoadingMore)
+            assertEquals(listOf("1", "2"), feed.items.map { it.id })
+        }
+}

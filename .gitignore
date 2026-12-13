@@ -10,6 +10,9 @@ node_modules
 graphql/dist
 graphql/public/uploads
 shared/dist
+android/.gradle
+android/build
+android/*/build
 e2e/.auth
 e2e/playwright-report
 e2e/test-results

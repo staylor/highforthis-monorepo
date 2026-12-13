@@ -1,0 +1,315 @@
+package com.highforthis.core
+
+import com.highforthis.core.model.NextShowMemory
+import com.highforthis.core.model.NextShowSnapshot
+import com.highforthis.core.model.NextShowStorage
+import com.highforthis.core.model.PlayableEpisode
+import com.highforthis.core.model.PodcastEpisode
+import com.highforthis.core.model.WatchShowDestination
+import com.highforthis.core.model.WatchShowLink
+import com.highforthis.core.playback.PlaybackEngine
+import com.highforthis.core.playback.PlaybackEngineCallbacks
+import com.highforthis.core.playback.PodcastPlayer
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.Duration
+import java.time.Instant
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class PodcastAndWatchTests {
+    private class FakePlaybackEngine : PlaybackEngine {
+        override var callbacks: PlaybackEngineCallbacks? = null
+        var loadedEpisode: PlayableEpisode? = null
+        var activationGate: CompletableDeferred<Unit>? = null
+        var seekGate: CompletableDeferred<Unit>? = null
+        var playCalls = 0
+        var pauseCalls = 0
+        var position = 0.0
+        var duration = 120.0
+        var active = false
+        var failed = false
+        val activatedRevisions = mutableListOf<Int>()
+        val deactivatedRevisions = mutableListOf<Int>()
+
+        override fun load(episode: PlayableEpisode) {
+            loadedEpisode = episode
+            failed = false
+            position = 0.0
+        }
+
+        override suspend fun activate(revision: Int) {
+            activatedRevisions.add(revision)
+            activationGate?.await()
+        }
+
+        override suspend fun deactivate(revision: Int) {
+            deactivatedRevisions.add(revision)
+        }
+
+        override fun play() {
+            playCalls += 1
+            active = true
+            callbacks?.onPlaybackStateChanged(isPlaying = true, durationSeconds = duration)
+        }
+
+        override fun pause() {
+            pauseCalls += 1
+            active = false
+            callbacks?.onPlaybackStateChanged(isPlaying = false, durationSeconds = duration)
+        }
+
+        override fun stop() {
+            active = false
+            loadedEpisode = null
+            position = 0.0
+        }
+
+        override suspend fun seekTo(seconds: Double) {
+            seekGate?.await()
+            position = seconds
+        }
+
+        override fun currentPositionSeconds(): Double = position
+
+        override fun durationSeconds(): Double = duration
+
+        override fun isActivelyPlaying(): Boolean = active
+
+        override fun hasFailedItem(): Boolean = failed
+    }
+
+    private class InMemoryNextShowStorage : NextShowStorage {
+        private var stored: String? = null
+
+        override fun read(): String? = stored
+
+        override fun write(raw: String) {
+            stored = raw
+        }
+    }
+
+    @Test
+    fun podcastEpisodeFormattingAndPreview() {
+        assertEquals("15 min", PodcastEpisode.formatDuration(900.0, wide = false))
+        assertEquals("15 minutes", PodcastEpisode.formatDuration(900.0, wide = true))
+        assertEquals("1 hr, 2 min", PodcastEpisode.formatDuration(3_720.0, wide = false))
+        assertEquals("1 hour, 2 minutes", PodcastEpisode.formatDuration(3_720.0, wide = true))
+        assertNull(PodcastEpisode.formatDuration(0.0))
+        assertNull(PodcastEpisode.formatDuration(Double.NaN))
+        assertEquals("2:05", PodcastEpisode.formatElapsed(125.0))
+        assertEquals("1:02:05", PodcastEpisode.formatElapsed(3_725.0))
+        assertEquals("Line one line two", PodcastEpisode.preview("  Line one\n\t  line   two  "))
+    }
+
+    @Test
+    fun pauseDuringAsyncActivationPreventsLateStart() =
+        runTest {
+            val engine = FakePlaybackEngine()
+            val gate = CompletableDeferred<Unit>()
+            engine.activationGate = gate
+            val player = PodcastPlayer(engine, scope = TestScope(testScheduler))
+            val ep = PlayableEpisode("ep-1", "Episode 1", "https://audio.test/1.mp3")
+
+            player.play(ep)
+            runCurrent()
+            assertTrue(player.state.value.isPreparing)
+            assertTrue(player.isPlaying(ep))
+
+            player.pause()
+            gate.complete(Unit)
+            runCurrent()
+
+            assertFalse(player.isPlaying)
+            assertEquals(0, engine.playCalls)
+            player.stop()
+        }
+
+    @Test
+    fun endedEpisodeReplaysFromZeroAndSeekPreventsTickerSnapback() =
+        runTest {
+            val engine = FakePlaybackEngine()
+            val scope = TestScope(testScheduler)
+            val player = PodcastPlayer(engine, scope = scope, tickIntervalMillis = 1_000L)
+            val ep = PlayableEpisode("ep-1", "Episode 1", "https://audio.test/1.mp3")
+
+            player.play(ep)
+            runCurrent()
+            assertTrue(player.isPlaying)
+
+            // Hold seek open while 1s ticker fires with stale position 0.0
+            val seekGate = CompletableDeferred<Unit>()
+            engine.seekGate = seekGate
+            player.seek(45.0)
+            advanceTimeBy(1_500L)
+            assertEquals(45.0, player.state.value.elapsedSeconds, 0.01)
+
+            seekGate.complete(Unit)
+            runCurrent()
+            assertEquals(45.0, engine.position, 0.01)
+
+            // Skip +15s clamps within duration
+            engine.seekGate = null
+            player.skip(15.0)
+            runCurrent()
+            assertEquals(60.0, player.state.value.elapsedSeconds, 0.01)
+
+            // Playback ends then replaying resets to 0
+            engine.callbacks?.onPlaybackEnded()
+            runCurrent()
+            assertTrue(player.state.value.hasEnded)
+            assertFalse(player.isPlaying)
+
+            player.play()
+            runCurrent()
+            assertFalse(player.state.value.hasEnded)
+            assertEquals(0.0, engine.position, 0.01)
+            assertTrue(player.isPlaying)
+            player.stop()
+        }
+
+    @Test
+    fun audioInterruptionsNoisyRouteAndErrorsBehavePredictably() =
+        runTest {
+            val engine = FakePlaybackEngine()
+            val player = PodcastPlayer(engine, scope = TestScope(testScheduler))
+            val ep = PlayableEpisode("ep-1", "Episode 1", "https://audio.test/1.mp3")
+
+            player.play(ep)
+            runCurrent()
+            assertTrue(player.isPlaying)
+
+            // Interruption while playing resumes when system permits
+            engine.callbacks?.onAudioInterruptionBegan()
+            runCurrent()
+            assertFalse(player.isPlaying)
+            engine.callbacks?.onAudioInterruptionEnded(shouldResume = true)
+            runCurrent()
+            assertTrue(player.isPlaying)
+
+            // Becoming noisy (unplugged headphones) pauses
+            engine.callbacks?.onAudioBecomingNoisy()
+            runCurrent()
+            assertFalse(player.isPlaying)
+
+            // Interruption while already paused does not resume
+            engine.callbacks?.onAudioInterruptionBegan()
+            engine.callbacks?.onAudioInterruptionEnded(shouldResume = true)
+            runCurrent()
+            assertFalse(player.isPlaying)
+
+            // Failure exposes error, keeps episode, and retry clears error & reloads
+            player.play(ep)
+            runCurrent()
+            engine.failed = true
+            engine.callbacks?.onPlaybackFailed(IllegalStateException("broken stream"))
+            runCurrent()
+            assertNotNull(player.state.value.error)
+            assertEquals(ep, player.currentEpisode)
+            assertFalse(player.isPlaying)
+
+            player.play()
+            runCurrent()
+            assertNull(player.state.value.error)
+            assertTrue(player.isPlaying)
+            player.stop()
+        }
+
+    @Test
+    fun externalMediaSessionResumeSyncsPlayingStateAndPauseStopsTicker() =
+        runTest {
+            val engine = FakePlaybackEngine()
+            val scope = TestScope(testScheduler)
+            val player = PodcastPlayer(engine, scope = scope, tickIntervalMillis = 1_000L)
+            val ep = PlayableEpisode("ep-1", "Episode 1", "https://audio.test/1.mp3")
+
+            player.play(ep)
+            runCurrent()
+            assertTrue(player.isPlaying)
+
+            player.pause()
+            runCurrent()
+            assertFalse(player.isPlaying)
+
+            // Advancing clock while paused does not poll stale engine positions
+            engine.position = 33.0
+            advanceTimeBy(5_000L)
+            assertEquals(0.0, player.state.value.elapsedSeconds, 0.01)
+
+            // External resume (e.g. Lock Screen / Bluetooth / Android Auto MediaSession)
+            engine.active = true
+            engine.callbacks?.onPlaybackStateChanged(isPlaying = true, durationSeconds = 120.0)
+            runCurrent()
+            assertTrue(player.isPlaying)
+            assertTrue(player.state.value.isPlaying)
+
+            // External seek updates elapsed position immediately
+            engine.callbacks?.onPositionChanged(48.0)
+            assertEquals(48.0, player.state.value.elapsedSeconds, 0.01)
+
+            player.close()
+        }
+
+    @Test
+    fun nextShowMemoryBackoffAndNewYorkMidnightExpiry() {
+        var now = Instant.parse("2026-11-05T15:00:00Z") // 10:00 AM EST
+        val storage = InMemoryNextShowStorage()
+        val memory = NextShowMemory(storage, clockNow = { now })
+
+        val show = NextShowSnapshot("show-1", "Evening Set", "Sample Hall", "2026-11-05")
+        val ok = memory.recordSuccess(show)
+        assertEquals(show, ok.show)
+        assertEquals(Duration.ofHours(3), Duration.between(now, ok.nextRefreshAt))
+
+        // Failure backoff: 15, 30, 60, capped at 60
+        assertEquals(15L, Duration.between(now, memory.recordFailure().nextRefreshAt).toMinutes())
+        assertEquals(30L, Duration.between(now, memory.recordFailure().nextRefreshAt).toMinutes())
+        assertEquals(60L, Duration.between(now, memory.recordFailure().nextRefreshAt).toMinutes())
+        assertEquals(60L, Duration.between(now, memory.recordFailure().nextRefreshAt).toMinutes())
+        assertEquals(show, memory.currentFallback())
+
+        // Cross New York midnight to 2026-11-06 -> yesterday's show is expired
+        now = Instant.parse("2026-11-06T05:05:00Z")
+        assertNull(memory.currentFallback())
+        assertNull(memory.recordFailure().show)
+    }
+
+    @Test
+    fun watchShowLinkBuildsAndParsesStrictly() {
+        val detailUri = WatchShowLink.buildUri("show-2025-0", "Evening Set 1")
+        assertEquals("highforthis://shows?id=show-2025-0&title=Evening%20Set%201", detailUri)
+        assertEquals(
+            WatchShowDestination.ShowDetail(id = "show-2025-0", title = "Evening Set 1"),
+            WatchShowLink.parse(detailUri),
+        )
+
+        val listUri = WatchShowLink.buildUri()
+        assertEquals("highforthis://shows", listUri)
+        assertEquals(WatchShowDestination.UpcomingList, WatchShowLink.parse(listUri))
+
+        val plusTitleUri = WatchShowLink.buildUri("show+1", "Florence + The Machine")
+        assertEquals(
+            WatchShowDestination.ShowDetail(id = "show+1", title = "Florence + The Machine"),
+            WatchShowLink.parse(plusTitleUri),
+        )
+        assertEquals(
+            WatchShowDestination.ShowDetail(id = "show-1", title = "A + B"),
+            WatchShowLink.parse("highforthis://shows?id=show-1&id=ignored&title=A%20+%20B"),
+        )
+
+        assertNull(WatchShowLink.parse("https://highforthis.com/shows"))
+        assertNull(WatchShowLink.parse("highforthis://podcasts"))
+        assertNull(WatchShowLink.parse("highforthis://shows/extra"))
+        assertNull(WatchShowLink.parse("highforthis://shows?id=%ZZ"))
+    }
+}
