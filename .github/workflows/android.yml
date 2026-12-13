@@ -52,9 +52,11 @@ jobs:
           echo "schema=$schema" >> "$GITHUB_OUTPUT"
 
   # Aggregate check for branch rules. Skipped jobs count as passing, so this runs always()
-  # and fails whenever any required job failed or was cancelled.
+  # and fails whenever any required job failed or was cancelled. Its name differs from the Apple
+  # workflow's `CI`: branch rules match a required check by name, so a second `CI` could pass in
+  # place of the first.
   ci:
-    name: CI
+    name: Android CI
     if: always()
     needs: [changes, checks, build, test-emulator]
     runs-on: ubuntu-26.04
