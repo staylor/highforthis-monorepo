@@ -72,7 +72,7 @@ jobs:
           # To test a workflow change, run the workflow manually on its branch.
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
             apple=true
-          elif changed '^(apple/|apollo-codegen-config\.json$)'; then
+          elif changed '^(apple/|shared/graphql/|apollo-codegen-config\.json$)'; then
             apple=true
           elif changed '^graphql/schema\.graphql$'; then
             # Apollo iOS generates HighForThisAPI from the schema, so the generated code check runs, failing if

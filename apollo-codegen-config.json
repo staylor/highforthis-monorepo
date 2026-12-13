@@ -2,7 +2,7 @@
   "schemaNamespace" : "HighForThisAPI",
   "input" : {
     "operationSearchPaths" : [
-      "./apple/graphql/*.graphql"
+      "./shared/graphql/*.graphql"
     ],
     "schemaSearchPaths" : [
       "./graphql/schema.graphql"

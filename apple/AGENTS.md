@@ -22,7 +22,7 @@ xcodebuild test -project HighForThis.xcodeproj -scheme HighForThis -destination 
 xcodebuild test -project HighForThis.xcodeproj -scheme HighForThis -destination 'platform=tvOS Simulator,name=Apple TV 4K (3rd generation)' \
   CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
 
-# Regenerate HighForThisAPI after changing graphql/, from the repository root
+# Regenerate HighForThisAPI after changing shared/graphql/, from the repository root
 pnpm codegen:ios
 
 # Apple Watch UI tests, including the watch-face complication link
@@ -42,7 +42,7 @@ swift format lint --recursive --strict HighForThis HighForThisWatch HighForThisW
 - Put logic that doesn't need SwiftUI in `Models/`, `nonisolated` when it's pure, and test it with Swift Testing, building fixtures from `HighForThisAPITestMocks`.
 - Swift 6 with main-actor default isolation: callbacks from system frameworks that may arrive on other threads are `@Sendable` and hop to the main actor. Use `@Observable`, `os.Logger` and async APIs, not `ObservableObject`, `print` or completion handlers.
 - Add strings to `Localizable.xcstrings` under a symbolic key, and use the generated symbol.
-- Don't edit `HighForThisAPI` by hand, apart from `SchemaConfiguration.swift`. Change the operations in `graphql/` and run `pnpm codegen:ios`; `pnpm lint` checks them against the schema.
+- Don't edit `HighForThisAPI` by hand, apart from `SchemaConfiguration.swift`. Change the operations in `shared/graphql/` and run `pnpm codegen:ios`; `pnpm lint` checks them against the schema.
 - Push a route with `RouteLink`, set a row's words with `RowLabel`, and open a detail screen with a `DetailHeader` and `detailTitle(_:)`, so every list and screen reads the same way.
 - Give new list rows an accessibility identifier and add a UI test for new navigation. UI tests use `-ui-testing` and the debug-only fixture transport, never production data. Keep fixture code under `#if DEBUG`.
 - tvOS has no web browser, Maps app, `Slider`, text selection or list separators: use `WebLink`, `selectableText()` and `listRowSeparatorHidden()`, and keep platform branches small. The remote only moves focus, so text a reader scrolls through takes focus (`focusableForReading()`) and every control must be reachable. Drive Apple TV UI tests with `XCUIRemote` in `TVNavigationTests`; list rows take focus as cells.

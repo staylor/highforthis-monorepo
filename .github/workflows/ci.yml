@@ -30,10 +30,10 @@ jobs:
           }
           ci=false
           e2e=false
-          if changed web graphql shared e2e .nvmrc package.json pnpm-lock.yaml pnpm-workspace.yaml .github/workflows/ci.yml; then
+          if changed web graphql shared ':(exclude)shared/graphql/**' e2e .nvmrc package.json pnpm-lock.yaml pnpm-workspace.yaml .github/workflows/ci.yml; then
             ci=true
             e2e=true
-          elif changed apple/graphql codegen.ts graphql.config.json eslint.config.js knip.json \
+          elif changed shared/graphql codegen.ts graphql.config.json eslint.config.js knip.json \
             oxfmt.config.ts oxlint.config.ts scripts .editorconfig .gitignore; then
             ci=true
           fi
