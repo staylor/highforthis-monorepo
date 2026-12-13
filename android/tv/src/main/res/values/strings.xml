@@ -23,6 +23,7 @@
 
     <string name="artist">Artist</string>
     <string name="venue">Venue</string>
+    <string name="osm_attribution">© OpenStreetMap contributors\nopenstreetmap.org/copyright</string>
     <string name="attended">Attended</string>
     <string name="view_all_shows">View All Shows</string>
     <string name="capacity">Capacity: %1$s</string>

@@ -176,6 +176,7 @@ class TvNavigationTests {
 
         waitForText("123 Music Street")
         waitForTag("venue-map")
+        composeRule.onNodeWithText("© OpenStreetMap contributors", substring = true, useUnmergedTree = true).assertIsDisplayed()
         composeRule
             .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.CollectionInfo))
             .performScrollToNode(hasTestTag("show-show-2025-0"))

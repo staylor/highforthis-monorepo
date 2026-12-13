@@ -414,6 +414,16 @@ fun TvVenueStaticMap(
                 modifier = Modifier.size(26.dp),
             )
         }
+        Text(
+            text = stringResource(R.string.osm_attribution),
+            color = TvColors.OnSurface,
+            fontSize = 14.sp,
+            modifier =
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .background(TvColors.Surface)
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+        )
     }
 }
 
