@@ -9,11 +9,10 @@ import {
   type TableRow,
 } from 'remix/data-table';
 
-import { endSessions } from '#/authentication.ts';
 import db from '#/database/db.ts';
 import { anyContaining, matching } from '#/database/search.ts';
 import type { Loaded } from '#/database/tables.ts';
-import { newId, userRoleRows, userRoles, users } from '#/database/tables.ts';
+import { newId, sessions, userRoleRows, userRoles, users } from '#/database/tables.ts';
 import { hashPassword } from '#/passwords.ts';
 import type { Resolvers } from '#types/graphql.ts';
 
@@ -105,7 +104,7 @@ const resolvers = {
       }
 
       const losingAdmin = roles !== undefined && !roles?.includes('admin');
-      const updated = await db.transaction(async (tx) => {
+      return db.transaction(async (tx) => {
         const user = await tx.find(users, id);
         if (!user) throw badInput('User not found');
 
@@ -135,13 +134,12 @@ const resolvers = {
             );
           }
         }
-        return tx.update(users, id, values, { with: userIncludes });
+        const updated = await tx.update(users, id, values, { with: userIncludes });
+        if (password || losingAdmin) {
+          await tx.deleteMany(sessions, { where: { userId: id } });
+        }
+        return updated;
       });
-      if (password || losingAdmin) {
-        // A new password or losing the admin role ends the user's sessions everywhere
-        await endSessions(id);
-      }
-      return updated;
     },
 
     async removeUser(_, { ids }) {

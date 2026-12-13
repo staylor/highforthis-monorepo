@@ -60,9 +60,10 @@ try {
   }
 
   const hash = await hashPassword(password);
-  await db.update(users, user.id, { hash });
-  // Signs them out everywhere
-  await db.deleteMany(sessions, { where: { userId: user.id } });
+  await db.transaction(async (tx) => {
+    await tx.update(users, user.id, { hash });
+    await tx.deleteMany(sessions, { where: { userId: user.id } });
+  });
 
   stdout.write(`Password reset for ${user.email}.\n`);
 } finally {

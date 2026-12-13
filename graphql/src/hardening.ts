@@ -31,6 +31,7 @@ export const QUERY_LIMITS = {
 class TooLarge extends Error {}
 
 interface Measure {
+  rootFields: number;
   fields: number;
   paged: number;
 }
@@ -74,6 +75,9 @@ function walk(
   for (const selection of selectionSet.selections) {
     if (selection.kind === Kind.FIELD) {
       // Counted as fragments are spread, so spreading one fragment many times counts each time
+      if (depth === 1 && ++measure.rootFields > QUERY_LIMITS.rootFields) {
+        throw new TooLarge(`Queries can ask for at most ${QUERY_LIMITS.rootFields} root fields`);
+      }
       if (++measure.fields > QUERY_LIMITS.fields) {
         throw new TooLarge(`Queries can ask for at most ${QUERY_LIMITS.fields} fields`);
       }
@@ -108,33 +112,6 @@ function walk(
 }
 
 /**
- * Counts the fields an operation asks for at its root, those in fragments as each is spread, and
- * throws once there are too many. Like walk(), it stops there: fragments that each spread the next
- * twice would otherwise have it count to 2^n, which a request of a few kilobytes can make years.
- */
-function countRootFields(
-  selectionSet: SelectionSetNode,
-  fragments: Map<string, FragmentDefinitionNode>,
-  counted = { fields: 0 }
-) {
-  for (const selection of selectionSet.selections) {
-    if (selection.kind === Kind.FIELD) {
-      if (++counted.fields > QUERY_LIMITS.rootFields) {
-        throw new TooLarge(`Queries can ask for at most ${QUERY_LIMITS.rootFields} root fields`);
-      }
-    } else {
-      const set =
-        selection.kind === Kind.INLINE_FRAGMENT
-          ? selection.selectionSet
-          : fragments.get(selection.name.value)?.selectionSet;
-      if (set) {
-        countRootFields(set, fragments, counted);
-      }
-    }
-  }
-}
-
-/**
  * The operation's variables as it will run with them: those the request sent, and the defaults
  * the operation gives the rest. A default like `$first: Int = 100000` is as much a page size as a
  * variable sent with that value. They're kept in a Map because a variable can be named for
@@ -162,8 +139,7 @@ function tooLarge(
   variables: Variables
 ): string | null {
   try {
-    countRootFields(operation.selectionSet, fragments);
-    walk(operation.selectionSet, 1, fragments, variables, { fields: 0, paged: 0 });
+    walk(operation.selectionSet, 1, fragments, variables, { rootFields: 0, fields: 0, paged: 0 });
     return null;
   } catch (error) {
     if (error instanceof TooLarge) {
