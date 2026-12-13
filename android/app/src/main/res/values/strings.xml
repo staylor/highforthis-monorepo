@@ -37,6 +37,7 @@
     <string name="listen_on_apple_music">Listen on Apple Music</string>
     <string name="album_on_apple_music">Album on Apple Music</string>
     <string name="open_in_maps">Open in Maps</string>
+    <string name="osm_attribution">© OpenStreetMap contributors</string>
     <string name="opens_youtube">Opens on YouTube</string>
     <string name="filter_by_year">Filter by Year</string>
     <string name="all_years">All Years</string>
