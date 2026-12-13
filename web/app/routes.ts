@@ -41,6 +41,7 @@ export const routes = route({
   // it imports nothing to make them from: a language in LOCALES is added here by hand, and
   // `pagesIn` doesn't compile until it is.
   es: route('/es', pages),
+  fr: route('/fr', pages),
   podcastFeed: get('/podcast.xml'),
   // For search engines: what not to crawl, and every page there is to find
   robots: get('/robots.txt'),

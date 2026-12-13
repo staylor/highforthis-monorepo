@@ -166,6 +166,68 @@ describe('the Apple apps’ catalog', () => {
   });
 });
 
+describe('a language’s typography', () => {
+  const NO_BREAK = String.fromCharCode(0xa0);
+  const files = generate(
+    catalog({
+      languages: ['en', 'es', 'fr'],
+      apps: {
+        capacity: {
+          en: 'Capacity: {capacity}',
+          es: 'Capacidad: {capacity}',
+          fr: 'Capacité : {capacity}',
+          reword: {
+            wear: { en: 'Room: {capacity}', es: 'Sitio: {capacity}', fr: 'Places : {capacity}' },
+          },
+        },
+      },
+      web: {
+        'notFound.message': {
+          en: 'Yikes! Not Found!',
+          es: '¡Uy! ¡No encontrado!',
+          fr: 'Aïe ! Introuvable !',
+        },
+        'sphere.share': {
+          en: { one: '{count}% of a show', other: '{count}% of « shows »' },
+          es: { one: '{count}% de un concierto', many: '{count}% de', other: '{count}% de' },
+          fr: {
+            one: '{count} % d’un concert',
+            many: '{count} % de',
+            other: '{count} % des « concerts »',
+          },
+        },
+      },
+    })
+  );
+  const french = (path: string) => file(files, path);
+
+  it('gives French the spaces a line doesn’t break at, on every platform', () => {
+    assert.deepEqual(JSON.parse(french(`${WEB}.fr.json`)), {
+      notFound: { message: `Aïe${NO_BREAK}! Introuvable${NO_BREAK}!` },
+      sphere: {
+        share_one: `{{count}}${NO_BREAK}% d’un concert`,
+        share_many: `{{count}}${NO_BREAK}% de`,
+        share_other: `{{count}}${NO_BREAK}% des «${NO_BREAK}concerts${NO_BREAK}»`,
+      },
+    });
+    assert.match(french(APPLE), new RegExp(`"value" : "Capacité${NO_BREAK}: %@"`));
+    assert.deepEqual(resources(french(android('core', 'values-fr'))), [
+      `<string name="capacity">Capacité${NO_BREAK}: %1$s</string>`,
+    ]);
+    assert.deepEqual(resources(french(android('wear', 'values-fr'))), [
+      `<string name="capacity">Places${NO_BREAK}: %1$s</string>`,
+    ]);
+  });
+
+  it('leaves the other languages’ spaces as they are written', () => {
+    assert.equal(
+      JSON.parse(french(`${WEB}.en.json`)).sphere.share_other,
+      '{{count}}% of « shows »'
+    );
+    assert.equal(french(APPLE).includes(`Capacidad${NO_BREAK}`), false);
+  });
+});
+
 describe('the Xcode project', () => {
   const PROJECT = 'apple/HighForThis.xcodeproj/project.pbxproj';
   const project = (regions: string) =>

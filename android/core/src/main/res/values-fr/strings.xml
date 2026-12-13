@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from shared/strings/catalog.json by `pnpm strings`. Edit the catalog, not this file. -->
+<resources>
+    <string name="shows">Concerts</string>
+    <string name="recommended_shows">Concerts recommandés</string>
+    <string name="podcast">Podcast</string>
+    <string name="podcast_episodes">Épisodes du podcast</string>
+    <string name="videos">Vidéos</string>
+    <string name="posts">Articles</string>
+    <string name="show_history">Historique</string>
+    <string name="show_history_title">Historique des concerts</string>
+    <string name="stats">Statistiques</string>
+    <string name="show_stats_title">Statistiques des concerts</string>
+    <string name="now_playing">Lecture en cours</string>
+    <string name="done">OK</string>
+    <string name="navigate_back">Retour</string>
+    <string name="loading">Chargement…</string>
+    <string name="load_more">Afficher plus</string>
+    <string name="try_again">Réessayer</string>
+    <string name="could_not_load">Chargement impossible</string>
+    <string name="could_not_load_next_page">Impossible de charger la page suivante. Veuillez réessayer.</string>
+    <string name="missing_data">Le serveur n’a rien envoyé à afficher.</string>
+    <string name="not_found">Introuvable</string>
+    <string name="no_recommended_shows">Il n’y a aucun concert à recommander pour le moment.</string>
+    <string name="no_shows">Aucun concert.</string>
+    <string name="no_podcast_episodes">Aucun épisode du podcast.</string>
+    <string name="no_posts">Aucun article.</string>
+    <string name="no_videos">Aucune vidéo.</string>
+    <string name="no_stats">Aucune statistique.</string>
+    <string name="artist">Artiste</string>
+    <string name="venue">Salle</string>
+    <string name="album">Album</string>
+    <string name="video_label">Vidéo</string>
+    <string name="attended">Concerts vus</string>
+    <string name="view_all">Tout voir</string>
+    <string name="view_all_shows">Voir tous les concerts</string>
+    <string name="capacity">Capacité : %1$s</string>
+    <string name="event_website">Site web de l’événement</string>
+    <string name="artist_website">Site web de l’artiste</string>
+    <string name="venue_website">Site web de la salle</string>
+    <string name="listen_on_apple_music">Écouter sur Apple Music</string>
+    <string name="album_on_apple_music">Album sur Apple Music</string>
+    <string name="open_in_maps">Voir sur la carte</string>
+    <string name="osm_attribution">© Les contributeurs d’OpenStreetMap</string>
+    <string name="opens_youtube">S’ouvre sur YouTube</string>
+    <string name="filter_by_year">Filtrer par année</string>
+    <string name="all_years">Toutes les années</string>
+    <string name="directions_unavailable">Impossible d’ouvrir l’itinéraire vers cette salle.</string>
+    <string name="play">Lire</string>
+    <string name="pause">Pause</string>
+    <string name="skip_backward">Reculer de 15 secondes</string>
+    <string name="skip_forward">Avancer de 15 secondes</string>
+    <string name="playback_position">Position de lecture</string>
+    <string name="preparing_playback">Préparation de la lecture…</string>
+    <string name="open_player">Ouvrir les commandes de lecture</string>
+    <string name="stop_playback">Arrêter la lecture</string>
+    <string name="audio_unavailable">L’audio de cet épisode n’est pas disponible.</string>
+    <string name="playback_unavailable">Impossible de lire cet épisode. Vérifiez votre connexion et réessayez.</string>
+    <string name="stats_eyebrow">Nous y étions</string>
+    <string name="stats_for">Statistiques des concerts par</string>
+    <string name="artists">Artistes</string>
+    <string name="venues">Salles</string>
+    <string name="since">Depuis</string>
+    <string name="most_seen">Les plus vus</string>
+    <string name="most_visited">Les plus visitées</string>
+    <string name="also_on_the_bill">Aussi à l’affiche</string>
+    <string name="everywhere_else">Et partout ailleurs</string>
+    <string name="once">Une fois</string>
+    <string name="twice">Deux fois</string>
+    <string name="rank_format">#%1$d</string>
+    <string name="date_and_duration">%1$s · %2$s</string>
+    <string name="date_and_venue">%1$s · %2$s</string>
+    <string name="date_and_show">%1$s · %2$s</string>
+    <string name="next_show">Prochain concert</string>
+    <string name="next_show_description">Votre prochain concert recommandé sur High For This.</string>
+    <string name="open_shows">Ouvrir les concerts</string>
+
+    <plurals name="show_count">
+        <item quantity="one">%1$d concert</item>
+        <item quantity="many">%1$d de concerts</item>
+        <item quantity="other">%1$d concerts</item>
+    </plurals>
+
+    <plurals name="times_count">
+        <item quantity="one">%1$d fois</item>
+        <item quantity="many">%1$d de fois</item>
+        <item quantity="other">%1$d fois</item>
+    </plurals>
+</resources>

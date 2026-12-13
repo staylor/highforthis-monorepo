@@ -6,7 +6,8 @@ const SUMMARY_LENGTH = 160;
  * past what a search result shows. Nothing when there's no text.
  */
 export function summarize(text?: string | null, length = SUMMARY_LENGTH) {
-  const line = (text ?? '').replace(/\s+/g, ' ').trim();
+  // A space that a line doesn't break at stays: French sets one before a colon
+  const line = (text ?? '').replace(/[^\S\xa0]+/g, ' ').trim();
   if (line.length <= length) {
     return line || undefined;
   }

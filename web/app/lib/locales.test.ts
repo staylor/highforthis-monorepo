@@ -27,11 +27,12 @@ describe("a page's language", () => {
   it('is the one its path starts with, and English otherwise', () => {
     assert.equal(localeOf('/es'), 'es');
     assert.equal(localeOf('/es/shows/history'), 'es');
+    assert.equal(localeOf('/fr/shows'), 'fr');
     assert.equal(localeOf('/'), 'en');
     assert.equal(localeOf('/shows'), 'en');
     // A path that only starts with a language's letters, and languages there are no pages in
     assert.equal(localeOf('/essay'), 'en');
-    assert.equal(localeOf('/fr/shows'), 'en');
+    assert.equal(localeOf('/zz/shows'), 'en');
     // English has no prefix of its own: /en/shows is a page that isn't there
     assert.equal(localeOf('/en/shows'), 'en');
     assert.equal(withoutLocale('/en/shows'), '/en/shows');
@@ -49,6 +50,7 @@ describe("a page's language", () => {
     assert.equal(inLocale('/shows/s1', 'es'), '/es/shows/s1');
     assert.equal(inLocale('/es/shows/s1', 'es'), '/es/shows/s1');
     assert.equal(inLocale('/es/shows/s1', 'en'), '/shows/s1');
+    assert.equal(inLocale('/es/shows/s1', 'fr'), '/fr/shows/s1');
     assert.equal(inLocale('/es', 'en'), '/');
     assert.equal(inLocale('/videos/2024', 'en'), '/videos/2024');
   });

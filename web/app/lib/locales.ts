@@ -3,7 +3,7 @@
  * under its code: /es/shows. What we write, such as a post or an episode's notes, is in English
  * in all of them.
  */
-export const LOCALES = ['en', 'es'] as const;
+export const LOCALES = ['en', 'es', 'fr'] as const;
 export type Locale = (typeof LOCALES)[number];
 export const DEFAULT_LOCALE = 'en' satisfies Locale;
 /** A language that has its pages under its code */
@@ -13,13 +13,18 @@ export const TRANSLATED_LOCALES = LOCALES.filter(
 );
 
 /** What each language calls itself, which is what a link to it says in any language. */
-export const LANGUAGE_NAMES: Record<Locale, string> = { en: 'English', es: 'Español' };
+export const LANGUAGE_NAMES: Record<Locale, string> = {
+  en: 'English',
+  es: 'Español',
+  fr: 'Français',
+};
 
 /**
  * Whose conventions each language's dates, times and numbers follow. The shows are in the United
- * States, where Spanish keeps the 12-hour clock that a show's time is given in.
+ * States, where Spanish keeps the 12-hour clock that a show's time is given in. French has no
+ * such habit anywhere, and reads a time on the 24-hour one: 20:00.
  */
-export const FORMATS: Record<Locale, string> = { en: 'en-US', es: 'es-US' };
+export const FORMATS: Record<Locale, string> = { en: 'en-US', es: 'es-US', fr: 'fr-FR' };
 
 const isLocale = (code: string | undefined): code is Locale =>
   LOCALES.some((locale) => locale === code);

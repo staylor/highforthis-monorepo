@@ -46,6 +46,25 @@ const isText = (value: unknown): value is Text =>
 const textIn = (entry: Entry, language: string) =>
   isText(entry[language]) ? entry[language] : undefined;
 
+// French sets a space before : ; ! ? % and », and after «, that a line doesn't break at. A
+// translator writes a plain space there, and the files get the one that holds.
+const NO_BREAK = String.fromCharCode(0xa0);
+const TYPESET: Record<string, (text: string) => string> = {
+  fr: (text) => text.replaceAll(/ (?=[:;!?%»])/g, NO_BREAK).replaceAll(/(?<=«) /g, NO_BREAK),
+};
+
+/** A string's text in a language as that language's files have it, set as the language sets type */
+function written(entry: Entry, language: string): Text | undefined {
+  const text = textIn(entry, language);
+  const typeset = TYPESET[language.split('-')[0]];
+  if (text === undefined || !typeset) {
+    return text;
+  }
+  return typeof text === 'string'
+    ? typeset(text)
+    : Object.fromEntries(Object.entries(text).map(([form, each]) => [form, typeset(each)]));
+}
+
 /** A text's forms, a text that isn't plural as its one form, in CLDR's order */
 function forms(text: Text): [form: string, text: string][] {
   if (typeof text === 'string') {
@@ -128,7 +147,7 @@ function webFile(catalog: Catalog, language: string) {
     node[path.at(-1) ?? key] = value;
   };
   for (const [key, entry] of Object.entries(catalog.web)) {
-    const text = textIn(webSource(catalog, entry), language);
+    const text = written(webSource(catalog, entry), language);
     if (typeof text === 'string') {
       set(key, webText(text));
     } else if (text) {
@@ -179,7 +198,7 @@ function appleFile(catalog: Catalog) {
     });
     const localizations: Record<string, unknown> = {};
     for (const language of catalog.languages.toSorted()) {
-      const text = textIn(entry, language);
+      const text = written(entry, language);
       if (typeof text === 'string') {
         localizations[language] = unit(text);
       } else if (text) {
@@ -279,7 +298,7 @@ function androidFile(catalog: Catalog, module: string, language: string) {
     // :core has every string, and an app only the ones it rewords
     const reword = (entry.reword ?? {}) as Record<string, Entry>;
     const texts = module === 'core' ? entry : reword[module];
-    const text = texts && textIn(texts, language);
+    const text = texts && written(texts, language);
     if (!text) {
       continue;
     }

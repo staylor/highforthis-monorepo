@@ -8,6 +8,14 @@ describe('summarize', () => {
     assert.equal(summarize(' First line\n\nSecond   line\t'), 'First line Second line');
   });
 
+  it("keeps a space that a line doesn't break at, as French has before a colon", () => {
+    const noBreak = String.fromCharCode(0xa0);
+    assert.equal(
+      summarize(`À New York${noBreak}:\n les concerts`),
+      `À New York${noBreak}: les concerts`
+    );
+  });
+
   it('is nothing when there is no text', () => {
     for (const text of [undefined, null, '', ' \n ']) {
       assert.equal(summarize(text), undefined);
