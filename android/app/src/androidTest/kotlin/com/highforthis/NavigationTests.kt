@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -136,6 +137,7 @@ class NavigationTests {
         composeRule.onNodeWithTag("venue-sample-hall").performClick()
 
         waitForTag("venue-map")
+        composeRule.onNodeWithText("© OpenStreetMap contributors").assertIsDisplayed().assertHasClickAction()
         composeRule
             .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.CollectionInfo))
             .performScrollToNode(hasTestTag("show-show-2025-0"))

@@ -157,7 +157,7 @@ fun VenueMap(
             Surface(
                 modifier =
                     Modifier
-                        .align(Alignment.BottomEnd)
+                        .align(Alignment.TopEnd)
                         .padding(10.dp),
                 shape = RoundedCornerShape(999.dp),
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
@@ -170,6 +170,18 @@ fun VenueMap(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                 )
             }
+        }
+
+        Surface(
+            onClick = { ExternalLinks.openWebUrl(context, "https://www.openstreetmap.org/copyright") },
+            modifier = Modifier.align(Alignment.BottomEnd),
+            color = MaterialTheme.colorScheme.surface,
+        ) {
+            Text(
+                text = stringResource(R.string.osm_attribution),
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            )
         }
     }
 }
