@@ -39,7 +39,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -105,11 +104,8 @@ fun StatsScreen(
     val scrollState = rememberScrollState()
     var subject by rememberSaveable { mutableStateOf(StatsSubject.ARTISTS) }
 
-    var lastGeneration by remember { mutableIntStateOf(freshnessGeneration) }
     LaunchedEffect(freshnessGeneration) {
-        val forceRefresh = freshnessGeneration != lastGeneration
-        lastGeneration = freshnessGeneration
-        queryState.load(StatsBoard.DEFAULT_LEADER_LIMIT, refresh = forceRefresh)
+        queryState.load(StatsBoard.DEFAULT_LEADER_LIMIT, generation = freshnessGeneration)
     }
 
     val title = stringResource(R.string.show_stats_title)

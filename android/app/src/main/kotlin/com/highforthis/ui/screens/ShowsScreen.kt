@@ -30,7 +30,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -102,11 +101,8 @@ fun ShowsScreen(
     val listState = rememberLazyListState()
     val locale = LocalLocale.current.platformLocale
 
-    var lastGeneration by remember { mutableIntStateOf(freshnessGeneration) }
     LaunchedEffect(activeFilter, freshnessGeneration) {
-        val forceRefresh = freshnessGeneration != lastGeneration
-        lastGeneration = freshnessGeneration
-        feed.load(activeFilter, refresh = forceRefresh)
+        feed.load(activeFilter, generation = freshnessGeneration)
     }
 
     val listTitle =

@@ -33,10 +33,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -84,11 +82,8 @@ fun PodcastsScreen(
     val listState = rememberLazyListState()
     val locale = LocalLocale.current.platformLocale
 
-    var lastGeneration by remember { mutableIntStateOf(freshnessGeneration) }
     LaunchedEffect(freshnessGeneration) {
-        val forceRefresh = freshnessGeneration != lastGeneration
-        lastGeneration = freshnessGeneration
-        feed.load(Unfiltered, refresh = forceRefresh)
+        feed.load(Unfiltered, generation = freshnessGeneration)
     }
 
     Scaffold(
@@ -216,11 +211,8 @@ fun PodcastDetailScreen(
     val scrollState = rememberScrollState()
     val locale = LocalLocale.current.platformLocale
 
-    var lastGeneration by remember { mutableIntStateOf(freshnessGeneration) }
     LaunchedEffect(podcastId, freshnessGeneration) {
-        val forceRefresh = freshnessGeneration != lastGeneration
-        lastGeneration = freshnessGeneration
-        queryState.load(podcastId, refresh = forceRefresh)
+        queryState.load(podcastId, generation = freshnessGeneration)
     }
 
     val podcast = snapshot.data?.podcast

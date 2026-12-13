@@ -38,11 +38,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -117,11 +115,8 @@ fun PostsScreen(
     val artworkSeed = rememberSaveable { UUID.randomUUID().toString() }
     val artworkWidth = if (isLargeText()) PostArtwork.LARGE_TEXT_WIDTH else PostArtwork.DEFAULT_WIDTH
 
-    var lastGeneration by remember { mutableIntStateOf(freshnessGeneration) }
     LaunchedEffect(freshnessGeneration) {
-        val forceRefresh = freshnessGeneration != lastGeneration
-        lastGeneration = freshnessGeneration
-        feed.load(Unfiltered, refresh = forceRefresh)
+        feed.load(Unfiltered, generation = freshnessGeneration)
     }
 
     Scaffold(
@@ -248,11 +243,8 @@ fun PostDetailScreen(
     val listState = rememberLazyListState()
     val locale = LocalLocale.current.platformLocale
 
-    var lastGeneration by remember { mutableIntStateOf(freshnessGeneration) }
     LaunchedEffect(slug, freshnessGeneration) {
-        val forceRefresh = freshnessGeneration != lastGeneration
-        lastGeneration = freshnessGeneration
-        queryState.load(slug, refresh = forceRefresh)
+        queryState.load(slug, generation = freshnessGeneration)
     }
 
     val post = snapshot.data?.post
