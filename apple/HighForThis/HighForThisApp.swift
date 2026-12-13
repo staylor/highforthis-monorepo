@@ -14,6 +14,10 @@ struct HighForThisApp: App {
 
     init() {
         URLCache.shared = URLCache(memoryCapacity: 32 * 1024 * 1024, diskCapacity: 256 * 1024 * 1024)
+        #if os(iOS)
+        // A title too long for the bar's large type gets smaller rather than end in an ellipsis: "Conciertos recomendados"
+        UILabel.appearance(whenContainedInInstancesOf: [UINavigationBar.self]).adjustsFontSizeToFitWidth = true
+        #endif
         #if DEBUG && os(iOS)
         // A UI test waits for each animation to end before it looks at the screen again, so under one nothing animates.
         // On tvOS a pushed screen didn't take focus without its animation, so there it still animates.

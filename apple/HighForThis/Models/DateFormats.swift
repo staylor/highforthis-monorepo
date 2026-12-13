@@ -26,22 +26,30 @@ nonisolated struct VenueDay: Hashable, Comparable {
 }
 
 nonisolated extension FormatStyle where Self == Date.FormatStyle {
-    static var showDay: Self { .dateTime.weekday(.abbreviated).month(.abbreviated).day().year() }
-    static var showMonth: Self { .dateTime.month(.wide).year() }
+    static var showDay: Self { label(.dateTime.weekday(.abbreviated).month(.abbreviated).day().year()) }
+    static var showMonth: Self { label(.dateTime.month(.wide).year()) }
     static var showDayNumber: Self { .dateTime.day(.twoDigits) }
-    static var showWeekday: Self { .dateTime.weekday(.abbreviated) }
-    static var showSpokenDay: Self { .dateTime.weekday(.wide).month(.wide).day() }
+    static var showWeekday: Self { label(.dateTime.weekday(.abbreviated)) }
+    static var showSpokenDay: Self { label(.dateTime.weekday(.wide).month(.wide).day()) }
 
     /// A show's day as the watch complication shows it, which has no room for the year: "Nov", "Nov 5", "Wed, Nov 5"
-    static var showShortMonth: Self { .dateTime.month(.abbreviated) }
-    static var showShortDay: Self { .dateTime.month(.abbreviated).day() }
-    static var showDayWithoutYear: Self { .dateTime.weekday(.abbreviated).month(.abbreviated).day() }
+    static var showShortMonth: Self { label(.dateTime.month(.abbreviated)) }
+    static var showShortDay: Self { label(.dateTime.month(.abbreviated).day()) }
+    static var showDayWithoutYear: Self { label(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) }
 
     /// The day an episode or a post was posted, as their lists show it.
-    static var postedDate: Self { inNewYork(.dateTime.month(.abbreviated).day().year()) }
+    static var postedDate: Self { inNewYork(label(.dateTime.month(.abbreviated).day().year())) }
 
     /// The day an episode or a post was posted, as its own page shows it.
-    static var postedDay: Self { inNewYork(.dateTime.month(.wide).day().year()) }
+    static var postedDay: Self { inNewYork(label(.dateTime.month(.wide).day().year())) }
+}
+
+/// The style for a date that stands on its own as a label or a heading, so it starts with a capital in
+/// the languages that write days and months in lower case: "Diciembre de 2026".
+private nonisolated func label(_ style: Date.FormatStyle) -> Date.FormatStyle {
+    var style = style
+    style.capitalizationContext = .beginningOfSentence
+    return style
 }
 
 /// The style, showing New York's clocks rather than the device's.
@@ -53,7 +61,7 @@ private nonisolated func inNewYork(_ style: Date.FormatStyle) -> Date.FormatStyl
 }
 
 nonisolated func venueScheduleLabel(day: String, time: String?, locale: Locale = .current) -> String? {
-    var style = Date.FormatStyle.dateTime.weekday(.wide).month(.wide).day().year().locale(locale)
+    var style = label(Date.FormatStyle.dateTime.weekday(.wide).month(.wide).day().year().locale(locale))
     if time != nil { style = style.hour().minute() }
     return formatVenueClock(day: day, time: time, style: style)
 }
