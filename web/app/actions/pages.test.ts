@@ -369,6 +369,13 @@ describe('posts', () => {
     });
   });
 
+  it('preserves dollar signs in a page title', async (t) => {
+    stubGraphQL(t, { App, Post: { post: { ...post, title: 'Joey Bada$$' } } });
+    const { html } = await page(routes.post.href({ slug: post.slug }));
+
+    assert.ok(html.includes('<title>Joey Bada$$ » High for This</title>'));
+  });
+
   it('shows a post with its body, and describes it for sharing', async (t) => {
     stubGraphQL(t, { App, Post: { post } });
     const { status, html } = await page(routes.post.href({ slug: post.slug }));

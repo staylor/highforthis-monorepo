@@ -151,12 +151,15 @@ describe('renderAdminPage', () => {
     for (const status of [500, 502, 503]) {
       const response = await answer(status);
       assert.equal(response.status, status);
+      assert.equal(response.headers.get('Cache-Control'), 'no-store');
       assert.equal(response.headers.get('X-Show-Page'), '1', `a ${status}`);
       assert.match(await response.text(), /<p>Couldn't save\.<\/p>/);
     }
     // Remix shows these as they are
     for (const status of [200, 404, 422]) {
-      assert.equal((await answer(status)).headers.has('X-Show-Page'), false, `a ${status}`);
+      const response = await answer(status);
+      assert.equal(response.headers.get('Cache-Control'), 'no-store');
+      assert.equal(response.headers.has('X-Show-Page'), false, `a ${status}`);
     }
   });
 

@@ -22,8 +22,7 @@ export function titleTemplate(
   title: string | undefined | null,
   siteSettings?: Pick<SiteSettings, 'siteTitle' | 'tagline'>
 ) {
-  const template = `%s » ${siteSettings?.siteTitle || SITE_TITLE}`;
-  return template.replace('%s', title || siteSettings?.tagline || SITE_TAGLINE);
+  return `${title || siteSettings?.tagline || SITE_TAGLINE} » ${siteSettings?.siteTitle || SITE_TITLE}`;
 }
 
 // What every page shows: the site's name and footer, and the podcast's feed and details. What
@@ -162,7 +161,7 @@ export async function renderPage(context: AppContext, page: RemixNode, options: 
     >
       {page}
     </Document>,
-    { status, headers: status === 200 && !signedIn ? reusable : undefined }
+    { status, headers: status === 200 && !signedIn ? reusable : { 'Cache-Control': 'no-store' } }
   );
 }
 

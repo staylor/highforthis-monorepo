@@ -43,6 +43,9 @@ export async function signIn(formData: FormData): Promise<SignInResult> {
     return token('/auth/passkeys/authenticate/verify', { challengeId, response: answer });
   }
 
+  if (!passwordLoginEnabled()) {
+    return failed;
+  }
   const email = formData.get('email');
   const password = formData.get('password');
   if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
