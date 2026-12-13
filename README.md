@@ -8,10 +8,11 @@ A full-stack monorepo for [highforthis.com](https://highforthis.com) — a music
 | ---------------------------------- | ---------------------------------------------------------------- |
 | [`graphql`](./graphql)             | GraphQL API server (Apollo Server, remix/data-table, PostgreSQL) |
 | [`web`](./web)                     | Public site and admin (Remix 3)                                  |
-| [`shared`](./shared)               | Logging and OpenTelemetry for GraphQL and web                    |
+| [`shared`](./shared)               | Logging, OpenTelemetry, and shared mobile GraphQL operations     |
 | [`e2e`](./e2e)                     | Playwright end-to-end tests of the admin                         |
 | [`observability`](./observability) | OpenObserve backend and GUI deployment                           |
 | [`apple`](./apple)                 | iOS, iPadOS, macOS, tvOS and watchOS app (SwiftUI, Apollo iOS)   |
+| [`android`](./android)             | Android, Android Auto, Android TV and Wear OS apps (Compose)     |
 
 ## Requirements
 
@@ -87,7 +88,7 @@ The root `codegen.ts` builds the schema from the type definitions in [`graphql/s
 pnpm codegen
 ```
 
-CI fails when the schema or an operation changed without regenerating the TypeScript types. `pnpm codegen:ios` regenerates only `apple/HighForThisAPI/`, from the committed schema. See [`apple/README.md`](./apple/README.md).
+CI fails when the schema or an operation changed without regenerating the TypeScript types. `pnpm codegen:ios` regenerates only `apple/HighForThisAPI/`, from the committed schema and `shared/graphql/`. Android (`android/core`) generates its Apollo Kotlin types at Gradle build time from `graphql/schema.graphql` and `shared/graphql/`. See [`apple/README.md`](./apple/README.md) and [`android/README.md`](./android/README.md).
 
 ## Dates and times
 

@@ -12,6 +12,10 @@
 
 - **Work in `apple/` follows [`apple/AGENTS.md`](./apple/AGENTS.md)**, which has its own build, test and formatting commands.
 
+## Android app
+
+- **Work in `android/` follows [`android/AGENTS.md`](./android/AGENTS.md)**, which has its own build, test, lint and formatting commands.
+
 ## Git
 
 - **Always confirm with the user before committing.** Present a summary of the changes and the proposed commit message, then ask for a simple yes/no before creating a commit, including through `gh stack add -m`.
