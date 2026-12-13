@@ -1,0 +1,405 @@
+package com.highforthis.ui.screens
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.highforthis.R
+import com.highforthis.api.fragment.ShowList_show
+import com.highforthis.core.api.Feeds
+import com.highforthis.core.api.HighForThisClient
+import com.highforthis.core.api.ShowFeed
+import com.highforthis.core.api.ShowFilter
+import com.highforthis.core.api.ShowKind
+import com.highforthis.core.model.ShowMonth
+import com.highforthis.core.model.headline
+import com.highforthis.core.model.headlinerArtworkTemplate
+import com.highforthis.core.model.rowWords
+import com.highforthis.core.model.venueDay
+import com.highforthis.ui.Route
+import com.highforthis.ui.components.ArtistAvatar
+import com.highforthis.ui.components.ClickableListRow
+import com.highforthis.ui.components.DateBadge
+import com.highforthis.ui.components.DetailHeader
+import com.highforthis.ui.components.EmptyStateView
+import com.highforthis.ui.components.LoadFailedView
+import com.highforthis.ui.components.LoadMoreRow
+import com.highforthis.ui.components.LoadingStateView
+import com.highforthis.ui.components.RetryBanner
+import com.highforthis.ui.components.RowLabel
+import com.highforthis.ui.components.SectionHeading
+import com.highforthis.ui.components.YearFilterButton
+import com.highforthis.ui.components.isLargeText
+import kotlinx.coroutines.launch
+import java.util.Locale
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ShowsScreen(
+    client: HighForThisClient,
+    initialFilter: ShowFilter,
+    freshnessGeneration: Int,
+    statsHasOwnTab: Boolean,
+    onNavigate: (Route) -> Unit,
+    modifier: Modifier = Modifier,
+    retainedFeed: ShowFeed? = null,
+    headerName: String? = null,
+    onBack: (() -> Unit)? = null,
+) {
+    var selectedYear by rememberSaveable(initialFilter) { mutableStateOf(initialFilter.year) }
+    val activeFilter =
+        remember(initialFilter, selectedYear) {
+            initialFilter.copy(year = selectedYear)
+        }
+    val feed =
+        retainedFeed
+            ?: remember(client, initialFilter.kind, initialFilter.artist, initialFilter.venue) {
+                Feeds.shows(client)
+            }
+    val snapshot by feed.state.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
+    val locale = LocalLocale.current.platformLocale
+
+    var lastGeneration by remember { mutableIntStateOf(freshnessGeneration) }
+    LaunchedEffect(activeFilter, freshnessGeneration) {
+        val forceRefresh = freshnessGeneration != lastGeneration
+        lastGeneration = freshnessGeneration
+        feed.load(activeFilter, refresh = forceRefresh)
+    }
+
+    val listTitle =
+        stringResource(
+            if (activeFilter.kind == ShowKind.UPCOMING) R.string.recommended_shows else R.string.show_history_title,
+        )
+    val showBarTitle by remember(headerName, snapshot.hasLoaded) {
+        derivedStateOf {
+            headerName == null || !snapshot.hasLoaded || listState.firstVisibleItemIndex > 0
+        }
+    }
+    val barTitleAlpha by animateFloatAsState(
+        targetValue = if (showBarTitle) 1f else 0f,
+        label = "shows-bar-title",
+    )
+
+    val months = remember(snapshot.items, locale) { ShowMonth.group(snapshot.items, locale) }
+    val showYearFilter = activeFilter.kind == ShowKind.HISTORY && (snapshot.years.isNotEmpty() || selectedYear != null)
+    val showStatsAction = activeFilter.isByYear && !statsHasOwnTab && headerName == null
+
+    Scaffold(
+        modifier = modifier,
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column(modifier = Modifier.alpha(barTitleAlpha)) {
+                        Text(
+                            text = headerName ?: listTitle,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (headerName != null) {
+                            Text(
+                                text = listTitle,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                },
+                navigationIcon = {
+                    if (onBack != null) {
+                        IconButton(onClick = onBack, modifier = Modifier.testTag("back-button")) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.navigate_back),
+                            )
+                        }
+                    }
+                },
+                actions = {
+                    if (showYearFilter) {
+                        YearFilterButton(
+                            years = snapshot.years,
+                            selectedYear = selectedYear,
+                            includeAllYears = !activeFilter.isByYear,
+                            onSelectYear = { selectedYear = it },
+                        )
+                    }
+                    if (showStatsAction) {
+                        IconButton(
+                            onClick = { onNavigate(Route.Stats) },
+                            modifier = Modifier.testTag("show-stats"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.BarChart,
+                                contentDescription = stringResource(R.string.stats),
+                            )
+                        }
+                    }
+                },
+            )
+        },
+    ) { innerPadding ->
+        val isRefreshing = snapshot.isLoading && snapshot.hasLoaded && !snapshot.isLoadingMore
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = { scope.launch { feed.load(activeFilter, refresh = true) } },
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+        ) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                when {
+                    !snapshot.hasLoaded && snapshot.error != null -> {
+                        LoadFailedView(
+                            error = snapshot.error!!,
+                            onRetry = { scope.launch { feed.retry() } },
+                            modifier = Modifier.align(Alignment.Center),
+                        )
+                    }
+
+                    !snapshot.hasLoaded -> {
+                        LoadingStateView(modifier = Modifier.align(Alignment.Center))
+                    }
+
+                    else -> {
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(bottom = if (snapshot.error != null) 88.dp else 24.dp),
+                        ) {
+                            if (headerName != null) {
+                                item(key = "filtered-header") {
+                                    DetailHeader(
+                                        eyebrow = listTitle,
+                                        title = headerName,
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                    )
+                                }
+                            }
+
+                            if (months.isEmpty()) {
+                                item(key = "empty") {
+                                    EmptyStateView(
+                                        icon = Icons.Default.Mic,
+                                        message =
+                                            stringResource(
+                                                if (activeFilter.kind == ShowKind.UPCOMING) {
+                                                    R.string.no_recommended_shows
+                                                } else {
+                                                    R.string.no_shows
+                                                },
+                                            ),
+                                        modifier = Modifier.padding(top = 48.dp),
+                                    )
+                                }
+                            } else {
+                                showMonthSections(
+                                    months = months,
+                                    filter = activeFilter,
+                                    onShowClick = { show ->
+                                        onNavigate(Route.ShowDetail(id = show.id, title = show.headline))
+                                    },
+                                )
+                            }
+
+                            if (snapshot.hasNextPage) {
+                                item(key = "load-more") {
+                                    LoadMoreRow(
+                                        isLoading = snapshot.isLoadingMore,
+                                        enabled = !snapshot.isLoading && snapshot.error == null,
+                                        onLoadMore = { scope.launch { feed.loadMore() } },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (snapshot.hasLoaded && snapshot.error != null) {
+                    RetryBanner(
+                        error = snapshot.error!!,
+                        onRetry = { scope.launch { feed.retry() } },
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
+                }
+            }
+        }
+    }
+}
+
+fun LazyListScope.showMonthSections(
+    months: List<ShowMonth>,
+    filter: ShowFilter,
+    onShowClick: (ShowList_show) -> Unit,
+    keyPrefix: String = "shows",
+) {
+    for (month in months) {
+        item(key = "$keyPrefix-month-${month.id}") {
+            val locale = LocalLocale.current.platformLocale
+            Text(
+                text = month.heading(locale),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 6.dp),
+            )
+        }
+        items(
+            items = month.shows,
+            key = { "$keyPrefix-${it.id}" },
+        ) { show ->
+            ShowListRow(
+                show = show,
+                filter = filter,
+                onClick = { onShowClick(show) },
+            )
+        }
+    }
+}
+
+fun LazyListScope.datedShowsSection(
+    sectionTitle: String,
+    sectionNote: String?,
+    shows: List<ShowList_show>,
+    hasNextPage: Boolean,
+    filter: ShowFilter,
+    viewAllTag: String,
+    onShowClick: (ShowList_show) -> Unit,
+    onViewAllClick: () -> Unit,
+    keyPrefix: String,
+    locale: Locale,
+) {
+    if (shows.isEmpty()) return
+    item(key = "$keyPrefix-heading") {
+        SectionHeading(
+            title = sectionTitle,
+            note = sectionNote,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 4.dp),
+        )
+    }
+    showMonthSections(
+        months = ShowMonth.group(shows, locale),
+        filter = filter,
+        onShowClick = onShowClick,
+        keyPrefix = keyPrefix,
+    )
+    if (hasNextPage) {
+        item(key = "$keyPrefix-view-all") {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+            ) {
+                TextButton(
+                    onClick = onViewAllClick,
+                    modifier = Modifier.testTag(viewAllTag),
+                ) {
+                    Text(text = stringResource(R.string.view_all_shows))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ShowListRow(
+    show: ShowList_show,
+    filter: ShowFilter,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val words = remember(show, filter) { show.rowWords(filter) }
+    val day = remember(show.schedule.localDate) { show.venueDay }
+    val largeText = isLargeText()
+    val locale = LocalLocale.current.platformLocale
+
+    ClickableListRow(
+        onClick = onClick,
+        modifier = modifier.testTag("show-${show.id}"),
+    ) {
+        if (largeText) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (words.hasPicture) {
+                    ArtistAvatar(
+                        artwork = show.headlinerArtworkTemplate(),
+                        size = 64.dp,
+                    )
+                }
+                RowLabel(
+                    eyebrow = day?.fullDate(locale),
+                    title = words.title,
+                    detail = words.detail,
+                )
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (day != null) {
+                    DateBadge(venueDay = day)
+                }
+                if (words.hasPicture) {
+                    ArtistAvatar(
+                        artwork = show.headlinerArtworkTemplate(),
+                        size = 44.dp,
+                    )
+                }
+                RowLabel(
+                    title = words.title,
+                    detail = words.detail,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
