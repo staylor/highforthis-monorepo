@@ -103,6 +103,7 @@ class PodcastAndWatchTests {
 
     @Test
     fun podcastEpisodeFormattingAndPreview() {
+        TestLocaleFormats.install()
         assertEquals("15 min", PodcastEpisode.formatDuration(900.0, wide = false))
         assertEquals("15 minutes", PodcastEpisode.formatDuration(900.0, wide = true))
         assertEquals("1 hr, 2 min", PodcastEpisode.formatDuration(3_720.0, wide = false))

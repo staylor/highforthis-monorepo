@@ -4,7 +4,7 @@
     declares the same name in its own strings.xml, which wins over the one here.
 -->
 <resources>
-    <string name="app_name">High For This</string>
+    <string name="app_name" translatable="false">High For This</string>
     <string name="shows">Shows</string>
     <string name="recommended_shows">Recommended Shows</string>
     <string name="podcast">Podcast</string>

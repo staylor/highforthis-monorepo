@@ -22,9 +22,13 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 class ShowsAndDatesTests {
+    @Before
+    fun installLocaleFormats() = TestLocaleFormats.install()
+
     private fun show(
         id: String,
         title: String? = null,
@@ -165,6 +169,22 @@ class ShowsAndDatesTests {
         assertEquals("Wed", day.badgeWeekday(Locale.US))
         assertEquals("Dec", day.shortMonth(Locale.US))
         assertEquals("Dec 3", day.shortDay(Locale.US))
+    }
+
+    @Test
+    fun datesFollowTheLocalesOrderAndStartWithACapital() {
+        val spanish = TestLocaleFormats.SPANISH
+        val day = VenueDay.parse("2025-12-03")!!
+
+        assertEquals("Miércoles, 3 de diciembre de 2025", day.fullDate(spanish))
+        assertEquals("Diciembre de 2025", day.monthHeading(spanish))
+        assertEquals("Mié, 3 de dic", day.dayWithoutYear(spanish))
+        assertEquals("Mié", day.badgeWeekday(spanish))
+        assertEquals("3 dic 2025", ApiDates.postedDate(1_764_781_200_000.0, spanish))
+        assertEquals(
+            "Miércoles, 3 de diciembre de 2025, 8:00 p. m.",
+            DateFormats.venueScheduleLabel("2025-12-03", "20:00", spanish).replace('\u00a0', ' '),
+        )
     }
 
     @Test

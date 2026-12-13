@@ -1,12 +1,90 @@
 package com.highforthis.core.model
 
+import android.icu.text.MeasureFormat
+import android.icu.util.Measure
+import android.icu.util.MeasureUnit
+import android.text.format.DateFormat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
+import java.time.temporal.TemporalAccessor
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * How a locale writes dates and lengths of time. Android knows for every locale. Unit tests run
+ * without Android, so they set [current] to a stand-in.
+ */
+interface LocaleFormats {
+    /** The locale's pattern for the fields a skeleton names: "yMMMd" is "MMM d, y" in English. */
+    fun datePattern(
+        skeleton: String,
+        locale: Locale,
+    ): String
+
+    /** "1 hour, 2 minutes" when wide and "1 hr, 2 min" when not, without a part that is zero. */
+    fun duration(
+        hours: Long,
+        minutes: Long,
+        wide: Boolean,
+        locale: Locale,
+    ): String
+
+    companion object {
+        @Volatile
+        var current: LocaleFormats = AndroidLocaleFormats
+    }
+}
+
+private object AndroidLocaleFormats : LocaleFormats {
+    override fun datePattern(
+        skeleton: String,
+        locale: Locale,
+    ): String = DateFormat.getBestDateTimePattern(locale, skeleton)
+
+    override fun duration(
+        hours: Long,
+        minutes: Long,
+        wide: Boolean,
+        locale: Locale,
+    ): String {
+        val parts =
+            buildList {
+                if (hours > 0L) add(Measure(hours, MeasureUnit.HOUR))
+                if (minutes > 0L || hours == 0L) add(Measure(minutes, MeasureUnit.MINUTE))
+            }
+        val width = if (wide) MeasureFormat.FormatWidth.WIDE else MeasureFormat.FormatWidth.SHORT
+        return MeasureFormat.getInstance(locale, width).formatMeasures(*parts.toTypedArray())
+    }
+}
+
+/**
+ * Dates and times in a locale's own order and wording. A skeleton names the fields to show and
+ * the locale's pattern arranges them: "yMMMd" is "Dec 3, 2025" in English and "3 dic 2025" in
+ * Spanish.
+ */
+object LocalizedDates {
+    private val formatters = ConcurrentHashMap<Pair<String, Locale>, DateTimeFormatter>()
+
+    /**
+     * Formats the fields a skeleton names. Each result stands on its own as a label or a heading,
+     * so it starts with a capital in the languages that write days and months in lower case.
+     */
+    fun format(
+        value: TemporalAccessor,
+        skeleton: String,
+        locale: Locale,
+    ): String {
+        val formatter =
+            formatters.getOrPut(skeleton to locale) {
+                DateTimeFormatter.ofPattern(LocaleFormats.current.datePattern(skeleton, locale), locale)
+            }
+        return formatter.format(value).replaceFirstChar { it.titlecase(locale) }
+    }
+}
 
 object ApiDates {
     val NEW_YORK_ZONE: ZoneId = ZoneId.of("America/New_York")
@@ -16,8 +94,7 @@ object ApiDates {
         locale: Locale = Locale.getDefault(),
     ): String? {
         val instant = toInstant(epochMillis) ?: return null
-        val formatter = DateTimeFormatter.ofPattern("MMM d, yyyy", locale)
-        return instant.atZone(NEW_YORK_ZONE).toLocalDate().format(formatter)
+        return LocalizedDates.format(instant.atZone(NEW_YORK_ZONE).toLocalDate(), "yMMMd", locale)
     }
 
     fun postedDay(
@@ -25,8 +102,7 @@ object ApiDates {
         locale: Locale = Locale.getDefault(),
     ): String? {
         val instant = toInstant(epochMillis) ?: return null
-        val formatter = DateTimeFormatter.ofPattern("MMMM d, yyyy", locale)
-        return instant.atZone(NEW_YORK_ZONE).toLocalDate().format(formatter)
+        return LocalizedDates.format(instant.atZone(NEW_YORK_ZONE).toLocalDate(), "yMMMMd", locale)
     }
 
     fun nextNewYorkMidnight(now: Instant = Instant.now()): Instant =
@@ -61,19 +137,26 @@ data class VenueDay(
 
     fun badgeDay(): String = String.format(Locale.US, "%02d", localDate.dayOfMonth)
 
-    fun badgeWeekday(locale: Locale = Locale.getDefault()): String = localDate.format(DateTimeFormatter.ofPattern("EEE", locale))
+    /** Wed */
+    fun badgeWeekday(locale: Locale = Locale.getDefault()): String = LocalizedDates.format(localDate, "E", locale)
 
-    fun spokenDay(locale: Locale = Locale.getDefault()): String = localDate.format(DateTimeFormatter.ofPattern("EEEE, MMMM d", locale))
+    /** Wednesday, December 3 */
+    fun spokenDay(locale: Locale = Locale.getDefault()): String = LocalizedDates.format(localDate, "MMMMEEEEd", locale)
 
-    fun fullDate(locale: Locale = Locale.getDefault()): String = localDate.format(DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy", locale))
+    /** Wednesday, December 3, 2025 */
+    fun fullDate(locale: Locale = Locale.getDefault()): String = LocalizedDates.format(localDate, "yMMMMEEEEd", locale)
 
-    fun monthHeading(locale: Locale = Locale.getDefault()): String = localDate.format(DateTimeFormatter.ofPattern("MMMM yyyy", locale))
+    /** December 2025 */
+    fun monthHeading(locale: Locale = Locale.getDefault()): String = LocalizedDates.format(localDate, "yMMMM", locale)
 
-    fun shortMonth(locale: Locale = Locale.getDefault()): String = localDate.format(DateTimeFormatter.ofPattern("MMM", locale))
+    /** Dec */
+    fun shortMonth(locale: Locale = Locale.getDefault()): String = LocalizedDates.format(localDate, "MMM", locale)
 
-    fun shortDay(locale: Locale = Locale.getDefault()): String = localDate.format(DateTimeFormatter.ofPattern("MMM d", locale))
+    /** Dec 3 */
+    fun shortDay(locale: Locale = Locale.getDefault()): String = LocalizedDates.format(localDate, "MMMd", locale)
 
-    fun dayWithoutYear(locale: Locale = Locale.getDefault()): String = localDate.format(DateTimeFormatter.ofPattern("EEE, MMM d", locale))
+    /** Wed, Dec 3 */
+    fun dayWithoutYear(locale: Locale = Locale.getDefault()): String = LocalizedDates.format(localDate, "MMMEd", locale)
 
     override fun compareTo(other: VenueDay): Int = localDate.compareTo(other.localDate)
 
@@ -110,10 +193,9 @@ object DateFormats {
         locale: Locale = Locale.getDefault(),
     ): String {
         val day = VenueDay.parse(localDate) ?: return localDate
-        val dateText = day.fullDate(locale)
-        val parsedTime = parseLocalTime(localTime) ?: return dateText
-        val timeText = parsedTime.format(DateTimeFormatter.ofPattern("h:mm a", locale))
-        return "$dateText at $timeText"
+        val time = parseLocalTime(localTime) ?: return day.fullDate(locale)
+        // The locale's pattern joins the day and the time, in the 12 or 24 hours it counts in
+        return LocalizedDates.format(day.localDate.atTime(time), "yMMMMEEEEdjmm", locale)
     }
 
     internal fun parseLocalTime(raw: String?): LocalTime? {

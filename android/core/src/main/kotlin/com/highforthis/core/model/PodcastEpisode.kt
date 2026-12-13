@@ -18,37 +18,11 @@ object PodcastEpisode {
     fun formatDuration(
         seconds: Double?,
         wide: Boolean = false,
+        locale: Locale = Locale.getDefault(),
     ): String? {
         if (seconds == null || !seconds.isFinite() || seconds <= 0.0) return null
         val totalMinutes = ((seconds / 60.0).roundToLong()).coerceAtLeast(1L)
-        val hours = totalMinutes / 60L
-        val minutes = totalMinutes % 60L
-
-        return when {
-            hours > 0L && minutes > 0L -> {
-                if (wide) {
-                    "${plural(hours, "hour", "hours")}, ${plural(minutes, "minute", "minutes")}"
-                } else {
-                    "$hours hr, $minutes min"
-                }
-            }
-
-            hours > 0L -> {
-                if (wide) {
-                    plural(hours, "hour", "hours")
-                } else {
-                    "$hours hr"
-                }
-            }
-
-            else -> {
-                if (wide) {
-                    plural(minutes, "minute", "minutes")
-                } else {
-                    "$minutes min"
-                }
-            }
-        }
+        return LocaleFormats.current.duration(totalMinutes / 60L, totalMinutes % 60L, wide, locale)
     }
 
     fun formatElapsed(seconds: Double): String {
@@ -79,10 +53,4 @@ object PodcastEpisode {
         val url = AppConfiguration.uploadUrl(audio.destination, audio.fileName, uploadsRoot) ?: return null
         return PlayableEpisode(id = podcast.id, title = podcast.title, mediaUri = url)
     }
-
-    private fun plural(
-        count: Long,
-        singular: String,
-        plural: String,
-    ): String = if (count == 1L) "$count $singular" else "$count $plural"
 }
