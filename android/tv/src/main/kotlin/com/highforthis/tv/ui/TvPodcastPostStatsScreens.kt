@@ -31,7 +31,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -108,11 +107,8 @@ fun TvPodcastsScreen(
     val listState = rememberLazyListState()
     val locale = LocalLocale.current.platformLocale
 
-    var lastGeneration by remember { mutableIntStateOf(freshnessGeneration) }
     LaunchedEffect(freshnessGeneration) {
-        val refresh = freshnessGeneration != lastGeneration
-        lastGeneration = freshnessGeneration
-        feed.load(Unfiltered, refresh = refresh)
+        feed.load(Unfiltered, generation = freshnessGeneration)
     }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -223,11 +219,8 @@ fun TvPodcastDetailScreen(
     val listState = rememberLazyListState()
     val locale = LocalLocale.current.platformLocale
 
-    var lastGeneration by remember { mutableIntStateOf(freshnessGeneration) }
     LaunchedEffect(podcastId, freshnessGeneration) {
-        val refresh = freshnessGeneration != lastGeneration
-        lastGeneration = freshnessGeneration
-        queryState.load(podcastId, refresh = refresh)
+        queryState.load(podcastId, generation = freshnessGeneration)
     }
 
     val podcast = snapshot.data?.podcast
@@ -405,11 +398,8 @@ fun TvPostsScreen(
     val locale = LocalLocale.current.platformLocale
     val artworkSeed = rememberSaveable { UUID.randomUUID().toString() }
 
-    var lastGeneration by remember { mutableIntStateOf(freshnessGeneration) }
     LaunchedEffect(freshnessGeneration) {
-        val refresh = freshnessGeneration != lastGeneration
-        lastGeneration = freshnessGeneration
-        feed.load(Unfiltered, refresh = refresh)
+        feed.load(Unfiltered, generation = freshnessGeneration)
     }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -515,11 +505,8 @@ fun TvPostDetailScreen(
     val listState = rememberLazyListState()
     val locale = LocalLocale.current.platformLocale
 
-    var lastGeneration by remember { mutableIntStateOf(freshnessGeneration) }
     LaunchedEffect(slug, freshnessGeneration) {
-        val refresh = freshnessGeneration != lastGeneration
-        lastGeneration = freshnessGeneration
-        queryState.load(slug, refresh = refresh)
+        queryState.load(slug, generation = freshnessGeneration)
     }
 
     val post = snapshot.data?.post
@@ -797,11 +784,8 @@ fun TvStatsScreen(
     val listState = rememberLazyListState()
     var subject by rememberSaveable { mutableStateOf(StatsSubject.ARTISTS) }
 
-    var lastGeneration by remember { mutableIntStateOf(freshnessGeneration) }
     LaunchedEffect(freshnessGeneration) {
-        val refresh = freshnessGeneration != lastGeneration
-        lastGeneration = freshnessGeneration
-        queryState.load(StatsBoard.DEFAULT_LEADER_LIMIT, refresh = refresh)
+        queryState.load(StatsBoard.DEFAULT_LEADER_LIMIT, generation = freshnessGeneration)
     }
 
     val data = snapshot.data

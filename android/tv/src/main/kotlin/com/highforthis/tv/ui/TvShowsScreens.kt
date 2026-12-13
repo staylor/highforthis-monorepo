@@ -28,7 +28,6 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -99,11 +98,8 @@ fun TvShowsScreen(
     val listState = rememberLazyListState()
     val locale = LocalLocale.current.platformLocale
 
-    var lastGeneration by remember { mutableIntStateOf(freshnessGeneration) }
     LaunchedEffect(activeFilter, freshnessGeneration) {
-        val refresh = freshnessGeneration != lastGeneration
-        lastGeneration = freshnessGeneration
-        feed.load(activeFilter, refresh = refresh)
+        feed.load(activeFilter, generation = freshnessGeneration)
     }
 
     val months = remember(snapshot.items, locale) { ShowMonth.group(snapshot.items, locale) }
@@ -405,11 +401,8 @@ fun TvShowDetailScreen(
     val listState = rememberLazyListState()
     val locale = LocalLocale.current.platformLocale
 
-    var lastGeneration by remember { mutableIntStateOf(freshnessGeneration) }
     LaunchedEffect(showId, freshnessGeneration) {
-        val refresh = freshnessGeneration != lastGeneration
-        lastGeneration = freshnessGeneration
-        queryState.load(showId, refresh = refresh)
+        queryState.load(showId, generation = freshnessGeneration)
     }
 
     val show = snapshot.data?.show
@@ -528,11 +521,8 @@ fun TvArtistDetailScreen(
     val listState = rememberLazyListState()
     val locale = LocalLocale.current.platformLocale
 
-    var lastGeneration by remember { mutableIntStateOf(freshnessGeneration) }
     LaunchedEffect(slug, freshnessGeneration) {
-        val refresh = freshnessGeneration != lastGeneration
-        lastGeneration = freshnessGeneration
-        queryState.load(slug, refresh = refresh)
+        queryState.load(slug, generation = freshnessGeneration)
     }
 
     val artist = snapshot.data?.artist
@@ -685,11 +675,8 @@ fun TvVenueDetailScreen(
     val listState = rememberLazyListState()
     val locale = LocalLocale.current.platformLocale
 
-    var lastGeneration by remember { mutableIntStateOf(freshnessGeneration) }
     LaunchedEffect(slug, freshnessGeneration) {
-        val refresh = freshnessGeneration != lastGeneration
-        lastGeneration = freshnessGeneration
-        queryState.load(slug, refresh = refresh)
+        queryState.load(slug, generation = freshnessGeneration)
     }
 
     val venue = snapshot.data?.venue
