@@ -110,6 +110,15 @@ runs:
         echo "destination=id=$udid" >> "$GITHUB_OUTPUT"
         xcrun simctl list devices available | grep "$udid"
         bash "$BOOT" "$udid"
+        # A watch's tests run beside the phone it's paired with. Left to xcodebuild, the phone boots cold when each run
+        # starts and shuts down when the run ends, and the first test's launch of the app waits for it: minutes on CI,
+        # where XCTest gives a launch 60 seconds. So the phone is booted here too, and stays up for every run.
+        phone=$(xcrun simctl list pairs --json |
+          jq -r --arg udid "$udid" '[.pairs[] | select(.watch.udid == $udid) | .phone.udid] | first // empty')
+        if [ -n "$phone" ]; then
+          xcrun simctl list devices available | grep "$phone"
+          bash "$BOOT" "$phone"
+        fi
     # CI simulators sometimes time out reading the UI or fail to quit the app, so failed tests run up to 3 times. A UI
     # test can also hang in a wait that never returns, so each test is killed after 5 minutes, about twice the slowest
     # passing one. xcodebuild's own retries run a test that timed out again only in a new test runner, and with one
