@@ -44,8 +44,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
-import com.highforthis.R
 import com.highforthis.api.fragment.Video_video
+import com.highforthis.core.R
 import com.highforthis.core.api.Feeds
 import com.highforthis.core.api.HighForThisClient
 import com.highforthis.core.api.VideoFeed

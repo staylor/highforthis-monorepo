@@ -53,6 +53,14 @@ android {
     }
 }
 
+// StringsTests reads the apps' sources, so the tests have to run again when those change
+tasks.withType<Test>().configureEach {
+    inputs
+        .files(rootProject.fileTree(rootDir) { include("*/src/**/*.kt", "*/src/**/*.xml") })
+        .withPropertyName("stringSources")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
 apollo {
     service("highForThis") {
         packageName.set("com.highforthis.api")

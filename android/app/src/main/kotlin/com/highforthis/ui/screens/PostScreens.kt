@@ -64,8 +64,8 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
-import com.highforthis.R
 import com.highforthis.api.PostQuery
+import com.highforthis.core.R
 import com.highforthis.core.api.Feeds
 import com.highforthis.core.api.HighForThisClient
 import com.highforthis.core.api.PostFeed

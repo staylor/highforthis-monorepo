@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -59,11 +60,12 @@ import androidx.wear.compose.material3.ListSubHeader
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.TitleCard
+import com.highforthis.core.R
 import com.highforthis.core.model.PlayableEpisode
 import com.highforthis.core.model.PodcastEpisode
 import com.highforthis.core.model.TextRun
+import com.highforthis.core.model.userMessage
 import com.highforthis.core.playback.PodcastPlayer
-import com.highforthis.wear.R
 import androidx.media3.session.R as Media3SessionR
 
 @Composable
@@ -334,7 +336,7 @@ fun WearLoadFailedView(
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
                 )
-                error.localizedMessage?.takeIf { it.isNotBlank() }?.let { msg ->
+                error.userMessage(LocalResources.current)?.let { msg ->
                     Text(
                         text = msg,
                         fontSize = 11.sp,
@@ -389,7 +391,7 @@ fun WearRetryCard(
             )
             Text(
                 text =
-                    error.localizedMessage?.takeIf { it.isNotBlank() }
+                    error.userMessage(LocalResources.current)
                         ?: stringResource(R.string.could_not_load),
                 fontSize = 12.sp,
                 color = WearColors.OnSurface,

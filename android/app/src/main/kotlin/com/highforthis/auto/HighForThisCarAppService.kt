@@ -25,8 +25,8 @@ import androidx.core.net.toUri
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import com.highforthis.HighForThisApplication
-import com.highforthis.R
 import com.highforthis.api.PodcastQuery
+import com.highforthis.core.R
 import com.highforthis.core.api.Feeds
 import com.highforthis.core.api.HighForThisClient
 import com.highforthis.core.api.ShowFilter
@@ -37,6 +37,7 @@ import com.highforthis.core.model.Directions
 import com.highforthis.core.model.PodcastEpisode
 import com.highforthis.core.model.ShowDay
 import com.highforthis.core.model.headline
+import com.highforthis.core.model.userMessage
 import com.highforthis.core.model.venueDay
 import com.highforthis.core.playback.PodcastPlayerRegistry
 import kotlinx.coroutines.CancellationException
@@ -46,6 +47,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import com.highforthis.R as AppR
 
 class HighForThisCarAppService : CarAppService() {
     override fun createHostValidator(): HostValidator =
@@ -54,7 +56,7 @@ class HighForThisCarAppService : CarAppService() {
         } else {
             HostValidator
                 .Builder(applicationContext)
-                .addAllowedHosts(R.array.car_hosts_allowlist)
+                .addAllowedHosts(AppR.array.car_hosts_allowlist)
                 .build()
         }
 
@@ -150,7 +152,7 @@ private class CarHomeScreen(
                 .Builder()
                 .setContentId(TAB_SHOWS)
                 .setTitle(carContext.getString(R.string.shows))
-                .setIcon(CarIcon.Builder(IconCompat.createWithResource(carContext, R.drawable.ic_car_shows)).build())
+                .setIcon(CarIcon.Builder(IconCompat.createWithResource(carContext, AppR.drawable.ic_car_shows)).build())
                 .build()
 
         val podcastTab =
@@ -158,7 +160,7 @@ private class CarHomeScreen(
                 .Builder()
                 .setContentId(TAB_PODCAST)
                 .setTitle(carContext.getString(R.string.podcast))
-                .setIcon(CarIcon.Builder(IconCompat.createWithResource(carContext, R.drawable.ic_car_podcast)).build())
+                .setIcon(CarIcon.Builder(IconCompat.createWithResource(carContext, AppR.drawable.ic_car_podcast)).build())
                 .build()
 
         return TabTemplate
@@ -407,7 +409,7 @@ private class CarHomeScreen(
                 Row
                     .Builder()
                     .setTitle(carContext.getString(R.string.try_again))
-                    .addText(error.localizedMessage ?: carContext.getString(R.string.could_not_load))
+                    .addText(error.userMessage(carContext.resources) ?: carContext.getString(R.string.could_not_load))
                     .setOnClickListener(onRetry)
             listBuilder.addItem(row.build())
         } else if (hasNextPage) {

@@ -43,6 +43,7 @@ import androidx.wear.compose.material3.Text
 import com.highforthis.api.PodcastQuery
 import com.highforthis.api.PostQuery
 import com.highforthis.api.ShowStatsQuery
+import com.highforthis.core.R
 import com.highforthis.core.api.Feeds
 import com.highforthis.core.api.HighForThisClient
 import com.highforthis.core.api.Unfiltered
@@ -56,7 +57,6 @@ import com.highforthis.core.model.StatsBoard
 import com.highforthis.core.model.StatsEntity
 import com.highforthis.core.model.StatsSubject
 import com.highforthis.core.playback.PodcastPlayer
-import com.highforthis.wear.R
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale

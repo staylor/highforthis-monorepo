@@ -42,6 +42,7 @@ import com.highforthis.api.ArtistQuery
 import com.highforthis.api.ShowQuery
 import com.highforthis.api.VenueQuery
 import com.highforthis.api.fragment.ShowList_show
+import com.highforthis.core.R
 import com.highforthis.core.api.Feeds
 import com.highforthis.core.api.HighForThisClient
 import com.highforthis.core.api.ShowFilter
@@ -53,7 +54,6 @@ import com.highforthis.core.model.ShowMonth
 import com.highforthis.core.model.headline
 import com.highforthis.core.model.rowWords
 import com.highforthis.core.model.venueDay
-import com.highforthis.wear.R
 import kotlinx.coroutines.launch
 
 @Composable
@@ -111,7 +111,7 @@ fun WearShowsScreen(
             if (activeFilter.kind == ShowKind.UPCOMING) {
                 if (headerName != null) R.string.recommended_shows else R.string.shows
             } else {
-                R.string.show_history
+                R.string.show_history_title
             },
         )
     val screenTitle = headerName ?: kindTitle
@@ -640,14 +640,13 @@ fun WearVenueDetailScreen(
                         longitude = venue.coordinates?.longitude,
                     )
                 }
-            val capacityLabel = stringResource(R.string.capacity)
             val addressLines =
                 listOfNotNull(
                     venue.address?.trim()?.takeIf { it.isNotEmpty() },
                     venue.capacity
                         ?.trim()
                         ?.takeIf { it.isNotEmpty() }
-                        ?.let { "$capacityLabel: $it" },
+                        ?.let { stringResource(R.string.capacity, it) },
                 )
 
             WearScreenList(modifier = modifier) {

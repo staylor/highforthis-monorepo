@@ -33,9 +33,8 @@ class GraphQLErrorException(
     message: String,
 ) : Exception(message)
 
-class MissingDataException(
-    message: String = "The server didn\u2019t send anything to show.",
-) : Exception(message)
+/** A response with neither errors nor the data that was asked for. */
+class MissingDataException : Exception("The response had no errors and no data")
 
 /**
  * Generates normalized cache keys scoped by `__typename` and entity `id` for every type except

@@ -34,13 +34,13 @@ import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.SwipeToDismissBox
 import androidx.wear.compose.material3.Text
+import com.highforthis.core.R
 import com.highforthis.core.api.HighForThisClient
 import com.highforthis.core.api.ShowFilter
 import com.highforthis.core.api.ShowKind
 import com.highforthis.core.model.WatchShowDestination
 import com.highforthis.core.model.WatchShowLink
 import com.highforthis.core.playback.PodcastPlayer
-import com.highforthis.wear.R
 
 sealed interface WearRoute {
     data class Shows(
@@ -544,7 +544,7 @@ private fun WearHomeScreen(
         }
         item(key = "home-history") {
             WearHomeLink(
-                title = stringResource(R.string.show_history),
+                title = stringResource(R.string.show_history_title),
                 icon = Icons.Default.History,
                 tag = "watch-history",
                 onClick = { onNavigate(WearRoute.Shows(ShowFilter(kind = ShowKind.HISTORY))) },

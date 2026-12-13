@@ -15,9 +15,8 @@ data class FeedPage<Item>(
     val years: List<Int>? = null,
 )
 
-class PaginationException(
-    message: String = "The next page could not be loaded. Please try again.",
-) : Exception(message)
+/** A page that says another follows it, with no cursor to ask for it by or with one already used. */
+class PaginationException : Exception("A page's cursor to the next one was missing or repeated")
 
 data class CursorFeedSnapshot<Filter, Item>(
     val filter: Filter? = null,

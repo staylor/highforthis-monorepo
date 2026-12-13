@@ -40,6 +40,7 @@ import androidx.tv.material3.TabDefaults
 import androidx.tv.material3.TabRow
 import androidx.tv.material3.Text
 import com.highforthis.api.ShowStatsQuery
+import com.highforthis.core.R
 import com.highforthis.core.api.Feeds
 import com.highforthis.core.api.HighForThisClient
 import com.highforthis.core.api.PodcastFeed
@@ -49,7 +50,6 @@ import com.highforthis.core.api.ShowFilter
 import com.highforthis.core.api.ShowKind
 import com.highforthis.core.model.QueryState
 import com.highforthis.core.playback.PodcastPlayer
-import com.highforthis.tv.R
 
 enum class TvTab {
     SHOWS,

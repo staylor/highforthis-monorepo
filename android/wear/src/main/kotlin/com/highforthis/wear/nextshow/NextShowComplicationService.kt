@@ -13,11 +13,12 @@ import androidx.wear.watchface.complications.data.ShortTextComplicationData
 import androidx.wear.watchface.complications.data.TimeRange
 import androidx.wear.watchface.complications.datasource.ComplicationRequest
 import androidx.wear.watchface.complications.datasource.SuspendingComplicationDataSourceService
+import com.highforthis.core.R
 import com.highforthis.core.model.NextShowSnapshot
 import com.highforthis.core.model.VenueDay
 import com.highforthis.core.model.WatchShowLink
-import com.highforthis.wear.R
 import com.highforthis.wear.WearMainActivity
+import com.highforthis.wear.R as WearR
 
 // Wear's validity range includes its end millisecond.
 internal fun NextShowSnapshot?.complicationValidity(): TimeRange =
@@ -62,7 +63,7 @@ class NextShowComplicationService : SuspendingComplicationDataSourceService() {
     ): ComplicationData? {
         val icon =
             MonochromaticImage
-                .Builder(Icon.createWithResource(this, R.drawable.ic_complication_calendar))
+                .Builder(Icon.createWithResource(this, WearR.drawable.ic_complication_calendar))
                 .build()
         val tapAction = if (isPreview) null else createTapAction(show)
         val day = show?.venueDay

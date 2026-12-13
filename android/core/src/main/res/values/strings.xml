@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    Every string the Android apps show, for all three of them. An app whose wording differs
+    declares the same name in its own strings.xml, which wins over the one here.
+-->
 <resources>
     <string name="app_name">High For This</string>
     <string name="shows">Shows</string>
@@ -19,16 +23,22 @@
     <string name="load_more">Load More</string>
     <string name="try_again">Try Again</string>
     <string name="could_not_load">Couldn’t Load</string>
+    <string name="could_not_load_next_page">The next page could not be loaded. Please try again.</string>
+    <string name="missing_data">The server didn’t send anything to show.</string>
     <string name="not_found">Not Found</string>
     <string name="no_recommended_shows">There are no shows to recommend right now.</string>
     <string name="no_shows">No shows.</string>
     <string name="no_podcast_episodes">No podcast episodes.</string>
     <string name="no_posts">No posts.</string>
     <string name="no_videos">No videos.</string>
+    <string name="no_stats">No stats.</string>
 
     <string name="artist">Artist</string>
     <string name="venue">Venue</string>
+    <string name="album">Album</string>
+    <string name="video_label">Video</string>
     <string name="attended">Attended</string>
+    <string name="view_all">View All</string>
     <string name="view_all_shows">View All Shows</string>
     <string name="capacity">Capacity: %1$s</string>
     <string name="event_website">Event Website</string>
@@ -65,9 +75,16 @@
     <string name="everywhere_else">And Everywhere Else</string>
     <string name="once">Once</string>
     <string name="twice">Twice</string>
+    <string name="rank_format">#%1$d</string>
 
     <string name="date_and_duration">%1$s · %2$s</string>
     <string name="date_and_venue">%1$s · %2$s</string>
+    <string name="date_and_show">%1$s · %2$s</string>
+
+    <!-- The watch's complication and tile -->
+    <string name="next_show">Next Show</string>
+    <string name="next_show_description">Your next recommended show on High For This.</string>
+    <string name="open_shows">Open Shows</string>
 
     <plurals name="show_count">
         <item quantity="one">%1$d show</item>
