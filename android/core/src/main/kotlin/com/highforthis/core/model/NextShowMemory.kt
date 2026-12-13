@@ -3,11 +3,11 @@ package com.highforthis.core.model
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import java.time.Duration
 import java.time.Instant
 import kotlin.math.min
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
 @Serializable
 data class NextShowSnapshot(

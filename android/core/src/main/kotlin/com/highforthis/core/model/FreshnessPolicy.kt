@@ -1,13 +1,13 @@
 package com.highforthis.core.model
 
 import android.os.SystemClock
+import java.time.Instant
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.time.Instant
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.minutes
 
 /**
  * Invalidates the GraphQL cache and bumps [generation] when the app returns after being away

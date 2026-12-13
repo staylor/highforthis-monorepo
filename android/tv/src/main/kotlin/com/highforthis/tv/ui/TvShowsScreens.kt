@@ -72,8 +72,8 @@ import com.highforthis.core.model.headlinerArtworkTemplate
 import com.highforthis.core.model.heroArtworkTemplate
 import com.highforthis.core.model.rowWords
 import com.highforthis.core.model.venueDay
-import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 @Composable
 fun TvShowsScreen(

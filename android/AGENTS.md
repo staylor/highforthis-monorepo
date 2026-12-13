@@ -39,7 +39,7 @@ pnpm codegen:ios   # keeps apple/HighForThisAPI in sync
 - **Pin exact dependency versions** in `android/gradle/libs.versions.toml`. Never use `+`, `^`, or `~` version ranges.
 - **Zero warnings across every module**: Kotlin compiles with `allWarningsAsErrors = true` and Android Lint enforces `warningsAsErrors = true` and `abortOnError = true`. Verify both Debug and Release builds before finishing.
 - **AGP 9 built-in Kotlin**: Do not apply `org.jetbrains.kotlin.android`; AGP 9 provides Kotlin support directly. Keep `JavaVersion.VERSION_17` in `compileOptions` to match the root `JvmTarget.JVM_17` configuration in `android/build.gradle.kts`.
-- **Formatting**: Run `./gradlew spotlessApply spotlessCheck` after editing Kotlin or `.gradle.kts` files. Keep `"ktlint_code_style" to "ktlint_official"` in `android/build.gradle.kts`.
+- **Formatting**: Run `./gradlew spotlessApply spotlessCheck` after editing Kotlin or `.gradle.kts` files. Keep `"ktlint_code_style" to "ktlint_official"` in `android/build.gradle.kts`, with imports in plain alphabetical order (`"ij_kotlin_imports_layout" to "*"`).
 - **Compose best practices**:
   - Use `LocalLocale.current.platformLocale` instead of `Locale.getDefault()` inside `@Composable` functions.
   - Use `mutableIntStateOf` / `mutableFloatStateOf` instead of boxed `mutableStateOf(0)` primitives.

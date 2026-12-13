@@ -79,8 +79,8 @@ import com.highforthis.ui.components.RetryBanner
 import com.highforthis.ui.components.SectionHeading
 import com.highforthis.ui.components.isLargeText
 import com.highforthis.ui.theme.EditorialTypography
-import kotlinx.coroutines.launch
 import java.text.NumberFormat
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

@@ -89,9 +89,9 @@ import com.highforthis.core.model.StatsSubject
 import com.highforthis.core.model.StatsTotals
 import com.highforthis.core.model.Videos
 import com.highforthis.core.playback.PodcastPlayer
-import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.UUID
+import kotlinx.coroutines.launch
 
 @Composable
 fun TvPodcastsScreen(

@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.session.R as Media3SessionR
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.ScalingLazyListScope
 import androidx.wear.compose.foundation.lazy.ScalingLazyListState
@@ -66,7 +67,6 @@ import com.highforthis.core.model.PodcastEpisode
 import com.highforthis.core.model.TextRun
 import com.highforthis.core.model.userMessage
 import com.highforthis.core.playback.PodcastPlayer
-import androidx.media3.session.R as Media3SessionR
 
 @Composable
 fun WearScreenList(

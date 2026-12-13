@@ -15,14 +15,14 @@ import com.highforthis.core.model.headline
 import com.highforthis.core.model.headlinerArtwork
 import com.highforthis.core.model.heroArtwork
 import com.highforthis.core.model.rowWords
+import java.util.Locale
+import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.Locale
-import java.util.TimeZone
 
 class ShowsAndDatesTests {
     private fun show(

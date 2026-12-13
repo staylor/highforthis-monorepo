@@ -5,12 +5,12 @@ import androidx.wear.watchface.complications.data.TimeRange
 import com.highforthis.core.model.NextShowSnapshot
 import com.highforthis.wear.nextshow.complicationValidity
 import com.highforthis.wear.nextshow.expiresAt
+import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.time.Instant
 
 @RunWith(AndroidJUnit4::class)
 class NextShowExpiryTests {
