@@ -44,7 +44,7 @@ function serve(events: unknown[]) {
         _embedded: {
           venues: [
             { id: 'KovZpZAEF7FA', url: 'https://www.ticketmaster.com/other/venue/3990' },
-            ...[399, 400, 401, 403, 404, 405].map((legacyId) => ({
+            ...[399, 400, 401, 403, 404, 405, 406].map((legacyId) => ({
               id: `KovZ${legacyId}`,
               url: `https://www.ticketmaster.com/barclays-center-tickets-brooklyn/venue/${legacyId}`,
             })),
@@ -143,6 +143,23 @@ describe('ticketmasterListings', () => {
 
     expect(requests[0].searchParams.get('keyword')).toBe('flushing meadows corona park queens ny');
     expect(requests[1].searchParams.get('venueId')).toBe('KovZ591368');
+  });
+
+  it('keeps distinct events when their dates are unannounced', async () => {
+    const localDate = '2027-02-12';
+    serve([
+      event('scheduled', 'Olivia Rodrigo'),
+      event('tba', 'Olivia Rodrigo', { dates: { start: { localDate, dateTBA: true } } }),
+      event('tbd', 'Olivia Rodrigo', { dates: { start: { localDate, dateTBD: true } } }),
+    ]);
+
+    const listings = await ticketmasterListings(venuePage(406));
+
+    expect(listings.map(({ sourceId, localDate }) => [sourceId, localDate])).toEqual([
+      ['scheduled', localDate],
+      ['tba', null],
+      ['tbd', null],
+    ]);
   });
 
   it('keeps unannounced times unknown and flags cancellations', async () => {

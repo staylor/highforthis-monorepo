@@ -108,11 +108,15 @@ function hasStartTime({ localTime, timeTBA, noSpecificTime }: TicketmasterEvent[
   return Boolean(localTime) && !timeTBA && !noSpecificTime;
 }
 
+function announcedDate({ localDate, dateTBD, dateTBA }: TicketmasterEvent['dates']['start']) {
+  return dateTBD || dateTBA ? null : (localDate ?? null);
+}
+
 function toListing(event: TicketmasterEvent): Listing {
   const { start, status, timezone } = event.dates;
   const attractions = event._embedded?.attractions ?? [];
   const timeZone = timezone ?? event._embedded?.venues?.[0]?.timezone ?? null;
-  const localDate = start.dateTBD || start.dateTBA ? null : (start.localDate ?? null);
+  const localDate = announcedDate(start);
   const localTime = hasStartTime(start) ? (start.localTime ?? null) : null;
 
   const code = status?.code ?? '';
@@ -140,22 +144,24 @@ function rank(a: TicketmasterEvent, b: TicketmasterEvent) {
 // VIP packages, multi-day passes and listings from other sellers repeat a show's date and
 // artists; keep one
 function dedupe(events: TicketmasterEvent[]) {
-  const artistsOf = (event: TicketmasterEvent) =>
-    (event._embedded?.attractions ?? []).map(({ id }) => id).join(',') || event.name;
+  const showDay = (event: TicketmasterEvent) => {
+    const date = announcedDate(event.dates.start);
+    const artists =
+      (event._embedded?.attractions ?? []).map(({ id }) => id).join(',') || event.name;
+    return date ? `${date}|${artists}` : null;
+  };
   const timedShows = new Set(
-    events
-      .filter((event) => hasStartTime(event.dates.start))
-      .map((event) => `${event.dates.start.localDate}|${artistsOf(event)}`)
+    events.filter((event) => hasStartTime(event.dates.start)).map(showDay)
   );
 
   const byShow = new Map<string, TicketmasterEvent>();
   for (const event of events) {
     const { start } = event.dates;
-    const day = `${start.localDate}|${artistsOf(event)}`;
-    if (!hasStartTime(start) && timedShows.has(day)) {
+    const day = showDay(event);
+    if (day && !hasStartTime(start) && timedShows.has(day)) {
       continue;
     }
-    const key = `${day}|${start.localTime}`;
+    const key = day ? `${day}|${start.localTime}` : `event:${event.id}`;
     const kept = byShow.get(key);
     if (!kept || rank(event, kept) < 0) {
       byShow.set(key, event);

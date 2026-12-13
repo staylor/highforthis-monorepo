@@ -104,6 +104,25 @@ describe('aegListings', () => {
     });
   });
 
+  it("applies each section's venue filter to its own feed", async () => {
+    const page = 'https://bowerypresents.com/sections/';
+    const lineup = (feed: string) =>
+      ['A', 'B', 'C'].map((venueId) =>
+        event({ eventId: `${feed}-${venueId}`, venue: { venueId } })
+      );
+    serve({
+      [page]:
+        section('first.json', ['A']) + section('second.json', ['B']) + section('first.json', ['C']),
+      [`${FEEDS}/first.json`]: { events: lineup('first') },
+      [`${FEEDS}/second.json`]: { events: lineup('second') },
+    });
+
+    const listings = await aegListings(new URL(page));
+
+    expect(listings.map(({ sourceId }) => sourceId)).toEqual(['first-A', 'first-C', 'second-B']);
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
   it('leaves undated shows without a start and flags cancellations', async () => {
     serve({
       [`${FEEDS}/events/1/events.json`]: {

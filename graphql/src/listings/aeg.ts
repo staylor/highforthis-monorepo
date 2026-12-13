@@ -180,13 +180,18 @@ export async function aegListings(url: URL): Promise<Listing[]> {
     throw new Error(`${url} doesn't have a Bowery Presents/AEG show list.`);
   }
 
-  const venueIds = new Set(sections.flatMap((section) => section.venueIds));
-  if (venueIds.size > 0) {
-    const files = new Set(
-      sections.filter(({ venueIds: ids }) => ids.length).map(({ file }) => file)
+  const sectionsByFeed = Map.groupBy(
+    sections.filter(({ venueIds }) => venueIds.length),
+    ({ file }) => file
+  );
+  if (sectionsByFeed.size) {
+    const feeds = await Promise.all(
+      Array.from(sectionsByFeed, async ([file, group]) => {
+        const venueIds = new Set(group.flatMap((section) => section.venueIds));
+        return (await loadFeed(file)).filter((listing) => venueIds.has(listing.venueId));
+      })
     );
-    const feeds = await Promise.all([...files].map(loadFeed));
-    return dedupe(feeds.flat().filter((listing) => venueIds.has(listing.venueId)));
+    return dedupe(feeds.flat());
   }
 
   // Without a venue filter the page is a venue's own site, whose feeds only list that venue
