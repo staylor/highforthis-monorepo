@@ -1,0 +1,494 @@
+package com.highforthis.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Article
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.OndemandVideo
+import androidx.compose.material.icons.filled.Podcasts
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarDefaults
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailDefaults
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.SaveableStateHolder
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.highforthis.R
+import com.highforthis.api.ShowStatsQuery
+import com.highforthis.core.api.Feeds
+import com.highforthis.core.api.HighForThisClient
+import com.highforthis.core.api.PodcastFeed
+import com.highforthis.core.api.PostFeed
+import com.highforthis.core.api.ShowFeed
+import com.highforthis.core.api.ShowFilter
+import com.highforthis.core.api.ShowKind
+import com.highforthis.core.api.VideoFeed
+import com.highforthis.core.model.QueryState
+import com.highforthis.core.playback.PodcastPlayer
+import com.highforthis.ui.components.MiniPlayerBar
+import com.highforthis.ui.components.NowPlayingSheet
+import com.highforthis.ui.screens.ArtistDetailScreen
+import com.highforthis.ui.screens.PodcastDetailScreen
+import com.highforthis.ui.screens.PodcastsScreen
+import com.highforthis.ui.screens.PostDetailScreen
+import com.highforthis.ui.screens.PostsScreen
+import com.highforthis.ui.screens.ShowDetailScreen
+import com.highforthis.ui.screens.ShowsScreen
+import com.highforthis.ui.screens.StatsScreen
+import com.highforthis.ui.screens.VenueDetailScreen
+import com.highforthis.ui.screens.VideosScreen
+
+private class TabRootStates(
+    client: HighForThisClient,
+) {
+    val upcomingShows: ShowFeed = Feeds.shows(client)
+    val historyShows: ShowFeed = Feeds.shows(client)
+    val podcasts: PodcastFeed = Feeds.podcasts(client)
+    val videos: VideoFeed = Feeds.videos(client)
+    val posts: PostFeed = Feeds.posts(client)
+    val stats: QueryState<Int, ShowStatsQuery.Data> =
+        QueryState { leaders, policy ->
+            client.data(ShowStatsQuery(leaders = leaders), cachePolicy = policy)
+        }
+}
+
+private fun routeStateKey(
+    tab: TopTab,
+    index: Int,
+    route: Route,
+): String = "route:${tab.name}:$index:$route"
+
+private fun rootStateKey(tab: TopTab): String = "root:${tab.name}"
+
+@Composable
+fun HighForThisRoot(
+    client: HighForThisClient,
+    player: PodcastPlayer,
+    freshnessGeneration: Int,
+    modifier: Modifier = Modifier,
+) {
+    var selectedTab by rememberSaveable { mutableStateOf(TopTab.SHOWS) }
+    var showNowPlaying by rememberSaveable { mutableStateOf(false) }
+    val saveableStateHolder = rememberSaveableStateHolder()
+    val tabRootStates = remember(client) { TabRootStates(client) }
+
+    val backStacks =
+        rememberSaveable(saver = backStacksSaver()) {
+            mapOf<TopTab, SnapshotStateList<Route>>(
+                TopTab.SHOWS to mutableStateListOf(),
+                TopTab.PODCAST to mutableStateListOf(),
+                TopTab.VIDEOS to mutableStateListOf(),
+                TopTab.POSTS to mutableStateListOf(),
+                TopTab.HISTORY to mutableStateListOf(),
+                TopTab.STATS to mutableStateListOf(),
+            )
+        }
+
+    val playbackSnapshot by player.state.collectAsStateWithLifecycle()
+    LaunchedEffect(playbackSnapshot.episode) {
+        if (playbackSnapshot.episode == null) {
+            showNowPlaying = false
+        }
+    }
+
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val wideLayout = maxWidth >= 600.dp
+
+        // Narrowing a window while on the Stats tab moves selection to History, matching Apple.
+        LaunchedEffect(wideLayout) {
+            if (!wideLayout && selectedTab == TopTab.STATS) {
+                selectedTab = TopTab.HISTORY
+            }
+        }
+
+        val currentStack = backStacks.getValue(selectedTab)
+        val popCurrent: () -> Unit = {
+            if (currentStack.isNotEmpty()) {
+                val lastIdx = currentStack.lastIndex
+                val removed = currentStack.removeAt(lastIdx)
+                saveableStateHolder.removeState(routeStateKey(selectedTab, lastIdx, removed))
+            }
+        }
+        BackHandler(enabled = currentStack.isNotEmpty(), onBack = popCurrent)
+
+        val visibleTabs =
+            remember(wideLayout) {
+                if (wideLayout) {
+                    listOf(
+                        TopTab.SHOWS,
+                        TopTab.PODCAST,
+                        TopTab.VIDEOS,
+                        TopTab.POSTS,
+                        TopTab.HISTORY,
+                        TopTab.STATS,
+                    )
+                } else {
+                    listOf(
+                        TopTab.SHOWS,
+                        TopTab.PODCAST,
+                        TopTab.VIDEOS,
+                        TopTab.POSTS,
+                        TopTab.HISTORY,
+                    )
+                }
+            }
+
+        val onSelectTab: (TopTab) -> Unit = { tab ->
+            if (tab == selectedTab) {
+                val stack = backStacks.getValue(tab)
+                for (i in stack.indices.reversed()) {
+                    saveableStateHolder.removeState(routeStateKey(tab, i, stack[i]))
+                }
+                stack.clear()
+            } else {
+                selectedTab = tab
+            }
+        }
+
+        Surface(modifier = Modifier.fillMaxSize()) {
+            if (wideLayout) {
+                Row(modifier = Modifier.fillMaxSize()) {
+                    NavigationRail(modifier = Modifier.fillMaxHeight()) {
+                        for (tab in visibleTabs) {
+                            NavigationRailItem(
+                                selected = selectedTab == tab,
+                                onClick = { onSelectTab(tab) },
+                                icon = { Icon(tab.icon(), contentDescription = null) },
+                                label = { Text(stringResource(tab.labelRes())) },
+                                modifier = Modifier.testTag("tab-${tab.name.lowercase()}"),
+                            )
+                        }
+                    }
+                    Column(
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .consumeWindowInsets(NavigationRailDefaults.windowInsets),
+                    ) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                                    .then(
+                                        if (playbackSnapshot.episode != null) {
+                                            Modifier.consumeWindowInsets(
+                                                WindowInsets.navigationBars.only(WindowInsetsSides.Bottom),
+                                            )
+                                        } else {
+                                            Modifier
+                                        },
+                                    ),
+                        ) {
+                            TabContentHost(
+                                tab = selectedTab,
+                                stack = currentStack,
+                                saveableStateHolder = saveableStateHolder,
+                                tabRootStates = tabRootStates,
+                                client = client,
+                                player = player,
+                                freshnessGeneration = freshnessGeneration,
+                                wideLayout = true,
+                                onPop = popCurrent,
+                            )
+                        }
+                        MiniPlayerBar(
+                            player = player,
+                            onOpenNowPlaying = { showNowPlaying = true },
+                            modifier =
+                                Modifier.windowInsetsPadding(
+                                    WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.End),
+                                ),
+                        )
+                    }
+                }
+            } else {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .consumeWindowInsets(NavigationBarDefaults.windowInsets),
+                    ) {
+                        TabContentHost(
+                            tab = selectedTab,
+                            stack = currentStack,
+                            saveableStateHolder = saveableStateHolder,
+                            tabRootStates = tabRootStates,
+                            client = client,
+                            player = player,
+                            freshnessGeneration = freshnessGeneration,
+                            wideLayout = false,
+                            onPop = popCurrent,
+                        )
+                    }
+                    MiniPlayerBar(
+                        player = player,
+                        onOpenNowPlaying = { showNowPlaying = true },
+                    )
+                    NavigationBar(modifier = Modifier.testTag("bottom-nav")) {
+                        for (tab in visibleTabs) {
+                            NavigationBarItem(
+                                selected = selectedTab == tab,
+                                onClick = { onSelectTab(tab) },
+                                icon = { Icon(tab.icon(), contentDescription = null) },
+                                label = { Text(stringResource(tab.labelRes()), maxLines = 1) },
+                                modifier = Modifier.testTag("tab-${tab.name.lowercase()}"),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (showNowPlaying && playbackSnapshot.episode != null) {
+            NowPlayingSheet(
+                player = player,
+                onDismiss = { showNowPlaying = false },
+            )
+        }
+    }
+}
+
+@Composable
+private fun TabContentHost(
+    tab: TopTab,
+    stack: SnapshotStateList<Route>,
+    saveableStateHolder: SaveableStateHolder,
+    tabRootStates: TabRootStates,
+    client: HighForThisClient,
+    player: PodcastPlayer,
+    freshnessGeneration: Int,
+    wideLayout: Boolean,
+    onPop: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val push: (Route) -> Unit = { route -> stack.add(route) }
+
+    val topIndex = stack.lastIndex
+    val topRoute = stack.lastOrNull()
+    if (topRoute != null) {
+        val stateKey = routeStateKey(tab, topIndex, topRoute)
+        key(stateKey) {
+            saveableStateHolder.SaveableStateProvider(stateKey) {
+                when (topRoute) {
+                    is Route.ShowDetail -> {
+                        ShowDetailScreen(
+                            client = client,
+                            showId = topRoute.id,
+                            initialTitle = topRoute.title,
+                            freshnessGeneration = freshnessGeneration,
+                            wideLayout = wideLayout,
+                            onNavigate = push,
+                            onBack = onPop,
+                            modifier = modifier,
+                        )
+                    }
+
+                    is Route.ShowsFiltered -> {
+                        ShowsScreen(
+                            client = client,
+                            initialFilter = topRoute.filter,
+                            freshnessGeneration = freshnessGeneration,
+                            statsHasOwnTab = wideLayout,
+                            onNavigate = push,
+                            modifier = modifier,
+                            headerName = topRoute.headerName,
+                            onBack = onPop,
+                        )
+                    }
+
+                    is Route.ArtistDetail -> {
+                        ArtistDetailScreen(
+                            client = client,
+                            slug = topRoute.slug,
+                            initialName = topRoute.name,
+                            freshnessGeneration = freshnessGeneration,
+                            wideLayout = wideLayout,
+                            onNavigate = push,
+                            onBack = onPop,
+                            modifier = modifier,
+                        )
+                    }
+
+                    is Route.VenueDetail -> {
+                        VenueDetailScreen(
+                            client = client,
+                            slug = topRoute.slug,
+                            initialName = topRoute.name,
+                            freshnessGeneration = freshnessGeneration,
+                            wideLayout = wideLayout,
+                            onNavigate = push,
+                            onBack = onPop,
+                            modifier = modifier,
+                        )
+                    }
+
+                    is Route.PodcastDetail -> {
+                        PodcastDetailScreen(
+                            client = client,
+                            player = player,
+                            podcastId = topRoute.id,
+                            initialTitle = topRoute.title,
+                            freshnessGeneration = freshnessGeneration,
+                            onBack = onPop,
+                            modifier = modifier,
+                        )
+                    }
+
+                    is Route.PostDetail -> {
+                        PostDetailScreen(
+                            client = client,
+                            slug = topRoute.slug,
+                            initialTitle = topRoute.title,
+                            freshnessGeneration = freshnessGeneration,
+                            onBack = onPop,
+                            modifier = modifier,
+                        )
+                    }
+
+                    Route.Stats -> {
+                        StatsScreen(
+                            client = client,
+                            freshnessGeneration = freshnessGeneration,
+                            onNavigate = push,
+                            modifier = modifier,
+                            retainedQueryState = tabRootStates.stats,
+                            onBack = onPop,
+                        )
+                    }
+                }
+            }
+        }
+        return
+    }
+
+    val rootKey = rootStateKey(tab)
+    key(rootKey) {
+        saveableStateHolder.SaveableStateProvider(rootKey) {
+            when (tab) {
+                TopTab.SHOWS -> {
+                    ShowsScreen(
+                        client = client,
+                        initialFilter = ShowFilter(kind = ShowKind.UPCOMING),
+                        freshnessGeneration = freshnessGeneration,
+                        statsHasOwnTab = wideLayout,
+                        onNavigate = push,
+                        modifier = modifier,
+                        retainedFeed = tabRootStates.upcomingShows,
+                    )
+                }
+
+                TopTab.PODCAST -> {
+                    PodcastsScreen(
+                        client = client,
+                        freshnessGeneration = freshnessGeneration,
+                        onNavigate = push,
+                        modifier = modifier,
+                        retainedFeed = tabRootStates.podcasts,
+                    )
+                }
+
+                TopTab.VIDEOS -> {
+                    VideosScreen(
+                        client = client,
+                        freshnessGeneration = freshnessGeneration,
+                        wideLayout = wideLayout,
+                        modifier = modifier,
+                        retainedFeed = tabRootStates.videos,
+                    )
+                }
+
+                TopTab.POSTS -> {
+                    PostsScreen(
+                        client = client,
+                        freshnessGeneration = freshnessGeneration,
+                        wideLayout = wideLayout,
+                        onNavigate = push,
+                        modifier = modifier,
+                        retainedFeed = tabRootStates.posts,
+                    )
+                }
+
+                TopTab.HISTORY -> {
+                    ShowsScreen(
+                        client = client,
+                        initialFilter = ShowFilter(kind = ShowKind.HISTORY),
+                        freshnessGeneration = freshnessGeneration,
+                        statsHasOwnTab = wideLayout,
+                        onNavigate = push,
+                        modifier = modifier,
+                        retainedFeed = tabRootStates.historyShows,
+                    )
+                }
+
+                TopTab.STATS -> {
+                    StatsScreen(
+                        client = client,
+                        freshnessGeneration = freshnessGeneration,
+                        onNavigate = push,
+                        modifier = modifier,
+                        retainedQueryState = tabRootStates.stats,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun TopTab.labelRes(): Int =
+    when (this) {
+        TopTab.SHOWS -> R.string.shows
+        TopTab.PODCAST -> R.string.podcast
+        TopTab.VIDEOS -> R.string.videos
+        TopTab.POSTS -> R.string.posts
+        TopTab.HISTORY -> R.string.show_history
+        TopTab.STATS -> R.string.stats
+    }
+
+private fun TopTab.icon(): ImageVector =
+    when (this) {
+        TopTab.SHOWS -> Icons.Default.CalendarMonth
+        TopTab.PODCAST -> Icons.Default.Podcasts
+        TopTab.VIDEOS -> Icons.Default.OndemandVideo
+        TopTab.POSTS -> Icons.AutoMirrored.Filled.Article
+        TopTab.HISTORY -> Icons.Default.History
+        TopTab.STATS -> Icons.Default.BarChart
+    }
