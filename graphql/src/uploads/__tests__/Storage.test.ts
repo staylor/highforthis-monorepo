@@ -1,18 +1,30 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { setImmediate } from 'node:timers/promises';
 
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { storeFile } from '../Storage.ts';
-import type { StorageAdapter } from '../adapter.ts';
+import mediaAdapter from '../adapter.ts';
 import Audio from '../types/Audio.ts';
 import Image from '../types/Image.ts';
 
-const findMany = vi.hoisted(() => vi.fn());
+const { findMany, copy, bucketFile } = vi.hoisted(() => ({
+  findMany: vi.fn(),
+  copy: vi.fn(),
+  bucketFile: vi.fn(),
+}));
 
 vi.mock('#/database/db.ts', () => ({ default: { findMany } }));
+vi.mock('@google-cloud/storage', () => ({
+  Storage: class {
+    bucket() {
+      return { upload: copy, file: bucketFile };
+    }
+  },
+}));
 
 const imageFile = (buffer: Buffer) =>
   new File([new Uint8Array(buffer)], 'cover.jpg', { type: 'image/jpeg' });
@@ -26,22 +38,6 @@ const jpeg = () =>
 const fixture = async (name: string, type: string) =>
   new File([await fs.readFile(new URL(`./fixtures/${name}`, import.meta.url))], name, { type });
 
-/** A bucket that takes the files it's given, or fails with `error`, and says which were there */
-function bucket(error?: Error) {
-  const copied: string[] = [];
-  const run = async (files: { destination: string; fileName: string }[]) => {
-    for (const { destination, fileName } of files) {
-      await fs.access(path.join(destination, fileName));
-      copied.push(fileName);
-    }
-    if (error) {
-      throw error;
-    }
-    return files.map(() => true);
-  };
-  return { copied, adapter: { run } as unknown as StorageAdapter };
-}
-
 const filesIn = async (dir: string) =>
   (await fs.readdir(dir, { recursive: true, withFileTypes: true })).filter((entry) =>
     entry.isFile()
@@ -52,7 +48,12 @@ describe('storeFile', () => {
 
   beforeEach(async () => {
     uploadDir = await fs.mkdtemp(path.join(os.tmpdir(), 'uploads-'));
-    findMany.mockResolvedValue([{ width: 150, height: 150 }]);
+    findMany.mockReset().mockResolvedValue([{ width: 150, height: 150 }]);
+    copy.mockReset().mockImplementation(async (source) => {
+      await fs.access(source);
+      return [{ metadata: { generation: '42' } }];
+    });
+    bucketFile.mockReset();
   });
 
   afterEach(async () => {
@@ -227,6 +228,7 @@ describe('storeFile', () => {
   it("reads an audio file's title and length, and stores its cover the right way up", async () => {
     const stored = await storeFile(await fixture('tone.mp3', 'audio/mpeg'), uploadDir);
 
+    expect(findMany).not.toHaveBeenCalled();
     expect(stored).toMatchObject({
       type: 'audio',
       title: 'Test Tone',
@@ -247,7 +249,7 @@ describe('storeFile', () => {
       .withMetadata({ orientation: 6 })
       .jpeg()
       .toBuffer();
-    const audio = new Audio({ uploadDir, settings: { crops: [] } });
+    const audio = new Audio(uploadDir);
     await audio.setFileProps(new File([''], 'song.mp3', { type: 'audio/mpeg' }));
 
     const [cover] = await audio.extractCovers([
@@ -259,7 +261,7 @@ describe('storeFile', () => {
 
   // save() swallowed the error, and its cleanup never saw the covers written before it
   it("removes the covers already written when a later embedded cover can't be read", async () => {
-    const audio = new Audio({ uploadDir, settings: { crops: [] } });
+    const audio = new Audio(uploadDir);
     await audio.setFileProps(new File([''], 'song.mp3', { type: 'audio/mpeg' }));
 
     await expect(
@@ -291,6 +293,7 @@ describe('storeFile', () => {
   ])("reads a video's size and length from %s", async (name, type) => {
     const stored = await storeFile(await fixture(name, type), uploadDir);
 
+    expect(findMany).not.toHaveBeenCalled();
     expect(stored).toMatchObject({ type: 'video', width: 64, height: 48, duration: 1 });
   });
 
@@ -384,21 +387,36 @@ describe('storeFile', () => {
   });
 
   it('copies an image and its crops to the bucket, then removes them from the upload folder', async () => {
-    const { adapter, copied } = bucket();
+    const stored = await storeFile(imageFile(await jpeg()), uploadDir, mediaAdapter(uploadDir));
 
-    const stored = await storeFile(imageFile(await jpeg()), uploadDir, adapter);
-
-    expect(copied).toEqual([stored.fileName, ...(stored.crops ?? []).map((crop) => crop.fileName)]);
-    expect(copied).toHaveLength(2);
+    const names = [stored.fileName, stored.crops![0].fileName];
+    expect(copy.mock.calls.map(([, options]) => options)).toEqual(
+      names.map((name) => ({
+        destination: path.posix.join(stored.destination, name),
+        preconditionOpts: { ifGenerationMatch: 0 },
+      }))
+    );
+    expect(bucketFile).not.toHaveBeenCalled();
     await expect(filesIn(uploadDir)).resolves.toEqual([]);
   });
 
-  it('removes them when the bucket cannot be reached, too', async () => {
-    const { adapter } = bucket(new Error('bucket unavailable'));
+  it('waits for a late crop copy and removes its generation when the original fails', async () => {
+    const error = new Error('bucket unavailable');
+    const remove = vi.fn();
+    bucketFile.mockReturnValue({ delete: remove });
+    copy.mockRejectedValueOnce(error).mockImplementationOnce(async (source) => {
+      await setImmediate();
+      await fs.access(source);
+      return [{ metadata: { generation: '43' } }];
+    });
 
-    await expect(storeFile(imageFile(await jpeg()), uploadDir, adapter)).rejects.toThrow(
-      'bucket unavailable'
-    );
+    await expect(
+      storeFile(imageFile(await jpeg()), uploadDir, mediaAdapter(uploadDir))
+    ).rejects.toBe(error);
+
+    const [, { destination }] = copy.mock.calls[1];
+    expect(bucketFile).toHaveBeenCalledExactlyOnceWith(destination, { generation: '43' });
+    expect(remove).toHaveBeenCalledExactlyOnceWith({ ignoreNotFound: true });
     await expect(filesIn(uploadDir)).resolves.toEqual([]);
   });
 
@@ -410,7 +428,7 @@ describe('storeFile', () => {
       await fs.writeFile(blocked, '');
 
       await expect(
-        storeFile(new File(['contents'], 'upload', { type }), blocked, bucket().adapter)
+        storeFile(new File(['contents'], 'upload', { type }), blocked, mediaAdapter(blocked))
       ).rejects.toThrow(/ENOTDIR|EEXIST/);
     }
   );

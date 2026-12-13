@@ -9,31 +9,28 @@ import type Upload from './types/Upload.ts';
 import type { IncomingFile } from './types/Upload.ts';
 import Video from './types/Video.ts';
 
-export interface UploadOpts {
-  uploadDir: string;
-  settings: { crops: { width: number | null; height: number | null }[] };
-}
-
 // Saves a file as the kind of upload its MIME type calls for, with an image's crops, and copies
 // the results to the bucket. Only images, audio and video are taken.
-export async function storeFile(file: IncomingFile, uploadDir: string, adapter?: StorageAdapter) {
+export async function storeFile(
+  file: IncomingFile,
+  uploadDir: string,
+  adapter?: Pick<StorageAdapter, 'run'>
+) {
   assertMedia(file.type);
-  const crops = await db.findMany(mediaCropSettings);
 
   let upload: Upload;
-  const uploadOpts: UploadOpts = { uploadDir, settings: { crops } };
   if (file.type.startsWith('image/')) {
-    upload = new Image(uploadOpts);
+    upload = new Image(uploadDir, await db.findMany(mediaCropSettings));
   } else if (file.type.startsWith('audio/')) {
-    upload = new Audio(uploadOpts);
+    upload = new Audio(uploadDir);
   } else {
-    upload = new Video(uploadOpts);
+    upload = new Video(uploadDir);
   }
 
   try {
     const fileData = await upload.save(file);
     if (adapter) {
-      await upload.process(adapter);
+      await adapter.run(upload.toArray());
     }
     return fileData;
   } finally {

@@ -4,16 +4,9 @@ import { pipeline } from 'node:stream/promises';
 
 import { mediaExtension, UploadError } from '../mediaTypes.ts';
 
-import Upload, { type FileData, type IncomingFile } from './Upload.ts';
+import Upload, { type FileData, type IncomingFile, type StoredImage } from './Upload.ts';
 
-export type CropInfo = {
-  fileName: string;
-  fileSize: number;
-  width: number;
-  height: number;
-};
-
-export type CropSetting = {
+type CropSetting = {
   width: number | null;
   height: number | null;
 };
@@ -39,9 +32,16 @@ function cropSize(
 }
 
 export default class Image extends Upload {
-  crops: CropInfo[] = [];
+  crops: StoredImage[] = [];
 
-  async handleCrop(src: string, size: (number | null)[]): Promise<CropInfo> {
+  constructor(
+    uploadDir: string,
+    private readonly cropSettings: CropSetting[]
+  ) {
+    super(uploadDir);
+  }
+
+  async handleCrop(src: string, size: (number | null)[]): Promise<StoredImage> {
     const { default: sharp } = await import('sharp');
     const [width = null, height = null] = size;
     const cropName = `${this.basename}-${width || 0}x${height || 0}${this.ext}`;
@@ -67,7 +67,7 @@ export default class Image extends Upload {
   async makeCrops(src: string, image: { width: number; height: number }) {
     // Each size once, by the name its file gets: two settings can come to the same size
     const sizes = new Map<string, (number | null)[]>();
-    for (const setting of this.settings.crops) {
+    for (const setting of this.cropSettings) {
       const [width = null, height = null] = cropSize(setting, image);
       sizes.set(`${width || 0}x${height || 0}`, [width, height]);
     }
@@ -115,7 +115,7 @@ export default class Image extends Upload {
         await fs.promises.rm(uploadPath);
       } else {
         // A header can survive a truncated upload. With no crops, nothing else decodes the pixels.
-        if (this.settings.crops.length === 0) await sharp(uploadPath, { animated: true }).stats();
+        if (this.cropSettings.length === 0) await sharp(uploadPath, { animated: true }).stats();
         await fs.promises.rename(uploadPath, finalPath);
       }
       original.fileSize = (await fs.promises.stat(finalPath)).size;

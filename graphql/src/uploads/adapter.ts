@@ -50,11 +50,7 @@ function getBucket(): Promise<Bucket> {
 }
 
 class StorageAdapter {
-  private uploadDir: string;
-
-  public constructor(uploadDir = '') {
-    this.uploadDir = uploadDir;
-  }
+  constructor(private readonly uploadDir = '') {}
 
   private bucketPath({ fileName, destination }: FileInfo): string {
     const folder =
@@ -64,22 +60,34 @@ class StorageAdapter {
     return path.posix.join(folder, fileName);
   }
 
-  public async upload(info: FileInfo): Promise<boolean> {
+  private async upload(info: FileInfo) {
     const bucket = await getBucket();
     const relativeFile = this.bucketPath(info);
     const filePath = path.join(this.uploadDir, relativeFile);
 
-    await bucket.upload(filePath, { destination: relativeFile });
+    const [file] = await bucket.upload(filePath, {
+      destination: relativeFile,
+      preconditionOpts: { ifGenerationMatch: 0 },
+    });
     logger.info({ file: relativeFile, bucket: bucket.name }, 'Copied an upload to the bucket');
 
-    return true;
+    return { ...info, generation: file.metadata.generation };
   }
 
-  public run(files: FileInfo[]): Promise<boolean[]> {
-    return Promise.all(files.map(this.upload, this));
+  public async run(files: FileInfo[]): Promise<void> {
+    // Keep the local sources until every copy has finished, even when one fails.
+    const copies = await Promise.allSettled(files.map((file) => this.upload(file)));
+    const failure = copies.find((copy) => copy.status === 'rejected');
+    if (failure) {
+      const written = copies.flatMap((copy) =>
+        copy.status === 'fulfilled' && copy.value.generation ? [copy.value] : []
+      );
+      await this.remove(written);
+      throw failure.reason;
+    }
   }
 
-  public async remove(files: FileInfo[]): Promise<void> {
+  public async remove(files: (FileInfo & { generation?: string | number })[]): Promise<void> {
     if (!files.length || !hasStorageCredentials()) {
       return;
     }
@@ -88,7 +96,9 @@ class StorageAdapter {
       await Promise.all(
         files.map(async (info) => {
           const relativeFile = this.bucketPath(info);
-          await bucket.file(relativeFile).delete({ ignoreNotFound: true });
+          await bucket
+            .file(relativeFile, { generation: info.generation })
+            .delete({ ignoreNotFound: true });
         })
       );
     } catch (error) {

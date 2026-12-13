@@ -5,14 +5,13 @@ import type { IPicture } from 'music-metadata';
 
 import { readMediaMetadata } from '../metadata.ts';
 
-import type { CropInfo } from './Image.ts';
-import Upload, { type FileData, type IncomingFile } from './Upload.ts';
+import Upload, { type FileData, type IncomingFile, type StoredImage } from './Upload.ts';
 
 interface AudioMetadata {
   title: string;
   description: string;
   type: string;
-  images: CropInfo[];
+  images: StoredImage[];
   duration?: number;
 }
 
@@ -26,9 +25,9 @@ const COVER_EXTENSIONS: Record<string, string> = {
 };
 
 export default class Audio extends Upload {
-  images: CropInfo[] = [];
+  images: StoredImage[] = [];
 
-  async extractCovers(pictures: IPicture[]): Promise<CropInfo[]> {
+  async extractCovers(pictures: IPicture[]): Promise<StoredImage[]> {
     const { default: sharp } = await import('sharp');
     const results = await Promise.allSettled(
       pictures.flatMap(({ data, format }, i) => {
