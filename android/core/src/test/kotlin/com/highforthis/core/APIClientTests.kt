@@ -17,6 +17,7 @@ import com.highforthis.core.api.buildShowsQuery
 import com.highforthis.core.fixtures.UITestFixtures
 import com.highforthis.core.model.PostBlock
 import com.highforthis.core.model.PostContent
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.test.runTest
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
@@ -30,7 +31,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.concurrent.atomic.AtomicInteger
 
 class APIClientTests {
     @Test

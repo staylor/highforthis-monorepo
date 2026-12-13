@@ -17,8 +17,8 @@ import com.highforthis.core.R
 import com.highforthis.core.model.NextShowSnapshot
 import com.highforthis.core.model.VenueDay
 import com.highforthis.core.model.WatchShowLink
-import com.highforthis.wear.WearMainActivity
 import com.highforthis.wear.R as WearR
+import com.highforthis.wear.WearMainActivity
 
 // Wear's validity range includes its end millisecond.
 internal fun NextShowSnapshot?.complicationValidity(): TimeRange =

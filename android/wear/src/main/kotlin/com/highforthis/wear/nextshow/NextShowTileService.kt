@@ -22,13 +22,13 @@ import com.highforthis.core.R
 import com.highforthis.core.model.NextShowSnapshot
 import com.highforthis.core.model.WatchShowLink
 import com.highforthis.wear.WearMainActivity
+import java.time.Duration
+import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.guava.future
-import java.time.Duration
-import java.time.Instant
 
 private val TileColorScheme =
     ColorScheme(

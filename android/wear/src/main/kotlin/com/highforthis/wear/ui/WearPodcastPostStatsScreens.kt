@@ -57,9 +57,9 @@ import com.highforthis.core.model.StatsBoard
 import com.highforthis.core.model.StatsEntity
 import com.highforthis.core.model.StatsSubject
 import com.highforthis.core.playback.PodcastPlayer
-import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 @Composable
 fun WearPodcastsScreen(

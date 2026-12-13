@@ -17,6 +17,8 @@ spotless {
         ktlint(libs.versions.ktlint.get()).editorConfigOverride(
             mapOf(
                 "ktlint_code_style" to "ktlint_official",
+                // Plain alphabetical order: ktlint otherwise puts java, javax, kotlin and aliases last
+                "ij_kotlin_imports_layout" to "*",
                 "ktlint_function_naming_ignore_when_annotated_with" to "Composable",
             ),
         )
@@ -27,6 +29,8 @@ spotless {
         ktlint(libs.versions.ktlint.get()).editorConfigOverride(
             mapOf(
                 "ktlint_code_style" to "ktlint_official",
+                // Plain alphabetical order: ktlint otherwise puts java, javax, kotlin and aliases last
+                "ij_kotlin_imports_layout" to "*",
             ),
         )
     }

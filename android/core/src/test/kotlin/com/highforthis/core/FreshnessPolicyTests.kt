@@ -1,12 +1,12 @@
 package com.highforthis.core
 
 import com.highforthis.core.model.FreshnessPolicy
-import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertEquals
-import org.junit.Test
 import java.time.Instant
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Test
 
 class FreshnessPolicyTests {
     @Test

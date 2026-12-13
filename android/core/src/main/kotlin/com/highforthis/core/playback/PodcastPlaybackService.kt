@@ -27,6 +27,7 @@ import com.highforthis.core.api.CachePolicy
 import com.highforthis.core.api.HighForThisClient
 import com.highforthis.core.model.PlayableEpisode
 import com.highforthis.core.model.PodcastEpisode
+import kotlin.math.roundToLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,7 +37,6 @@ import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlin.math.roundToLong
 
 /**
  * Background Media3 service providing Lock Screen / Notification / Bluetooth / Android Auto

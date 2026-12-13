@@ -1,6 +1,9 @@
 package com.highforthis.core.playback
 
 import com.highforthis.core.model.PlayableEpisode
+import java.io.Closeable
+import kotlin.math.max
+import kotlin.math.min
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -13,9 +16,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import java.io.Closeable
-import kotlin.math.max
-import kotlin.math.min
 
 class PlaybackUnavailableException(
     message: String = "This episode could not be played. Check your connection and try again.",

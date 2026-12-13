@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.session.R as Media3SessionR
 import androidx.tv.material3.Border
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
@@ -92,7 +93,6 @@ import kotlin.math.PI
 import kotlin.math.asinh
 import kotlin.math.floor
 import kotlin.math.tan
-import androidx.media3.session.R as Media3SessionR
 
 @Composable
 fun TvPlatter(

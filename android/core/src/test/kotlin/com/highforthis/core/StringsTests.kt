@@ -1,9 +1,9 @@
 package com.highforthis.core
 
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * Lint doesn't report an unused resource in a library, and the apps' strings are all in this one,

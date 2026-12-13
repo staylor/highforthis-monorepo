@@ -25,6 +25,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import com.highforthis.HighForThisApplication
+import com.highforthis.R as AppR
 import com.highforthis.api.PodcastQuery
 import com.highforthis.core.R
 import com.highforthis.core.api.Feeds
@@ -47,7 +48,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import com.highforthis.R as AppR
 
 class HighForThisCarAppService : CarAppService() {
     override fun createHostValidator(): HostValidator =

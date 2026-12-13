@@ -10,8 +10,8 @@ import com.highforthis.core.model.NextShowRefreshOutcome
 import com.highforthis.core.model.NextShowSnapshot
 import com.highforthis.core.model.SharedPreferencesNextShowStorage
 import com.highforthis.core.model.headline
-import kotlinx.coroutines.CancellationException
 import java.time.Instant
+import kotlinx.coroutines.CancellationException
 
 internal val NextShowSnapshot.expiresAt: Instant?
     get() =

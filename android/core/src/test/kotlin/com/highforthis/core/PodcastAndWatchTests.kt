@@ -12,6 +12,8 @@ import com.highforthis.core.playback.PlaybackEngine
 import com.highforthis.core.playback.PlaybackEngineCallbacks
 import com.highforthis.core.playback.PodcastPlayer
 import com.highforthis.core.playback.episodeBrowseRange
+import java.time.Duration
+import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -25,8 +27,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.Duration
-import java.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PodcastAndWatchTests {

@@ -70,8 +70,8 @@ import com.highforthis.ui.components.RowLabel
 import com.highforthis.ui.components.SectionHeading
 import com.highforthis.ui.components.YearFilterButton
 import com.highforthis.ui.components.isLargeText
-import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

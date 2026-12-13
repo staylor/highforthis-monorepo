@@ -17,12 +17,12 @@ import com.apollographql.cache.normalized.memory.MemoryCacheFactory
 import com.apollographql.cache.normalized.normalizedCache
 import com.highforthis.core.config.AppConfiguration
 import com.highforthis.core.fixtures.UITestFixtures
+import java.io.Closeable
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import okhttp3.OkHttpClient
-import java.io.Closeable
-import java.util.concurrent.TimeUnit
 
 enum class CachePolicy {
     CACHE_FIRST,
