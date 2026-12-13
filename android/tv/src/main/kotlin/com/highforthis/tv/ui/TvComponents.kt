@@ -1,0 +1,805 @@
+package com.highforthis.tv.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.tv.material3.Border
+import androidx.tv.material3.Button
+import androidx.tv.material3.ButtonDefaults
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Icon
+import androidx.tv.material3.Surface
+import androidx.tv.material3.Text
+import coil3.compose.AsyncImage
+import coil3.compose.SubcomposeAsyncImage
+import coil3.request.ImageRequest
+import com.highforthis.core.model.ArtworkTemplate
+import com.highforthis.core.model.PlayableEpisode
+import com.highforthis.core.model.PodcastEpisode
+import com.highforthis.core.model.PostArtworkImage
+import com.highforthis.core.model.TextRun
+import com.highforthis.core.model.VenueDay
+import com.highforthis.core.playback.PodcastPlayer
+import com.highforthis.tv.R
+import kotlin.math.PI
+import kotlin.math.asinh
+import kotlin.math.floor
+import kotlin.math.tan
+import androidx.media3.session.R as Media3SessionR
+
+@Composable
+fun TvPlatter(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+        shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(14.dp)),
+        colors =
+            ClickableSurfaceDefaults.colors(
+                containerColor = TvColors.Surface,
+                focusedContainerColor = TvColors.SurfaceFocused,
+                contentColor = TvColors.OnSurface,
+                focusedContentColor = Color.White,
+            ),
+        border =
+            ClickableSurfaceDefaults.border(
+                focusedBorder =
+                    Border(
+                        border = BorderStroke(2.dp, TvColors.Accent),
+                        shape = RoundedCornerShape(14.dp),
+                    ),
+            ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
+    ) {
+        Box(modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+            content()
+        }
+    }
+}
+
+/**
+ * Makes static reading content focusable for D-pad scrolling on Android TV, matching
+ * `focusableForReading()` on tvOS.
+ */
+@Composable
+fun TvFocusableReadingBlock(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    Box(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .onFocusChanged { focused = it.isFocused }
+                .focusable()
+                .then(
+                    if (focused) {
+                        Modifier
+                            .background(TvColors.SurfaceFocused.copy(alpha = 0.7f))
+                            .border(2.dp, TvColors.Accent, RoundedCornerShape(12.dp))
+                    } else {
+                        Modifier
+                    },
+                ).padding(12.dp),
+    ) {
+        content()
+    }
+}
+
+@Composable
+fun TvEyebrow(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    val locale = LocalLocale.current.platformLocale
+    Text(
+        text = text.uppercase(locale),
+        style = TvTypography.Eyebrow,
+        color = TvColors.Accent,
+        modifier = modifier.semantics { contentDescription = text },
+    )
+}
+
+@Composable
+fun TvDetailHeader(
+    eyebrow: String,
+    title: String,
+    modifier: Modifier = Modifier,
+    details: (@Composable () -> Unit)? = null,
+) {
+    val locale = LocalLocale.current.platformLocale
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        TvEyebrow(text = eyebrow)
+        Text(
+            text = title.uppercase(locale),
+            style = TvTypography.DetailTitle,
+            color = TvColors.OnSurface,
+            modifier =
+                Modifier.semantics {
+                    heading()
+                    contentDescription = title
+                },
+        )
+        if (details != null) {
+            details()
+        }
+    }
+}
+
+@Composable
+fun TvSectionHeading(
+    title: String,
+    modifier: Modifier = Modifier,
+    note: String? = null,
+) {
+    val locale = LocalLocale.current.platformLocale
+    Column(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(top = 24.dp, bottom = 10.dp)
+                .semantics { heading() },
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = title.uppercase(locale),
+            style = TvTypography.SectionHeading,
+            color = TvColors.OnSurface,
+            modifier = Modifier.semantics { contentDescription = title },
+        )
+        if (!note.isNullOrBlank()) {
+            Text(
+                text = note,
+                fontSize = 16.sp,
+                color = TvColors.OnSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+fun TvRuledTitle(
+    text: AnnotatedString,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = text,
+        style = TvTypography.RuledTitle,
+        color = TvColors.OnSurface,
+        modifier =
+            modifier
+                .drawBehind {
+                    val strokePx = 2.dp.toPx()
+                    drawLine(
+                        color = TvColors.Accent,
+                        start = Offset(0f, size.height - strokePx / 2f),
+                        end = Offset(size.width, size.height - strokePx / 2f),
+                        strokeWidth = strokePx,
+                        pathEffect =
+                            PathEffect.dashPathEffect(
+                                floatArrayOf(6.dp.toPx(), 5.dp.toPx()),
+                                0f,
+                            ),
+                    )
+                }.padding(top = 4.dp, start = 2.dp, bottom = 8.dp, end = 24.dp)
+                .semantics { heading() },
+    )
+}
+
+@Composable
+fun TvDateBadge(
+    venueDay: VenueDay,
+    modifier: Modifier = Modifier,
+) {
+    val locale = LocalLocale.current.platformLocale
+    Column(
+        modifier = modifier.widthIn(min = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = venueDay.badgeDay(),
+            fontSize = 24.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = FontFamily.Monospace,
+            color = TvColors.Accent,
+        )
+        Text(
+            text = venueDay.badgeWeekday(locale).uppercase(locale),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = TvColors.OnSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+fun TvArtistAvatar(
+    artwork: ArtworkTemplate?,
+    size: Dp,
+    modifier: Modifier = Modifier,
+    fallbackText: String? = null,
+) {
+    val density = LocalDensity.current.density
+    val url = remember(artwork, size, density) { artwork?.fillingSquare(size.value, density) }
+    Box(
+        modifier =
+            modifier
+                .size(size)
+                .clip(CircleShape)
+                .background(TvColors.SurfaceFocused),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (url != null) {
+            SubcomposeAsyncImage(
+                model = url,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(size),
+                loading = { TvAvatarFallback(fallbackText, size) },
+                error = { TvAvatarFallback(fallbackText, size) },
+            )
+        } else {
+            TvAvatarFallback(fallbackText, size)
+        }
+    }
+}
+
+@Composable
+private fun TvAvatarFallback(
+    fallbackText: String?,
+    size: Dp,
+    modifier: Modifier = Modifier,
+) {
+    if (!fallbackText.isNullOrEmpty()) {
+        Text(
+            text = fallbackText,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            color = TvColors.OnSurfaceVariant,
+            maxLines = 1,
+            modifier = modifier,
+        )
+    } else {
+        Icon(
+            imageVector = Icons.Default.Mic,
+            contentDescription = null,
+            tint = TvColors.OnSurfaceVariant,
+            modifier = modifier.size(size * 0.45f),
+        )
+    }
+}
+
+@Composable
+fun TvVenueStaticMap(
+    latitude: Double,
+    longitude: Double,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val tileGrid = remember(latitude, longitude) { computeTvTileGrid(latitude, longitude) }
+    val gridColor = TvColors.OnSurfaceVariant.copy(alpha = 0.25f)
+
+    Box(
+        modifier =
+            modifier
+                .size(280.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(TvColors.Surface)
+                .testTag("venue-map"),
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val step = 32.dp.toPx()
+            var x = 0f
+            while (x < size.width) {
+                drawLine(gridColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
+                x += step
+            }
+            var y = 0f
+            while (y < size.height) {
+                drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
+                y += step
+            }
+        }
+        val tileSizeDp = 256f
+        Column(
+            modifier =
+                Modifier
+                    .align(Alignment.Center)
+                    .requiredSize((tileSizeDp * 3f).dp)
+                    .offset(
+                        x = ((0.5f - tileGrid.fracX) * tileSizeDp).dp,
+                        y = ((0.5f - tileGrid.fracY) * tileSizeDp).dp,
+                    ),
+        ) {
+            for (row in tileGrid.urls) {
+                Row {
+                    for (url in row) {
+                        val request = remember(context, url) { ImageRequest.Builder(context).data(url).build() }
+                        AsyncImage(
+                            model = request,
+                            contentDescription = null,
+                            contentScale = ContentScale.FillBounds,
+                            modifier = Modifier.size(tileSizeDp.dp),
+                        )
+                    }
+                }
+            }
+        }
+        Box(
+            modifier =
+                Modifier
+                    .align(Alignment.Center)
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(TvColors.Accent),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Default.LocationOn,
+                contentDescription = null,
+                tint = Color.Black,
+                modifier = Modifier.size(26.dp),
+            )
+        }
+    }
+}
+
+private data class TvOsmTileGrid(
+    val urls: List<List<String>>,
+    val fracX: Float,
+    val fracY: Float,
+)
+
+private fun computeTvTileGrid(
+    latitude: Double,
+    longitude: Double,
+    zoom: Int = 15,
+): TvOsmTileGrid {
+    val n = 1 shl zoom
+    val latRad = Math.toRadians(latitude.coerceIn(-85.0511, 85.0511))
+    val exactX = (longitude + 180.0) / 360.0 * n
+    val exactY = (1.0 - asinh(tan(latRad)) / PI) / 2.0 * n
+    val cx = floor(exactX).toInt()
+    val cy = floor(exactY).toInt()
+    val fracX = (exactX - cx).toFloat()
+    val fracY = (exactY - cy).toFloat()
+    val urls =
+        (-1..1).map { dy ->
+            (-1..1).map { dx ->
+                val x = ((cx + dx) % n + n) % n
+                val y = (cy + dy).coerceIn(0, n - 1)
+                "https://tile.openstreetmap.org/$zoom/$x/$y.png"
+            }
+        }
+    return TvOsmTileGrid(urls = urls, fracX = fracX, fracY = fracY)
+}
+
+@Composable
+fun TvPostArtworkCollage(
+    images: List<PostArtworkImage>,
+    modifier: Modifier = Modifier,
+) {
+    if (images.isEmpty()) return
+    val gap = 2.dp
+    Box(
+        modifier =
+            modifier
+                .aspectRatio(4f / 3f)
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color.Black),
+    ) {
+        when (images.size) {
+            1 -> {
+                TvCollageTile(images[0].url, Modifier.fillMaxSize())
+            }
+
+            2 -> {
+                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    TvCollageTile(images[0].url, Modifier.weight(1f).fillMaxHeight())
+                    TvCollageTile(images[1].url, Modifier.weight(1f).fillMaxHeight())
+                }
+            }
+
+            3 -> {
+                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    TvCollageTile(images[0].url, Modifier.weight(1f).fillMaxHeight())
+                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gap)) {
+                        TvCollageTile(images[1].url, Modifier.fillMaxWidth().weight(1f))
+                        TvCollageTile(images[2].url, Modifier.fillMaxWidth().weight(1f))
+                    }
+                }
+            }
+
+            4 -> {
+                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
+                    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                        TvCollageTile(images[0].url, Modifier.weight(1f).fillMaxHeight())
+                        TvCollageTile(images[1].url, Modifier.weight(1f).fillMaxHeight())
+                    }
+                    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                        TvCollageTile(images[2].url, Modifier.weight(1f).fillMaxHeight())
+                        TvCollageTile(images[3].url, Modifier.weight(1f).fillMaxHeight())
+                    }
+                }
+            }
+
+            else -> {
+                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    TvCollageTile(images[0].url, Modifier.weight(1f).fillMaxHeight())
+                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gap)) {
+                        TvCollageTile(images[1].url, Modifier.fillMaxWidth().weight(1f))
+                        TvCollageTile(images[3].url, Modifier.fillMaxWidth().weight(1f))
+                    }
+                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gap)) {
+                        TvCollageTile(images[2].url, Modifier.fillMaxWidth().weight(1f))
+                        TvCollageTile(images[4].url, Modifier.fillMaxWidth().weight(1f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TvCollageTile(
+    url: String,
+    modifier: Modifier = Modifier,
+) {
+    AsyncImage(
+        model = url,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = modifier.background(TvColors.Surface),
+    )
+}
+
+/**
+ * TV playback controls use a non-draggable progress bar and D-pad focusable Play/Pause and ±15s
+ * skip buttons (matching tvOS where sliders are unavailable).
+ */
+@Composable
+fun TvPlaybackControls(
+    episode: PlayableEpisode,
+    player: PodcastPlayer,
+    modifier: Modifier = Modifier,
+) {
+    val snapshot by player.state.collectAsStateWithLifecycle()
+    val isCurrent = snapshot.episode?.id == episode.id
+    val isPlaying = isCurrent && snapshot.isPlaying
+    val isPreparing = isCurrent && snapshot.isPreparing
+    val duration = if (isCurrent) snapshot.durationSeconds else 0.0
+    val elapsed = if (isCurrent) snapshot.elapsedSeconds else 0.0
+    val error = if (isCurrent) snapshot.error else null
+    val playPauseLabel = stringResource(if (isPlaying) R.string.pause else R.string.play)
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        if (isCurrent && duration > 0.0) {
+            val progress = (elapsed / duration).toFloat().coerceIn(0f, 1f)
+            LinearProgressIndicator(
+                progress = { progress },
+                color = TvColors.Accent,
+                trackColor = TvColors.SurfaceFocused,
+                modifier = Modifier.fillMaxWidth().height(6.dp),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = PodcastEpisode.formatElapsed(elapsed),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 14.sp,
+                    color = TvColors.OnSurfaceVariant,
+                )
+                Text(
+                    text = PodcastEpisode.formatElapsed(duration),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 14.sp,
+                    color = TvColors.OnSurfaceVariant,
+                )
+            }
+        }
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Button(
+                onClick = { player.toggle(episode) },
+                colors =
+                    ButtonDefaults.colors(
+                        containerColor = TvColors.Accent,
+                        contentColor = Color.Black,
+                        focusedContainerColor = Color.White,
+                        focusedContentColor = Color.Black,
+                    ),
+                modifier =
+                    Modifier
+                        .testTag("episode-play-pause")
+                        .semantics { contentDescription = playPauseLabel },
+            ) {
+                Icon(
+                    imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(modifier = Modifier.size(8.dp))
+                Text(text = playPauseLabel, fontWeight = FontWeight.Bold)
+            }
+
+            Button(
+                onClick = { player.skip(-PodcastPlayer.SKIP_INTERVAL_SECONDS) },
+                enabled = isCurrent && duration > 0.0,
+            ) {
+                Icon(
+                    painter = painterResource(Media3SessionR.drawable.media3_icon_skip_back_15),
+                    contentDescription = stringResource(R.string.skip_backward),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+
+            Button(
+                onClick = { player.skip(PodcastPlayer.SKIP_INTERVAL_SECONDS) },
+                enabled = isCurrent && duration > 0.0,
+            ) {
+                Icon(
+                    painter = painterResource(Media3SessionR.drawable.media3_icon_skip_forward_15),
+                    contentDescription = stringResource(R.string.skip_forward),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+
+        if (isPreparing) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CircularProgressIndicator(modifier = Modifier.size(18.dp), color = TvColors.Accent, strokeWidth = 2.dp)
+                Text(
+                    text = stringResource(R.string.preparing_playback),
+                    fontSize = 15.sp,
+                    color = TvColors.OnSurfaceVariant,
+                )
+            }
+        }
+
+        if (error != null) {
+            Text(
+                text = stringResource(R.string.playback_unavailable),
+                fontSize = 15.sp,
+                color = TvColors.Error,
+                modifier = Modifier.testTag("playback-error"),
+            )
+        }
+    }
+}
+
+@Composable
+fun TvLoadingView(modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.padding(48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        CircularProgressIndicator(color = TvColors.Accent)
+        Text(text = stringResource(R.string.loading), color = TvColors.OnSurfaceVariant)
+    }
+}
+
+@Composable
+fun TvLoadFailedView(
+    error: Throwable,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.padding(48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(
+            imageVector = Icons.Default.Warning,
+            contentDescription = null,
+            tint = TvColors.Error,
+            modifier = Modifier.size(44.dp),
+        )
+        Text(text = stringResource(R.string.could_not_load), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        error.localizedMessage?.takeIf { it.isNotBlank() }?.let { msg ->
+            Text(text = msg, color = TvColors.OnSurfaceVariant, textAlign = TextAlign.Center)
+        }
+        Button(onClick = onRetry, modifier = Modifier.testTag("retry-load")) {
+            Text(text = stringResource(R.string.try_again))
+        }
+    }
+}
+
+@Composable
+fun TvEmptyView(
+    icon: ImageVector,
+    message: String,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.fillMaxWidth().padding(48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(imageVector = icon, contentDescription = null, tint = TvColors.OnSurfaceVariant, modifier = Modifier.size(44.dp))
+        Text(text = message, fontSize = 18.sp, color = TvColors.OnSurfaceVariant, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+fun TvNotFoundView(modifier: Modifier = Modifier) {
+    TvEmptyView(
+        icon = Icons.AutoMirrored.Filled.HelpOutline,
+        message = stringResource(R.string.not_found),
+        modifier = modifier,
+    )
+}
+
+@Composable
+fun TvLoadMorePlatter(
+    isLoading: Boolean,
+    enabled: Boolean,
+    onLoadMore: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier.fillMaxWidth().padding(vertical = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        // Keep the button mounted while loading so D-pad focus stays in the list instead of
+        // jumping back to the top tab row mid-pagination.
+        Button(
+            onClick = {
+                if (!isLoading && enabled) {
+                    onLoadMore()
+                }
+            },
+            enabled = enabled || isLoading,
+            modifier = Modifier.testTag("load-more"),
+        ) {
+            if (isLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    color = TvColors.Accent,
+                    strokeWidth = 2.dp,
+                )
+            } else {
+                Text(text = stringResource(R.string.load_more))
+            }
+        }
+    }
+}
+
+@Composable
+fun TvRetryBanner(
+    error: Throwable,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(TvColors.ErrorContainer)
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Icon(imageVector = Icons.Default.Warning, contentDescription = null, tint = TvColors.Error)
+        Text(
+            text = error.localizedMessage?.takeIf { it.isNotBlank() } ?: stringResource(R.string.could_not_load),
+            color = TvColors.OnSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Button(onClick = onRetry, modifier = Modifier.testTag("retry-load")) {
+            Text(text = stringResource(R.string.try_again))
+        }
+    }
+}
+
+fun buildTvLexicalText(runs: List<TextRun>): AnnotatedString =
+    buildAnnotatedString {
+        for (run in runs) {
+            val decorations =
+                buildList {
+                    if (run.isUnderline) add(TextDecoration.Underline)
+                    if (run.isStrikethrough) add(TextDecoration.LineThrough)
+                }
+            val start = length
+            append(run.text)
+            addStyle(
+                SpanStyle(
+                    fontWeight = if (run.isBold) FontWeight.Bold else null,
+                    fontStyle = if (run.isItalic) FontStyle.Italic else null,
+                    textDecoration = if (decorations.isEmpty()) null else TextDecoration.combine(decorations),
+                    fontFamily = if (run.isCode) FontFamily.Monospace else null,
+                    background = if (run.isCode) TvColors.SurfaceFocused else Color.Unspecified,
+                ),
+                start,
+                length,
+            )
+        }
+    }

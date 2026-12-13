@@ -22,4 +22,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "HighForThis"
 
-include(":core", ":app")
+include(":core", ":app", ":tv")

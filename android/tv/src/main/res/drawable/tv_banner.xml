@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="90dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+    <!-- Pure black background -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M0,0h320v180h-320z" />
+    <!-- Diagonal white stripes matching Apple TV Top Shelf -->
+    <path android:fillColor="#FFFFFF" android:pathData="M-20,60 L60,-20 L84,-20 L-20,84 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M-20,124 L124,-20 L148,-20 L-20,148 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M-20,188 L188,-20 L212,-20 L-20,212 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M44,200 L264,-20 L288,-20 L68,200 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M108,200 L328,-20 L352,-20 L132,200 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M172,200 L360,12 L360,36 L196,200 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M236,200 L360,76 L360,100 L260,200 Z" />
+    <!-- Centered black plate with accent border -->
+    <path
+        android:fillColor="#000000"
+        android:strokeColor="#FF70B7"
+        android:strokeWidth="3"
+        android:pathData="M56,56 h208 v68 h-208 z" />
+    <!-- Crisp geometric "HFT" monogram centered on the plate -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M96,72 h12 v14 h20 v-14 h12 v36 h-12 v-12 h-20 v12 h-12 z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M150,72 h34 v10 h-22 v6 h18 v10 h-18 v10 h-12 z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M192,72 h36 v10 h-12 v26 h-12 v-26 h-12 z" />
+</vector>
