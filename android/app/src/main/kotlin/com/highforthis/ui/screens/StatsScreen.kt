@@ -60,8 +60,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.highforthis.R
 import com.highforthis.api.ShowStatsQuery
+import com.highforthis.core.R
 import com.highforthis.core.api.HighForThisClient
 import com.highforthis.core.model.QueryState
 import com.highforthis.core.model.StatsBoard

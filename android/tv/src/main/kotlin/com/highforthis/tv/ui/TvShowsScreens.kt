@@ -56,6 +56,7 @@ import com.highforthis.api.ArtistQuery
 import com.highforthis.api.ShowQuery
 import com.highforthis.api.VenueQuery
 import com.highforthis.api.fragment.ShowList_show
+import com.highforthis.core.R
 import com.highforthis.core.api.Feeds
 import com.highforthis.core.api.HighForThisClient
 import com.highforthis.core.api.ShowFeed
@@ -71,7 +72,6 @@ import com.highforthis.core.model.headlinerArtworkTemplate
 import com.highforthis.core.model.heroArtworkTemplate
 import com.highforthis.core.model.rowWords
 import com.highforthis.core.model.venueDay
-import com.highforthis.tv.R
 import kotlinx.coroutines.launch
 import java.util.Locale
 

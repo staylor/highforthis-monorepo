@@ -33,8 +33,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.highforthis.R
 import com.highforthis.api.VenueQuery
+import com.highforthis.core.R
 import com.highforthis.core.api.HighForThisClient
 import com.highforthis.core.api.ShowFilter
 import com.highforthis.core.api.ShowKind

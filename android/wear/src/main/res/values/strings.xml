@@ -1,54 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The watch's shorter wording for strings that :core declares -->
 <resources>
-    <string name="app_name">High For This</string>
-    <string name="shows">Shows</string>
-    <string name="recommended_shows">Recommended Shows</string>
-    <string name="show_history">Show History</string>
-    <string name="podcast">Podcast</string>
-    <string name="posts">Posts</string>
-    <string name="stats">Stats</string>
-    <string name="now_playing">Now Playing</string>
-    <string name="next_show">Next Show</string>
-    <string name="next_show_description">Your next recommended show on High For This.</string>
-    <string name="open_shows">Open Shows</string>
-    <string name="venue">Venue</string>
-    <string name="artists">Artists</string>
-    <string name="venues">Venues</string>
-    <string name="attended">Attended</string>
-    <string name="capacity">Capacity</string>
-    <string name="open_in_maps">Open in Maps</string>
-    <string name="view_all">View All</string>
-    <string name="filter_by_year">Year</string>
-    <string name="all_years">All Years</string>
-    <string name="load_more">Load More</string>
-    <string name="loading">Loading…</string>
-    <string name="could_not_load">Couldn’t Load</string>
-    <string name="try_again">Try Again</string>
-    <string name="not_found">Not Found</string>
-    <string name="no_shows">No shows.</string>
     <string name="no_recommended_shows">No recommended shows.</string>
-    <string name="no_podcast_episodes">No podcast episodes.</string>
-    <string name="no_posts">No posts.</string>
-    <string name="no_stats">No stats.</string>
-    <string name="audio_unavailable">Audio is unavailable for this episode.</string>
-    <string name="play">Play</string>
-    <string name="pause">Pause</string>
+    <string name="filter_by_year">Year</string>
     <string name="skip_backward">Back 15s</string>
     <string name="skip_forward">Forward 15s</string>
     <string name="preparing_playback">Preparing…</string>
     <string name="playback_unavailable">Playback unavailable.</string>
-    <string name="stop_playback">Stop Playback</string>
     <string name="stats_for">Stats For</string>
-    <string name="most_seen">Most Seen</string>
-    <string name="most_visited">Most Visited</string>
-    <string name="rank_format">#%1$d</string>
-    <string name="date_and_duration">%1$s · %2$s</string>
-    <string name="date_and_show">%1$s · %2$s</string>
-    <string name="album">Album</string>
-    <string name="video_label">Video</string>
-
-    <plurals name="show_count">
-        <item quantity="one">%d show</item>
-        <item quantity="other">%d shows</item>
-    </plurals>
 </resources>

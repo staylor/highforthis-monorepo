@@ -18,9 +18,9 @@ import androidx.wear.tiles.RequestBuilders
 import androidx.wear.tiles.TileBuilders
 import androidx.wear.tiles.TileService
 import com.google.common.util.concurrent.ListenableFuture
+import com.highforthis.core.R
 import com.highforthis.core.model.NextShowSnapshot
 import com.highforthis.core.model.WatchShowLink
-import com.highforthis.wear.R
 import com.highforthis.wear.WearMainActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

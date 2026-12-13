@@ -70,6 +70,7 @@ import coil3.compose.AsyncImage
 import com.highforthis.api.PodcastQuery
 import com.highforthis.api.PostQuery
 import com.highforthis.api.ShowStatsQuery
+import com.highforthis.core.R
 import com.highforthis.core.api.Feeds
 import com.highforthis.core.api.HighForThisClient
 import com.highforthis.core.api.PodcastFeed
@@ -88,7 +89,6 @@ import com.highforthis.core.model.StatsSubject
 import com.highforthis.core.model.StatsTotals
 import com.highforthis.core.model.Videos
 import com.highforthis.core.playback.PodcastPlayer
-import com.highforthis.tv.R
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.UUID

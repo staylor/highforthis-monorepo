@@ -45,6 +45,7 @@ pnpm codegen:ios   # keeps apple/HighForThisAPI in sync
   - Use `mutableIntStateOf` / `mutableFloatStateOf` instead of boxed `mutableStateOf(0)` primitives.
   - Put `modifier: Modifier = Modifier` as the first optional parameter on every `@Composable` function.
   - Avoid unused expression return values (e.g., use `try { ... } catch (_: Throwable) {}` instead of discarding `runCatching { ... }`).
+- **Strings**: Add every string to `core/src/main/res/values/strings.xml` and read it through `com.highforthis.core.R`. An app's own `strings.xml` holds only the strings it words differently, under the same names. Name a string after its key in `apple/HighForThis/Localizable.xcstrings` when it has one there (`showHistoryTitle` is `show_history_title`).
 - **Networking & lists**: Detail screens load through `QueryState`; paginated lists use `CursorFeed` and `Feeds`. Never cache GraphQL responses that contain errors, never drop refresh errors silently, and never truncate paginated lists without exposing `Load More`.
 - **Debug-only fixtures**: Keep `UITestFixtures` and launch-option test hooks strictly in `src/debug/` with no-op counterparts in `src/release/` so Release APKs contain zero test code.
 - **Form-factor rules**:

@@ -5,7 +5,7 @@ import android.content.Intent
 import android.widget.Toast
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.net.toUri
-import com.highforthis.R
+import com.highforthis.core.R
 import com.highforthis.core.config.WebUrls
 import com.highforthis.core.model.Directions
 

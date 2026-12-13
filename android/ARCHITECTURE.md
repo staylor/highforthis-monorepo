@@ -16,6 +16,13 @@ The Android project is a four-module Gradle build sharing `applicationId = "com.
 - `CursorFeed` handles cursor pagination for Shows, Videos, Podcasts, and Posts. `Feeds` maps each GraphQL connection into items, end cursor, and optional year filters (Shows fetch 50 items per page, History fetches 100 items per page using `mostRecentYear`, and Videos/Posts/Podcasts fetch 20). Pagination is explicit (`Load More`), IDs are deduplicated across pages, repeated cursors raise `PaginationException`, and filter switches clear stale items without dropping the year list.
 - `FreshnessPolicy` observes `ProcessLifecycleOwner` using `SystemClock.elapsedRealtimeNanos()` (so device sleep counts toward elapsed away time); returning to the foreground after being away clears the normalized cache and increments a generation counter that triggers screen refreshes. Screens pass the generation to `CursorFeed.load` and `QueryState.load`, which remember the one they last loaded in, so retained state that was off screen when the app came back (another tab's list, a screen lower in the back stack) refreshes the next time it is shown.
 
+## Strings
+
+- `:core`'s `res/values/strings.xml` holds every string for all three apps, as `apple/HighForThis/Localizable.xcstrings` does for the Apple ones, and a string that both have goes by the same name in snake case. An app's resources win over a library's, so `:wear` and `:tv` reword a string by declaring its name again in their own `strings.xml`: the watch's shorter labels, and the TV's map attribution, which spells out the link it can't open.
+- R classes aren't transitive (`android.nonTransitiveRClass=true`), so a string is `com.highforthis.core.R.string.*` in every module, including one an app rewords. A module's own `R` has only its drawables and the like, and a file that needs both imports it under another name (`AppR`, `WearR`).
+- `PaginationException` and `MissingDataException` carry a message for logs. `Throwable.userMessage(resources)` gives the string to show for them, and any other error's own message.
+- Lint doesn't report an unused resource in a library, so `StringsTests` (`:core/src/test`) reads the modules' sources and fails when a string is no longer used, or when an app declares one that `:core` doesn't.
+
 ## Phone and Tablet (`:app`)
 
 - `HighForThisApp` adapts navigation to window width: phones (`<600dp`) show a 5-tab `NavigationBar` (`Shows`, `Podcast`, `Videos`, `Posts`, `History`) with a `show-stats` button in History's top bar; tablets (`>=600dp`) show a 6-tab `NavigationRail` including `Stats` directly. Each tab maintains its own typed `AppRoute` back stack.

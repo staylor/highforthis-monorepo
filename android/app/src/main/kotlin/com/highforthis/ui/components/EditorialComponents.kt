@@ -56,6 +56,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -73,10 +74,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.SubcomposeAsyncImage
-import com.highforthis.R
+import com.highforthis.core.R
 import com.highforthis.core.model.ArtworkTemplate
 import com.highforthis.core.model.TextRun
 import com.highforthis.core.model.VenueDay
+import com.highforthis.core.model.userMessage
 import com.highforthis.ui.theme.EditorialTypography
 
 @Composable
@@ -586,7 +588,7 @@ fun LoadFailedView(
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
         )
-        val message = error.localizedMessage?.takeIf { it.isNotBlank() }
+        val message = error.userMessage(LocalResources.current)
         if (message != null) {
             Text(
                 text = message,
@@ -673,7 +675,7 @@ fun RetryBanner(
             )
             Text(
                 text =
-                    error.localizedMessage?.takeIf { it.isNotBlank() }
+                    error.userMessage(LocalResources.current)
                         ?: stringResource(R.string.could_not_load),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onErrorContainer,

@@ -49,6 +49,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -78,14 +79,15 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import coil3.compose.SubcomposeAsyncImage
 import coil3.request.ImageRequest
+import com.highforthis.core.R
 import com.highforthis.core.model.ArtworkTemplate
 import com.highforthis.core.model.PlayableEpisode
 import com.highforthis.core.model.PodcastEpisode
 import com.highforthis.core.model.PostArtworkImage
 import com.highforthis.core.model.TextRun
 import com.highforthis.core.model.VenueDay
+import com.highforthis.core.model.userMessage
 import com.highforthis.core.playback.PodcastPlayer
-import com.highforthis.tv.R
 import kotlin.math.PI
 import kotlin.math.asinh
 import kotlin.math.floor
@@ -691,7 +693,7 @@ fun TvLoadFailedView(
             modifier = Modifier.size(44.dp),
         )
         Text(text = stringResource(R.string.could_not_load), fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        error.localizedMessage?.takeIf { it.isNotBlank() }?.let { msg ->
+        error.userMessage(LocalResources.current)?.let { msg ->
             Text(text = msg, color = TvColors.OnSurfaceVariant, textAlign = TextAlign.Center)
         }
         Button(onClick = onRetry, modifier = Modifier.testTag("retry-load")) {
@@ -778,7 +780,7 @@ fun TvRetryBanner(
     ) {
         Icon(imageVector = Icons.Default.Warning, contentDescription = null, tint = TvColors.Error)
         Text(
-            text = error.localizedMessage?.takeIf { it.isNotBlank() } ?: stringResource(R.string.could_not_load),
+            text = error.userMessage(LocalResources.current) ?: stringResource(R.string.could_not_load),
             color = TvColors.OnSurface,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,

@@ -73,7 +73,7 @@ Instrumented UI tests run against booted emulators (or physical devices):
 
 On Wear OS emulators, unplug the virtual battery before running instrumented tests (`adb shell dumpsys battery unplug`) so the charging overlay doesn't cover the app mid-run. To test Android Auto locally, install `:app` on a phone emulator with Developer Mode enabled in Android Auto and run `$ANDROID_HOME/extras/google/auto/desktop-head-unit`.
 
-Unit tests cover loading races, cancellation, pagination, cache error handling, venue dates, artwork URLs, Lexical parsing, stats ranking, next-show persistence, deep links, and playback state transitions. UI tests use a debug-only OkHttp fixture transport and a locally generated 120-second silent WAV file (`:core/src/debug/.../fixtures/UITestFixtures.kt`), exercising Apollo's real response parser and Media3 ExoPlayer. Release builds include only a no-op stub and ship no fixture code.
+Unit tests cover loading races, cancellation, pagination, cache error handling, venue dates, artwork URLs, Lexical parsing, stats ranking, next-show persistence, deep links, playback state transitions, and whether every string is still used. UI tests use a debug-only OkHttp fixture transport and a locally generated 120-second silent WAV file (`:core/src/debug/.../fixtures/UITestFixtures.kt`), exercising Apollo's real response parser and Media3 ExoPlayer. Release builds include only a no-op stub and ship no fixture code.
 
 ## CI
 
