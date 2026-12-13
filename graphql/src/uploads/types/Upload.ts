@@ -3,14 +3,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 
-import type { UploadOpts } from '../Storage.ts';
-import type { StorageAdapter } from '../adapter.ts';
 import { mediaExtension, standardType } from '../mediaTypes.ts';
-
-import type { CropSetting } from './Image.ts';
 
 // A file to store: a `File`, or a file upload as it streams in from the request
 export type IncomingFile = Pick<File, 'name' | 'type' | 'stream'>;
+
+export interface StoredImage {
+  fileName: string;
+  fileSize: number;
+  width: number;
+  height: number;
+}
 
 export interface FileData {
   fileName: string;
@@ -25,18 +28,14 @@ export interface FileData {
   title?: string;
   caption?: string;
   altText?: string;
-  crops?: { fileName: string; fileSize: number; width: number; height: number }[];
+  crops?: StoredImage[];
   // Audio and video fields
   duration?: number;
   description?: string;
-  images?: { fileName: string; fileSize: number; width: number; height: number }[];
+  images?: StoredImage[];
 }
 
 export default class Upload {
-  uploadDir: string;
-  settings: {
-    crops: CropSetting[];
-  };
   // the folder the file is written to, inside the upload folder
   destination: string = '';
   // the obfuscated filename, without an extension
@@ -48,10 +47,7 @@ export default class Upload {
   // the file's MIME type, the standard one where the browser gave another
   mimeType: string = '';
 
-  constructor(opts: UploadOpts) {
-    this.uploadDir = opts.uploadDir;
-    this.settings = opts.settings;
-  }
+  constructor(readonly uploadDir: string) {}
 
   async setDestination() {
     const d = new Date();
@@ -92,10 +88,6 @@ export default class Upload {
   /** The file and whatever was made from it, such as an image's crops */
   toArray() {
     return [{ destination: this.destination, fileName: this.fileName }];
-  }
-
-  async process(adapter: StorageAdapter) {
-    return adapter.run(this.toArray());
   }
 
   /** Removes the files from the upload folder, which only holds them until the bucket does. */
