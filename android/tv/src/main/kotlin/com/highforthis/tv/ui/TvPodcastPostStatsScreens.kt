@@ -143,8 +143,8 @@ fun TvPodcastsScreen(
                             items(items = snapshot.items, key = { it.id }) { podcast ->
                                 val date = remember(podcast.date, locale) { ApiDates.postedDate(podcast.date, locale) }
                                 val length =
-                                    remember(podcast.audio?.duration) {
-                                        PodcastEpisode.formatDuration(podcast.audio?.duration, wide = false)
+                                    remember(podcast.audio?.duration, locale) {
+                                        PodcastEpisode.formatDuration(podcast.audio?.duration, wide = false, locale = locale)
                                     }
                                 val eyebrow =
                                     when {
@@ -246,8 +246,8 @@ fun TvPodcastDetailScreen(
                 podcast != null -> {
                     val date = remember(podcast.date, locale) { ApiDates.postedDay(podcast.date, locale) }
                     val length =
-                        remember(podcast.audio?.duration) {
-                            PodcastEpisode.formatDuration(podcast.audio?.duration, wide = true)
+                        remember(podcast.audio?.duration, locale) {
+                            PodcastEpisode.formatDuration(podcast.audio?.duration, wide = true, locale = locale)
                         }
                     val eyebrow =
                         when {

@@ -366,7 +366,8 @@ fun WearShowDetailScreen(
                             fontWeight = FontWeight.SemiBold,
                             color = WearColors.Accent,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth(),
+                            // The top of a round screen is narrow, and a date is long in some languages
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                         )
                         Text(
                             text = show.headline,

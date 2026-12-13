@@ -23,6 +23,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.highforthis.api.PodcastQuery
 import com.highforthis.api.PodcastsQuery
+import com.highforthis.core.R
 import com.highforthis.core.api.CachePolicy
 import com.highforthis.core.api.HighForThisClient
 import com.highforthis.core.model.PlayableEpisode
@@ -67,7 +68,7 @@ class PodcastPlaybackService : MediaLibraryService() {
 
         mediaLibrarySession =
             MediaLibrarySession
-                .Builder(this, player, LibraryCallback(serviceScope))
+                .Builder(this, player, LibraryCallback(serviceScope, this))
                 .build()
     }
 
@@ -85,6 +86,7 @@ class PodcastPlaybackService : MediaLibraryService() {
 
     private class LibraryCallback(
         private val scope: CoroutineScope,
+        private val context: Context,
     ) : MediaLibrarySession.Callback {
         override fun onGetLibraryRoot(
             session: MediaLibrarySession,
@@ -132,7 +134,7 @@ class PodcastPlaybackService : MediaLibraryService() {
                         .setMediaMetadata(
                             MediaMetadata
                                 .Builder()
-                                .setTitle("Podcast Episodes")
+                                .setTitle(context.getString(R.string.podcast_episodes))
                                 .setIsBrowsable(true)
                                 .setIsPlayable(false)
                                 .build(),

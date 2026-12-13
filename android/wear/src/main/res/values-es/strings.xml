@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="no_recommended_shows">No hay conciertos recomendados.</string>
+    <string name="filter_by_year">Año</string>
+    <string name="skip_backward">Retroceder 15 s</string>
+    <string name="skip_forward">Adelantar 15 s</string>
+    <string name="preparing_playback">Preparando…</string>
+    <string name="playback_unavailable">No se pudo reproducir.</string>
+    <string name="stats_for">Estadísticas por</string>
+</resources>
