@@ -149,6 +149,19 @@ struct ShowsTests {
         #expect(evening?.hasPrefix("Domingo, 13 de diciembre de 2026, 8:00") == true)
     }
 
+    private static let french = Locale(identifier: "fr_FR")
+
+    // French writes them in lower case too, and reads a time on the 24-hour clock
+    @Test func datesInFrenchStartWithACapitalAndTellTheTimeOver24Hours() {
+        let day = VenueDay("2026-12-13")
+
+        #expect(day.formatted(Date.FormatStyle.showMonth.locale(Self.french)) == "Décembre 2026")
+        #expect(day.formatted(Date.FormatStyle.showSpokenDay.locale(Self.french)) == "Dimanche 13 décembre")
+        #expect(venueScheduleLabel(day: "2026-12-13", time: nil, locale: Self.french) == "Dimanche 13 décembre 2026")
+        let evening = venueScheduleLabel(day: "2026-12-13", time: "20:00", locale: Self.french)
+        #expect(evening?.hasPrefix("Dimanche 13 décembre 2026") == true && evening?.contains("20:00") == true)
+    }
+
     @Test func showsAreHeadedByTheirVenueMonth() async {
         let november = await ShowList_show.from(Mock<Show>(id: "november", schedule: Mock<ShowSchedule>(localDate: "2026-11-30")))
         let december = await ShowList_show.from(Mock<Show>(id: "december", schedule: Mock<ShowSchedule>(localDate: "2026-12-01")))

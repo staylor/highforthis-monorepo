@@ -1,6 +1,6 @@
 # Translations
 
-The site and the Apple and Android apps are in English and Spanish. Every string is written once, in [`shared/strings/catalog.json`](./shared/strings/catalog.json), and `pnpm strings` generates the file each platform reads from it.
+The site and the Apple and Android apps are in English, Spanish and French. Every string is written once, in [`shared/strings/catalog.json`](./shared/strings/catalog.json), and `pnpm strings` generates the file each platform reads from it.
 
 ## What is translated
 
@@ -47,7 +47,7 @@ A few fields say where an app string goes, for the ones that aren't in every app
 
 | Platform | Files | Who picks the language |
 | --- | --- | --- |
-| Site | `web/app/lib/strings.<language>.json` | The address: `/shows` is English and `/es/shows` Spanish |
+| Site | `web/app/lib/strings.<language>.json` | The address: `/shows` is English, `/es/shows` Spanish and `/fr/shows` French |
 | Apple apps | `apple/HighForThis/Localizable.xcstrings` | The device |
 | Android apps | `android/<module>/src/main/res/values[-<language>]/strings.xml` | The device |
 
@@ -63,37 +63,40 @@ They are committed, so Xcode, Gradle and the site read them as they always did a
 - the same English is translated two ways. Case, spacing and placeholders aside, "Load More" is one string wherever it is, on the site or in an app. English that means two things is listed in `AMBIGUOUS` there, with what the two are
 - a generated file isn't what the catalog makes
 
-## Spanish
+## The words
 
-Neutral Latin American Spanish (`es`), speaking to the reader as "tú". Headings and buttons are in sentence case: "Conciertos recomendados", not "Conciertos Recomendados". Dates, times and numbers follow `es-US`, which keeps the 12-hour clock a show's time is given in.
+Headings and buttons are in sentence case in every language but English: "Conciertos recomendados", not "Conciertos Recomendados". Names stay as they are: an artist's, a venue's, "High for This".
 
-| English | Spanish |
-| --- | --- |
-| show | concierto |
-| venue | recinto |
-| artist | artista |
-| post | artículo |
-| podcast, episode | podcast, episodio |
-| videos | videos |
-| home | inicio |
-| calendar | calendario |
-| history | historial |
-| stats | estadísticas |
-| attended | asistimos |
-| We were there | Estuvimos ahí |
-| tickets | boletos |
-| capacity | capacidad |
-| website | sitio web |
-| now playing | reproduciendo |
-| Load More | Cargar más |
-| Try Again | Reintentar |
-| Done | Listo |
-| Back | Atrás |
-| encore | bis |
+- **Spanish** (`es`): neutral Latin American Spanish, speaking to the reader as "tú". Dates, times and numbers follow `es-US`, which keeps the 12-hour clock a show's time is given in.
+- **French** (`fr`): speaking to the reader as "vous", with typographic apostrophes (’). Dates, times and numbers follow `fr-FR`, which reads a time on the 24-hour clock: 20:00. Write a plain space before `:`, `;`, `!`, `?` and `%`: `pnpm strings` makes it one that a line doesn't break at.
+
+| English | Spanish | French |
+| --- | --- | --- |
+| show | concierto | concert |
+| venue | recinto | salle |
+| artist | artista | artiste |
+| post | artículo | article |
+| podcast, episode | podcast, episodio | podcast, épisode |
+| videos | videos | vidéos |
+| home | inicio | accueil |
+| calendar | calendario | calendrier |
+| history | historial | historique |
+| stats | estadísticas | statistiques |
+| attended | asistimos | concerts vus |
+| We were there | Estuvimos ahí | Nous y étions |
+| tickets | boletos | billets |
+| capacity | capacidad | capacité |
+| website | sitio web | site web |
+| now playing | reproduciendo | lecture en cours |
+| Load More | Cargar más | Afficher plus |
+| Try Again | Reintentar | Réessayer |
+| Done | Listo | OK |
+| Back | Atrás | Retour |
+| encore | bis | rappel |
 
 ## Adding a string
 
-1. Add it to the catalog, in every language, using the glossary's words. Look for one that already says it: a site string can be the `sameAs` an app's.
+1. Add it to the catalog, in every language, using [the words](#the-words) above. Look for one that already says it: a site string can be the `sameAs` an app's.
 2. Run `pnpm strings`, and commit the catalog with the files it wrote.
 3. Use it as each platform does: `t('shows.at', …)` on the site, the generated symbol in Swift, `R.string.show_history_title` in Kotlin.
 
@@ -112,7 +115,7 @@ The apps have no addresses, and take the device's language. Their dates go throu
 
 ## Adding a language
 
-1. Add its code to the catalog's `languages` and run `pnpm strings`: it lists every string still to translate. Translate them, add the language's words to the glossary above, and run it again to write the files.
+1. Add its code to the catalog's `languages` and run `pnpm strings`: it lists every string still to translate. Translate them, add the language and its words to [the words](#the-words), and run it again to write the files.
 2. **Site**: add the code to `LOCALES` in `web/app/lib/locales.ts`, with its name in `LANGUAGE_NAMES` and whose dates and numbers it follows in `FORMATS`, and mount its pages in `web/app/routes.ts` (`fr: route('/fr', pages)`). The typecheck asks for each of these, and the router, the header's list of languages and the sitemap follow from the list.
 
 The apps need nothing more. Android looks for a `values-<language>` folder, and Xcode builds every language the string catalog has; `pnpm strings` also adds the language to the ones the Xcode project lists.

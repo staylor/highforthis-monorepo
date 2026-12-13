@@ -1849,6 +1849,7 @@ describe('the pages in Spanish', () => {
     assert.deepEqual(languageMenu(html), [
       { lang: 'en', name: 'English', href: undefined },
       { lang: 'es', name: 'Español', href: '/es/posts' },
+      { lang: 'fr', name: 'Français', href: '/fr/posts' },
     ]);
     assert.match(html, /<span lang="en" aria-current="true"[^>]*>English</);
     assert.deepEqual(languages(html), inEachLanguage('/posts'));
@@ -1963,5 +1964,78 @@ describe('the pages in Spanish', () => {
     for (const path of ['/es/admin', '/es/login', '/es/podcast.xml', '/es/sitemap.xml']) {
       assert.equal((await page(path)).status, 404, path);
     }
+  });
+});
+
+describe('the pages in French', () => {
+  // The space French sets before a colon or an exclamation mark, which a line doesn't break at
+  const noBreak = String.fromCharCode(0xa0);
+
+  it('has the home page at /fr, with its words, dates and links in French', async (t) => {
+    stubGraphQL(t, { App, Home: { videos, posts, shows } });
+    const { status, html } = await page(routes.fr.home.href());
+    assert.equal(status, 200);
+    assert.match(html, /<html lang="fr"/);
+    assert.ok(
+      meta(html, 'description')?.startsWith(`La musique live à New York${noBreak}: les concerts`)
+    );
+    assert.equal(canonical(html), 'https://highforthis.com/fr');
+    assert.deepEqual(languages(html), inEachLanguage('/'));
+    assert.equal(structured(html).WebSite.inLanguage, 'fr');
+
+    assert.match(link(html, '/fr/shows') ?? '', /Concerts/);
+    // A month and a day of the week start a label with a capital, and the day keeps its period
+    assert.match(
+      textOf(html),
+      /Concerts recommandés .*Juin 2030 14 Ven\. .*Wilco .*Juillet 2030 04 Jeu\. .*Derniers articles/
+    );
+    assert.match(html, /<button type="button" popovertarget="languages" aria-label="Langue"/);
+    assert.deepEqual(languageMenu(html), [
+      { lang: 'en', name: 'English', href: '/' },
+      { lang: 'es', name: 'Español', href: '/es' },
+      { lang: 'fr', name: 'Français', href: undefined },
+    ]);
+    assert.deepEqual(linksOut(html, 'fr'), ['/', '/es']);
+    assert.ok(link(html, '/fr/artist/wilco') !== undefined);
+    assert.ok(link(html, '/fr/shows/s3') !== undefined);
+  });
+
+  it('says when a show is on the 24-hour clock, as French reads a time', async (t) => {
+    const { node } = shows.edges[2];
+    stubGraphQL(t, { App, Show: { show: { ...node, artists: [{ ...spoon, appleMusic: null }] } } });
+    const { status, html } = await page(routes.fr.shows.show.href({ id: 's3' }));
+    assert.equal(status, 200);
+    assert.match(
+      html,
+      /<title>Fourth of July Jam à Bowery Ballroom, 4 juillet 2030 » High for This<\/title>/
+    );
+    assert.equal(
+      meta(html, 'description'),
+      'Fourth of July Jam à Bowery Ballroom, le 4 juillet 2030 à 19:30.'
+    );
+    assert.match(
+      textOf(html),
+      /Jeu\. 4 juillet 2030 · 19:30 Fourth of July Jam Spoon → Bowery Ballroom Site web de l’événement/
+    );
+    assert.match(html, /<a href="\/fr\/shows"[^>]*aria-current="page"[^>]*>Concerts<\/a>/);
+    assert.equal(structured(html).MusicEvent.url, 'https://highforthis.com/fr/shows/s3');
+  });
+
+  it("answers in French for a page that isn't there, and for the Sphere's nights", async (t) => {
+    stubGraphQL(t, { App });
+    const missing = await page('/fr/no/such/page');
+    assert.equal(missing.status, 404);
+    assert.match(missing.html, /<title>Introuvable » High for This<\/title>/);
+    assert.deepEqual(titles(missing.html), ['Aïe ! Introuvable !']);
+    assert.ok(missing.html.includes(`Aïe${noBreak}! Introuvable${noBreak}!`));
+    assert.match(textOf(missing.html), /Retour à l’accueil → Calendrier complet →/);
+
+    const body = textOf((await page(routes.fr.sphere.href())).html);
+    assert.match(body, /\d+ concerts · \d+ chansons Dead &amp; Company à la Sphere/);
+    assert.match(
+      body,
+      /Afficher les statistiques Choisissez une chanson pour voir combien de fois/
+    );
+    assert.match(body, /16\/05\/24 Set 1 Feel Like a Stranger .*Set 2 .*Rappel Not Fade Away/);
   });
 });
