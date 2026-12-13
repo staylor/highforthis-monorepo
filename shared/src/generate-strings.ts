@@ -20,7 +20,9 @@ if (found.length > 0) {
 }
 
 const stale: string[] = [];
-for (const [path, contents] of generate(catalog)) {
+for (const [path, contents] of generate(catalog, (path) =>
+  readFileSync(join(root, path), 'utf8')
+)) {
   const file = join(root, path);
   if (existsSync(file) && readFileSync(file, 'utf8') === contents) {
     continue;

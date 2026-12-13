@@ -212,6 +212,30 @@ function appleFile(catalog: Catalog) {
   return `${xcodeJson(file)}\n`;
 }
 
+/** The Xcode project, which lists the apps' languages for its own editor to show */
+const APPLE_PROJECT = 'apple/HighForThis.xcodeproj/project.pbxproj';
+
+/**
+ * An Xcode project's file with the catalog's languages as the ones it lists. Xcode builds every
+ * language a string catalog has, listed or not, so this is for whoever opens the project.
+ */
+function appleProject(project: string, languages: string[]) {
+  const [source, ...others] = languages;
+  const list = /^(\t+)knownRegions = \([^)]*\);$/m;
+  if (!list.test(project)) {
+    throw new Error(`${APPLE_PROJECT} has no knownRegions to list the languages in`);
+  }
+  // A project file quotes a value that isn't a plain word: "pt-BR"
+  const written = (region: string) => (/^\w+$/.test(region) ? region : JSON.stringify(region));
+  return project.replace(list, (_, indent: string) =>
+    [
+      `${indent}knownRegions = (`,
+      ...[source, 'Base', ...others].map((region) => `${indent}\t${written(region)},`),
+      `${indent});`,
+    ].join('\n')
+  );
+}
+
 // --- The Android apps: a strings.xml to a module and a language
 
 const snakeCase = (id: string) => id.replaceAll(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
@@ -288,10 +312,16 @@ function androidFile(catalog: Catalog, module: string, language: string) {
   ].join('\n');
 }
 
-/** Every file the catalog makes, by its path in the repository */
-export function generate(catalog: Catalog): Map<string, string> {
+/**
+ * Every file the catalog makes, by its path in the repository. Given a way to read the
+ * repository's files, the Xcode project is one of them, with the catalog's languages listed.
+ */
+export function generate(catalog: Catalog, read?: (path: string) => string): Map<string, string> {
   const [source] = catalog.languages;
   const files = new Map<string, string>();
+  if (read) {
+    files.set(APPLE_PROJECT, appleProject(read(APPLE_PROJECT), catalog.languages));
+  }
   for (const language of catalog.languages) {
     files.set(`web/app/lib/strings.${language}.json`, webFile(catalog, language));
   }

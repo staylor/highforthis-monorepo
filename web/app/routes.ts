@@ -1,6 +1,6 @@
 import { form, get, post, route } from 'remix/routes';
 
-import type { Locale } from './lib/locales.ts';
+import type { Locale, TranslatedLocale } from './lib/locales.ts';
 
 // The pages a reader sees, which every language has: English at the site's root, and each of the
 // others under its code.
@@ -37,6 +37,9 @@ export const routes = route({
   assets: get('/assets/*path'),
   health: get('/health'),
   ...pages,
+  // The same pages under each other language's code: /es/shows. The browser loads this file, so
+  // it imports nothing to make them from: a language in LOCALES is added here by hand, and
+  // `pagesIn` doesn't compile until it is.
   es: route('/es', pages),
   podcastFeed: get('/podcast.xml'),
   // For search engines: what not to crawl, and every page there is to find
@@ -111,7 +114,7 @@ export const routes = route({
 });
 
 /** The pages in one language, for links that stay in it. */
-export type Pages = typeof routes.es | Pick<typeof routes, keyof typeof routes.es>;
+export type Pages = (typeof routes)[TranslatedLocale] | Pick<typeof routes, keyof typeof pages>;
 
 /** A language's pages: Spanish's shows are at `pagesIn('es').shows.index.href()`, /es/shows. */
 export const pagesIn = (locale: Locale): Pages => (locale === 'en' ? routes : routes[locale]);

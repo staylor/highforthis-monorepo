@@ -5,7 +5,12 @@
  */
 export const LOCALES = ['en', 'es'] as const;
 export type Locale = (typeof LOCALES)[number];
-export const DEFAULT_LOCALE: Locale = 'en';
+export const DEFAULT_LOCALE = 'en' satisfies Locale;
+/** A language that has its pages under its code */
+export type TranslatedLocale = Exclude<Locale, typeof DEFAULT_LOCALE>;
+export const TRANSLATED_LOCALES = LOCALES.filter(
+  (locale): locale is TranslatedLocale => locale !== DEFAULT_LOCALE
+);
 
 /** What each language calls itself, which is what a link to it says in any language. */
 export const LANGUAGE_NAMES: Record<Locale, string> = { en: 'English', es: 'Español' };
