@@ -1,0 +1,54 @@
+# AGENTS.md
+
+Guidance for coding agents working in `android/`. Read [`README.md`](README.md) for setup, building, and testing, and [`ARCHITECTURE.md`](ARCHITECTURE.md) for how the modules fit together.
+
+## Commands
+
+Run Gradle commands from `android/` with JDK 21 (`JAVA_HOME`) and `ANDROID_HOME` configured:
+
+```bash
+# Formatting (Spotless + ktlint)
+./gradlew spotlessCheck
+./gradlew spotlessApply
+
+# Unit tests (JVM, no emulator needed)
+./gradlew :core:testDebugUnitTest
+
+# Android Lint across all modules (warnings as errors)
+./gradlew :core:lint :app:lint :tv:lint :wear:lint
+
+# Debug & Release APKs (R8 + resource shrinking)
+./gradlew :app:assembleDebug :tv:assembleDebug :wear:assembleDebug
+./gradlew :app:assembleRelease :tv:assembleRelease :wear:assembleRelease
+
+# Instrumented UI tests (with matching emulator booted and animations disabled)
+./gradlew :app:connectedDebugAndroidTest    # Phone / Tablet
+./gradlew :tv:connectedDebugAndroidTest     # Android TV
+./gradlew :wear:connectedDebugAndroidTest   # Wear OS (run `adb shell dumpsys battery unplug` first)
+```
+
+When changing GraphQL operations in `../shared/graphql/`, also run from the repository root:
+
+```bash
+pnpm lint          # validates shared/graphql/*.graphql against graphql/schema.graphql
+pnpm codegen:ios   # keeps apple/HighForThisAPI in sync
+```
+
+## Rules
+
+- **Pin exact dependency versions** in `android/gradle/libs.versions.toml`. Never use `+`, `^`, or `~` version ranges.
+- **Zero warnings across every module**: Kotlin compiles with `allWarningsAsErrors = true` and Android Lint enforces `warningsAsErrors = true` and `abortOnError = true`. Verify both Debug and Release builds before finishing.
+- **AGP 9 built-in Kotlin**: Do not apply `org.jetbrains.kotlin.android`; AGP 9 provides Kotlin support directly. Keep `JavaVersion.VERSION_17` in `compileOptions` to match the root `JvmTarget.JVM_17` configuration in `android/build.gradle.kts`.
+- **Formatting**: Run `./gradlew spotlessApply spotlessCheck` after editing Kotlin or `.gradle.kts` files. Keep `"ktlint_code_style" to "ktlint_official"` in `android/build.gradle.kts`.
+- **Compose best practices**:
+  - Use `LocalLocale.current.platformLocale` instead of `Locale.getDefault()` inside `@Composable` functions.
+  - Use `mutableIntStateOf` / `mutableFloatStateOf` instead of boxed `mutableStateOf(0)` primitives.
+  - Put `modifier: Modifier = Modifier` as the first optional parameter on every `@Composable` function.
+  - Avoid unused expression return values (e.g., use `try { ... } catch (_: Throwable) {}` instead of discarding `runCatching { ... }`).
+- **Networking & lists**: Detail screens load through `QueryState`; paginated lists use `CursorFeed` and `Feeds`. Never cache GraphQL responses that contain errors, never drop refresh errors silently, and never truncate paginated lists without exposing `Load More`.
+- **Debug-only fixtures**: Keep `UITestFixtures` and launch-option test hooks strictly in `src/debug/` with no-op counterparts in `src/release/` so Release APKs contain zero test code.
+- **Form-factor rules**:
+  - `:app` adapts `<600dp` (5-tab `NavigationBar` + History `show-stats` button) to `>=600dp` (6-tab `NavigationRail`). Keep Android Auto's `HighForThisCarAppService` wired to `PodcastPlayerRegistry`.
+  - `:tv` excludes Videos, Maps intents, and external web links. Every scrollable section and reading block must be D-pad focusable, `TabRow` must keep `Modifier.focusRestorer`, and in-place loading states (`Load More`, History year switch) must stay mounted so focus does not jump back to the tab bar.
+  - `:wear` excludes Videos and external web links, keeps list rows text-only, and initializes `highforthis://shows?id=...` deep links with `ShowDetail` stacked above `Shows(UPCOMING)`.
+- **Test coverage**: Add unit tests in `:core/src/test` for pure logic and UI tests in `:app`, `:tv`, or `:wear` `androidTest` for navigation or interaction changes, using debug fixtures rather than production endpoints.

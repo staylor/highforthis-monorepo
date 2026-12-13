@@ -1,0 +1,258 @@
+name: Android
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    name: Changes
+    runs-on: ubuntu-26.04
+    outputs:
+      android: ${{ steps.diff.outputs.android }}
+      schema: ${{ steps.diff.outputs.schema }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - id: diff
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=HEAD^1
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ]; then
+            git fetch --quiet --depth=1 origin "$BEFORE" || true
+            base="$BEFORE"
+          fi
+          changed() {
+            git diff --name-only "$base" HEAD | grep -v '\.md$' | grep -qE "$1"
+          }
+          android=false
+          schema=false
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            android=true
+          else
+            if changed '^(android/|shared/graphql/|\.github/workflows/android\.yml$)'; then
+              android=true
+            fi
+            if changed '^graphql/schema\.graphql$'; then
+              schema=true
+            fi
+          fi
+          echo "android=$android" >> "$GITHUB_OUTPUT"
+          echo "schema=$schema" >> "$GITHUB_OUTPUT"
+
+  # Aggregate check for branch rules. Skipped jobs count as passing, so this runs always()
+  # and fails whenever any required job failed or was cancelled.
+  ci:
+    name: CI
+    if: always()
+    needs: [changes, checks, build, test-emulator]
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Check results
+        if: always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+        run: exit 1
+
+  checks:
+    name: Format, Unit Tests, and Lint
+    needs: changes
+    if: needs.changes.outputs.android == 'true' || needs.changes.outputs.schema == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-cleanup: on-success
+      - name: Check formatting
+        run: ./gradlew spotlessCheck
+      - name: Run JVM unit tests
+        run: ./gradlew :core:testDebugUnitTest
+      - name: Run Android Lint
+        run: ./gradlew :core:lint :app:lint :tv:lint :wear:lint
+      - name: Upload Lint reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-lint-reports
+          path: android/*/build/reports/lint-results-*.html
+          retention-days: 7
+
+  build:
+    name: Build Release APKs
+    needs: changes
+    if: needs.changes.outputs.android == 'true' || needs.changes.outputs.schema == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-cleanup: on-success
+      - name: Assemble Release APKs
+        run: ./gradlew :app:assembleRelease :tv:assembleRelease :wear:assembleRelease
+
+  test-emulator:
+    name: UI Tests (${{ matrix.name }})
+    needs: changes
+    if: github.event_name != 'push' && needs.changes.outputs.android == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Phone
+            module: :app
+            avd: ci_phone
+            device: pixel_9_pro
+            image: system-images;android-37.2;google_apis_playstore_ps16k;x86_64
+            unplug-battery: 'false'
+          - name: Tablet
+            module: :app
+            avd: ci_tablet
+            device: pixel_tablet
+            image: system-images;android-36;google_apis_playstore_tablet;x86_64
+            unplug-battery: 'false'
+          - name: Android TV
+            module: :tv
+            avd: ci_tv
+            device: tv_1080p
+            image: system-images;android-36;android-tv;x86_64
+            unplug-battery: 'false'
+          - name: Wear OS
+            module: :wear
+            avd: ci_wear
+            device: wearos_large_round
+            image: system-images;android-37.2;android-wear-signed;x86_64
+            unplug-battery: 'true'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-cleanup: on-success
+      - name: Ensure emulator host libraries and KVM permissions
+        run: |
+          if ! ldconfig -p | grep -q 'libpulse\.so\.0'; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends libpulse0
+          fi
+          if [ -e /dev/kvm ]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
+            sudo udevadm settle
+            sudo chmod 0666 /dev/kvm
+          fi
+      - name: Install emulator image and create AVD
+        env:
+          IMAGE: ${{ matrix.image }}
+          AVD: ${{ matrix.avd }}
+          DEVICE: ${{ matrix.device }}
+        run: |
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platform-tools" "emulator" "$IMAGE"
+          echo "no" | avdmanager create avd --force --name "$AVD" --package "$IMAGE" --device "$DEVICE"
+          emulator -list-avds | grep -qx "$AVD"
+      - name: Run instrumented UI tests
+        env:
+          AVD: ${{ matrix.avd }}
+          MODULE: ${{ matrix.module }}
+          UNPLUG_BATTERY: ${{ matrix.unplug-battery }}
+        run: |
+          set -euo pipefail
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          adb start-server
+          emulator -avd "$AVD" -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -camera-back none -camera-front none -gpu swiftshader_indirect </dev/null >/tmp/emulator.log 2>&1 &
+          EMU_PID=$!
+          cleanup() {
+            status=$?
+            if [ "$status" -ne 0 ] && [ -f /tmp/emulator.log ]; then
+              echo "::group::Emulator log tail"
+              tail -n 120 /tmp/emulator.log || true
+              echo "::endgroup::"
+            fi
+            adb emu kill >/dev/null 2>&1 || true
+            for _ in $(seq 1 10); do
+              if ! kill -0 "$EMU_PID" >/dev/null 2>&1; then
+                break
+              fi
+              sleep 0.5
+            done
+            kill -9 "$EMU_PID" >/dev/null 2>&1 || true
+            pkill -9 -f "qemu-system|crashpad_handler|netsimd" >/dev/null 2>&1 || true
+            adb kill-server >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          booted=false
+          for _ in $(seq 1 180); do
+            if ! kill -0 "$EMU_PID" >/dev/null 2>&1; then
+              echo "Emulator exited unexpectedly before boot completed:"
+              cat /tmp/emulator.log || true
+              exit 1
+            fi
+            if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] &&
+               [ "$(adb shell getprop init.svc.bootanim 2>/dev/null | tr -d '\r')" != "running" ]; then
+              booted=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$booted" != "true" ]; then
+            echo "Timed out waiting for emulator sys.boot_completed=1:"
+            cat /tmp/emulator.log || true
+            exit 1
+          fi
+          if [ "$UNPLUG_BATTERY" = "true" ]; then
+            adb shell dumpsys battery unplug
+            adb shell settings put system screen_off_timeout 600000
+          fi
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb shell am wait-for-broadcast-idle >/dev/null 2>&1 || true
+          adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+          adb shell input keyevent KEYCODE_WAKEUP
+          cd android
+          ./gradlew "${MODULE}:connectedDebugAndroidTest"
+      - name: Upload test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-test-reports-${{ matrix.name }}
+          path: |
+            android/*/build/reports/androidTests/connected/debug
+            android/*/build/outputs/androidTest-results/connected/debug
+          retention-days: 7
