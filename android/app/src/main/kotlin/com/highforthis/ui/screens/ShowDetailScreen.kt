@@ -28,10 +28,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -86,11 +84,8 @@ fun ShowDetailScreen(
     val listState = rememberLazyListState()
     val locale = LocalLocale.current.platformLocale
 
-    var lastGeneration by remember { mutableIntStateOf(freshnessGeneration) }
     LaunchedEffect(showId, freshnessGeneration) {
-        val forceRefresh = freshnessGeneration != lastGeneration
-        lastGeneration = freshnessGeneration
-        queryState.load(showId, refresh = forceRefresh)
+        queryState.load(showId, generation = freshnessGeneration)
     }
 
     val show = snapshot.data?.show

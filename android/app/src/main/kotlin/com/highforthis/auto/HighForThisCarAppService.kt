@@ -225,9 +225,11 @@ private class CarHomeScreen(
             return builder.setLoading(true).build()
         }
 
-        val hasFooter = snapshot.hasNextPage || snapshot.error != null
-        val maxContentItems = (hostListLimit() - if (hasFooter) 1 else 0).coerceAtLeast(1)
-        val visibleItems = snapshot.items.takeLast(maxContentItems)
+        val rowLimit = hostListLimit()
+        val canLoadMore = loadMoreAddsRows(snapshot.hasNextPage, snapshot.items.size, rowLimit)
+        val hasFooter = canLoadMore || snapshot.error != null
+        val maxContentItems = (rowLimit - if (hasFooter) 1 else 0).coerceAtLeast(1)
+        val visibleItems = snapshot.items.take(maxContentItems)
         val days = ShowDay.group(visibleItems)
         val maxDaySections = MAX_CAR_SECTIONS - if (hasFooter) 1 else 0
 
@@ -265,7 +267,7 @@ private class CarHomeScreen(
                 appendFooterRow(
                     listBuilder = footerList,
                     isLoadingMore = snapshot.isLoadingMore,
-                    hasNextPage = snapshot.hasNextPage,
+                    hasNextPage = canLoadMore,
                     error = snapshot.error,
                     onLoadMore = { scope.launch { showsFeed.loadMore() } },
                     onRetry = { scope.launch { showsFeed.retry() } },
@@ -298,7 +300,7 @@ private class CarHomeScreen(
             appendFooterRow(
                 listBuilder = flatList,
                 isLoadingMore = snapshot.isLoadingMore,
-                hasNextPage = snapshot.hasNextPage,
+                hasNextPage = canLoadMore,
                 error = snapshot.error,
                 onLoadMore = { scope.launch { showsFeed.loadMore() } },
                 onRetry = { scope.launch { showsFeed.retry() } },
@@ -327,9 +329,10 @@ private class CarHomeScreen(
                 .setNoItemsMessage(carContext.getString(R.string.no_podcast_episodes))
 
         val hasNowPlaying = playback.episode != null
-        val hasFooter = snapshot.hasNextPage || snapshot.error != null
-        val reservedSlots = (if (hasNowPlaying) 1 else 0) + (if (hasFooter) 1 else 0)
-        val maxEpisodes = (hostListLimit() - reservedSlots).coerceAtLeast(1)
+        val rowLimit = hostListLimit() - if (hasNowPlaying) 1 else 0
+        val canLoadMore = loadMoreAddsRows(snapshot.hasNextPage, snapshot.items.size, rowLimit)
+        val hasFooter = canLoadMore || snapshot.error != null
+        val maxEpisodes = (rowLimit - if (hasFooter) 1 else 0).coerceAtLeast(1)
 
         playback.episode?.let { current ->
             val status =
@@ -348,7 +351,7 @@ private class CarHomeScreen(
             )
         }
 
-        for (episode in snapshot.items.takeLast(maxEpisodes)) {
+        for (episode in snapshot.items.take(maxEpisodes)) {
             val date = ApiDates.postedDate(episode.date)
             val duration = PodcastEpisode.formatDuration(episode.audio?.duration, wide = false)
             val subtitle =
@@ -371,7 +374,7 @@ private class CarHomeScreen(
         appendFooterRow(
             listBuilder = listBuilder,
             isLoadingMore = snapshot.isLoadingMore,
-            hasNextPage = snapshot.hasNextPage,
+            hasNextPage = canLoadMore,
             error = snapshot.error,
             onLoadMore = { scope.launch { podcastsFeed.loadMore() } },
             onRetry = { scope.launch { podcastsFeed.retry() } },
@@ -379,6 +382,17 @@ private class CarHomeScreen(
 
         return builder.setSingleList(listBuilder.build()).build()
     }
+
+    /**
+     * Whether Load More could add a row. A host shows only so many rows, and the lists start with
+     * the soonest shows and the newest episodes, so once a list fills them another page would
+     * only load rows the host can't show.
+     */
+    private fun loadMoreAddsRows(
+        hasNextPage: Boolean,
+        loadedItems: Int,
+        rowLimit: Int,
+    ): Boolean = hasNextPage && loadedItems < rowLimit
 
     private fun appendFooterRow(
         listBuilder: ItemList.Builder,
