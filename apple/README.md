@@ -37,7 +37,7 @@ To run the app against another server, override them, for example `xcodebuild â€
 
 ## The GraphQL API
 
-`graphql/` holds the app's operations. `HighForThisAPI` is the Swift package Apollo iOS generates from them and `../graphql/schema.graphql`, with the queries, the schema's types and test mocks. From the repository root:
+`../shared/graphql/` holds the apps' operations. `HighForThisAPI` is the Swift package Apollo iOS generates from them and `../graphql/schema.graphql`, with the queries, the schema's types and test mocks. From the repository root:
 
 ```sh
 pnpm codegen:ios   # regenerate HighForThisAPI from the committed schema

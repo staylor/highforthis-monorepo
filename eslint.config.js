@@ -37,8 +37,8 @@ const operations = {
         },
       },
     ],
-    // Web interpolates fragments into its gql tags, and Apollo iOS reads every file at once, so
-    // nothing imports them with #import
+    // Web interpolates fragments into its gql tags, and Apollo iOS / Apollo Kotlin read every file
+    // at once, so nothing imports them with #import
     '@graphql-eslint/require-import-fragment': 'off',
     // Web has no normalized client cache, and AppleMusicData/settings aren't normalized by `id`
     '@graphql-eslint/require-selections': 'off',
@@ -64,7 +64,7 @@ export default defineConfig([
     ...operations,
   },
   {
-    files: ['apple/graphql/*.graphql'],
+    files: ['shared/graphql/*.graphql'],
     ...operations,
     rules: {
       ...operations.rules,

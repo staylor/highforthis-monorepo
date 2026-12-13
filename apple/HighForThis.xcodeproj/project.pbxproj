@@ -179,7 +179,8 @@
 		};
 		5E0B6B1E2F4A9C7D8E1F3A20 /* graphql */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = graphql;
+			name = graphql;
+			path = ../shared/graphql;
 			sourceTree = "<group>";
 		};
 		0673F41AD17F53C1865309D5 /* HighForThisWatch */ = {
