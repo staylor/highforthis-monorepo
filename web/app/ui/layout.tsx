@@ -1,13 +1,13 @@
 import { css, unsafeHTML, type Handle, type RemixNode } from 'remix/component';
 
+import { inLocale, LANGUAGE_NAMES, LOCALES, withoutLocale } from '#/lib/locales.ts';
 import { sanitizeInlineHTML } from '#/lib/sanitize.ts';
-import { routes } from '#/routes.ts';
 
 import { getApp } from './app-context.tsx';
 import { Link } from './link.tsx';
 import { DarkMode } from './public/dark-mode.tsx';
 import { MobileMenu } from './public/mobile-menu.tsx';
-import { NavLink } from './public/nav-link.tsx';
+import { LanguageLink, NavLink } from './public/nav-link.tsx';
 import { lg, md, skipLink, text } from './public/styles.ts';
 import { SocialIcons } from './social-icons.tsx';
 
@@ -29,9 +29,29 @@ const logo = css({
   whiteSpace: 'nowrap',
 });
 
+const showsPattern = /^\/(shows|venue|artist)/;
+
+/** Whether a page is in a nav link's section. Both paths are without their language. */
+function isActive(path: string, pathname: string) {
+  if (path === '/shows' && showsPattern.test(pathname)) {
+    return true;
+  }
+  if (path === pathname) {
+    return true;
+  }
+  if (path === '/') {
+    return false;
+  }
+  const initial = `/${pathname.split('/')[1]}`;
+  if (initial === '/') {
+    return false;
+  }
+  return path.indexOf(initial) === 0;
+}
+
 /** The bare page frame, for the error page: the site's name over what went wrong. */
 export function Wrapper(handle: Handle<{ children?: RemixNode }>) {
-  const { t, root } = getApp(handle);
+  const { t, root, pages } = getApp(handle);
 
   return () => (
     <div
@@ -43,7 +63,7 @@ export function Wrapper(handle: Handle<{ children?: RemixNode }>) {
         padding: '1rem 1.5rem 2rem',
       })}
     >
-      <Link href={routes.home.href()} mix={logo}>
+      <Link href={pages.home.href()} mix={logo}>
         {root.siteSettings?.siteTitle || t('title')}
       </Link>
       <main mix={css({ display: 'grid', flexGrow: 1, width: '100%', placeItems: 'center' })}>
@@ -55,16 +75,23 @@ export function Wrapper(handle: Handle<{ children?: RemixNode }>) {
 
 /** The site frame: header, nav, footer. */
 export function Layout(handle: Handle<{ children?: RemixNode }>) {
-  const { t, root, pathname } = getApp(handle);
+  const { t, root, pathname, locale, pages } = getApp(handle);
 
   return () => {
     const { siteSettings } = root;
+    const path = withoutLocale(pathname);
     const links = [
-      { href: routes.home.href(), label: t('nav.home') },
-      { href: routes.podcast.index.href(), label: t('nav.podcast') },
-      { href: routes.shows.index.href(), label: t('nav.shows') },
-      { href: routes.videos.href(), label: t('nav.videos') },
-    ];
+      { href: pages.home.href(), label: t('nav.home') },
+      { href: pages.podcast.index.href(), label: t('nav.podcast') },
+      { href: pages.shows.index.href(), label: t('nav.shows') },
+      { href: pages.videos.href(), label: t('nav.videos') },
+    ].map((link) => ({ ...link, current: isActive(withoutLocale(link.href), path) }));
+    // This page in each of the other languages
+    const languages = LOCALES.filter((other) => other !== locale).map((other) => ({
+      href: inLocale(pathname, other),
+      locale: other,
+      label: LANGUAGE_NAMES[other],
+    }));
     const siteTitle = siteSettings?.siteTitle || t('title');
 
     return (
@@ -98,7 +125,7 @@ export function Layout(handle: Handle<{ children?: RemixNode }>) {
               justifyContent: 'space-between',
             })}
           >
-            <Link href={routes.home.href()} mix={logo}>
+            <Link href={pages.home.href()} mix={logo}>
               {siteTitle}
             </Link>
 
@@ -111,10 +138,13 @@ export function Layout(handle: Handle<{ children?: RemixNode }>) {
                 [lg]: { display: 'flex' },
               })}
             >
-              {links.map(({ href, label }) => (
-                <NavLink href={href} pathname={pathname}>
+              {links.map(({ href, label, current }) => (
+                <NavLink href={href} current={current}>
                   {label}
                 </NavLink>
+              ))}
+              {languages.map((language) => (
+                <LanguageLink {...language} />
               ))}
             </nav>
 
@@ -136,6 +166,7 @@ export function Layout(handle: Handle<{ children?: RemixNode }>) {
               <MobileMenu
                 pathname={pathname}
                 links={links}
+                languages={languages}
                 labels={{ menu: t('nav.menu'), nav: t('nav.main'), darkMode: t('nav.darkMode') }}
               />
             </div>

@@ -1,7 +1,6 @@
 import { gql } from 'graphql-tag';
 import { css, type Handle } from 'remix/component';
 
-import { routes } from '#/routes.ts';
 import type { ArtistQuery, ShowsGrid_ShowsFragment, VenueQuery } from '#/types/graphql.ts';
 import { getApp } from '#/ui/app-context.tsx';
 import { ArtistLinks, Billing } from '#/ui/artist.tsx';
@@ -43,7 +42,7 @@ export const artistQuery = gql`
  * Nothing when there are none.
  */
 function Upcoming(handle: Handle<{ shows?: ShowsGrid_ShowsFragment | null; hideVenue?: boolean }>) {
-  const { t } = getApp(handle);
+  const { t, pages } = getApp(handle);
 
   return () => {
     const { shows, hideVenue } = handle.props;
@@ -54,7 +53,7 @@ function Upcoming(handle: Handle<{ shows?: ShowsGrid_ShowsFragment | null; hideV
       <section mix={css({ marginTop: '3rem' })}>
         <SectionHeader
           label={t('shows.recommended')}
-          viewAllLink={routes.shows.index.href()}
+          viewAllLink={pages.shows.index.href()}
           viewAllText={t('shows.fullCalendar')}
         />
         <Shows shows={shows} hideVenue={hideVenue} />

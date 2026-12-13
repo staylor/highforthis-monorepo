@@ -1,4 +1,4 @@
-import { routes } from '#/routes.ts';
+import type { Pages } from '#/routes.ts';
 import { socialUrls } from '#/ui/social-icons.tsx';
 
 // What a page is about in schema.org's terms, which a page carries as JSON-LD. Search engines
@@ -86,7 +86,7 @@ interface Venue {
  * A venue, as a show's place or on its own page. Its `url` is its page here, and its own site is
  * another page about the same place. The country isn't known, so it isn't said.
  */
-export function musicVenue(site: string, venue: Venue, image?: string) {
+export function musicVenue(site: string, pages: Pages, venue: Venue, image?: string) {
   const { streetAddress, city, state, postalCode, coordinates } = venue;
   const hasAddress = Boolean(streetAddress || city || state || postalCode);
   const hasPlace =
@@ -95,7 +95,7 @@ export function musicVenue(site: string, venue: Venue, image?: string) {
   const capacity = venue.capacity?.replace(/,/g, '').trim() ?? '';
   return thing('MusicVenue', {
     name: venue.name,
-    url: `${site}${routes.venue.href({ slug: venue.slug })}`,
+    url: `${site}${pages.venue.href({ slug: venue.slug })}`,
     address:
       hasAddress &&
       thing('PostalAddress', {
@@ -124,10 +124,10 @@ interface Artist {
 }
 
 /** An artist, as who's playing a show or on their own page. A group can be one musician. */
-export const musicGroup = (site: string, artist: Artist, image?: string) =>
+export const musicGroup = (site: string, pages: Pages, artist: Artist, image?: string) =>
   thing('MusicGroup', {
     name: artist.name,
-    url: `${site}${routes.artist.href({ slug: artist.slug })}`,
+    url: `${site}${pages.artist.href({ slug: artist.slug })}`,
     image,
     sameAs: [artist.appleMusic?.url, artist.website].filter(Boolean),
   });
@@ -175,17 +175,18 @@ interface Show {
  */
 export const musicEvent = (
   site: string,
+  pages: Pages,
   show: Show,
   { name, description, image }: { name: string; description?: string; image?: string }
 ) =>
   thing('MusicEvent', {
     name,
     description,
-    url: `${site}${routes.shows.show.href({ id: show.id })}`,
+    url: `${site}${pages.shows.show.href({ id: show.id })}`,
     startDate: startDate(show.schedule),
     eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
-    location: musicVenue(site, show.venue),
-    performer: show.artists.map((artist) => musicGroup(site, artist)),
+    location: musicVenue(site, pages, show.venue),
+    performer: show.artists.map((artist) => musicGroup(site, pages, artist)),
     image,
     offers: show.url && thing('Offer', { url: show.url }),
   });
@@ -199,10 +200,11 @@ interface Post {
 /** A post: its headline, when it was published, and the site as who wrote and published it. */
 export function blogPosting(
   site: string,
+  pages: Pages,
   post: Post,
   { description, image }: { description?: string; image?: string }
 ) {
-  const url = `${site}${routes.post.href({ slug: post.slug })}`;
+  const url = `${site}${pages.post.href({ slug: post.slug })}`;
   const publisher = { '@id': organizationId(site) };
   return thing('BlogPosting', {
     headline: post.title,
@@ -225,14 +227,14 @@ interface Video {
 }
 
 /** A video: its pictures, widest first, when it was published, and its player on YouTube. */
-export const videoObject = (site: string, video: Video, description?: string) =>
+export const videoObject = (site: string, pages: Pages, video: Video, description?: string) =>
   thing('VideoObject', {
     name: video.title,
     description,
     thumbnailUrl: video.thumbnails.toSorted((a, b) => b.width - a.width).map(({ url }) => url),
     uploadDate: video.publishedISO,
     embedUrl: `https://www.youtube.com/embed/${encodeURIComponent(video.dataId)}`,
-    url: `${site}${routes.video.href({ slug: video.slug })}`,
+    url: `${site}${pages.video.href({ slug: video.slug })}`,
   });
 
 interface Series {
@@ -242,11 +244,11 @@ interface Series {
 }
 
 /** The podcast: its name, what it's about, and its feed. */
-export const podcastSeries = (site: string, series: Series, image?: string) =>
+export const podcastSeries = (site: string, pages: Pages, series: Series, image?: string) =>
   thing('PodcastSeries', {
     name: series.title,
     description: series.description,
-    url: `${site}${routes.podcast.index.href()}`,
+    url: `${site}${pages.podcast.index.href()}`,
     image,
     webFeed: series.feedLink,
   });
@@ -261,6 +263,7 @@ interface Episode {
 /** An episode of the podcast, with its audio and how long that runs. */
 export function podcastEpisode(
   site: string,
+  pages: Pages,
   episode: Episode,
   {
     description,
@@ -272,7 +275,7 @@ export function podcastEpisode(
   return thing('PodcastEpisode', {
     name: episode.title,
     description,
-    url: `${site}${routes.podcast.show.href({ id: episode.id })}`,
+    url: `${site}${pages.podcast.show.href({ id: episode.id })}`,
     datePublished:
       typeof episode.date === 'number' ? new Date(episode.date).toISOString() : undefined,
     associatedMedia:
@@ -282,6 +285,6 @@ export function podcastEpisode(
         // In whole seconds, as ISO 8601 writes a length of time
         duration: typeof duration === 'number' ? `PT${Math.round(duration)}S` : undefined,
       }),
-    partOfSeries: series?.title && podcastSeries(site, series),
+    partOfSeries: series?.title && podcastSeries(site, pages, series),
   });
 }

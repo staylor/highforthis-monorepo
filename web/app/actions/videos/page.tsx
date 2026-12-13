@@ -1,7 +1,7 @@
 import { gql } from 'graphql-tag';
 import { css, type Handle } from 'remix/component';
 
-import { routes } from '#/routes.ts';
+import type { Pages } from '#/routes.ts';
 import type { VideoQuery, VideosQuery } from '#/types/graphql.ts';
 import { getApp } from '#/ui/app-context.tsx';
 import { PageHeader } from '#/ui/page-header.tsx';
@@ -34,7 +34,7 @@ export const videoQuery = gql`
  * The menu's years: those there are videos from, newest first, and the one the page is for, which
  * can have none. Every year since the first video would offer years that have none.
  */
-function yearChoices(years: readonly number[], year?: string) {
+function yearChoices(pages: Pages, years: readonly number[], year?: string) {
   const choices = new Set(years);
   // As the menu would write it: 0999 would add 999, whose page there isn't
   if (year && String(Number(year)) === year) {
@@ -42,7 +42,7 @@ function yearChoices(years: readonly number[], year?: string) {
   }
   return [...choices]
     .sort((a, b) => b - a)
-    .map((choice) => ({ year: choice, href: routes.videos.href({ year: String(choice) }) }));
+    .map((choice) => ({ year: choice, href: pages.videos.href({ year: String(choice) }) }));
 }
 
 export function VideosPage(
@@ -52,7 +52,7 @@ export function VideosPage(
     search: URLSearchParams;
   }>
 ) {
-  const { t } = getApp(handle);
+  const { t, pages } = getApp(handle);
 
   return () => {
     const { videos, year, search } = handle.props;
@@ -68,8 +68,8 @@ export function VideosPage(
             label={t('nav.videosByYear')}
             hint={t('nav.yearHint')}
             placeholder={t('nav.years')}
-            years={yearChoices(videos.years ?? [], year)}
-            allHref={routes.videos.href()}
+            years={yearChoices(pages, videos.years ?? [], year)}
+            allHref={pages.videos.href()}
           />
         </PageHeader>
         <Videos videos={videos} search={search} />
@@ -80,7 +80,7 @@ export function VideosPage(
 
 /** One video, under its title and a link back to the rest. It's no wider than its picture is sharp. */
 export function VideoPage(handle: Handle<{ video: NonNullable<VideoQuery['video']> }>) {
-  const { t } = getApp(handle);
+  const { t, locale, pages } = getApp(handle);
 
   return () => {
     const { video } = handle.props;
@@ -88,13 +88,14 @@ export function VideoPage(handle: Handle<{ video: NonNullable<VideoQuery['video'
       <article mix={css({ maxWidth: '60rem' })}>
         <PageHeader
           eyebrow={t('videos.heading')}
-          back={routes.videos.href()}
+          back={pages.videos.href()}
           title={video.title}
           // Closer to the video than to most pages' content: its link to YouTube is in between
           styles={{ marginBottom: '0.75rem' }}
         />
         <Video
           video={video}
+          locale={locale}
           playLabel={t('videos.play', { title: video.title })}
           youtubeLabel={t('videos.youtube')}
         />

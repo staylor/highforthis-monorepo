@@ -1,6 +1,7 @@
 import { unsafeHTML, type Handle, type RemixNode } from 'remix/component';
 
 import { stylesheetHrefs } from '#/assets.ts';
+import { DEFAULT_LOCALE, type Locale } from '#/lib/locales.ts';
 import { rumConfig } from '#/lib/rum.ts';
 import type { SharedImage } from '#/lib/shared-images.ts';
 import type { Thing } from '#/lib/structured-data.ts';
@@ -22,6 +23,11 @@ export interface PageMeta {
   description?: string;
   /** The page's own address: the one a search engine keeps it under, and a shared link goes to. */
   url?: string;
+  /**
+   * The page's address in each language, its own among them, so a search engine offers a reader
+   * the page in theirs.
+   */
+  languages?: { locale: Locale; url: string }[];
   image?: SharedImage;
   /** What Open Graph calls the page: a website, an article, a profile. */
   type: string;
@@ -49,12 +55,18 @@ const jsonLd = (data: Thing[]) =>
 function Meta(handle: Handle<{ meta: PageMeta; siteName: string }>) {
   return () => {
     const { meta, siteName } = handle.props;
-    const { title, description, url, image, type, noindex, data } = meta;
+    const { title, description, url, languages = [], image, type, noindex, data } = meta;
+    const fallback = languages.find(({ locale }) => locale === DEFAULT_LOCALE);
     return (
       <>
         {description && <meta name="description" content={description} />}
         {noindex && <meta name="robots" content="noindex, follow" />}
         {url && <link rel="canonical" href={url} />}
+        {languages.map((language) => (
+          <link rel="alternate" hrefLang={language.locale} href={language.url} />
+        ))}
+        {/* The page for a reader whose language the site isn't in */}
+        {fallback && <link rel="alternate" hrefLang="x-default" href={fallback.url} />}
         <meta property="og:site_name" content={siteName} />
         <meta property="og:type" content={type} />
         <meta property="og:title" content={title} />
@@ -107,7 +119,11 @@ export function Document(handle: Handle<DocumentProps>) {
     const feedHref = externalUrl(podcastSettings?.feedLink);
 
     return (
-      <html lang={siteSettings?.language || 'en'} data-rmx-preserve-attrs="class">
+      <html
+        // English as the site's settings name it, which may say whose English it is
+        lang={app.locale === DEFAULT_LOCALE ? siteSettings?.language || app.locale : app.locale}
+        data-rmx-preserve-attrs="class"
+      >
         <head>
           <meta charSet="utf-8" />
           <meta name="viewport" content="width=device-width,initial-scale=1" />

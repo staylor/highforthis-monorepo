@@ -106,7 +106,7 @@ export default createController(routes.podcast, {
         >
           <div mix={css({ display: 'grid', gap: '0.75rem' })}>
             {episodes.map(({ node }) => (
-              <Link href={routes.podcast.show.href({ id: node.id })} mix={episodeLink}>
+              <Link href={context.pages.podcast.show.href({ id: node.id })} mix={episodeLink}>
                 <h2 mix={css({ ...cardTitle, ...text.lg })}>{node.title}</h2>
                 {node.description && <p mix={css(cardSummary(3))}>{lines(node.description)}</p>}
               </Link>
@@ -118,7 +118,7 @@ export default createController(routes.podcast, {
           description: podcastSettings?.description,
           image,
           data: podcastSettings?.title
-            ? [podcastSeries(site, podcastSettings, image?.url)]
+            ? [podcastSeries(site, context.pages, podcastSettings, image?.url)]
             : undefined,
         }
       );
@@ -141,7 +141,7 @@ export default createController(routes.podcast, {
         context,
         <Podcast
           eyebrow={context.t('nav.podcast')}
-          back={routes.podcast.index.href()}
+          back={context.pages.podcast.index.href()}
           title={podcast.title}
           description={podcast.description}
         >
@@ -157,14 +157,14 @@ export default createController(routes.podcast, {
           image,
           type: 'article',
           data: [
-            podcastEpisode(site, podcast, {
+            podcastEpisode(site, context.pages, podcast, {
               description: summarize(podcast.description),
               audioUrl: audio ? uploadUrl(audio.destination, audio.fileName, site) : undefined,
               series: root.podcastSettings,
             }),
             breadcrumbs(site, [
-              { name: context.t('nav.podcast'), path: routes.podcast.index.href() },
-              { name: podcast.title, path: routes.podcast.show.href({ id: podcast.id }) },
+              { name: context.t('nav.podcast'), path: context.pages.podcast.index.href() },
+              { name: podcast.title, path: context.pages.podcast.show.href({ id: podcast.id }) },
             ]),
           ],
         }

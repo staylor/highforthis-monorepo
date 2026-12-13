@@ -2,6 +2,7 @@ import { gql } from 'graphql-tag';
 import { html } from 'remix/html-template';
 
 import type { GraphQLClient } from '#/lib/graphql.ts';
+import { inLocale, LOCALES } from '#/lib/locales.ts';
 import { everyPage } from '#/lib/paging.ts';
 import { routes } from '#/routes.ts';
 import type {
@@ -14,7 +15,8 @@ import type {
 
 // The sitemap: every page there is for a search engine to find, which it would otherwise have to
 // reach by following links. Some pages have none to follow: a year's videos are behind a menu, and
-// a show that links to its artist has a page of its own all the same.
+// a show that links to its artist has a page of its own all the same. Each page is there once in
+// each language.
 
 /** As many records as GraphQL answers at a time. A list longer than that is asked for in pages. */
 const PAGE_SIZE = 1000;
@@ -208,12 +210,14 @@ export async function sitemapEntries(gql: GraphQLClient): Promise<SitemapEntry[]
   ];
 }
 
-/** The sitemap as XML: each page's address on the site, and when it changed. */
+/** The sitemap as XML: each page's address on the site in each language, and when it changed. */
 export function sitemapTemplate(site: string, entries: SitemapEntry[]) {
   // html escapes every value in a template, which XML needs as much as HTML does
-  const urls = entries.map(({ path, modified }) => {
+  const urls = entries.flatMap(({ path, modified }) => {
     const changed = modified ? html`<lastmod>${modified}</lastmod>` : null;
-    return String(html`<url><loc>${site}${path}</loc>${changed}</url>`);
+    return LOCALES.map((locale) =>
+      String(html`<url><loc>${site}${inLocale(path, locale)}</loc>${changed}</url>`)
+    );
   });
   // A line for each page, joined here: the formatter reads a template as HTML, where a line
   // break is as good as a space

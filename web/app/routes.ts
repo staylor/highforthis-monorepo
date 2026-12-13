@@ -1,22 +1,16 @@
 import { form, get, post, route } from 'remix/routes';
 
-/**
- * Every route's URL pattern, shared by the server and browser for type-safe hrefs.
- * Optional segments are groups (`(/:year)`) and the catch-all is a named wildcard.
- */
-export const routes = route({
-  assets: get('/assets/*path'),
-  health: get('/health'),
+import type { Locale } from './lib/locales.ts';
+
+// The pages a reader sees, which every language has: English at the site's root, and each of the
+// others under its code.
+const pages = {
   home: get('/'),
   posts: get('/posts'),
   post: get('/post/:slug'),
   artist: get('/artist/:slug'),
   venue: get('/venue/:slug'),
   sphere: get('/sphere'),
-  podcastFeed: get('/podcast.xml'),
-  // For search engines: what not to crawl, and every page there is to find
-  robots: get('/robots.txt'),
-  sitemap: get('/sitemap.xml'),
   podcast: route('/podcast', {
     index: get('/'),
     show: get('/:id'),
@@ -33,6 +27,21 @@ export const routes = route({
   }),
   videos: get('/videos(/:year)'),
   video: get('/video/:slug'),
+};
+
+/**
+ * Every route's URL pattern, shared by the server and browser for type-safe hrefs.
+ * Optional segments are groups (`(/:year)`) and the catch-all is a named wildcard.
+ */
+export const routes = route({
+  assets: get('/assets/*path'),
+  health: get('/health'),
+  ...pages,
+  es: route('/es', pages),
+  podcastFeed: get('/podcast.xml'),
+  // For search engines: what not to crawl, and every page there is to find
+  robots: get('/robots.txt'),
+  sitemap: get('/sitemap.xml'),
   // Signing in to the admin, with an optional error to show: unauthorized, failed or throttled
   login: form('/login(/:error)'),
   // Each form route is a GET page and its POST.
@@ -100,3 +109,9 @@ export const routes = route({
   }),
   notFound: '*path',
 });
+
+/** The pages in one language, for links that stay in it. */
+export type Pages = typeof routes.es | Pick<typeof routes, keyof typeof routes.es>;
+
+/** A language's pages: Spanish's shows are at `pagesIn('es').shows.index.href()`, /es/shows. */
+export const pagesIn = (locale: Locale): Pages => (locale === 'en' ? routes : routes[locale]);

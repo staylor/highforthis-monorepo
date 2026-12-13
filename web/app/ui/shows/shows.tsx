@@ -2,7 +2,8 @@ import { gql } from 'graphql-tag';
 import { css, type Handle, type MixInput, type RemixNode } from 'remix/component';
 
 import type { TFunction } from '#/lib/i18n.ts';
-import { routes } from '#/routes.ts';
+import { DEFAULT_LOCALE, type Locale } from '#/lib/locales.ts';
+import { pagesIn } from '#/routes.ts';
 import type { Attended_ShowsFragment, ShowsGrid_ShowsFragment } from '#/types/graphql.ts';
 import { getApp } from '#/ui/app-context.tsx';
 import { Link } from '#/ui/link.tsx';
@@ -11,7 +12,14 @@ import { SectionHeader } from '#/ui/section-header.tsx';
 import { trans } from '#/ui/trans.tsx';
 
 import { Headliner } from './headliner.tsx';
-import { cell, formatArtists, formatSchedule, formatShowLink, row } from './utils.ts';
+import {
+  cell,
+  formatArtists,
+  formatNumericDay,
+  formatSchedule,
+  formatShowLink,
+  row,
+} from './utils.ts';
 
 export const showsGridFragment = gql`
   fragment ShowsGrid_shows on ShowConnection {
@@ -101,6 +109,8 @@ export const showsHeadings = (t: TFunction): ShowsHeadings => ({
 
 interface ListProps {
   shows: ShowsGrid_ShowsFragment;
+  /** The page's language, for the shows' dates and the links to their pages */
+  locale?: Locale;
   showMonths?: boolean;
   /** Most recent first, as the history goes, rather than soonest first */
   newestFirst?: boolean;
@@ -211,12 +221,12 @@ const plainLink = css({
  */
 export function Shows(
   handle: Handle<
-    Omit<GridProps, 'mix' | 'more' | 'headings'> & {
+    Omit<GridProps, 'mix' | 'more' | 'headings' | 'locale'> & {
       more?: (view: ShowsView) => RemixNode | undefined;
     }
   >
 ) {
-  const { t } = getApp(handle);
+  const { t, locale } = getApp(handle);
 
   return () => {
     const { shows, showMonths = true, newestFirst, previous, more, hideVenue } = handle.props;
@@ -227,6 +237,7 @@ export function Shows(
       <>
         <ShowsGrid
           shows={shows}
+          locale={locale}
           headings={showsHeadings(t)}
           showMonths={showMonths}
           newestFirst={newestFirst}
@@ -237,6 +248,7 @@ export function Shows(
         />
         <ShowsList
           shows={shows}
+          locale={locale}
           newestFirst={newestFirst}
           previous={previous}
           more={more?.('list')}
@@ -301,7 +313,7 @@ export function ShowsGrid(handle: Handle<GridProps>) {
 export function ShowsTable(handle: Handle<Omit<GridProps, 'mix' | 'more'>>) {
   return () => {
     const { shows, headings, showMonths = true, newestFirst = false, previous } = handle.props;
-    const { hideVenue } = handle.props;
+    const { hideVenue, locale = DEFAULT_LOCALE } = handle.props;
     const { years, months } = headed(previous);
     const sorted = [...shows.edges].sort(byDate(newestFirst));
     // The date, the show and, unless it's left out, the venue
@@ -321,7 +333,7 @@ export function ShowsTable(handle: Handle<Omit<GridProps, 'mix' | 'more'>>) {
       rows.push(heading);
     };
     for (const { node } of sorted) {
-      const d = formatSchedule(node.schedule);
+      const d = formatSchedule(node.schedule, locale);
       const month = node.schedule.localDate.slice(0, 7);
       if (!years.has(d.year)) {
         const firstYear = years.size === 0;
@@ -349,7 +361,7 @@ export function ShowsTable(handle: Handle<Omit<GridProps, 'mix' | 'more'>>) {
             <div mix={showCell}>
               <Headliner show={node} size="sm" />
               <div>
-                <Link mix={showLink} href={formatShowLink(node)}>
+                <Link mix={showLink} href={formatShowLink(node, locale)}>
                   {formatArtists(node)}
                 </Link>
                 {!hideVenue && <span mix={venueBelow}>{node.venue.name}</span>}
@@ -358,7 +370,7 @@ export function ShowsTable(handle: Handle<Omit<GridProps, 'mix' | 'more'>>) {
           </td>
           {!hideVenue && (
             <td mix={venueCell}>
-              <Link mix={plainLink} href={routes.venue.href({ slug: node.venue.slug })}>
+              <Link mix={plainLink} href={pagesIn(locale).venue.href({ slug: node.venue.slug })}>
                 {node.venue.name}
               </Link>
             </td>
@@ -404,6 +416,7 @@ export function ShowsListItems(handle: Handle<Omit<ListProps, 'mix'>>) {
   return () => {
     const {
       shows,
+      locale = DEFAULT_LOCALE,
       showMonths = true,
       newestFirst = false,
       previous,
@@ -415,7 +428,7 @@ export function ShowsListItems(handle: Handle<Omit<ListProps, 'mix'>>) {
     return (
       <>
         {sorted.map(({ node }) => {
-          const d = formatSchedule(node.schedule);
+          const d = formatSchedule(node.schedule, locale);
           const month = node.schedule.localDate.slice(0, 7);
           const showRow = (
             <div mix={listRow}>
@@ -423,7 +436,7 @@ export function ShowsListItems(handle: Handle<Omit<ListProps, 'mix'>>) {
               <p mix={css(text.sm)}>
                 <strong mix={css({ fontVariantNumeric: 'tabular-nums' })}>{d.formatted}</strong>
                 <br />
-                <Link mix={showLink} href={formatShowLink(node)}>
+                <Link mix={showLink} href={formatShowLink(node, locale)}>
                   {formatArtists(node)}
                 </Link>
                 {!hideVenue && (
@@ -483,7 +496,7 @@ export function Attended(
     relation: 'artist' | 'venue';
   }>
 ) {
-  const { t } = getApp(handle);
+  const { t, locale, pages } = getApp(handle);
 
   return () => {
     const { shows, relation } = handle.props;
@@ -494,7 +507,7 @@ export function Attended(
       <section mix={css({ marginTop: '3rem' })}>
         <SectionHeader
           label={t('shows.attended.label')}
-          viewAllLink={routes.shows.stats.href({ entity: relation })}
+          viewAllLink={pages.shows.stats.href({ entity: relation })}
           viewAllText={t('entity.stats.view')}
           note={trans(
             t,
@@ -512,20 +525,17 @@ export function Attended(
           )}
           <tbody>
             {shows.edges.map(({ node }) => {
-              const d = formatSchedule(node.schedule);
               const place = [node.venue.city, node.venue.state].filter(Boolean).join(', ');
               return (
                 <tr key={node.id} mix={borderedRow}>
-                  <td mix={dateCell}>
-                    {d.formatted}/{d.year}
-                  </td>
+                  <td mix={dateCell}>{formatNumericDay(node.schedule, locale)}</td>
                   <td mix={cellStyle}>
                     <Link
                       mix={showLink}
                       href={
                         relation === 'artist'
-                          ? routes.venue.href({ slug: node.venue.slug })
-                          : formatShowLink(node)
+                          ? pages.venue.href({ slug: node.venue.slug })
+                          : formatShowLink(node, locale)
                       }
                     >
                       {relation === 'artist' ? node.venue.name : formatArtists(node)}

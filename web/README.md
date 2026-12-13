@@ -11,7 +11,7 @@ A client navigation gets its page with `fetch`, and Remix turns away an answer o
 - **[Remix 3](https://github.com/remix-run/remix)**: routing, server rendering, client entries and the asset server
 - **CSS** from Remix's `css()` mixin in components, which renders each page's rules into its `<head>`, and a few plain stylesheets in `app/styles/public/` (see [Styles](#styles))
 - **GraphQL** through a small `fetch` client (`app/lib/graphql.ts`), on the server only: each request gets its own, so there's no cache to keep. An operation that fails is logged and thrown, so a page whose query fails answers 500. Only the query every page shares (`loadRootData`) is optional, and pages render without it.
-- **[i18next](https://www.i18next.com/)**, on the server, with the site's strings in `app/lib/strings.en.json`; client entries get translated strings as props
+- **[i18next](https://www.i18next.com/)**, on the server, with the site's strings in `app/lib/strings.en.json` and `strings.es.json`; client entries get translated strings as props. A page is in the language of its address (see [Languages](#languages))
 - **OpenObserve browser RUM**, which records page views for the admin dashboard
 
 ## Development
@@ -71,7 +71,16 @@ Signing in is at `/login`, and the admin's pages are under `/admin`.
 - `data`: what the page is about in schema.org's terms, built by `app/lib/structured-data.ts` and carried as one JSON-LD script. A show is a `MusicEvent`, a post a `BlogPosting`, a video a `VideoObject`.
 - `noindex` keeps a page out of search results, as a list's later pages and a year with nothing in it are.
 
-`/robots.txt` keeps crawlers out of the admin and the API and names `/sitemap.xml`, which lists every page there is to find (`app/actions/sitemap.ts`): a new kind of page needs adding there. A path with a slash at its end redirects to the path without it, and `/shows/list`, the calendar's shows as a list, to `/shows`.
+`/robots.txt` keeps crawlers out of the admin and the API and names `/sitemap.xml`, which lists every page there is to find, in each language (`app/actions/sitemap.ts`): a new kind of page needs adding there. A path with a slash at its end redirects to the path without it, and `/shows/list`, the calendar's shows as a list, to `/shows`.
+
+### Languages
+
+The public pages are in English at the site's root and in Spanish under `/es` (`/es/shows`). The admin, the podcast feed and what we write, such as a post, are in English alone. [`TRANSLATIONS.md`](../TRANSLATIONS.md) has the words to use and how to add a language.
+
+- `app/routes.ts` defines the pages once and mounts them twice, and `app/router.ts` maps both to the same actions. The `translations()` middleware reads the language from the request's path and gives each request its `locale`, its `t` and its `pages`, the routes in that language.
+- Link to a page through `pages` (`context.pages`, or `getApp(handle).pages` in a component), so a link from a Spanish page stays in Spanish. A component that renders outside a page, as a frame's rows do, takes the `locale` as a prop and uses `pagesIn(locale)`.
+- Write dates, times and numbers with the helpers in `app/ui/shows/utils.ts`, or `Intl` with `FORMATS[locale]` (`app/lib/locales.ts`).
+- Every page names its address in each language (`<link rel="alternate" hreflang>`), the nav links to the page in the other one, and the sitemap lists each page in both.
 
 ### Styles
 

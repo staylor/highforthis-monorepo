@@ -1,6 +1,7 @@
-import { clockAt, SITE_TIME_ZONE, plainDate } from '@highforthis/shared/time';
+import { clockAt, plainDate } from '@highforthis/shared/time';
 
-import { routes } from '#/routes.ts';
+import { DEFAULT_LOCALE, FORMATS, type Locale } from '#/lib/locales.ts';
+import { pagesIn } from '#/routes.ts';
 import type { Show } from '#/types/graphql.ts';
 import { colorTransition, text } from '#/ui/public/styles.ts';
 
@@ -13,64 +14,104 @@ export const row = {
   },
 };
 
-const monthNames = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-const weekdayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-export function formatClock(time: string) {
-  const [hour, minute] = time.split(':');
-  return `${Number(hour) % 12 || 12}:${minute} ${Number(hour) < 12 ? 'AM' : 'PM'}`;
+// A formatter for each language and set of fields, made the first time it's used. The dates and
+// times it formats are a venue's own, so it reads them as UTC and no clock moves them.
+const formatters = new Map<string, Intl.DateTimeFormat>();
+function format(locale: Locale, fields: Intl.DateTimeFormatOptions, value: Date) {
+  const key = `${locale} ${JSON.stringify(fields)}`;
+  let formatter = formatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(FORMATS[locale], { ...fields, timeZone: 'UTC' });
+    formatters.set(key, formatter);
+  }
+  // With plain spaces, where a language's format has ones that don't break
+  return formatter.format(value).replace(/[\u00a0\u202f]/g, ' ');
 }
 
-function dateParts(d: { month: number; day: number; year: number; dayOfWeek: number }) {
+/**
+ * A date that stands on its own, as a heading or a label does: Spanish writes its days and months
+ * in lower case, and starts a heading with a capital all the same.
+ */
+const heading = (text: string, locale: Locale) =>
+  text.charAt(0).toLocaleUpperCase(FORMATS[locale]) + text.slice(1);
+
+const utcDay = ({ year, month, day }: { year: number; month: number; day: number }) =>
+  new Date(Date.UTC(year, month - 1, day));
+
+/** A time of day as a show's is given: 8:00 PM */
+export function formatClock(time: string, locale: Locale = DEFAULT_LOCALE) {
+  const [hour, minute] = time.split(':');
+  const value = new Date(Date.UTC(2000, 0, 1, Number(hour), Number(minute)));
+  return format(locale, { hour: 'numeric', minute: '2-digit' }, value);
+}
+
+function dateParts(d: { month: number; day: number; year: number }, locale: Locale) {
   const { month, day, year } = d;
+  const value = utcDay(d);
   return {
     month,
     day,
     year,
-    monthName: monthNames[month - 1],
-    weekday: weekdayNames[d.dayOfWeek - 1],
-    formatted: `${String(month).padStart(2, '0')}/${String(day).padStart(2, '0')}`,
+    monthName: heading(format(locale, { month: 'long' }, value), locale),
+    weekday: heading(format(locale, { weekday: 'short' }, value), locale),
+    // The month and the day in the order the language has them: 06/14, or 14/06 in Spanish
+    formatted: format(locale, { month: '2-digit', day: '2-digit' }, value),
   };
 }
 
-export function formatDate(timestamp: number) {
+export function formatDate(timestamp: number, locale: Locale = DEFAULT_LOCALE) {
   const clock = clockAt(timestamp);
-  return { ...dateParts(clock), time: formatClock(clock.toPlainTime().toString()) };
-}
-
-export function formatSchedule(schedule: { localDate: string; localTime?: string | null }) {
   return {
-    ...dateParts(plainDate(schedule.localDate)),
-    time: schedule.localTime ? formatClock(schedule.localTime) : null,
+    ...dateParts(clock, locale),
+    time: formatClock(clock.toPlainTime().toString(), locale),
   };
 }
 
-/** A show's date in words, with its year: June 14, 2030 */
-export function formatDay(schedule: { localDate: string }) {
-  const { monthName, day, year } = dateParts(plainDate(schedule.localDate));
-  return `${monthName} ${day}, ${year}`;
+export function formatSchedule(
+  schedule: { localDate: string; localTime?: string | null },
+  locale: Locale = DEFAULT_LOCALE
+) {
+  return {
+    ...dateParts(plainDate(schedule.localDate), locale),
+    time: schedule.localTime ? formatClock(schedule.localTime, locale) : null,
+  };
 }
 
-const today = new Intl.DateTimeFormat('en-US', {
-  timeZone: SITE_TIME_ZONE,
-  weekday: 'long',
-  month: 'long',
-  day: 'numeric',
-});
-export const formatToday = () => today.format(new Date());
+/** A show's date in words, with its year, as a sentence has it: June 14, 2030 */
+export function formatDay(schedule: { localDate: string }, locale: Locale) {
+  const fields = { month: 'long', day: 'numeric', year: 'numeric' } as const;
+  return format(locale, fields, utcDay(plainDate(schedule.localDate)));
+}
+
+/** A show's date over its own page, with its day of the week: Fri, June 14, 2030 */
+export function formatShowDay(schedule: { localDate: string }, locale: Locale) {
+  const fields = { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' } as const;
+  return heading(format(locale, fields, utcDay(plainDate(schedule.localDate))), locale);
+}
+
+/** A show's date in numbers, with its year: 06/14/2030 */
+export function formatNumericDay(schedule: { localDate: string }, locale: Locale) {
+  const fields = { month: '2-digit', day: '2-digit', year: 'numeric' } as const;
+  return format(locale, fields, utcDay(plainDate(schedule.localDate)));
+}
+
+/** A night's date in as few numbers as say it: 5/16/24, or 16/5/24 in Spanish */
+export function formatShortDay(day: { year: number; month: number; day: number }, locale: Locale) {
+  return format(locale, { month: 'numeric', day: 'numeric', year: '2-digit' }, utcDay(day));
+}
+
+/** A month over its shows: June 2030 */
+export function formatMonth(schedule: { localDate: string }, locale: Locale) {
+  const fields = { month: 'long', year: 'numeric' } as const;
+  return heading(format(locale, fields, utcDay(plainDate(schedule.localDate))), locale);
+}
+
+/** The day it is where the site's shows are, as a sentence has it: Friday, June 14 */
+export function formatToday(locale: Locale) {
+  // The day's own date, read off New York's clocks
+  const fields = { weekday: 'long', month: 'long', day: 'numeric' } as const;
+  return format(locale, fields, utcDay(clockAt(Date.now())));
+}
 
 type ShowLike = Pick<Show, 'id' | 'title' | 'url'> & {
   artists: Array<Pick<Show['artists'][number], 'name' | 'slug'>>;
@@ -101,11 +142,15 @@ export function initials(name: string) {
     .toUpperCase();
 }
 
-/** A show's page, or its artist's when the show is one artist and nothing more. */
-export const formatShowLink = (show: ShowLike) => {
+/**
+ * A show's page, or its artist's when the show is one artist and nothing more, among a language's
+ * pages.
+ */
+export const formatShowLink = (show: ShowLike, locale: Locale = DEFAULT_LOCALE) => {
+  const pages = pagesIn(locale);
   const [artist, ...others] = show.artists;
   if (show.title || show.url || !artist || others.length > 0) {
-    return routes.shows.show.href({ id: show.id });
+    return pages.shows.show.href({ id: show.id });
   }
-  return routes.artist.href({ slug: artist.slug });
+  return pages.artist.href({ slug: artist.slug });
 };

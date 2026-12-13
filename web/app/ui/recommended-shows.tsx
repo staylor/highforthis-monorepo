@@ -1,6 +1,6 @@
 import { css, type Handle } from 'remix/component';
 
-import { routes } from '#/routes.ts';
+import type { Locale } from '#/lib/locales.ts';
 import type { HomeQuery } from '#/types/graphql.ts';
 
 import { getApp } from './app-context.tsx';
@@ -8,19 +8,18 @@ import { Link } from './link.tsx';
 import { card, colorTransition, label, lg, linkHover, merge, sm, text } from './public/styles.ts';
 import { SectionHeader } from './section-header.tsx';
 import { Headliner } from './shows/headliner.tsx';
-import { formatArtists, formatShowLink, formatSchedule } from './shows/utils.ts';
+import { formatArtists, formatMonth, formatShowLink, formatSchedule } from './shows/utils.ts';
 
 type Shows = NonNullable<HomeQuery['shows']>;
 type Edges = Shows['edges'];
 
-function groupShowsByMonth(edges: Edges) {
+function groupShowsByMonth(edges: Edges, locale: Locale) {
   const groups: { key: string; label: string; shows: Edges }[] = [];
   const seen = new Map<string, number>();
 
   for (const edge of edges) {
-    const date = formatSchedule(edge.node.schedule);
-    const key = `${date.year}-${date.month}`;
-    const label = `${date.monthName} ${date.year}`;
+    const key = edge.node.schedule.localDate.slice(0, 7);
+    const label = formatMonth(edge.node.schedule, locale);
 
     if (seen.has(key)) {
       groups[seen.get(key)!].shows.push(edge);
@@ -62,17 +61,17 @@ const showCard = css(
 
 /** The home page's recommended shows, by month. */
 export function RecommendedShows(handle: Handle<{ shows: Shows }>) {
-  const { t } = getApp(handle);
+  const { t, locale, pages } = getApp(handle);
 
   return () => {
     const { shows } = handle.props;
-    const groups = groupShowsByMonth(shows.edges);
+    const groups = groupShowsByMonth(shows.edges, locale);
 
     return (
       <section>
         <SectionHeader
           label={t('shows.recommended')}
-          viewAllLink={routes.shows.index.href()}
+          viewAllLink={pages.shows.index.href()}
           viewAllText={t('shows.fullCalendar')}
         />
         {shows.edges.length === 0 && (
@@ -90,9 +89,9 @@ export function RecommendedShows(handle: Handle<{ shows: Shows }>) {
                 }}
               >
                 {group.shows.map(({ node }) => {
-                  const date = formatSchedule(node.schedule);
+                  const date = formatSchedule(node.schedule, locale);
                   return (
-                    <Link href={formatShowLink(node)} mix={showCard}>
+                    <Link href={formatShowLink(node, locale)} mix={showCard}>
                       {/* As wide as the widest day, so the pictures and names line up */}
                       <div mix={css({ flexShrink: 0, minWidth: '2.25rem', textAlign: 'center' })}>
                         <div
