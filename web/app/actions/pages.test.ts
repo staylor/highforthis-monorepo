@@ -2,6 +2,7 @@
 import * as assert from 'remix/assert';
 import { describe, it, type TestContext } from 'remix/test';
 
+import { inLocale, LOCALES, TRANSLATED_LOCALES, type Locale } from '#/lib/locales.ts';
 import { router } from '#/router.ts';
 import { routes } from '#/routes.ts';
 
@@ -1686,12 +1687,15 @@ describe('what a search engine finds', () => {
       assert.ok(address.startsWith(`${site}/`), address);
       return address.slice(site.length);
     });
-    // Each page, and after it the same page in Spanish
-    const english = paths.filter((_, index) => index % 2 === 0);
-    assert.deepEqual(
-      paths.filter((_, index) => index % 2 === 1),
-      english.map((path) => (path === '/' ? '/es' : `/es${path}`))
-    );
+    // Each page, and after it the same page in each other language
+    const english = paths.filter((_, index) => index % LOCALES.length === 0);
+    TRANSLATED_LOCALES.forEach((locale, at) => {
+      assert.deepEqual(
+        paths.filter((_, index) => index % LOCALES.length === at + 1),
+        english.map((path) => inLocale(path, locale)),
+        locale
+      );
+    });
     assert.deepEqual(english, [
       '/',
       '/shows',
@@ -1766,21 +1770,42 @@ describe('what a search engine finds', () => {
 });
 
 // The same pages under /es, in Spanish. What we wrote ourselves, such as a post, stays in English.
+/** The addresses a page gives for itself in each language. */
+const languages = (html: string) =>
+  Object.fromEntries(
+    Array.from(
+      html.matchAll(/<link rel="alternate" hreflang="([^"]*)" href="([^"]*)"/g),
+      ([, language, href]) => [language, href]
+    )
+  );
+
+/** Every page of the site that a page links to. */
+const internalLinks = (html: string) => [
+  ...new Set(Array.from(html.matchAll(/<a [^>]*href="(\/[^"]*)"/g), ([, href]) => href)),
+];
+
+/** The links on a page that leave its language, which are the ones to it in the others */
+const linksOut = (html: string, locale: Locale) =>
+  internalLinks(html).filter((href) => href !== `/${locale}` && !href.startsWith(`/${locale}/`));
+
+/** The header's list of languages: each one's own name, and the page in it unless this is it. */
+const languageMenu = (html: string) =>
+  Array.from(
+    (/<ul id="languages" popover="auto"[^>]*>(.*?)<\/ul>/s.exec(html)?.[1] ?? '').matchAll(
+      /<li><(?:a href="([^"]*)"|span) lang="([^"]*)"[^>]*>([^<]*)/g
+    ),
+    ([, href, lang, name]) => ({ lang, name, href })
+  );
+
+/** A page's address in each language, as a page in any of them gives it */
+const inEachLanguage = (path: string) => ({
+  ...Object.fromEntries(
+    LOCALES.map((locale) => [locale, `https://highforthis.com${inLocale(path, locale)}`])
+  ),
+  'x-default': `https://highforthis.com${path}`,
+});
+
 describe('the pages in Spanish', () => {
-  /** The addresses a page gives for itself in each language. */
-  const languages = (html: string) =>
-    Object.fromEntries(
-      Array.from(
-        html.matchAll(/<link rel="alternate" hreflang="([^"]*)" href="([^"]*)"/g),
-        ([, language, href]) => [language, href]
-      )
-    );
-
-  /** Every page of the site that a page links to. */
-  const internalLinks = (html: string) => [
-    ...new Set(Array.from(html.matchAll(/<a [^>]*href="(\/[^"]*)"/g), ([, href]) => href)),
-  ];
-
   it('has the home page at /es, with its words, dates and links in Spanish', async (t) => {
     stubGraphQL(t, { App, Home: { videos, posts, shows } });
     const { status, html } = await page(routes.es.home.href());
@@ -1791,11 +1816,8 @@ describe('the pages in Spanish', () => {
 
     // Its own address, and the page's in each language for a search engine to choose from
     assert.equal(canonical(html), 'https://highforthis.com/es');
-    assert.deepEqual(languages(html), {
-      en: 'https://highforthis.com/',
-      es: 'https://highforthis.com/es',
-      'x-default': 'https://highforthis.com/',
-    });
+    assert.deepEqual(languages(html), inEachLanguage('/'));
+    assert.equal(languages(html).es, 'https://highforthis.com/es');
     assert.equal(structured(html).WebSite.inLanguage, 'es');
 
     assert.match(link(html, '/es/podcast') ?? '', /Podcast/);
@@ -1804,30 +1826,39 @@ describe('the pages in Spanish', () => {
       textOf(html),
       /Conciertos recomendados .*Junio de 2030 14 Vie .*Wilco .*Julio de 2030 04 Jue .*Últimos artículos/
     );
-    // Every link stays in Spanish, but the one to this page in English
+    // Every link stays in Spanish, but the ones to this page in the other languages
     assert.match(html, /<a href="\/" lang="en" hreflang="en"[^>]*>English<\/a>/);
     assert.deepEqual(
-      internalLinks(html).filter((href) => href !== '/es' && !href.startsWith('/es/')),
-      ['/']
+      linksOut(html, 'es'),
+      LOCALES.filter((locale) => locale !== 'es').map((locale) => inLocale('/', locale))
     );
     assert.ok(link(html, '/es/artist/wilco') !== undefined);
     assert.ok(link(html, '/es/shows/s3') !== undefined);
     assert.ok(link(html, '/es/post/best-of-2024') !== undefined);
   });
 
-  it('offers a page in English its Spanish, and keeps English as it was', async (t) => {
+  it('offers a page in English each other language, and keeps English as it was', async (t) => {
     stubGraphQL(t, { App, Posts: { posts } });
     const { html } = await page(routes.posts.href());
     assert.match(html, /<html lang="en-US"/);
-    assert.match(html, /<a href="\/es\/posts" lang="es" hreflang="es"[^>]*>Español<\/a>/);
-    assert.deepEqual(languages(html), {
-      en: 'https://highforthis.com/posts',
-      es: 'https://highforthis.com/es/posts',
-      'x-default': 'https://highforthis.com/posts',
-    });
+    // The header's globe opens a list of the languages, each under its own name and a link to
+    // the page in it, but the page's own. The list is a new one on each page, so it doesn't stay
+    // open across a navigation.
+    assert.match(html, /<button type="button" popovertarget="languages" aria-label="Language"/);
+    assert.match(html, /<ul id="languages" popover="auto" data-rmx-key="\/posts"/);
+    assert.deepEqual(languageMenu(html), [
+      { lang: 'en', name: 'English', href: undefined },
+      { lang: 'es', name: 'Español', href: '/es/posts' },
+    ]);
+    assert.match(html, /<span lang="en" aria-current="true"[^>]*>English</);
+    assert.deepEqual(languages(html), inEachLanguage('/posts'));
+    assert.equal(languages(html).es, 'https://highforthis.com/es/posts');
+    // The only links into another language are the ones to this page
     assert.deepEqual(
-      internalLinks(html).filter((href) => href.startsWith('/es')),
-      ['/es/posts']
+      internalLinks(html).filter((href) =>
+        TRANSLATED_LOCALES.some((l) => href.startsWith(`/${l}`))
+      ),
+      TRANSLATED_LOCALES.map((locale) => inLocale('/posts', locale))
     );
   });
 
@@ -1907,8 +1938,8 @@ describe('the pages in Spanish', () => {
     assert.deepEqual(titles(html), ['¡Uy! ¡No encontrado!']);
     assert.match(textOf(html), /Ir al inicio → Calendario completo →/);
     assert.deepEqual(
-      internalLinks(html).filter((href) => href !== '/es' && !href.startsWith('/es/')),
-      ['/no/such/page']
+      linksOut(html, 'es'),
+      LOCALES.filter((locale) => locale !== 'es').map((locale) => inLocale('/no/such/page', locale))
     );
     assert.deepEqual(languages(html), {});
 

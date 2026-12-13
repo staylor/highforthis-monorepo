@@ -113,6 +113,6 @@ The apps have no addresses, and take the device's language. Their dates go throu
 ## Adding a language
 
 1. Add its code to the catalog's `languages` and run `pnpm strings`: it lists every string still to translate. Translate them, add the language's words to the glossary above, and run it again to write the files.
-2. **Site**: add the code to `LOCALES` in `web/app/lib/locales.ts`, with its name in `LANGUAGE_NAMES` and whose dates and numbers it follows in `FORMATS`, and mount its pages in `web/app/routes.ts` (`fr: route('/fr', pages)`). The typecheck asks for each of these, and the router, the nav's links and the sitemap follow from the list.
+2. **Site**: add the code to `LOCALES` in `web/app/lib/locales.ts`, with its name in `LANGUAGE_NAMES` and whose dates and numbers it follows in `FORMATS`, and mount its pages in `web/app/routes.ts` (`fr: route('/fr', pages)`). The typecheck asks for each of these, and the router, the header's list of languages and the sitemap follow from the list.
 
 The apps need nothing more. Android looks for a `values-<language>` folder, and Xcode builds every language the string catalog has; `pnpm strings` also adds the language to the ones the Xcode project lists.

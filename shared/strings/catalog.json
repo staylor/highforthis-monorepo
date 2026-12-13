@@ -576,6 +576,10 @@
       "en": "Home",
       "es": "Inicio"
     },
+    "nav.language": {
+      "en": "Language",
+      "es": "Idioma"
+    },
     "nav.main": {
       "en": "Main",
       "es": "Principal"

@@ -1,0 +1,35 @@
+import { expect, test } from '../support/test.ts';
+import { hydrated } from '../support/ui.ts';
+
+// The header's list of languages is the browser's own popover, with no script of ours. Only a
+// browser can say that it opens, that a language leads to the page in it, and that the list isn't
+// still open over the page it led to.
+
+test('chooses a language from the header’s list, which closes behind it', async ({ page }) => {
+  await page.goto('/shows');
+  const spanish = page.getByRole('link', { name: 'Español' });
+  await expect(spanish).toBeHidden();
+
+  await page.getByRole('button', { name: 'Language' }).click();
+  await expect(page.locator('#languages').getByText('English')).toHaveAttribute(
+    'aria-current',
+    'true'
+  );
+
+  // Once the page has hydrated, the link is followed without leaving the document, which would
+  // close the list by itself
+  await hydrated(page);
+  await spanish.click();
+  await expect(page).toHaveURL('/es/shows');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+  const english = page.getByRole('link', { name: 'English' });
+  await expect(english).toBeHidden();
+
+  // Escape closes it, and leaves the keyboard on its button
+  const button = page.getByRole('button', { name: 'Idioma' });
+  await button.click();
+  await expect(english).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(english).toBeHidden();
+  await expect(button).toBeFocused();
+});
