@@ -114,6 +114,13 @@ class PodcastPlaybackService : MediaLibraryService() {
             pageSize: Int,
             params: LibraryParams?,
         ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+            if (parentId == PODCASTS_ID) {
+                val range =
+                    episodeBrowseRange(page, pageSize)
+                        ?: return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.of(), params))
+                return episodeChildren(range, params)
+            }
+            // The root has one child and any other parent none, so neither has a second page.
             if (page > 0) {
                 return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.of(), params))
             }
@@ -134,18 +141,27 @@ class PodcastPlaybackService : MediaLibraryService() {
                     LibraryResult.ofItemList(ImmutableList.of(podcastsTab), params),
                 )
             }
-            if (parentId != PODCASTS_ID) {
-                return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.of(), params))
-            }
-            return scope.future {
+            return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.of(), params))
+        }
+
+        /**
+         * The episodes in [range], counted from the newest. Media3 rejects a page with more items
+         * than the browser asked for, and the connection pages by cursor rather than by offset, so
+         * this fetches every episode up to the end of the page and keeps the page's own.
+         */
+        private fun episodeChildren(
+            range: IntRange,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
+            scope.future {
                 try {
                     val data =
                         HighForThisClient.shared.data(
-                            PodcastsQuery(after = Optional.absent(), first = 20),
+                            PodcastsQuery(after = Optional.absent(), first = range.last + 1),
                             cachePolicy = CachePolicy.CACHE_FIRST,
                         )
                     val items =
-                        data.podcasts?.edges.orEmpty().map { edge ->
+                        data.podcasts?.edges.orEmpty().drop(range.first).map { edge ->
                             val node = edge.node
                             MediaItem
                                 .Builder()
@@ -168,7 +184,6 @@ class PodcastPlaybackService : MediaLibraryService() {
                     LibraryResult.ofError(SessionError.ERROR_IO)
                 }
             }
-        }
 
         override fun onAddMediaItems(
             mediaSession: MediaSession,
@@ -178,24 +193,27 @@ class PodcastPlaybackService : MediaLibraryService() {
             scope.future {
                 mediaItems
                     .map { item ->
-                        if (item.localConfiguration != null || !item.mediaId.startsWith(EPISODE_PREFIX)) {
+                        if (item.localConfiguration != null) {
                             item
                         } else {
-                            val id = item.mediaId.removePrefix(EPISODE_PREFIX)
                             val podcast =
-                                try {
-                                    HighForThisClient.shared.data(PodcastQuery(id = id)).podcast
-                                } catch (ce: CancellationException) {
-                                    throw ce
-                                } catch (_: Throwable) {
+                                if (item.mediaId.startsWith(EPISODE_PREFIX)) {
+                                    try {
+                                        val id = item.mediaId.removePrefix(EPISODE_PREFIX)
+                                        HighForThisClient.shared.data(PodcastQuery(id = id)).podcast
+                                    } catch (ce: CancellationException) {
+                                        throw ce
+                                    } catch (_: Throwable) {
+                                        null
+                                    }
+                                } else {
                                     null
                                 }
-                            val playable = podcast?.let { PodcastEpisode.playable(it) }
-                            if (playable != null) {
-                                playable.toMediaItem()
-                            } else {
-                                item
-                            }
+                            // ExoPlayer throws on the session's thread when it is given an item without a
+                            // URI, so a request with an item that cannot be resolved fails, as the default
+                            // callback's does.
+                            podcast?.let { PodcastEpisode.playable(it) }?.toMediaItem()
+                                ?: throw UnsupportedOperationException("No audio for media item ${item.mediaId}")
                         }
                     }.toMutableList()
             }
@@ -208,6 +226,24 @@ class PodcastPlaybackService : MediaLibraryService() {
         private const val PODCASTS_ID = "podcasts"
         private const val EPISODE_PREFIX = "episode:"
     }
+}
+
+/** How many of the newest episodes a media browser can list. */
+internal const val MAX_BROWSABLE_EPISODES = 100
+
+/**
+ * The episodes, counted from the newest, on a media browser's [page] of [pageSize], or null when
+ * the page starts past the last browsable episode. A browser that doesn't page asks for a single
+ * page of `Int.MAX_VALUE`.
+ */
+internal fun episodeBrowseRange(
+    page: Int,
+    pageSize: Int,
+): IntRange? {
+    if (page < 0 || pageSize < 1) return null
+    val start = page.toLong() * pageSize
+    val end = minOf(start + pageSize, MAX_BROWSABLE_EPISODES.toLong())
+    return if (start < end) start.toInt() until end.toInt() else null
 }
 
 internal fun PlayableEpisode.toMediaItem(): MediaItem =
@@ -242,20 +278,21 @@ class Media3PlaybackEngine(
         object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 syncMediaItemIfNeeded()
-                callbacks?.onPlaybackStateChanged(
-                    isPlaying = isPlaying,
-                    durationSeconds = durationSeconds(),
-                )
+                reportPlaybackState()
+            }
+
+            override fun onPlayWhenReadyChanged(
+                playWhenReady: Boolean,
+                reason: Int,
+            ) {
+                reportPlaybackState()
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_READY) {
                     failed = false
                     syncMediaItemIfNeeded()
-                    callbacks?.onPlaybackStateChanged(
-                        isPlaying = controller?.isPlaying == true,
-                        durationSeconds = durationSeconds(),
-                    )
+                    reportPlaybackState()
                 } else if (playbackState == Player.STATE_ENDED) {
                     callbacks?.onPlaybackEnded()
                 }
@@ -282,6 +319,18 @@ class Media3PlaybackEngine(
                 callbacks?.onPlaybackFailed(PlaybackUnavailableException(cause = error))
             }
         }
+
+    /**
+     * Reports [isActivelyPlaying] rather than the player's `isPlaying`, which is false while it
+     * buffers after a seek or a stall although playback goes on, and which doesn't change when
+     * playback is paused or resumed during that buffering.
+     */
+    private fun reportPlaybackState() {
+        callbacks?.onPlaybackStateChanged(
+            isPlaying = isActivelyPlaying(),
+            durationSeconds = durationSeconds(),
+        )
+    }
 
     private fun syncMediaItemIfNeeded(item: MediaItem? = controller?.currentMediaItem) {
         val current = item ?: return
@@ -423,7 +472,13 @@ class Media3PlaybackEngine(
                 }
             built.addListener(playerListener)
             controller = built
-            syncMediaItemIfNeeded(built.currentMediaItem)
+            // The session can already hold an episode another controller started. Adopt it unless
+            // a different episode was asked for while connecting, which activate() then loads.
+            val requested = pendingEpisode
+            val current = built.currentMediaItem
+            if (requested == null || current?.mediaId == "episode:${requested.id}") {
+                syncMediaItemIfNeeded(current)
+            }
             built
         }
 }

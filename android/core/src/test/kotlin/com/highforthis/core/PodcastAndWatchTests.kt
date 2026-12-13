@@ -7,9 +7,11 @@ import com.highforthis.core.model.PlayableEpisode
 import com.highforthis.core.model.PodcastEpisode
 import com.highforthis.core.model.WatchShowDestination
 import com.highforthis.core.model.WatchShowLink
+import com.highforthis.core.playback.MAX_BROWSABLE_EPISODES
 import com.highforthis.core.playback.PlaybackEngine
 import com.highforthis.core.playback.PlaybackEngineCallbacks
 import com.highforthis.core.playback.PodcastPlayer
+import com.highforthis.core.playback.episodeBrowseRange
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -110,6 +112,25 @@ class PodcastAndWatchTests {
         assertEquals("2:05", PodcastEpisode.formatElapsed(125.0))
         assertEquals("1:02:05", PodcastEpisode.formatElapsed(3_725.0))
         assertEquals("Line one line two", PodcastEpisode.preview("  Line one\n\t  line   two  "))
+    }
+
+    @Test
+    fun episodeBrowsePagesNeverExceedTheSizeAskedForAndEndAtTheLimit() {
+        // A browser that doesn't page asks for one page of Int.MAX_VALUE.
+        assertEquals(0 until MAX_BROWSABLE_EPISODES, episodeBrowseRange(page = 0, pageSize = Int.MAX_VALUE))
+        assertNull(episodeBrowseRange(page = 1, pageSize = Int.MAX_VALUE))
+
+        assertEquals(0 until 10, episodeBrowseRange(page = 0, pageSize = 10))
+        assertEquals(30 until 40, episodeBrowseRange(page = 3, pageSize = 10))
+        assertEquals(20 until 40, episodeBrowseRange(page = 1, pageSize = 20))
+
+        // The last page stops at the limit, and the pages after it are empty.
+        assertEquals(90 until MAX_BROWSABLE_EPISODES, episodeBrowseRange(page = 6, pageSize = 15))
+        assertNull(episodeBrowseRange(page = 10, pageSize = 10))
+        assertNull(episodeBrowseRange(page = Int.MAX_VALUE, pageSize = Int.MAX_VALUE))
+
+        assertNull(episodeBrowseRange(page = -1, pageSize = 10))
+        assertNull(episodeBrowseRange(page = 0, pageSize = 0))
     }
 
     @Test

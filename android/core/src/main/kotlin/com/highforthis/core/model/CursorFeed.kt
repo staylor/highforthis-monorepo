@@ -53,6 +53,7 @@ class CursorFeed<Filter, Item>(
     private var pagePolicy: CachePolicy = CachePolicy.CACHE_FIRST
     private var failedRequest: Request<Filter>? = null
     private var loadError: Throwable? = null
+    private var loadedGeneration: Int? = null
 
     private val _state = MutableStateFlow(CursorFeedSnapshot<Filter, Item>())
     val state: StateFlow<CursorFeedSnapshot<Filter, Item>> = _state.asStateFlow()
@@ -78,16 +79,31 @@ class CursorFeed<Filter, Item>(
     val error: Throwable?
         get() = _state.value.error
 
+    /**
+     * Loads the first page for [filter], unless that filter has already loaded or is loading.
+     * [refresh] loads it from the network regardless, and so does a [generation] (the app's
+     * [FreshnessPolicy.generation]) other than the one the feed last loaded in. The feed keeps
+     * the generation itself, so a retained feed that was off screen when the app came back
+     * still refreshes the next time its screen loads it.
+     */
     suspend fun load(
         filter: Filter,
         refresh: Boolean = false,
+        generation: Int? = null,
     ) {
         val replacing: Boolean
         val request: Request<Filter>
         synchronized(lock) {
+            val previousGeneration = loadedGeneration
+            if (generation != null) {
+                loadedGeneration = generation
+            }
+            val fromNetwork =
+                refresh || (generation != null && previousGeneration != null && previousGeneration != generation)
+
             val current = _state.value
             val sameFilter = activeFilter == filter
-            if (!refresh && sameFilter && (current.hasLoaded || loads.isLoading)) {
+            if (!fromNetwork && sameFilter && (current.hasLoaded || loads.isLoading)) {
                 return
             }
 
@@ -102,7 +118,7 @@ class CursorFeed<Filter, Item>(
                 pagePolicy = CachePolicy.CACHE_FIRST
             }
 
-            val policy = if (refresh) CachePolicy.NETWORK_ONLY else CachePolicy.CACHE_FIRST
+            val policy = if (fromNetwork) CachePolicy.NETWORK_ONLY else CachePolicy.CACHE_FIRST
             request = Request(filter = filter, cursor = null, policy = policy)
         }
         runRequest(
