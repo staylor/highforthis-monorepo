@@ -29,6 +29,13 @@ const ANDROID_APPS = ['app', 'wear', 'tv'];
 const APP_FIELDS = ['note', 'translate', 'apple', 'android', 'reword'];
 /** The plural forms there are, in the order CLDR lists them */
 const FORMS = ['zero', 'one', 'two', 'few', 'many', 'other'];
+/** English that means something else in another place, so its translations may differ */
+const AMBIGUOUS = new Set([
+  // A heading for statistics about shows, and a button that shows statistics
+  'show stats',
+  // How many videos there are, and the videos of a year
+  '{} videos',
+]);
 
 const isText = (value: unknown): value is Text =>
   typeof value === 'string' ||
@@ -305,11 +312,25 @@ export function generate(catalog: Catalog): Map<string, string> {
 
 const list = (items: Iterable<string>) => [...items].join(', ');
 
+/** The tags a site string marks its text up with: <Bold>, <strong> */
+const tagsOf = (text: string) =>
+  list(Array.from(text.matchAll(/<\/?\w+>/g), ([tag]) => tag).toSorted());
+
+/** A text as it compares with another: what it fills in, quotes, case and spacing aside */
+const comparable = (text: string) =>
+  text
+    .replaceAll(PLACEHOLDER, '{}')
+    .replaceAll(/[‘’]/g, "'")
+    .replaceAll(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+
 /** What is wrong with one string's texts, each as a line that starts with where it is */
 function textProblems(catalog: Catalog, where: string, entry: Entry, source: Text): string[] {
   const found: string[] = [];
   const [sourceLanguage, ...others] = catalog.languages;
   const filled = new Set(argumentsOf(source).map(({ name }) => name));
+  const tags = tagsOf(forms(source)[0][1]);
   const languages = entry.translate === false ? [sourceLanguage] : catalog.languages;
   for (const language of others.filter((other) => !languages.includes(other))) {
     if (entry[language] !== undefined) {
@@ -354,6 +375,9 @@ function textProblems(catalog: Catalog, where: string, entry: Entry, source: Tex
       if (missing.length > 0) {
         found.push(`${at} leaves out ${list(missing)}`);
       }
+      if (tagsOf(each) !== tags) {
+        found.push(`${at} has the tags ${tagsOf(each) || 'none'}, not ${tags || 'none'}`);
+      }
       if (each !== each.trim() || each === '') {
         found.push(`${at} is empty, or starts or ends with a space`);
       }
@@ -363,9 +387,56 @@ function textProblems(catalog: Catalog, where: string, entry: Entry, source: Tex
 }
 
 /**
+ * Where one English text is translated two ways. "Load More" is one string wherever it is, on the
+ * site or in an app, so it has one translation: case, spacing and what it fills in aside. An
+ * Android app's rewording of a string is free to differ from it.
+ */
+function inconsistencies(catalog: Catalog): string[] {
+  const [sourceLanguage, ...others] = catalog.languages;
+  const entries = [
+    ...Object.entries(catalog.apps).map(([id, entry]) => [`apps.${id}`, entry] as const),
+    ...Object.entries(catalog.web).map(([key, entry]) => [`web.${key}`, entry] as const),
+  ];
+  const found: string[] = [];
+  for (const language of others) {
+    // Each English text, with every way it's translated and where
+    const ways = new Map<string, Map<string, string[]>>();
+    for (const [where, entry] of entries) {
+      const source = textIn(entry, sourceLanguage);
+      const translation = textIn(entry, language);
+      if (source === undefined || translation === undefined) {
+        continue;
+      }
+      for (const [form, english] of forms(source)) {
+        const translated = typeof translation === 'string' ? translation : translation[form];
+        if (typeof translation !== typeof source || translated === undefined) {
+          continue;
+        }
+        if (AMBIGUOUS.has(comparable(english))) {
+          continue;
+        }
+        const byTranslation = ways.get(comparable(english)) ?? new Map<string, string[]>();
+        const places = byTranslation.get(comparable(translated)) ?? [];
+        byTranslation.set(comparable(translated), [...places, where]);
+        ways.set(comparable(english), byTranslation);
+      }
+    }
+    for (const [english, byTranslation] of ways) {
+      if (byTranslation.size > 1) {
+        const each = [...byTranslation].map(([text, places]) => `"${text}" (${list(places)})`);
+        found.push(
+          `"${english}" is translated ${byTranslation.size} ways in ${language}: ${each.join(' and ')}`
+        );
+      }
+    }
+  }
+  return found;
+}
+
+/**
  * What is wrong with a catalog, one line for each problem: a string without a text in one of the
  * languages, plural forms a language needs or doesn't have, a placeholder English doesn't fill
- * in, a name two strings share, and a field that isn't one.
+ * in, a name two strings share, a field that isn't one, and English translated two ways.
  */
 export function problems(catalog: Catalog): string[] {
   const found: string[] = [];
@@ -446,5 +517,5 @@ export function problems(catalog: Catalog): string[] {
     }
     found.push(...textProblems(catalog, where, entry, source));
   }
-  return found;
+  return [...found, ...inconsistencies(catalog)];
 }
