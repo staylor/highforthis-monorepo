@@ -1,36 +1,64 @@
 # Translations
 
-The site and the Apple and Android apps are in English and Spanish. English is the source, and each surface keeps its strings in its platform's own format, with a check that holds the three to the same wording.
+The site and the Apple and Android apps are in English and Spanish. Every string is written once, in [`shared/strings/catalog.json`](./shared/strings/catalog.json), and `pnpm strings` generates the file each platform reads from it.
 
 ## What is translated
 
 - **The interface**: labels, headings, buttons, page titles and descriptions, and how dates, times and numbers are written.
 - **Not what we write**: a post, a podcast episode's notes, and the site's title and tagline stay in English in every language. So do the names of artists, venues, shows and songs, and "High for This".
-- **Not the admin**: it is in English alone (`web/app/lib/admin/strings.en.json`).
+- **Not the admin**: it is in English alone (`web/app/lib/admin/strings.en.json`), and isn't in the catalog.
 
-## Where the strings are
+## The catalog
 
-| Surface | English | Spanish | Who picks the language |
-| --- | --- | --- | --- |
-| Site | `web/app/lib/strings.en.json` | `web/app/lib/strings.es.json` | The address: `/shows` is English and `/es/shows` Spanish |
-| Apple apps | `apple/HighForThis/Localizable.xcstrings` | The same file's `es` localizations | The device |
-| Android apps | `android/core/src/main/res/values/strings.xml` | `android/core/src/main/res/values-es/strings.xml` | The device |
+```json
+{
+  "languages": ["en", "es"],
+  "apps": {
+    "loadMore": { "en": "Load More", "es": "Cargar más" },
+    "dateAndShow": { "note": "A show's date and who plays.", "en": "{date} · {show}", "es": "{date} · {show}" },
+    "showCount": {
+      "en": { "one": "{count} show", "other": "{count} shows" },
+      "es": { "one": "{count} concierto", "many": "{count} de conciertos", "other": "{count} conciertos" }
+    }
+  },
+  "web": {
+    "shows.at": { "en": "{name} at {venue}", "es": "{name} en {venue}" },
+    "nav.shows": { "sameAs": "shows" }
+  }
+}
+```
 
-The watch and the TV reword a few Android strings in their own `strings.xml`. An app that rewords a string rewords it in each language too (`android/wear/src/main/res/values-es/strings.xml`).
+- **`apps`** has the strings of the Apple and Android apps. A string's id is its key in the Apple catalog, and in snake case its name in Android's resources: `showHistoryTitle` is `show_history_title`.
+- **`web`** has the site's strings, by their i18next key. One that reads the same as an app's string says so with `sameAs`, and has no text of its own.
+- **Placeholders** are named: `{date}`. One that is a whole number says so, `{rank, number}`, and a plural's `{count}` always is. The generator writes them as each platform does: `{{date}}`, `%1$@` and `%1$s`.
+- **Plurals** have a text for each form the language has. Spanish has `one`, `many` and `other`.
+- **`note`** tells a translator where a string is used. It becomes the Apple catalog's comment.
 
-## The check
+A few fields say where an app string goes, for the ones that aren't in every app:
 
-`shared/src/translations.ts` reads all three and its test fails, with a line for each problem, when:
+| Field | Means |
+| --- | --- |
+| `"apple": false`, `"android": false` | Only the other platform has it |
+| `"android": "opens_youtube"`, `"apple": "…"` | Its name there, when it isn't the id's |
+| `"translate": false` | English alone, such as the app's name |
+| `"reword": { "wear": { "en": "…", "es": "…" } }` | An Android app's own wording: `app`, `wear` or `tv` |
 
-- a string has no translation in a language its surface has others in;
-- a translation is of a string that is gone;
-- a translation leaves out a placeholder English fills in, or has one English doesn't (`{{count}}`, `%1$s`, `%@`, `<strong>`);
-- a plural lacks a form its language needs, or has one it doesn't. Spanish needs `one`, `many` and `other`;
-- the same English is translated two ways, on one surface or across them. Case, spacing and placeholders aside, "Load More" is one string wherever it is.
+## The generated files
 
-Run it with `pnpm --filter @highforthis/shared test`. CI runs it whenever any of the string files change.
+| Platform | Files | Who picks the language |
+| --- | --- | --- |
+| Site | `web/app/lib/strings.<language>.json` | The address: `/shows` is English and `/es/shows` Spanish |
+| Apple apps | `apple/HighForThis/Localizable.xcstrings` | The device |
+| Android apps | `android/<module>/src/main/res/values[-<language>]/strings.xml` | The device |
 
-Two kinds of string may differ on purpose. An Android app's rewording is free to differ from the string it rewords. English that means two things is listed in `AMBIGUOUS` in `translations.ts`, with what the two are: "Show Stats" is a heading on one screen and a button on another.
+They are committed, so Xcode, Gradle and the site read them as they always did and no build runs the generator. **Don't edit them**: change the catalog and run `pnpm strings`. `pnpm strings --check` writes nothing and says which files aren't what the catalog makes.
+
+## The checks
+
+`pnpm --filter @highforthis/shared test` runs both, and CI runs it whenever the catalog or a generated file changes.
+
+- **The catalog** (`shared/src/string-catalog.ts`) fails when a string has no text in a language, a plural lacks a form its language needs, a translation fills in a placeholder English doesn't or leaves one out, two strings share a name, or a generated file isn't what the catalog makes.
+- **The files** (`shared/src/translations.ts`) fails when the same English is translated two ways, on one platform or across them. Case, spacing and placeholders aside, "Load More" is one string wherever it is. English that means two things is listed in `AMBIGUOUS` there, with what the two are.
 
 ## Spanish
 
@@ -62,11 +90,11 @@ Neutral Latin American Spanish (`es`), speaking to the reader as "tú". Headings
 
 ## Adding a string
 
-Add it in English and in every other language, in the same change: the check fails until each has it. Use the glossary's words, and the wording another surface already has for the same English.
+1. Add it to the catalog, in every language, using the glossary's words. Look for one that already says it: a site string can be the `sameAs` an app's.
+2. Run `pnpm strings`, and commit the catalog with the files it wrote.
+3. Use it as each platform does: `t('shows.at', …)` on the site, the generated symbol in Swift, `R.string.show_history_title` in Kotlin.
 
-- **Site**: both `strings.*.json` files, under the same key. A plural has a key for each form: `count_one`, `count_many` and `count_other`. Don't put a date, a number or a link's path in a string or in a component: see [the site's pages](#the-sites-pages).
-- **Apple**: `Localizable.xcstrings`, under a symbolic key, with an `es` localization. See [`apple/AGENTS.md`](./apple/AGENTS.md).
-- **Android**: `:core`'s `values/strings.xml` and `values-es/strings.xml`, under the same name. See [`android/AGENTS.md`](./android/AGENTS.md).
+Don't put a date, a number or a link's path in a string or in a component: see [the site's pages](#the-sites-pages).
 
 ## The site's pages
 
@@ -81,9 +109,8 @@ The apps have no addresses, and take the device's language. Their dates go throu
 
 ## Adding a language
 
-1. **Site**: add its code to `LOCALES`, `LANGUAGE_NAMES` and `FORMATS` in `web/app/lib/locales.ts`, mount the pages under it in `web/app/routes.ts` (`fr: route('/fr', pages)`), map them in `web/app/router.ts` as Spanish's are, and add `strings.<code>.json`.
-2. **Apple**: add the language to the project (`knownRegions`) and a localization for each string in the catalog.
-3. **Android**: add `values-<code>/strings.xml` to `:core`, and to `:wear` and `:tv` for the strings they reword.
-4. Add the language's words to the glossary above, and run the check: it lists every string still to translate.
+1. Add its code to the catalog's `languages` and run `pnpm strings`: it lists every string still to translate. Translate them, add the language's words to the glossary above, and run it again to write the files.
+2. **Site**: add the code to `LOCALES`, `LANGUAGE_NAMES` and `FORMATS` in `web/app/lib/locales.ts`, mount the pages under it in `web/app/routes.ts` (`fr: route('/fr', pages)`), and map them in `web/app/router.ts` as Spanish's are.
+3. **Apple**: add the language to the project's `knownRegions`.
 
-A surface can have a language before the others do. The check asks each surface only for the languages it has begun.
+Android needs nothing more: a `values-<language>` folder is all it looks for.

@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from shared/strings/catalog.json by `pnpm strings`. Edit the catalog, not this file. -->
 <resources>
     <string name="shows">Conciertos</string>
     <string name="recommended_shows">Conciertos recomendados</string>
@@ -13,7 +14,6 @@
     <string name="now_playing">Reproduciendo</string>
     <string name="done">Listo</string>
     <string name="navigate_back">Atrás</string>
-
     <string name="loading">Cargando…</string>
     <string name="load_more">Cargar más</string>
     <string name="try_again">Reintentar</string>
@@ -27,7 +27,6 @@
     <string name="no_posts">No hay artículos.</string>
     <string name="no_videos">No hay videos.</string>
     <string name="no_stats">No hay estadísticas.</string>
-
     <string name="artist">Artista</string>
     <string name="venue">Recinto</string>
     <string name="album">Álbum</string>
@@ -47,7 +46,6 @@
     <string name="filter_by_year">Filtrar por año</string>
     <string name="all_years">Todos los años</string>
     <string name="directions_unavailable">Mapas no pudo abrir las indicaciones para llegar a este recinto.</string>
-
     <string name="play">Reproducir</string>
     <string name="pause">Pausar</string>
     <string name="skip_backward">Retroceder 15 segundos</string>
@@ -58,7 +56,6 @@
     <string name="stop_playback">Detener la reproducción</string>
     <string name="audio_unavailable">El audio de este episodio no está disponible.</string>
     <string name="playback_unavailable">No se pudo reproducir este episodio. Revisa tu conexión e inténtalo de nuevo.</string>
-
     <string name="stats_eyebrow">Estuvimos ahí</string>
     <string name="stats_for">Estadísticas de conciertos por</string>
     <string name="artists">Artistas</string>
@@ -71,11 +68,9 @@
     <string name="once">Una vez</string>
     <string name="twice">Dos veces</string>
     <string name="rank_format">#%1$d</string>
-
     <string name="date_and_duration">%1$s · %2$s</string>
     <string name="date_and_venue">%1$s · %2$s</string>
     <string name="date_and_show">%1$s · %2$s</string>
-
     <string name="next_show">Próximo concierto</string>
     <string name="next_show_description">Tu próximo concierto recomendado en High For This.</string>
     <string name="open_shows">Abrir conciertos</string>

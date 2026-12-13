@@ -1,36 +1,55 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "nextShow" : {
+    "albumOnAppleMusic" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : { "state" : "translated", "value" : "Next Show" }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Album on Apple Music"
+          }
         },
         "es" : {
-          "stringUnit" : { "state" : "translated", "value" : "Próximo concierto" }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Álbum en Apple Music"
+          }
         }
       }
     },
-    "nextShowDescription" : {
+    "allYears" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : { "state" : "translated", "value" : "See the next recommended show and open its details." }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All Years"
+          }
         },
         "es" : {
-          "stringUnit" : { "state" : "translated", "value" : "Consulta el próximo concierto recomendado y abre sus detalles." }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos los años"
+          }
         }
       }
     },
-    "openShows" : {
+    "alsoOnTheBill" : {
+      "comment" : "The heading over the rest of the artists we've seen, billed like a festival poster.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : { "state" : "translated", "value" : "Open Shows" }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Also on the Bill"
+          }
         },
         "es" : {
-          "stringUnit" : { "state" : "translated", "value" : "Abrir conciertos" }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También en el cartel"
+          }
         }
       }
     },
@@ -38,257 +57,167 @@
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : { "state" : "translated", "value" : "High For This" }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "High For This"
+          }
         }
       },
       "shouldTranslate" : false
     },
-    "refresh" : {
+    "artist" : {
+      "comment" : "The line over an artist's name on their page.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : { "state" : "translated", "value" : "Refresh" }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Artist"
+          }
         },
         "es" : {
-          "stringUnit" : { "state" : "translated", "value" : "Actualizar" }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Artista"
+          }
+        }
+      }
+    },
+    "artists" : {
+      "comment" : "The choice of the artists' stats, and how many artists we've seen in all.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Artists"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Artistas"
+          }
+        }
+      }
+    },
+    "artistWebsite" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Artist Website"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitio web del artista"
+          }
+        }
+      }
+    },
+    "attended" : {
+      "comment" : "The heading over the shows we've been to by an artist or at a venue.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attended"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asistimos"
+          }
+        }
+      }
+    },
+    "audioUnavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio is unavailable for this episode."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El audio de este episodio no está disponible."
+          }
+        }
+      }
+    },
+    "capacity %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capacity: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capacidad: %@"
+          }
+        }
+      }
+    },
+    "couldNotLoad" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t Load"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo cargar"
+          }
         }
       }
     },
     "couldNotLoadNextPage" : {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The next page could not be loaded. Please try again."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No se pudo cargar la página siguiente. Inténtalo de nuevo."
-          }
-        }
-      }
-    },
-    "loading" : {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Loading…"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cargando…"
-          }
-        }
-      }
-    },
-    "loadMore" : {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Load More"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cargar más"
-          }
-        }
-      }
-    },
-    "viewAllShows" : {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "View All Shows"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ver todos los conciertos"
-          }
-        }
-      }
-    },
-    "opensYouTube" : {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Opens on YouTube"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se abre en YouTube"
-          }
-        }
-      }
-    },
-    "directionsUnavailable" : {
-      "comment" : "An alert in CarPlay when Maps can't open directions to a show's venue.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Maps couldn't open directions to this venue."
+            "value" : "The next page could not be loaded. Please try again."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mapas no pudo abrir las indicaciones para llegar a este recinto."
+            "value" : "No se pudo cargar la página siguiente. Inténtalo de nuevo."
           }
         }
       }
     },
-    "playbackUnavailable" : {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This episode could not be played. Check your connection and try again."
+    "dateAndDuration %@ %@" : {
+      "comment" : "When an episode was posted and how long it is, in one line.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No se pudo reproducir este episodio. Revisa tu conexión e inténtalo de nuevo."
-          }
-        }
-      }
-    },
-    "playbackPosition" : {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Playback Position"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Posición de reproducción"
-          }
-        }
-      }
-    },
-    "skipBackward" : {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Back 15 Seconds"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retroceder 15 segundos"
-          }
-        }
-      }
-    },
-    "skipForward" : {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Forward 15 Seconds"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Adelantar 15 segundos"
-          }
-        }
-      }
-    },
-    "preparingPlayback" : {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Preparing Playback…"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Preparando la reproducción…"
-          }
-        }
-      }
-    },
-    "openPlayer" : {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open playback controls"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abrir los controles de reproducción"
-          }
-        }
-      }
-    },
-    "stopPlayback" : {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stop Playback"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Detener la reproducción"
-          }
-        }
-      }
-    },
-    "nowPlaying" : {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Now Playing"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reproduciendo"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
           }
         }
       }
@@ -329,121 +258,72 @@
         }
       }
     },
+    "directionsUnavailable" : {
+      "comment" : "An alert in CarPlay when Maps can't open directions to a show's venue.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maps couldn’t open directions to this venue."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mapas no pudo abrir las indicaciones para llegar a este recinto."
+          }
+        }
+      }
+    },
     "done" : {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Done"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Listo"
-          }
-        }
-      }
-    },
-    "audioUnavailable" : {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Audio is unavailable for this episode."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El audio de este episodio no está disponible."
-          }
-        }
-      }
-    },
-    "albumOnAppleMusic" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Album on Apple Music"
+            "value" : "Done"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Álbum en Apple Music"
+            "value" : "Listo"
           }
         }
       }
     },
-    "allYears" : {
+    "eventWebsite" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "All Years"
+            "value" : "Event Website"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Todos los años"
+            "value" : "Sitio web del evento"
           }
         }
       }
     },
-    "artistWebsite" : {
+    "everywhereElse" : {
+      "comment" : "The heading over the rest of the venues we've been to.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Artist Website"
+            "value" : "And Everywhere Else"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sitio web del artista"
-          }
-        }
-      }
-    },
-    "capacity %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Capacity: %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Capacidad: %@"
-          }
-        }
-      }
-    },
-    "couldNotLoad" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn’t Load"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se pudo cargar"
+            "value" : "Y en todos los demás"
           }
         }
       }
@@ -482,6 +362,40 @@
         }
       }
     },
+    "loading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cargando…"
+          }
+        }
+      }
+    },
+    "loadMore" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Load More"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cargar más"
+          }
+        }
+      }
+    },
     "missingData" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -495,6 +409,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El servidor no envió nada que mostrar."
+          }
+        }
+      }
+    },
+    "mostSeen" : {
+      "comment" : "The heading over the artists we've seen at the most shows.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Most Seen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más vistos"
+          }
+        }
+      }
+    },
+    "mostVisited" : {
+      "comment" : "The heading over the venues we've been to for the most shows.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Most Visited"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más visitados"
+          }
+        }
+      }
+    },
+    "nextShow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next Show"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Próximo concierto"
+          }
+        }
+      }
+    },
+    "nextShowDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See the next recommended show and open its details."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consulta el próximo concierto recomendado y abre sus detalles."
           }
         }
       }
@@ -601,6 +585,41 @@
         }
       }
     },
+    "nowPlaying" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Now Playing"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reproduciendo"
+          }
+        }
+      }
+    },
+    "once" : {
+      "comment" : "The heading over the artists or venues we've seen at one show.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Once"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una vez"
+          }
+        }
+      }
+    },
     "openInMaps" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -614,6 +633,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrir en Mapas"
+          }
+        }
+      }
+    },
+    "openPlayer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open playback controls"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir los controles de reproducción"
+          }
+        }
+      }
+    },
+    "openShows" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Shows"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir conciertos"
+          }
+        }
+      }
+    },
+    "opensYouTube" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens on YouTube"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se abre en YouTube"
           }
         }
       }
@@ -635,6 +705,24 @@
         }
       }
     },
+    "placeAndYears %@ %@" : {
+      "comment" : "Where a venue is and the years of its first show and its latest, in one line.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
     "play" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -648,6 +736,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reproducir"
+          }
+        }
+      }
+    },
+    "playbackPosition" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playback Position"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Posición de reproducción"
+          }
+        }
+      }
+    },
+    "playbackUnavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This episode could not be played. Check your connection and try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo reproducir este episodio. Revisa tu conexión e inténtalo de nuevo."
           }
         }
       }
@@ -703,6 +825,41 @@
         }
       }
     },
+    "preparingPlayback" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparing Playback…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparando la reproducción…"
+          }
+        }
+      }
+    },
+    "rank %lld" : {
+      "comment" : "A place on the stats' leaderboard, as VoiceOver reads it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Number %lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Número %lld"
+          }
+        }
+      }
+    },
     "recommendedShows" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -720,158 +877,19 @@
         }
       }
     },
-    "showHistory" : {
+    "refresh" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "History"
+            "value" : "Refresh"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Historial"
-          }
-        }
-      }
-    },
-    "shows" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shows"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conciertos"
-          }
-        }
-      }
-    },
-    "tryAgain" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Try Again"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reintentar"
-          }
-        }
-      }
-    },
-    "venueWebsite" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Venue Website"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sitio web del recinto"
-          }
-        }
-      }
-    },
-    "videos" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Videos"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Videos"
-          }
-        }
-      }
-    },
-    "artist" : {
-      "comment" : "The line over an artist's name on their page.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Artist"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Artista"
-          }
-        }
-      }
-    },
-    "attended" : {
-      "comment" : "The heading over the shows we've been to by an artist or at a venue.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Attended"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Asistimos"
-          }
-        }
-      }
-    },
-    "dateAndDuration %@ %@" : {
-      "comment" : "When an episode was posted and how long it is, in one line.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ · %2$@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ · %2$@"
-          }
-        }
-      }
-    },
-    "eventWebsite" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Event Website"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sitio web del evento"
+            "value" : "Actualizar"
           }
         }
       }
@@ -924,6 +942,23 @@
         }
       }
     },
+    "showHistory" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "History"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Historial"
+          }
+        }
+      }
+    },
     "showHistoryTitle" : {
       "comment" : "The History tab's title.",
       "extractionState" : "manual",
@@ -942,164 +977,19 @@
         }
       }
     },
-    "venue" : {
-      "comment" : "The line over a venue's name on its page.",
+    "shows" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Venue"
+            "value" : "Shows"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Recinto"
-          }
-        }
-      }
-    },
-    "alsoOnTheBill" : {
-      "comment" : "The heading over the rest of the artists we've seen, billed like a festival poster.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Also on the Bill"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "También en el cartel"
-          }
-        }
-      }
-    },
-    "artists" : {
-      "comment" : "The choice of the artists' stats, and how many artists we've seen in all.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Artists"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Artistas"
-          }
-        }
-      }
-    },
-    "everywhereElse" : {
-      "comment" : "The heading over the rest of the venues we've been to.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "And Everywhere Else"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Y en todos los demás"
-          }
-        }
-      }
-    },
-    "mostSeen" : {
-      "comment" : "The heading over the artists we've seen at the most shows.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Most Seen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Más vistos"
-          }
-        }
-      }
-    },
-    "mostVisited" : {
-      "comment" : "The heading over the venues we've been to for the most shows.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Most Visited"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Más visitados"
-          }
-        }
-      }
-    },
-    "once" : {
-      "comment" : "The heading over the artists or venues we've seen at one show.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Once"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una vez"
-          }
-        }
-      }
-    },
-    "placeAndYears %@ %@" : {
-      "comment" : "Where a venue is and the years of its first show and its latest, in one line.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ · %2$@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ · %2$@"
-          }
-        }
-      }
-    },
-    "rank %lld" : {
-      "comment" : "A place on the stats' leaderboard, as VoiceOver reads it.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Number %lld"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Número %lld"
+            "value" : "Conciertos"
           }
         }
       }
@@ -1136,6 +1026,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Desde"
+          }
+        }
+      }
+    },
+    "skipBackward" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back 15 Seconds"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retroceder 15 segundos"
+          }
+        }
+      }
+    },
+    "skipForward" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forward 15 Seconds"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adelantar 15 segundos"
           }
         }
       }
@@ -1194,6 +1118,23 @@
         }
       }
     },
+    "stopPlayback" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop Playback"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detener la reproducción"
+          }
+        }
+      }
+    },
     "timesCount %lld" : {
       "comment" : "The heading over the artists or venues we've seen at that many shows, three or more.",
       "extractionState" : "manual",
@@ -1242,6 +1183,23 @@
         }
       }
     },
+    "tryAgain" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try Again"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reintentar"
+          }
+        }
+      }
+    },
     "twice" : {
       "comment" : "The heading over the artists or venues we've seen at two shows.",
       "extractionState" : "manual",
@@ -1260,6 +1218,24 @@
         }
       }
     },
+    "venue" : {
+      "comment" : "The line over a venue's name on its page.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Venue"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recinto"
+          }
+        }
+      }
+    },
     "venues" : {
       "comment" : "The choice of the venues' stats, and how many venues we've been to in all.",
       "extractionState" : "manual",
@@ -1274,6 +1250,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recintos"
+          }
+        }
+      }
+    },
+    "venueWebsite" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Venue Website"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitio web del recinto"
+          }
+        }
+      }
+    },
+    "videos" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videos"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videos"
+          }
+        }
+      }
+    },
+    "viewAllShows" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View All Shows"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver todos los conciertos"
           }
         }
       }

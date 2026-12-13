@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-    Every string the Android apps show, for all three of them. An app whose wording differs
-    declares the same name in its own strings.xml, which wins over the one here.
--->
+<!-- Generated from shared/strings/catalog.json by `pnpm strings`. Edit the catalog, not this file. -->
 <resources>
     <string name="app_name" translatable="false">High For This</string>
     <string name="shows">Shows</string>
@@ -18,7 +15,6 @@
     <string name="now_playing">Now Playing</string>
     <string name="done">Done</string>
     <string name="navigate_back">Back</string>
-
     <string name="loading">Loading…</string>
     <string name="load_more">Load More</string>
     <string name="try_again">Try Again</string>
@@ -32,7 +28,6 @@
     <string name="no_posts">No posts.</string>
     <string name="no_videos">No videos.</string>
     <string name="no_stats">No stats.</string>
-
     <string name="artist">Artist</string>
     <string name="venue">Venue</string>
     <string name="album">Album</string>
@@ -52,7 +47,6 @@
     <string name="filter_by_year">Filter by Year</string>
     <string name="all_years">All Years</string>
     <string name="directions_unavailable">Maps couldn’t open directions to this venue.</string>
-
     <string name="play">Play</string>
     <string name="pause">Pause</string>
     <string name="skip_backward">Back 15 Seconds</string>
@@ -63,7 +57,6 @@
     <string name="stop_playback">Stop Playback</string>
     <string name="audio_unavailable">Audio is unavailable for this episode.</string>
     <string name="playback_unavailable">This episode could not be played. Check your connection and try again.</string>
-
     <string name="stats_eyebrow">We were there</string>
     <string name="stats_for">Show Stats For</string>
     <string name="artists">Artists</string>
@@ -76,12 +69,9 @@
     <string name="once">Once</string>
     <string name="twice">Twice</string>
     <string name="rank_format">#%1$d</string>
-
     <string name="date_and_duration">%1$s · %2$s</string>
     <string name="date_and_venue">%1$s · %2$s</string>
     <string name="date_and_show">%1$s · %2$s</string>
-
-    <!-- The watch's complication and tile -->
     <string name="next_show">Next Show</string>
     <string name="next_show_description">Your next recommended show on High For This.</string>
     <string name="open_shows">Open Shows</string>

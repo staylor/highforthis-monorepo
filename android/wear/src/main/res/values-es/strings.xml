@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from shared/strings/catalog.json by `pnpm strings`. Edit the catalog, not this file. -->
 <resources>
     <string name="no_recommended_shows">No hay conciertos recomendados.</string>
     <string name="filter_by_year">Año</string>
