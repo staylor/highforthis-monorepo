@@ -4,10 +4,11 @@ import { inLocale, LANGUAGE_NAMES, LOCALES, withoutLocale } from '#/lib/locales.
 import { sanitizeInlineHTML } from '#/lib/sanitize.ts';
 
 import { getApp } from './app-context.tsx';
+import { LanguageMenu } from './language-menu.tsx';
 import { Link } from './link.tsx';
 import { DarkMode } from './public/dark-mode.tsx';
 import { MobileMenu } from './public/mobile-menu.tsx';
-import { LanguageLink, NavLink } from './public/nav-link.tsx';
+import { NavLink } from './public/nav-link.tsx';
 import { lg, md, skipLink, text } from './public/styles.ts';
 import { SocialIcons } from './social-icons.tsx';
 
@@ -86,7 +87,7 @@ export function Layout(handle: Handle<{ children?: RemixNode }>) {
       { href: pages.shows.index.href(), label: t('nav.shows') },
       { href: pages.videos.href(), label: t('nav.videos') },
     ].map((link) => ({ ...link, current: isActive(withoutLocale(link.href), path) }));
-    // This page in each of the other languages
+    // This page in each of the other languages, for the phone's menu: the header's own lists all
     const languages = LOCALES.filter((other) => other !== locale).map((other) => ({
       href: inLocale(pathname, other),
       locale: other,
@@ -143,12 +144,12 @@ export function Layout(handle: Handle<{ children?: RemixNode }>) {
                   {label}
                 </NavLink>
               ))}
-              {languages.map((language) => (
-                <LanguageLink {...language} />
-              ))}
             </nav>
 
             <div mix={css({ display: 'flex', alignItems: 'center', gap: '1rem' })}>
+              <div mix={css({ display: 'none', [lg]: { display: 'flex' } })}>
+                <LanguageMenu />
+              </div>
               <div mix={css({ display: 'none', [lg]: { display: 'block' } })}>
                 <DarkMode id="dark-mode" label={t('nav.darkMode')} />
               </div>
