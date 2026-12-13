@@ -10,6 +10,7 @@ import androidx.wear.watchface.complications.data.LongTextComplicationData
 import androidx.wear.watchface.complications.data.MonochromaticImage
 import androidx.wear.watchface.complications.data.PlainComplicationText
 import androidx.wear.watchface.complications.data.ShortTextComplicationData
+import androidx.wear.watchface.complications.data.TimeRange
 import androidx.wear.watchface.complications.datasource.ComplicationRequest
 import androidx.wear.watchface.complications.datasource.SuspendingComplicationDataSourceService
 import com.highforthis.core.model.NextShowSnapshot
@@ -17,6 +18,10 @@ import com.highforthis.core.model.VenueDay
 import com.highforthis.core.model.WatchShowLink
 import com.highforthis.wear.R
 import com.highforthis.wear.WearMainActivity
+
+// Wear's validity range includes its end millisecond.
+internal fun NextShowSnapshot?.complicationValidity(): TimeRange =
+    this?.expiresAt?.let { TimeRange.before(it.minusMillis(1)) } ?: TimeRange.ALWAYS
 
 /**
  * Wear OS watch face complication surfacing the next recommended show (SHORT_TEXT and LONG_TEXT).
@@ -61,6 +66,7 @@ class NextShowComplicationService : SuspendingComplicationDataSourceService() {
                 .build()
         val tapAction = if (isPreview) null else createTapAction(show)
         val day = show?.venueDay
+        val validTimeRange = if (isPreview) TimeRange.ALWAYS else show.complicationValidity()
 
         return when (type) {
             ComplicationType.SHORT_TEXT -> {
@@ -81,6 +87,7 @@ class NextShowComplicationService : SuspendingComplicationDataSourceService() {
                             setTitle(PlainComplicationText.Builder(titleText).build())
                         }
                     }.setMonochromaticImage(icon)
+                    .setValidTimeRange(validTimeRange)
                     .setTapAction(tapAction)
                     .build()
             }
@@ -108,6 +115,7 @@ class NextShowComplicationService : SuspendingComplicationDataSourceService() {
                         contentDescription = PlainComplicationText.Builder(contentDesc).build(),
                     ).setTitle(PlainComplicationText.Builder(titleText).build())
                     .setMonochromaticImage(icon)
+                    .setValidTimeRange(validTimeRange)
                     .setTapAction(tapAction)
                     .build()
             }

@@ -18,9 +18,7 @@ import androidx.wear.tiles.RequestBuilders
 import androidx.wear.tiles.TileBuilders
 import androidx.wear.tiles.TileService
 import com.google.common.util.concurrent.ListenableFuture
-import com.highforthis.core.model.ApiDates
 import com.highforthis.core.model.NextShowSnapshot
-import com.highforthis.core.model.VenueDay
 import com.highforthis.core.model.WatchShowLink
 import com.highforthis.wear.R
 import com.highforthis.wear.WearMainActivity
@@ -71,7 +69,8 @@ class NextShowTileService : TileService() {
                     .toMillis()
                     .coerceAtLeast(MIN_REFRESH_MILLIS)
 
-            val show = outcome.show
+            val expiresAt = outcome.show?.expiresAt
+            val show = outcome.show?.takeIf { expiresAt != null && expiresAt.isAfter(now) }
             val layout =
                 buildLayout(
                     requestParams = requestParams,
@@ -79,15 +78,10 @@ class NextShowTileService : TileService() {
                     unavailable = !outcome.loadedFromServer,
                 )
 
-            val nyMidnight = ApiDates.nextNewYorkMidnight(now)
-            val expiresAtMidnight =
-                show != null &&
-                    !show.isCurrentOrUpcoming(VenueDay.todayInNewYork(nyMidnight))
-
             val timelineBuilder = TimelineBuilders.Timeline.Builder()
-            if (expiresAtMidnight && nyMidnight.isAfter(now)) {
+            if (show != null && expiresAt != null) {
                 val nowMillis = now.toEpochMilli()
-                val midnightMillis = nyMidnight.toEpochMilli()
+                val midnightMillis = expiresAt.toEpochMilli()
                 timelineBuilder
                     .addTimelineEntry(
                         TimelineBuilders.TimelineEntry
