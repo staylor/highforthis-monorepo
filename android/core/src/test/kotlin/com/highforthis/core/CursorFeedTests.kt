@@ -278,4 +278,31 @@ class CursorFeedTests {
             assertFalse(feed.isLoadingMore)
             assertEquals(listOf("1", "2"), feed.items.map { it.id })
         }
+
+    @Test
+    fun retainedFeedRefreshesWhenLoadedInALaterGeneration() =
+        runTest {
+            val seenPolicies = mutableListOf<CachePolicy>()
+            val feed =
+                CursorFeed<String, Item>(idOf = { it.id }) { _, _, policy ->
+                    seenPolicies.add(policy)
+                    FeedPage(items = listOf(Item("${seenPolicies.size}", "item")))
+                }
+
+            // The first load in a generation reads through the cache, and loading again is a no-op.
+            feed.load("all", generation = 0)
+            feed.load("all", generation = 0)
+            assertEquals(listOf(CachePolicy.CACHE_FIRST), seenPolicies)
+
+            // The generation moved on while the feed's screen was off screen: the next load refreshes once.
+            feed.load("all", generation = 1)
+            feed.load("all", generation = 1)
+            assertEquals(listOf(CachePolicy.CACHE_FIRST, CachePolicy.NETWORK_ONLY), seenPolicies)
+            assertEquals(listOf("2"), feed.items.map { it.id })
+
+            // A load without a generation neither refreshes nor forgets the generation.
+            feed.load("all")
+            feed.load("all", generation = 1)
+            assertEquals(2, seenPolicies.size)
+        }
 }

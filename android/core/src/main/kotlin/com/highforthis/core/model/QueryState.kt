@@ -30,6 +30,7 @@ class QueryState<Query, Data>(
     private val loads = PendingLoads<Query, Data>()
     private var activeQuery: Query? = null
     private var lastError: Throwable? = null
+    private var loadedGeneration: Int? = null
 
     private val _state = MutableStateFlow(QuerySnapshot<Query, Data>())
     val state: StateFlow<QuerySnapshot<Query, Data>> = _state.asStateFlow()
@@ -43,15 +44,31 @@ class QueryState<Query, Data>(
     val error: Throwable?
         get() = _state.value.visibleError
 
+    /**
+     * Loads [query], unless it has already loaded or is loading. [refresh] loads it from the
+     * network regardless, and so does a [generation] (the app's [FreshnessPolicy.generation])
+     * other than the one this state last loaded in. The state keeps the generation itself, so
+     * retained data that was off screen when the app came back still refreshes the next time
+     * its screen loads it.
+     */
     suspend fun load(
         query: Query,
         refresh: Boolean = false,
+        generation: Int? = null,
     ) {
+        val fromNetwork: Boolean
         val id: Int =
             synchronized(lock) {
+                val previousGeneration = loadedGeneration
+                if (generation != null) {
+                    loadedGeneration = generation
+                }
+                fromNetwork =
+                    refresh || (generation != null && previousGeneration != null && previousGeneration != generation)
+
                 val current = _state.value
                 val sameQuery = activeQuery == query
-                if (!refresh && sameQuery && (current.data != null || loads.isLoading)) {
+                if (!fromNetwork && sameQuery && (current.data != null || loads.isLoading)) {
                     return
                 }
 
@@ -72,7 +89,7 @@ class QueryState<Query, Data>(
                 loadId
             }
 
-        val policy = if (refresh) CachePolicy.NETWORK_ONLY else CachePolicy.CACHE_FIRST
+        val policy = if (fromNetwork) CachePolicy.NETWORK_ONLY else CachePolicy.CACHE_FIRST
         var cancelledError: CancellationException? = null
         val result =
             try {

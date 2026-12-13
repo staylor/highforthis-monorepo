@@ -126,4 +126,25 @@ class QueryStateTests {
             refreshJob.join()
             assertEquals("server down", state.error?.message)
         }
+
+    @Test
+    fun retainedQueryRefreshesWhenLoadedInALaterGeneration() =
+        runTest {
+            val seenPolicies = mutableListOf<CachePolicy>()
+            val state =
+                QueryState<String, String> { q, policy ->
+                    seenPolicies.add(policy)
+                    "value-$q-${seenPolicies.size}"
+                }
+
+            state.load("a", generation = 0)
+            state.load("a", generation = 0)
+            assertEquals(listOf(CachePolicy.CACHE_FIRST), seenPolicies)
+
+            // The generation moved on while the screen was off screen: the next load refreshes once.
+            state.load("a", generation = 1)
+            state.load("a", generation = 1)
+            assertEquals(listOf(CachePolicy.CACHE_FIRST, CachePolicy.NETWORK_ONLY), seenPolicies)
+            assertEquals("value-a-2", state.data)
+        }
 }
