@@ -53,12 +53,15 @@ A few fields say where an app string goes, for the ones that aren't in every app
 
 They are committed, so Xcode, Gradle and the site read them as they always did and no build runs the generator. **Don't edit them**: change the catalog and run `pnpm strings`. `pnpm strings --check` writes nothing and says which files aren't what the catalog makes.
 
-## The checks
+## The check
 
-`pnpm --filter @highforthis/shared test` runs both, and CI runs it whenever the catalog or a generated file changes.
+`pnpm --filter @highforthis/shared test` checks the catalog (`shared/src/string-catalog.ts`), and CI runs it whenever the catalog or a generated file changes. It fails when:
 
-- **The catalog** (`shared/src/string-catalog.ts`) fails when a string has no text in a language, a plural lacks a form its language needs, a translation fills in a placeholder English doesn't or leaves one out, two strings share a name, or a generated file isn't what the catalog makes.
-- **The files** (`shared/src/translations.ts`) fails when the same English is translated two ways, on one platform or across them. Case, spacing and placeholders aside, "Load More" is one string wherever it is. English that means two things is listed in `AMBIGUOUS` there, with what the two are.
+- a string has no text in a language, or a plural lacks a form its language needs
+- a translation fills in a placeholder English doesn't, leaves one out, or marks its text up with other tags
+- two strings share a name
+- the same English is translated two ways. Case, spacing and placeholders aside, "Load More" is one string wherever it is, on the site or in an app. English that means two things is listed in `AMBIGUOUS` there, with what the two are
+- a generated file isn't what the catalog makes
 
 ## Spanish
 

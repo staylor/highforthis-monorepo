@@ -288,8 +288,8 @@ describe('problems', () => {
       [
         'apps.done: no es',
         'apps.showCount: es needs the plural forms one, many, other',
-        'apps.timesCount: es and en aren’t both plural'.replace('’', "'"),
-        'apps.appName: has es, and isn’t to be translated'.replace('’', "'"),
+        "apps.timesCount: es and en aren't both plural",
+        "apps.appName: has es, and isn't to be translated",
         'web.nav.home: no en',
       ]
     );
@@ -308,9 +308,9 @@ describe('problems', () => {
       }),
       [
         'apps.capacity: es leaves out capacity',
-        'apps.venue: es fills in name, which en doesn’t'.replace('’', "'"),
+        "apps.venue: es fills in name, which en doesn't",
         'apps.rank: en has {rank, digits}: a placeholder is text or a number',
-        'apps.braces: en has a brace that isn’t a placeholder’s'.replaceAll('’', "'"),
+        "apps.braces: en has a brace that isn't a placeholder's",
         'apps.padded: es is empty, or starts or ends with a space',
       ]
     );
@@ -338,14 +338,85 @@ describe('problems', () => {
         },
       }),
       [
-        'apps.show_stats: an app string’s id is in camel case'.replace('’', "'"),
-        'apps.opensYouTube: andriod isn’t a language or a field'.replace('’', "'"),
-        'apps.done: Android’s done is also apps.opensYouTube’s'.replaceAll('’', "'"),
+        "apps.show_stats: an app string's id is in camel case",
+        "apps.opensYouTube: andriod isn't a language or a field",
+        "apps.done: Android's done is also apps.opensYouTube's",
         'apps.nowhere: is in neither the Apple apps nor the Android ones',
-        'apps.refresh: wear isn’t an Android app that can reword it'.replace('’', "'"),
-        'apps.skipBackward: watch isn’t an Android app that can reword it'.replace('’', "'"),
+        "apps.refresh: wear isn't an Android app that can reword it",
+        "apps.skipBackward: watch isn't an Android app that can reword it",
         'apps.skipBackward on tv: no es',
       ]
+    );
+  });
+
+  it('holds a translation to the tags English marks its text up with', () => {
+    assert.deepEqual(
+      found({
+        web: {
+          'shows.attended': {
+            en: { one: '<Bold>{count} Show</Bold> seen', other: '<Bold>{count} Shows</Bold> seen' },
+            es: {
+              one: '<Bold>{count} concierto</Bold> visto',
+              many: '{count} de conciertos vistos',
+              other: '<strong>{count} conciertos</strong> vistos',
+            },
+          },
+          'shows.history': { en: 'Shows > History', es: 'Conciertos > <em>Historial</em>' },
+        },
+      }),
+      [
+        'web.shows.attended: es many has the tags none, not </Bold>, <Bold>',
+        'web.shows.attended: es other has the tags </strong>, <strong>, not </Bold>, <Bold>',
+        'web.shows.history: es has the tags </em>, <em>, not none',
+      ]
+    );
+  });
+
+  it('finds the same English translated two ways, whatever its case and what it fills in', () => {
+    assert.deepEqual(
+      found({
+        apps: {
+          mostSeen: { en: 'Most Seen', es: 'Los más vistos' },
+          capacity: { en: 'Capacity: {capacity}', es: 'Aforo: {capacity}' },
+          showCount: {
+            en: { one: '{count} show', other: '{count} shows' },
+            es: { one: '{count} concierto', many: '{count} de conciertos', other: '{count} shows' },
+          },
+        },
+        web: {
+          'stats.leaders': { en: 'Most seen', es: 'Más vistos' },
+          'venues.capacity': { en: 'Capacity:  {people}', es: 'Capacidad: {people}' },
+          'shows.count': { en: '{total} Shows', es: '{total} conciertos' },
+          'nav.capacity': { sameAs: 'capacity' },
+        },
+      }),
+      [
+        '"most seen" is translated 2 ways in es: "los más vistos" (apps.mostSeen) and "más vistos" (web.stats.leaders)',
+        '"capacity: {}" is translated 2 ways in es: "aforo: {}" (apps.capacity) and "capacidad: {}" (web.venues.capacity)',
+        '"{} shows" is translated 2 ways in es: "{} shows" (apps.showCount) and "{} conciertos" (web.shows.count)',
+      ]
+    );
+  });
+
+  it('lets a rewording, and English that means two things, differ', () => {
+    assert.deepEqual(
+      found({
+        apps: {
+          filterByYear: {
+            en: 'Filter by Year',
+            es: 'Filtrar por año',
+            reword: { wear: { en: 'Year', es: 'Año' } },
+          },
+          year: { en: 'Year', es: 'El año' },
+          showStatsTitle: { en: 'Show Stats', es: 'Estadísticas de conciertos' },
+        },
+        web: {
+          'sphere.stats.show': { en: 'Show stats', es: 'Mostrar estadísticas' },
+          'videos.count': { en: '{count} videos', es: '{count} videos' },
+          'videos.headingIn': { en: '{year} Videos', es: 'Videos de {year}' },
+        },
+      }),
+      []
     );
   });
 
@@ -364,12 +435,12 @@ describe('problems', () => {
       }),
       [
         'web.nav: is a string, and other strings are under it',
-        'web.nav.home: note isn’t a language'.replace('’', "'"),
-        'web.nav.shows: shows isn’t an app string it can be the same as'.replace('’', "'"),
-        'web.nav.title: appName isn’t an app string it can be the same as'.replace('’', "'"),
-        'web.nav.more: shows isn’t an app string it can be the same as'.replace('’', "'"),
+        "web.nav.home: note isn't a language",
+        "web.nav.shows: shows isn't an app string it can be the same as",
+        "web.nav.title: appName isn't an app string it can be the same as",
+        "web.nav.more: shows isn't an app string it can be the same as",
         'web.nav.more: is the same as an app string, and has texts of its own',
-        'web.nav..x: a site string’s key is words with dots between them'.replace('’', "'"),
+        "web.nav..x: a site string's key is words with dots between them",
       ]
     );
   });
