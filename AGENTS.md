@@ -8,6 +8,11 @@
 
 - **Run lint, knip, test, and typecheck after making code changes.** Use `pnpm lint`, `pnpm knip`, `pnpm test:graphql`, `pnpm test:web`, `pnpm test:browser` (web's in-browser tests, such as the post editor's), and `pnpm typecheck` as appropriate for the workspaces affected.
 
+## Translations
+
+- **Every string a reader sees is in English and Spanish**, on the site and in the Apple and Android apps. [`TRANSLATIONS.md`](./TRANSLATIONS.md) has where each surface's strings are, the words to use, and how the site's pages follow their language. The admin is in English alone.
+- **Add a string's translations with it.** `pnpm --filter @highforthis/shared test` fails on a string without one, and on English that two surfaces translate differently.
+
 ## iOS app
 
 - **Work in `apple/` follows [`apple/AGENTS.md`](./apple/AGENTS.md)**, which has its own build, test and formatting commands.
