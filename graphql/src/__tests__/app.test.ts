@@ -12,6 +12,7 @@ import { passkeys, webAuthnChallenges } from '#/database/tables.ts';
 // challenges, which are saved with an upsert
 const { db, passkeyQuery, challengeQuery, webAuthn } = vi.hoisted(() => ({
   db: {
+    count: vi.fn(),
     exec: vi.fn(),
     create: vi.fn(),
     delete: vi.fn(),
@@ -81,6 +82,8 @@ describe('createApp', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+    db.exec.mockResolvedValue({ rows: [{ hash: admin.hash }] });
+    db.count.mockImplementation(async (_table, { where }) => Number(where.userId === admin.id));
     // The users the sign-in's ILIKE pattern finds, which matches an email whatever its case
     db.findMany.mockImplementation(async (_table, { where }: { where: { value: string } }) =>
       [admin, editor].filter((user) => user.email === where.value.toLowerCase())

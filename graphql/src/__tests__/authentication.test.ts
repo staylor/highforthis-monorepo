@@ -9,10 +9,13 @@ import type { AppContext, UserWithRoles } from '#/context.ts';
 import { sessions } from '#/database/tables.ts';
 
 const db = vi.hoisted(() => ({
+  count: vi.fn(),
   create: vi.fn(),
   deleteMany: vi.fn(),
+  exec: vi.fn(),
   find: vi.fn(),
   findMany: vi.fn(),
+  transaction: vi.fn(),
 }));
 
 vi.mock('#/database/db.ts', () => ({ default: db }));
@@ -51,6 +54,9 @@ describe('authentication', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+    db.transaction.mockImplementation((run) => run(db));
+    db.exec.mockResolvedValue({ rows: [{ hash: admin.hash }] });
+    db.count.mockResolvedValue(1);
     // The users the sign-in's ILIKE pattern finds: Postgres matches an email whatever its case,
     // and takes İ for i
     db.findMany.mockImplementation(async (_table, { where }: { where: { value: string } }) =>
@@ -138,6 +144,13 @@ describe('authentication', () => {
       expect(jsonwebtoken.decode(token)).toEqual(
         expect.objectContaining({ userId: admin.id, sid: 'session-2' })
       );
+    });
+
+    it('refuses a password that changed during sign-in', async () => {
+      db.exec.mockResolvedValue({ rows: [{ hash: 'new hash' }] });
+
+      expect((await signIn(admin.email, 'secret')).status).toBe(401);
+      expect(db.create).not.toHaveBeenCalled();
     });
   });
 
@@ -258,7 +271,9 @@ describe('authentication', () => {
     it('takes a password longer than 72 bytes that was set as one', async () => {
       const long = 'correct horse battery staple, '.repeat(3);
       expect(Buffer.byteLength(long)).toBeGreaterThan(72);
-      db.findMany.mockResolvedValue([{ ...admin, hash: bcrypt.hashSync(long, 4) }]);
+      const hash = bcrypt.hashSync(long, 4);
+      db.findMany.mockResolvedValue([{ ...admin, hash }]);
+      db.exec.mockResolvedValue({ rows: [{ hash }] });
 
       expect((await signIn(admin.email, long)).status).toBe(200);
     });

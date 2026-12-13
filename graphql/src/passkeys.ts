@@ -215,7 +215,9 @@ export async function authenticationVerificationHandler(context: {
       lastUsedAt: new Date(),
     });
 
-    return Response.json({ token: await issueToken(passkey.userId) });
+    const token = await issueToken(passkey.user);
+    if (!token) throw new PasskeyError('Passkey authentication failed');
+    return Response.json({ token });
   } catch (error) {
     return errorResponse(error, 401);
   }

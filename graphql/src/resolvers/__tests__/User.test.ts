@@ -1,12 +1,12 @@
 import { and, ilike, ne, notInList } from 'remix/data-table';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { userRoles, users } from '#/database/tables.ts';
+import { sessions, userRoles, users } from '#/database/tables.ts';
 
 import resolvers from '../User.ts';
 
 const { db, tx } = vi.hoisted(() => ({
-  db: { deleteMany: vi.fn(), find: vi.fn(), transaction: vi.fn() },
+  db: { find: vi.fn(), transaction: vi.fn() },
   // A user and their roles are saved together or not at all
   tx: {
     exec: vi.fn(),
@@ -85,6 +85,13 @@ describe("a user's roles", () => {
 // `pnpm db:reset-admin-password` asked for 12 characters, and the admin's form for any
 describe("a user's password", () => {
   beforeEach(resetMocks);
+
+  it('revokes existing sessions in the same transaction as the new password', async () => {
+    await resolvers.Mutation.updateUser({}, { id: user.id, input: { password: 'a new password' } });
+
+    expect(tx.update).toHaveBeenCalledBefore(tx.deleteMany);
+    expect(tx.deleteMany).toHaveBeenCalledExactlyOnceWith(sessions, { where: { userId: user.id } });
+  });
 
   it.each([
     [
@@ -192,6 +199,7 @@ describe('the last admin', () => {
 
     await expect(resolvers.Mutation.removeUser({}, { ids: ['user-1'] })).resolves.toBeTruthy();
     await resolvers.Mutation.updateUser({}, { id: 'user-1', input: { roles: ['editor'] } });
+    expect(tx.deleteMany).toHaveBeenCalledWith(sessions, { where: { userId: 'user-1' } });
     expect(tx.createMany).toHaveBeenCalledExactlyOnceWith(userRoles, [
       { id: expect.any(String), userId: 'user-1', name: 'editor' },
     ]);

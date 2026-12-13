@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
 
 import { createDatabase } from '#/database/postgres.ts';
-import { newId, userRoles, users } from '#/database/tables.ts';
+import { newId, sessions, userRoles, users } from '#/database/tables.ts';
 import { hashPassword } from '#/passwords.ts';
 
 const envFile = fileURLToPath(new URL('../../../e2e/.env', import.meta.url));
@@ -65,19 +65,23 @@ const db = createDatabase(connectionString);
 
 try {
   const hash = await hashPassword(password);
-  await db
-    .query(users)
-    .upsert(
-      { id: newId(), email, hash, name: 'E2E Admin' },
-      { conflictTarget: ['email'], update: { hash } }
-    );
-  const user = await db.findOne(users, { where: { email } });
-  await db
-    .query(userRoles)
-    .upsert(
-      { id: newId(), userId: user!.id, name: 'admin' },
-      { conflictTarget: ['userId', 'name'], update: {} }
-    );
+  await db.transaction(async (tx) => {
+    await tx
+      .query(users)
+      .upsert(
+        { id: newId(), email, hash, name: 'E2E Admin' },
+        { conflictTarget: ['email'], update: { hash } }
+      );
+    const user = await tx.findOne(users, { where: { email } });
+    const userId = user!.id;
+    await tx.deleteMany(sessions, { where: { userId } });
+    await tx
+      .query(userRoles)
+      .upsert(
+        { id: newId(), userId, name: 'admin' },
+        { conflictTarget: ['userId', 'name'], update: {} }
+      );
+  });
   stdout.write(`${dev ? 'Local' : 'Test'} admin ${email} is ready; its password is in e2e/.env.\n`);
 } finally {
   await db.close();

@@ -1,15 +1,14 @@
 import jsonwebtoken from 'jsonwebtoken';
-import { ilike, lt } from 'remix/data-table';
+import { ilike, lt, sql } from 'remix/data-table';
 import type { Middleware } from 'remix/router';
 import { z } from 'zod';
 
 import { createRateLimiter } from '@highforthis/shared/rate-limit';
 
-import { isAdmin } from '#/authorization.ts';
 import type { UserWithRoles } from '#/context.ts';
 import db from '#/database/db.ts';
 import { matching } from '#/database/search.ts';
-import { newId, sessions, sessionUser, userRoleRows, users } from '#/database/tables.ts';
+import { newId, sessions, sessionUser, userRoles, users } from '#/database/tables.ts';
 import env from '#/env.ts';
 import { AuthUser } from '#/http.ts';
 import { passwordMatches } from '#/passwords.ts';
@@ -34,16 +33,23 @@ export function signToken(userId: string, sessionId: string): string {
  * Starts a session for the user and answers its token, which lasts 12 hours, or until they sign
  * out or their password changes.
  */
-export async function issueToken(userId: string): Promise<string> {
-  const now = new Date();
-  await db.deleteMany(sessions, { where: lt('expiresAt', now) });
-  const id = newId();
-  await db.create(sessions, {
-    id,
-    userId,
-    expiresAt: new Date(now.getTime() + SESSION_HOURS * 60 * 60 * 1000),
+export function issueToken(user: Pick<UserWithRoles, 'id' | 'hash'>): Promise<string | null> {
+  return db.transaction(async (tx) => {
+    // A password or role change either commits before this check or revokes this session afterward.
+    const { rows } = await tx.exec(sql`select hash from "User" where id = ${user.id} for share`);
+    if (rows?.[0]?.hash !== user.hash) return null;
+    if (!(await tx.count(userRoles, { where: { userId: user.id, name: 'admin' } }))) return null;
+
+    const now = new Date();
+    await tx.deleteMany(sessions, { where: lt('expiresAt', now) });
+    const id = newId();
+    await tx.create(sessions, {
+      id,
+      userId: user.id,
+      expiresAt: new Date(now.getTime() + SESSION_HOURS * 60 * 60 * 1000),
+    });
+    return signToken(user.id, id);
   });
-  return signToken(userId, id);
 }
 
 function verifiedPayload(token: string): JWTPayload | null {
@@ -138,11 +144,6 @@ export async function signOutHandler({
   return new Response(null, { status: 204 });
 }
 
-/** Ends all of the user's sessions, as a new password should. */
-export async function endSessions(userId: string): Promise<void> {
-  await db.deleteMany(sessions, { where: { userId } });
-}
-
 /**
  * `POST /auth`: a token for the right email and password. Every failure gets the same answer and
  * takes about as long, and an email with too many failures is turned away for a while.
@@ -176,7 +177,7 @@ export async function authHandler({ body }: { body: unknown }): Promise<Response
     );
   }
 
-  const admin = await inTurn(async () => {
+  const user = await inTurn(async () => {
     // An email is a user's whatever its case, as mail is delivered. Postgres finds those, and also
     // takes a few letters for others, such as İ for i, where lowercase here keeps them apart. So
     // the email has to be the same in lowercase here too, which is what sign-ins are counted by:
@@ -185,18 +186,18 @@ export async function authHandler({ body }: { body: unknown }): Promise<Response
     const found = await db.findMany(users, {
       where: ilike('email', matching(email)),
       orderBy: ['createdAt', 'asc'],
-      with: { roles: userRoleRows },
     });
     const user = found.find((candidate) => candidate.email.toLowerCase() === key);
     // The whole password, however long: bcrypt reads its first 72 bytes, as it did when a longer
     // one was set, before new passwords had to fit in them (see validations.ts)
     const matches = await passwordMatches(password, user?.hash);
-    return user && matches && isAdmin(user) ? user : null;
+    return matches ? user : null;
   });
-  if (!admin) {
+  const token = user && (await issueToken(user));
+  if (!token) {
     return Response.json({ error: 'Wrong email or password' }, { status: 401 });
   }
 
   signIns.reset(key);
-  return Response.json({ token: await issueToken(admin.id) });
+  return Response.json({ token });
 }
