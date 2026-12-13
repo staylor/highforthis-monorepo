@@ -77,7 +77,7 @@ Signing in is at `/login`, and the admin's pages are under `/admin`.
 
 The public pages are in English at the site's root and in Spanish under `/es` (`/es/shows`). The admin, the podcast feed and what we write, such as a post, are in English alone. [`TRANSLATIONS.md`](../TRANSLATIONS.md) has how to add a string, the words to use and how to add a language.
 
-- `app/routes.ts` defines the pages once and mounts them twice, and `app/router.ts` maps both to the same actions. The `translations()` middleware reads the language from the request's path and gives each request its `locale`, its `t` and its `pages`, the routes in that language.
+- `LOCALES` in `app/lib/locales.ts` lists the languages. `app/routes.ts` defines the pages once and mounts them at the root and under each other language's code, and `app/router.ts` maps every language's mount to the same actions. The `translations()` middleware reads the language from the request's path and gives each request its `locale`, its `t` and its `pages`, the routes in that language.
 - Link to a page through `pages` (`context.pages`, or `getApp(handle).pages` in a component), so a link from a Spanish page stays in Spanish. A component that renders outside a page, as a frame's rows do, takes the `locale` as a prop and uses `pagesIn(locale)`.
 - Write dates, times and numbers with the helpers in `app/ui/shows/utils.ts`, or `Intl` with `FORMATS[locale]` (`app/lib/locales.ts`).
 - Every page names its address in each language (`<link rel="alternate" hreflang>`), the nav links to the page in the other one, and the sitemap lists each page in both.

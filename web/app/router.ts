@@ -36,6 +36,7 @@ import controller from './actions/controller.tsx';
 import podcastController from './actions/podcast/controller.tsx';
 import showsController from './actions/shows/controller.tsx';
 import { assets } from './assets.ts';
+import { TRANSLATED_LOCALES } from './lib/locales.ts';
 import { tracedMatcher } from './lib/tracing.ts';
 import {
   graphql,
@@ -102,13 +103,16 @@ declare module 'remix' {
 router.map(routes, controller);
 router.map(routes.podcast, podcastController);
 router.map(routes.shows, showsController);
-// The same pages in Spanish, under /es. The actions are the English pages' own: each answers in
-// the language of its request's path. A controller is typed by its routes' patterns, so each is
-// passed as an object of the same actions.
+// The same pages in each other language, under its code: /es. The actions are the English pages'
+// own: each answers in the language of its request's path. A controller is typed by its routes'
+// patterns, so each is passed as an object of the same actions.
 const { home, posts, post, artist, venue, sphere, videos, video } = controller.actions;
-router.map(routes.es, { actions: { home, posts, post, artist, venue, sphere, videos, video } });
-router.map(routes.es.podcast, { ...podcastController });
-router.map(routes.es.shows, { ...showsController });
+for (const locale of TRANSLATED_LOCALES) {
+  const pages = routes[locale];
+  router.map(pages, { actions: { home, posts, post, artist, venue, sphere, videos, video } });
+  router.map(pages.podcast, { ...podcastController });
+  router.map(pages.shows, { ...showsController });
+}
 router.map(routes.login, login);
 router.map(routes.admin.dashboard, dashboard);
 router.map(routes.admin.logout, logout);

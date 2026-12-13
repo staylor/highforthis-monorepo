@@ -1,7 +1,27 @@
+import { readFileSync } from 'node:fs';
+
 import * as assert from 'remix/assert';
 import { describe, it } from 'remix/test';
 
-import { inLocale, localeOf, withoutLocale } from './locales.ts';
+import { FORMATS, inLocale, LANGUAGE_NAMES, localeOf, LOCALES, withoutLocale } from './locales.ts';
+
+describe('the languages', () => {
+  it('are the ones the strings are written in: add a new one to LOCALES', () => {
+    const catalog: { languages: string[] } = JSON.parse(
+      readFileSync(new URL('../../../shared/strings/catalog.json', import.meta.url), 'utf8')
+    );
+    assert.deepEqual([...LOCALES], catalog.languages);
+  });
+
+  it('each have a name of their own, and formats that are theirs', () => {
+    assert.equal(new Set(Object.values(LANGUAGE_NAMES)).size, LOCALES.length);
+    for (const locale of LOCALES) {
+      const formats = new Intl.Locale(FORMATS[locale]);
+      assert.equal(formats.language, locale);
+      assert.deepEqual(Intl.DateTimeFormat.supportedLocalesOf(FORMATS[locale]), [FORMATS[locale]]);
+    }
+  });
+});
 
 describe("a page's language", () => {
   it('is the one its path starts with, and English otherwise', () => {

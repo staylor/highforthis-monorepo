@@ -166,6 +166,28 @@ describe('the Apple apps’ catalog', () => {
   });
 });
 
+describe('the Xcode project', () => {
+  const PROJECT = 'apple/HighForThis.xcodeproj/project.pbxproj';
+  const project = (regions: string) =>
+    ['\t\t\tdevelopmentRegion = en;', regions, '\t\t\tmainGroup = D2D5;', ''].join('\n');
+  const listed = (languages: string[], regions: string) =>
+    generate(catalog({ languages }), () => project(regions)).get(PROJECT);
+
+  it('lists the catalog’s languages after the one the strings are written in', () => {
+    assert.equal(
+      listed(['en', 'es', 'pt-BR'], '\t\t\tknownRegions = (\n\t\t\t\ten,\n\t\t\t\tBase,\n\t\t\t);'),
+      project(
+        '\t\t\tknownRegions = (\n\t\t\t\ten,\n\t\t\t\tBase,\n\t\t\t\tes,\n\t\t\t\t"pt-BR",\n\t\t\t);'
+      )
+    );
+  });
+
+  it('is left out when there is no repository to read it from, and has to have the list', () => {
+    assert.equal(generate(catalog({})).has(PROJECT), false);
+    assert.throws(() => listed(['en', 'es'], '\t\t\tregions = ();'), /has no knownRegions/);
+  });
+});
+
 describe('the Android apps’ files', () => {
   const files = generate(
     catalog({
@@ -456,8 +478,8 @@ describe('the repository', () => {
   });
 
   it('has every strings file as the catalog makes it: run pnpm strings', () => {
-    const files = generate(strings);
-    assert.ok(files.size >= 9, 'the files were generated');
+    const files = generate(strings, read);
+    assert.ok(files.size >= 10, 'the files were generated');
     const stale = [...files].filter(([path, contents]) => read(path) !== contents);
     assert.deepEqual(
       stale.map(([path]) => path),

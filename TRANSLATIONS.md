@@ -51,7 +51,7 @@ A few fields say where an app string goes, for the ones that aren't in every app
 | Apple apps | `apple/HighForThis/Localizable.xcstrings` | The device |
 | Android apps | `android/<module>/src/main/res/values[-<language>]/strings.xml` | The device |
 
-They are committed, so Xcode, Gradle and the site read them as they always did and no build runs the generator. **Don't edit them**: change the catalog and run `pnpm strings`. `pnpm strings --check` writes nothing and says which files aren't what the catalog makes.
+They are committed, so Xcode, Gradle and the site read them as they always did and no build runs the generator. It also keeps the languages the Xcode project lists (`knownRegions`) as the catalog's. **Don't edit them**: change the catalog and run `pnpm strings`. `pnpm strings --check` writes nothing and says which files aren't what the catalog makes.
 
 ## The check
 
@@ -113,7 +113,6 @@ The apps have no addresses, and take the device's language. Their dates go throu
 ## Adding a language
 
 1. Add its code to the catalog's `languages` and run `pnpm strings`: it lists every string still to translate. Translate them, add the language's words to the glossary above, and run it again to write the files.
-2. **Site**: add the code to `LOCALES`, `LANGUAGE_NAMES` and `FORMATS` in `web/app/lib/locales.ts`, mount the pages under it in `web/app/routes.ts` (`fr: route('/fr', pages)`), and map them in `web/app/router.ts` as Spanish's are.
-3. **Apple**: add the language to the project's `knownRegions`.
+2. **Site**: add the code to `LOCALES` in `web/app/lib/locales.ts`, with its name in `LANGUAGE_NAMES` and whose dates and numbers it follows in `FORMATS`, and mount its pages in `web/app/routes.ts` (`fr: route('/fr', pages)`). The typecheck asks for each of these, and the router, the nav's links and the sitemap follow from the list.
 
-Android needs nothing more: a `values-<language>` folder is all it looks for.
+The apps need nothing more. Android looks for a `values-<language>` folder, and Xcode builds every language the string catalog has; `pnpm strings` also adds the language to the ones the Xcode project lists.
