@@ -6,6 +6,8 @@ import com.highforthis.core.model.FeedPage
 import com.highforthis.core.model.PaginationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -94,11 +96,20 @@ class CursorFeedTests {
     fun repeatedOrMissingCursorRaisesPaginationExceptionWithoutDroppingItems() =
         runTest {
             val feed =
-                CursorFeed<String, Item>(idOf = { it.id }) { _, cursor, _ ->
+                CursorFeed<String, Item>(idOf = { it.id }) { _, cursor, policy ->
                     when (cursor) {
-                        null -> FeedPage(items = listOf(Item("1", "one")), endCursor = "c1", hasNextPage = true)
-                        "c1" -> FeedPage(items = listOf(Item("2", "two")), endCursor = "c1", hasNextPage = true)
-                        else -> error("unexpected")
+                        null -> {
+                            FeedPage(items = listOf(Item("1", "one")), endCursor = "c1", hasNextPage = true)
+                        }
+
+                        "c1" -> {
+                            val cached = policy == CachePolicy.CACHE_FIRST
+                            FeedPage(items = listOf(Item("2", "two")), endCursor = "c1", hasNextPage = cached)
+                        }
+
+                        else -> {
+                            error("unexpected")
+                        }
                     }
                 }
 
@@ -106,6 +117,9 @@ class CursorFeedTests {
             feed.loadMore()
             assertTrue(feed.error is PaginationException)
             assertEquals(listOf("1"), feed.items.map { it.id })
+            feed.retry()
+            assertNull(feed.error)
+            assertEquals(listOf("1", "2"), feed.items.map { it.id })
 
             val missingCursorFeed =
                 CursorFeed<String, Item>(idOf = { it.id }) { _, _, _ ->
@@ -277,6 +291,27 @@ class CursorFeedTests {
             moreJob.join()
             assertFalse(feed.isLoadingMore)
             assertEquals(listOf("1", "2"), feed.items.map { it.id })
+        }
+
+    @Test
+    fun returningAfterCancelledGenerationRefreshRetriesTheFirstPage() =
+        runTest {
+            val policies = mutableListOf<CachePolicy>()
+            val feed =
+                CursorFeed<String, Item>(idOf = { it.id }) { _, _, policy ->
+                    policies.add(policy)
+                    if (policies.size == 2) awaitCancellation()
+                    FeedPage(items = listOf(Item("${policies.size}", "item")))
+                }
+
+            feed.load("all", generation = 0)
+            val leavingScreen = launch { feed.load("all", generation = 1) }
+            advanceUntilIdle()
+            leavingScreen.cancelAndJoin()
+            feed.load("all", generation = 1)
+
+            assertEquals(listOf(CachePolicy.CACHE_FIRST, CachePolicy.NETWORK_ONLY, CachePolicy.NETWORK_ONLY), policies)
+            assertEquals(listOf("3"), feed.items.map { it.id })
         }
 
     @Test

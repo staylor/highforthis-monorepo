@@ -30,7 +30,6 @@ class QueryState<Query, Data>(
     private val loads = PendingLoads<Query, Data>()
     private var activeQuery: Query? = null
     private var lastError: Throwable? = null
-    private var loadedGeneration: Int? = null
 
     private val _state = MutableStateFlow(QuerySnapshot<Query, Data>())
     val state: StateFlow<QuerySnapshot<Query, Data>> = _state.asStateFlow()
@@ -59,12 +58,7 @@ class QueryState<Query, Data>(
         val fromNetwork: Boolean
         val id: Int =
             synchronized(lock) {
-                val previousGeneration = loadedGeneration
-                if (generation != null) {
-                    loadedGeneration = generation
-                }
-                fromNetwork =
-                    refresh || (generation != null && previousGeneration != null && previousGeneration != generation)
+                fromNetwork = loads.needsRefresh(generation) || refresh
 
                 val current = _state.value
                 val sameQuery = activeQuery == query
@@ -78,7 +72,7 @@ class QueryState<Query, Data>(
                     lastError = null
                 }
 
-                val loadId = loads.begin(replacing = replacing)
+                val loadId = loads.begin(replacing = replacing, generation = generation)
                 _state.value =
                     QuerySnapshot(
                         loadedQuery = if (replacing) null else current.loadedQuery,

@@ -42,6 +42,7 @@ class CursorFeed<Filter, Item>(
         val filter: Filter,
         val cursor: String?,
         val policy: CachePolicy,
+        val generation: Int? = null,
     )
 
     private val lock = Any()
@@ -53,7 +54,6 @@ class CursorFeed<Filter, Item>(
     private var pagePolicy: CachePolicy = CachePolicy.CACHE_FIRST
     private var failedRequest: Request<Filter>? = null
     private var loadError: Throwable? = null
-    private var loadedGeneration: Int? = null
 
     private val _state = MutableStateFlow(CursorFeedSnapshot<Filter, Item>())
     val state: StateFlow<CursorFeedSnapshot<Filter, Item>> = _state.asStateFlow()
@@ -94,12 +94,7 @@ class CursorFeed<Filter, Item>(
         val replacing: Boolean
         val request: Request<Filter>
         synchronized(lock) {
-            val previousGeneration = loadedGeneration
-            if (generation != null) {
-                loadedGeneration = generation
-            }
-            val fromNetwork =
-                refresh || (generation != null && previousGeneration != null && previousGeneration != generation)
+            val fromNetwork = loads.needsRefresh(generation) || refresh
 
             val current = _state.value
             val sameFilter = activeFilter == filter
@@ -119,7 +114,7 @@ class CursorFeed<Filter, Item>(
             }
 
             val policy = if (fromNetwork) CachePolicy.NETWORK_ONLY else CachePolicy.CACHE_FIRST
-            request = Request(filter = filter, cursor = null, policy = policy)
+            request = Request(filter = filter, cursor = null, policy = policy, generation = generation)
         }
         runRequest(
             request = request,
@@ -156,7 +151,8 @@ class CursorFeed<Filter, Item>(
             synchronized(lock) {
                 val candidate = failedRequest ?: return
                 if (activeFilter != candidate.filter || loads.isLoading) return
-                candidate
+                // Apollo can cache a successful GraphQL response whose pagination data we reject.
+                candidate.copy(policy = CachePolicy.NETWORK_ONLY)
             }
         runRequest(
             request = failed,
@@ -172,7 +168,7 @@ class CursorFeed<Filter, Item>(
     ) {
         val id: Int =
             synchronized(lock) {
-                val loadId = loads.begin(replacing = replacing)
+                val loadId = loads.begin(replacing = replacing, generation = request.generation)
                 if (replacing) {
                     loadingMoreIds.clear()
                     loadError = null

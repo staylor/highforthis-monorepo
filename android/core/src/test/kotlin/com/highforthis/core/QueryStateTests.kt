@@ -4,6 +4,8 @@ import com.highforthis.core.api.CachePolicy
 import com.highforthis.core.model.QueryState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -125,6 +127,27 @@ class QueryStateTests {
             advanceUntilIdle()
             refreshJob.join()
             assertEquals("server down", state.error?.message)
+        }
+
+    @Test
+    fun returningAfterCancelledGenerationRefreshRetriesTheNetwork() =
+        runTest {
+            val policies = mutableListOf<CachePolicy>()
+            val state =
+                QueryState<String, String> { _, policy ->
+                    policies.add(policy)
+                    if (policies.size == 2) awaitCancellation()
+                    "result-${policies.size}"
+                }
+
+            state.load("a", generation = 0)
+            val leavingScreen = launch { state.load("a", generation = 1) }
+            advanceUntilIdle()
+            leavingScreen.cancelAndJoin()
+            state.load("a", generation = 1)
+
+            assertEquals(listOf(CachePolicy.CACHE_FIRST, CachePolicy.NETWORK_ONLY, CachePolicy.NETWORK_ONLY), policies)
+            assertEquals("result-3", state.data)
         }
 
     @Test
