@@ -1,7 +1,6 @@
 import { gql } from 'graphql-tag';
 import { css, type Handle } from 'remix/component';
 
-import { routes } from '#/routes.ts';
 import type { PostQuery, PostsQuery } from '#/types/graphql.ts';
 import { getApp } from '#/ui/app-context.tsx';
 import { Link } from '#/ui/link.tsx';
@@ -38,7 +37,7 @@ export function PostsPage(
     artworkSeed: string;
   }>
 ) {
-  const { t } = getApp(handle);
+  const { t, pages } = getApp(handle);
 
   return () => {
     const { posts, artworkSeed } = handle.props;
@@ -52,7 +51,7 @@ export function PostsPage(
         <div mix={css(cardGrid)}>
           {posts.edges.map(({ node }) => (
             <Link
-              href={routes.post.href({ slug: node.slug })}
+              href={pages.post.href({ slug: node.slug })}
               mix={css(merge(card, { overflow: 'hidden', borderRadius: '0.75rem' }))}
             >
               <div
@@ -173,16 +172,17 @@ export const postQuery = gql`
 `;
 
 export function PostPage(handle: Handle<{ post: NonNullable<PostQuery['post']> }>) {
-  const { t } = getApp(handle);
+  const { t, locale, pages } = getApp(handle);
 
   return () => {
     const { post } = handle.props;
     return (
       <article mix={css({ width: '40rem', maxWidth: '100%' })}>
-        <PageHeader eyebrow={t('posts.heading')} back={routes.posts.href()} title={post.title} />
+        <PageHeader eyebrow={t('posts.heading')} back={pages.posts.href()} title={post.title} />
         <PostContent
           listenLabel={t('artists.listen')}
           playLabel={(title) => t('videos.play', { title })}
+          locale={locale}
           editorState={post.editorState}
         />
       </article>

@@ -1,6 +1,5 @@
 import { css, type Handle } from 'remix/component';
 
-import { routes } from '#/routes.ts';
 import { getApp } from '#/ui/app-context.tsx';
 import { colorTransition, text } from '#/ui/public/styles.ts';
 
@@ -28,15 +27,15 @@ const tab = css({
 
 /** The shows' pages: what's coming up, what we've been to, and who and where we've seen most. */
 export function ShowsNav(handle: Handle) {
-  const { t, pathname } = getApp(handle);
+  const { t, pathname, pages } = getApp(handle);
 
   return () => {
-    const calendar = routes.shows.index.href();
-    const history = routes.shows.history.href();
+    const calendar = pages.shows.index.href();
+    const history = pages.shows.history.href();
     const [artistStats, venueStats] = (['artist', 'venue'] as const).map((entity) =>
-      routes.shows.stats.href({ entity })
+      pages.shows.stats.href({ entity })
     );
-    const pages = [
+    const tabs = [
       { href: calendar, label: t('shows.nav.calendar'), current: pathname === calendar },
       { href: history, label: t('shows.nav.history'), current: pathname.startsWith(history) },
       {
@@ -47,7 +46,7 @@ export function ShowsNav(handle: Handle) {
     ];
     return (
       <nav aria-label={t('shows.nav.label')} mix={bar}>
-        {pages.map(({ href, label, current }) => (
+        {tabs.map(({ href, label, current }) => (
           <a
             href={href}
             aria-current={current ? 'page' : undefined}

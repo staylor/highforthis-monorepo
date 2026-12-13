@@ -2,25 +2,6 @@ import { css, type Handle, type RemixNode } from 'remix/component';
 
 import { colorTransition, text } from './styles.ts';
 
-const showsPattern = /^\/(shows|venue|artist)/;
-
-function isActive(path: string, pathname: string) {
-  if (path === '/shows' && showsPattern.test(pathname)) {
-    return true;
-  }
-  if (path === pathname) {
-    return true;
-  }
-  if (path === '/') {
-    return false;
-  }
-  const initial = `/${pathname.split('/')[1]}`;
-  if (initial === '/') {
-    return false;
-  }
-  return path.indexOf(initial) === 0;
-}
-
 const navLinkStyle = css({
   ...text.sm,
   fontWeight: 500,
@@ -32,19 +13,30 @@ const navLinkStyle = css({
   '&[aria-current="page"]': { color: 'var(--pink-text)' },
 });
 
-/** A nav link, active when its href matches the pathname prop. */
-export function NavLink(handle: Handle<{ href: string; pathname: string; children?: RemixNode }>) {
+/** A nav link, marked as the current page's when the page is in its section. */
+export function NavLink(handle: Handle<{ href: string; current: boolean; children?: RemixNode }>) {
   return () => {
-    const { href, pathname, children } = handle.props;
-    const active = isActive(href, pathname);
+    const { href, current, children } = handle.props;
     return (
       <a
         href={href}
         data-rmx-prefetch="intent"
-        aria-current={active ? 'page' : undefined}
+        aria-current={current ? 'page' : undefined}
         mix={navLinkStyle}
       >
         {children}
+      </a>
+    );
+  };
+}
+
+/** A link to the page in another language, which says the language's own name for itself. */
+export function LanguageLink(handle: Handle<{ href: string; locale: string; label: string }>) {
+  return () => {
+    const { href, locale, label } = handle.props;
+    return (
+      <a href={href} lang={locale} hrefLang={locale} mix={navLinkStyle}>
+        {label}
       </a>
     );
   };

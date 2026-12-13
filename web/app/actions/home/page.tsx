@@ -1,7 +1,6 @@
 import { gql } from 'graphql-tag';
 import { css, type Handle } from 'remix/component';
 
-import { routes } from '#/routes.ts';
 import type { HomeQuery } from '#/types/graphql.ts';
 import { getApp } from '#/ui/app-context.tsx';
 import { Link } from '#/ui/link.tsx';
@@ -68,7 +67,7 @@ export const homeQuery = gql`
 `;
 
 export function HomePage(handle: Handle<{ data: HomeQuery; artworkSeed: string }>) {
-  const { t, root } = getApp(handle);
+  const { t, root, pages } = getApp(handle);
 
   return () => {
     const { data, artworkSeed } = handle.props;
@@ -90,7 +89,7 @@ export function HomePage(handle: Handle<{ data: HomeQuery; artworkSeed: string }
           <section>
             <SectionHeader
               label={t('videos.heading')}
-              viewAllLink={routes.videos.href()}
+              viewAllLink={pages.videos.href()}
               viewAllText={t('videos.viewAll')}
             />
             <Videos videos={data.videos} preview heading="h3" />
@@ -101,7 +100,7 @@ export function HomePage(handle: Handle<{ data: HomeQuery; artworkSeed: string }
           <section>
             <SectionHeader
               label={t('posts.latest')}
-              viewAllLink={routes.posts.href()}
+              viewAllLink={pages.posts.href()}
               viewAllText={t('posts.viewAll')}
             />
             <div
@@ -112,7 +111,7 @@ export function HomePage(handle: Handle<{ data: HomeQuery; artworkSeed: string }
               })}
             >
               <Link
-                href={routes.post.href({ slug: featured.node.slug })}
+                href={pages.post.href({ slug: featured.node.slug })}
                 mix={css(
                   merge(card, {
                     border: 'none',
@@ -211,7 +210,7 @@ export function HomePage(handle: Handle<{ data: HomeQuery; artworkSeed: string }
               >
                 {rest.map(({ node }) => (
                   <Link
-                    href={routes.post.href({ slug: node.slug })}
+                    href={pages.post.href({ slug: node.slug })}
                     mix={css(
                       merge(card, {
                         display: 'flex',

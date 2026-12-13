@@ -102,6 +102,13 @@ declare module 'remix' {
 router.map(routes, controller);
 router.map(routes.podcast, podcastController);
 router.map(routes.shows, showsController);
+// The same pages in Spanish, under /es. The actions are the English pages' own: each answers in
+// the language of its request's path. A controller is typed by its routes' patterns, so each is
+// passed as an object of the same actions.
+const { home, posts, post, artist, venue, sphere, videos, video } = controller.actions;
+router.map(routes.es, { actions: { home, posts, post, artist, venue, sphere, videos, video } });
+router.map(routes.es.podcast, { ...podcastController });
+router.map(routes.es.shows, { ...showsController });
 router.map(routes.login, login);
 router.map(routes.admin.dashboard, dashboard);
 router.map(routes.admin.logout, logout);

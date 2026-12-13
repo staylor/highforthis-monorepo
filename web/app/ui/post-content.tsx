@@ -1,5 +1,6 @@
 import { css, type Handle, type RemixNode } from 'remix/component';
 
+import type { Locale } from '#/lib/locales.ts';
 import { uploadImage, type SharedImage } from '#/lib/shared-images.ts';
 import { ListType } from '#/types/graphql.ts';
 import type {
@@ -253,6 +254,8 @@ export function PostContent(
     listenLabel: string;
     /** What a video's picture does, for screen readers: "Play" and the video's title. */
     playLabel: (title: string) => string;
+    /** The page's language, for the links to its videos' own pages. */
+    locale?: Locale;
   }>
 ) {
   return () => {
@@ -367,6 +370,7 @@ export function PostContent(
               key={video.id}
               video={video}
               playLabel={handle.props.playLabel(video.title)}
+              locale={handle.props.locale}
               embed
             />
           ) : null;

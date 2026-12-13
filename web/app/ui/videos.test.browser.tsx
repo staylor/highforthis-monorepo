@@ -2,6 +2,8 @@ import * as assert from 'remix/assert';
 import { render } from 'remix/component/test';
 import { it } from 'remix/test';
 
+import { routes } from '#/routes.ts';
+
 import { AppProvider, type AppValue } from './app-context.tsx';
 import { Videos } from './videos.tsx';
 
@@ -20,6 +22,8 @@ it('keeps the player visible when rotation hides its poster in the home preview'
 
   const app: AppValue = {
     t: ((key: string) => key) as AppValue['t'],
+    locale: 'en',
+    pages: routes,
     root: {} as AppValue['root'],
     pathname: '/',
   };

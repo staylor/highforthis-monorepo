@@ -1,6 +1,8 @@
 import * as assert from 'remix/assert';
 import { describe, it } from 'remix/test';
 
+import { routes } from '#/routes.ts';
+
 import { musicEvent, musicVenue, podcastEpisode, startDate } from './structured-data.ts';
 
 const site = 'https://highforthis.com';
@@ -47,19 +49,19 @@ describe('what structured data leaves out', () => {
 
   it('says only what is known of a venue', () => {
     const unknown = { ...venue, streetAddress: null, city: '', coordinates: null, website: null };
-    assert.deepEqual(musicVenue(site, unknown), {
+    assert.deepEqual(musicVenue(site, routes, unknown), {
       '@type': 'MusicVenue',
       name: 'Bowery Ballroom',
       url: 'https://highforthis.com/venue/bowery-ballroom',
     });
     // A place needs both of its coordinates
     const half = { ...venue, coordinates: { latitude: 40.72, longitude: null } };
-    assert.equal(musicVenue(site, half).geo, undefined);
+    assert.equal(musicVenue(site, routes, half).geo, undefined);
   });
 
   it('says how many a venue holds only where that is a number', () => {
     const holds = (capacity: string | null) =>
-      musicVenue(site, { ...venue, capacity }).maximumAttendeeCapacity;
+      musicVenue(site, routes, { ...venue, capacity }).maximumAttendeeCapacity;
     assert.equal(holds('575'), 575);
     assert.equal(holds('19,500'), 19500);
     assert.equal(holds('575 standing'), undefined);
@@ -69,7 +71,7 @@ describe('what structured data leaves out', () => {
 
   it('leaves out a show without tickets or artists, and an episode without audio', () => {
     const show = { id: 's1', url: null, schedule: { localDate: '2030-06-14' }, artists: [], venue };
-    const event = musicEvent(site, show, { name: 'Bowery Ballroom' });
+    const event = musicEvent(site, routes, show, { name: 'Bowery Ballroom' });
     assert.deepEqual(Object.keys(event).sort(), [
       '@type',
       'eventAttendanceMode',
@@ -79,11 +81,16 @@ describe('what structured data leaves out', () => {
       'url',
     ]);
 
-    const episode = podcastEpisode(site, { id: 'e1', title: 'Episode One', date: null }, {});
-    assert.deepEqual(episode, {
+    const episode = { id: 'e1', title: 'Episode One', date: null };
+    assert.deepEqual(podcastEpisode(site, routes, episode, {}), {
       '@type': 'PodcastEpisode',
       name: 'Episode One',
       url: 'https://highforthis.com/podcast/e1',
     });
+    // A page in Spanish is about the thing's page in Spanish
+    assert.equal(
+      podcastEpisode(site, routes.es, episode, {}).url,
+      'https://highforthis.com/es/podcast/e1'
+    );
   });
 });

@@ -10,6 +10,7 @@ import {
   renderPage,
   siteUrl,
 } from '#/actions/render-page.tsx';
+import { FORMATS } from '#/lib/locales.ts';
 import { artworkImage } from '#/lib/shared-images.ts';
 import { breadcrumbs, musicEvent } from '#/lib/structured-data.ts';
 import { isYear } from '#/lib/year.ts';
@@ -27,7 +28,13 @@ import { externalUrl } from '#/ui/public/media.ts';
 import { colorTransition, pinkButton, text } from '#/ui/public/styles.ts';
 import { ShowsNav } from '#/ui/shows/nav.tsx';
 import { Shows, showsHeadings } from '#/ui/shows/shows.tsx';
-import { formatArtists, formatDay, formatSchedule, formatToday } from '#/ui/shows/utils.ts';
+import {
+  formatArtists,
+  formatDay,
+  formatSchedule,
+  formatShowDay,
+  formatToday,
+} from '#/ui/shows/utils.ts';
 
 import {
   HISTORY_PAGE_SIZE,
@@ -97,7 +104,7 @@ export default createController(routes.shows, {
           <article>
             <PageHeader
               display
-              eyebrow={t('shows.today', { date: formatToday() })}
+              eyebrow={t('shows.today', { date: formatToday(context.locale) })}
               title={t('shows.recommended')}
               nav={<ShowsNav />}
             />
@@ -114,8 +121,8 @@ export default createController(routes.shows, {
 
     // The calendar's shows, as a list, were the calendar's own page under another path. A link
     // to it goes to the calendar for good.
-    list() {
-      return createRedirectResponse(routes.shows.index.href(), 301);
+    list(context) {
+      return createRedirectResponse(context.pages.shows.index.href(), 301);
     },
 
     // The shows we've been to, newest first, a page at a time. Each page ends with a lazy frame
@@ -178,6 +185,7 @@ export default createController(routes.shows, {
             previous={previous && /^\d{4}-(0[1-9]|1[0-2])$/.test(previous) ? previous : undefined}
             label={context.t('shows.more')}
             headings={showsHeadings(context.t)}
+            locale={context.locale}
           />
         ) : null,
         // Rows for a page that's already open, and not a page for a search result to open
@@ -200,9 +208,9 @@ export default createController(routes.shows, {
         return renderPage(context, <StatsPage entity={entity} data={data} />, {
           title: context.t(`entity.stats.${entity}`),
           description: context.t(`entity.stats.description.${entity}`, {
-            artists: artists.toLocaleString('en-US'),
-            shows: shows.toLocaleString('en-US'),
-            venues: venues.toLocaleString('en-US'),
+            artists: artists.toLocaleString(FORMATS[context.locale]),
+            shows: shows.toLocaleString(FORMATS[context.locale]),
+            venues: venues.toLocaleString(FORMATS[context.locale]),
           }),
         });
       },
@@ -211,7 +219,7 @@ export default createController(routes.shows, {
     show: {
       middleware: prefetch,
       async handler(context) {
-        const { t } = context;
+        const { t, locale, pages } = context;
         const [{ show }, root] = await Promise.all([
           context.gql.query<ShowQuery>(showQuery, { id: context.params.id }),
           loadRootData(context),
@@ -219,12 +227,12 @@ export default createController(routes.shows, {
         if (!show) {
           return renderNotFound(context);
         }
-        const d = formatSchedule(show.schedule);
+        const { time } = formatSchedule(show.schedule, locale);
         const [artist] = show.artists;
         // Each artist on a line, linking to their page
         const artists = show.artists.map((each) => (
           <Link
-            href={routes.artist.href({ slug: each.slug })}
+            href={pages.artist.href({ slug: each.slug })}
             mix={css({
               display: 'block',
               color: 'inherit',
@@ -237,7 +245,7 @@ export default createController(routes.shows, {
         // Where it is, which is also what a show without a title or artists goes by
         const venue = (
           <Link
-            href={routes.venue.href({ slug: show.venue.slug })}
+            href={pages.venue.href({ slug: show.venue.slug })}
             mix={css({
               color: 'inherit',
               ...colorTransition,
@@ -257,10 +265,10 @@ export default createController(routes.shows, {
         const place = [show.venue.city, show.venue.state].filter(Boolean).join(', ');
         const described = {
           show: place ? `${billed}, ${place}` : billed,
-          date: formatDay(show.schedule),
+          date: formatDay(show.schedule, locale),
         };
-        const description = d.time
-          ? t('shows.describedAt', { ...described, time: d.time })
+        const description = time
+          ? t('shows.describedAt', { ...described, time })
           : t('shows.described', described);
         const image = artworkImage(artist?.appleMusic?.artwork, artist?.name ?? name);
         const ticketUrl = externalUrl(show.url);
@@ -270,7 +278,7 @@ export default createController(routes.shows, {
           <article>
             <Billing name={artist?.name} data={artist?.appleMusic}>
               <PageHeader
-                eyebrow={`${d.weekday}, ${d.monthName} ${d.day}, ${d.year}${d.time ? ' · ' + d.time : ''}`}
+                eyebrow={[formatShowDay(show.schedule, locale), time].filter(Boolean).join(' · ')}
                 title={show.title || (artists.length > 0 ? artists : venue)}
                 styles={{ marginBottom: '1rem' }}
               />
@@ -297,10 +305,10 @@ export default createController(routes.shows, {
             description,
             image,
             data: [
-              musicEvent(site, show, { name, description, image: image?.url }),
+              musicEvent(site, pages, show, { name, description, image: image?.url }),
               breadcrumbs(site, [
-                { name: t('shows.heading'), path: routes.shows.index.href() },
-                { name: billed, path: routes.shows.show.href({ id: show.id }) },
+                { name: t('shows.heading'), path: pages.shows.index.href() },
+                { name: billed, path: pages.shows.show.href({ id: show.id }) },
               ]),
             ],
           }

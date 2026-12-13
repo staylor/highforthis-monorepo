@@ -3,6 +3,7 @@ import { renderToString } from 'remix/component/server';
 import { describe, it } from 'remix/test';
 
 import { getT } from '#/lib/i18n.ts';
+import { routes } from '#/routes.ts';
 import { AppProvider, type AppValue } from '#/ui/app-context.tsx';
 import { trans } from '#/ui/trans.tsx';
 
@@ -10,6 +11,8 @@ import { Attended, ShowsGrid, ShowsList, showsHeadings } from './shows.tsx';
 
 const app: AppValue = {
   t: getT(),
+  locale: 'en',
+  pages: routes,
   root: {} as AppValue['root'],
   pathname: '/',
 };

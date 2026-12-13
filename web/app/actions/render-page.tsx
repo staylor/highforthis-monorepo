@@ -3,11 +3,11 @@ import { css, type RemixNode } from 'remix/component';
 import type { Middleware } from 'remix/router';
 
 import { adminToken } from '#/lib/admin/session.ts';
+import { inLocale, LOCALES } from '#/lib/locales.ts';
 import { siteImage, type SharedImage } from '#/lib/shared-images.ts';
 import type { Thing } from '#/lib/structured-data.ts';
 import { summarize } from '#/lib/summary.ts';
 import type { AppContext } from '#/router.ts';
-import { routes } from '#/routes.ts';
 import type { AppQuery, SiteSettings } from '#/types/graphql.ts';
 import { ErrorScreen } from '#/ui/error-screen.tsx';
 import { Link } from '#/ui/link.tsx';
@@ -120,15 +120,20 @@ interface PageOptions {
 /**
  * What a search engine and a shared link make of a page that's there. The page's address is the
  * site's with the page's path and nothing after it, so a link with a campaign's parameters on it
- * is the same page. A page kept out of search results has no address to be kept under.
+ * is the same page. A page kept out of search results has no address to be kept under, in any
+ * language.
  */
 function pageMeta(context: AppContext, root: RootData, options: PageOptions): PageMeta {
   const site = siteUrl(context, root);
   const name = siteName(context, root);
+  const { pathname } = context.url;
   return {
     title: options.title || name,
     description: summarize(options.description),
-    url: options.noindex ? undefined : `${site}${context.url.pathname}`,
+    url: options.noindex ? undefined : `${site}${pathname}`,
+    languages: options.noindex
+      ? undefined
+      : LOCALES.map((locale) => ({ locale, url: `${site}${inLocale(pathname, locale)}` })),
     image: options.image ?? siteImage(site, name),
     type: options.type ?? 'website',
     noindex: options.noindex,
@@ -146,7 +151,8 @@ const reusable = { 'Cache-Control': 'private, max-age=30', Vary: 'Cookie' };
 
 export async function renderPage(context: AppContext, page: RemixNode, options: PageOptions = {}) {
   const root = await loadRootData(context);
-  const app = { t: context.t, root, pathname: context.url.pathname };
+  const { t, locale, pages } = context;
+  const app = { t, locale, pages, root, pathname: context.url.pathname };
   const signedIn = (await adminToken(context.request)) !== null;
   const status = options.status ?? 200;
   return context.render(
@@ -173,14 +179,14 @@ const secondary = css(quietButton);
  * keeps the site's header and footer, so there's somewhere to go from it.
  */
 export function renderNotFound(context: AppContext) {
-  const { t } = context;
+  const { t, pages } = context;
   return renderPage(
     context,
     <ErrorScreen status={404} message={t('notFound.message')}>
-      <Link href={routes.home.href()} mix={primary}>
+      <Link href={pages.home.href()} mix={primary}>
         {t('notFound.home')}
       </Link>
-      <Link href={routes.shows.index.href()} mix={secondary}>
+      <Link href={pages.shows.index.href()} mix={secondary}>
         {t('shows.fullCalendar')}
       </Link>
     </ErrorScreen>,
@@ -190,14 +196,14 @@ export function renderNotFound(context: AppContext) {
 
 /** The 500 page, in the bare frame: what to say, and links to try the page again or leave it. */
 export function renderError(context: AppContext) {
-  const { t } = context;
+  const { t, pages } = context;
   return renderPage(
     context,
     <ErrorScreen status={500} message={t('error.message')}>
       <a href={context.url.pathname + context.url.search} mix={primary}>
         {t('error.retry')}
       </a>
-      <Link href={routes.home.href()} mix={secondary}>
+      <Link href={pages.home.href()} mix={secondary}>
         {t('error.home')}
       </Link>
     </ErrorScreen>,

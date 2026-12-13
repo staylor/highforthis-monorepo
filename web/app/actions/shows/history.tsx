@@ -1,7 +1,8 @@
 import { gql } from 'graphql-tag';
 import { css, Frame, type Handle } from 'remix/component';
 
-import { routes } from '#/routes.ts';
+import type { Locale } from '#/lib/locales.ts';
+import { pagesIn } from '#/routes.ts';
 import type { ShowsGrid_ShowsFragment, ShowsHistoryQuery } from '#/types/graphql.ts';
 import { getApp } from '#/ui/app-context.tsx';
 import { Link } from '#/ui/link.tsx';
@@ -66,20 +67,20 @@ const moreLink = css(pinkButton);
  * The next page, in a frame that loads as it nears the screen and adds the page after that the
  * same way. Until then, and without JavaScript, it's a link to that page.
  */
-function MoreShows(handle: Handle<{ next: NextPage; view: ShowsView; label: string }>) {
+function MoreShows(
+  handle: Handle<{ next: NextPage; view: ShowsView; label: string; locale: Locale }>
+) {
   return () => {
-    const { next, view, label } = handle.props;
+    const { next, view, label, locale } = handle.props;
     const { year, after, previous } = next;
+    const { shows } = pagesIn(locale);
     return (
       <Frame
-        src={routes.shows.historyPage.href({ year, view }, { searchParams: { after, previous } })}
+        src={shows.historyPage.href({ year, view }, { searchParams: { after, previous } })}
         loading="lazy"
         fallback={
           <p mix={moreStyle}>
-            <a
-              href={routes.shows.history.href({ year }, { searchParams: { after } })}
-              mix={moreLink}
-            >
+            <a href={shows.history.href({ year }, { searchParams: { after } })} mix={moreLink}>
               {label}
             </a>
           </p>
@@ -93,7 +94,7 @@ function MoreShows(handle: Handle<{ next: NextPage; view: ShowsView; label: stri
 export function HistoryPage(
   handle: Handle<{ shows: NonNullable<ShowsHistoryQuery['shows']>; year?: string }>
 ) {
-  const { t } = getApp(handle);
+  const { t, locale, pages } = getApp(handle);
 
   return () => {
     const { shows, year } = handle.props;
@@ -101,9 +102,9 @@ export function HistoryPage(
     const count = shows.count ?? shows.edges.length;
     const years = (shows.years ?? []).map((choice) => ({
       year: choice,
-      href: routes.shows.history.href({ year: String(choice) }),
+      href: pages.shows.history.href({ year: String(choice) }),
     }));
-    const allYears = routes.shows.history.href();
+    const allYears = pages.shows.history.href();
     return (
       <article>
         <PageHeader
@@ -134,7 +135,9 @@ export function HistoryPage(
           shows={shows}
           showMonths={false}
           newestFirst
-          more={(view) => next && <MoreShows next={next} view={view} label={t('shows.more')} />}
+          more={(view) =>
+            next && <MoreShows next={next} view={view} label={t('shows.more')} locale={locale} />
+          }
         />
       </article>
     );
@@ -153,16 +156,19 @@ export function HistoryRows(
     previous?: string;
     label: string;
     headings: ShowsHeadings;
+    /** The language of the page the rows are for: a frame's rows have no page of their own */
+    locale: Locale;
   }>
 ) {
   return () => {
-    const { shows, view, year, previous, label, headings } = handle.props;
+    const { shows, view, year, previous, label, headings, locale } = handle.props;
     const next = nextPage(shows, year);
-    const more = next && <MoreShows next={next} view={view} label={label} />;
+    const more = next && <MoreShows next={next} view={view} label={label} locale={locale} />;
     return view === 'grid' ? (
       <>
         <ShowsTable
           shows={shows}
+          locale={locale}
           headings={headings}
           showMonths={false}
           newestFirst
@@ -171,7 +177,7 @@ export function HistoryRows(
         {more}
       </>
     ) : (
-      <ShowsListItems shows={shows} newestFirst previous={previous} more={more} />
+      <ShowsListItems shows={shows} locale={locale} newestFirst previous={previous} more={more} />
     );
   };
 }

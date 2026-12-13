@@ -1,13 +1,15 @@
 import { clientEntry, css, on, ref, type Handle } from 'remix/component';
 
 import { DarkMode } from './dark-mode.tsx';
-import { NavLink } from './nav-link.tsx';
+import { LanguageLink, NavLink } from './nav-link.tsx';
 import { lg } from './styles.ts';
 
 interface MobileMenuProps {
   pathname: string;
   /** The site's pages, as the header lists them on wider screens. */
-  links: { href: string; label: string }[];
+  links: { href: string; label: string; current: boolean }[];
+  /** The page in each of the other languages. */
+  languages: { href: string; locale: string; label: string }[];
   /** `nav` names the menu's links, as the header's are named on wider screens. */
   labels: Record<'menu' | 'nav' | 'darkMode', string>;
 }
@@ -33,7 +35,7 @@ export const MobileMenu = clientEntry(
     };
 
     return () => {
-      const { pathname, links, labels } = handle.props;
+      const { pathname, links, languages, labels } = handle.props;
       if (pathname !== lastPathname) {
         lastPathname = pathname;
         isOpen = false;
@@ -109,10 +111,13 @@ export const MobileMenu = clientEntry(
                   gap: '1rem',
                 })}
               >
-                {links.map(({ href, label }) => (
-                  <NavLink href={href} pathname={pathname}>
+                {links.map(({ href, label, current }) => (
+                  <NavLink href={href} current={current}>
                     {label}
                   </NavLink>
+                ))}
+                {languages.map((language) => (
+                  <LanguageLink {...language} />
                 ))}
                 <div mix={css({ marginTop: '0.5rem' })}>
                   <DarkMode id="dark-mode-mobile" label={labels.darkMode} />

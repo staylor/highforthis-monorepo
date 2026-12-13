@@ -1686,7 +1686,13 @@ describe('what a search engine finds', () => {
       assert.ok(address.startsWith(`${site}/`), address);
       return address.slice(site.length);
     });
-    assert.deepEqual(paths, [
+    // Each page, and after it the same page in Spanish
+    const english = paths.filter((_, index) => index % 2 === 0);
+    assert.deepEqual(
+      paths.filter((_, index) => index % 2 === 1),
+      english.map((path) => (path === '/' ? '/es' : `/es${path}`))
+    );
+    assert.deepEqual(english, [
       '/',
       '/shows',
       '/shows/history',
@@ -1756,5 +1762,175 @@ describe('what a search engine finds', () => {
     assert.equal(status, 500);
     assert.doesNotMatch(html, /<urlset/);
     assert.notEqual(headers.get('cache-control'), 'public, max-age=3600');
+  });
+});
+
+// The same pages under /es, in Spanish. What we wrote ourselves, such as a post, stays in English.
+describe('the pages in Spanish', () => {
+  /** The addresses a page gives for itself in each language. */
+  const languages = (html: string) =>
+    Object.fromEntries(
+      Array.from(
+        html.matchAll(/<link rel="alternate" hreflang="([^"]*)" href="([^"]*)"/g),
+        ([, language, href]) => [language, href]
+      )
+    );
+
+  /** Every page of the site that a page links to. */
+  const internalLinks = (html: string) => [
+    ...new Set(Array.from(html.matchAll(/<a [^>]*href="(\/[^"]*)"/g), ([, href]) => href)),
+  ];
+
+  it('has the home page at /es, with its words, dates and links in Spanish', async (t) => {
+    stubGraphQL(t, { App, Home: { videos, posts, shows } });
+    const { status, html } = await page(routes.es.home.href());
+    assert.equal(status, 200);
+    assert.match(html, /<html lang="es"/);
+    assert.match(html, /<title>Music as it happens\. » High for This<\/title>/);
+    assert.match(meta(html, 'description') ?? '', /^Música en vivo en Nueva York: los conciertos/);
+
+    // Its own address, and the page's in each language for a search engine to choose from
+    assert.equal(canonical(html), 'https://highforthis.com/es');
+    assert.deepEqual(languages(html), {
+      en: 'https://highforthis.com/',
+      es: 'https://highforthis.com/es',
+      'x-default': 'https://highforthis.com/',
+    });
+    assert.equal(structured(html).WebSite.inLanguage, 'es');
+
+    assert.match(link(html, '/es/podcast') ?? '', /Podcast/);
+    assert.match(link(html, '/es/shows') ?? '', /Conciertos/);
+    assert.match(
+      textOf(html),
+      /Conciertos recomendados .*Junio de 2030 14 Vie .*Wilco .*Julio de 2030 04 Jue .*Últimos artículos/
+    );
+    // Every link stays in Spanish, but the one to this page in English
+    assert.match(html, /<a href="\/" lang="en" hreflang="en"[^>]*>English<\/a>/);
+    assert.deepEqual(
+      internalLinks(html).filter((href) => href !== '/es' && !href.startsWith('/es/')),
+      ['/']
+    );
+    assert.ok(link(html, '/es/artist/wilco') !== undefined);
+    assert.ok(link(html, '/es/shows/s3') !== undefined);
+    assert.ok(link(html, '/es/post/best-of-2024') !== undefined);
+  });
+
+  it('offers a page in English its Spanish, and keeps English as it was', async (t) => {
+    stubGraphQL(t, { App, Posts: { posts } });
+    const { html } = await page(routes.posts.href());
+    assert.match(html, /<html lang="en-US"/);
+    assert.match(html, /<a href="\/es\/posts" lang="es" hreflang="es"[^>]*>Español<\/a>/);
+    assert.deepEqual(languages(html), {
+      en: 'https://highforthis.com/posts',
+      es: 'https://highforthis.com/es/posts',
+      'x-default': 'https://highforthis.com/posts',
+    });
+    assert.deepEqual(
+      internalLinks(html).filter((href) => href.startsWith('/es')),
+      ['/es/posts']
+    );
+  });
+
+  it("says when a show is as Spanish does, on the venue's 12-hour clock", async (t) => {
+    const { node } = shows.edges[2];
+    stubGraphQL(t, { App, Show: { show: { ...node, artists: [{ ...spoon, appleMusic: null }] } } });
+    const { status, html } = await page(routes.es.shows.show.href({ id: 's3' }));
+    assert.equal(status, 200);
+    assert.match(
+      html,
+      /<title>Fourth of July Jam en Bowery Ballroom, 4 de julio de 2030 » High for This<\/title>/
+    );
+    // A time in Spanish ends with the period of its "p.m.", which is the sentence's too
+    assert.equal(
+      meta(html, 'description'),
+      'Fourth of July Jam en Bowery Ballroom, el 4 de julio de 2030, 7:30 p.m.'
+    );
+    assert.match(
+      textOf(html),
+      /Jue, 4 de julio de 2030 · 7:30 p\.m\. Fourth of July Jam Spoon → Bowery Ballroom Sitio web del evento/
+    );
+    assert.match(link(html, '/es/artist/spoon') ?? '', /Spoon →/);
+    assert.match(link(html, '/es/venue/bowery-ballroom') ?? '', /Bowery Ballroom/);
+    // The nav marks the shows' section, whose paths it knows without their language
+    assert.match(html, /<a href="\/es\/shows"[^>]*aria-current="page"[^>]*>Conciertos<\/a>/);
+    assert.doesNotMatch(html, /<a href="\/es"[^>]*aria-current="page"/);
+
+    // What the page is about is the show's page in Spanish
+    const { MusicEvent, BreadcrumbList } = structured(html);
+    assert.equal(MusicEvent.url, 'https://highforthis.com/es/shows/s3');
+    assert.equal(MusicEvent.location.url, 'https://highforthis.com/es/venue/bowery-ballroom');
+    assert.deepEqual(
+      BreadcrumbList.itemListElement.map((crumb: { name: string; item: string }) => [
+        crumb.name,
+        crumb.item,
+      ]),
+      [
+        ['Conciertos', 'https://highforthis.com/es/shows'],
+        ['Fourth of July Jam en Bowery Ballroom', 'https://highforthis.com/es/shows/s3'],
+      ]
+    );
+  });
+
+  it("goes on through the history in Spanish, in a frame's rows as on the page", async (t) => {
+    // Newest first, as GraphQL answers it
+    const attended = { edges: shows.edges.toReversed(), pageInfo: { hasNextPage: true } };
+    stubGraphQL(t, {
+      App,
+      ShowsHistory: { shows: { ...attended, count: 120, years: [2030] } },
+      ShowsHistoryPage: { shows: attended },
+    });
+    const { html } = await page(routes.es.shows.history.href());
+    assert.deepEqual(titles(html), ['Historial de conciertos']);
+    // The day before the month
+    assert.match(textOf(html), /2030 .*04\/07 .*Fourth of July Jam .*14\/06 .*Wilco/);
+    assert.match(link(html, '/es/shows/history?after=cursor-s1') ?? '', /Más conciertos/);
+    const frame = '/es/shows/history/page/grid?after=cursor-s1&previous=2030-06';
+    assert.ok(html.includes(`"${frame}"`));
+
+    const rows = await page(frame);
+    assert.equal(rows.status, 200);
+    assert.match(textOf(`<body>${rows.html}`), /04\/07 .*Fourth of July Jam .*14\/06 .*Wilco/);
+    assert.ok(link(rows.html, '/es/venue/bowery-ballroom') !== undefined);
+    assert.ok(rows.html.includes('/es/shows/history/page/grid?after=cursor-s1'));
+    assert.deepEqual(
+      internalLinks(rows.html).filter((href) => !href.startsWith('/es/')),
+      []
+    );
+  });
+
+  it("answers in Spanish for a page that isn't there, and sends on in Spanish", async (t) => {
+    stubGraphQL(t, { App });
+    const { status, html } = await page('/es/no/such/page');
+    assert.equal(status, 404);
+    assert.match(html, /<html lang="es"/);
+    assert.match(html, /<title>No encontrado » High for This<\/title>/);
+    assert.deepEqual(titles(html), ['¡Uy! ¡No encontrado!']);
+    assert.match(textOf(html), /Ir al inicio → Calendario completo →/);
+    assert.deepEqual(
+      internalLinks(html).filter((href) => href !== '/es' && !href.startsWith('/es/')),
+      ['/no/such/page']
+    );
+    assert.deepEqual(languages(html), {});
+
+    for (const [path, to] of Object.entries({ '/es/': '/es', '/es/shows/list': '/es/shows' })) {
+      const response = await router.fetch(new URL(path, origin));
+      assert.equal(response.status, 301, path);
+      assert.equal(response.headers.get('location'), to, path);
+    }
+  });
+
+  it("orders a night's date at the Sphere as Spanish does, and leaves its songs as they are", async (t) => {
+    stubGraphQL(t, { App });
+    const body = textOf((await page(routes.es.sphere.href())).html);
+    assert.match(body, /\d+ conciertos · \d+ canciones Dead &amp; Company en el Sphere/);
+    assert.match(body, /Mostrar estadísticas Elige una canción para ver cuántas veces se tocó\./);
+    assert.match(body, /16\/5\/24 Set 1 Feel Like a Stranger .*Set 2 .*Bis Not Fade Away/);
+  });
+
+  it('keeps what only English has out of Spanish: the admin, the feed and the files', async (t) => {
+    stubGraphQL(t, { App });
+    for (const path of ['/es/admin', '/es/login', '/es/podcast.xml', '/es/sitemap.xml']) {
+      assert.equal((await page(path)).status, 404, path);
+    }
   });
 });

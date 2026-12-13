@@ -3,6 +3,7 @@ import { renderToString } from 'remix/component/server';
 import { describe, it } from 'remix/test';
 
 import { getT } from '#/lib/i18n.ts';
+import { routes } from '#/routes.ts';
 import type { Videos_VideosFragment } from '#/types/graphql.ts';
 import { AppProvider, type AppValue } from '#/ui/app-context.tsx';
 
@@ -10,7 +11,13 @@ import { overflowing, Videos } from './videos.tsx';
 
 type Connection = NonNullable<Videos_VideosFragment['videos']>;
 
-const app: AppValue = { t: getT(), root: {} as AppValue['root'], pathname: '/videos' };
+const app: AppValue = {
+  t: getT(),
+  locale: 'en',
+  pages: routes,
+  root: {} as AppValue['root'],
+  pathname: '/videos',
+};
 
 const UPRIGHT = 9 / 16;
 const WIDE = 16 / 9;

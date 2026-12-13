@@ -7,7 +7,9 @@ import { createContextKey, type Middleware, type RequestContext } from 'remix/ro
 import { adminToken } from '#/lib/admin/session.ts';
 import { createGraphQLClient, graphqlHost, type GraphQLClient } from '#/lib/graphql.ts';
 import { getT, type TFunction } from '#/lib/i18n.ts';
+import { localeOf, type Locale } from '#/lib/locales.ts';
 import { openObserveBundleFiles } from '#/lib/openobserve-bundles.ts';
+import { pagesIn, type Pages } from '#/routes.ts';
 
 import { sameOrigin } from './admin.ts';
 
@@ -114,15 +116,26 @@ export function withoutTrailingSlash(): Middleware {
 
 export const GraphQL = createContextKey<GraphQLClient>();
 export const Translate = createContextKey<TFunction>();
+export const Language = createContextKey<Locale>();
+export const LanguagePages = createContextKey<Pages>();
 
-/** The translation function as `context.t`. The locale is fixed to English. */
-export function translations(): Middleware<{
-  key: typeof Translate;
-  value: TFunction;
-  property: 't';
-}> {
+/**
+ * The language of the request's path as `context.locale`, with its translation function as
+ * `context.t` and its pages, for links that stay in it, as `context.pages`. A path under no
+ * language's code is in English: the admin's, and a page that isn't there.
+ */
+export function translations(): Middleware<
+  [
+    { key: typeof Language; value: Locale; property: 'locale' },
+    { key: typeof Translate; value: TFunction; property: 't' },
+    { key: typeof LanguagePages; value: Pages; property: 'pages' },
+  ]
+> {
   return (context, next) => {
-    context.set(Translate, getT(), { property: 't' });
+    const locale = localeOf(context.url.pathname);
+    context.set(Language, locale, { property: 'locale' });
+    context.set(Translate, getT(locale), { property: 't' });
+    context.set(LanguagePages, pagesIn(locale), { property: 'pages' });
     return next();
   };
 }

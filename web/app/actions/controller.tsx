@@ -2,6 +2,7 @@ import { createController } from 'remix/router';
 
 import { assets } from '#/assets.ts';
 import type { Variables } from '#/lib/graphql.ts';
+import { DEFAULT_LOCALE } from '#/lib/locales.ts';
 import { everyPage } from '#/lib/paging.ts';
 import { artworkImage, uploadImage, videoImage } from '#/lib/shared-images.ts';
 import {
@@ -28,7 +29,7 @@ import type {
 } from '#/types/graphql.ts';
 import { PageHeader } from '#/ui/page-header.tsx';
 import { postExcerpt, postPicture } from '#/ui/post-content.tsx';
-import { formatArtists, formatDay } from '#/ui/shows/utils.ts';
+import { formatArtists, formatDay, formatShortDay } from '#/ui/shows/utils.ts';
 import { VIDEOS_PER_PAGE } from '#/ui/videos.tsx';
 
 import { ArtistPage, artistQuery, VenuePage, venueQuery } from './entities/page.tsx';
@@ -89,7 +90,12 @@ export default createController(routes, {
         return renderPage(context, <HomePage data={data} artworkSeed={crypto.randomUUID()} />, {
           description,
           data: [
-            website(site, { name, description, language: root.siteSettings?.language }),
+            website(site, {
+              name,
+              description,
+              language:
+                context.locale === DEFAULT_LOCALE ? root.siteSettings?.language : context.locale,
+            }),
             organization(site, name),
           ],
         });
@@ -137,11 +143,14 @@ export default createController(routes, {
           image,
           type: 'article',
           data: [
-            blogPosting(site, post, { description: summarize(description), image: image?.url }),
+            blogPosting(site, context.pages, post, {
+              description: summarize(description),
+              image: image?.url,
+            }),
             organization(site, siteName(context, root)),
             breadcrumbs(site, [
-              { name: context.t('posts.heading'), path: routes.posts.href() },
-              { name: post.title, path: routes.post.href({ slug: post.slug }) },
+              { name: context.t('posts.heading'), path: context.pages.posts.href() },
+              { name: post.title, path: context.pages.post.href({ slug: post.slug }) },
             ]),
           ],
         });
@@ -171,7 +180,7 @@ export default createController(routes, {
             context.t('artists.description.next', {
               name,
               venue: next.venue.name,
-              date: formatDay(next.schedule),
+              date: formatDay(next.schedule, context.locale),
             }),
           seen > 0 && context.t('artists.description.seen', { name, count: seen }),
         ];
@@ -180,7 +189,7 @@ export default createController(routes, {
           title: name,
           description: description.filter(Boolean).join(' '),
           image,
-          data: [musicGroup(siteUrl(context, root), artist, image?.url)],
+          data: [musicGroup(siteUrl(context, root), context.pages, artist, image?.url)],
         });
       },
     },
@@ -208,7 +217,7 @@ export default createController(routes, {
           next &&
             context.t('venues.description.next', {
               show: formatArtists(next),
-              date: formatDay(next.schedule),
+              date: formatDay(next.schedule, context.locale),
             }),
           been > 0 && context.t('venues.description.been', { count: been }),
         ];
@@ -218,7 +227,7 @@ export default createController(routes, {
           title: name,
           description: description.filter(Boolean).join(' '),
           image,
-          data: [musicVenue(site, venue, image?.url)],
+          data: [musicVenue(site, context.pages, venue, image?.url)],
         });
       },
     },
@@ -288,10 +297,10 @@ export default createController(routes, {
           image: videoImage(video),
           type: 'video.other',
           data: [
-            videoObject(site, video, description),
+            videoObject(site, context.pages, video, description),
             breadcrumbs(site, [
-              { name: context.t('videos.heading'), path: routes.videos.href() },
-              { name: video.title, path: routes.video.href({ slug: video.slug }) },
+              { name: context.t('videos.heading'), path: context.pages.videos.href() },
+              { name: video.title, path: context.pages.video.href({ slug: video.slug }) },
             ]),
           ],
         });
@@ -332,14 +341,19 @@ export default createController(routes, {
     },
 
     sphere(context) {
-      const { t } = context;
+      const { t, locale } = context;
       const totals = { songCount: Object.keys(songCounts).length, setlistCount: setlists.length };
+      // Each night's date is written as English has it, 5/16/24, and shown as the language does
+      const nights = (setlists as Setlist[]).map(({ date, sets }) => {
+        const [month, day, year] = date.split('/').map(Number);
+        return { date: formatShortDay({ year: 2000 + year, month, day }, locale), sets };
+      });
       return renderPage(
         context,
         <article>
           <PageHeader eyebrow={t('sphere.eyebrow', totals)} title={t('sphere.heading')} />
           <Setlists
-            setlists={setlists as Setlist[]}
+            setlists={nights}
             stats={sortedStats}
             messages={{
               show: t('sphere.stats.show'),

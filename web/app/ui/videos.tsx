@@ -1,7 +1,8 @@
 import { gql } from 'graphql-tag';
 import { css, type Handle } from 'remix/component';
 
-import { routes } from '#/routes.ts';
+import { DEFAULT_LOCALE, type Locale } from '#/lib/locales.ts';
+import { pagesIn } from '#/routes.ts';
 import type { Video_VideoFragment, Videos_VideosFragment } from '#/types/graphql.ts';
 
 import { getApp } from './app-context.tsx';
@@ -67,6 +68,8 @@ export function Video(
     /** What a link to it on YouTube says, on a page that has one over the video: its own. */
     youtubeLabel?: string;
     embed?: boolean;
+    /** The page's language, for the link to the video's own page. */
+    locale?: Locale;
   }>
 ) {
   return () => {
@@ -74,7 +77,8 @@ export function Video(
     if (!video) {
       return null;
     }
-    const href = routes.video.href({ slug: video.slug });
+    const { locale = DEFAULT_LOCALE } = handle.props;
+    const href = pagesIn(locale).video.href({ slug: video.slug });
     const thumbnail = (
       <VideoThumbnail
         href={href}
@@ -225,7 +229,7 @@ export function Videos(
     heading?: TitleHeading;
   }>
 ) {
-  const { t } = getApp(handle);
+  const { t, pages } = getApp(handle);
 
   return () => {
     const { videos, preview = false, search } = handle.props;
@@ -256,7 +260,7 @@ export function Videos(
         <div mix={css(posters ? (preview ? posterPreview : posterGrid) : cardGrid)}>
           {edges.length === 0 && <p>{t('videos.noFound')}</p>}
           {edges.map(({ node }, index) => {
-            const href = routes.video.href({ slug: node.slug });
+            const href = pages.video.href({ slug: node.slug });
             const tile = (
               <VideoTile
                 href={href}

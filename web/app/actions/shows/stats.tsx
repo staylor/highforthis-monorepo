@@ -2,7 +2,8 @@ import { gql } from 'graphql-tag';
 import { css, type Handle } from 'remix/component';
 
 import type { TFunction } from '#/lib/i18n.ts';
-import { routes } from '#/routes.ts';
+import { FORMATS } from '#/lib/locales.ts';
+import type { Pages } from '#/routes.ts';
 import type { ShowStatsQuery } from '#/types/graphql.ts';
 import { getApp } from '#/ui/app-context.tsx';
 import { PageHeader } from '#/ui/page-header.tsx';
@@ -127,8 +128,8 @@ function years(first: string, last: string) {
   return from === to ? from : `${from}–${to}`;
 }
 
-const entityHref = (entity: Stat['entity'], type: StatsEntity) =>
-  routes[type].href({ slug: entity.slug });
+const entityHref = (pages: Pages, entity: Stat['entity'], type: StatsEntity) =>
+  pages[type].href({ slug: entity.slug });
 
 /** Where a venue is, or nothing for an artist */
 const place = (entity: Leader['entity']) =>
@@ -169,7 +170,7 @@ const tab = css({
 });
 
 function Header(handle: Handle<{ entity: StatsEntity }>) {
-  const { t } = getApp(handle);
+  const { t, pages } = getApp(handle);
 
   return () => {
     const { entity } = handle.props;
@@ -183,7 +184,7 @@ function Header(handle: Handle<{ entity: StatsEntity }>) {
         <nav aria-label={t('entity.stats.tabs.label')} mix={tabs}>
           {(['artist', 'venue'] as const).map((type) => (
             <a
-              href={routes.shows.stats.href({ entity: type })}
+              href={pages.shows.stats.href({ entity: type })}
               aria-current={type === entity ? 'page' : undefined}
               data-rmx-prefetch="intent"
               mix={tab}
@@ -239,14 +240,14 @@ const totalLabel = css({
 });
 
 function Totals(handle: Handle<{ totals: ShowStatsQuery['showTotals'] }>) {
-  const { t } = getApp(handle);
+  const { t, locale } = getApp(handle);
 
   return () => {
     const { shows, artists, venues, firstLocalDate } = handle.props.totals;
     const tiles = [
-      { label: t('entity.stats.totals.shows'), value: shows.toLocaleString('en-US') },
-      { label: t('entity.stats.totals.artists'), value: artists.toLocaleString('en-US') },
-      { label: t('entity.stats.totals.venues'), value: venues.toLocaleString('en-US') },
+      { label: t('entity.stats.totals.shows'), value: shows.toLocaleString(FORMATS[locale]) },
+      { label: t('entity.stats.totals.artists'), value: artists.toLocaleString(FORMATS[locale]) },
+      { label: t('entity.stats.totals.venues'), value: venues.toLocaleString(FORMATS[locale]) },
     ];
     if (firstLocalDate) {
       tiles.push({
@@ -399,7 +400,7 @@ const pinkPlace = {
 };
 
 function PodiumPlace(handle: Handle<{ leader: Leader; place: number; entity: StatsEntity }>) {
-  const { t } = getApp(handle);
+  const { t, pages } = getApp(handle);
 
   return () => {
     const { leader, place: index, entity: type } = handle.props;
@@ -440,7 +441,7 @@ function PodiumPlace(handle: Handle<{ leader: Leader; place: number; entity: Sta
         )}
         <div>
           <span mix={srOnly}>{t('entity.stats.rank', { rank })} </span>
-          <a href={entityHref(entity, type)} data-rmx-prefetch="intent" mix={podiumName}>
+          <a href={entityHref(pages, entity, type)} data-rmx-prefetch="intent" mix={podiumName}>
             {entity.name}
           </a>
           {where && <p mix={secondary}>{where}</p>}
@@ -554,7 +555,7 @@ const boardCount = css({
 });
 
 function Leaderboard(handle: Handle<{ leaders: Leader[]; most: number; entity: StatsEntity }>) {
-  const { t } = getApp(handle);
+  const { t, pages } = getApp(handle);
 
   return () => {
     const { leaders, most, entity: type } = handle.props;
@@ -587,7 +588,11 @@ function Leaderboard(handle: Handle<{ leaders: Leader[]; most: number; entity: S
                   </span>
                 )}
                 <span mix={boardName}>
-                  <a href={entityHref(entity, type)} data-rmx-prefetch="intent" mix={boardLink}>
+                  <a
+                    href={entityHref(pages, entity, type)}
+                    data-rmx-prefetch="intent"
+                    mix={boardLink}
+                  >
                     {entity.name}
                   </a>
                   <span mix={boardDetail}>
@@ -688,7 +693,7 @@ const tierTitle = (t: TFunction, count: number) => {
 };
 
 function Lineup(handle: Handle<{ tiers: ReturnType<typeof tiers>; entity: StatsEntity }>) {
-  const { t } = getApp(handle);
+  const { t, pages } = getApp(handle);
 
   return () => {
     const { tiers: groups, entity: type } = handle.props;
@@ -706,7 +711,7 @@ function Lineup(handle: Handle<{ tiers: ReturnType<typeof tiers>; entity: StatsE
                       {'★'}
                     </span>
                   )}
-                  <a href={entityHref(entity, type)} mix={billed}>
+                  <a href={entityHref(pages, entity, type)} mix={billed}>
                     {entity.name}
                   </a>
                 </li>
