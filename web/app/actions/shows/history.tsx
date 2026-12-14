@@ -1,6 +1,7 @@
 import { gql } from 'graphql-tag';
 import { css, Frame, type Handle } from 'remix/component';
 
+import type { SiteTFunction } from '#/lib/i18n.ts';
 import type { Locale } from '#/lib/locales.ts';
 import { pagesIn } from '#/routes.ts';
 import type { ShowsGrid_ShowsFragment, ShowsHistoryQuery } from '#/types/graphql.ts';
@@ -10,14 +11,7 @@ import { PageHeader } from '#/ui/page-header.tsx';
 import { pinkButton, text, textLink } from '#/ui/public/styles.ts';
 import { YearSelect } from '#/ui/public/year-select.tsx';
 import { ShowsNav } from '#/ui/shows/nav.tsx';
-import {
-  Shows,
-  ShowsListItems,
-  ShowsTable,
-  showsGridFragment,
-  type ShowsHeadings,
-  type ShowsView,
-} from '#/ui/shows/shows.tsx';
+import { ShowsTable, showsGridFragment } from '#/ui/shows/shows.tsx';
 
 /** How many shows the history loads at a time, newest first, as it scrolls */
 export const HISTORY_PAGE_SIZE = 50;
@@ -44,51 +38,8 @@ export const showsHistoryPageQuery = gql`
   ${showsGridFragment}
 `;
 
-/** Where the history goes on from a page that has another after it */
-interface NextPage {
-  year?: string;
-  after: string;
-  /** The page's last calendar month, so the next doesn't head its year again */
-  previous: string;
-}
-
-function nextPage(shows: ShowsGrid_ShowsFragment, year?: string): NextPage | undefined {
-  const last = shows.edges.at(-1);
-  if (!shows.pageInfo.hasNextPage || !last) {
-    return undefined;
-  }
-  return { year, after: last.cursor, previous: last.node.schedule.localDate.slice(0, 7) };
-}
-
 const moreStyle = css({ paddingBlock: '1.5rem', textAlign: 'center' });
 const moreLink = css(pinkButton);
-
-/**
- * The next page, in a frame that loads as it nears the screen and adds the page after that the
- * same way. Until then, and without JavaScript, it's a link to that page.
- */
-function MoreShows(
-  handle: Handle<{ next: NextPage; view: ShowsView; label: string; locale: Locale }>
-) {
-  return () => {
-    const { next, view, label, locale } = handle.props;
-    const { year, after, previous } = next;
-    const { shows } = pagesIn(locale);
-    return (
-      <Frame
-        src={shows.historyPage.href({ year, view }, { searchParams: { after, previous } })}
-        loading="lazy"
-        fallback={
-          <p mix={moreStyle}>
-            <a href={shows.history.href({ year }, { searchParams: { after } })} mix={moreLink}>
-              {label} →
-            </a>
-          </p>
-        }
-      />
-    );
-  };
-}
 
 /** The shows we've been to, or one year's, a page at a time, and a menu of the years. */
 export function HistoryPage(
@@ -98,7 +49,6 @@ export function HistoryPage(
 
   return () => {
     const { shows, year } = handle.props;
-    const next = nextPage(shows, year);
     const count = shows.count ?? shows.edges.length;
     const years = (shows.years ?? []).map((choice) => ({
       year: choice,
@@ -133,53 +83,62 @@ export function HistoryPage(
             />
           )}
         </PageHeader>
-        <Shows
-          shows={shows}
-          showMonths={false}
-          newestFirst
-          more={(view) =>
-            next && <MoreShows next={next} view={view} label={t('shows.more')} locale={locale} />
-          }
-        />
+        <HistoryRows shows={shows} year={year} t={t} locale={locale} />
       </article>
     );
   };
 }
 
-/**
- * A page of the history after the first, for the lazy frame at the end of the page before it: a
- * table under that page's table, or shows that go on in its list.
- */
+/** The first table, or a further page from a lazy frame, with its own link to the next. */
 export function HistoryRows(
   handle: Handle<{
     shows: ShowsGrid_ShowsFragment;
-    view: ShowsView;
     year?: string;
-    previous?: string;
-    label: string;
-    headings: ShowsHeadings;
+    previousYear?: number;
+    t: SiteTFunction;
     /** The language of the page the rows are for: a frame's rows have no page of their own */
     locale: Locale;
   }>
 ) {
   return () => {
-    const { shows, view, year, previous, label, headings, locale } = handle.props;
-    const next = nextPage(shows, year);
-    const more = next && <MoreShows next={next} view={view} label={label} locale={locale} />;
-    return view === 'grid' ? (
+    const { shows, year, previousYear, t, locale } = handle.props;
+    const last = shows.pageInfo.hasNextPage ? shows.edges.at(-1) : undefined;
+    const pages = pagesIn(locale).shows;
+    return (
       <>
         <ShowsTable
           shows={shows}
           locale={locale}
-          headings={headings}
+          t={t}
           showMonths={false}
           newestFirst
-          previous={previous}
+          previousYear={previousYear}
         />
-        {more}
+        {last && (
+          <Frame
+            src={pages.historyPage.href(
+              { year },
+              {
+                searchParams: {
+                  after: last.cursor,
+                  previous: last.node.schedule.localDate.slice(0, 4),
+                },
+              }
+            )}
+            loading="lazy"
+            fallback={
+              <p mix={moreStyle}>
+                <a
+                  href={pages.history.href({ year }, { searchParams: { after: last.cursor } })}
+                  mix={moreLink}
+                >
+                  {t('shows.more')} →
+                </a>
+              </p>
+            }
+          />
+        )}
       </>
-    ) : (
-      <ShowsListItems shows={shows} locale={locale} newestFirst previous={previous} more={more} />
     );
   };
 }

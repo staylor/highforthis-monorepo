@@ -1,23 +1,40 @@
 import Foundation
+import Observation
 import Synchronization
 
 /// The language the app's words and dates are in: the one the app was opened in, until the reader chooses another
 /// in the app. `AppSettings` keeps the choice here, where code that isn't a view can read it.
 nonisolated enum AppLanguage {
-    private static let chosen = Mutex<Locale?>(nil)
+    /// Reading a formatted date or a translated string in a view tracks this choice. Updating
+    /// it redraws that view without rebuilding its navigation stack or losing its state.
+    private static let choice = Choice()
+
+    nonisolated private final class Choice: Observable, Sendable {
+        private let observation = ObservationRegistrar()
+        private let chosen = Mutex<Locale?>(nil)
+
+        var locale: Locale? {
+            get {
+                observation.access(self, keyPath: \.locale)
+                return chosen.withLock { $0 }
+            }
+            set {
+                observation.withMutation(of: self, keyPath: \.locale) {
+                    chosen.withLock { $0 = newValue }
+                }
+            }
+        }
+    }
 
     /// The locale to write words, dates and numbers in.
     static var locale: Locale {
-        chosen.withLock { $0 } ?? .autoupdatingCurrent
+        choice.locale ?? .autoupdatingCurrent
     }
 
     /// Writes in `locale` from here on, or with nil, in the language the app was opened in.
     static func use(_ locale: Locale?) {
-        chosen.withLock { $0 = locale }
+        choice.locale = locale
     }
-
-    /// Whose dates, times and numbers each of the catalog's languages follows, held to `catalog.json` by `shared`'s test.
-    static let formats = ["en": "en-US", "es": "es-MX", "fr": "fr-FR"]
 
     /// The identifier with its format region for one of the catalog's languages: `es-MX` for `es`.
     static func formatIdentifier(for language: String) -> String {

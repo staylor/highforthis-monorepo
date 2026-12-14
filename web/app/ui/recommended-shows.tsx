@@ -19,13 +19,12 @@ function groupShowsByMonth(edges: Edges, locale: Locale) {
 
   for (const edge of edges) {
     const key = edge.node.schedule.localDate.slice(0, 7);
-    const label = formatMonth(edge.node.schedule, locale);
 
     if (seen.has(key)) {
       groups[seen.get(key)!].shows.push(edge);
     } else {
       seen.set(key, groups.length);
-      groups.push({ key, label, shows: [edge] });
+      groups.push({ key, label: formatMonth(edge.node.schedule, locale), shows: [edge] });
     }
   }
 

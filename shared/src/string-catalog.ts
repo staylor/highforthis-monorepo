@@ -5,7 +5,14 @@
  * build runs this. TRANSLATIONS.md has how a string is written.
  */
 
-import { typeset, type CatalogText as Text } from './strings.ts';
+import {
+  argumentsOf,
+  forms,
+  PLACEHOLDER,
+  typeset,
+  type Argument,
+  type CatalogText as Text,
+} from './strings.ts';
 
 // An entry has a text under each language's code, and beside them the few fields that say where
 // it goes. It's read from JSON that people write, so nothing about it is taken on trust.
@@ -32,8 +39,6 @@ const codes = (catalog: Catalog) => Object.keys(catalog.languages);
 const ANDROID_APPS = ['app', 'wear', 'tv'];
 const APP_FIELDS = ['note', 'translate', 'apple', 'android', 'reword'];
 const WEB_FIELDS = ['translate'];
-/** The plural forms there are, in the order CLDR lists them */
-const FORMS = ['zero', 'one', 'two', 'few', 'many', 'other'];
 /** English that means something else in another place, so its translations may differ */
 const AMBIGUOUS = new Set([
   // How many videos there are, and the videos of a year
@@ -53,36 +58,6 @@ const textIn = (entry: Entry, language: string) =>
 function written(entry: Entry, language: string): Text | undefined {
   const text = textIn(entry, language);
   return text === undefined ? undefined : typeset(language, text);
-}
-
-/** A text's forms, a text that isn't plural as its one form, in CLDR's order */
-function forms(text: Text): [form: string, text: string][] {
-  if (typeof text === 'string') {
-    return [['other', text]];
-  }
-  return FORMS.filter((form) => form in text).map((form) => [form, text[form]]);
-}
-
-// --- Placeholders. A text names what is filled into it: "{date} · {show}". One that is a whole
-// number says so, "{rank, number}", as a plural text's {count} always is.
-
-interface Argument {
-  name: string;
-  number: boolean;
-}
-
-const PLACEHOLDER = /\{\s*(\w+)\s*(?:,\s*(\w+)\s*)?\}/g;
-
-/** What a string is given to fill in, in the order its English has them */
-function argumentsOf(source: Text): Argument[] {
-  const found = new Map<string, Argument>();
-  for (const [, text] of forms(source).toReversed()) {
-    for (const [, name, type] of text.matchAll(PLACEHOLDER)) {
-      const number = type === 'number' || (typeof source !== 'string' && name === 'count');
-      found.set(name, { name, number: number || found.get(name)?.number === true });
-    }
-  }
-  return [...found.values()];
 }
 
 /** A text with its literal stretches and its placeholders each written a platform's way */
@@ -319,6 +294,33 @@ export function generate(catalog: Catalog, read?: (path: string) => string): Map
     }
   }
   files.set(ANDROID_LANGUAGES, androidLanguages(languages));
+  const header = '// Generated from shared/strings/catalog.json by pnpm strings.';
+  const formats = Object.entries(catalog.languages);
+  files.set(
+    'apple/HighForThis/Models/FormatLocales.swift',
+    [
+      header,
+      'nonisolated extension AppLanguage {',
+      '    static let formats = [',
+      ...formats.map(([code, format]) => `        "${code}": "${format}",`),
+      '    ]',
+      '}',
+      '',
+    ].join('\n')
+  );
+  files.set(
+    'android/core/src/main/kotlin/com/highforthis/core/model/FormatLocales.kt',
+    [
+      header,
+      'package com.highforthis.core.model',
+      '',
+      'internal val formatLocales =',
+      '    mapOf(',
+      ...formats.map(([code, format]) => `        "${code}" to "${format}",`),
+      '    )',
+      '',
+    ].join('\n')
+  );
   return files;
 }
 
@@ -328,14 +330,10 @@ export function generate(catalog: Catalog, read?: (path: string) => string): Map
  */
 export function orphanPaths(
   files: Map<string, string>,
-  listDir: (dir: string) => string[]
+  listDir: (dir: string) => string[],
+  read: (path: string) => string
 ): string[] {
   const found: string[] = [];
-  for (const name of listDir('web/app/lib')) {
-    if (/^strings\..+\.json$/.test(name)) {
-      found.push(`web/app/lib/${name}`);
-    }
-  }
   for (const module of ['core', ...ANDROID_APPS]) {
     const res = `android/${module}/src/main/res`;
     for (const folder of listDir(res)) {
@@ -344,7 +342,9 @@ export function orphanPaths(
       }
     }
   }
-  return found.filter((path) => !files.has(path)).toSorted();
+  return found
+    .filter((path) => !files.has(path) && read(path).startsWith(ANDROID_HEADER.join('\n')))
+    .toSorted();
 }
 
 // --- What is wrong with a catalog
@@ -387,8 +387,8 @@ function textProblems(catalog: Catalog, where: string, entry: Entry, source: Tex
   const found: string[] = [];
   const allLanguages = codes(catalog);
   const [sourceLanguage, ...others] = allLanguages;
-  const filled = new Set(argumentsOf(source).map(({ name }) => name));
-  const tags = tagsOf(forms(source)[0][1]);
+  const filled = new Map(argumentsOf(source).map(({ name, number }) => [name, number]));
+  const tags = tagsOf(forms(source)[0]?.[1] ?? '');
   const languages = entry.translate === false ? [sourceLanguage] : allLanguages;
   for (const language of others.filter((other) => !languages.includes(other))) {
     if (entry[language] !== undefined) {
@@ -417,23 +417,30 @@ function textProblems(catalog: Catalog, where: string, entry: Entry, source: Tex
       if (/[{}]/.test(each.replaceAll(PLACEHOLDER, ''))) {
         found.push(`${at} has a brace that isn't a placeholder's`);
       }
+      const named = new Set<string>();
       for (const [, name, type] of each.matchAll(PLACEHOLDER)) {
+        named.add(name);
         if (type !== undefined && type !== 'number') {
           found.push(`${at} has {${name}, ${type}}: a placeholder is text or a number`);
+        } else if (type === 'number' && filled.get(name) === false) {
+          found.push(`${at} treats ${name} as a number, but ${sourceLanguage} takes text`);
         }
       }
-      const named = new Set(Array.from(each.matchAll(PLACEHOLDER), ([, name]) => name));
       const extra = [...named].filter((name) => !filled.has(name));
       // One form of a plural can do without the number: "un concierto"
-      const missing =
-        typeof text === 'string' ? [...filled].filter((name) => !named.has(name)) : [];
+      const missing = [...filled.keys()].filter(
+        (name) => !named.has(name) && (typeof text === 'string' || name !== 'count')
+      );
       if (extra.length > 0) {
         found.push(`${at} fills in ${list(extra)}, which ${sourceLanguage} doesn't`);
       }
       if (missing.length > 0) {
         found.push(`${at} leaves out ${list(missing)}`);
       }
-      if (tagsOf(each) !== tags) {
+      // trans() renders pairs of flat tags. A closing tag on its own would reach the reader.
+      if (/<\/?\w+>/.test(each.replaceAll(/<(\w+)>[^<>]*<\/\1>/g, ''))) {
+        found.push(`${at} has unpaired or nested tags`);
+      } else if (tagsOf(each) !== tags) {
         found.push(`${at} has the tags ${tagsOf(each) || 'none'}, not ${tags || 'none'}`);
       }
       if (each !== each.trim() || each === '') {

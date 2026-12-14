@@ -87,7 +87,7 @@ export function Layout(handle: Handle<{ children?: RemixNode }>) {
       { href: pages.shows.index.href(), label: t('nav.shows') },
       { href: pages.videos.href(), label: t('nav.videos') },
     ].map((link) => ({ ...link, current: isActive(withoutLocale(link.href), path) }));
-    // This page in each language, for the phone's menu: the header's globe makes its own list
+    // Both menus offer the same page in each language.
     const languages = LOCALES.map((language) => ({
       href: `${inLocale(pathname, language)}${search}`,
       locale: language,
@@ -149,7 +149,7 @@ export function Layout(handle: Handle<{ children?: RemixNode }>) {
 
             <div mix={css({ display: 'flex', alignItems: 'center', gap: '1rem' })}>
               <div mix={css({ display: 'none', [lg]: { display: 'flex' } })}>
-                <LanguageMenu />
+                <LanguageMenu languages={languages} />
               </div>
               <div mix={css({ display: 'none', [lg]: { display: 'block' } })}>
                 <DarkMode id="dark-mode" label={t('nav.darkMode')} />

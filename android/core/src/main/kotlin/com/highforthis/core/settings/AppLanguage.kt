@@ -44,6 +44,17 @@ object AppLanguage {
             }
         }
 
+    /** Hand the pre-13 choice to Android once, keeping any choice already made in system settings. */
+    fun migrate(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !systemKeepsIt) return
+        val language = stored(context) ?: return
+        val manager = context.getSystemService(LocaleManager::class.java)
+        if (manager.applicationLocales.isEmpty && language in supported(context)) {
+            manager.applicationLocales = LocaleList(language)
+        }
+        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit { remove(LANGUAGE) }
+    }
+
     /** The language the reader chose, or null while the app follows the device's. */
     fun chosen(context: Context): Locale? =
         if (systemKeepsIt) {

@@ -39,7 +39,14 @@ const monogram = css({
 // A card's beside the date and the names, or a row's beside a line or two of text
 const sizes = {
   md: css({ width: '3rem', height: '3rem', fontSize: '0.75rem', lineHeight: 1 }),
-  sm: css({ width: '2rem', height: '2rem', fontSize: '0.625rem', lineHeight: 1 }),
+  sm: css({
+    width: '2rem',
+    height: '2rem',
+    fontSize: '0.625rem',
+    lineHeight: 1,
+    // On the narrowest screens, give the show and venue the whole cell.
+    '@media (width < 20rem)': { display: 'none' },
+  }),
 };
 
 // Twice the size in pixels, for screens with two pixels to a point

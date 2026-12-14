@@ -31,13 +31,18 @@ export function NavLink(handle: Handle<{ href: string; current: boolean; childre
   };
 }
 
+export interface LanguageChoice {
+  href: string;
+  locale: string;
+  label: string;
+  current: boolean;
+}
+
 /**
  * A language in the phone's menu, under its own name for itself: a link to the page in it, or the
  * name alone when it's the one the page is in.
  */
-export function LanguageLink(
-  handle: Handle<{ href: string; locale: string; label: string; current: boolean }>
-) {
+export function LanguageLink(handle: Handle<LanguageChoice>) {
   return () => {
     const { href, locale, label, current } = handle.props;
     return current ? (

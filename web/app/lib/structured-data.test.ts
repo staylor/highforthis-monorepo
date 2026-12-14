@@ -64,6 +64,7 @@ describe('what structured data leaves out', () => {
       musicVenue(site, routes, { ...venue, capacity }).maximumAttendeeCapacity;
     assert.equal(holds('575'), 575);
     assert.equal(holds('19,500'), 19500);
+    assert.equal(holds('1,5'), undefined);
     assert.equal(holds('575 standing'), undefined);
     assert.equal(holds(''), undefined);
     assert.equal(holds(null), undefined);

@@ -14,10 +14,7 @@ describe('site translations', () => {
     assert.equal(getT('en')('videos.count', { count: 1 }), '1 video');
     assert.equal(getT('en')('videos.count', { count: 1234 }), '1,234 videos');
     assert.equal(getT('es')('videos.count', { count: 1_000_000 }), '1,000,000 de videos');
-    assert.equal(
-      getT('fr')('entity.stats.description.artist', { artists: 1234, shows: 2500 }),
-      'Les artistes que nous avons le plus vus sur scène, classés\u00a0: 1\u202f234 artistes en 2\u202f500 concerts.'
-    );
+    assert.equal(getT('fr')('entity.stats.rank', { rank: 1234 }), 'Numéro 1\u202f234');
     // Years stay ungrouped while counts format as numbers
     assert.equal(
       getT('en')('shows.historyDescription', { count: 1234, year: 2005 }),

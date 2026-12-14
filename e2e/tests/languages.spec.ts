@@ -57,3 +57,21 @@ test('lists the languages beside a globe in a phone’s menu, which closes behin
   await expect(spanish.getByText('Español')).toHaveAttribute('aria-current', 'true');
   await expect(spanish.getByRole('link', { name: 'English' })).toHaveAttribute('href', '/shows');
 });
+
+test('fits Spanish tabs on a narrow phone and reaches French in landscape', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/es/shows');
+  await hydrated(page);
+  const tabs = page.getByRole('navigation', { name: 'Conciertos', exact: true });
+  await expect(tabs.getByRole('link')).toHaveCount(3);
+  await expect(tabs.getByRole('link').last()).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.getByRole('button', { name: 'Menú' }).click();
+  const french = page.getByRole('list', { name: 'Idioma' }).getByRole('link', { name: 'Français' });
+  await french.scrollIntoViewIfNeeded();
+  await expect(french).toBeInViewport({ ratio: 1 });
+  await french.click();
+  await expect(page).toHaveURL('/fr/shows');
+});

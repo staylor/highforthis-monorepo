@@ -599,14 +599,14 @@
       "fr": "Statistiques des concerts : salles"
     },
     "entity.stats.description.artist": {
-      "en": "The artists we've seen live the most, ranked: {artists, number} artists across {shows, number} shows.",
-      "es": "Los artistas que más hemos visto en vivo, en orden: {artists, number} artistas en {shows, number} conciertos.",
-      "fr": "Les artistes que nous avons le plus vus sur scène, classés : {artists, number} artistes en {shows, number} concerts."
+      "en": "The artists we've seen live, ranked by number of shows.",
+      "es": "Los artistas que hemos visto en vivo, por número de conciertos.",
+      "fr": "Les artistes que nous avons vus sur scène, classés par nombre de concerts."
     },
     "entity.stats.description.venue": {
-      "en": "The venues we've seen the most shows at, ranked: {venues, number} venues across {shows, number} shows.",
-      "es": "Los recintos donde hemos visto más conciertos, en orden: {venues, number} recintos en {shows, number} conciertos.",
-      "fr": "Les salles où nous avons vu le plus de concerts, classées : {venues, number} salles en {shows, number} concerts."
+      "en": "The venues we've visited, ranked by number of shows.",
+      "es": "Los recintos que hemos visitado, por número de conciertos.",
+      "fr": "Les salles où nous sommes allés, classées par nombre de concerts."
     },
     "entity.stats.eyebrow": {
       "sameAs": "statsEyebrow"
@@ -1029,9 +1029,7 @@
       "translate": false
     },
     "venues.capacity": {
-      "en": "Capacity",
-      "es": "Capacidad",
-      "fr": "Capacité"
+      "sameAs": "capacity"
     },
     "venues.description.been": {
       "en": {

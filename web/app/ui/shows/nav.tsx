@@ -6,7 +6,9 @@ import { colorTransition, text } from '#/ui/public/styles.ts';
 // A tab bar: the links sit on a line, and the page that's open underlines its own in pink
 const bar = css({
   display: 'flex',
-  gap: '1.5rem',
+  flexWrap: 'wrap',
+  gap: '0.75rem 1.5rem',
+  '@media (width < 24rem)': { columnGap: '0.75rem' },
   borderBottom: '1px solid light-dark(var(--neutral-200), rgb(255 255 255 / 0.08))',
 });
 
@@ -19,6 +21,7 @@ const tab = css({
   fontWeight: 500,
   letterSpacing: '0.025em',
   textTransform: 'uppercase',
+  '@media (width < 24rem)': { ...text.xs, letterSpacing: 0 },
   color: 'var(--muted)',
   ...colorTransition,
   '&:hover': { color: 'light-dark(var(--neutral-900), #fff)' },

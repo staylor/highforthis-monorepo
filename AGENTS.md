@@ -11,7 +11,7 @@
 ## Translations
 
 - **Every string a reader sees is in every language the string catalog lists**, on the site and in the Apple and Android apps. [`TRANSLATIONS.md`](./TRANSLATIONS.md) has how a string is written, the words to use, and how the site's pages follow their language. The admin is in English alone.
-- **Write a string in `shared/strings/catalog.json`, in every language, and run `pnpm strings`**, which generates the site's `strings.*.json`, the Apple apps' `Localizable.xcstrings` and the Android apps' `strings.xml`. Commit them with the catalog, and never edit them by hand: `pnpm --filter @highforthis/shared test` fails when one isn't what the catalog makes, on a string without a translation, and on English that is translated two ways.
+- **Write a string in `shared/strings/catalog.json` in every language, then run `pnpm strings`.** The site reads the catalog directly. The generator writes Apple and Android strings, language lists and format locales. Commit the generated files with the catalog and never edit them by hand. Run `pnpm --filter @highforthis/shared test` to check translations, usage and generated files.
 
 ## iOS app
 

@@ -73,7 +73,7 @@ struct LoadFailedView: View {
         ContentUnavailableView {
             Label(.couldNotLoad, systemImage: "exclamationmark.triangle")
         } description: {
-            Text(error.localizedDescription)
+            if let message = error.readerMessage { Text(message) }
         } actions: {
             Button(.tryAgain) { Task { await retry() } }
                 .buttonStyle(.bordered)
@@ -90,7 +90,7 @@ struct RetryBanner: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            Label(error.localizedDescription, systemImage: "exclamationmark.triangle")
+            Label(error.readerMessage ?? String(inAppLanguage: .couldNotLoad), systemImage: "exclamationmark.triangle")
                 .font(.callout)
                 .multilineTextAlignment(.center)
             Button(.tryAgain) { Task { await retry() } }

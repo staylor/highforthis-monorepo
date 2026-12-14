@@ -2,7 +2,7 @@ import { clientEntry, css, on, ref, type Handle } from 'remix/component';
 
 import { DarkMode } from './dark-mode.tsx';
 import { GlobeIcon } from './globe-icon.tsx';
-import { LanguageLink, NavLink } from './nav-link.tsx';
+import { LanguageLink, NavLink, type LanguageChoice } from './nav-link.tsx';
 import { lg } from './styles.ts';
 
 interface MobileMenuProps {
@@ -10,7 +10,7 @@ interface MobileMenuProps {
   /** The site's pages, as the header lists them on wider screens. */
   links: { href: string; label: string; current: boolean }[];
   /** The page in each language, as the header's globe lists them on wider screens. */
-  languages: { href: string; locale: string; label: string; current: boolean }[];
+  languages: LanguageChoice[];
   /** `nav` names the menu's links, as the header's are named on wider screens. */
   labels: Record<'menu' | 'nav' | 'language' | 'darkMode', string>;
 }
@@ -94,7 +94,9 @@ export const MobileMenu = clientEntry(
                   top: '100%',
                   right: '1rem',
                   zIndex: 50,
-                  width: '14rem',
+                  width: 'min(14rem, calc(100vw - 2rem))',
+                  maxHeight: 'calc(100dvh - 4rem)',
+                  overflowY: 'auto',
                   borderRadius: '0.75rem',
                   border: '1px solid light-dark(var(--neutral-200), rgb(255 255 255 / 0.1))',
                   backgroundColor: 'light-dark(#fff, var(--surface-dark))',

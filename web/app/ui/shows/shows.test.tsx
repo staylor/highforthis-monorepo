@@ -7,7 +7,7 @@ import { routes } from '#/routes.ts';
 import { AppProvider, type AppValue } from '#/ui/app-context.tsx';
 import { trans } from '#/ui/trans.tsx';
 
-import { Attended, ShowsGrid, ShowsList, showsHeadings } from './shows.tsx';
+import { Attended, ShowsTable } from './shows.tsx';
 
 const app: AppValue = {
   t: getT(),
@@ -16,8 +16,6 @@ const app: AppValue = {
   root: {} as AppValue['root'],
   pathname: '/',
 };
-
-const headings = showsHeadings(app.t);
 
 /** An artist, with Apple Music's artwork when there's a URL for it */
 const artist = (id: string, name: string, artwork?: string) => ({
@@ -51,11 +49,11 @@ const show = (
   },
 });
 
-describe('ShowsGrid', () => {
+describe('ShowsTable', () => {
   it('groups shows under year and month headings in date order', async () => {
     const html = await renderToString(
-      <ShowsGrid
-        headings={headings}
+      <ShowsTable
+        t={app.t}
         shows={{
           edges: [
             show('2', '2025-02-01T20:00:00', 'Yo La Tengo'),
@@ -80,8 +78,8 @@ describe('ShowsGrid', () => {
     const listed = show('2', '2025-02-02T20:00:00', 'Spoon');
     const shared = show('3', '2025-02-03T20:00:00', 'Low');
     const html = await renderToString(
-      <ShowsGrid
-        headings={headings}
+      <ShowsTable
+        t={app.t}
         shows={{
           edges: [
             { ...titled, node: { ...titled.node, title: 'Solid Sound' } },
@@ -113,27 +111,22 @@ describe('ShowsGrid', () => {
       pageInfo: { hasNextPage: false },
     };
 
-    // A small picture beside a row of the table, and a larger one beside the list's three lines
-    const grid = await renderToString(<ShowsGrid headings={headings} shows={shows} />);
+    const table = await renderToString(<ShowsTable t={app.t} shows={shows} />);
     assert.match(
-      grid,
+      table,
       /<img [^>]*src="https:\/\/is1-ssl\.mzstatic\.com\/image\/thumb\/wilco\/64x64bb\.jpg"/
     );
-    assert.match(grid, /<span [^>]*aria-hidden="true"[^>]*>HS<\/span>/);
-    const list = await renderToString(<ShowsList shows={shows} />);
-    assert.match(list, /<img [^>]*src="[^"]*\/wilco\/96x96bb\.jpg"/);
-    assert.match(list, /<span [^>]*aria-hidden="true"[^>]*>HS<\/span>/);
+    assert.match(table, /<span [^>]*aria-hidden="true"[^>]*>HS<\/span>/);
   });
 
-  // The history: a page that goes on from one that ended in March 2025, with a frame for the next
+  // The history: a page that goes on from one that ended in March 2025
   it('lists the newest first, without heading the year the page before already did', async () => {
     const html = await renderToString(
-      <ShowsGrid
-        headings={headings}
+      <ShowsTable
+        t={app.t}
         newestFirst
         showMonths={false}
-        previous="2025-03"
-        more={<p>More to come</p>}
+        previousYear={2025}
         shows={{
           edges: [
             show('1', '2024-12-31T20:00:00', 'Lucy Dacus'),
@@ -146,9 +139,7 @@ describe('ShowsGrid', () => {
     );
     assert.doesNotMatch(html, />2025</);
     assert.doesNotMatch(html, /February/);
-    // The next page's frame goes after the table, not in it
-    assert.match(html, /<\/table><p>More to come<\/p>/);
-    const order = ['Wilco', 'Yo La Tengo', '>2024<', 'Lucy Dacus', 'More to come'].map((text) =>
+    const order = ['Wilco', 'Yo La Tengo', '>2024<', 'Lucy Dacus'].map((text) =>
       html.indexOf(text)
     );
     assert.ok(order.every((index) => index >= 0));
@@ -159,59 +150,16 @@ describe('ShowsGrid', () => {
   });
 
   it('lists shows whose artists have all been deleted by their venue', async () => {
-    // Two on one date, which the grid sorts by artist
+    // Two on one date, which the table sorts by artist
     const orphans = ['1', '2'].map((id) => {
       const { node } = show(id, '2025-02-01T20:00:00', 'Deleted');
       return { cursor: id, node: { ...node, artists: [] } };
     });
     const html = await renderToString(
-      <ShowsGrid headings={headings} shows={{ edges: orphans, pageInfo: { hasNextPage: false } }} />
+      <ShowsTable t={app.t} shows={{ edges: orphans, pageInfo: { hasNextPage: false } }} />
     );
     assert.match(html, /<a [^>]*href="\/shows\/1"[^>]*>Bowery Ballroom<\/a>/);
     assert.match(html, /<a [^>]*href="\/shows\/2"[^>]*>Bowery Ballroom<\/a>/);
-  });
-});
-
-describe('ShowsList', () => {
-  it('heads a new month, but not the year the page before already did', async () => {
-    const html = await renderToString(
-      <ShowsList
-        previous="2025-03"
-        more={<p>More to come</p>}
-        shows={{
-          edges: [show('2', '2025-02-01T20:00:00', 'Yo La Tengo')].map((edge) => ({
-            ...edge,
-            cursor: edge.node.id,
-          })),
-          pageInfo: { hasNextPage: true },
-        }}
-      />
-    );
-    assert.doesNotMatch(html, />2025</);
-    const order = ['February', 'Yo La Tengo', 'More to come'].map((text) => html.indexOf(text));
-    assert.ok(order.every((index) => index >= 0));
-    assert.deepEqual(
-      order,
-      [...order].sort((a, b) => a - b)
-    );
-  });
-
-  it('sorts newest first and omits month headings when asked, as in history', async () => {
-    const html = await renderToString(
-      <ShowsList
-        newestFirst
-        showMonths={false}
-        shows={{
-          edges: [
-            show('1', '2024-12-31T20:00:00', 'Lucy Dacus'),
-            show('2', '2025-02-01T20:00:00', 'Yo La Tengo'),
-          ].map((edge) => ({ ...edge, cursor: edge.node.id })),
-          pageInfo: { hasNextPage: false },
-        }}
-      />
-    );
-    assert.doesNotMatch(html, /February|December/);
-    assert.ok(html.indexOf('Yo La Tengo') < html.indexOf('Lucy Dacus'));
   });
 });
 

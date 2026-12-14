@@ -233,6 +233,18 @@ final class NavigationTests: XCTestCase {
     }
 
     @MainActor
+    func testChangingLanguageKeepsTheSelectedYear() {
+        let app = launch(scenario: "emptyYear")
+        select("History", in: app)
+        tap(app.buttons["year-filter"])
+        tap(app.buttons["2019"])
+        XCTAssertTrue(app.staticTexts["No shows."].waitForExistence(timeout: 10))
+        choose("Español", in: app)
+        XCTAssertTrue(app.staticTexts["No hay conciertos."].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["year-filter"].exists)
+    }
+
+    @MainActor
     func testSettingsChooseTheAppearance() {
         let app = launch()
         XCTAssertTrue(app.staticTexts["Recommended Shows"].waitForExistence(timeout: 10))

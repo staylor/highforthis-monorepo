@@ -57,7 +57,6 @@ struct BrowseStack<Root: View>: View {
     /// How many pushes the stack has turned away. Its path doesn't change when it turns one away, so this is what
     /// redraws it then.
     @State private var refusedPushes = 0
-    @Environment(\.locale) private var locale
 
     init(showPlayer: (() -> Void)? = nil, @ViewBuilder root: () -> Root) {
         self.root = root()
@@ -85,9 +84,6 @@ struct BrowseStack<Root: View>: View {
                         .environment(\.navigationDepth, pushed.depth)
                 }
         }
-        // A screen writes its dates, and the words it looks up itself, when it's drawn, so another language draws
-        // the stack's screens again. Its path is kept above, so they're the same screens.
-        .id(locale)
         #if os(watchOS)
         .onOpenURL { url in
             if let link = WatchShowLink(url: url) { path = Self.routes(for: link) }

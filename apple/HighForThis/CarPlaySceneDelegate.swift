@@ -281,7 +281,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
             // Retrying clears the error, so this row is replaced by Load More, or by nothing, while it runs.
             let item = CPListItem(
                 text: String(inAppLanguage: .tryAgain),
-                detailText: error.localizedDescription,
+                detailText: error.readerMessage ?? String(inAppLanguage: .couldNotLoad),
                 image: UIImage(systemName: "exclamationmark.triangle")
             )
             item.handler = { _, completion in
@@ -325,7 +325,8 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
                 showNowPlaying()
             } catch {
                 guard !Task.isCancelled, !(error is CancellationError) else { return }
-                showAlert(error.localizedDescription)
+                Logger.carPlay.error("Couldn't load episode: \(error.localizedDescription)")
+                showAlert(error.readerMessage ?? String(inAppLanguage: .couldNotLoad))
             }
         }
     }

@@ -33,7 +33,7 @@ The site and the Apple and Android apps are in English, Spanish and French. Ever
 - **`apps`** has the strings of the Apple and Android apps. A string's id is its key in the Apple catalog, and in snake case its name in Android's resources: `showHistoryTitle` is `show_history_title`.
 - **`web`** has the site's strings, by their key (`t('shows.at')` is type-checked against it). One that reads the same as an app's string says so with `sameAs`, and has no text of its own; one that stays in English has `"translate": false`.
 - **Placeholders** are named: `{date}`. One that is a whole number says so, `{rank, number}`, and a plural's `{count}` always is. The site formats numbers in the page's locale, and the generator writes placeholders as the apps do: `%1$@` and `%1$s`.
-- **Plurals** have a text for each form the language has. Spanish has `one`, `many` and `other`.
+- **Plurals** have a text for each form the language has. Spanish has `one`, `many` and `other`. A form can spell out the count and omit `{count}`. Every other placeholder belongs in every form.
 - **`note`** tells a translator where a string is used. It becomes the Apple catalog's comment.
 
 A few fields say where an app string goes, for the ones that aren't in every app:
@@ -53,18 +53,18 @@ A few fields say where an app string goes, for the ones that aren't in every app
 | Apple apps | `apple/HighForThis/Localizable.xcstrings` | The device, or the reader in [the app's settings](#the-apps-language) |
 | Android apps | `android/<module>/src/main/res/values[-<language>]/strings.xml` | The device, or the reader in [the app's settings](#the-apps-language) |
 
-The apps' files are committed, so Xcode and Gradle read them as they always did and no build runs the generator. It also keeps the languages the Xcode project lists (`knownRegions`), and the ones Android's settings offer for the apps (`android/core/src/main/res/xml/locales_config.xml`), as the catalog's. **Don't edit them**: change the catalog and run `pnpm strings`. `pnpm strings --check` writes nothing and says which files aren't what the catalog makes.
+The generator also writes the format locales in `apple/HighForThis/Models/FormatLocales.swift` and `android/core/src/main/kotlin/com/highforthis/core/model/FormatLocales.kt`. It updates Xcode's `knownRegions` and Android's `android/core/src/main/res/xml/locales_config.xml`. Commit these files with the catalog so neither build has to run the generator. Change the catalog and run `pnpm strings` to update them. Run `pnpm strings --check` to check them without writing anything.
 
 ## The check
 
 `pnpm --filter @highforthis/shared test` checks the catalog (`shared/src/string-catalog.ts`), and CI runs it whenever the catalog or a generated file changes. It fails when:
 
 - a string has no text in a language, or a plural lacks a form its language needs
-- a translation fills in a placeholder English doesn't, leaves one out, or marks its text up with other tags
+- a translation changes the placeholders or the markup, or its tags are unpaired or nested
 - two strings share a name
 - the same English is translated two ways. Case, spacing and placeholders aside, "Load More" is one string wherever it is, on the site or in an app. English that means two things is listed in `AMBIGUOUS` there, with what the two are
 - a generated file isn't what the catalog makes, or a generated file from a removed language or rewording is left behind
-- a string in the catalog isn't used on every platform that has it
+- a string in the catalog isn't used on every platform that has it. Write site keys as string literals so TypeScript and this check can find each one
 
 ## The words
 
@@ -117,12 +117,11 @@ A page is in the language of its address, and everything on it follows from that
 
 The apps have no addresses. They take the device's language until the reader chooses another in the app: from the settings menu in the bar of each tab's first screen on a phone, a tablet or a Mac, and from the Settings tab on a TV. The watch apps follow the device. Their dates go through `DateFormats.swift` and `LocalizedDates` (`android/core`), which order a date as the language does.
 
-- **Android** keeps an app's language itself from Android 13, and offers the same choice in the system's settings. Before that, `AppLanguage` (`android/core`) keeps it, and each activity takes it in `attachBaseContext`. Either way the activity starts again in the language, and `LocaleFormats` gives regionless language codes (`es`, `fr`) their catalog format locales (`es-MX`, `fr-FR`) for dates, times and numbers.
-- **Apple** has no such thing, so `AppSettings` keeps the choice (with its catalog format locale, such as `es-MX` or `fr-FR`) where the system reads an app's language when it opens it, and gives the app's views and CarPlay their locale at once. Code that looks a string up itself uses `String(inAppLanguage:)`, never `String(localized:)`, which is always in the language the app was opened in. What the system draws, such as the Share sheet, changes the next time the app opens.
+- **Android** keeps an app's language itself from Android 13, and offers the same choice in the system's settings. Before that, `AppLanguage` (`android/core`) keeps it, and each activity takes it in `attachBaseContext`. On upgrade the app transfers that choice once, keeping any language already chosen in system settings. The activity restarts when the language changes, and `LocaleFormats` gives regionless language codes (`es`, `fr`) their catalog format locales (`es-MX`, `fr-FR`) for dates, times and numbers.
+- On **Apple** devices `AppSettings` keeps the choice (with its catalog format locale, such as `es-MX` or `fr-FR`) where the system reads an app's language when it opens it, and gives the app's views and CarPlay their locale at once. Choosing System restores the device's preferred language and region. Code that looks a string up itself uses `String(inAppLanguage:)`, never `String(localized:)`, which is always in the language the app was opened in. What the system draws, such as the Share sheet, changes the next time the app opens.
 
 ## Adding a language
 
 1. Add its code and format locale to the catalog's `languages` and run `pnpm strings`: it lists every string still to translate. Translate them, add the language and its words to [the words](#the-words), and run it again to write the apps' files.
-2. **Site**: add its entry to `FORMATS` in `web/app/lib/locales.ts` and mount its pages in `web/app/routes.ts` (`de: route('/de', pages)`). `LOCALES` and `LANGUAGE_NAMES` follow from `FORMATS`, `pnpm typecheck` asks for the mount, and the router, the header's list of languages and the sitemap follow from it.
-
-The apps need nothing more. Android looks for a `values-<language>` folder, and Xcode builds every language the string catalog has; `pnpm strings` also adds the language to the ones the Xcode project lists and to `locales_config.xml`. The apps' settings list the languages from those, each by its own name.
+2. Mount the site's pages in `web/app/routes.ts` with a line like `de: route('/de', pages)`. The site takes its languages and format locales from the catalog. The router, language menus and sitemap follow that list.
+3. Run `pnpm --filter @highforthis/shared test`, `pnpm typecheck` and `pnpm test:web`. TypeScript checks that each language has a route.

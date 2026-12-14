@@ -1,6 +1,6 @@
 import { css, type Handle, type RemixNode } from 'remix/component';
 
-import { englishIn, type Locale } from '#/lib/locales.ts';
+import { DEFAULT_LOCALE, englishIn, type Locale } from '#/lib/locales.ts';
 import { uploadImage, type SharedImage } from '#/lib/shared-images.ts';
 import type {
   AlbumNode,
@@ -378,7 +378,7 @@ export function PostContent(
               key={video.id}
               video={video}
               playLabel={handle.props.playLabel(video.title)}
-              locale={handle.props.locale}
+              locale={handle.props.locale ?? DEFAULT_LOCALE}
               embed
             />
           ) : null;

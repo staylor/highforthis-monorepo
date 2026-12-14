@@ -189,7 +189,7 @@ function Header(handle: Handle<{ entity: StatsEntity }>) {
               data-rmx-prefetch="intent"
               mix={tab}
             >
-              {t(`entity.stats.tabs.${type}`)}
+              {t(type === 'artist' ? 'entity.stats.tabs.artist' : 'entity.stats.tabs.venue')}
             </a>
           ))}
         </nav>
@@ -400,7 +400,7 @@ const pinkPlace = {
 };
 
 function PodiumPlace(handle: Handle<{ leader: Leader; place: number; entity: StatsEntity }>) {
-  const { t, pages } = getApp(handle);
+  const { t, pages, locale } = getApp(handle);
 
   return () => {
     const { leader, place: index, entity: type } = handle.props;
@@ -446,7 +446,7 @@ function PodiumPlace(handle: Handle<{ leader: Leader; place: number; entity: Sta
           </a>
           {where && <p mix={secondary}>{where}</p>}
           <p mix={podiumCount}>
-            <span mix={podiumNumber}>{count}</span>
+            <span mix={podiumNumber}>{count.toLocaleString(FORMATS[locale])}</span>
             <span mix={unit}>{t('entity.stats.showsUnit', { count })}</span>
           </p>
           <p mix={[secondary, css({ fontWeight: 600, letterSpacing: '0.04em' })]}>
@@ -555,13 +555,15 @@ const boardCount = css({
 });
 
 function Leaderboard(handle: Handle<{ leaders: Leader[]; most: number; entity: StatsEntity }>) {
-  const { t, pages } = getApp(handle);
+  const { t, pages, locale } = getApp(handle);
 
   return () => {
     const { leaders, most, entity: type } = handle.props;
     return (
       <section mix={css({ marginBlock: '3rem' })}>
-        <h2 mix={sectionHeading}>{t(`entity.stats.leaders.${type}`)}</h2>
+        <h2 mix={sectionHeading}>
+          {t(type === 'artist' ? 'entity.stats.leaders.artist' : 'entity.stats.leaders.venue')}
+        </h2>
         <ol mix={css({ display: 'grid', gap: '0.125rem' })}>
           {leaders.map((leader, index) => {
             const { entity, count, rank } = leader;
@@ -610,7 +612,7 @@ function Leaderboard(handle: Handle<{ leaders: Leader[]; most: number; entity: S
                   />
                 </span>
                 <span mix={boardCount}>
-                  {count}
+                  {count.toLocaleString(FORMATS[locale])}
                   <span mix={srOnly}> {t('entity.stats.showsUnit', { count })}</span>
                 </span>
               </li>
@@ -699,7 +701,9 @@ function Lineup(handle: Handle<{ tiers: ReturnType<typeof tiers>; entity: StatsE
     const { tiers: groups, entity: type } = handle.props;
     return (
       <section mix={lineup}>
-        <h2 mix={lineupHeading}>{t(`entity.stats.rest.${type}`)}</h2>
+        <h2 mix={lineupHeading}>
+          {t(type === 'artist' ? 'entity.stats.rest.artist' : 'entity.stats.rest.venue')}
+        </h2>
         {groups.map(({ count, stats }) => (
           <>
             <h3 mix={tierName}>{tierTitle(t, count)}</h3>

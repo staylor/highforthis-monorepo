@@ -147,6 +147,7 @@
 				Localizable.xcstrings,
 				Models/AppLanguage.swift,
 				Models/DateFormats.swift,
+				Models/FormatLocales.swift,
 				Models/NextShowMemory.swift,
 				Models/ShowSummary.swift,
 				Models/WatchShowLink.swift,

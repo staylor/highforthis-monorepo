@@ -35,8 +35,6 @@ interface LocaleFormats {
     ): String
 
     companion object {
-        private val FORMATS = mapOf("en" to "en-US", "es" to "es-MX", "fr" to "fr-FR")
-
         @Volatile
         var current: LocaleFormats = AndroidLocaleFormats
 
@@ -47,7 +45,7 @@ interface LocaleFormats {
          */
         fun formatLocale(locale: Locale): Locale {
             if (locale.country.isNotEmpty()) return locale
-            val tag = FORMATS[locale.language] ?: return locale
+            val tag = formatLocales[locale.language] ?: return locale
             return Locale.forLanguageTag(tag)
         }
 
