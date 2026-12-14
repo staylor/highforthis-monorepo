@@ -86,6 +86,9 @@
         <item quantity="other">%1$d fois</item>
     </plurals>
     <string name="next_show_description">Consultez le prochain concert recommandé et ouvrez ses détails.</string>
+    <string name="place_and_years">%1$s · %2$s</string>
+    <string name="rank">Numéro %1$d</string>
+    <string name="titled_value">%1$s : %2$s</string>
     <string name="settings">Paramètres</string>
     <string name="appearance">Apparence</string>
     <string name="follow_system">Système</string>

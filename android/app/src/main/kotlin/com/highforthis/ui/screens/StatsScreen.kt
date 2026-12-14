@@ -63,6 +63,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.highforthis.api.ShowStatsQuery
 import com.highforthis.core.R
 import com.highforthis.core.api.HighForThisClient
+import com.highforthis.core.model.LocaleFormats
 import com.highforthis.core.model.QueryState
 import com.highforthis.core.model.StatsBoard
 import com.highforthis.core.model.StatsEntity
@@ -80,7 +81,6 @@ import com.highforthis.ui.components.SectionHeading
 import com.highforthis.ui.components.SettingsMenu
 import com.highforthis.ui.components.isLargeText
 import com.highforthis.ui.theme.EditorialTypography
-import java.text.NumberFormat
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -299,7 +299,7 @@ private fun StatsTotalsGrid(
     modifier: Modifier = Modifier,
 ) {
     val locale = LocalLocale.current.platformLocale
-    val numberFormat = remember(locale) { NumberFormat.getIntegerInstance(locale) }
+    val numberFormat = remember(locale) { LocaleFormats.integerFormat(locale) }
     val tiles =
         buildList {
             add(stringResource(R.string.shows) to numberFormat.format(totals.shows))
@@ -405,7 +405,15 @@ private fun StatsLeaderRow(
 ) {
     val largeText = isLargeText()
     val locale = LocalLocale.current.platformLocale
-    val formattedCount = remember(leader.count, locale) { NumberFormat.getIntegerInstance(locale).format(leader.count) }
+    val formattedCount = remember(leader.count, locale) { LocaleFormats.integerFormat(locale).format(leader.count) }
+    val rankDescription = stringResource(R.string.rank, leader.rank)
+    val countDescription = pluralStringResource(R.plurals.show_count, leader.count, leader.count)
+    val detailText =
+        if (leader.place != null && leader.yearsText != null) {
+            stringResource(R.string.place_and_years, leader.place!!, leader.yearsText!!)
+        } else {
+            leader.place ?: leader.yearsText
+        }
     val fraction = if (maxCount > 0) (leader.count.toFloat() / maxCount.toFloat()).coerceIn(0.05f, 1f) else 0f
     val avatarSize = if (leader.isPodium) 56.dp else 40.dp
     val fallbackInitials = if (leader.entity.subject == StatsSubject.VENUES) leader.entity.initials else null
@@ -434,6 +442,7 @@ private fun StatsLeaderRow(
                             fontFamily = FontFamily.Monospace,
                         ),
                     color = rankColor,
+                    modifier = Modifier.semantics { contentDescription = rankDescription },
                 )
                 ArtistAvatar(
                     artwork = leader.artworkTemplate,
@@ -448,15 +457,16 @@ private fun StatsLeaderRow(
                             fontFamily = FontFamily.Monospace,
                         ),
                     color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.semantics { contentDescription = countDescription },
                 )
             }
             Text(
                 text = leader.entity.name,
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
             )
-            if (leader.detailText != null) {
+            if (detailText != null) {
                 Text(
-                    text = leader.detailText!!,
+                    text = detailText,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -476,7 +486,10 @@ private fun StatsLeaderRow(
                             fontFamily = FontFamily.Monospace,
                         ),
                     color = rankColor,
-                    modifier = Modifier.width(28.dp),
+                    modifier =
+                        Modifier
+                            .width(28.dp)
+                            .semantics { contentDescription = rankDescription },
                 )
                 Box(
                     modifier = Modifier.width(56.dp),
@@ -498,9 +511,9 @@ private fun StatsLeaderRow(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    if (leader.detailText != null) {
+                    if (detailText != null) {
                         Text(
-                            text = leader.detailText!!,
+                            text = detailText,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -517,6 +530,7 @@ private fun StatsLeaderRow(
                             fontFamily = FontFamily.Monospace,
                         ),
                     color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.semantics { contentDescription = countDescription },
                 )
             }
         }

@@ -538,13 +538,20 @@ describe('the repository', () => {
     assert.deepEqual(problems(strings), []);
   });
 
-  it('keeps the Apple apps’ format locales aligned with the catalog', () => {
+  it('keeps the Apple and Android apps’ format locales aligned with the catalog', () => {
     const swift = read('apple/HighForThis/Models/AppLanguage.swift');
-    const pairs = Array.from(swift.matchAll(/"([^"]+)"\s*:\s*"([^"]+)"/g), ([, code, format]) => [
-      code,
-      format,
-    ]);
-    assert.deepEqual(Object.fromEntries(pairs), strings.languages);
+    const swiftPairs = Array.from(
+      swift.matchAll(/"([^"]+)"\s*:\s*"([^"]+)"/g),
+      ([, code, format]) => [code, format]
+    );
+    assert.deepEqual(Object.fromEntries(swiftPairs), strings.languages);
+
+    const kotlin = read('android/core/src/main/kotlin/com/highforthis/core/model/Dates.kt');
+    const kotlinPairs = Array.from(
+      kotlin.matchAll(/"([^"]+)"\s+to\s+"([^"]+)"/g),
+      ([, code, format]) => [code, format]
+    );
+    assert.deepEqual(Object.fromEntries(kotlinPairs), strings.languages);
   });
 
   it('has every strings file as the catalog makes it: run pnpm strings', () => {

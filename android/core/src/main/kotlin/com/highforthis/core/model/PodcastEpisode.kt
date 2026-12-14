@@ -22,7 +22,7 @@ object PodcastEpisode {
     ): String? {
         if (seconds == null || !seconds.isFinite() || seconds <= 0.0) return null
         val totalMinutes = ((seconds / 60.0).roundToLong()).coerceAtLeast(1L)
-        return LocaleFormats.current.duration(totalMinutes / 60L, totalMinutes % 60L, wide, locale)
+        return LocaleFormats.current.duration(totalMinutes / 60L, totalMinutes % 60L, wide, LocaleFormats.formatLocale(locale))
     }
 
     fun formatElapsed(seconds: Double): String {

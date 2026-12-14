@@ -1252,7 +1252,7 @@
       }
     },
     "rank %lld" : {
-      "comment" : "A place on the stats' leaderboard, as VoiceOver reads it.",
+      "comment" : "A place on the stats' leaderboard, as VoiceOver and TalkBack read it.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {

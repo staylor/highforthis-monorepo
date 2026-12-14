@@ -7,6 +7,7 @@ import com.highforthis.core.api.ShowFilter
 import com.highforthis.core.api.ShowKind
 import com.highforthis.core.model.ApiDates
 import com.highforthis.core.model.DateFormats
+import com.highforthis.core.model.LocaleFormats
 import com.highforthis.core.model.Place
 import com.highforthis.core.model.ShowDay
 import com.highforthis.core.model.ShowMonth
@@ -173,7 +174,9 @@ class ShowsAndDatesTests {
 
     @Test
     fun datesFollowTheLocalesOrderAndStartWithACapital() {
-        val spanish = TestLocaleFormats.SPANISH
+        // Regionless codes from locales_config.xml resolve to their catalog format locales
+        val spanish = Locale.forLanguageTag("es")
+        val french = Locale.forLanguageTag("fr")
         val day = VenueDay.parse("2025-12-03")!!
 
         assertEquals("Miércoles, 3 de diciembre de 2025", day.fullDate(spanish))
@@ -184,6 +187,14 @@ class ShowsAndDatesTests {
         assertEquals(
             "Miércoles, 3 de diciembre de 2025, 8:00 p. m.",
             DateFormats.venueScheduleLabel("2025-12-03", "20:00", spanish).replace('\u00a0', ' '),
+        )
+        assertEquals("1,234", LocaleFormats.integerFormat(spanish).format(1234))
+
+        assertEquals("Décembre 2025", day.monthHeading(french))
+        assertEquals("Mercredi 3 décembre 2025", day.fullDate(french))
+        assertEquals(
+            "Mercredi 3 décembre 2025 à 20:00",
+            DateFormats.venueScheduleLabel("2025-12-03", "20:00", french),
         )
     }
 
