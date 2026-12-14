@@ -538,6 +538,15 @@ describe('the repository', () => {
     assert.deepEqual(problems(strings), []);
   });
 
+  it('keeps the Apple apps’ format locales aligned with the catalog', () => {
+    const swift = read('apple/HighForThis/Models/AppLanguage.swift');
+    const pairs = Array.from(swift.matchAll(/"([^"]+)"\s*:\s*"([^"]+)"/g), ([, code, format]) => [
+      code,
+      format,
+    ]);
+    assert.deepEqual(Object.fromEntries(pairs), strings.languages);
+  });
+
   it('has every strings file as the catalog makes it: run pnpm strings', () => {
     const files = generate(strings, read);
     const listDir = (dir: string) =>

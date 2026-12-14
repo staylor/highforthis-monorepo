@@ -19,8 +19,10 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     private let podcastFeed = Feeds.podcasts()
     private let player = PodcastPlayer.shared
     private let client = ApolloClient.highForThis
-    private let shows = CPListTemplate(title: String(inAppLanguage: .recommendedShows), sections: [])
-    private let episodes = CPListTemplate(title: String(inAppLanguage: .podcastEpisodes), sections: [])
+    private let settings = AppSettings.shared
+    private var tabs: CPTabBarTemplate?
+    private var shows = CarPlaySceneDelegate.makeShowsTemplate()
+    private var episodes = CarPlaySceneDelegate.makeEpisodesTemplate()
     /// The shows list's rows, kept from one update of the list to the next while CarPlay is connected, so an update
     /// gives CarPlay the rows it already has, with the pictures they've been given, rather than new ones.
     private var showRows: [ShowRowKey: CPListItem] = [:]
@@ -40,10 +42,8 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         scene = templateApplicationScene
         self.interfaceController = interfaceController
         connection += 1
-        shows.tabTitle = String(inAppLanguage: .shows)
-        shows.tabImage = UIImage(systemName: "calendar")
-        episodes.tabTitle = String(inAppLanguage: .podcast)
-        episodes.tabImage = UIImage(systemName: "mic.circle")
+        shows = Self.makeShowsTemplate()
+        episodes = Self.makeEpisodesTemplate()
         // Only failures from here on are news to the driver.
         playbackFailed = player.error != nil
         // CarPlay asks for list images at its rows' image size and the car screen's scale, not the phone's.
@@ -53,10 +53,11 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         artworkWidth = Int((max(imageSize.width, imageSize.height) * scale).rounded(.up))
         artwork = ImageCache { url in await CarPlayArtwork.circle(from: url, size: imageSize, scale: scale) }
         artworkPlaceholder = CarPlayArtwork.placeholder(size: imageSize, traits: traits)
+        let tabs = CPTabBarTemplate(templates: [shows, episodes])
+        self.tabs = tabs
         observe { $0.updateShows() }
         observe { $0.updateEpisodes() }
         observe { $0.alertPlaybackFailure() }
-        let tabs = CPTabBarTemplate(templates: [shows, episodes])
         Task {
             do {
                 _ = try await interfaceController.setRootTemplate(tabs, animated: false)
@@ -75,6 +76,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     ) {
         scene = nil
         self.interfaceController = nil
+        tabs = nil
         connection += 1
         playback?.cancel()
         playback = nil
@@ -102,9 +104,31 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         }
     }
 
+    private static func makeShowsTemplate() -> CPListTemplate {
+        let template = CPListTemplate(title: String(inAppLanguage: .recommendedShows), sections: [])
+        template.tabTitle = String(inAppLanguage: .shows)
+        template.tabImage = UIImage(systemName: "calendar")
+        return template
+    }
+
+    private static func makeEpisodesTemplate() -> CPListTemplate {
+        let template = CPListTemplate(title: String(inAppLanguage: .podcastEpisodes), sections: [])
+        template.tabTitle = String(inAppLanguage: .podcast)
+        template.tabImage = UIImage(systemName: "mic.circle")
+        return template
+    }
+
     // MARK: - Shows
 
     private func updateShows() {
+        _ = settings.locale
+        let title = String(inAppLanguage: .recommendedShows)
+        let replacedTemplate = shows.title != title
+        if replacedTemplate {
+            shows = Self.makeShowsTemplate()
+        } else {
+            shows.tabTitle = String(inAppLanguage: .shows)
+        }
         rowsAwaitingArtwork = [:]
         let previousRows = showRows
         showRows = [:]
@@ -125,6 +149,9 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         }
         shows.updateSections(sections + footer)
         shows.emptyViewTitleVariants = [String(inAppLanguage: showFeed.hasLoaded ? .noRecommendedShows : .loading)]
+        if replacedTemplate {
+            tabs?.updateTemplates([shows, episodes])
+        }
         fetchArtwork()
     }
 
@@ -215,12 +242,23 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     // MARK: - Episodes
 
     private func updateEpisodes() {
+        _ = settings.locale
+        let title = String(inAppLanguage: .podcastEpisodes)
+        let replacedTemplate = episodes.title != title
+        if replacedTemplate {
+            episodes = Self.makeEpisodesTemplate()
+        } else {
+            episodes.tabTitle = String(inAppLanguage: .podcast)
+        }
         var items: [CPListItem] = podcastFeed.items.map(makeItem)
         if let footer = footer(for: podcastFeed) {
             items.append(footer)
         }
         episodes.updateSections(items.isEmpty ? [] : [CPListSection(items: items)])
         episodes.emptyViewTitleVariants = [String(inAppLanguage: podcastFeed.hasLoaded ? .noPodcastEpisodes : .loading)]
+        if replacedTemplate {
+            tabs?.updateTemplates([shows, episodes])
+        }
     }
 
     private func makeItem(for episode: PodcastsQuery.Data.Podcasts.Edge.Node) -> CPListItem {

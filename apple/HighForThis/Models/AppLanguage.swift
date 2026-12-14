@@ -16,14 +16,18 @@ nonisolated enum AppLanguage {
         chosen.withLock { $0 = locale }
     }
 
-    /// The locale for one of the app's languages where the device is: Spanish on a phone in the United States is
-    /// es_US, which has that country's dates and numbers.
-    static func locale(for language: String, in region: Locale = .current) -> Locale {
-        var written = Locale.Language.Components(identifier: language)
-        written.region = written.region ?? region.region
-        var components = Locale.Components(locale: region)
-        components.languageComponents = written
-        return Locale(components: components)
+    /// Whose dates, times and numbers each of the catalog's languages follows, held to `catalog.json` by `shared`'s test.
+    static let formats = ["en": "en-US", "es": "es-MX", "fr": "fr-FR"]
+
+    /// The identifier with its format region for one of the catalog's languages: `es-MX` for `es`.
+    static func formatIdentifier(for language: String) -> String {
+        formats[language] ?? language
+    }
+
+    /// The locale for one of the app's chosen languages: its catalog format locale (`es_MX` for day-first dates and
+    /// 12-hour times, `fr_FR` for 24-hour times), rather than stamping the device's region onto a regionless code.
+    static func locale(for language: String) -> Locale {
+        Locale(identifier: formatIdentifier(for: language))
     }
 
     /// A language's name in that language, as a list of languages has it: Español.
