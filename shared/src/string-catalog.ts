@@ -31,8 +31,6 @@ const APP_FIELDS = ['note', 'translate', 'apple', 'android', 'reword'];
 const FORMS = ['zero', 'one', 'two', 'few', 'many', 'other'];
 /** English that means something else in another place, so its translations may differ */
 const AMBIGUOUS = new Set([
-  // A heading for statistics about shows, and a button that shows statistics
-  'show stats',
   // How many videos there are, and the videos of a year
   '{} videos',
 ]);

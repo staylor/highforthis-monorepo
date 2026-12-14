@@ -98,10 +98,10 @@ describe('root controller', () => {
   });
 
   it("lets a page's scripts come only from this site, or carry the response's nonce", async (t) => {
-    stubGraphQL(t, { 'graphql:App': () => ({ data: {} }) });
+    stubGraphQL(t, { 'graphql:App': () => ({ data: {} }), 'graphql:Shows': () => ({ data: {} }) });
     const nonces: string[] = [];
     // A public page, and one of the admin's
-    for (const path of [routes.sphere.href(), routes.login.index.href({})]) {
+    for (const path of [routes.shows.index.href(), routes.login.index.href({})]) {
       const response = await router.fetch(new URL(path, origin));
       const policy = response.headers.get('content-security-policy') ?? '';
       const nonce = /script-src 'self' 'nonce-([^']+)' blob:/.exec(policy)?.[1];
@@ -209,7 +209,7 @@ describe('root controller', () => {
       assert.match(await response.text(), /Something went wrong\. Try again in a moment\./, path);
     }
     // A page that asks GraphQL for nothing of its own renders without the site's settings
-    assert.equal((await router.fetch(new URL(routes.sphere.href(), origin))).status, 200);
+    assert.equal((await router.fetch(new URL('/no/such/page', origin))).status, 404);
   });
 
   it("renders the 404 page for a page of results GraphQL says can't exist", async (t) => {
@@ -315,16 +315,16 @@ describe('admin', () => {
   });
 
   it("lets a click reuse a prefetched page, but not a signed-in admin's", async (t) => {
-    stubGraphQL(t, { 'graphql:App': () => ({ data: {} }) });
+    stubGraphQL(t, { 'graphql:App': () => ({ data: {} }), 'graphql:Shows': () => ({ data: {} }) });
     process.env.TOKEN_SECRET = testSecret;
     const page = (path: string, cookie?: string) =>
       router.fetch(new Request(new URL(path, origin), { headers: cookie ? { cookie } : {} }));
     try {
-      const visitor = await page(routes.sphere.href());
+      const visitor = await page(routes.shows.index.href());
       assert.equal(visitor.headers.get('cache-control'), 'private, max-age=30');
       assert.match(visitor.headers.get('vary') ?? '', /\bCookie\b/);
 
-      const admin = await page(routes.sphere.href(), testSession);
+      const admin = await page(routes.shows.index.href(), testSession);
       assert.equal(admin.headers.get('cache-control'), 'no-store');
 
       const missing = await page('/no/such/page');

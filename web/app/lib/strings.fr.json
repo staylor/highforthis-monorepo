@@ -140,28 +140,6 @@
     "viewFullHistory": "Voir tout l’historique",
     "website": "Site web de l’événement"
   },
-  "sphere": {
-    "description": "Toutes les setlists de la résidence de Dead & Company à la Sphere de Las Vegas : {{setlistCount}} concerts, {{songCount}} chansons, et combien de fois chacune a été jouée.",
-    "encore": "Rappel",
-    "eyebrow": "{{setlistCount}} concerts · {{songCount}} chansons",
-    "heading": "Dead & Company à la Sphere, Las Vegas, NV",
-    "set1": "Set 1",
-    "set2": "Set 2",
-    "stats": {
-      "clear": "x",
-      "clearLabel": "Effacer la chanson",
-      "everyShow": "jouée à tous les concerts",
-      "hide": "Masquer les statistiques",
-      "hint": "Choisissez une chanson pour voir combien de fois elle a été jouée. Les chansons grisées ont été jouées une fois.",
-      "share": "{{percentage}} % des {{shows}} concerts, sur {{weekends}} week-ends",
-      "show": "Afficher les statistiques",
-      "song_one": "{{song}} a été jouée <strong>{{count}}</strong> fois",
-      "song_many": "{{song}} a été jouée <strong>{{count}}</strong> de fois",
-      "song_other": "{{song}} a été jouée <strong>{{count}}</strong> fois",
-      "songs": "<strong>{{songCount}}</strong> chansons jouées au total pendant la résidence (<strong>{{setlistCount}}</strong> concerts)",
-      "weekend": "une fois par week-end"
-    }
-  },
   "description": "La musique live à New York : les concerts que nous recommandons, des vidéos de ceux auxquels nous sommes allés, les meilleurs albums de chaque année et un podcast.",
   "title": "High for This",
   "venues": {

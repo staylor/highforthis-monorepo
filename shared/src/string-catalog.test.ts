@@ -187,7 +187,7 @@ describe('a language’s typography', () => {
           es: '¡Uy! ¡No encontrado!',
           fr: 'Aïe ! Introuvable !',
         },
-        'sphere.share': {
+        'stats.share': {
           en: { one: '{count}% of a show', other: '{count}% of « shows »' },
           es: { one: '{count}% de un concierto', many: '{count}% de', other: '{count}% de' },
           fr: {
@@ -204,7 +204,7 @@ describe('a language’s typography', () => {
   it('gives French the spaces a line doesn’t break at, on every platform', () => {
     assert.deepEqual(JSON.parse(french(`${WEB}.fr.json`)), {
       notFound: { message: `Aïe${NO_BREAK}! Introuvable${NO_BREAK}!` },
-      sphere: {
+      stats: {
         share_one: `{{count}}${NO_BREAK}% d’un concert`,
         share_many: `{{count}}${NO_BREAK}% de`,
         share_other: `{{count}}${NO_BREAK}% des «${NO_BREAK}concerts${NO_BREAK}»`,
@@ -220,10 +220,7 @@ describe('a language’s typography', () => {
   });
 
   it('leaves the other languages’ spaces as they are written', () => {
-    assert.equal(
-      JSON.parse(french(`${WEB}.en.json`)).sphere.share_other,
-      '{{count}}% of « shows »'
-    );
+    assert.equal(JSON.parse(french(`${WEB}.en.json`)).stats.share_other, '{{count}}% of « shows »');
     assert.equal(french(APPLE).includes(`Capacidad${NO_BREAK}`), false);
   });
 });
@@ -505,10 +502,8 @@ describe('problems', () => {
             reword: { wear: { en: 'Year', es: 'Año' } },
           },
           year: { en: 'Year', es: 'El año' },
-          showStatsTitle: { en: 'Show Stats', es: 'Estadísticas de conciertos' },
         },
         web: {
-          'sphere.stats.show': { en: 'Show stats', es: 'Mostrar estadísticas' },
           'videos.count': { en: '{count} videos', es: '{count} videos' },
           'videos.headingIn': { en: '{year} Videos', es: 'Videos de {year}' },
         },

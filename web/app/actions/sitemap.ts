@@ -187,7 +187,6 @@ export async function sitemapEntries(gql: GraphQLClient): Promise<SitemapEntry[]
     ...years(videos?.years).map((year) => ({ path: routes.videos.href({ year: String(year) }) })),
     { path: routes.posts.href() },
     { path: routes.podcast.index.href() },
-    { path: routes.sphere.href() },
     ...(posts?.edges ?? []).map(({ node }) => ({
       path: routes.post.href({ slug: node.slug }),
     })),

@@ -95,11 +95,6 @@ export function formatNumericDay(schedule: { localDate: string }, locale: Locale
   return format(locale, fields, utcDay(plainDate(schedule.localDate)));
 }
 
-/** A night's date in as few numbers as say it: 5/16/24, or 16/5/24 in Spanish */
-export function formatShortDay(day: { year: number; month: number; day: number }, locale: Locale) {
-  return format(locale, { month: 'numeric', day: 'numeric', year: '2-digit' }, utcDay(day));
-}
-
 /** A month over its shows: June 2030 */
 export function formatMonth(schedule: { localDate: string }, locale: Locale) {
   const fields = { month: 'long', year: 'numeric' } as const;
