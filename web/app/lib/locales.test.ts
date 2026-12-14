@@ -6,11 +6,12 @@ import { describe, it } from 'remix/test';
 import { FORMATS, inLocale, LANGUAGE_NAMES, localeOf, LOCALES, withoutLocale } from './locales.ts';
 
 describe('the languages', () => {
-  it('are the ones the strings are written in: add a new one to LOCALES', () => {
-    const catalog: { languages: string[] } = JSON.parse(
+  it('are the ones the strings are written in, with the same format locales', () => {
+    const catalog: { languages: Record<string, string> } = JSON.parse(
       readFileSync(new URL('../../../shared/strings/catalog.json', import.meta.url), 'utf8')
     );
-    assert.deepEqual([...LOCALES], catalog.languages);
+    assert.deepEqual([...LOCALES], Object.keys(catalog.languages));
+    assert.deepEqual(FORMATS, catalog.languages);
   });
 
   it('each have a name of their own, and formats that are theirs', () => {

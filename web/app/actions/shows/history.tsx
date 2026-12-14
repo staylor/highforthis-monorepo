@@ -81,7 +81,7 @@ function MoreShows(
         fallback={
           <p mix={moreStyle}>
             <a href={shows.history.href({ year }, { searchParams: { after } })} mix={moreLink}>
-              {label}
+              {label} →
             </a>
           </p>
         }
@@ -109,7 +109,9 @@ export function HistoryPage(
       <article>
         <PageHeader
           display
-          eyebrow={`${count} ${year ? t('shows.attendedIn', { count, year }) : t('shows.attended.heading')}`}
+          eyebrow={
+            year ? t('shows.attendedIn', { count, year }) : t('shows.attended.heading', { count })
+          }
           title={t('shows.historyHeading')}
           lede={
             year && (

@@ -1,9 +1,9 @@
 {
-  "languages": [
-    "en",
-    "es",
-    "fr"
-  ],
+  "languages": {
+    "en": "en-US",
+    "es": "es-MX",
+    "fr": "fr-FR"
+  },
   "apps": {
     "appName": {
       "en": "High For This",
@@ -450,14 +450,6 @@
       "es": "Próximo concierto",
       "fr": "Prochain concert"
     },
-    "nextShowDescriptionAndroid": {
-      "note": "What the watch says its complication and tile are for.",
-      "en": "Your next recommended show on High For This.",
-      "es": "Tu próximo concierto recomendado en High For This.",
-      "fr": "Votre prochain concert recommandé sur High For This.",
-      "apple": false,
-      "android": "next_show_description"
-    },
     "openShows": {
       "en": "Open Shows",
       "es": "Abrir conciertos",
@@ -498,10 +490,10 @@
       }
     },
     "nextShowDescription": {
+      "note": "What the watch says its complication and tile are for.",
       "en": "See the next recommended show and open its details.",
       "es": "Consulta el próximo concierto recomendado y abre sus detalles.",
-      "fr": "Consultez le prochain concert recommandé et ouvrez ses détails.",
-      "android": false
+      "fr": "Consultez le prochain concert recommandé et ouvrez ses détails."
     },
     "refresh": {
       "en": "Refresh",
@@ -618,32 +610,22 @@
       "sameAs": "showStatsTitle"
     },
     "entity.stats.leaders.artist": {
-      "en": "Most seen",
-      "es": "Más vistos",
-      "fr": "Les plus vus"
+      "sameAs": "mostSeen"
     },
     "entity.stats.leaders.venue": {
-      "en": "Most visited",
-      "es": "Más visitados",
-      "fr": "Les plus visitées"
+      "sameAs": "mostVisited"
     },
     "entity.stats.once": {
       "sameAs": "once"
     },
     "entity.stats.rank": {
-      "en": "Number {rank}",
-      "es": "Número {rank}",
-      "fr": "Numéro {rank}"
+      "sameAs": "rank"
     },
     "entity.stats.rest.artist": {
-      "en": "Also on the bill",
-      "es": "También en el cartel",
-      "fr": "Aussi à l’affiche"
+      "sameAs": "alsoOnTheBill"
     },
     "entity.stats.rest.venue": {
-      "en": "And everywhere else",
-      "es": "Y en todos los demás",
-      "fr": "Et partout ailleurs"
+      "sameAs": "everywhereElse"
     },
     "entity.stats.showsUnit": {
       "en": {
@@ -665,17 +647,13 @@
       "sameAs": "artists"
     },
     "entity.stats.tabs.label": {
-      "en": "Show stats for",
-      "es": "Estadísticas de conciertos por",
-      "fr": "Statistiques des concerts par"
+      "sameAs": "statsFor"
     },
     "entity.stats.tabs.venue": {
       "sameAs": "venues"
     },
     "entity.stats.times": {
-      "en": "{count} times",
-      "es": "{count} veces",
-      "fr": "{count} fois"
+      "sameAs": "timesCount"
     },
     "entity.stats.totals.artists": {
       "sameAs": "artists"
@@ -693,14 +671,12 @@
       "sameAs": "twice"
     },
     "entity.stats.view": {
-      "en": "Show Stats →",
-      "es": "Estadísticas de conciertos →",
-      "fr": "Statistiques des concerts →"
+      "sameAs": "showStatsTitle"
     },
     "error.home": {
-      "en": "Go Home →",
-      "es": "Ir al inicio →",
-      "fr": "Retour à l’accueil →"
+      "en": "Go Home",
+      "es": "Ir al inicio",
+      "fr": "Retour à l’accueil"
     },
     "error.message": {
       "en": "Something went wrong. Try again in a moment.",
@@ -714,11 +690,6 @@
       "en": "Error",
       "es": "Error",
       "fr": "Erreur"
-    },
-    "notFound.home": {
-      "en": "Go Home →",
-      "es": "Ir al inicio →",
-      "fr": "Retour à l’accueil →"
     },
     "notFound.message": {
       "en": "Yikes! Not Found!",
@@ -832,9 +803,9 @@
       "sameAs": "posts"
     },
     "posts.viewAll": {
-      "en": "All Posts →",
-      "es": "Todos los artículos →",
-      "fr": "Tous les articles →"
+      "en": "All Posts",
+      "es": "Todos los artículos",
+      "fr": "Tous les articles"
     },
     "posts.featured": {
       "en": "Featured",
@@ -868,9 +839,20 @@
       }
     },
     "shows.attended.heading": {
-      "en": "Shows we have attended",
-      "es": "Conciertos a los que hemos asistido",
-      "fr": "Concerts auxquels nous avons assisté"
+      "en": {
+        "one": "{count} Show we have attended",
+        "other": "{count} Shows we have attended"
+      },
+      "es": {
+        "one": "{count} concierto al que hemos asistido",
+        "many": "{count} de conciertos a los que hemos asistido",
+        "other": "{count} conciertos a los que hemos asistido"
+      },
+      "fr": {
+        "one": "{count} concert auquel nous avons assisté",
+        "many": "{count} de concerts auxquels nous avons assisté",
+        "other": "{count} concerts auxquels nous avons assisté"
+      }
     },
     "shows.attended.label": {
       "sameAs": "attended"
@@ -893,18 +875,18 @@
     },
     "shows.attendedIn": {
       "en": {
-        "one": "Show attended in {year}",
-        "other": "Shows attended in {year}"
+        "one": "{count} Show attended in {year}",
+        "other": "{count} Shows attended in {year}"
       },
       "es": {
-        "one": "Concierto al que asistimos en {year}",
-        "many": "Conciertos a los que asistimos en {year}",
-        "other": "Conciertos a los que asistimos en {year}"
+        "one": "{count} concierto al que asistimos en {year}",
+        "many": "{count} de conciertos a los que asistimos en {year}",
+        "other": "{count} conciertos a los que asistimos en {year}"
       },
       "fr": {
-        "one": "Concert auquel nous avons assisté en {year}",
-        "many": "Concerts auxquels nous avons assisté en {year}",
-        "other": "Concerts auxquels nous avons assisté en {year}"
+        "one": "{count} concert auquel nous avons assisté en {year}",
+        "many": "{count} de concerts auxquels nous avons assisté en {year}",
+        "other": "{count} concerts auxquels nous avons assisté en {year}"
       }
     },
     "shows.byYear": {
@@ -946,9 +928,9 @@
       "fr": "{show}, le {date} à {time}."
     },
     "shows.fullCalendar": {
-      "en": "Full Calendar →",
-      "es": "Calendario completo →",
-      "fr": "Calendrier complet →"
+      "en": "Full Calendar",
+      "es": "Calendario completo",
+      "fr": "Calendrier complet"
     },
     "shows.heading": {
       "sameAs": "shows"
@@ -988,9 +970,9 @@
       "fr": "Concerts de {year} > Historique"
     },
     "shows.more": {
-      "en": "More Shows →",
-      "es": "Más conciertos →",
-      "fr": "Plus de concerts →"
+      "en": "More Shows",
+      "es": "Más conciertos",
+      "fr": "Plus de concerts"
     },
     "shows.nav.calendar": {
       "en": "Calendar",
@@ -1039,8 +1021,7 @@
     },
     "title": {
       "en": "High for This",
-      "es": "High for This",
-      "fr": "High for This"
+      "translate": false
     },
     "venues.capacity": {
       "en": "Capacity",
@@ -1176,9 +1157,7 @@
       "fr": "{year} » Vidéos"
     },
     "videos.viewAll": {
-      "en": "View All →",
-      "es": "Ver todos →",
-      "fr": "Tout voir →"
+      "sameAs": "viewAll"
     },
     "videos.watch": {
       "en": "Watch {title}, a video from High for This.",

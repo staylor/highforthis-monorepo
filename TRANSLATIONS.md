@@ -12,7 +12,7 @@ The site and the Apple and Android apps are in English, Spanish and French. Ever
 
 ```json
 {
-  "languages": ["en", "es"],
+  "languages": { "en": "en-US", "es": "es-MX" },
   "apps": {
     "loadMore": { "en": "Load More", "es": "Cargar más" },
     "dateAndShow": { "note": "A show's date and who plays.", "en": "{date} · {show}", "es": "{date} · {show}" },
@@ -23,13 +23,15 @@ The site and the Apple and Android apps are in English, Spanish and French. Ever
   },
   "web": {
     "shows.at": { "en": "{name} at {venue}", "es": "{name} en {venue}" },
-    "nav.shows": { "sameAs": "shows" }
+    "nav.shows": { "sameAs": "shows" },
+    "title": { "en": "High for This", "translate": false }
   }
 }
 ```
 
+- **`languages`** maps each language's code to the locale whose dates, times and numbers it follows. The first is the one the strings are written in.
 - **`apps`** has the strings of the Apple and Android apps. A string's id is its key in the Apple catalog, and in snake case its name in Android's resources: `showHistoryTitle` is `show_history_title`.
-- **`web`** has the site's strings, by their i18next key. One that reads the same as an app's string says so with `sameAs`, and has no text of its own.
+- **`web`** has the site's strings, by their i18next key. One that reads the same as an app's string says so with `sameAs`, and has no text of its own; one that stays in English has `"translate": false`.
 - **Placeholders** are named: `{date}`. One that is a whole number says so, `{rank, number}`, and a plural's `{count}` always is. The generator writes them as each platform does: `{{date}}`, `%1$@` and `%1$s`.
 - **Plurals** have a text for each form the language has. Spanish has `one`, `many` and `other`.
 - **`note`** tells a translator where a string is used. It becomes the Apple catalog's comment.
@@ -61,13 +63,14 @@ They are committed, so Xcode, Gradle and the site read them as they always did a
 - a translation fills in a placeholder English doesn't, leaves one out, or marks its text up with other tags
 - two strings share a name
 - the same English is translated two ways. Case, spacing and placeholders aside, "Load More" is one string wherever it is, on the site or in an app. English that means two things is listed in `AMBIGUOUS` there, with what the two are
-- a generated file isn't what the catalog makes
+- a generated file isn't what the catalog makes, or a generated file from a removed language or rewording is left behind
+- a string in the catalog isn't used on every platform that has it
 
 ## The words
 
 Headings and buttons are in sentence case in every language but English: "Conciertos recomendados", not "Conciertos Recomendados". Names stay as they are: an artist's, a venue's, "High for This".
 
-- **Spanish** (`es`): neutral Latin American Spanish, speaking to the reader as "tú". Dates, times and numbers follow `es-US`, which keeps the 12-hour clock a show's time is given in.
+- **Spanish** (`es`): neutral Latin American Spanish, speaking to the reader as "tú". Dates, times and numbers follow `es-MX`, which orders dates day-first and keeps the 12-hour clock a show's time is given in.
 - **French** (`fr`): speaking to the reader as "vous", with typographic apostrophes (’). Dates, times and numbers follow `fr-FR`, which reads a time on the 24-hour clock: 20:00. Write a plain space before `:`, `;`, `!`, `?` and `%`: `pnpm strings` makes it one that a line doesn't break at.
 
 | English | Spanish | French |

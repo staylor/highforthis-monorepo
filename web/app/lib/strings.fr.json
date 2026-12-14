@@ -38,7 +38,9 @@
         "label": "Statistiques des concerts par",
         "venue": "Salles"
       },
-      "times": "{{count}} fois",
+      "times_one": "{{count}} fois",
+      "times_many": "{{count}} de fois",
+      "times_other": "{{count}} fois",
       "totals": {
         "artists": "Artistes",
         "shows": "Concerts",
@@ -46,17 +48,16 @@
         "venues": "Salles"
       },
       "twice": "Deux fois",
-      "view": "Statistiques des concerts →"
+      "view": "Statistiques des concerts"
     }
   },
   "error": {
-    "home": "Retour à l’accueil →",
+    "home": "Retour à l’accueil",
     "message": "Une erreur s’est produite. Réessayez dans un instant.",
     "retry": "Réessayer",
     "title": "Erreur"
   },
   "notFound": {
-    "home": "Retour à l’accueil →",
     "message": "Aïe ! Introuvable !",
     "title": "Introuvable"
   },
@@ -88,7 +89,7 @@
     "count_other": "{{count}} articles",
     "description": "Les articles de High for This, dont nos meilleurs albums de chaque année.",
     "heading": "Articles",
-    "viewAll": "Tous les articles →",
+    "viewAll": "Tous les articles",
     "featured": "À la une",
     "latest": "Derniers articles"
   },
@@ -98,15 +99,17 @@
       "artist_one": "<Bold>{{count}} concert</Bold> de cet artiste auquel nous avons assisté",
       "artist_many": "<Bold>{{count}} de concerts</Bold> de cet artiste auxquels nous avons assisté",
       "artist_other": "<Bold>{{count}} concerts</Bold> de cet artiste auxquels nous avons assisté",
-      "heading": "Concerts auxquels nous avons assisté",
+      "heading_one": "{{count}} concert auquel nous avons assisté",
+      "heading_many": "{{count}} de concerts auxquels nous avons assisté",
+      "heading_other": "{{count}} concerts auxquels nous avons assisté",
       "label": "Concerts vus",
       "venue_one": "<Bold>{{count}} concert</Bold> dans cette salle auquel nous avons assisté",
       "venue_many": "<Bold>{{count}} de concerts</Bold> dans cette salle auxquels nous avons assisté",
       "venue_other": "<Bold>{{count}} concerts</Bold> dans cette salle auxquels nous avons assisté"
     },
-    "attendedIn_one": "Concert auquel nous avons assisté en {{year}}",
-    "attendedIn_many": "Concerts auxquels nous avons assisté en {{year}}",
-    "attendedIn_other": "Concerts auxquels nous avons assisté en {{year}}",
+    "attendedIn_one": "{{count}} concert auquel nous avons assisté en {{year}}",
+    "attendedIn_many": "{{count}} de concerts auxquels nous avons assisté en {{year}}",
+    "attendedIn_other": "{{count}} concerts auxquels nous avons assisté en {{year}}",
     "byYear": "Concerts par année",
     "columns": {
       "date": "Date",
@@ -117,7 +120,7 @@
     "description": "Les concerts que nous recommandons à New York et au-delà, par ordre de date : qui joue, où, et où acheter des billets.",
     "described": "{{show}}, le {{date}}.",
     "describedAt": "{{show}}, le {{date}} à {{time}}.",
-    "fullCalendar": "Calendrier complet →",
+    "fullCalendar": "Calendrier complet",
     "heading": "Concerts",
     "history": "Concerts > Historique",
     "historyDescription": "Tous les concerts auxquels nous sommes allés, du plus récent au plus ancien : {{count}} concerts depuis {{year}}.",
@@ -126,7 +129,7 @@
     "historyDescriptionIn_other": "Les {{count}} concerts auxquels nous sommes allés en {{year}}.",
     "historyHeading": "Historique des concerts",
     "historyIn": "Concerts de {{year}} > Historique",
-    "more": "Plus de concerts →",
+    "more": "Plus de concerts",
     "nav": {
       "calendar": "Calendrier",
       "history": "Historique",
@@ -141,7 +144,6 @@
     "website": "Site web de l’événement"
   },
   "description": "La musique live à New York : les concerts que nous recommandons, des vidéos de ceux auxquels nous sommes allés, les meilleurs albums de chaque année et un podcast.",
-  "title": "High for This",
   "venues": {
     "capacity": "Capacité",
     "description": {
@@ -174,7 +176,7 @@
     "play": "Lire {{title}}",
     "previous": "Précédent",
     "titleIn": "{{year}} » Vidéos",
-    "viewAll": "Tout voir →",
+    "viewAll": "Tout voir",
     "watch": "Regardez {{title}}, une vidéo de High for This.",
     "youtube": "Regarder sur YouTube"
   }

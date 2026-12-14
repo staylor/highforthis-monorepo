@@ -52,7 +52,7 @@ export function SectionHeader(
                 '&:hover': { color: 'var(--pink-text)' },
               })}
             >
-              {viewAllText}
+              {viewAllText} →
             </Link>
           )}
         </div>

@@ -11,3 +11,4 @@ apple/HighForThisAPI/**/*.graphql.swift linguist-generated=true
 web/app/lib/strings.*.json linguist-generated=true
 apple/HighForThis/Localizable.xcstrings linguist-generated=true
 android/*/src/main/res/values*/strings.xml linguist-generated=true
+android/core/src/main/res/xml/locales_config.xml linguist-generated=true

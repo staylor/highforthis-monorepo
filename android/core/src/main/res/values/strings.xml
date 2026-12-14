@@ -73,7 +73,6 @@
     <string name="date_and_venue">%1$s · %2$s</string>
     <string name="date_and_show">%1$s · %2$s</string>
     <string name="next_show">Next Show</string>
-    <string name="next_show_description">Your next recommended show on High For This.</string>
     <string name="open_shows">Open Shows</string>
 
     <plurals name="show_count">
@@ -85,6 +84,7 @@
         <item quantity="one">%1$d Time</item>
         <item quantity="other">%1$d Times</item>
     </plurals>
+    <string name="next_show_description">See the next recommended show and open its details.</string>
     <string name="settings">Settings</string>
     <string name="appearance">Appearance</string>
     <string name="follow_system">System</string>
