@@ -13,6 +13,13 @@ import {
 } from '@lexical/rich-text';
 import { $setBlocksType } from '@lexical/selection';
 import { $insertNodeToNearestRoot } from '@lexical/utils';
+import type {
+  BaseSelection,
+  ElementNode,
+  LexicalCommand,
+  LexicalEditor,
+  LexicalNode,
+} from 'lexical';
 import {
   $createParagraphNode,
   $getSelection,
@@ -22,20 +29,13 @@ import {
   $isRootOrShadowRoot,
   $setSelection,
 } from 'lexical';
-import type {
-  BaseSelection,
-  ElementNode,
-  LexicalCommand,
-  LexicalEditor,
-  LexicalNode,
-} from 'lexical';
 
 import type { ImageUpload, Video } from '#/types/graphql.ts';
 
 import { $createAlbumNode, type PickedAlbum } from './album-node.ts';
 import { $createImageNode } from './image-node.ts';
-import { createStore, shallowEqual } from './store.ts';
 import type { Store } from './store.ts';
+import { createStore, shallowEqual } from './store.ts';
 import { $createVideoNode } from './video-node.ts';
 
 /** The pickers for blocks that reference media or a catalog album. */

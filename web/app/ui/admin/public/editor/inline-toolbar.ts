@@ -1,4 +1,5 @@
 import { mergeRegister } from '@lexical/utils';
+import type { LexicalEditor, TextFormatType } from 'lexical';
 import {
   $getSelection,
   $isRangeSelection,
@@ -6,10 +7,9 @@ import {
   FORMAT_TEXT_COMMAND,
   SELECTION_CHANGE_COMMAND,
 } from 'lexical';
-import type { LexicalEditor, TextFormatType } from 'lexical';
 
-import { createStore, shallowEqual } from './store.ts';
 import type { Store } from './store.ts';
+import { createStore, shallowEqual } from './store.ts';
 
 export const INLINE_FORMATS = [
   'bold',

@@ -2,7 +2,6 @@ import { css, type Handle, type RemixNode } from 'remix/component';
 
 import { englishIn, type Locale } from '#/lib/locales.ts';
 import { uploadImage, type SharedImage } from '#/lib/shared-images.ts';
-import { ListType } from '#/types/graphql.ts';
 import type {
   AlbumNode,
   CodeNode,
@@ -18,6 +17,7 @@ import type {
   Video_VideoFragment,
   VideoNode,
 } from '#/types/graphql.ts';
+import { ListType } from '#/types/graphql.ts';
 
 import { headingLooks, PostHeading, type HeadingLook } from './heading.tsx';
 import { uploadUrl } from './public/media.ts';

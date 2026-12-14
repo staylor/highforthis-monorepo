@@ -1,5 +1,5 @@
-import { $applyNodeReplacement, DecoratorNode } from 'lexical';
 import type { NodeKey, SerializedLexicalNode, Spread } from 'lexical';
+import { $applyNodeReplacement, DecoratorNode } from 'lexical';
 
 import { routes } from '#/routes.ts';
 import type { Video } from '#/types/graphql.ts';
