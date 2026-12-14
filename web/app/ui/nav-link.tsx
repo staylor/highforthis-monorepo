@@ -1,6 +1,6 @@
 import { css, type Handle, type RemixNode } from 'remix/component';
 
-import { colorTransition, text } from './styles.ts';
+import { colorTransition, text } from './public/styles.ts';
 
 const navLinkStyle = css({
   ...text.sm,

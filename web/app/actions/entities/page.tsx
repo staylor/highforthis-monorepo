@@ -209,18 +209,28 @@ export function VenuePage(handle: Handle<{ data: VenueQuery }>) {
       return null;
     }
     const website = externalUrl(venue.website);
+    let firstImage = true;
     return (
       <>
-        {venue.featuredMedia?.map((media) =>
-          'crops' in media ? (
+        {venue.featuredMedia?.map((media) => {
+          if (!('crops' in media)) {
+            return null;
+          }
+          const priority = firstImage;
+          firstImage = false;
+          const crop = cropFor(media, 640);
+          return (
             <img
               mix={css({ marginBottom: '1.5rem', borderRadius: '0.75rem' })}
               alt=""
-              loading="lazy"
-              src={uploadUrl(media.destination, cropFor(media, 640).fileName)}
+              width={crop.width ?? undefined}
+              height={crop.height ?? undefined}
+              fetchPriority={priority ? 'high' : undefined}
+              loading={priority ? undefined : 'lazy'}
+              src={uploadUrl(media.destination, crop.fileName)}
             />
-          ) : null
-        )}
+          );
+        })}
         <div
           mix={css({
             display: 'flex',

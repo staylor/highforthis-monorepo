@@ -24,7 +24,7 @@ const looks = {
       [lg]: text['3xl'],
     })
   ),
-  h2: css(merge(heading, { fontWeight: 700, ...text['2xl'] })),
+  h2: css(merge(heading, { fontWeight: 700, textWrap: 'balance', ...text['2xl'] })),
   h3: css(
     merge(heading, {
       display: 'inline-block',
@@ -35,7 +35,7 @@ const looks = {
       ...text['2xl'],
     })
   ),
-  h4: css(merge(heading, { fontWeight: 700, ...text.lg })),
+  h4: css(merge(heading, { fontWeight: 700, textWrap: 'balance', ...text.lg })),
 };
 
 export type HeadingLook = keyof typeof looks;

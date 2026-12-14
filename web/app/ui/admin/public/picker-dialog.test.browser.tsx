@@ -111,4 +111,75 @@ describe('PickerDialog', () => {
     }
     assert.equal(view.$$('dialog button span').length, 5);
   });
+
+  it('supports light-dismiss via closedby="any" and falls back to backdrop-only clicks', async (t) => {
+    let closed = 0;
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async () => Response.json(pages.c2)) as typeof fetch;
+
+    const picker = (open: boolean) => (
+      <PickerDialog
+        type="image"
+        open={open}
+        onPick={() => {}}
+        onClose={() => {
+          closed += 1;
+          view.root.render(picker(false));
+        }}
+        heading="Media"
+        closeLabel="Close"
+        loadingText="Loading…"
+      />
+    );
+    const view = render(picker(true));
+    const descriptor = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'closedBy');
+    t.after(() => {
+      if (descriptor) {
+        Object.defineProperty(HTMLDialogElement.prototype, 'closedBy', descriptor);
+      }
+      globalThis.fetch = realFetch;
+      view.cleanup();
+    });
+
+    const dialog = view.$('dialog') as HTMLDialogElement;
+    assert.equal(dialog.getAttribute('closedby'), 'any');
+    if ('closedBy' in dialog) {
+      assert.equal(dialog.closedBy, 'any');
+    }
+    assert.equal(dialog.open, true);
+
+    // Exercise the bounding-rect fallback for browsers without native closedBy (e.g. older Safari)
+    Reflect.deleteProperty(HTMLDialogElement.prototype, 'closedBy');
+    const rect = dialog.getBoundingClientRect();
+
+    // Clicking inside the dialog's own padding must not close it
+    await view.act(() => {
+      dialog.dispatchEvent(
+        new MouseEvent('click', {
+          bubbles: true,
+          clientX: rect.left + 4,
+          clientY: rect.top + 4,
+        })
+      );
+    });
+    assert.equal(dialog.open, true);
+    assert.equal(closed, 0);
+
+    // Clicking outside the dialog's box (on ::backdrop) closes it and notifies onClose
+    await view.act(
+      () =>
+        new Promise<void>((resolve) => {
+          dialog.addEventListener('close', () => resolve(), { once: true });
+          dialog.dispatchEvent(
+            new MouseEvent('click', {
+              bubbles: true,
+              clientX: rect.left - 10,
+              clientY: rect.top - 10,
+            })
+          );
+        })
+    );
+    assert.equal(dialog.open, false);
+    assert.equal(closed, 1);
+  });
 });

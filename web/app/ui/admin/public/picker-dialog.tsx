@@ -253,14 +253,29 @@ export function PickerModal(
     return (
       <dialog
         aria-label={heading}
+        closedby="any"
         mix={[
           dialogStyle,
           ref((node) => {
             dialog = node as HTMLDialogElement;
             sync();
           }),
-          // Escape closes it too
+          // Escape and backdrop clicks close it too
           on('close', () => onClose()),
+          on('click', (event) => {
+            if ('closedBy' in HTMLDialogElement.prototype || event.target !== event.currentTarget) {
+              return;
+            }
+            const rect = event.currentTarget.getBoundingClientRect();
+            const inside =
+              rect.top <= event.clientY &&
+              event.clientY <= rect.bottom &&
+              rect.left <= event.clientX &&
+              event.clientX <= rect.right;
+            if (!inside) {
+              event.currentTarget.close();
+            }
+          }),
         ]}
       >
         <button

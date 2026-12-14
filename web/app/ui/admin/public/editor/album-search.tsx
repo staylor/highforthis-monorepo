@@ -83,6 +83,7 @@ export function AlbumSearch(
           {/* The dialog would otherwise open with its focus on its close button */}
           <input
             type="search"
+            enterKeyHint="search"
             autofocus
             aria-label={labels.search}
             placeholder={labels.search}
@@ -94,6 +95,9 @@ export function AlbumSearch(
               on('keydown', (event) => {
                 if (event.key === 'Enter') {
                   event.preventDefault();
+                  if (event.isComposing || event.keyCode === 229) {
+                    return;
+                  }
                   void search();
                 }
               }),

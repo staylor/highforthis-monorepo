@@ -62,9 +62,9 @@ export const playerRatio = (aspectRatio?: number | null) => aspectRatio || 16 / 
 export function cropFor<Crop extends { fileName: string; width: number }>(
   upload: { fileName: string; crops?: readonly Crop[] | null },
   width: number
-): { fileName: string } {
+): Crop | { fileName: string; width?: undefined; height?: undefined } {
   const crops = (upload.crops ?? []).toSorted((a, b) => a.width - b.width);
-  return crops.find((crop) => crop.width >= width) ?? crops.at(-1) ?? upload;
+  return crops.find((crop) => crop.width >= width) ?? crops.at(-1) ?? { fileName: upload.fileName };
 }
 
 /** Apple Music's artwork URL at a size: it has {w} and {h} placeholders. */

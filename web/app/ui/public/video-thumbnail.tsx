@@ -16,6 +16,8 @@ interface VideoThumbnailProps {
   aspectRatio?: number | null;
   /** What a link to the video on YouTube says, where there's one over the video: on its own page. */
   youtubeLabel?: string;
+  /** The video opens the page, so its picture loads ahead of others; otherwise it waits until near view. */
+  priority?: boolean;
 }
 
 // The video's own shape, as wide as there's room for. An upright video is no wider than a
@@ -65,7 +67,7 @@ export const VideoThumbnail = clientEntry(
 
     return () => {
       const { href, dataId, title, playLabel, src, srcset, aspectRatio } = handle.props;
-      const { youtubeLabel } = handle.props;
+      const { youtubeLabel, priority } = handle.props;
       const upright = isUpright(aspectRatio) || undefined;
       const ratio = { '--ratio': String(playerRatio(aspectRatio)) };
 
@@ -121,7 +123,16 @@ export const VideoThumbnail = clientEntry(
                 }),
               ]}
             >
-              {src && <img src={src} srcset={srcset} alt="" />}
+              {src && (
+                <img
+                  src={src}
+                  srcset={srcset}
+                  alt=""
+                  fetchPriority={priority ? 'high' : undefined}
+                  loading={priority ? undefined : 'lazy'}
+                  decoding="async"
+                />
+              )}
               <PlayButton />
             </a>
           )}

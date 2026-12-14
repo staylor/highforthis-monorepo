@@ -6,9 +6,9 @@ import { sanitizeInlineHTML } from '#/lib/sanitize.ts';
 import { getApp } from './app-context.tsx';
 import { LanguageMenu } from './language-menu.tsx';
 import { Link } from './link.tsx';
+import { MobileMenu } from './mobile-menu.tsx';
+import { NavLink } from './nav-link.tsx';
 import { DarkMode } from './public/dark-mode.tsx';
-import { MobileMenu } from './public/mobile-menu.tsx';
-import { NavLink } from './public/nav-link.tsx';
 import { lg, md, skipLink, text } from './public/styles.ts';
 import { SocialIcons } from './social-icons.tsx';
 
@@ -165,17 +165,7 @@ export function Layout(handle: Handle<{ children?: RemixNode }>) {
               >
                 <SocialIcons />
               </div>
-              <MobileMenu
-                pathname={`${pathname}${search}`}
-                links={links}
-                languages={languages}
-                labels={{
-                  menu: t('nav.menu'),
-                  nav: t('nav.main'),
-                  language: t('nav.language'),
-                  darkMode: t('nav.darkMode'),
-                }}
-              />
+              <MobileMenu links={links} languages={languages} />
             </div>
           </div>
         </header>

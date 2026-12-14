@@ -1,8 +1,8 @@
 import { css, type Handle } from 'remix/component';
 
 import { getApp } from './app-context.tsx';
-import { GlobeIcon } from './public/globe-icon.tsx';
-import type { LanguageChoice } from './public/nav-link.tsx';
+import { GlobeIcon } from './globe-icon.tsx';
+import type { LanguageChoice } from './nav-link.tsx';
 import { colorTransition, text, type Styles } from './public/styles.ts';
 
 const ID = 'languages';
@@ -77,6 +77,7 @@ export function LanguageMenu(handle: Handle<{ languages: LanguageChoice[] }>) {
             marginTop: '0.5rem',
             positionAnchor: ANCHOR,
             positionArea: 'block-end span-inline-start',
+            positionTryFallbacks: 'flip-block, flip-inline, flip-block flip-inline',
           },
           minWidth: '10rem',
           maxHeight: 'calc(100dvh - 5rem)',
