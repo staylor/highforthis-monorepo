@@ -287,6 +287,11 @@ function androidText(text: string, args: Argument[]) {
   return rendered.replace(/^[@?]/, '\\$&');
 }
 
+const ANDROID_HEADER = [
+  '<?xml version="1.0" encoding="utf-8"?>',
+  '<!-- Generated from shared/strings/catalog.json by `pnpm strings`. Edit the catalog, not this file. -->',
+];
+
 function androidFile(catalog: Catalog, module: string, language: string) {
   const [source] = catalog.languages;
   const lines: string[] = [];
@@ -321,12 +326,21 @@ function androidFile(catalog: Catalog, module: string, language: string) {
   if (lines.length === 0) {
     return undefined;
   }
+  return [...ANDROID_HEADER, '<resources>', ...lines, '</resources>', ''].join('\n');
+}
+
+const ANDROID_LANGUAGES = 'android/core/src/main/res/xml/locales_config.xml';
+
+/**
+ * The languages the Android apps are in. Android lists them as an app's choices in its own
+ * settings (`android:localeConfig`), and the apps list them as theirs (`AppLanguage`).
+ */
+function androidLanguages(languages: string[]) {
   return [
-    '<?xml version="1.0" encoding="utf-8"?>',
-    '<!-- Generated from shared/strings/catalog.json by `pnpm strings`. Edit the catalog, not this file. -->',
-    '<resources>',
-    ...lines,
-    '</resources>',
+    ...ANDROID_HEADER,
+    '<locale-config xmlns:android="http://schemas.android.com/apk/res/android">',
+    ...languages.map((language) => `    <locale android:name="${language}" />`),
+    '</locale-config>',
     '',
   ].join('\n');
 }
@@ -354,6 +368,7 @@ export function generate(catalog: Catalog, read?: (path: string) => string): Map
       }
     }
   }
+  files.set(ANDROID_LANGUAGES, androidLanguages(catalog.languages));
   return files;
 }
 

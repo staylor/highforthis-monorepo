@@ -328,6 +328,19 @@ describe('the Android apps’ files', () => {
     assert.ok(!files.has(android('tv')));
     assert.ok(!files.has(android('app')));
   });
+
+  it('list the catalog’s languages, for Android’s settings and the apps’ own', () => {
+    const xml = file(files, 'android/core/src/main/res/xml/locales_config.xml');
+    assert.ok(xml.startsWith('<?xml version="1.0" encoding="utf-8"?>\n<!-- Generated from '));
+    assert.deepEqual(
+      xml.split('\n').filter((line) => line.includes('<locale ')),
+      [
+        '    <locale android:name="en" />',
+        '    <locale android:name="es" />',
+        '    <locale android:name="pt-BR" />',
+      ]
+    );
+  });
 });
 
 describe('problems', () => {

@@ -10,6 +10,9 @@ object UITestFixtures {
     val isEnabled: Boolean
         get() = false
 
+    val appKeepsLanguage: Boolean
+        get() = false
+
     fun client(): HighForThisClient = error("UITestFixtures are not available in Release builds")
 
     fun imageOkHttpClient(baseClient: OkHttpClient): OkHttpClient = baseClient

@@ -65,6 +65,7 @@ import com.highforthis.ui.components.NotFoundView
 import com.highforthis.ui.components.PlaybackControls
 import com.highforthis.ui.components.RetryBanner
 import com.highforthis.ui.components.RowLabel
+import com.highforthis.ui.components.SettingsMenu
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -91,6 +92,7 @@ fun PodcastsScreen(
         topBar = {
             TopAppBar(
                 title = { Text(text = stringResource(R.string.podcast_episodes)) },
+                actions = { SettingsMenu() },
             )
         },
     ) { innerPadding ->

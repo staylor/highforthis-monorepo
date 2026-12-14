@@ -60,6 +60,7 @@ import com.highforthis.ui.components.LoadingStateView
 import com.highforthis.ui.components.PictureRow
 import com.highforthis.ui.components.RetryBanner
 import com.highforthis.ui.components.RowLabel
+import com.highforthis.ui.components.SettingsMenu
 import com.highforthis.ui.components.YearFilterButton
 import com.highforthis.ui.theme.HighForThisColors
 import kotlinx.coroutines.launch
@@ -99,6 +100,7 @@ fun VideosScreen(
                             onSelectYear = { selectedYear = it },
                         )
                     }
+                    SettingsMenu()
                 },
             )
         },

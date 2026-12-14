@@ -77,6 +77,7 @@ import com.highforthis.ui.components.LoadFailedView
 import com.highforthis.ui.components.LoadingStateView
 import com.highforthis.ui.components.RetryBanner
 import com.highforthis.ui.components.SectionHeading
+import com.highforthis.ui.components.SettingsMenu
 import com.highforthis.ui.components.isLargeText
 import com.highforthis.ui.theme.EditorialTypography
 import java.text.NumberFormat
@@ -135,6 +136,11 @@ fun StatsScreen(
                                 contentDescription = stringResource(R.string.navigate_back),
                             )
                         }
+                    }
+                },
+                actions = {
+                    if (onBack == null) {
+                        SettingsMenu()
                     }
                 },
             )

@@ -1,7 +1,10 @@
 package com.highforthis.tv
 
+import android.app.LocaleManager
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.os.LocaleList
 import android.view.KeyEvent
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -9,6 +12,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -20,6 +24,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.requestFocus
+import androidx.core.content.edit
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -30,6 +35,7 @@ import com.highforthis.core.playback.PodcastPlayerRegistry
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -42,6 +48,11 @@ class TvNavigationTests {
     private var scenario: ActivityScenario<TvMainActivity>? = null
     private val device: UiDevice
         get() = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+
+    @Before
+    fun setUp() {
+        forgetLanguage()
+    }
 
     @After
     fun tearDown() {
@@ -56,6 +67,37 @@ class TvNavigationTests {
             }
             UITestFixtures.configure(enabled = false)
         }
+        forgetLanguage()
+    }
+
+    /** Puts the language back to the device's, wherever a test left it. */
+    private fun forgetLanguage() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        UITestFixtures.appKeepsLanguage = false
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit(commit = true) { clear() }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.getSystemService(LocaleManager::class.java).applicationLocales = LocaleList.getEmptyLocaleList()
+        }
+    }
+
+    /** Spanish from the Settings tab, in the tabs' names and in dates, and then the device's English again. */
+    private fun chooseSpanishAndTheDevicesLanguageAgain() {
+        launch()
+        waitForText("November 2025")
+        selectTab("settings")
+        composeRule.onNodeWithTag("language-system").assertIsSelected()
+
+        focusAndSelect("language-es")
+        waitForText("Configuración")
+        waitForTag("language-es")
+        composeRule.onNodeWithTag("language-es").assertIsSelected()
+        selectTab("shows")
+        waitForText("noviembre", substring = true, ignoreCase = true)
+
+        selectTab("settings")
+        focusAndSelect("language-system")
+        waitForText("Settings")
+        composeRule.onNodeWithTag("language-system").assertIsSelected()
     }
 
     private fun launch(fixtureScenario: String = UITestFixtures.SCENARIO_NORMAL) {
@@ -147,6 +189,18 @@ class TvNavigationTests {
         composeRule.waitForIdle()
         device.pressDPadCenter()
         composeRule.waitForIdle()
+    }
+
+    @Test
+    fun settingsChooseTheLanguage() {
+        chooseSpanishAndTheDevicesLanguageAgain()
+    }
+
+    @Test
+    fun settingsChooseTheLanguageWhereTheAppKeepsIt() {
+        // As before Android 13, which doesn't keep an app's language for it
+        UITestFixtures.appKeepsLanguage = true
+        chooseSpanishAndTheDevicesLanguageAgain()
     }
 
     @Test

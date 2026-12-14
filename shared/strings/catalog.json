@@ -522,6 +522,42 @@
       "es": "Número {rank, number}",
       "fr": "Numéro {rank, number}",
       "android": false
+    },
+    "settings": {
+      "note": "The name of the menu, or the tab on a TV, that has the appearance and the language.",
+      "en": "Settings",
+      "es": "Configuración",
+      "fr": "Paramètres"
+    },
+    "appearance": {
+      "note": "Over the choice of System, Light or Dark.",
+      "en": "Appearance",
+      "es": "Apariencia",
+      "fr": "Apparence"
+    },
+    "followSystem": {
+      "note": "The appearance, or the language, that the device is set to.",
+      "en": "System",
+      "es": "Sistema",
+      "fr": "Système"
+    },
+    "light": {
+      "note": "The light appearance.",
+      "en": "Light",
+      "es": "Claro",
+      "fr": "Clair"
+    },
+    "dark": {
+      "note": "The dark appearance.",
+      "en": "Dark",
+      "es": "Oscuro",
+      "fr": "Sombre"
+    },
+    "language": {
+      "note": "Over the choice of languages, each named in its own.",
+      "en": "Language",
+      "es": "Idioma",
+      "fr": "Langue"
     }
   },
   "web": {
@@ -702,11 +738,7 @@
       "es": "Inicio",
       "fr": "Accueil"
     },
-    "nav.language": {
-      "en": "Language",
-      "es": "Idioma",
-      "fr": "Langue"
-    },
+    "nav.language": { "sameAs": "language" },
     "nav.main": {
       "en": "Main",
       "es": "Principal",

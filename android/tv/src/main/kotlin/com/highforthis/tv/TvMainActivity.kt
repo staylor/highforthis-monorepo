@@ -1,5 +1,6 @@
 package com.highforthis.tv
 
+import android.content.Context
 import android.os.Bundle
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
@@ -9,11 +10,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.highforthis.core.api.HighForThisClient
 import com.highforthis.core.playback.PodcastPlayer
 import com.highforthis.core.playback.PodcastPlayerRegistry
+import com.highforthis.core.settings.AppLanguage
 import com.highforthis.tv.ui.HighForThisTvRoot
 import com.highforthis.tv.ui.HighForThisTvTheme
 
 class TvMainActivity : ComponentActivity() {
     private lateinit var player: PodcastPlayer
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguage.attach(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

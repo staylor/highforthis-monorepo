@@ -1,14 +1,24 @@
 package com.highforthis
 
+import android.app.LocaleManager
+import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.os.LocaleList
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -18,15 +28,18 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.core.content.edit
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.highforthis.core.fixtures.UITestFixtures
 import com.highforthis.core.playback.PodcastPlayerRegistry
+import com.highforthis.ui.theme.Appearance
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,6 +50,11 @@ class NavigationTests {
     val composeRule = createEmptyComposeRule()
 
     private var scenario: ActivityScenario<MainActivity>? = null
+
+    @Before
+    fun setUp() {
+        forgetSettings()
+    }
 
     @After
     fun tearDown() {
@@ -51,20 +69,84 @@ class NavigationTests {
             }
             UITestFixtures.configure(enabled = false)
         }
+        forgetSettings()
     }
 
+    /** Puts the appearance and the language back to the device's, wherever a test left them. */
+    private fun forgetSettings() {
+        val app = ApplicationProvider.getApplicationContext<HighForThisApplication>()
+        UITestFixtures.appKeepsLanguage = false
+        app.appearance.choose(Appearance.SYSTEM)
+        app.getSharedPreferences("settings", Context.MODE_PRIVATE).edit(commit = true) { clear() }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            app.getSystemService(LocaleManager::class.java).applicationLocales = LocaleList.getEmptyLocaleList()
+        }
+    }
+
+    /** `dark` is the appearance the launch asks for, over the reader's choice: null leaves it to that. */
     private fun launch(
         fixtureScenario: String = UITestFixtures.SCENARIO_NORMAL,
-        dark: Boolean = false,
+        dark: Boolean? = false,
     ) {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val intent =
             Intent(context, MainActivity::class.java).apply {
                 putExtra(EXTRA_UI_TEST_SCENARIO, fixtureScenario)
-                putExtra(EXTRA_UI_TEST_DARK, dark)
+                if (dark != null) putExtra(EXTRA_UI_TEST_DARK, dark)
             }
         scenario = ActivityScenario.launch(intent)
         composeRule.waitForIdle()
+    }
+
+    /** Whether the screen is drawn dark: the average of a grid of its pixels is nearer black than white. */
+    private fun screenIsDark(): Boolean {
+        val screen =
+            composeRule
+                .onAllNodes(isRoot())
+                .onFirst()
+                .captureToImage()
+                .asAndroidBitmap()
+        val points =
+            (1..9).flatMap { x ->
+                (1..9).map { y ->
+                    androidx.compose.ui.graphics
+                        .Color(screen.getPixel(screen.width * x / 10, screen.height * y / 10))
+                        .luminance()
+                }
+            }
+        return points.average() < 0.5
+    }
+
+    private fun choose(setting: String) {
+        waitForTag("settings")
+        composeRule.onNodeWithTag("settings").performClick()
+        waitForTag(setting)
+        composeRule.onNodeWithTag(setting).performClick()
+    }
+
+    private fun assertChosen(setting: String) {
+        waitForTag("settings")
+        composeRule.onNodeWithTag("settings").performClick()
+        waitForTag(setting)
+        composeRule.onNodeWithTag(setting).assertIsSelected()
+        composeRule.onNodeWithTag(setting).performClick()
+    }
+
+    /** Spanish from the menu, in words and in dates, and then the device's English again. */
+    private fun chooseSpanishAndTheDevicesLanguageAgain() {
+        launch()
+        waitForText("Recommended Shows")
+        waitForText("November 2025")
+
+        choose("language-es")
+        waitForText("Conciertos recomendados")
+        waitForText("noviembre", substring = true, ignoreCase = true)
+        composeRule.onNodeWithTag("tab-podcast").performClick()
+        waitForText("Episodios del podcast")
+        assertChosen("language-es")
+
+        choose("language-system")
+        waitForText("Podcast Episodes")
     }
 
     private fun waitForTag(
@@ -113,6 +195,39 @@ class NavigationTests {
         }
         collect(node)
         return texts.joinToString(" ")
+    }
+
+    @Test
+    fun settingsChooseTheAppearance() {
+        launch(dark = null)
+        waitForText("Recommended Shows")
+
+        choose("appearance-dark")
+        composeRule.waitUntil(5_000L) { screenIsDark() }
+        assertChosen("appearance-dark")
+
+        choose("appearance-light")
+        composeRule.waitUntil(5_000L) { !screenIsDark() }
+
+        // The choice is kept, and the next launch has it
+        choose("appearance-dark")
+        composeRule.waitUntil(5_000L) { screenIsDark() }
+        scenario?.close()
+        launch(dark = null)
+        waitForText("Recommended Shows")
+        assertTrue(screenIsDark())
+    }
+
+    @Test
+    fun settingsChooseTheLanguage() {
+        chooseSpanishAndTheDevicesLanguageAgain()
+    }
+
+    @Test
+    fun settingsChooseTheLanguageWhereTheAppKeepsIt() {
+        // As before Android 13, which doesn't keep an app's language for it
+        UITestFixtures.appKeepsLanguage = true
+        chooseSpanishAndTheDevicesLanguageAgain()
     }
 
     @Test

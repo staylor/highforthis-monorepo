@@ -22,8 +22,15 @@ The Android project is a four-module Gradle build sharing `applicationId = "com.
 - R classes aren't transitive (`android.nonTransitiveRClass=true`), so a string is `com.highforthis.core.R.string.*` in every module, including one an app rewords. A module's own `R` has only its drawables and the like, and a file that needs both imports it under another name (`AppR`, `WearR`).
 - `PaginationException` and `MissingDataException` carry a message for logs. `Throwable.userMessage(resources)` gives the string to show for them, and any other error's own message.
 - Lint doesn't report an unused resource in a library, so `StringsTests` (`:core/src/test`) reads the modules' sources and fails when a string is no longer used, or when an app declares one that `:core` doesn't.
-- Each module's `values-<language>/strings.xml` has its strings in that language, and the apps take the device's language. The repository's check (`shared/src/string-catalog.ts`) fails when a string lacks a translation, when a `strings.xml` isn't what the catalog makes, or when English is translated differently from the Apple apps' or the site's.
+- Each module's `values-<language>/strings.xml` has its strings in that language, and the apps take the device's language until the reader chooses another in [the settings](#settings). The repository's check (`shared/src/string-catalog.ts`) fails when a string lacks a translation, when a `strings.xml` isn't what the catalog makes, or when English is translated differently from the Apple apps' or the site's.
 - Dates and lengths of time are written as the language has them. `DateFormats` names the fields a date shows (`"yMMMd"`), and `LocaleFormats` asks Android for the language's pattern for them and for its units, so Spanish reads "14 de junio de 2030" and "15 min". Unit tests have no Android to ask, and install `TestLocaleFormats` in its place.
+
+## Settings
+
+- The reader chooses the app's appearance and its language in the app. `SettingsMenu` (`:app`) is in the top bar of each tab's first screen, and `:tv`, which is dark alone, has a Settings tab with the languages (`TvSettingsScreen`). The watch follows the device.
+- `AppearanceStore` (`:app`) keeps System, Light or Dark in the app's preferences. `MainActivity` gives the theme the choice and sets the system bars' icons to match it, which needn't be as the device is.
+- `AppLanguage` (`:core`) lists the languages from `res/xml/locales_config.xml`, which `pnpm strings` writes and the manifests name as `android:localeConfig`, so the system's settings offer the same ones. From Android 13 the system keeps an app's language (`LocaleManager`) and starts its activities again when it changes. Before that `AppLanguage` keeps it in the app's preferences, and an activity takes it with `super.attachBaseContext(AppLanguage.attach(newBase))`: a new activity needs that line. There a notification's words and Android Auto's stay in the device's language, since a service has no such hook.
+- The apps' bundles aren't split by language (`bundle.language.enableSplit = false`), so a device has every language to choose from.
 
 ## Phone and Tablet (`:app`)
 
@@ -44,7 +51,7 @@ The Android project is a four-module Gradle build sharing `applicationId = "com.
 ## Android TV (`:tv`)
 
 - Uses Jetpack Compose for TV (`androidx.tv:tv-material:1.1.0`) with a Leanback launcher manifest and `tv_banner.xml`. External web links, Maps intents, and the `Videos` tab are excluded.
-- `HighForThisTvRoot` hosts a top `TabRow` (`Shows`, `Podcast`, `Posts`, `History`, `Stats`, plus a dynamic last `Now Playing` tab while an episode is loaded) wrapped in `Modifier.focusRestorer` pointing at the active tab so D-pad Up and focus recovery never yank focus back to tab 0.
+- `HighForThisTvRoot` hosts a top `TabRow` (`Shows`, `Podcast`, `Posts`, `History`, `Stats`, `Settings`, plus a dynamic last `Now Playing` tab while an episode is loaded) wrapped in `Modifier.focusRestorer` pointing at the active tab so D-pad Up and focus recovery never yank focus back to tab 0.
 - `TvMainActivity.onKeyDown` intercepts hardware remote `KEYCODE_MEDIA_PLAY_PAUSE`, `KEYCODE_MEDIA_PLAY`, and `KEYCODE_MEDIA_PAUSE` globally from any screen.
 - Reading blocks (`TvFocusableReadingBlock`), inline History year filtering, mounted `Load More` loading states, and non-draggable progress controls with ±15s buttons keep every screen reachable and scrollable with D-pad navigation alone.
 
