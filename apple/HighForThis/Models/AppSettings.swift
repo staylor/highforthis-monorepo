@@ -41,7 +41,7 @@ enum Appearance: String, CaseIterable {
             // The system reads an app's language from here when it opens the app, and the app's page in Settings
             // writes it here, so the next launch is in the language through and through.
             if let language {
-                defaults?.set([language], forKey: Self.languagesKey)
+                defaults?.set([AppLanguage.formatIdentifier(for: language)], forKey: Self.languagesKey)
             } else {
                 defaults?.removeObject(forKey: Self.languagesKey)
             }
@@ -97,10 +97,15 @@ enum Appearance: String, CaseIterable {
         }
     }
 
-    /// Sets the locale to write in. In the language the app was opened in, that's the one the system gave it.
+    /// Sets the locale to write in. An explicit choice uses the language's catalog format locale; following the device
+    /// keeps the system's locale when the app was already opened in that language.
     private func write() {
-        let written = language ?? Bundle.preferredLocalizations(from: languages, forPreferences: deviceLanguages()).first
-        if let written, written != launchLanguage {
+        if let language {
+            locale = AppLanguage.locale(for: language)
+            use(locale)
+        } else if let written = Bundle.preferredLocalizations(from: languages, forPreferences: deviceLanguages()).first,
+            written != launchLanguage
+        {
             locale = AppLanguage.locale(for: written)
             use(locale)
         } else {

@@ -57,10 +57,12 @@ import Testing
         let first = launch()
         first.appearance = .dark
         first.language = "fr"
+        #expect(defaults.persistentDomain(forName: domain)?["AppleLanguages"] as? [String] == ["fr-FR"])
         let second = launch()
 
         #expect(second.appearance == .dark)
         #expect(second.language == "fr")
+        #expect(second.locale == Locale(identifier: "fr-FR"))
         // And the device's language is what's kept when the reader goes back to it
         second.language = nil
         #expect(launch().language == nil)
@@ -78,6 +80,7 @@ import Testing
             deviceLanguages: { ["en-US"] }, use: { _ in })
 
         #expect(settings.language == "es")
+        #expect(settings.locale == Locale(identifier: "es-MX"))
     }
 
     @Test func aChosenAppearanceIsLightOrDark() {
@@ -89,11 +92,10 @@ import Testing
         #expect(settings.appearance.colorScheme == .light)
     }
 
-    @Test func aLanguageKeepsTheDevicesRegion() {
-        let spanish = AppLanguage.locale(for: "es", in: Locale(identifier: "en_US"))
-
-        #expect(spanish.identifier == "es_US")
-        #expect(spanish.region == "US")
+    @Test func aLanguageUsesItsCatalogFormatLocale() {
+        #expect(AppLanguage.locale(for: "en") == Locale(identifier: "en-US"))
+        #expect(AppLanguage.locale(for: "es") == Locale(identifier: "es-MX"))
+        #expect(AppLanguage.locale(for: "fr") == Locale(identifier: "fr-FR"))
     }
 
     @Test func languagesAreNamedInThemselves() {

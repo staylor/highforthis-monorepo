@@ -133,8 +133,8 @@ struct ShowsTests {
         #expect(venueScheduleLabel(day: "2026-03-08", time: nil, locale: Self.english) == "Sunday, March 8, 2026")
     }
 
-    private static let english = Locale(identifier: "en_US")
-    private static let spanish = Locale(identifier: "es_MX")
+    private static let english = AppLanguage.locale(for: "en")
+    private static let spanish = AppLanguage.locale(for: "es")
 
     // Spanish writes days and months in lower case, and each of these stands on its own as a label
     @Test func datesFollowTheLocalesOrderAndStartWithACapital() {
@@ -149,7 +149,7 @@ struct ShowsTests {
         #expect(evening?.hasPrefix("Domingo, 13 de diciembre de 2026, 8:00") == true)
     }
 
-    private static let french = Locale(identifier: "fr_FR")
+    private static let french = AppLanguage.locale(for: "fr")
 
     // French writes them in lower case too, and reads a time on the 24-hour clock
     @Test func datesInFrenchStartWithACapitalAndTellTheTimeOver24Hours() {
