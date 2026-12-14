@@ -93,11 +93,8 @@ export function AlbumSearch(
                 term = event.currentTarget.value;
               }),
               on('keydown', (event) => {
-                if (event.key === 'Enter') {
+                if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) {
                   event.preventDefault();
-                  if (event.isComposing || event.keyCode === 229) {
-                    return;
-                  }
                   void search();
                 }
               }),

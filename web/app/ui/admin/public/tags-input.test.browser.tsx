@@ -77,16 +77,26 @@ describe('TagsInput', () => {
     const field = document.querySelector('input[type="text"]') as HTMLInputElement;
     field.value = '坂本';
 
-    field.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true })
-    );
+    const composing = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      isComposing: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    field.dispatchEvent(composing);
+    assert.equal(composing.defaultPrevented, false);
     assert.equal(field.value, '坂本');
     assert.deepEqual(submitted(), ['slug:wilco']);
 
     // Safari WebKit bug 165004: isComposing is false on confirming Enter, with keyCode 229
-    const safariConfirm = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true });
+    const safariConfirm = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      bubbles: true,
+      cancelable: true,
+    });
     Object.defineProperty(safariConfirm, 'keyCode', { value: 229 });
     field.dispatchEvent(safariConfirm);
+    assert.equal(safariConfirm.defaultPrevented, false);
     assert.equal(field.value, '坂本');
     assert.deepEqual(submitted(), ['slug:wilco']);
 
