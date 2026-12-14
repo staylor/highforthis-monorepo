@@ -1,6 +1,7 @@
 import { clientEntry, css, on, ref, type Handle } from 'remix/component';
 
 import { DarkMode } from './dark-mode.tsx';
+import { GlobeIcon } from './globe-icon.tsx';
 import { LanguageLink, NavLink } from './nav-link.tsx';
 import { lg } from './styles.ts';
 
@@ -8,10 +9,10 @@ interface MobileMenuProps {
   pathname: string;
   /** The site's pages, as the header lists them on wider screens. */
   links: { href: string; label: string; current: boolean }[];
-  /** The page in each of the other languages. */
-  languages: { href: string; locale: string; label: string }[];
+  /** The page in each language, as the header's globe lists them on wider screens. */
+  languages: { href: string; locale: string; label: string; current: boolean }[];
   /** `nav` names the menu's links, as the header's are named on wider screens. */
-  labels: Record<'menu' | 'nav' | 'darkMode', string>;
+  labels: Record<'menu' | 'nav' | 'language' | 'darkMode', string>;
 }
 
 /**
@@ -116,9 +117,27 @@ export const MobileMenu = clientEntry(
                     {label}
                   </NavLink>
                 ))}
-                {languages.map((language) => (
-                  <LanguageLink {...language} />
-                ))}
+                <div
+                  mix={css({
+                    display: 'flex',
+                    gap: '0.75rem',
+                    borderTop: '1px solid light-dark(var(--neutral-200), rgb(255 255 255 / 0.1))',
+                    paddingTop: '1rem',
+                    color: 'var(--muted)',
+                  })}
+                >
+                  <GlobeIcon />
+                  <ul
+                    aria-label={labels.language}
+                    mix={css({ display: 'flex', flexDirection: 'column', gap: '1rem' })}
+                  >
+                    {languages.map((language) => (
+                      <li mix={css({ display: 'flex' })}>
+                        <LanguageLink {...language} />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
                 <div mix={css({ marginTop: '0.5rem' })}>
                   <DarkMode id="dark-mode-mobile" label={labels.darkMode} />
                 </div>

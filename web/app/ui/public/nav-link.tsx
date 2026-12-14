@@ -10,7 +10,8 @@ const navLinkStyle = css({
   ...colorTransition,
   color: 'var(--muted)',
   '&:hover': { color: 'light-dark(var(--neutral-900), #fff)' },
-  '&[aria-current="page"]': { color: 'var(--pink-text)' },
+  // The page the reader is on, or the language it's in
+  '&[aria-current]': { color: 'var(--pink-text)' },
 });
 
 /** A nav link, marked as the current page's when the page is in its section. */
@@ -30,11 +31,20 @@ export function NavLink(handle: Handle<{ href: string; current: boolean; childre
   };
 }
 
-/** A link to the page in another language, which says the language's own name for itself. */
-export function LanguageLink(handle: Handle<{ href: string; locale: string; label: string }>) {
+/**
+ * A language in the phone's menu, under its own name for itself: a link to the page in it, or the
+ * name alone when it's the one the page is in.
+ */
+export function LanguageLink(
+  handle: Handle<{ href: string; locale: string; label: string; current: boolean }>
+) {
   return () => {
-    const { href, locale, label } = handle.props;
-    return (
+    const { href, locale, label, current } = handle.props;
+    return current ? (
+      <span lang={locale} aria-current="true" mix={navLinkStyle}>
+        {label}
+      </span>
+    ) : (
       <a href={href} lang={locale} hrefLang={locale} mix={navLinkStyle}>
         {label}
       </a>
