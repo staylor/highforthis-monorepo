@@ -20,23 +20,24 @@
       "eyebrow": "We were there",
       "heading": "Show Stats",
       "leaders": {
-        "artist": "Most seen",
-        "venue": "Most visited"
+        "artist": "Most Seen",
+        "venue": "Most Visited"
       },
       "once": "Once",
       "rank": "Number {{rank}}",
       "rest": {
-        "artist": "Also on the bill",
-        "venue": "And everywhere else"
+        "artist": "Also on the Bill",
+        "venue": "And Everywhere Else"
       },
       "showsUnit_one": "show",
       "showsUnit_other": "shows",
       "tabs": {
         "artist": "Artists",
-        "label": "Show stats for",
+        "label": "Show Stats For",
         "venue": "Venues"
       },
-      "times": "{{count}} times",
+      "times_one": "{{count}} Time",
+      "times_other": "{{count}} Times",
       "totals": {
         "artists": "Artists",
         "shows": "Shows",
@@ -44,17 +45,16 @@
         "venues": "Venues"
       },
       "twice": "Twice",
-      "view": "Show Stats →"
+      "view": "Show Stats"
     }
   },
   "error": {
-    "home": "Go Home →",
+    "home": "Go Home",
     "message": "Something went wrong. Try again in a moment.",
     "retry": "Try Again",
     "title": "Error"
   },
   "notFound": {
-    "home": "Go Home →",
     "message": "Yikes! Not Found!",
     "title": "Not Found"
   },
@@ -84,7 +84,7 @@
     "count_other": "{{count}} posts",
     "description": "Posts from High for This, including our best albums of each year.",
     "heading": "Posts",
-    "viewAll": "All Posts →",
+    "viewAll": "All Posts",
     "featured": "Featured",
     "latest": "Latest Posts"
   },
@@ -93,13 +93,14 @@
     "attended": {
       "artist_one": "<Bold>{{count}} Show</Bold> we have attended by this artist",
       "artist_other": "<Bold>{{count}} Shows</Bold> we have attended by this artist",
-      "heading": "Shows we have attended",
+      "heading_one": "{{count}} Show we have attended",
+      "heading_other": "{{count}} Shows we have attended",
       "label": "Attended",
       "venue_one": "<Bold>{{count}} Show</Bold> we have attended at this venue",
       "venue_other": "<Bold>{{count}} Shows</Bold> we have attended at this venue"
     },
-    "attendedIn_one": "Show attended in {{year}}",
-    "attendedIn_other": "Shows attended in {{year}}",
+    "attendedIn_one": "{{count}} Show attended in {{year}}",
+    "attendedIn_other": "{{count}} Shows attended in {{year}}",
     "byYear": "Shows by year",
     "columns": {
       "date": "Date",
@@ -110,7 +111,7 @@
     "description": "The shows we recommend in New York City and beyond, in date order: who's playing, where, and where to get tickets.",
     "described": "{{show}} on {{date}}.",
     "describedAt": "{{show}} on {{date}} at {{time}}.",
-    "fullCalendar": "Full Calendar →",
+    "fullCalendar": "Full Calendar",
     "heading": "Shows",
     "history": "Shows > History",
     "historyDescription": "Every show we've been to, newest first: {{count}} shows since {{year}}.",
@@ -118,7 +119,7 @@
     "historyDescriptionIn_other": "The {{count}} shows we went to in {{year}}.",
     "historyHeading": "Show History",
     "historyIn": "{{year}} Shows > History",
-    "more": "More Shows →",
+    "more": "More Shows",
     "nav": {
       "calendar": "Calendar",
       "history": "History",
@@ -162,7 +163,7 @@
     "play": "Play {{title}}",
     "previous": "Previous",
     "titleIn": "{{year}} » Videos",
-    "viewAll": "View All →",
+    "viewAll": "View All",
     "watch": "Watch {{title}}, a video from High for This.",
     "youtube": "Watch on YouTube"
   }

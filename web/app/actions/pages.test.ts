@@ -1198,10 +1198,10 @@ describe('shows', () => {
     // initials.
     assert.match(
       body,
-      /Number 2 Spoon 9 shows .*Most seen .*Number 4 4 B Bedhead .*Number 4 4 YLT Yo La Tengo/
+      /Number 2 Spoon 9 shows .*Most Seen .*Number 4 4 B Bedhead .*Number 4 4 YLT Yo La Tengo/
     );
     assert.match(body, /Number 6 6 S Spiritualized 2009–2025 2 shows/);
-    assert.doesNotMatch(body, /Also on the bill/);
+    assert.doesNotMatch(body, /Also on the Bill/);
     assert.ok(link(html, '/artist/wilco') !== undefined);
     assert.match(html, /<a href="\/shows\/stats\/artist" aria-current="page"[^>]*>Artists<\/a>/);
     assert.match(link(html, '/shows/stats/venue') ?? '', /Venues/);
@@ -1230,10 +1230,10 @@ describe('shows', () => {
       ShowStats: { leaders: leadersOf(everyone.slice(0, 20)), showStats: everyone, showTotals },
     });
     const body = textOf((await page(routes.shows.stats.href({ entity: 'artist' }))).html);
-    assert.doesNotMatch(body, /Most seen/);
+    assert.doesNotMatch(body, /Most Seen/);
     assert.match(
       body,
-      /Also on the bill 4 times Band 1 ★ Band 2 .*Band 18 Twice Bedhead Once Yo La Tengo/
+      /Also on the Bill 4 Times Band 1 ★ Band 2 .*Band 18 Twice Bedhead Once Yo La Tengo/
     );
   });
 
@@ -1898,8 +1898,11 @@ describe('the pages in Spanish', () => {
     });
     const { html } = await page(routes.es.shows.history.href());
     assert.deepEqual(titles(html), ['Historial de conciertos']);
-    // The day before the month
-    assert.match(textOf(html), /2030 .*04\/07 .*Fourth of July Jam .*14\/06 .*Wilco/);
+    // Pluralized with {count} inside the string, and the day before the month
+    assert.match(
+      textOf(html),
+      /120 conciertos a los que hemos asistido Historial de conciertos .*2030 .*04\/07 .*Fourth of July Jam .*14\/06 .*Wilco/
+    );
     assert.match(link(html, '/es/shows/history?after=cursor-s1') ?? '', /Más conciertos/);
     const frame = '/es/shows/history/page/grid?after=cursor-s1&previous=2030-06';
     assert.ok(html.includes(`"${frame}"`));

@@ -72,7 +72,6 @@
     <string name="date_and_venue">%1$s · %2$s</string>
     <string name="date_and_show">%1$s · %2$s</string>
     <string name="next_show">Próximo concierto</string>
-    <string name="next_show_description">Tu próximo concierto recomendado en High For This.</string>
     <string name="open_shows">Abrir conciertos</string>
 
     <plurals name="show_count">
@@ -86,6 +85,7 @@
         <item quantity="many">%1$d de veces</item>
         <item quantity="other">%1$d veces</item>
     </plurals>
+    <string name="next_show_description">Consulta el próximo concierto recomendado y abre sus detalles.</string>
     <string name="settings">Configuración</string>
     <string name="appearance">Apariencia</string>
     <string name="follow_system">Sistema</string>

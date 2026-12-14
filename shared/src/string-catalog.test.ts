@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { generate, problems, type Catalog } from './string-catalog.ts';
+import { generate, orphanPaths, problems, type Catalog } from './string-catalog.ts';
 
 const catalog = (parts: Partial<Catalog>): Catalog => ({
-  languages: ['en', 'es'],
+  languages: { en: 'en-US', es: 'es-MX' },
   apps: {},
   web: {},
   ...parts,
@@ -44,7 +44,7 @@ describe('the site’s files', () => {
           en: { one: '{count} video', other: '{count} videos' },
           es: { other: '{count} videos', one: '{count} video', many: '{count} de videos' },
         },
-        title: { en: 'High for This', es: 'High for This' },
+        title: { en: 'High for This', translate: false },
       },
     })
   );
@@ -73,6 +73,7 @@ describe('the site’s files', () => {
       ['count_other', '{{count}} videos'],
     ]);
     assert.equal(spanish.shows.more, 'Cargar más');
+    assert.equal(spanish.title, undefined);
   });
 });
 
@@ -170,7 +171,7 @@ describe('a language’s typography', () => {
   const NO_BREAK = String.fromCharCode(0xa0);
   const files = generate(
     catalog({
-      languages: ['en', 'es', 'fr'],
+      languages: { en: 'en-US', es: 'es-MX', fr: 'fr-FR' },
       apps: {
         capacity: {
           en: 'Capacity: {capacity}',
@@ -229,12 +230,15 @@ describe('the Xcode project', () => {
   const PROJECT = 'apple/HighForThis.xcodeproj/project.pbxproj';
   const project = (regions: string) =>
     ['\t\t\tdevelopmentRegion = en;', regions, '\t\t\tmainGroup = D2D5;', ''].join('\n');
-  const listed = (languages: string[], regions: string) =>
+  const listed = (languages: Record<string, string>, regions: string) =>
     generate(catalog({ languages }), () => project(regions)).get(PROJECT);
 
   it('lists the catalog’s languages after the one the strings are written in', () => {
     assert.equal(
-      listed(['en', 'es', 'pt-BR'], '\t\t\tknownRegions = (\n\t\t\t\ten,\n\t\t\t\tBase,\n\t\t\t);'),
+      listed(
+        { en: 'en-US', es: 'es-MX', 'pt-BR': 'pt-BR' },
+        '\t\t\tknownRegions = (\n\t\t\t\ten,\n\t\t\t\tBase,\n\t\t\t);'
+      ),
       project(
         '\t\t\tknownRegions = (\n\t\t\t\ten,\n\t\t\t\tBase,\n\t\t\t\tes,\n\t\t\t\t"pt-BR",\n\t\t\t);'
       )
@@ -243,14 +247,17 @@ describe('the Xcode project', () => {
 
   it('is left out when there is no repository to read it from, and has to have the list', () => {
     assert.equal(generate(catalog({})).has(PROJECT), false);
-    assert.throws(() => listed(['en', 'es'], '\t\t\tregions = ();'), /has no knownRegions/);
+    assert.throws(
+      () => listed({ en: 'en-US', es: 'es-MX' }, '\t\t\tregions = ();'),
+      /has no knownRegions/
+    );
   });
 });
 
 describe('the Android apps’ files', () => {
   const files = generate(
     catalog({
-      languages: ['en', 'es', 'pt-BR'],
+      languages: { en: 'en-US', es: 'es-MX', 'pt-BR': 'pt-BR' },
       apps: {
         appName: { en: 'High For This', translate: false },
         showHistoryTitle: { en: 'Show History', es: 'Historial', 'pt-BR': 'Histórico' },
@@ -326,6 +333,30 @@ describe('the Android apps’ files', () => {
     assert.ok(!files.has(android('app')));
   });
 
+  it('finds generated files left behind when a language or rewording is removed', () => {
+    const dirs: Record<string, string[]> = {
+      'web/app/lib': [
+        'i18n.ts',
+        'strings.en.json',
+        'strings.es.json',
+        'strings.pt-BR.json',
+        'strings.de.json',
+      ],
+      'android/core/src/main/res': ['values', 'values-es', 'values-pt-rBR', 'values-de', 'xml'],
+      'android/core/src/main/res/values-de': ['strings.xml'],
+      'android/tv/src/main/res': ['values'],
+      'android/tv/src/main/res/values': ['strings.xml'],
+    };
+    assert.deepEqual(
+      orphanPaths(files, (dir) => dirs[dir] ?? []),
+      [
+        'android/core/src/main/res/values-de/strings.xml',
+        'android/tv/src/main/res/values/strings.xml',
+        'web/app/lib/strings.de.json',
+      ]
+    );
+  });
+
   it('list the catalog’s languages, for Android’s settings and the apps’ own', () => {
     const xml = file(files, 'android/core/src/main/res/xml/locales_config.xml');
     assert.ok(xml.startsWith('<?xml version="1.0" encoding="utf-8"?>\n<!-- Generated from '));
@@ -359,9 +390,28 @@ describe('problems', () => {
             reword: { wear: { en: 'Back', es: 'Atrás' } },
           },
         },
-        web: { 'nav.back': { sameAs: 'skipBackward' }, 'nav.home': { en: 'Home', es: 'Inicio' } },
+        web: {
+          'nav.back': { sameAs: 'skipBackward' },
+          'nav.home': { en: 'Home', es: 'Inicio' },
+          title: { en: 'High for This', translate: false },
+        },
       }),
       []
+    );
+  });
+
+  it('asks for a format locale with a region for each language', () => {
+    assert.deepEqual(found({ languages: {} }), ['languages: has no languages']);
+    assert.deepEqual(
+      found({
+        languages: { en: 'en', es: 'fr-FR', 'pt-BR': 'pt-PT', xx: 'not a tag' },
+      }),
+      [
+        "languages.en: en isn't a locale with a region for en",
+        "languages.es: fr-FR isn't a locale with a region for es",
+        "languages.pt-BR: pt-PT isn't a locale with a region for pt-BR",
+        "languages.xx: not a tag isn't a locale with a region for xx",
+      ]
     );
   });
 
@@ -523,16 +573,18 @@ describe('problems', () => {
           'nav.title': { sameAs: 'appName' },
           'nav.more': { sameAs: 'shows', en: 'More' },
           'nav..x': { en: 'X', es: 'X' },
+          title: { en: 'High for This', es: 'High for This', translate: false },
         },
       }),
       [
         'web.nav: is a string, and other strings are under it',
-        "web.nav.home: note isn't a language",
+        "web.nav.home: note isn't a language or a field",
         "web.nav.shows: shows isn't an app string it can be the same as",
         "web.nav.title: appName isn't an app string it can be the same as",
         "web.nav.more: shows isn't an app string it can be the same as",
         'web.nav.more: is the same as an app string, and has texts of its own',
         "web.nav..x: a site string's key is words with dots between them",
+        "web.title: has es, and isn't to be translated",
       ]
     );
   });
@@ -549,11 +601,83 @@ describe('the repository', () => {
 
   it('has every strings file as the catalog makes it: run pnpm strings', () => {
     const files = generate(strings, read);
+    const listDir = (dir: string) =>
+      existsSync(join(root, dir)) ? readdirSync(join(root, dir)) : [];
     assert.ok(files.size >= 10, 'the files were generated');
     const stale = [...files].filter(([path, contents]) => read(path) !== contents);
     assert.deepEqual(
       stale.map(([path]) => path),
       []
     );
+    assert.deepEqual(orphanPaths(files, listDir), []);
+  });
+
+  it('uses every string in the catalog on every platform that has it', () => {
+    const sourceText = (dirs: string[], extensions: string[], skip?: (path: string) => boolean) => {
+      const chunks: string[] = [];
+      const visit = (dir: string) => {
+        for (const entry of readdirSync(join(root, dir), { withFileTypes: true })) {
+          const path = `${dir}/${entry.name}`;
+          if (skip?.(path)) continue;
+          if (entry.isDirectory()) {
+            visit(path);
+          } else if (extensions.some((ext) => entry.name.endsWith(ext))) {
+            chunks.push(read(path));
+          }
+        }
+      };
+      for (const dir of dirs) visit(dir);
+      return chunks.join('\n');
+    };
+
+    const web = sourceText(
+      ['web/app'],
+      ['.ts', '.tsx'],
+      (path) => path.includes('/admin') || path.includes('.test.')
+    );
+    const apple = sourceText(
+      ['apple/HighForThis', 'apple/HighForThisWatch', 'apple/HighForThisWatchWidgets'],
+      ['.swift']
+    );
+    const android = sourceText(
+      [
+        'android/core/src/main',
+        'android/app/src/main',
+        'android/tv/src/main',
+        'android/wear/src/main',
+      ],
+      ['.kt', '.xml'],
+      (path) => path.includes('/res/values')
+    );
+
+    const unused: string[] = [];
+    for (const key of Object.keys(strings.web)) {
+      const literal = web.includes(`'${key}'`) || web.includes(`"${key}"`);
+      const template =
+        key.includes('.') && web.includes(`\`${key.slice(0, key.lastIndexOf('.') + 1)}\${`);
+      if (!literal && !template) {
+        unused.push(`web.${key}`);
+      }
+    }
+    for (const [id, entry] of Object.entries(strings.apps)) {
+      if (entry.apple !== false) {
+        const name = typeof entry.apple === 'string' ? entry.apple : id;
+        if (!new RegExp(`(?<![\\w)])\\.${name}\\b|"${name}"`).test(apple)) {
+          unused.push(`apple: apps.${id}`);
+        }
+      }
+      if (entry.android !== false) {
+        const name =
+          typeof entry.android === 'string'
+            ? entry.android
+            : id.replaceAll(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
+        if (
+          !new RegExp(`\\bR\\.(?:string|plurals)\\.${name}\\b|@string/${name}\\b`).test(android)
+        ) {
+          unused.push(`android: apps.${id}`);
+        }
+      }
+    }
+    assert.deepEqual(unused, []);
   });
 });

@@ -13,8 +13,11 @@ type Text = string | Record<string, string>;
 type Entry = Record<string, unknown>;
 
 export interface Catalog {
-  /** The languages' codes. The first is the one the strings are written in. */
-  languages: string[];
+  /**
+   * Each language's code, and the locale whose dates, times and numbers it follows: `"es": "es-MX"`.
+   * The first is the one the strings are written in.
+   */
+  languages: Record<string, string>;
   /**
    * The apps' strings. A string's id is its key in the Apple apps' catalog, and in snake case its
    * name in the Android apps' resources: `showHistoryTitle` is `show_history_title`.
@@ -24,9 +27,12 @@ export interface Catalog {
   web: Record<string, Entry>;
 }
 
+const codes = (catalog: Catalog) => Object.keys(catalog.languages);
+
 /** The Android apps, which can each reword a string that :core has for all three */
 const ANDROID_APPS = ['app', 'wear', 'tv'];
 const APP_FIELDS = ['note', 'translate', 'apple', 'android', 'reword'];
+const WEB_FIELDS = ['translate'];
 /** The plural forms there are, in the order CLDR lists them */
 const FORMS = ['zero', 'one', 'two', 'few', 'many', 'other'];
 /** English that means something else in another place, so its translations may differ */
@@ -183,7 +189,8 @@ const byName = ([a]: [string, unknown], [b]: [string, unknown]) =>
   a.localeCompare(b, 'en', { sensitivity: 'base', numeric: true }) || (a < b ? -1 : 1);
 
 function appleFile(catalog: Catalog) {
-  const [source] = catalog.languages;
+  const languages = codes(catalog);
+  const [source] = languages;
   const strings: [string, unknown][] = [];
   for (const [id, entry] of Object.entries(catalog.apps)) {
     const english = textIn(entry, source);
@@ -195,7 +202,7 @@ function appleFile(catalog: Catalog) {
       stringUnit: { state: 'translated', value: appleText(text, args) },
     });
     const localizations: Record<string, unknown> = {};
-    for (const language of catalog.languages.toSorted()) {
+    for (const language of languages.toSorted()) {
       const text = written(entry, language);
       if (typeof text === 'string') {
         localizations[language] = unit(text);
@@ -291,7 +298,7 @@ const ANDROID_HEADER = [
 ];
 
 function androidFile(catalog: Catalog, module: string, language: string) {
-  const [source] = catalog.languages;
+  const [source] = codes(catalog);
   const lines: string[] = [];
   for (const [id, entry] of Object.entries(catalog.apps)) {
     const english = textIn(entry, source);
@@ -348,17 +355,18 @@ function androidLanguages(languages: string[]) {
  * repository's files, the Xcode project is one of them, with the catalog's languages listed.
  */
 export function generate(catalog: Catalog, read?: (path: string) => string): Map<string, string> {
-  const [source] = catalog.languages;
+  const languages = codes(catalog);
+  const [source] = languages;
   const files = new Map<string, string>();
   if (read) {
-    files.set(APPLE_PROJECT, appleProject(read(APPLE_PROJECT), catalog.languages));
+    files.set(APPLE_PROJECT, appleProject(read(APPLE_PROJECT), languages));
   }
-  for (const language of catalog.languages) {
+  for (const language of languages) {
     files.set(`web/app/lib/strings.${language}.json`, webFile(catalog, language));
   }
   files.set('apple/HighForThis/Localizable.xcstrings', appleFile(catalog));
   for (const module of ['core', ...ANDROID_APPS]) {
-    for (const language of catalog.languages) {
+    for (const language of languages) {
       const file = androidFile(catalog, module, language);
       if (file) {
         const folder = androidFolder(language, source);
@@ -366,8 +374,33 @@ export function generate(catalog: Catalog, read?: (path: string) => string): Map
       }
     }
   }
-  files.set(ANDROID_LANGUAGES, androidLanguages(catalog.languages));
+  files.set(ANDROID_LANGUAGES, androidLanguages(languages));
   return files;
+}
+
+/**
+ * Generated strings files in the repository that the catalog no longer makes: for a language that
+ * was removed, or an Android app that no longer rewords anything.
+ */
+export function orphanPaths(
+  files: Map<string, string>,
+  listDir: (dir: string) => string[]
+): string[] {
+  const found: string[] = [];
+  for (const name of listDir('web/app/lib')) {
+    if (/^strings\..+\.json$/.test(name)) {
+      found.push(`web/app/lib/${name}`);
+    }
+  }
+  for (const module of ['core', ...ANDROID_APPS]) {
+    const res = `android/${module}/src/main/res`;
+    for (const folder of listDir(res)) {
+      if (/^values(-.+)?$/.test(folder) && listDir(`${res}/${folder}`).includes('strings.xml')) {
+        found.push(`${res}/${folder}/strings.xml`);
+      }
+    }
+  }
+  return found.filter((path) => !files.has(path)).toSorted();
 }
 
 // --- What is wrong with a catalog
@@ -387,13 +420,32 @@ const comparable = (text: string) =>
     .trim()
     .toLowerCase();
 
+function isFormatLocale(language: string, format: unknown) {
+  if (typeof format !== 'string') {
+    return false;
+  }
+  try {
+    const code = new Intl.Locale(language);
+    const locale = new Intl.Locale(format);
+    return (
+      locale.language === code.language &&
+      Boolean(locale.region) &&
+      (!code.region || locale.region === code.region) &&
+      Intl.DateTimeFormat.supportedLocalesOf(format)[0] === format
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** What is wrong with one string's texts, each as a line that starts with where it is */
 function textProblems(catalog: Catalog, where: string, entry: Entry, source: Text): string[] {
   const found: string[] = [];
-  const [sourceLanguage, ...others] = catalog.languages;
+  const allLanguages = codes(catalog);
+  const [sourceLanguage, ...others] = allLanguages;
   const filled = new Set(argumentsOf(source).map(({ name }) => name));
   const tags = tagsOf(forms(source)[0][1]);
-  const languages = entry.translate === false ? [sourceLanguage] : catalog.languages;
+  const languages = entry.translate === false ? [sourceLanguage] : allLanguages;
   for (const language of others.filter((other) => !languages.includes(other))) {
     if (entry[language] !== undefined) {
       found.push(`${where}: has ${language}, and isn't to be translated`);
@@ -454,7 +506,7 @@ function textProblems(catalog: Catalog, where: string, entry: Entry, source: Tex
  * Android app's rewording of a string is free to differ from it.
  */
 function inconsistencies(catalog: Catalog): string[] {
-  const [sourceLanguage, ...others] = catalog.languages;
+  const [sourceLanguage, ...others] = codes(catalog);
   const entries = [
     ...Object.entries(catalog.apps).map(([id, entry]) => [`apps.${id}`, entry] as const),
     ...Object.entries(catalog.web).map(([key, entry]) => [`web.${key}`, entry] as const),
@@ -501,8 +553,19 @@ function inconsistencies(catalog: Catalog): string[] {
  * in, a name two strings share, a field that isn't one, and English translated two ways.
  */
 export function problems(catalog: Catalog): string[] {
+  const languages = codes(catalog);
+  if (languages.length === 0) {
+    return ['languages: has no languages'];
+  }
   const found: string[] = [];
-  const [sourceLanguage] = catalog.languages;
+  for (const [language, format] of Object.entries(catalog.languages)) {
+    if (!isFormatLocale(language, format)) {
+      found.push(
+        `languages.${language}: ${String(format)} isn't a locale with a region for ${language}`
+      );
+    }
+  }
+  const [sourceLanguage] = languages;
   const names = new Map<string, string>();
   const claim = (name: string, where: string) => {
     const other = names.get(name);
@@ -518,7 +581,7 @@ export function problems(catalog: Catalog): string[] {
       found.push(`${where}: an app string's id is in camel case`);
     }
     const unknown = Object.keys(entry).filter(
-      (field) => !catalog.languages.includes(field) && !APP_FIELDS.includes(field)
+      (field) => !languages.includes(field) && !APP_FIELDS.includes(field)
     );
     if (unknown.length > 0) {
       found.push(`${where}: ${list(unknown)} isn't a language or a field`);
@@ -568,9 +631,11 @@ export function problems(catalog: Catalog): string[] {
       }
       continue;
     }
-    const unknown = Object.keys(entry).filter((field) => !catalog.languages.includes(field));
+    const unknown = Object.keys(entry).filter(
+      (field) => !languages.includes(field) && !WEB_FIELDS.includes(field)
+    );
     if (unknown.length > 0) {
-      found.push(`${where}: ${list(unknown)} isn't a language`);
+      found.push(`${where}: ${list(unknown)} isn't a language or a field`);
     }
     const source = textIn(entry, sourceLanguage);
     if (source === undefined) {

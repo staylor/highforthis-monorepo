@@ -20,11 +20,11 @@ export const LANGUAGE_NAMES: Record<Locale, string> = {
 };
 
 /**
- * Whose conventions each language's dates, times and numbers follow. The shows are in the United
- * States, where Spanish keeps the 12-hour clock that a show's time is given in. French has no
- * such habit anywhere, and reads a time on the 24-hour one: 20:00.
+ * Whose conventions each language's dates, times and numbers follow. Latin American Spanish
+ * (`es-MX`) keeps the 12-hour clock that a show's time is given in and orders dates day-first.
+ * French reads a time on the 24-hour clock: 20:00.
  */
-export const FORMATS: Record<Locale, string> = { en: 'en-US', es: 'es-US', fr: 'fr-FR' };
+export const FORMATS: Record<Locale, string> = { en: 'en-US', es: 'es-MX', fr: 'fr-FR' };
 
 const isLocale = (code: string | undefined): code is Locale =>
   LOCALES.some((locale) => locale === code);

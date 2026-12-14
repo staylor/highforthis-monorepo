@@ -743,6 +743,7 @@
       }
     },
     "nextShowDescription" : {
+      "comment" : "What the watch says its complication and tile are for.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {

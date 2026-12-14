@@ -184,10 +184,10 @@ export function renderNotFound(context: AppContext) {
     context,
     <ErrorScreen status={404} message={t('notFound.message')}>
       <Link href={pages.home.href()} mix={primary}>
-        {t('notFound.home')}
+        {t('error.home')} →
       </Link>
       <Link href={pages.shows.index.href()} mix={secondary}>
-        {t('shows.fullCalendar')}
+        {t('shows.fullCalendar')} →
       </Link>
     </ErrorScreen>,
     { title: t('notFound.title'), status: 404 }
@@ -204,7 +204,7 @@ export function renderError(context: AppContext) {
         {t('error.retry')}
       </a>
       <Link href={pages.home.href()} mix={secondary}>
-        {t('error.home')}
+        {t('error.home')} →
       </Link>
     </ErrorScreen>,
     { title: t('error.title'), layout: 'bare', status: 500 }
