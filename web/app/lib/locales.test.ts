@@ -54,4 +54,11 @@ describe("a page's language", () => {
     assert.equal(inLocale('/es', 'en'), '/');
     assert.equal(inLocale('/videos/2024', 'en'), '/videos/2024');
   });
+
+  it("never makes a path that starts another site's address", () => {
+    assert.equal(inLocale('/es//example.com/shows', 'en'), '/example.com/shows');
+    assert.equal(inLocale('/es//example.com/shows', 'fr'), '/fr/example.com/shows');
+    assert.equal(inLocale('//example.com', 'en'), '/example.com');
+    assert.equal(inLocale('/fr///example.com', 'en'), '/example.com');
+  });
 });
