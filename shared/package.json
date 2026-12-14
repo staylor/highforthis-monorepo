@@ -21,13 +21,19 @@
       "types": "./dist/rate-limit.d.ts",
       "import": "./dist/rate-limit.js"
     },
+    "./strings": {
+      "types": "./dist/strings.d.ts",
+      "import": "./dist/strings.js"
+    },
+    "./strings/catalog.json": "./strings/catalog.json",
     "./time": {
       "types": "./dist/time.d.ts",
       "import": "./dist/time.js"
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "strings"
   ],
   "scripts": {
     "build": "tsgo -p tsconfig.build.json",

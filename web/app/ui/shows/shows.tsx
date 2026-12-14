@@ -1,7 +1,7 @@
 import { gql } from 'graphql-tag';
 import { css, type Handle, type MixInput, type RemixNode } from 'remix/component';
 
-import type { TFunction } from '#/lib/i18n.ts';
+import type { SiteTFunction } from '#/lib/i18n.ts';
 import { DEFAULT_LOCALE, type Locale } from '#/lib/locales.ts';
 import { pagesIn } from '#/routes.ts';
 import type { Attended_ShowsFragment, ShowsGrid_ShowsFragment } from '#/types/graphql.ts';
@@ -101,7 +101,7 @@ export type ShowsView = 'grid' | 'list';
  */
 export type ShowsHeadings = Record<'date' | 'show' | 'venue', string>;
 
-export const showsHeadings = (t: TFunction): ShowsHeadings => ({
+export const showsHeadings = (t: SiteTFunction): ShowsHeadings => ({
   date: t('shows.columns.date'),
   show: t('shows.columns.show'),
   venue: t('shows.columns.venue'),

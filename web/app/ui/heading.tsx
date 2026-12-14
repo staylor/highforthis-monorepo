@@ -51,11 +51,15 @@ const tags = ['h2', 'h3', 'h4', 'h5', 'h6'] as const;
  * can't say where the heading is in the page.
  */
 export function PostHeading(
-  handle: Handle<{ look: HeadingLook; level: number; children?: RemixNode }>
+  handle: Handle<{ look: HeadingLook; level: number; lang?: string; children?: RemixNode }>
 ) {
   return () => {
-    const { look, level, children } = handle.props;
+    const { look, level, lang, children } = handle.props;
     const Tag = tags[Math.min(Math.max(level, 2), 6) - 2];
-    return <Tag mix={looks[look]}>{children}</Tag>;
+    return (
+      <Tag lang={lang} mix={looks[look]}>
+        {children}
+      </Tag>
+    );
   };
 }

@@ -7,8 +7,7 @@ web/app/types/schema.ts linguist-generated=true
 # Apollo iOS (pnpm codegen:ios)
 apple/HighForThisAPI/**/*.graphql.swift linguist-generated=true
 
-# Each platform's strings, from shared/strings/catalog.json (pnpm strings)
-web/app/lib/strings.*.json linguist-generated=true
+# The apps' strings, from shared/strings/catalog.json (pnpm strings)
 apple/HighForThis/Localizable.xcstrings linguist-generated=true
 android/*/src/main/res/values*/strings.xml linguist-generated=true
 android/core/src/main/res/xml/locales_config.xml linguist-generated=true

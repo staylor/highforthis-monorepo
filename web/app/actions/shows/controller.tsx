@@ -10,7 +10,6 @@ import {
   renderPage,
   siteUrl,
 } from '#/actions/render-page.tsx';
-import { FORMATS } from '#/lib/locales.ts';
 import { artworkImage } from '#/lib/shared-images.ts';
 import { breadcrumbs, musicEvent } from '#/lib/structured-data.ts';
 import { isYear } from '#/lib/year.ts';
@@ -208,9 +207,9 @@ export default createController(routes.shows, {
         return renderPage(context, <StatsPage entity={entity} data={data} />, {
           title: context.t(`entity.stats.${entity}`),
           description: context.t(`entity.stats.description.${entity}`, {
-            artists: artists.toLocaleString(FORMATS[context.locale]),
-            shows: shows.toLocaleString(FORMATS[context.locale]),
-            venues: venues.toLocaleString(FORMATS[context.locale]),
+            artists,
+            shows,
+            venues,
           }),
         });
       },

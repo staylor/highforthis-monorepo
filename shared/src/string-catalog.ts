@@ -1,12 +1,11 @@
 /**
- * The site's and the apps' strings are written once, in shared/strings/catalog.json, and the file
- * each platform reads is generated from it: i18next's JSON for the site, a string catalog for the
- * Apple apps and strings.xml for the Android ones. `pnpm strings` writes them, and they are
- * committed, so no platform's build needs this. TRANSLATIONS.md has how a string is written.
+ * The site's and the apps' strings are written once, in shared/strings/catalog.json. The site
+ * reads the catalog itself, and `pnpm strings` generates the files the apps read: a string catalog
+ * for the Apple apps and strings.xml for the Android ones. They are committed, so no platform's
+ * build runs this. TRANSLATIONS.md has how a string is written.
  */
 
-/** A text, or one for each plural form its language has (one, other…), chosen by `{count}` */
-type Text = string | Record<string, string>;
+import { typeset, type CatalogText as Text } from './strings.ts';
 
 // An entry has a text under each language's code, and beside them the few fields that say where
 // it goes. It's read from JSON that people write, so nothing about it is taken on trust.
@@ -23,7 +22,7 @@ export interface Catalog {
    * name in the Android apps' resources: `showHistoryTitle` is `show_history_title`.
    */
   apps: Record<string, Entry>;
-  /** The site's strings, by their i18next key: `shows.heading` */
+  /** The site's strings, by their key: `shows.heading` */
   web: Record<string, Entry>;
 }
 
@@ -50,23 +49,10 @@ const isText = (value: unknown): value is Text =>
 const textIn = (entry: Entry, language: string) =>
   isText(entry[language]) ? entry[language] : undefined;
 
-// French sets a space before : ; ! ? % and », and after «, that a line doesn't break at. A
-// translator writes a plain space there, and the files get the one that holds.
-const NO_BREAK = String.fromCharCode(0xa0);
-const TYPESET: Record<string, (text: string) => string> = {
-  fr: (text) => text.replaceAll(/ (?=[:;!?%»])/g, NO_BREAK).replaceAll(/(?<=«) /g, NO_BREAK),
-};
-
 /** A string's text in a language as that language's files have it, set as the language sets type */
 function written(entry: Entry, language: string): Text | undefined {
   const text = textIn(entry, language);
-  const typeset = TYPESET[language.split('-')[0]];
-  if (text === undefined || !typeset) {
-    return text;
-  }
-  return typeof text === 'string'
-    ? typeset(text)
-    : Object.fromEntries(Object.entries(text).map(([form, each]) => [form, typeset(each)]));
+  return text === undefined ? undefined : typeset(language, text);
 }
 
 /** A text's forms, a text that isn't plural as its one form, in CLDR's order */
@@ -124,45 +110,6 @@ function specifier(args: Argument[], name: string, types: { text: string; number
 // A text that takes arguments is a format string, where a percent sign is written twice
 const percent = (args: Argument[]) => (text: string) =>
   args.length > 0 ? text.replaceAll('%', '%%') : text;
-
-// --- The site: i18next's JSON, a file to a language
-
-const webText = (text: string) =>
-  render(
-    text,
-    (literal) => literal,
-    (name) => `{{${name}}}`
-  );
-
-/** A site string's texts: its own, or those of the app string it's the same as */
-function webSource(catalog: Catalog, entry: Entry): Entry {
-  return typeof entry.sameAs === 'string' ? (catalog.apps[entry.sameAs] ?? {}) : entry;
-}
-
-function webFile(catalog: Catalog, language: string) {
-  const tree: Record<string, unknown> = {};
-  const set = (key: string, value: string) => {
-    const path = key.split('.');
-    let node = tree;
-    for (const part of path.slice(0, -1)) {
-      node[part] ??= {};
-      node = node[part] as Record<string, unknown>;
-    }
-    node[path.at(-1) ?? key] = value;
-  };
-  for (const [key, entry] of Object.entries(catalog.web)) {
-    const text = written(webSource(catalog, entry), language);
-    if (typeof text === 'string') {
-      set(key, webText(text));
-    } else if (text) {
-      // i18next keeps each plural form under the key with the form after it: count_one
-      for (const [form, each] of forms(text)) {
-        set(`${key}_${form}`, webText(each));
-      }
-    }
-  }
-  return `${JSON.stringify(tree, null, 2)}\n`;
-}
 
 // --- The Apple apps: one string catalog, with every language in it
 
@@ -360,9 +307,6 @@ export function generate(catalog: Catalog, read?: (path: string) => string): Map
   const files = new Map<string, string>();
   if (read) {
     files.set(APPLE_PROJECT, appleProject(read(APPLE_PROJECT), languages));
-  }
-  for (const language of languages) {
-    files.set(`web/app/lib/strings.${language}.json`, webFile(catalog, language));
   }
   files.set('apple/HighForThis/Localizable.xcstrings', appleFile(catalog));
   for (const module of ['core', ...ANDROID_APPS]) {

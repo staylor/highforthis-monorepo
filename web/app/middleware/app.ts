@@ -6,7 +6,7 @@ import { createContextKey, type Middleware, type RequestContext } from 'remix/ro
 
 import { adminToken } from '#/lib/admin/session.ts';
 import { createGraphQLClient, graphqlHost, type GraphQLClient } from '#/lib/graphql.ts';
-import { getT, type TFunction } from '#/lib/i18n.ts';
+import { getT, type SiteTFunction } from '#/lib/i18n.ts';
 import { localeOf, type Locale } from '#/lib/locales.ts';
 import { openObserveBundleFiles } from '#/lib/openobserve-bundles.ts';
 import { pagesIn, type Pages } from '#/routes.ts';
@@ -115,7 +115,7 @@ export function withoutTrailingSlash(): Middleware {
 }
 
 export const GraphQL = createContextKey<GraphQLClient>();
-export const Translate = createContextKey<TFunction>();
+export const Translate = createContextKey<SiteTFunction>();
 export const Language = createContextKey<Locale>();
 export const LanguagePages = createContextKey<Pages>();
 
@@ -127,7 +127,7 @@ export const LanguagePages = createContextKey<Pages>();
 export function translations(): Middleware<
   [
     { key: typeof Language; value: Locale; property: 'locale' },
-    { key: typeof Translate; value: TFunction; property: 't' },
+    { key: typeof Translate; value: SiteTFunction; property: 't' },
     { key: typeof LanguagePages; value: Pages; property: 'pages' },
   ]
 > {

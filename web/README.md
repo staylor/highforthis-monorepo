@@ -11,7 +11,7 @@ A client navigation gets its page with `fetch`, and Remix turns away an answer o
 - **[Remix 3](https://github.com/remix-run/remix)**: routing, server rendering, client entries and the asset server
 - **CSS** from Remix's `css()` mixin in components, which renders each page's rules into its `<head>`, and a few plain stylesheets in `app/styles/public/` (see [Styles](#styles))
 - **GraphQL** through a small `fetch` client (`app/lib/graphql.ts`), on the server only: each request gets its own, so there's no cache to keep. An operation that fails is logged and thrown, so a page whose query fails answers 500. Only the query every page shares (`loadRootData`) is optional, and pages render without it.
-- **[i18next](https://www.i18next.com/)**, on the server, with the site's strings in `app/lib/strings.<language>.json`, which `pnpm strings` generates from `shared/strings/catalog.json`; client entries get translated strings as props. A page is in the language of its address (see [Languages](#languages))
+- **Translations** on the server (`app/lib/i18n.ts`), compiled directly from `shared/strings/catalog.json` with `Intl.PluralRules` and `Intl.NumberFormat` and compile-time checked keys; client entries get translated strings as props. A page is in the language of its address (see [Languages](#languages))
 - **OpenObserve browser RUM**, which records page views for the admin dashboard
 
 ## Development

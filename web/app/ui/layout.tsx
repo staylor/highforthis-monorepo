@@ -76,7 +76,7 @@ export function Wrapper(handle: Handle<{ children?: RemixNode }>) {
 
 /** The site frame: header, nav, footer. */
 export function Layout(handle: Handle<{ children?: RemixNode }>) {
-  const { t, root, pathname, locale, pages } = getApp(handle);
+  const { t, root, pathname, search = '', locale, pages } = getApp(handle);
 
   return () => {
     const { siteSettings } = root;
@@ -89,7 +89,7 @@ export function Layout(handle: Handle<{ children?: RemixNode }>) {
     ].map((link) => ({ ...link, current: isActive(withoutLocale(link.href), path) }));
     // This page in each language, for the phone's menu: the header's globe makes its own list
     const languages = LOCALES.map((language) => ({
-      href: inLocale(pathname, language),
+      href: `${inLocale(pathname, language)}${search}`,
       locale: language,
       label: LANGUAGE_NAMES[language],
       current: language === locale,
@@ -166,7 +166,7 @@ export function Layout(handle: Handle<{ children?: RemixNode }>) {
                 <SocialIcons />
               </div>
               <MobileMenu
-                pathname={pathname}
+                pathname={`${pathname}${search}`}
                 links={links}
                 languages={languages}
                 labels={{

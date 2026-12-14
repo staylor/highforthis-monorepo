@@ -1,6 +1,7 @@
 import { gql } from 'graphql-tag';
 import { css, type Handle } from 'remix/component';
 
+import { englishIn } from '#/lib/locales.ts';
 import type { PostQuery, PostsQuery } from '#/types/graphql.ts';
 import { getApp } from '#/ui/app-context.tsx';
 import { Link } from '#/ui/link.tsx';
@@ -37,7 +38,8 @@ export function PostsPage(
     artworkSeed: string;
   }>
 ) {
-  const { t, pages } = getApp(handle);
+  const { t, locale, pages } = getApp(handle);
+  const english = englishIn(locale);
 
   return () => {
     const { posts, artworkSeed } = handle.props;
@@ -63,7 +65,7 @@ export function PostsPage(
               >
                 <PostArtwork post={node} seed={`${artworkSeed}:${node.id}`} variant="collage" />
               </div>
-              <div mix={css({ padding: '1rem' })}>
+              <div lang={english} mix={css({ padding: '1rem' })}>
                 <h2 mix={css({ ...cardTitle, ...text.base })}>{node.title}</h2>
                 {node.summary && <p mix={css(cardSummary(2))}>{node.summary}</p>}
               </div>
@@ -173,12 +175,17 @@ export const postQuery = gql`
 
 export function PostPage(handle: Handle<{ post: NonNullable<PostQuery['post']> }>) {
   const { t, locale, pages } = getApp(handle);
+  const english = englishIn(locale);
 
   return () => {
     const { post } = handle.props;
     return (
       <article mix={css({ width: '40rem', maxWidth: '100%' })}>
-        <PageHeader eyebrow={t('posts.heading')} back={pages.posts.href()} title={post.title} />
+        <PageHeader
+          eyebrow={t('posts.heading')}
+          back={pages.posts.href()}
+          title={english ? <span lang={english}>{post.title}</span> : post.title}
+        />
         <PostContent
           listenLabel={t('artists.listen')}
           playLabel={(title) => t('videos.play', { title })}

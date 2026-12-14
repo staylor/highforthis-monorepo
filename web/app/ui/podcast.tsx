@@ -1,5 +1,7 @@
 import { css, type Handle, type RemixNode } from 'remix/component';
 
+import { englishIn } from '#/lib/locales.ts';
+
 import { getApp } from './app-context.tsx';
 import { lines } from './lines.tsx';
 import { PageHeader } from './page-header.tsx';
@@ -28,7 +30,8 @@ export function Podcast(
     children?: RemixNode;
   }>
 ) {
-  const { t } = getApp(handle);
+  const { t, locale } = getApp(handle);
+  const english = englishIn(locale);
 
   return () => {
     const { eyebrow, back, title, display, description, children } = handle.props;
@@ -37,9 +40,17 @@ export function Podcast(
         <PageHeader
           eyebrow={eyebrow}
           back={back}
-          title={title}
+          title={!display && english ? <span lang={english}>{title}</span> : title}
           display={display}
-          lede={description ? lines(description) : undefined}
+          lede={
+            description ? (
+              english ? (
+                <span lang={english}>{lines(description)}</span>
+              ) : (
+                lines(description)
+              )
+            ) : undefined
+          }
         />
         <div mix={css({ marginBottom: '2rem', display: 'flex', flexWrap: 'wrap', gap: '0.75rem' })}>
           <a
