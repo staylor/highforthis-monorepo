@@ -71,4 +71,26 @@ describe('TagsInput', () => {
     assert.deepEqual(submitted(), ['slug:wilco', 'slug:low-2']);
     assert.deepEqual(labels(), ['Remove Wilco', 'Remove Low']);
   });
+
+  it('ignores Enter during IME composition without clearing the field', async (t) => {
+    const { add, submitted } = renderTags(t, [{ label: 'Wilco', value: 'slug:wilco' }]);
+    const field = document.querySelector('input[type="text"]') as HTMLInputElement;
+    field.value = '坂本';
+
+    field.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true })
+    );
+    assert.equal(field.value, '坂本');
+    assert.deepEqual(submitted(), ['slug:wilco']);
+
+    // Safari WebKit bug 165004: isComposing is false on confirming Enter, with keyCode 229
+    const safariConfirm = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true });
+    Object.defineProperty(safariConfirm, 'keyCode', { value: 229 });
+    field.dispatchEvent(safariConfirm);
+    assert.equal(field.value, '坂本');
+    assert.deepEqual(submitted(), ['slug:wilco']);
+
+    await add('坂本龍一');
+    assert.deepEqual(submitted(), ['slug:wilco', '坂本龍一']);
+  });
 });

@@ -80,7 +80,7 @@ The public pages are in English at the site's root and in each other language un
 - `LOCALES` and `FORMATS` in `app/lib/locales.ts` come from the catalog. Browser modules import only the locale types. `app/routes.ts` defines the pages once and mounts them at the root and under each other language's code, and `app/router.ts` maps every language's mount to the same actions. The `translations()` middleware reads the language from the request's path and gives each request its `locale`, its `t` and its `pages`, the routes in that language.
 - Link to a page through `pages` (`context.pages`, or `getApp(handle).pages` in a component), so a link from a Spanish page stays in Spanish. A component that renders outside a page, as a frame's rows do, takes the `locale` as a prop and uses `pagesIn(locale)`.
 - Write dates, times and numbers with the helpers in `app/ui/shows/utils.ts`, or `Intl` with `FORMATS[locale]` (`app/lib/locales.ts`).
-- Every page names its address in each language (`<link rel="alternate" hreflang>`), and the sitemap lists each page in all of them. The header's globe (`app/ui/language-menu.tsx`) opens a list of the languages, each a link to the page in it; it's a native popover, with no script. The phone's menu lists them with its other links.
+- Every page names its address in each language (`<link rel="alternate" hreflang>`), and the sitemap lists each page in all of them. The header's globe (`app/ui/language-menu.tsx`) opens a list of the languages, each a link to the page in it, and the phone's menu (`app/ui/mobile-menu.tsx`) lists them with its other links; both are native popovers, with no script.
 
 ### Styles
 

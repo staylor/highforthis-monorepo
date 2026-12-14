@@ -233,6 +233,7 @@ export const VideoTile = clientEntry(
           {playing === dataId && (
             <dialog
               aria-label={title}
+              closedby="any"
               style={{ '--ratio': String(playerRatio(aspectRatio)) }}
               mix={[
                 dialog,

@@ -86,6 +86,7 @@ export function Video(
         playLabel={playLabel}
         youtubeLabel={youtubeLabel}
         aspectRatio={video.aspectRatio}
+        priority={!embed}
         {...videoPicture(video.thumbnails, !embed)}
       />
     );

@@ -239,7 +239,7 @@ export function ShowsTable(handle: Handle<TableProps>) {
     if (!shows.edges.length) return null;
     let year = previousYear;
     let month: number | undefined;
-    const sorted = [...shows.edges].sort(byDate(newestFirst));
+    const sorted = shows.edges.toSorted(byDate(newestFirst));
     // The date, the show and, unless it's left out, the venue
     const names = [t('shows.columns.date'), t('shows.columns.show')];
     if (!hideVenue) names.push(t('shows.columns.venue'));

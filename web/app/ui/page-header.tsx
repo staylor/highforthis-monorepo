@@ -67,6 +67,7 @@ const ledeStyle = css({
   maxWidth: '44rem',
   ...text.base,
   lineHeight: 1.625,
+  textWrap: 'pretty',
   color: 'var(--muted)',
 });
 

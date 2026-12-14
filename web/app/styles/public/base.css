@@ -225,6 +225,16 @@
     display: none !important;
   }
 
+  /* Keep scroll and wheel/touch chaining inside an open modal dialog without mutating <html> */
+  dialog:modal {
+    overscroll-behavior: contain;
+  }
+
+  dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+
   /* Text fields and selects: a gray border, roomy padding, and a blue ring when focused */
   input:where(
       [type='text'],

@@ -172,7 +172,7 @@ export async function sitemapEntries(gql: GraphQLClient): Promise<SitemapEntry[]
     [...new Set([...seenOnes.map(({ entity }) => entity.slug), ...playing.map(({ slug }) => slug)])]
       .filter(Boolean)
       .sort();
-  const years = (list?: readonly number[] | null) => [...(list ?? [])].sort((a, b) => b - a);
+  const years = (list?: readonly number[] | null) => (list ?? []).toSorted((a, b) => b - a);
 
   return [
     { path: routes.home.href() },

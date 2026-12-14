@@ -17,6 +17,8 @@ const field = css({
   margin: '0 0 0.625rem',
   display: 'block',
   width: '100%',
+  height: 'auto',
+  fieldSizing: 'content',
   resize: 'none',
   overflow: 'hidden',
   border: 0,
@@ -33,6 +35,9 @@ const field = css({
 });
 
 const grow = (textarea: HTMLTextAreaElement) => {
+  if (CSS.supports('field-sizing', 'content')) {
+    return;
+  }
   textarea.style.height = 'auto';
   textarea.style.height = `${textarea.scrollHeight}px`;
 };

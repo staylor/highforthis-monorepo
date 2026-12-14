@@ -62,7 +62,7 @@ const unorderedList = css({
   marginLeft: '2rem',
   listStyleType: 'disc',
 });
-const paragraph = css({ marginBottom: '1.5rem' });
+const paragraph = css({ marginBottom: '1.5rem', textWrap: 'pretty' });
 const quote = css({
   marginBlock: '1rem',
   borderLeft: '4px solid var(--pink)',
@@ -70,6 +70,7 @@ const quote = css({
   fontFamily: 'var(--font-georgia)',
   color: 'var(--muted)',
   fontStyle: 'italic',
+  textWrap: 'pretty',
 });
 // Code keeps its line breaks, and scrolls sideways rather than widen the post
 const code = css({

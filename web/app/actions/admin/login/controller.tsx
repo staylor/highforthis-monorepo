@@ -28,7 +28,7 @@ const input = css({
   boxShadow: 'var(--shadow-xs)',
   outline: '2px solid transparent',
   outlineOffset: '2px',
-  transition: 'all 150ms var(--ease)',
+  transition: 'border-color 150ms var(--ease), box-shadow 150ms var(--ease)',
   '&:focus': {
     borderColor: 'var(--pink)',
     boxShadow: '0 0 0 3px var(--pink-200), var(--shadow-lg)',
@@ -148,6 +148,8 @@ export const login = createController(routes.login, {
                       <input
                         mix={input}
                         autoComplete="username"
+                        spellCheck={false}
+                        enterKeyHint="next"
                         id="email"
                         type="email"
                         name="email"
@@ -159,6 +161,7 @@ export const login = createController(routes.login, {
                       <input
                         mix={input}
                         autoComplete="current-password"
+                        enterKeyHint="done"
                         id="password"
                         type="password"
                         name="password"

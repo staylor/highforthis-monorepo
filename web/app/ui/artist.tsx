@@ -43,6 +43,7 @@ function Artwork(handle: Handle<{ name: string; data: AppleMusic }>) {
         alt={name}
         width={IMAGE_SIZE}
         height={IMAGE_SIZE}
+        fetchPriority="high"
       />
     );
     const href = externalUrl(data.url);

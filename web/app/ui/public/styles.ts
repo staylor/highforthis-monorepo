@@ -97,7 +97,8 @@ export const card = {
   border: '1px solid var(--card-border)',
   backgroundColor: 'var(--card)',
   boxShadow: 'var(--shadow-sm)',
-  transition: 'all 300ms var(--ease)',
+  transition:
+    'translate 300ms var(--ease), box-shadow 300ms var(--ease), border-color 300ms var(--ease), background-color 300ms var(--ease)',
   '&:hover': {
     translate: '0 -0.125rem',
     boxShadow: '0 10px 15px -3px var(--lift), 0 4px 6px -4px var(--lift)',
@@ -136,7 +137,8 @@ const button = {
   ...text.sm,
   fontWeight: 500,
   cursor: 'pointer',
-  transition: 'all 150ms var(--ease)',
+  transition:
+    'color 150ms var(--ease), background-color 150ms var(--ease), border-color 150ms var(--ease), box-shadow 150ms var(--ease), translate 150ms var(--ease)',
   '&:active': { translate: '0 1px' },
 } satisfies Styles;
 

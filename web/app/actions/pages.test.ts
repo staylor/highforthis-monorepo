@@ -689,6 +689,10 @@ describe('artists and venues', () => {
     );
     assert.equal(canonical(html), 'https://highforthis.com/venue/bowery-ballroom');
     assert.equal(meta(html, 'og:image'), `${storage}/2024/02/room.jpg`);
+    assert.match(
+      html,
+      /<img [^>]*width="640" height="427" fetchpriority="high" src="https:\/\/storage\.googleapis\.com\/wonderboymusic\/2024\/02\/room\.jpg"/
+    );
     assert.equal(meta(html, 'twitter:card'), 'summary_large_image');
     assert.deepEqual(structured(html).MusicVenue, {
       '@type': 'MusicVenue',
@@ -1903,6 +1907,11 @@ describe('the pages in Spanish', () => {
     // open across a navigation.
     assert.match(html, /<button type="button" popovertarget="languages" aria-label="Language"/);
     assert.match(html, /<ul id="languages" popover="auto" data-rmx-key="\/posts"/);
+    assert.match(html, /<button type="button" popovertarget="mobile-menu" aria-label="Menu"/);
+    assert.match(
+      html,
+      /<nav id="mobile-menu" popover="auto" aria-label="Main" data-rmx-key="\/posts"/
+    );
     assert.deepEqual(languageMenu(html), menuFor('en', '/posts'));
     assert.match(html, /<span lang="en" aria-current="true"[^>]*>English</);
     assert.deepEqual(languages(html), inEachLanguage('/posts'));
