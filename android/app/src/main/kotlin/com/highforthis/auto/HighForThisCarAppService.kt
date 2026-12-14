@@ -41,6 +41,7 @@ import com.highforthis.core.model.headline
 import com.highforthis.core.model.userMessage
 import com.highforthis.core.model.venueDay
 import com.highforthis.core.playback.PodcastPlayerRegistry
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -79,6 +80,9 @@ private class CarHomeScreen(
     private var activeTabId: String = TAB_SHOWS
     private var episodeLoadJob: Job? = null
     private var hadPlaybackError: Boolean = player.state.value.error != null
+
+    private val locale: Locale
+        get() = carContext.resources.configuration.locales[0]
 
     init {
         lifecycle.addObserver(
@@ -232,7 +236,7 @@ private class CarHomeScreen(
         val hasFooter = canLoadMore || snapshot.error != null
         val maxContentItems = (rowLimit - if (hasFooter) 1 else 0).coerceAtLeast(1)
         val visibleItems = snapshot.items.take(maxContentItems)
-        val days = ShowDay.group(visibleItems)
+        val days = ShowDay.group(visibleItems, locale)
         val maxDaySections = MAX_CAR_SECTIONS - if (hasFooter) 1 else 0
 
         if (days.isEmpty() && snapshot.error == null) {
@@ -261,7 +265,7 @@ private class CarHomeScreen(
                     sectionList.addItem(row.build())
                 }
                 builder.addSectionedList(
-                    SectionedItemList.create(sectionList.build(), day.day.fullDate()),
+                    SectionedItemList.create(sectionList.build(), day.day.fullDate(locale)),
                 )
             }
             if (hasFooter) {
@@ -281,7 +285,7 @@ private class CarHomeScreen(
         } else {
             val flatList = ItemList.Builder()
             for (show in visibleItems) {
-                val dayLabel = show.venueDay?.fullDate()
+                val dayLabel = show.venueDay?.fullDate(locale)
                 val detail =
                     if (dayLabel != null) {
                         carContext.getString(R.string.date_and_venue, dayLabel, show.venue.name)
@@ -346,16 +350,21 @@ private class CarHomeScreen(
             listBuilder.addItem(
                 Row
                     .Builder()
-                    .setTitle("${carContext.getString(R.string.now_playing)}: ${current.title}")
-                    .addText(status)
+                    .setTitle(
+                        carContext.getString(
+                            R.string.titled_value,
+                            carContext.getString(R.string.now_playing),
+                            current.title,
+                        ),
+                    ).addText(status)
                     .setOnClickListener { player.togglePlayback() }
                     .build(),
             )
         }
 
         for (episode in snapshot.items.take(maxEpisodes)) {
-            val date = ApiDates.postedDate(episode.date)
-            val duration = PodcastEpisode.formatDuration(episode.audio?.duration, wide = false)
+            val date = ApiDates.postedDate(episode.date, locale)
+            val duration = PodcastEpisode.formatDuration(episode.audio?.duration, wide = false, locale = locale)
             val subtitle =
                 when {
                     date != null && duration != null -> carContext.getString(R.string.date_and_duration, date, duration)

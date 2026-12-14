@@ -4,6 +4,7 @@ import android.icu.text.MeasureFormat
 import android.icu.util.Measure
 import android.icu.util.MeasureUnit
 import android.text.format.DateFormat
+import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -34,8 +35,24 @@ interface LocaleFormats {
     ): String
 
     companion object {
+        private val FORMATS = mapOf("en" to "en-US", "es" to "es-MX", "fr" to "fr-FR")
+
         @Volatile
         var current: LocaleFormats = AndroidLocaleFormats
+
+        /**
+         * Gives a regionless catalog language (`es`) its format locale (`es-MX`, for day-first
+         * dates, the 12-hour clock and comma thousands), while leaving a locale that already has a
+         * region (`en-GB`, `fr-CA`) alone.
+         */
+        fun formatLocale(locale: Locale): Locale {
+            if (locale.country.isNotEmpty()) return locale
+            val tag = FORMATS[locale.language] ?: return locale
+            return Locale.forLanguageTag(tag)
+        }
+
+        /** Formats whole numbers in [locale]'s regional conventions. */
+        fun integerFormat(locale: Locale): NumberFormat = NumberFormat.getIntegerInstance(formatLocale(locale))
     }
 }
 
@@ -78,11 +95,12 @@ object LocalizedDates {
         skeleton: String,
         locale: Locale,
     ): String {
+        val resolved = LocaleFormats.formatLocale(locale)
         val formatter =
-            formatters.getOrPut(skeleton to locale) {
-                DateTimeFormatter.ofPattern(LocaleFormats.current.datePattern(skeleton, locale), locale)
+            formatters.getOrPut(skeleton to resolved) {
+                DateTimeFormatter.ofPattern(LocaleFormats.current.datePattern(skeleton, resolved), resolved)
             }
-        return formatter.format(value).replaceFirstChar { it.titlecase(locale) }
+        return formatter.format(value).replaceFirstChar { it.titlecase(resolved) }
     }
 }
 

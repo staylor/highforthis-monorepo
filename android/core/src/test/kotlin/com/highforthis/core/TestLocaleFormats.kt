@@ -9,7 +9,8 @@ import java.util.Locale
  * in English.
  */
 object TestLocaleFormats : LocaleFormats {
-    val SPANISH: Locale = Locale.forLanguageTag("es-US")
+    val SPANISH: Locale = Locale.forLanguageTag("es-MX")
+    val FRENCH: Locale = Locale.forLanguageTag("fr-FR")
 
     private val patterns =
         mapOf(
@@ -34,6 +35,13 @@ object TestLocaleFormats : LocaleFormats {
                     "yMMMM" to "MMMM 'de' y",
                     "yMMMMEEEEd" to "EEEE, d 'de' MMMM 'de' y",
                     "yMMMMEEEEdjmm" to "EEEE, d 'de' MMMM 'de' y, h:mm a",
+                ),
+            FRENCH to
+                mapOf(
+                    "yMMMd" to "d MMM y",
+                    "yMMMM" to "MMMM y",
+                    "yMMMMEEEEd" to "EEEE d MMMM y",
+                    "yMMMMEEEEdjmm" to "EEEE d MMMM y 'à' HH:mm",
                 ),
         )
 

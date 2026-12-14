@@ -78,6 +78,7 @@ import com.highforthis.core.api.PostFeed
 import com.highforthis.core.api.Unfiltered
 import com.highforthis.core.model.ApiDates
 import com.highforthis.core.model.ListBlock
+import com.highforthis.core.model.LocaleFormats
 import com.highforthis.core.model.PodcastEpisode
 import com.highforthis.core.model.PostArtwork
 import com.highforthis.core.model.PostBlock
@@ -89,7 +90,6 @@ import com.highforthis.core.model.StatsSubject
 import com.highforthis.core.model.StatsTotals
 import com.highforthis.core.model.Videos
 import com.highforthis.core.playback.PodcastPlayer
-import java.text.NumberFormat
 import java.util.UUID
 import kotlinx.coroutines.launch
 
@@ -827,7 +827,7 @@ fun TvStatsScreen(
                             }
                         }
                     val locale = LocalLocale.current.platformLocale
-                    val numberFormat = remember(locale) { NumberFormat.getIntegerInstance(locale) }
+                    val numberFormat = remember(locale) { LocaleFormats.integerFormat(locale) }
 
                     LazyColumn(
                         state = listState,
@@ -927,6 +927,14 @@ fun TvStatsScreen(
                                 )
                             }
                             items(items = board.leaders, key = { "leader-${it.entity.slug}" }) { leader ->
+                                val rankDescription = stringResource(R.string.rank, leader.rank)
+                                val countDescription = pluralStringResource(R.plurals.show_count, leader.count, leader.count)
+                                val detailText =
+                                    if (leader.place != null && leader.yearsText != null) {
+                                        stringResource(R.string.place_and_years, leader.place!!, leader.yearsText!!)
+                                    } else {
+                                        leader.place ?: leader.yearsText
+                                    }
                                 val fraction =
                                     if (board.maxCount > 0) {
                                         (leader.count.toFloat() / board.maxCount.toFloat()).coerceIn(0.05f, 1f)
@@ -948,7 +956,10 @@ fun TvStatsScreen(
                                             fontWeight = FontWeight.Black,
                                             fontFamily = FontFamily.Monospace,
                                             color = if (leader.isPodium) TvColors.Accent else TvColors.OnSurfaceVariant,
-                                            modifier = Modifier.width(36.dp),
+                                            modifier =
+                                                Modifier
+                                                    .width(36.dp)
+                                                    .semantics { contentDescription = rankDescription },
                                         )
                                         TvArtistAvatar(
                                             artwork = leader.artworkTemplate,
@@ -964,7 +975,7 @@ fun TvStatsScreen(
                                                 fontSize = 20.sp,
                                                 fontWeight = FontWeight.Bold,
                                             )
-                                            leader.detailText?.let { detail ->
+                                            detailText?.let { detail ->
                                                 Text(text = detail, fontSize = 14.sp, color = TvColors.OnSurfaceVariant)
                                             }
                                             Box(
@@ -990,6 +1001,7 @@ fun TvStatsScreen(
                                             fontSize = 24.sp,
                                             fontWeight = FontWeight.Black,
                                             fontFamily = FontFamily.Monospace,
+                                            modifier = Modifier.semantics { contentDescription = countDescription },
                                         )
                                     }
                                 }

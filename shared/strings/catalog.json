@@ -505,15 +505,20 @@
       "note": "Where a venue is and the years of its first show and its latest, in one line.",
       "en": "{place} · {years}",
       "es": "{place} · {years}",
-      "fr": "{place} · {years}",
-      "android": false
+      "fr": "{place} · {years}"
     },
     "rank": {
-      "note": "A place on the stats' leaderboard, as VoiceOver reads it.",
+      "note": "A place on the stats' leaderboard, as VoiceOver and TalkBack read it.",
       "en": "Number {rank, number}",
       "es": "Número {rank, number}",
-      "fr": "Numéro {rank, number}",
-      "android": false
+      "fr": "Numéro {rank, number}"
+    },
+    "titledValue": {
+      "note": "A label and its value on one line, such as Now Playing and an episode's title in Android Auto, or Stats For and Artists on a watch.",
+      "en": "{label}: {value}",
+      "es": "{label}: {value}",
+      "fr": "{label} : {value}",
+      "apple": false
     },
     "settings": {
       "note": "The name of the menu, or the tab on a TV, that has the appearance and the language.",

@@ -49,6 +49,7 @@ import com.highforthis.core.api.HighForThisClient
 import com.highforthis.core.api.Unfiltered
 import com.highforthis.core.model.ApiDates
 import com.highforthis.core.model.ListBlock
+import com.highforthis.core.model.LocaleFormats
 import com.highforthis.core.model.PodcastEpisode
 import com.highforthis.core.model.PostBlock
 import com.highforthis.core.model.PostContent
@@ -57,7 +58,6 @@ import com.highforthis.core.model.StatsBoard
 import com.highforthis.core.model.StatsEntity
 import com.highforthis.core.model.StatsSubject
 import com.highforthis.core.playback.PodcastPlayer
-import java.text.NumberFormat
 import java.util.Locale
 import kotlinx.coroutines.launch
 
@@ -752,7 +752,16 @@ fun WearStatsScreen(
                                     StatsSubject.ARTISTS
                                 }
                         },
-                        label = { Text(text = "${stringResource(R.string.stats_for)}: $subjectLabel") },
+                        label = {
+                            Text(
+                                text =
+                                    stringResource(
+                                        R.string.titled_value,
+                                        stringResource(R.string.stats_for),
+                                        subjectLabel,
+                                    ),
+                            )
+                        },
                         modifier = Modifier.fillMaxWidth().testTag("stats-subject"),
                     )
                 }
@@ -809,7 +818,7 @@ private fun WearTotalRow(
     locale: Locale,
     modifier: Modifier = Modifier,
 ) {
-    val formatted = remember(value, locale) { NumberFormat.getIntegerInstance(locale).format(value) }
+    val formatted = remember(value, locale) { LocaleFormats.integerFormat(locale).format(value) }
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
