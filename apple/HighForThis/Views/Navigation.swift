@@ -142,6 +142,13 @@ struct BrowseStack<Root: View>: View {
 }
 
 extension View {
+    /// A screen's title in the app's language. Given the string resource, the bar of an iPad or an unfolded iPhone
+    /// keeps the title in the language it first drew it in, so this gives it the words, which another language
+    /// changes.
+    func navigationTitle(inAppLanguage title: LocalizedStringResource) -> some View {
+        navigationTitle(String(inAppLanguage: title))
+    }
+
     /// The settings menu in the bar of a tab's first screen. Apple TV has a Settings tab instead, and the watch
     /// follows its phone.
     @ViewBuilder fileprivate func settingsInToolbar() -> some View {

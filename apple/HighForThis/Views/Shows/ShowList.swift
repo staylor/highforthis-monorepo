@@ -67,7 +67,7 @@ struct ShowList: View {
         if let name {
             list.detailTitle(name, subtitle: title)
         } else {
-            list.navigationTitle(title)
+            list.navigationTitle(inAppLanguage: title)
         }
     }
 

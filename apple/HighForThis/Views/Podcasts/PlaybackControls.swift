@@ -147,7 +147,7 @@ struct NowPlayingView: View {
         #else
         NavigationStack {
             ScrollView { content }
-                .navigationTitle(.nowPlaying)
+                .navigationTitle(inAppLanguage: .nowPlaying)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
                         Button(.done) { dismiss() }

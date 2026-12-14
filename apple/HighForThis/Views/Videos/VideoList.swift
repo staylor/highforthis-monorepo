@@ -9,7 +9,7 @@ struct VideoList: View {
         FeedList(feed: feed, filter: VideoFilter(year: year), emptyTitle: .noVideos, systemImage: "video.slash") { videos in
             ForEach(videos, id: \.id) { video in VideoLink(video: video) }
         }
-        .navigationTitle(.videos)
+        .navigationTitle(inAppLanguage: .videos)
         .toolbar {
             if !feed.years.isEmpty || year != nil {
                 ToolbarItem { YearFilter(years: feed.years, selection: $year) }
