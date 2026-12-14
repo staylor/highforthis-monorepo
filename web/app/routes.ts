@@ -10,7 +10,6 @@ const pages = {
   post: get('/post/:slug'),
   artist: get('/artist/:slug'),
   venue: get('/venue/:slug'),
-  sphere: get('/sphere'),
   podcast: route('/podcast', {
     index: get('/'),
     show: get('/:id'),

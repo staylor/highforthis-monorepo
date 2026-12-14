@@ -92,7 +92,6 @@ Headings and buttons are in sentence case in every language but English: "Concie
 | Try Again | Reintentar | Réessayer |
 | Done | Listo | OK |
 | Back | Atrás | Retour |
-| encore | bis | rappel |
 
 ## Adding a string
 

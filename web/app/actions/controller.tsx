@@ -27,9 +27,8 @@ import type {
   VideoQuery,
   VideosQuery,
 } from '#/types/graphql.ts';
-import { PageHeader } from '#/ui/page-header.tsx';
 import { postExcerpt, postPicture } from '#/ui/post-content.tsx';
-import { formatArtists, formatDay, formatShortDay } from '#/ui/shows/utils.ts';
+import { formatArtists, formatDay } from '#/ui/shows/utils.ts';
 import { VIDEOS_PER_PAGE } from '#/ui/videos.tsx';
 
 import { ArtistPage, artistQuery, VenuePage, venueQuery } from './entities/page.tsx';
@@ -46,18 +45,7 @@ import {
 } from './render-page.tsx';
 import { withEveryShow } from './shows/lists.ts';
 import { robotsTemplate, sitemapEntries, sitemapTemplate } from './sitemap.ts';
-import { Setlists, type Setlist, type Stats } from './sphere/public/setlists.tsx';
-import setlists from './sphere/setlists.json' with { type: 'json' };
 import { VideoPage, VideosPage, videoQuery, videosQuery } from './videos/page.tsx';
-
-// How many times each song was played at the Sphere, most played first
-const songCounts: Stats = {};
-for (const { sets } of setlists as Setlist[]) {
-  for (const song of sets.flat()) {
-    songCounts[song] = (songCounts[song] ?? 0) + 1;
-  }
-}
-const sortedStats = Object.fromEntries(Object.entries(songCounts).sort(([, a], [, b]) => b - a));
 
 // Pages that run their own query start the App query first, so the two run together. The rest
 // of this controller's actions (assets, health, feeds) don't render a page, so they skip it.
@@ -338,43 +326,6 @@ export default createController(routes, {
       return new Response(sitemapTemplate(siteUrl(context, root), entries), {
         headers: { 'Cache-Control': crawlerCacheControl(root), 'Content-Type': 'application/xml' },
       });
-    },
-
-    sphere(context) {
-      const { t, locale } = context;
-      const totals = { songCount: Object.keys(songCounts).length, setlistCount: setlists.length };
-      // Each night's date is written as English has it, 5/16/24, and shown as the language does
-      const nights = (setlists as Setlist[]).map(({ date, sets }) => {
-        const [month, day, year] = date.split('/').map(Number);
-        return { date: formatShortDay({ year: 2000 + year, month, day }, locale), sets };
-      });
-      return renderPage(
-        context,
-        <article>
-          <PageHeader eyebrow={t('sphere.eyebrow', totals)} title={t('sphere.heading')} />
-          <Setlists
-            setlists={nights}
-            stats={sortedStats}
-            messages={{
-              show: t('sphere.stats.show'),
-              hide: t('sphere.stats.hide'),
-              weekend: t('sphere.stats.weekend'),
-              set1: t('sphere.set1'),
-              set2: t('sphere.set2'),
-              encore: t('sphere.encore'),
-              everyShow: t('sphere.stats.everyShow'),
-              share: t('sphere.stats.share'),
-              clear: t('sphere.stats.clear'),
-              clearLabel: t('sphere.stats.clearLabel'),
-              hint: t('sphere.stats.hint'),
-              songOne: t('sphere.stats.song_one'),
-              songOther: t('sphere.stats.song_other'),
-              songsSummary: t('sphere.stats.songs', totals),
-            }}
-          />
-        </article>,
-        { title: t('sphere.heading'), description: t('sphere.description', totals) }
-      );
     },
 
     notFound(context) {

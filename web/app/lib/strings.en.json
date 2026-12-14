@@ -132,27 +132,6 @@
     "viewFullHistory": "View Full History",
     "website": "Event Website"
   },
-  "sphere": {
-    "description": "Every setlist from Dead & Company's residency at the Sphere in Las Vegas: {{setlistCount}} shows, {{songCount}} songs, and how often each was played.",
-    "encore": "Encore",
-    "eyebrow": "{{setlistCount}} shows · {{songCount}} songs",
-    "heading": "Dead & Company at the Sphere, Las Vegas, NV",
-    "set1": "Set 1",
-    "set2": "Set 2",
-    "stats": {
-      "clear": "x",
-      "clearLabel": "Clear the song",
-      "everyShow": "played at every show",
-      "hide": "Hide stats",
-      "hint": "Pick a song to see how often it was played. Shaded songs were played once.",
-      "share": "{{percentage}}% of {{shows}} shows across {{weekends}} weekends",
-      "show": "Show stats",
-      "song_one": "{{song}} was played <strong>{{count}}</strong> time",
-      "song_other": "{{song}} was played <strong>{{count}}</strong> times",
-      "songs": "<strong>{{songCount}}</strong> songs played total during the residency (<strong>{{setlistCount}}</strong> shows)",
-      "weekend": "once per weekend"
-    }
-  },
   "description": "Live music in New York City: the shows we recommend, videos from the ones we went to, the best albums of each year, and a podcast.",
   "title": "High for This",
   "venues": {

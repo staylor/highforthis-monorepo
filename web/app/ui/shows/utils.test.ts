@@ -7,7 +7,6 @@ import {
   formatMonth,
   formatNumericDay,
   formatSchedule,
-  formatShortDay,
   formatShowDay,
   formatShowLink,
   initials,
@@ -42,7 +41,6 @@ describe("a show's date and time", () => {
     assert.equal(formatShowDay(schedule, 'en'), 'Fri, June 14, 2030');
     assert.equal(formatNumericDay(schedule, 'en'), '06/14/2030');
     assert.equal(formatMonth(schedule, 'en'), 'June 2030');
-    assert.equal(formatShortDay({ year: 2024, month: 5, day: 16 }, 'en'), '5/16/24');
     assert.equal(formatClock('00:05'), '12:05 AM');
   });
 
@@ -63,7 +61,6 @@ describe("a show's date and time", () => {
     assert.equal(formatShowDay(schedule, 'es'), 'Vie, 14 de junio de 2030');
     assert.equal(formatMonth(schedule, 'es'), 'Junio de 2030');
     assert.equal(formatNumericDay(schedule, 'es'), '14/06/2030');
-    assert.equal(formatShortDay({ year: 2024, month: 5, day: 16 }, 'es'), '16/5/24');
     assert.equal(formatClock('00:05', 'es'), '12:05 a.m.');
   });
 

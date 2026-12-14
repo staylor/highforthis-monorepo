@@ -93,16 +93,11 @@ export const textLink = {
   '&:hover': { textDecoration: 'underline' },
 } satisfies Styles;
 
-/** A surface that sits on the page: a card's border, background and shadow. */
-export const panel = {
+/** A card that rises and glows pink when hovered. */
+export const card = {
   border: '1px solid var(--card-border)',
   backgroundColor: 'var(--card)',
   boxShadow: 'var(--shadow-sm)',
-} satisfies Styles;
-
-/** A card that rises and glows pink when hovered. */
-export const card = {
-  ...panel,
   transition: 'all 300ms var(--ease)',
   '&:hover': {
     translate: '0 -0.125rem',

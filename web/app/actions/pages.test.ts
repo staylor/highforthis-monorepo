@@ -328,25 +328,11 @@ describe('the frame around every page', () => {
       [routes.shows.stats.href({ entity: 'venue' })]: 'Show Stats',
       [routes.venue.href({ slug: bowery.slug })]: 'Bowery Ballroom',
       [routes.podcast.index.href()]: 'Podcast',
-      [routes.sphere.href()]: 'Dead &amp; Company at the Sphere, Las Vegas, NV',
       '/no/such/page': 'Yikes! Not Found!',
     };
     for (const [path, title] of Object.entries(pages)) {
       assert.deepEqual(titles((await page(path)).html), [title], path);
     }
-  });
-});
-
-describe('the Sphere setlists', () => {
-  it('says how many shows and songs there were, and what picking a song does', async (t) => {
-    stubGraphQL(t, { App });
-    const { status, html } = await page(routes.sphere.href());
-    assert.equal(status, 200);
-    const body = textOf(html);
-    assert.match(body, /\d+ shows · \d+ songs Dead &amp; Company at the Sphere/);
-    assert.match(body, /Show stats Pick a song to see how often it was played\./);
-    // A night's sets, each under its name
-    assert.match(body, /5\/16\/24 Set 1 Feel Like a Stranger .*Set 2 .*Encore Not Fade Away/);
   });
 });
 
@@ -1709,7 +1695,6 @@ describe('what a search engine finds', () => {
       '/videos/2019',
       '/posts',
       '/podcast',
-      '/sphere',
       '/post/best-of-2024',
       '/podcast/e1',
       '/podcast/e2',
@@ -1951,14 +1936,6 @@ describe('the pages in Spanish', () => {
     }
   });
 
-  it("orders a night's date at the Sphere as Spanish does, and leaves its songs as they are", async (t) => {
-    stubGraphQL(t, { App });
-    const body = textOf((await page(routes.es.sphere.href())).html);
-    assert.match(body, /\d+ conciertos · \d+ canciones Dead &amp; Company en el Sphere/);
-    assert.match(body, /Mostrar estadísticas Elige una canción para ver cuántas veces se tocó\./);
-    assert.match(body, /16\/5\/24 Set 1 Feel Like a Stranger .*Set 2 .*Bis Not Fade Away/);
-  });
-
   it('keeps what only English has out of Spanish: the admin, the feed and the files', async (t) => {
     stubGraphQL(t, { App });
     for (const path of ['/es/admin', '/es/login', '/es/podcast.xml', '/es/sitemap.xml']) {
@@ -2021,7 +1998,7 @@ describe('the pages in French', () => {
     assert.equal(structured(html).MusicEvent.url, 'https://highforthis.com/fr/shows/s3');
   });
 
-  it("answers in French for a page that isn't there, and for the Sphere's nights", async (t) => {
+  it("answers in French for a page that isn't there", async (t) => {
     stubGraphQL(t, { App });
     const missing = await page('/fr/no/such/page');
     assert.equal(missing.status, 404);
@@ -2029,13 +2006,5 @@ describe('the pages in French', () => {
     assert.deepEqual(titles(missing.html), ['Aïe ! Introuvable !']);
     assert.ok(missing.html.includes(`Aïe${noBreak}! Introuvable${noBreak}!`));
     assert.match(textOf(missing.html), /Retour à l’accueil → Calendrier complet →/);
-
-    const body = textOf((await page(routes.fr.sphere.href())).html);
-    assert.match(body, /\d+ concerts · \d+ chansons Dead &amp; Company à la Sphere/);
-    assert.match(
-      body,
-      /Afficher les statistiques Choisissez une chanson pour voir combien de fois/
-    );
-    assert.match(body, /16\/05\/24 Set 1 Feel Like a Stranger .*Set 2 .*Rappel Not Fade Away/);
   });
 });
