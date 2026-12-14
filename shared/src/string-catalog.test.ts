@@ -13,7 +13,6 @@ const catalog = (parts: Partial<Catalog>): Catalog => ({
   ...parts,
 });
 
-const WEB = 'web/app/lib/strings';
 const APPLE = 'apple/HighForThis/Localizable.xcstrings';
 const android = (module: string, folder = 'values') =>
   `android/${module}/src/main/res/${folder}/strings.xml`;
@@ -31,51 +30,6 @@ const resources = (xml: string) =>
     .split('\n')
     .map((line) => line.trim())
     .filter((line) => /^<(string|plurals|item|\/plurals)/.test(line));
-
-describe('the site’s files', () => {
-  const files = generate(
-    catalog({
-      apps: { loadMore: { en: 'Load More', es: 'Cargar más' } },
-      web: {
-        'nav.home': { en: 'Home', es: 'Inicio' },
-        'shows.at': { en: '{name} at {venue}', es: '{name} en {venue}' },
-        'shows.more': { sameAs: 'loadMore' },
-        'videos.count': {
-          en: { one: '{count} video', other: '{count} videos' },
-          es: { other: '{count} videos', one: '{count} video', many: '{count} de videos' },
-        },
-        title: { en: 'High for This', translate: false },
-      },
-    })
-  );
-
-  it('nest each key, in the order the catalog has them', () => {
-    assert.equal(
-      file(files, `${WEB}.en.json`),
-      `${JSON.stringify(
-        {
-          nav: { home: 'Home' },
-          shows: { at: '{{name}} at {{venue}}', more: 'Load More' },
-          videos: { count_one: '{{count}} video', count_other: '{{count}} videos' },
-          title: 'High for This',
-        },
-        null,
-        2
-      )}\n`
-    );
-  });
-
-  it('have each language’s plural forms in CLDR’s order, and an app’s text where it is the same', () => {
-    const spanish = JSON.parse(file(files, `${WEB}.es.json`));
-    assert.deepEqual(Object.entries(spanish.videos), [
-      ['count_one', '{{count}} video'],
-      ['count_many', '{{count}} de videos'],
-      ['count_other', '{{count}} videos'],
-    ]);
-    assert.equal(spanish.shows.more, 'Cargar más');
-    assert.equal(spanish.title, undefined);
-  });
-});
 
 describe('the Apple apps’ catalog', () => {
   const files = generate(
@@ -202,15 +156,7 @@ describe('a language’s typography', () => {
   );
   const french = (path: string) => file(files, path);
 
-  it('gives French the spaces a line doesn’t break at, on every platform', () => {
-    assert.deepEqual(JSON.parse(french(`${WEB}.fr.json`)), {
-      notFound: { message: `Aïe${NO_BREAK}! Introuvable${NO_BREAK}!` },
-      stats: {
-        share_one: `{{count}}${NO_BREAK}% d’un concert`,
-        share_many: `{{count}}${NO_BREAK}% de`,
-        share_other: `{{count}}${NO_BREAK}% des «${NO_BREAK}concerts${NO_BREAK}»`,
-      },
-    });
+  it('gives French the spaces a line doesn’t break at, in every generated file', () => {
     assert.match(french(APPLE), new RegExp(`"value" : "Capacité${NO_BREAK}: %@"`));
     assert.deepEqual(resources(french(android('core', 'values-fr'))), [
       `<string name="capacity">Capacité${NO_BREAK}: %1$s</string>`,
@@ -221,7 +167,6 @@ describe('a language’s typography', () => {
   });
 
   it('leaves the other languages’ spaces as they are written', () => {
-    assert.equal(JSON.parse(french(`${WEB}.en.json`)).stats.share_other, '{{count}}% of « shows »');
     assert.equal(french(APPLE).includes(`Capacidad${NO_BREAK}`), false);
   });
 });
@@ -335,13 +280,7 @@ describe('the Android apps’ files', () => {
 
   it('finds generated files left behind when a language or rewording is removed', () => {
     const dirs: Record<string, string[]> = {
-      'web/app/lib': [
-        'i18n.ts',
-        'strings.en.json',
-        'strings.es.json',
-        'strings.pt-BR.json',
-        'strings.de.json',
-      ],
+      'web/app/lib': ['i18n.ts', 'strings.en.json'],
       'android/core/src/main/res': ['values', 'values-es', 'values-pt-rBR', 'values-de', 'xml'],
       'android/core/src/main/res/values-de': ['strings.xml'],
       'android/tv/src/main/res': ['values'],
@@ -352,7 +291,7 @@ describe('the Android apps’ files', () => {
       [
         'android/core/src/main/res/values-de/strings.xml',
         'android/tv/src/main/res/values/strings.xml',
-        'web/app/lib/strings.de.json',
+        'web/app/lib/strings.en.json',
       ]
     );
   });
@@ -603,7 +542,7 @@ describe('the repository', () => {
     const files = generate(strings, read);
     const listDir = (dir: string) =>
       existsSync(join(root, dir)) ? readdirSync(join(root, dir)) : [];
-    assert.ok(files.size >= 10, 'the files were generated');
+    assert.ok(files.size >= 8, 'the files were generated');
     const stale = [...files].filter(([path, contents]) => read(path) !== contents);
     assert.deepEqual(
       stale.map(([path]) => path),

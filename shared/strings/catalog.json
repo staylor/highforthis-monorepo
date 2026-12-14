@@ -594,14 +594,14 @@
       "fr": "Statistiques des concerts : salles"
     },
     "entity.stats.description.artist": {
-      "en": "The artists we've seen live the most, ranked: {artists} artists across {shows} shows.",
-      "es": "Los artistas que más hemos visto en vivo, en orden: {artists} artistas en {shows} conciertos.",
-      "fr": "Les artistes que nous avons le plus vus sur scène, classés : {artists} artistes en {shows} concerts."
+      "en": "The artists we've seen live the most, ranked: {artists, number} artists across {shows, number} shows.",
+      "es": "Los artistas que más hemos visto en vivo, en orden: {artists, number} artistas en {shows, number} conciertos.",
+      "fr": "Les artistes que nous avons le plus vus sur scène, classés : {artists, number} artistes en {shows, number} concerts."
     },
     "entity.stats.description.venue": {
-      "en": "The venues we've seen the most shows at, ranked: {venues} venues across {shows} shows.",
-      "es": "Los recintos donde hemos visto más conciertos, en orden: {venues} recintos en {shows} conciertos.",
-      "fr": "Les salles où nous avons vu le plus de concerts, classées : {venues} salles en {shows} concerts."
+      "en": "The venues we've seen the most shows at, ranked: {venues, number} venues across {shows, number} shows.",
+      "es": "Los recintos donde hemos visto más conciertos, en orden: {venues, number} recintos en {shows, number} conciertos.",
+      "fr": "Les salles où nous avons vu le plus de concerts, classées : {venues, number} salles en {shows, number} concerts."
     },
     "entity.stats.eyebrow": {
       "sameAs": "statsEyebrow"
@@ -941,9 +941,9 @@
       "fr": "Concerts > Historique"
     },
     "shows.historyDescription": {
-      "en": "Every show we've been to, newest first: {count} shows since {year}.",
-      "es": "Todos los conciertos a los que hemos ido, del más reciente al más antiguo: {count} conciertos desde {year}.",
-      "fr": "Tous les concerts auxquels nous sommes allés, du plus récent au plus ancien : {count} concerts depuis {year}."
+      "en": "Every show we've been to, newest first: {count, number} shows since {year}.",
+      "es": "Todos los conciertos a los que hemos ido, del más reciente al más antiguo: {count, number} conciertos desde {year}.",
+      "fr": "Tous les concerts auxquels nous sommes allés, du plus récent au plus ancien : {count, number} concerts depuis {year}."
     },
     "shows.historyDescriptionIn": {
       "en": {

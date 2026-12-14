@@ -1,18 +1,19 @@
 import type { Handle, RemixNode } from 'remix/component';
 
 import type { RootData } from '#/actions/render-page.tsx';
-import type { TFunction } from '#/lib/i18n.ts';
+import type { SiteTFunction } from '#/lib/i18n.ts';
 import type { Locale } from '#/lib/locales.ts';
 import type { Pages } from '#/routes.ts';
 
 export interface AppValue {
-  t: TFunction;
+  t: SiteTFunction;
   /** The language the page is in, for its dates and numbers. */
   locale: Locale;
   /** The pages in that language, which the page's links go to. */
   pages: Pages;
   root: RootData;
   pathname: string;
+  search?: string;
 }
 
 /**

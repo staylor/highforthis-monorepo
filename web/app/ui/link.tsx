@@ -7,12 +7,18 @@ import type { Handle, MixInput, RemixNode } from 'remix/component';
 export function Link(
   handle: Handle<{
     href: string;
+    lang?: string;
     mix?: MixInput<HTMLAnchorElement>;
     children?: RemixNode;
   }>
 ) {
   return () => (
-    <a href={handle.props.href} mix={handle.props.mix} data-rmx-prefetch="intent">
+    <a
+      href={handle.props.href}
+      lang={handle.props.lang}
+      mix={handle.props.mix}
+      data-rmx-prefetch="intent"
+    >
       {handle.props.children}
     </a>
   );

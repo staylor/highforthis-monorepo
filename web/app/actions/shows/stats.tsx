@@ -1,7 +1,7 @@
 import { gql } from 'graphql-tag';
 import { css, type Handle } from 'remix/component';
 
-import type { TFunction } from '#/lib/i18n.ts';
+import type { SiteTFunction } from '#/lib/i18n.ts';
 import { FORMATS } from '#/lib/locales.ts';
 import type { Pages } from '#/routes.ts';
 import type { ShowStatsQuery } from '#/types/graphql.ts';
@@ -686,7 +686,7 @@ const billed = css({
 
 const star = css({ marginInline: '0.625rem', color: 'var(--pink-text)' });
 
-const tierTitle = (t: TFunction, count: number) => {
+const tierTitle = (t: SiteTFunction, count: number) => {
   if (count === 1) return t('entity.stats.once');
   if (count === 2) return t('entity.stats.twice');
   return t('entity.stats.times', { count });

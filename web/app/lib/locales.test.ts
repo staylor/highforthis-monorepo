@@ -1,15 +1,12 @@
-import { readFileSync } from 'node:fs';
-
 import * as assert from 'remix/assert';
 import { describe, it } from 'remix/test';
+
+import { catalog } from '@highforthis/shared/strings';
 
 import { FORMATS, inLocale, LANGUAGE_NAMES, localeOf, LOCALES, withoutLocale } from './locales.ts';
 
 describe('the languages', () => {
   it('are the ones the strings are written in, with the same format locales', () => {
-    const catalog: { languages: Record<string, string> } = JSON.parse(
-      readFileSync(new URL('../../../shared/strings/catalog.json', import.meta.url), 'utf8')
-    );
     assert.deepEqual([...LOCALES], Object.keys(catalog.languages));
     assert.deepEqual(FORMATS, catalog.languages);
   });

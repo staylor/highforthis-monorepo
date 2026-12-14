@@ -36,7 +36,7 @@ const current = css({ ...row, color: 'var(--pink-text)' });
  * elsewhere, and leaves the keyboard where it was.
  */
 export function LanguageMenu(handle: Handle) {
-  const { t, pathname, locale } = getApp(handle);
+  const { t, pathname, search = '', locale } = getApp(handle);
 
   return () => (
     <>
@@ -66,7 +66,7 @@ export function LanguageMenu(handle: Handle) {
       <ul
         id={ID}
         popover="auto"
-        data-rmx-key={pathname}
+        data-rmx-key={`${pathname}${search}`}
         mix={css({
           // A popover is centered on the screen until it's told where to go. This one hangs
           // under its button, their right edges in line. A browser that can't tie the two
@@ -108,7 +108,7 @@ export function LanguageMenu(handle: Handle) {
               </span>
             ) : (
               <a
-                href={inLocale(pathname, language)}
+                href={`${inLocale(pathname, language)}${search}`}
                 lang={language}
                 hrefLang={language}
                 mix={other}

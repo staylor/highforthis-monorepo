@@ -11,6 +11,7 @@ import {
   siteName,
   siteUrl,
 } from '#/actions/render-page.tsx';
+import { englishIn } from '#/lib/locales.ts';
 import type { SharedImage } from '#/lib/shared-images.ts';
 import { breadcrumbs, podcastEpisode, podcastSeries } from '#/lib/structured-data.ts';
 import { summarize } from '#/lib/summary.ts';
@@ -106,7 +107,11 @@ export default createController(routes.podcast, {
         >
           <div mix={css({ display: 'grid', gap: '0.75rem' })}>
             {episodes.map(({ node }) => (
-              <Link href={context.pages.podcast.show.href({ id: node.id })} mix={episodeLink}>
+              <Link
+                href={context.pages.podcast.show.href({ id: node.id })}
+                lang={englishIn(context.locale)}
+                mix={episodeLink}
+              >
                 <h2 mix={css({ ...cardTitle, ...text.lg })}>{node.title}</h2>
                 {node.description && <p mix={css(cardSummary(3))}>{lines(node.description)}</p>}
               </Link>

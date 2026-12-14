@@ -1,6 +1,6 @@
 import { css, type Handle, type RemixNode } from 'remix/component';
 
-import type { Locale } from '#/lib/locales.ts';
+import { englishIn, type Locale } from '#/lib/locales.ts';
 import { uploadImage, type SharedImage } from '#/lib/shared-images.ts';
 import { ListType } from '#/types/graphql.ts';
 import type {
@@ -154,7 +154,11 @@ function listChildren(entries: ListEntry[]) {
   return roots;
 }
 
-function renderList(list: Pick<ListNode, 'listType' | 'start'>, children: ListBranch[]): RemixNode {
+function renderList(
+  list: Pick<ListNode, 'listType' | 'start'>,
+  children: ListBranch[],
+  lang?: string
+): RemixNode {
   const items: RemixNode[][] = [];
   for (const item of children) {
     if (item.type !== 'listitem') continue;
@@ -171,11 +175,13 @@ function renderList(list: Pick<ListNode, 'listType' | 'start'>, children: ListBr
   if (items.length === 0) return null;
   const rows = items.map((content) => <li>{content}</li>);
   return list.listType === ListType.Number ? (
-    <ol mix={orderedList} start={list.start ?? undefined}>
+    <ol lang={lang} mix={orderedList} start={list.start ?? undefined}>
       {rows}
     </ol>
   ) : (
-    <ul mix={unorderedList}>{rows}</ul>
+    <ul lang={lang} mix={unorderedList}>
+      {rows}
+    </ul>
   );
 }
 
@@ -260,6 +266,7 @@ export function PostContent(
 ) {
   return () => {
     const blocks = handle.props.editorState?.root?.children ?? [];
+    const english = englishIn(handle.props.locale);
     const levels = headingLevels(blocks);
     // The first image shown can be on the screen as the post opens, so it loads right away
     const firstImage = blocks.findIndex(
@@ -316,7 +323,7 @@ export function PostContent(
         case 'heading': {
           const look = headingLook(elem);
           return look ? (
-            <PostHeading key={`heading-${idx}`} look={look} level={levels[idx]}>
+            <PostHeading key={`heading-${idx}`} look={look} level={levels[idx]} lang={english}>
               {((elem as HeadingNode).children as TextNode[]).map(textRun)}
             </PostHeading>
           ) : null;
@@ -332,6 +339,7 @@ export function PostContent(
           return (
             <img
               key={image.id}
+              lang={image.altText ? english : undefined}
               mix={contentImage}
               alt={image.altText ?? ''}
               src={uploadUrl(image.destination, crop.fileName)}
@@ -344,12 +352,12 @@ export function PostContent(
         }
         case 'list': {
           const list = elem as ListNode;
-          return renderList(list, listChildren(list.entries));
+          return renderList(list, listChildren(list.entries), english);
         }
         case 'paragraph': {
           const children = (elem as ElementNode).children as TextNode[];
           return isEmptyText(children) ? null : (
-            <p key={`paragraph-${idx}`} mix={paragraph}>
+            <p key={`paragraph-${idx}`} lang={english} mix={paragraph}>
               {children.map(textRun)}
             </p>
           );
@@ -357,7 +365,7 @@ export function PostContent(
         case 'quote': {
           const children = (elem as QuoteNode).children as TextNode[];
           return isEmptyText(children) ? null : (
-            <blockquote key={`quote-${idx}`} mix={quote}>
+            <blockquote key={`quote-${idx}`} lang={english} mix={quote}>
               {children.map(textRun)}
             </blockquote>
           );

@@ -1,6 +1,6 @@
 import type { RemixNode } from 'remix/component';
 
-import type { TFunction } from '#/lib/i18n.ts';
+import type { SiteKey, SiteTFunction } from '#/lib/i18n.ts';
 
 type Components = Record<string, (children: string) => RemixNode>;
 
@@ -9,12 +9,12 @@ type Components = Record<string, (children: string) => RemixNode>;
  * `<Tag>text</Tag>` in the result into elements from `components`.
  */
 export function trans(
-  t: TFunction,
-  key: string,
+  t: SiteTFunction,
+  key: SiteKey,
   options: Record<string, unknown> = {},
   components: Components = {}
 ): RemixNode[] {
-  const text = t(key, options) as string;
+  const text = t(key, options);
   const nodes: RemixNode[] = [];
   const pattern = /<(\w+)>(.*?)<\/\1>/g;
   let last = 0;

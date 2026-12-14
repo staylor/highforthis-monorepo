@@ -29,7 +29,6 @@
     "@simplewebauthn/browser": "14.0.0",
     "graphql": "16.15.0",
     "graphql-tag": "2.12.7",
-    "i18next": "27.2.2",
     "lexical": "0.53.0",
     "remix": "3.4.0"
   },

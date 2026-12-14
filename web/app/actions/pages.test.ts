@@ -1820,6 +1820,8 @@ describe('the pages in Spanish', () => {
     assert.ok(link(html, '/es/artist/wilco') !== undefined);
     assert.ok(link(html, '/es/shows/s3') !== undefined);
     assert.ok(link(html, '/es/post/best-of-2024') !== undefined);
+    // Untranslated English post titles on a Spanish page declare lang="en"
+    assert.match(html, /<h3 [^>]*lang="en"[^>]*>Best of 2024<\/h3>/);
   });
 
   it('offers a page in English each other language, and keeps English as it was', async (t) => {
@@ -1916,6 +1918,14 @@ describe('the pages in Spanish', () => {
       internalLinks(rows.html).filter((href) => !href.startsWith('/es/')),
       []
     );
+
+    // Switching languages on a paginated page keeps the cursor in the menu links
+    const paged = await page('/es/shows/history?after=cursor-s1');
+    assert.deepEqual(languageMenu(paged.html), [
+      { lang: 'en', name: 'English', href: '/shows/history?after=cursor-s1' },
+      { lang: 'es', name: 'Español', href: undefined },
+      { lang: 'fr', name: 'Français', href: '/fr/shows/history?after=cursor-s1' },
+    ]);
   });
 
   it("answers in Spanish for a page that isn't there, and sends on in Spanish", async (t) => {

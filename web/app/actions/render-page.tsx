@@ -152,7 +152,14 @@ const reusable = { 'Cache-Control': 'private, max-age=30', Vary: 'Cookie' };
 export async function renderPage(context: AppContext, page: RemixNode, options: PageOptions = {}) {
   const root = await loadRootData(context);
   const { t, locale, pages } = context;
-  const app = { t, locale, pages, root, pathname: context.url.pathname };
+  const app = {
+    t,
+    locale,
+    pages,
+    root,
+    pathname: context.url.pathname,
+    search: context.url.search,
+  };
   const signedIn = (await adminToken(context.request)) !== null;
   const status = options.status ?? 200;
   return context.render(

@@ -1,6 +1,7 @@
 import { gql } from 'graphql-tag';
 import { css, type Handle } from 'remix/component';
 
+import { englishIn } from '#/lib/locales.ts';
 import type { HomeQuery } from '#/types/graphql.ts';
 import { getApp } from '#/ui/app-context.tsx';
 import { Link } from '#/ui/link.tsx';
@@ -67,7 +68,8 @@ export const homeQuery = gql`
 `;
 
 export function HomePage(handle: Handle<{ data: HomeQuery; artworkSeed: string }>) {
-  const { t, root, pages } = getApp(handle);
+  const { t, locale, root, pages } = getApp(handle);
+  const english = englishIn(locale);
 
   return () => {
     const { data, artworkSeed } = handle.props;
@@ -174,6 +176,7 @@ export function HomePage(handle: Handle<{ data: HomeQuery; artworkSeed: string }
                     {t('posts.featured')}
                   </span>
                   <h3
+                    lang={english}
                     mix={css({
                       marginBottom: '0.75rem',
                       fontSize: '1.875rem',
@@ -187,6 +190,7 @@ export function HomePage(handle: Handle<{ data: HomeQuery; artworkSeed: string }
                   </h3>
                   {featured.node.summary && (
                     <p
+                      lang={english}
                       mix={css({
                         ...lineClamp(2),
                         maxWidth: '32rem',
@@ -222,6 +226,7 @@ export function HomePage(handle: Handle<{ data: HomeQuery; artworkSeed: string }
                   >
                     <PostArtwork post={node} seed={`${artworkSeed}:${node.id}`} variant="stack" />
                     <div
+                      lang={english}
                       mix={css({
                         display: 'flex',
                         flexDirection: 'column',
