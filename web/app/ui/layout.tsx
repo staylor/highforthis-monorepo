@@ -87,11 +87,12 @@ export function Layout(handle: Handle<{ children?: RemixNode }>) {
       { href: pages.shows.index.href(), label: t('nav.shows') },
       { href: pages.videos.href(), label: t('nav.videos') },
     ].map((link) => ({ ...link, current: isActive(withoutLocale(link.href), path) }));
-    // This page in each of the other languages, for the phone's menu: the header's own lists all
-    const languages = LOCALES.filter((other) => other !== locale).map((other) => ({
-      href: inLocale(pathname, other),
-      locale: other,
-      label: LANGUAGE_NAMES[other],
+    // This page in each language, for the phone's menu: the header's globe makes its own list
+    const languages = LOCALES.map((language) => ({
+      href: inLocale(pathname, language),
+      locale: language,
+      label: LANGUAGE_NAMES[language],
+      current: language === locale,
     }));
     const siteTitle = siteSettings?.siteTitle || t('title');
 
@@ -168,7 +169,12 @@ export function Layout(handle: Handle<{ children?: RemixNode }>) {
                 pathname={pathname}
                 links={links}
                 languages={languages}
-                labels={{ menu: t('nav.menu'), nav: t('nav.main'), darkMode: t('nav.darkMode') }}
+                labels={{
+                  menu: t('nav.menu'),
+                  nav: t('nav.main'),
+                  language: t('nav.language'),
+                  darkMode: t('nav.darkMode'),
+                }}
               />
             </div>
           </div>

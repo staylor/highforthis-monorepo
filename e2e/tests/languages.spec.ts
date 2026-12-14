@@ -33,3 +33,27 @@ test('chooses a language from the header’s list, which closes behind it', asyn
   await expect(english).toBeHidden();
   await expect(button).toBeFocused();
 });
+
+test('lists the languages beside a globe in a phone’s menu, which closes behind one', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/shows');
+  // The header's own globe is for wider screens
+  await expect(page.getByRole('button', { name: 'Language' })).toBeHidden();
+
+  await hydrated(page);
+  await page.getByRole('button', { name: 'Menu' }).click();
+  const languages = page.getByRole('list', { name: 'Language' });
+  await expect(languages.getByText('English')).toHaveAttribute('aria-current', 'true');
+
+  await languages.getByRole('link', { name: 'Español' }).click();
+  await expect(page).toHaveURL('/es/shows');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+  const spanish = page.getByRole('list', { name: 'Idioma' });
+  await expect(spanish).toBeHidden();
+
+  await page.getByRole('button', { name: 'Menú' }).click();
+  await expect(spanish.getByText('Español')).toHaveAttribute('aria-current', 'true');
+  await expect(spanish.getByRole('link', { name: 'English' })).toHaveAttribute('href', '/shows');
+});

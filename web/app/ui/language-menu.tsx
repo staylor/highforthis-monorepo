@@ -3,6 +3,7 @@ import { css, type Handle } from 'remix/component';
 import { inLocale, LANGUAGE_NAMES, LOCALES } from '#/lib/locales.ts';
 
 import { getApp } from './app-context.tsx';
+import { GlobeIcon } from './public/globe-icon.tsx';
 import { colorTransition, text, type Styles } from './public/styles.ts';
 
 const ID = 'languages';
@@ -56,19 +57,7 @@ export function LanguageMenu(handle: Handle) {
           '&:hover, &:has(+ :popover-open)': { color: 'var(--pink-text)' },
         })}
       >
-        <svg
-          aria-hidden="true"
-          mix={css({ width: '1.25rem', height: '1.25rem' })}
-          fill="none"
-          stroke="currentColor"
-          stroke-width={1.75}
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          viewBox="0 0 24 24"
-        >
-          <circle cx="12" cy="12" r="9" />
-          <path d="M3 12h18M12 3c2.5 2.5 3.75 5.5 3.75 9s-1.25 6.5-3.75 9c-2.5-2.5-3.75-5.5-3.75-9S9.5 5.5 12 3Z" />
-        </svg>
+        <GlobeIcon />
       </button>
       {/*
         Keyed by the page, the list is a new one, closed, on each: navigation would keep one
