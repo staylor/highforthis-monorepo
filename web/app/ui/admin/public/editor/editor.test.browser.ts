@@ -3,6 +3,7 @@
 import './browser-env.fixtures.ts';
 import { $isListNode } from '@lexical/list';
 import { $isHeadingNode } from '@lexical/rich-text';
+import type { LexicalEditor, ParagraphNode } from 'lexical';
 import {
   $createParagraphNode,
   $createTextNode,
@@ -15,7 +16,6 @@ import {
   REDO_COMMAND,
   UNDO_COMMAND,
 } from 'lexical';
-import type { LexicalEditor, ParagraphNode } from 'lexical';
 import * as assert from 'remix/assert';
 import { describe, it, type TestContext } from 'remix/test';
 

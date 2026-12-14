@@ -3,6 +3,13 @@ import { createEmptyHistoryState, registerHistory } from '@lexical/history';
 import { ListItemNode, ListNode, registerList } from '@lexical/list';
 import { HeadingNode, QuoteNode, registerRichText } from '@lexical/rich-text';
 import { mergeRegister } from '@lexical/utils';
+import type {
+  EditorState,
+  EditorThemeClasses,
+  LexicalEditor,
+  SerializedEditorState,
+  SerializedLexicalNode,
+} from 'lexical';
 import {
   $createParagraphNode,
   $getRoot,
@@ -10,13 +17,6 @@ import {
   $isTextNode,
   createEditor,
   HISTORY_MERGE_TAG,
-} from 'lexical';
-import type {
-  EditorState,
-  EditorThemeClasses,
-  LexicalEditor,
-  SerializedEditorState,
-  SerializedLexicalNode,
 } from 'lexical';
 
 import AlbumNode from './album-node.ts';

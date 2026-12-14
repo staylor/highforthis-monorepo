@@ -1,5 +1,5 @@
-import { $applyNodeReplacement, DecoratorNode } from 'lexical';
 import type { NodeKey, SerializedLexicalNode, Spread } from 'lexical';
+import { $applyNodeReplacement, DecoratorNode } from 'lexical';
 
 import type { ImageUpload } from '#/types/graphql.ts';
 import { uploadUrl } from '#/ui/public/media.ts';
