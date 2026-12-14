@@ -71,7 +71,7 @@ object Feeds {
                         refresh = policy == CachePolicy.NETWORK_ONLY,
                         needsYears = feedRef?.years.isNullOrEmpty(),
                     )
-                val shows = client.data(query, cachePolicy = policy).shows ?: throw MissingDataException()
+                val shows = client.data(query, cachePolicy = policy).shows ?: client.missingData(query)
                 FeedPage(
                     items = shows.edges.map { it.node.showList_show },
                     endCursor = shows.pageInfo.endCursor,
@@ -92,7 +92,7 @@ object Feeds {
                     includeYears = cursor == null,
                     year = Optional.presentIfNotNull(filter.year),
                 )
-            val videos = client.data(query, cachePolicy = policy).videos ?: throw MissingDataException()
+            val videos = client.data(query, cachePolicy = policy).videos ?: client.missingData(query)
             FeedPage(
                 items = videos.edges.map { it.node.video_video },
                 endCursor = videos.pageInfo.endCursor,
@@ -108,7 +108,7 @@ object Feeds {
                     after = Optional.presentIfNotNull(cursor),
                     first = 20,
                 )
-            val posts = client.data(query, cachePolicy = policy).posts ?: throw MissingDataException()
+            val posts = client.data(query, cachePolicy = policy).posts ?: client.missingData(query)
             FeedPage(
                 items = posts.edges.map { it.node },
                 endCursor = posts.pageInfo.endCursor,
@@ -123,7 +123,7 @@ object Feeds {
                     after = Optional.presentIfNotNull(cursor),
                     first = 20,
                 )
-            val podcasts = client.data(query, cachePolicy = policy).podcasts ?: throw MissingDataException()
+            val podcasts = client.data(query, cachePolicy = policy).podcasts ?: client.missingData(query)
             FeedPage(
                 items = podcasts.edges.map { it.node },
                 endCursor = podcasts.pageInfo.endCursor,

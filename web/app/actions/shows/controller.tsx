@@ -198,7 +198,7 @@ export default createController(routes.shows, {
       const after = context.url.searchParams.get('after');
       const [, previous] =
         /^(\d{4})-\d{2}$/.exec(context.url.searchParams.get('previous') ?? '') ?? [];
-      if ((view !== 'grid' && view !== 'list') || !after) {
+      if ((year && !isYear(year)) || (view !== 'grid' && view !== 'list') || !after) {
         return new Response('Not Found', { status: 404 });
       }
       return createRedirectResponse(
