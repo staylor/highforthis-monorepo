@@ -4,7 +4,6 @@ import { css } from 'remix/component';
 export type Styles = Parameters<typeof css>[0];
 
 // Breakpoints, as keys in a style object: `[md]: { … }`
-export const xs = '@media (width >= 320px)';
 export const sm = '@media (width >= 40rem)';
 export const md = '@media (width >= 48rem)';
 export const lg = '@media (width >= 64rem)';

@@ -44,6 +44,21 @@ import Testing
         #expect(written()?.language.languageCode == "fr")
     }
 
+    @Test func followingTheDeviceRestoresItsRegionBeforeRelaunch() {
+        let (settings, written) = settings(device: ["de-DE", "en-GB"], launchLanguage: "fr")
+        settings.language = "en"
+        #expect(written() == Locale(identifier: "en-US"))
+        settings.language = nil
+        #expect(settings.locale == Locale(identifier: "en-GB"))
+        #expect(written() == settings.locale)
+    }
+
+    @Test func onlyCatalogErrorsCanShowDetails() {
+        #expect(URLError(.cannotConnectToHost).readerMessage == nil)
+        #expect(MissingDataError().readerMessage == String(inAppLanguage: .missingData))
+        #expect(PaginationError().readerMessage == String(inAppLanguage: .couldNotLoadNextPage))
+    }
+
     @Test func theChoicesAreKeptForTheNextLaunch() throws {
         let domain = "SettingsTests-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: domain))
@@ -116,7 +131,7 @@ import Testing
         let appearance = try #require(menuBarMenu(named: "Appearance"))
         #expect(appearance.items.map(\.title) == ["System", "Light", "Dark"])
         let language = try #require(menuBarMenu(named: "Language"))
-        #expect(language.items.map(\.title) == ["System", "English", "Español", "Français"])
+        #expect(language.items.map(\.title) == ["System"] + AppSettings.shared.languages.map(AppLanguage.name(of:)))
     }
 
     private func menuBarMenu(named title: String) -> NSMenu? {

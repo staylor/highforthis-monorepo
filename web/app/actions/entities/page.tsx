@@ -1,6 +1,8 @@
 import { gql } from 'graphql-tag';
 import { css, type Handle } from 'remix/component';
 
+import { FORMATS } from '#/lib/locales.ts';
+import { venueCapacity } from '#/lib/structured-data.ts';
 import type { ArtistQuery, ShowsGrid_ShowsFragment, VenueQuery } from '#/types/graphql.ts';
 import { getApp } from '#/ui/app-context.tsx';
 import { ArtistLinks, Billing } from '#/ui/artist.tsx';
@@ -198,7 +200,7 @@ function VenueMap(
 }
 
 export function VenuePage(handle: Handle<{ data: VenueQuery }>) {
-  const { t } = getApp(handle);
+  const { t, locale } = getApp(handle);
 
   return () => {
     const { venue, shows, attended, apiKeys } = handle.props.data;
@@ -261,8 +263,11 @@ export function VenuePage(handle: Handle<{ data: VenueQuery }>) {
             )}
             {venue.capacity && (
               <p mix={css({ marginBottom: '1.25rem', ...text.sm })}>
-                <strong>{t('venues.capacity')}:</strong>{' '}
-                <span mix={css({ color: 'var(--muted)' })}>{venue.capacity}</span>
+                {t('venues.capacity', {
+                  capacity:
+                    venueCapacity(venue.capacity)?.toLocaleString(FORMATS[locale]) ??
+                    venue.capacity,
+                })}
               </p>
             )}
             {website && (

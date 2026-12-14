@@ -1,6 +1,7 @@
 import Apollo
 import Foundation
 import Observation
+import os
 
 nonisolated protocol FeedItem: Sendable {
     var id: String { get }
@@ -96,12 +97,13 @@ final class CursorFeed<Filter: Equatable, Item: FeedItem> {
             loadError = nil
             failedRequest = nil
         } catch {
+            Logger.api.error("Load failed: \(error.localizedDescription)")
             loadError = error
             failedRequest = completed.request
         }
     }
 }
 
-nonisolated struct PaginationError: LocalizedError {
+nonisolated struct PaginationError: ReaderError {
     var errorDescription: String? { String(inAppLanguage: "couldNotLoadNextPage") }
 }

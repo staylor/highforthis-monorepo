@@ -35,8 +35,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.highforthis.core.fixtures.UITestFixtures
 import com.highforthis.core.playback.PodcastPlayerRegistry
+import com.highforthis.core.settings.AppLanguage
 import com.highforthis.ui.theme.Appearance
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -216,6 +218,25 @@ class NavigationTests {
         launch(dark = null)
         waitForText("Recommended Shows")
         assertTrue(screenIsDark())
+    }
+
+    @Test
+    fun languageMovesToAndroidOnlyOnceAndRespectsSystemSettings() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val app = ApplicationProvider.getApplicationContext<HighForThisApplication>()
+        val settings = app.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        val manager = app.getSystemService(LocaleManager::class.java)
+        settings.edit(commit = true) { putString("language", "es") }
+        AppLanguage.migrate(app)
+        assertEquals("es", manager.applicationLocales.toLanguageTags())
+        assertFalse(settings.contains("language"))
+
+        settings.edit(commit = true) { putString("language", "fr") }
+        AppLanguage.migrate(app)
+        assertEquals("es", manager.applicationLocales.toLanguageTags())
+        manager.applicationLocales = LocaleList.getEmptyLocaleList()
+        AppLanguage.migrate(app)
+        assertTrue(manager.applicationLocales.isEmpty)
     }
 
     @Test

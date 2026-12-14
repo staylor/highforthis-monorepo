@@ -138,14 +138,12 @@ struct PlayerAccessory: View {
 struct NowPlayingView: View {
     @Environment(PodcastPlayer.self) private var player
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.locale) private var locale
 
     var body: some View {
         #if os(tvOS)
         // On tvOS this is a tab, so it has no Done button.
         content
             .frame(maxHeight: .infinity)
-            .id(locale)
         #else
         NavigationStack {
             ScrollView { content }
@@ -156,7 +154,6 @@ struct NowPlayingView: View {
                     }
                 }
         }
-        .id(locale)
         #if os(macOS)
         .frame(minWidth: 400, minHeight: 420)
         #endif

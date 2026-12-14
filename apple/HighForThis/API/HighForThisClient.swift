@@ -35,7 +35,14 @@ nonisolated extension ApolloClient {
     }
 }
 
-nonisolated struct MissingDataError: LocalizedError {
+/// Only errors whose descriptions come from our catalog can provide detail to the reader.
+nonisolated protocol ReaderError: LocalizedError {}
+
+nonisolated extension Error {
+    var readerMessage: String? { (self as? any ReaderError)?.errorDescription }
+}
+
+nonisolated struct MissingDataError: ReaderError {
     // Xcode 26's generated string symbols are main-actor isolated.
     var errorDescription: String? { String(inAppLanguage: "missingData") }
 }

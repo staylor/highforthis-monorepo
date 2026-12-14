@@ -82,6 +82,13 @@ interface Venue {
   website?: string | null;
 }
 
+/** How many it holds, where that's a number like 1,800 or 575, and not "575 standing". */
+export function venueCapacity(value?: string | null) {
+  const capacity = value?.trim();
+  if (!capacity || !/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(capacity)) return undefined;
+  return Number(capacity.replaceAll(',', ''));
+}
+
 /**
  * A venue, as a show's place or on its own page. Its `url` is its page here, and its own site is
  * another page about the same place. The country isn't known, so it isn't said.
@@ -91,8 +98,6 @@ export function musicVenue(site: string, pages: Pages, venue: Venue, image?: str
   const hasAddress = Boolean(streetAddress || city || state || postalCode);
   const hasPlace =
     typeof coordinates?.latitude === 'number' && typeof coordinates.longitude === 'number';
-  // How many it holds, where that's a number: 1,800 or 575, and not "575 standing"
-  const capacity = venue.capacity?.replace(/,/g, '').trim() ?? '';
   return thing('MusicVenue', {
     name: venue.name,
     url: `${site}${pages.venue.href({ slug: venue.slug })}`,
@@ -111,7 +116,7 @@ export function musicVenue(site: string, pages: Pages, venue: Venue, image?: str
         longitude: coordinates.longitude,
       }),
     image,
-    maximumAttendeeCapacity: /^\d+$/.test(capacity) ? Number(capacity) : undefined,
+    maximumAttendeeCapacity: venueCapacity(venue.capacity),
     sameAs: venue.website,
   });
 }

@@ -11,6 +11,7 @@ import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.highforthis.core.api.HighForThisClient
 import com.highforthis.core.model.FreshnessPolicy
+import com.highforthis.core.settings.AppLanguage
 import com.highforthis.ui.theme.AppearanceStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +34,7 @@ class HighForThisApplication :
 
     override fun onCreate() {
         super.onCreate()
+        AppLanguage.migrate(this)
         ProcessLifecycleOwner.get().lifecycle.addObserver(
             object : DefaultLifecycleObserver {
                 override fun onStart(owner: LifecycleOwner) {

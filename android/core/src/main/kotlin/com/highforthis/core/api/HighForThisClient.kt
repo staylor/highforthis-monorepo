@@ -1,6 +1,5 @@
 package com.highforthis.core.api
 
-import android.util.Log
 import com.apollographql.apollo.ApolloClient
 import com.apollographql.apollo.api.Query
 import com.apollographql.apollo.network.okHttpClient
@@ -19,6 +18,8 @@ import com.highforthis.core.config.AppConfiguration
 import com.highforthis.core.fixtures.UITestFixtures
 import java.io.Closeable
 import java.util.concurrent.TimeUnit
+import java.util.logging.Level
+import java.util.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -77,13 +78,10 @@ class HighForThisClient(
 
         currentCoroutineContext().ensureActive()
 
-        val firstGraphQLError = response.errors?.firstOrNull()
-        if (firstGraphQLError != null) {
-            throw GraphQLErrorException(firstGraphQLError.message)
-        }
-        val exception = response.exception
-        if (exception != null) {
-            throw exception
+        val failure = response.errors?.firstOrNull()?.let { GraphQLErrorException(it.message) } ?: response.exception
+        if (failure != null) {
+            logger.log(Level.WARNING, "Couldn't load ${query.name()}", failure)
+            throw failure
         }
         val data = response.data ?: throw MissingDataException()
 
@@ -93,11 +91,7 @@ class HighForThisClient(
             } catch (ce: CancellationException) {
                 throw ce
             } catch (t: Throwable) {
-                try {
-                    Log.e(TAG, "Couldn't cache ${query.name()}", t)
-                } catch (_: Throwable) {
-                    // Android Log is not mocked in pure JVM unit tests.
-                }
+                logger.log(Level.WARNING, "Couldn't cache ${query.name()}", t)
             }
         }
 
@@ -114,7 +108,7 @@ class HighForThisClient(
     }
 
     companion object {
-        private const val TAG = "HighForThisClient"
+        private val logger = Logger.getLogger("HighForThisClient")
         private const val REQUEST_TIMEOUT_SECONDS = 30L
         private const val CACHE_MAX_BYTES = 10 * 1024 * 1024
         const val USER_AGENT = "HighForThis/1.0 (+https://highforthis.com)"

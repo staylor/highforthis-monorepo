@@ -1,10 +1,7 @@
-/**
- * Whose conventions each language's dates, times and numbers follow. English is at the site's root,
- * and each of the others under its code: /es/shows. Latin American Spanish (`es-MX`) keeps the
- * 12-hour clock that a show's time is given in and orders dates day-first; French reads a time on
- * the 24-hour clock: 20:00.
- */
-export const FORMATS = { en: 'en-US', es: 'es-MX', fr: 'fr-FR' } as const;
+import { catalog } from '@highforthis/shared/strings';
+
+// Only the server reads the catalog. Browser routes import the locale types alone.
+export const FORMATS = catalog.languages;
 export type Locale = keyof typeof FORMATS;
 export const LOCALES = Object.keys(FORMATS) as Locale[];
 export const DEFAULT_LOCALE = 'en' satisfies Locale;

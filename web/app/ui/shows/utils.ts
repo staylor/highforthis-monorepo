@@ -45,36 +45,44 @@ export function formatClock(time: string, locale: Locale = DEFAULT_LOCALE) {
   return format(locale, { hour: 'numeric', minute: '2-digit' }, value);
 }
 
-function dateParts(d: { month: number; day: number; year: number }, locale: Locale) {
+// History needs just the numeric date. A month or weekday costs a format only where it is used.
+function dateParts(
+  d: { month: number; day: number; year: number },
+  locale: Locale,
+  time?: string | null
+) {
   const { month, day, year } = d;
   const value = utcDay(d);
   return {
     month,
     day,
     year,
-    monthName: heading(format(locale, { month: 'long' }, value), locale),
-    weekday: heading(format(locale, { weekday: 'short' }, value), locale),
+    get monthName() {
+      return heading(format(locale, { month: 'long' }, value), locale);
+    },
+    get weekday() {
+      return heading(format(locale, { weekday: 'short' }, value), locale);
+    },
     // The month and the day in the order the language has them: 06/14, or 14/06 in Spanish
-    formatted: format(locale, { month: '2-digit', day: '2-digit' }, value),
+    get formatted() {
+      return format(locale, { month: '2-digit', day: '2-digit' }, value);
+    },
+    get time() {
+      return time ? formatClock(time, locale) : null;
+    },
   };
 }
 
 export function formatDate(timestamp: number, locale: Locale = DEFAULT_LOCALE) {
   const clock = clockAt(timestamp);
-  return {
-    ...dateParts(clock, locale),
-    time: formatClock(clock.toPlainTime().toString(), locale),
-  };
+  return dateParts(clock, locale, clock.toPlainTime().toString());
 }
 
 export function formatSchedule(
   schedule: { localDate: string; localTime?: string | null },
   locale: Locale = DEFAULT_LOCALE
 ) {
-  return {
-    ...dateParts(plainDate(schedule.localDate), locale),
-    time: schedule.localTime ? formatClock(schedule.localTime, locale) : null,
-  };
+  return dateParts(plainDate(schedule.localDate), locale, schedule.localTime);
 }
 
 /** A show's date in words, with its year, as a sentence has it: June 14, 2030 */

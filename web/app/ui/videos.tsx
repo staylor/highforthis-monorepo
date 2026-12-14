@@ -1,7 +1,7 @@
 import { gql } from 'graphql-tag';
 import { css, type Handle } from 'remix/component';
 
-import { DEFAULT_LOCALE, type Locale } from '#/lib/locales.ts';
+import type { Locale } from '#/lib/locales.ts';
 import { pagesIn } from '#/routes.ts';
 import type { Video_VideoFragment, Videos_VideosFragment } from '#/types/graphql.ts';
 
@@ -69,7 +69,7 @@ export function Video(
     youtubeLabel?: string;
     embed?: boolean;
     /** The page's language, for the link to the video's own page. */
-    locale?: Locale;
+    locale: Locale;
   }>
 ) {
   return () => {
@@ -77,8 +77,7 @@ export function Video(
     if (!video) {
       return null;
     }
-    const { locale = DEFAULT_LOCALE } = handle.props;
-    const href = pagesIn(locale).video.href({ slug: video.slug });
+    const href = pagesIn(handle.props.locale).video.href({ slug: video.slug });
     const thumbnail = (
       <VideoThumbnail
         href={href}

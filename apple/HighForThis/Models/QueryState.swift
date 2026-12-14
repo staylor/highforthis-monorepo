@@ -1,6 +1,8 @@
 import Apollo
 import ApolloAPI
+import Foundation
 import Observation
+import os
 
 @Observable
 final class QueryState<Query: GraphQLQuery> where Query.ResponseFormat == SingleResponseFormat {
@@ -40,6 +42,7 @@ final class QueryState<Query: GraphQLQuery> where Query.ResponseFormat == Single
             self.data = data
             loadError = nil
         case .failure(let error):
+            Logger.api.error("Load failed: \(error.localizedDescription)")
             loadError = error
         }
     }

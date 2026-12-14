@@ -1,9 +1,8 @@
 import { css, type Handle } from 'remix/component';
 
-import { inLocale, LANGUAGE_NAMES, LOCALES } from '#/lib/locales.ts';
-
 import { getApp } from './app-context.tsx';
 import { GlobeIcon } from './public/globe-icon.tsx';
+import type { LanguageChoice } from './public/nav-link.tsx';
 import { colorTransition, text, type Styles } from './public/styles.ts';
 
 const ID = 'languages';
@@ -35,8 +34,8 @@ const current = css({ ...row, color: 'var(--pink-text)' });
  * browser's popover, so with no script it opens from the button, closes on Escape or a click
  * elsewhere, and leaves the keyboard where it was.
  */
-export function LanguageMenu(handle: Handle) {
-  const { t, pathname, search = '', locale } = getApp(handle);
+export function LanguageMenu(handle: Handle<{ languages: LanguageChoice[] }>) {
+  const { t, pathname, search = '' } = getApp(handle);
 
   return () => (
     <>
@@ -80,6 +79,8 @@ export function LanguageMenu(handle: Handle) {
             positionArea: 'block-end span-inline-start',
           },
           minWidth: '10rem',
+          maxHeight: 'calc(100dvh - 5rem)',
+          overflowY: 'auto',
           borderRadius: '0.75rem',
           border: '1px solid light-dark(var(--neutral-200), rgb(255 255 255 / 0.1))',
           backgroundColor: 'light-dark(#fff, var(--surface-dark))',
@@ -88,11 +89,11 @@ export function LanguageMenu(handle: Handle) {
           color: 'inherit',
         })}
       >
-        {LOCALES.map((language) => (
+        {handle.props.languages.map(({ locale: language, current: selected, label, href }) => (
           <li>
-            {language === locale ? (
+            {selected ? (
               <span lang={language} aria-current="true" mix={current}>
-                {LANGUAGE_NAMES[language]}
+                {label}
                 <svg
                   aria-hidden="true"
                   mix={css({ width: '1rem', height: '1rem' })}
@@ -107,13 +108,8 @@ export function LanguageMenu(handle: Handle) {
                 </svg>
               </span>
             ) : (
-              <a
-                href={`${inLocale(pathname, language)}${search}`}
-                lang={language}
-                hrefLang={language}
-                mix={other}
-              >
-                {LANGUAGE_NAMES[language]}
+              <a href={href} lang={language} hrefLang={language} mix={other}>
+                {label}
               </a>
             )}
           </li>

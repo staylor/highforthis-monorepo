@@ -280,18 +280,28 @@ describe('the Android apps’ files', () => {
 
   it('finds generated files left behind when a language or rewording is removed', () => {
     const dirs: Record<string, string[]> = {
-      'web/app/lib': ['i18n.ts', 'strings.en.json'],
-      'android/core/src/main/res': ['values', 'values-es', 'values-pt-rBR', 'values-de', 'xml'],
+      'android/core/src/main/res': [
+        'values',
+        'values-es',
+        'values-pt-rBR',
+        'values-de',
+        'values-night',
+        'xml',
+      ],
       'android/core/src/main/res/values-de': ['strings.xml'],
+      'android/core/src/main/res/values-night': ['strings.xml'],
       'android/tv/src/main/res': ['values'],
       'android/tv/src/main/res/values': ['strings.xml'],
     };
     assert.deepEqual(
-      orphanPaths(files, (dir) => dirs[dir] ?? []),
+      orphanPaths(
+        files,
+        (dir) => dirs[dir] ?? [],
+        (path) => (path.includes('values-night') ? '<resources/>' : file(files, android('core')))
+      ),
       [
         'android/core/src/main/res/values-de/strings.xml',
         'android/tv/src/main/res/values/strings.xml',
-        'web/app/lib/strings.en.json',
       ]
     );
   });
@@ -308,6 +318,17 @@ describe('the Android apps’ files', () => {
       ]
     );
   });
+});
+
+it('generates each app’s format locales from the languages in the catalog', () => {
+  const files = generate(catalog({ languages: { en: 'en-US', de: 'de-AT' } }));
+  assert.ok(file(files, 'apple/HighForThis/Models/FormatLocales.swift').includes('"de": "de-AT"'));
+  assert.ok(
+    file(
+      files,
+      'android/core/src/main/kotlin/com/highforthis/core/model/FormatLocales.kt'
+    ).includes('"de" to "de-AT"')
+  );
 });
 
 describe('problems', () => {
@@ -385,6 +406,7 @@ describe('problems', () => {
           capacity: { en: 'Capacity: {capacity}', es: 'Capacidad' },
           venue: { en: 'Venue', es: 'Recinto {name}' },
           rank: { en: 'Number {rank, digits}', es: 'Número {rank}' },
+          year: { en: 'In {year}', es: 'En {year, number}' },
           braces: { en: 'A {set', es: 'Un set' },
           padded: { en: 'Done', es: 'Listo ' },
         },
@@ -393,9 +415,28 @@ describe('problems', () => {
         'apps.capacity: es leaves out capacity',
         "apps.venue: es fills in name, which en doesn't",
         'apps.rank: en has {rank, digits}: a placeholder is text or a number',
+        'apps.year: es treats year as a number, but en takes text',
         "apps.braces: en has a brace that isn't a placeholder's",
         'apps.padded: es is empty, or starts or ends with a space',
       ]
+    );
+  });
+
+  it('allows a plural to spell out the count, but still requires the other arguments', () => {
+    assert.deepEqual(
+      found({
+        web: {
+          'shows.year': {
+            en: { one: 'One show by {name} in {year}', other: '{count} shows by {name} in {year}' },
+            es: {
+              one: 'Un concierto de {name}',
+              many: '{count} de conciertos en {year}',
+              other: '{count} conciertos de {name} en {year}',
+            },
+          },
+        },
+      }),
+      ['web.shows.year: es one leaves out year', 'web.shows.year: es many leaves out name']
     );
   });
 
@@ -444,12 +485,16 @@ describe('problems', () => {
               other: '<strong>{count} conciertos</strong> vistos',
             },
           },
+          'shows.year': { en: '<Bold>Year</Bold>', es: '</Bold>Año<Bold>' },
+          'shows.number': { en: '<Bold>Number</Bold>', es: '<Bold><strong>Número</strong></Bold>' },
           'shows.history': { en: 'Shows > History', es: 'Conciertos > <em>Historial</em>' },
         },
       }),
       [
         'web.shows.attended: es many has the tags none, not </Bold>, <Bold>',
         'web.shows.attended: es other has the tags </strong>, <strong>, not </Bold>, <Bold>',
+        'web.shows.year: es has unpaired or nested tags',
+        'web.shows.number: es has unpaired or nested tags',
         'web.shows.history: es has the tags </em>, <em>, not none',
       ]
     );
@@ -538,22 +583,6 @@ describe('the repository', () => {
     assert.deepEqual(problems(strings), []);
   });
 
-  it('keeps the Apple and Android apps’ format locales aligned with the catalog', () => {
-    const swift = read('apple/HighForThis/Models/AppLanguage.swift');
-    const swiftPairs = Array.from(
-      swift.matchAll(/"([^"]+)"\s*:\s*"([^"]+)"/g),
-      ([, code, format]) => [code, format]
-    );
-    assert.deepEqual(Object.fromEntries(swiftPairs), strings.languages);
-
-    const kotlin = read('android/core/src/main/kotlin/com/highforthis/core/model/Dates.kt');
-    const kotlinPairs = Array.from(
-      kotlin.matchAll(/"([^"]+)"\s+to\s+"([^"]+)"/g),
-      ([, code, format]) => [code, format]
-    );
-    assert.deepEqual(Object.fromEntries(kotlinPairs), strings.languages);
-  });
-
   it('has every strings file as the catalog makes it: run pnpm strings', () => {
     const files = generate(strings, read);
     const listDir = (dir: string) =>
@@ -564,7 +593,7 @@ describe('the repository', () => {
       stale.map(([path]) => path),
       []
     );
-    assert.deepEqual(orphanPaths(files, listDir), []);
+    assert.deepEqual(orphanPaths(files, listDir, read), []);
   });
 
   it('uses every string in the catalog on every platform that has it', () => {
@@ -608,9 +637,7 @@ describe('the repository', () => {
     const unused: string[] = [];
     for (const key of Object.keys(strings.web)) {
       const literal = web.includes(`'${key}'`) || web.includes(`"${key}"`);
-      const template =
-        key.includes('.') && web.includes(`\`${key.slice(0, key.lastIndexOf('.') + 1)}\${`);
-      if (!literal && !template) {
+      if (!literal) {
         unused.push(`web.${key}`);
       }
     }

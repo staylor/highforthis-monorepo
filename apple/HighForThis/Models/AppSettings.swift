@@ -97,16 +97,19 @@ enum Appearance: String, CaseIterable {
         }
     }
 
-    /// Sets the locale to write in. An explicit choice uses the language's catalog format locale; following the device
-    /// keeps the system's locale when the app was already opened in that language.
+    /// An explicit choice uses the catalog region. On returning to System, restore the device's
+    /// preferred variant of the supported language, even before the app has been relaunched.
     private func write() {
         if let language {
             locale = AppLanguage.locale(for: language)
             use(locale)
-        } else if let written = Bundle.preferredLocalizations(from: languages, forPreferences: deviceLanguages()).first,
-            written != launchLanguage
-        {
-            locale = AppLanguage.locale(for: written)
+            return
+        }
+        let preferences = deviceLanguages()
+        let written = Bundle.preferredLocalizations(from: languages, forPreferences: preferences).first
+        if let written, written != launchLanguage {
+            let preferred = preferences.first { Self.match($0, among: languages) == written }
+            locale = Locale(identifier: preferred ?? written)
             use(locale)
         } else {
             locale = .autoupdatingCurrent

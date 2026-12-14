@@ -26,11 +26,11 @@ import { PageHeader } from '#/ui/page-header.tsx';
 import { externalUrl } from '#/ui/public/media.ts';
 import { colorTransition, pinkButton, text } from '#/ui/public/styles.ts';
 import { ShowsNav } from '#/ui/shows/nav.tsx';
-import { Shows, showsHeadings } from '#/ui/shows/shows.tsx';
+import { Shows } from '#/ui/shows/shows.tsx';
 import {
   formatArtists,
   formatDay,
-  formatSchedule,
+  formatClock,
   formatShowDay,
   formatToday,
 } from '#/ui/shows/utils.ts';
@@ -147,8 +147,8 @@ export default createController(routes.shows, {
           if (count === 0) {
             return undefined;
           }
-          if (year) {
-            return t('shows.historyDescriptionIn', { count, year });
+          if (year || (count === 1 && since)) {
+            return t('shows.historyDescriptionIn', { count, year: year ?? since });
           }
           return since ? t('shows.historyDescription', { count, year: since }) : undefined;
         };
@@ -164,10 +164,10 @@ export default createController(routes.shows, {
 
     // A page of the history after the first: only its rows, for the frame that loads it
     async historyPage(context) {
-      const { year, view } = context.params;
+      const { year } = context.params;
       const after = context.url.searchParams.get('after');
       const previous = context.url.searchParams.get('previous');
-      if ((year && !isYear(year)) || (view !== 'grid' && view !== 'list') || !after) {
+      if ((year && !isYear(year)) || !after) {
         return new Response('Not Found', { status: 404 });
       }
       const { shows } = await context.gql.query<ShowsHistoryPageQuery>(showsHistoryPageQuery, {
@@ -179,11 +179,9 @@ export default createController(routes.shows, {
         shows ? (
           <HistoryRows
             shows={shows}
-            view={view}
             year={year}
-            previous={previous && /^\d{4}-(0[1-9]|1[0-2])$/.test(previous) ? previous : undefined}
-            label={context.t('shows.more')}
-            headings={showsHeadings(context.t)}
+            previousYear={previous && isYear(previous) ? Number(previous) : undefined}
+            t={context.t}
             locale={context.locale}
           />
         ) : null,
@@ -203,14 +201,13 @@ export default createController(routes.shows, {
           entity: entity.toUpperCase(),
           leaders: LEADERS,
         });
-        const { artists, shows, venues } = data.showTotals;
         return renderPage(context, <StatsPage entity={entity} data={data} />, {
-          title: context.t(`entity.stats.${entity}`),
-          description: context.t(`entity.stats.description.${entity}`, {
-            artists,
-            shows,
-            venues,
-          }),
+          title: context.t(entity === 'artist' ? 'entity.stats.artist' : 'entity.stats.venue'),
+          description: context.t(
+            entity === 'artist'
+              ? 'entity.stats.description.artist'
+              : 'entity.stats.description.venue'
+          ),
         });
       },
     },
@@ -226,7 +223,7 @@ export default createController(routes.shows, {
         if (!show) {
           return renderNotFound(context);
         }
-        const { time } = formatSchedule(show.schedule, locale);
+        const time = show.schedule.localTime ? formatClock(show.schedule.localTime, locale) : null;
         const [artist] = show.artists;
         // Each artist on a line, linking to their page
         const artists = show.artists.map((each) => (

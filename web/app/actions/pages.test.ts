@@ -2,7 +2,13 @@
 import * as assert from 'remix/assert';
 import { describe, it, type TestContext } from 'remix/test';
 
-import { inLocale, LOCALES, TRANSLATED_LOCALES, type Locale } from '#/lib/locales.ts';
+import {
+  inLocale,
+  LANGUAGE_NAMES,
+  LOCALES,
+  TRANSLATED_LOCALES,
+  type Locale,
+} from '#/lib/locales.ts';
 import { router } from '#/router.ts';
 import { routes } from '#/routes.ts';
 
@@ -708,6 +714,13 @@ describe('artists and venues', () => {
     assert.equal(link(html, '/venue/bowery-ballroom'), undefined);
   });
 
+  it('formats the whole capacity line in French', async (t) => {
+    const venue = { ...bowery, capacity: '1,800' };
+    stubGraphQL(t, { App, Venue: { apiKeys: {}, venue, shows, attended } });
+    const { html } = await page(routes.fr.venue.href({ slug: venue.slug }));
+    assert.match(html, /Capacité\u00a0: 1\u202f800/);
+  });
+
   it('shows a venue’s picture at 640 wide, or the size nearest that, or as it was uploaded', async (t) => {
     const crops: Record<string, object[]> = {
       wide: [
@@ -1062,12 +1075,12 @@ describe('shows', () => {
       textOf(html),
       /2030 .*07\/04 .*Fourth of July Jam .*07\/04 .*Wilco \/ Spoon .*06\/14 .*Wilco/
     );
-    // Without JavaScript, a link to the next page. With it, a frame for each layout, which loads
-    // that page when it nears the screen.
+    // One table, with one frame for the next page and a link without JavaScript.
+    assert.equal(html.match(/<table\b/g)?.length, 1);
+    assert.equal(html.match(/Fourth of July Jam/g)?.length, 1);
     assert.match(link(html, '/shows/history?after=cursor-s1') ?? '', /More Shows/);
-    assert.ok(html.includes(`"/shows/history/page/grid?after=cursor-s1&previous=2030-06"`));
-    assert.ok(html.includes(`"/shows/history/page/list?after=cursor-s1&previous=2030-06"`));
-    assert.match(html, /"status":"lazy"/);
+    assert.ok(html.includes(`"/shows/history/page?after=cursor-s1&previous=2030"`));
+    assert.equal(html.match(/"status":"lazy"/g)?.length, 1);
 
     assert.equal(canonical(html), 'https://highforthis.com/shows/history');
     assert.equal(meta(html, 'robots'), undefined);
@@ -1082,6 +1095,23 @@ describe('shows', () => {
     assert.equal(canonical(later.html), undefined);
   });
 
+  it('describes a history of one show in the singular', async (t) => {
+    stubGraphQL(t, {
+      App,
+      ShowsHistory: {
+        shows: {
+          ...history,
+          count: 1,
+          years: [2030],
+          edges: history.edges.slice(0, 1),
+          pageInfo: { hasNextPage: false },
+        },
+      },
+    });
+    const { html } = await page(routes.shows.history.href());
+    assert.equal(meta(html, 'description'), 'The show we went to in 2030.');
+  });
+
   it('keeps a year we went to nothing in out of search results', async (t) => {
     const none = { edges: [], pageInfo: { hasNextPage: false }, count: 0, years: [2030] };
     stubGraphQL(t, { App, ShowsHistory: { shows: none } });
@@ -1094,25 +1124,23 @@ describe('shows', () => {
 
   it("answers a frame's next page with only its shows, which go on from the page before", async (t) => {
     const operations = stubGraphQL(t, { App, ShowsHistoryPage: { shows: history } });
-    const grid = await page(
-      `${routes.shows.historyPage.href({ view: 'grid' })}?after=cursor-s0&previous=2030-07`
-    );
-    assert.equal(grid.status, 200);
-    assert.match(grid.html, /<!--\s*rmx:flush fragment\s*-->/);
+    const rows = await page(`${routes.shows.historyPage.href()}?after=cursor-s0&previous=2030`);
+    assert.equal(rows.status, 200);
+    assert.match(rows.html, /<!--\s*rmx:flush fragment\s*-->/);
     // Part of a page, and nothing for a search result to open
-    assert.equal(grid.headers.get('x-robots-tag'), 'noindex');
+    assert.equal(rows.headers.get('x-robots-tag'), 'noindex');
     // A table of its own, under the page before's: the rows' styles come in a head, after which
     // the template Remix parses a frame in wouldn't keep rows that weren't in a table. Being a
     // table, it names its columns for a screen reader, in a row that takes no room.
     assert.match(
-      grid.html,
+      rows.html,
       /<\/head><table[^>]*><thead[^>]*><tr>(<th scope="col"[^>]*><span[^>]*>(Date|Show|Venue)<\/span><\/th>){3}<\/tr><\/thead><tbody><tr/
     );
-    assert.doesNotMatch(grid.html, /<html|<body|<title/);
+    assert.doesNotMatch(rows.html, /<html|<body|<title/);
     // The page before ended in 2030, so these rows go on under that year's heading
-    assert.doesNotMatch(textOf(`<body>${grid.html}`), /2030/);
-    assert.match(textOf(`<body>${grid.html}`), /Fourth of July Jam .*Wilco \/ Spoon .*Wilco/);
-    assert.ok(grid.html.includes(`"/shows/history/page/grid?after=cursor-s1&previous=2030-06"`));
+    assert.doesNotMatch(textOf(`<body>${rows.html}`), /2030/);
+    assert.match(textOf(`<body>${rows.html}`), /Fourth of July Jam .*Wilco \/ Spoon .*Wilco/);
+    assert.ok(rows.html.includes(`"/shows/history/page?after=cursor-s1&previous=2030"`));
     // Rows for a frame in a page that has the site's settings already
     assert.deepEqual(
       operations.map((op) => op.operationName),
@@ -1120,12 +1148,10 @@ describe('shows', () => {
     );
     assert.deepEqual(operations[0].variables, { after: 'cursor-s0', first: 50 });
 
-    const list = await page(
-      `${routes.shows.historyPage.href({ year: '2030', view: 'list' })}?after=cursor-s0`
-    );
-    assert.equal(list.status, 200);
-    assert.match(textOf(`<body>${list.html}`), /2030 July .*Fourth of July Jam .*June .*Wilco/);
-    assert.ok(list.html.includes(`"/shows/history/2030/page/list?after=cursor-s1&previous=`));
+    const year = await page(`${routes.shows.historyPage.href({ year: '2030' })}?after=cursor-s0`);
+    assert.equal(year.status, 200);
+    assert.match(textOf(`<body>${year.html}`), /2030 .*Fourth of July Jam .*Wilco/);
+    assert.ok(year.html.includes(`"/shows/history/2030/page?after=cursor-s1&previous=`));
     assert.deepEqual(historyOperation(operations, 'ShowsHistoryPage')?.variables, {
       after: 'cursor-s0',
       first: 50,
@@ -1134,8 +1160,8 @@ describe('shows', () => {
 
     for (const path of [
       '/shows/history/page/table?after=cursor-s0',
-      '/shows/history/20x4/page/grid?after=cursor-s0',
-      '/shows/history/page/grid',
+      '/shows/history/20x4/page?after=cursor-s0',
+      '/shows/history/page',
     ]) {
       assert.equal((await page(path)).status, 404, path);
     }
@@ -1167,6 +1193,22 @@ describe('shows', () => {
       entity: { ...entity, appleMusic: index === 0 ? artwork : null },
     }));
 
+  it('formats counts on both the podium and leaderboard in French', async (t) => {
+    const everyone = [
+      stat(2345, wilco),
+      stat(1800, spoon),
+      stat(1700, artist('Low')),
+      stat(1234, artist('Bedhead')),
+    ];
+    stubGraphQL(t, {
+      App,
+      ShowStats: { leaders: leadersOf(everyone), showStats: everyone, showTotals },
+    });
+    const { html } = await page(routes.fr.shows.stats.href({ entity: 'artist' }));
+    assert.match(html, />2\u202f345</);
+    assert.match(html, />1\u202f234</);
+  });
+
   it('puts the artists we have seen most on a podium, then ranks the rest of the leaders', async (t) => {
     // In GraphQL's order: most first, and a tie by name
     const everyone = [
@@ -1186,7 +1228,7 @@ describe('shows', () => {
     assert.match(html, /<title>Show Stats: Artists » High for This<\/title>/);
     assert.equal(
       meta(html, 'description'),
-      "The artists we've seen live the most, ranked: 249 artists across 458 shows."
+      "The artists we've seen live, ranked by number of shows."
     );
     const body = textOf(html);
     assert.match(body, /Show Stats .*Shows 458 Artists 249 Venues 65 Since 2005/);
@@ -1254,10 +1296,7 @@ describe('shows', () => {
       },
     });
     const { html } = await page(routes.shows.stats.href({ entity: 'venue' }));
-    assert.equal(
-      meta(html, 'description'),
-      "The venues we've seen the most shows at, ranked: 65 venues across 458 shows."
-    );
+    assert.equal(meta(html, 'description'), "The venues we've visited, ranked by number of shows.");
     assert.match(textOf(html), /MSG Number 1 Madison Square Garden New York, NY 42 shows/);
     assert.match(html, /<a href="\/shows\/stats\/venue" aria-current="page"[^>]*>Venues<\/a>/);
     assert.ok(link(html, '/venue/msg') !== undefined);
@@ -1427,9 +1466,11 @@ describe('the podcast', () => {
     assert.match(html, /<title>Podcast: The Podcast » High for This<\/title>/);
     assert.match(textOf(html), /The Podcast · 1 episode Podcast Talking about shows .*Episode One/);
     assert.match(link(html, '/podcast/e1') ?? '', /First line<br \/>Second line/);
-    // Where else to listen: links that are pictures, named for a screen reader
-    assert.match(html, /<a [^>]*aria-label="Listen on Apple Podcasts"/);
-    assert.match(html, /<a [^>]*aria-label="Listen on Spotify"/);
+    assert.match(
+      html,
+      /<a href="https:\/\/podcasts\.apple\.com[^>]*>Listen on Apple Podcasts<\/a>/
+    );
+    assert.match(html, /<a href="https:\/\/open\.spotify\.com[^>]*>Listen on Spotify<\/a>/);
     assert.equal(meta(html, 'description'), 'Talking about shows');
     assert.equal(meta(html, 'og:image'), `${storage}/2024/01/podcast.jpg`);
     assert.equal(meta(html, 'og:url'), 'https://highforthis.com/podcast');
@@ -1446,6 +1487,12 @@ describe('the podcast', () => {
     assert.deepEqual(operations.find((op) => op.operationName === 'Podcasts')?.variables, {
       first: 1000,
     });
+  });
+
+  it('names the podcast links in the language the reader chose', async (t) => {
+    stubGraphQL(t, { App, Podcasts: { podcasts: { edges: [{ node: episode }] } } });
+    const { html } = await page(routes.fr.podcast.index.href());
+    assert.match(textOf(html), /Écouter sur Apple Podcasts Écouter sur Spotify/);
   });
 
   it("leaves the podcast's name out of the title when it is the site's", async (t) => {
@@ -1782,6 +1829,13 @@ const languageMenu = (html: string) =>
     ([, href, lang, name]) => ({ lang, name, href })
   );
 
+const menuFor = (current: Locale, path: string, search = '') =>
+  LOCALES.map((lang) => ({
+    lang,
+    name: LANGUAGE_NAMES[lang],
+    href: lang === current ? undefined : inLocale(path, lang) + search,
+  }));
+
 /** A page's address in each language, as a page in any of them gives it */
 const inEachLanguage = (path: string) => ({
   ...Object.fromEntries(
@@ -1833,11 +1887,7 @@ describe('the pages in Spanish', () => {
     // open across a navigation.
     assert.match(html, /<button type="button" popovertarget="languages" aria-label="Language"/);
     assert.match(html, /<ul id="languages" popover="auto" data-rmx-key="\/posts"/);
-    assert.deepEqual(languageMenu(html), [
-      { lang: 'en', name: 'English', href: undefined },
-      { lang: 'es', name: 'Español', href: '/es/posts' },
-      { lang: 'fr', name: 'Français', href: '/fr/posts' },
-    ]);
+    assert.deepEqual(languageMenu(html), menuFor('en', '/posts'));
     assert.match(html, /<span lang="en" aria-current="true"[^>]*>English</);
     assert.deepEqual(languages(html), inEachLanguage('/posts'));
     assert.equal(languages(html).es, 'https://highforthis.com/es/posts');
@@ -1906,14 +1956,14 @@ describe('the pages in Spanish', () => {
       /120 conciertos a los que hemos asistido Historial de conciertos .*2030 .*04\/07 .*Fourth of July Jam .*14\/06 .*Wilco/
     );
     assert.match(link(html, '/es/shows/history?after=cursor-s1') ?? '', /Más conciertos/);
-    const frame = '/es/shows/history/page/grid?after=cursor-s1&previous=2030-06';
+    const frame = '/es/shows/history/page?after=cursor-s1&previous=2030';
     assert.ok(html.includes(`"${frame}"`));
 
     const rows = await page(frame);
     assert.equal(rows.status, 200);
     assert.match(textOf(`<body>${rows.html}`), /04\/07 .*Fourth of July Jam .*14\/06 .*Wilco/);
     assert.ok(link(rows.html, '/es/venue/bowery-ballroom') !== undefined);
-    assert.ok(rows.html.includes('/es/shows/history/page/grid?after=cursor-s1'));
+    assert.ok(rows.html.includes('/es/shows/history/page?after=cursor-s1'));
     assert.deepEqual(
       internalLinks(rows.html).filter((href) => !href.startsWith('/es/')),
       []
@@ -1921,11 +1971,7 @@ describe('the pages in Spanish', () => {
 
     // Switching languages on a paginated page keeps the cursor in the menu links
     const paged = await page('/es/shows/history?after=cursor-s1');
-    assert.deepEqual(languageMenu(paged.html), [
-      { lang: 'en', name: 'English', href: '/shows/history?after=cursor-s1' },
-      { lang: 'es', name: 'Español', href: undefined },
-      { lang: 'fr', name: 'Français', href: '/fr/shows/history?after=cursor-s1' },
-    ]);
+    assert.deepEqual(languageMenu(paged.html), menuFor('es', '/shows/history', '?after=cursor-s1'));
   });
 
   it("answers in Spanish for a page that isn't there, and sends on in Spanish", async (t) => {
@@ -1980,12 +2026,11 @@ describe('the pages in French', () => {
       /Concerts recommandés .*Juin 2030 14 Ven\. .*Wilco .*Juillet 2030 04 Jeu\. .*Derniers articles/
     );
     assert.match(html, /<button type="button" popovertarget="languages" aria-label="Langue"/);
-    assert.deepEqual(languageMenu(html), [
-      { lang: 'en', name: 'English', href: '/' },
-      { lang: 'es', name: 'Español', href: '/es' },
-      { lang: 'fr', name: 'Français', href: undefined },
-    ]);
-    assert.deepEqual(linksOut(html, 'fr'), ['/', '/es']);
+    assert.deepEqual(languageMenu(html), menuFor('fr', '/'));
+    assert.deepEqual(
+      linksOut(html, 'fr'),
+      LOCALES.filter((locale) => locale !== 'fr').map((locale) => inLocale('/', locale))
+    );
     assert.ok(link(html, '/fr/artist/wilco') !== undefined);
     assert.ok(link(html, '/fr/shows/s3') !== undefined);
   });

@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 
 import {
+  argumentsOf,
   catalog,
+  PLACEHOLDER,
   typeset,
   type CatalogText as Text,
   type SiteKey,
@@ -15,22 +17,7 @@ export type TFunction = (key: string, values?: Record<string, unknown>) => strin
 
 type Entry = Record<string, unknown>;
 
-const PLACEHOLDER = /\{\s*(\w+)\s*(?:,\s*(\w+)\s*)?\}/g;
 const ADMIN_PLACEHOLDER = /\{\{\s*(\w+)\s*(?:,\s*(\w+)\s*)?\}\}/g;
-
-/** Which placeholders of a catalog entry are whole numbers, as its English says */
-function numberArgs(source: Text): Set<string> {
-  const numbers = new Set<string>();
-  const samples = typeof source === 'string' ? [source] : Object.values(source);
-  for (const text of samples) {
-    for (const [, name, type] of text.matchAll(PLACEHOLDER)) {
-      if (type === 'number' || (typeof source !== 'string' && name === 'count')) {
-        numbers.add(name);
-      }
-    }
-  }
-  return numbers;
-}
 
 interface Compiled {
   text: Text;
@@ -40,19 +27,29 @@ interface Compiled {
 const apps = catalog.apps as Record<string, Entry>;
 const web = catalog.web as Record<SiteKey, Entry>;
 
+// Resolve app aliases and the source's argument types just once for all languages.
+const entries = (Object.keys(web) as SiteKey[]).map((key) => {
+  const raw = web[key];
+  const entry = typeof raw.sameAs === 'string' ? apps[raw.sameAs] : raw;
+  const source = entry[DEFAULT_LOCALE] as Text;
+  const numbers = new Set(
+    argumentsOf(source)
+      .filter((arg) => arg.number)
+      .map((arg) => arg.name)
+  );
+  return { key, entry, source, numbers };
+});
+
 const siteTranslators = Object.fromEntries(
   LOCALES.map((locale) => {
     const plurals = new Intl.PluralRules(FORMATS[locale]);
-    const numbers = new Intl.NumberFormat(FORMATS[locale]);
-    const entries = new Map<SiteKey, Compiled>();
-    for (const [key, raw] of Object.entries(web) as [SiteKey, Entry][]) {
-      const entry = typeof raw.sameAs === 'string' ? apps[raw.sameAs] : raw;
-      const source = entry[DEFAULT_LOCALE] as Text;
-      const localized = typeset(locale, (entry[locale] ?? source) as Text);
-      entries.set(key, { text: localized, numbers: numberArgs(source) });
+    const formatter = new Intl.NumberFormat(FORMATS[locale]);
+    const localized = new Map<SiteKey, Compiled>();
+    for (const { key, entry, source, numbers } of entries) {
+      localized.set(key, { text: typeset(locale, (entry[locale] ?? source) as Text), numbers });
     }
     const t: SiteTFunction = (key, values) => {
-      const entry = entries.get(key);
+      const entry = localized.get(key);
       if (!entry) {
         return key;
       }
@@ -63,13 +60,13 @@ const siteTranslators = Object.fromEntries(
       if (!values) {
         return template;
       }
-      return template.replaceAll(PLACEHOLDER, (match, name: string, type?: string) => {
+      return template.replaceAll(PLACEHOLDER, (match, name: string) => {
         const value = values[name];
         if (value === undefined || value === null) {
           return match;
         }
-        return (type === 'number' || entry.numbers.has(name)) && typeof value === 'number'
-          ? numbers.format(value)
+        return entry.numbers.has(name) && typeof value === 'number'
+          ? formatter.format(value)
           : String(value);
       });
     };
