@@ -42,7 +42,7 @@ final class QueryState<Query: GraphQLQuery> where Query.ResponseFormat == Single
             self.data = data
             loadError = nil
         case .failure(let error):
-            Logger.api.error("Load failed: \(error.localizedDescription)")
+            Logger.api.error("Load failed: \(error.localizedDescription, privacy: .public)")
             loadError = error
         }
     }

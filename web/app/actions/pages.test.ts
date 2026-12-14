@@ -672,6 +672,7 @@ describe('artists and venues', () => {
     assert.match(html, /6 Delancey St<br \/>New York, NY 10002/);
     const body = textOf(html);
     assert.match(body, /Capacity: 575/);
+    assert.match(html, /<strong>Capacity:<\/strong> <span[^>]*>575<\/span>/);
     assert.match(body, /Permanently Closed\./);
     assert.match(
       html,
@@ -718,7 +719,7 @@ describe('artists and venues', () => {
     const venue = { ...bowery, capacity: '1,800' };
     stubGraphQL(t, { App, Venue: { apiKeys: {}, venue, shows, attended } });
     const { html } = await page(routes.fr.venue.href({ slug: venue.slug }));
-    assert.match(html, /Capacité\u00a0: 1\u202f800/);
+    assert.match(html, /<strong>Capacité\u00a0:<\/strong> <span[^>]*>1\u202f800<\/span>/);
   });
 
   it('shows a venue’s picture at 640 wide, or the size nearest that, or as it was uploaded', async (t) => {
@@ -1165,6 +1166,20 @@ describe('shows', () => {
     ]) {
       assert.equal((await page(path)).status, 404, path);
     }
+  });
+
+  it('sends a history page that was open before it was one table on to the table', async () => {
+    // Its frame asks by the layout it had, and with the month the page before ended in
+    const list = await page('/shows/history/2030/page/list?after=cursor-s0&previous=2030-06');
+    assert.equal(list.status, 301);
+    assert.equal(
+      list.headers.get('location'),
+      '/shows/history/2030/page?after=cursor-s0&previous=2030'
+    );
+    const grid = await page('/es/shows/history/page/grid?after=cursor-s0');
+    assert.equal(grid.status, 301);
+    assert.equal(grid.headers.get('location'), '/es/shows/history/page?after=cursor-s0');
+    assert.equal((await page('/shows/history/page/grid')).status, 404);
   });
 
   // The stats: the leaders with their artwork and dates, everyone's counts, and the totals

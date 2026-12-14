@@ -97,7 +97,7 @@ final class CursorFeed<Filter: Equatable, Item: FeedItem> {
             loadError = nil
             failedRequest = nil
         } catch {
-            Logger.api.error("Load failed: \(error.localizedDescription)")
+            Logger.api.error("Load failed: \(error.localizedDescription, privacy: .public)")
             loadError = error
             failedRequest = completed.request
         }
