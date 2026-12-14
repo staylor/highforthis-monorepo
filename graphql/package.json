@@ -20,7 +20,7 @@
     "graphql": "16.15.0",
     "ipaddr.js": "2.5.0",
     "jsonwebtoken": "9.0.3",
-    "music-metadata": "12.3.5",
+    "music-metadata": "13.1.0",
     "pg": "8.23.1",
     "remix": "3.4.0",
     "sharp": "0.35.5",
