@@ -36,11 +36,15 @@ jobs:
           elif changed shared/graphql codegen.ts graphql.config.json eslint.config.js knip.json \
             oxfmt.config.ts oxlint.config.ts scripts .editorconfig .gitignore; then
             ci=true
-          # The apps' strings and language lists, which shared's test holds to the string catalog
+          # The apps' strings and language lists, which shared's test holds to the string catalog,
+          # and the apps' sources, where it looks for each string's use and each language's formats
           elif changed apple/HighForThis/Localizable.xcstrings \
             apple/HighForThis.xcodeproj/project.pbxproj \
-            android/core/src/main/res/xml/locales_config.xml \
-            ':(glob)android/*/src/main/res/values*/strings.xml'; then
+            ':(glob)apple/HighForThis/**/*.swift' \
+            ':(glob)apple/HighForThisWatch/**/*.swift' \
+            ':(glob)apple/HighForThisWatchWidgets/**/*.swift' \
+            ':(glob)android/*/src/main/**/*.kt' \
+            ':(glob)android/*/src/main/**/*.xml'; then
             ci=true
           fi
           echo "ci=$ci" >> "$GITHUB_OUTPUT"
