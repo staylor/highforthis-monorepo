@@ -20,7 +20,7 @@ struct PodcastList: View {
                 .accessibilityIdentifier("podcast-\(episode.id)")
             }
         }
-        .navigationTitle(.podcastEpisodes)
+        .navigationTitle(inAppLanguage: .podcastEpisodes)
     }
 
     private func eyebrow(of episode: PodcastsQuery.Data.Podcasts.Edge.Node) -> Text? {

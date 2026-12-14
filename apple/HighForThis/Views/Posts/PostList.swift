@@ -24,7 +24,7 @@ struct PostList: View {
                 .accessibilityIdentifier("post-\(post.slug)")
             }
         }
-        .navigationTitle(.posts)
+        .navigationTitle(inAppLanguage: .posts)
     }
 }
 
