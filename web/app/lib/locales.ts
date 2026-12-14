@@ -43,7 +43,9 @@ export function withoutLocale(pathname: string) {
 
 /** The same page in another language: /shows in Spanish is /es/shows. */
 export function inLocale(pathname: string, locale: Locale) {
-  const path = withoutLocale(pathname);
+  // With one slash at its start. Two would start another site's address, and a link to English
+  // from /es//example.com would otherwise go there.
+  const path = withoutLocale(pathname).replace(/^\/{2,}/, '/');
   if (locale === DEFAULT_LOCALE) {
     return path;
   }
