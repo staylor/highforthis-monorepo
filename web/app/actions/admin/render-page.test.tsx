@@ -75,15 +75,19 @@ describe('renderAdminPage', () => {
     assert.ok(html.includes(translate('users.heading')));
     assert.ok(html.includes(translate('users.all')));
     assert.ok(html.includes(translate('users.add')));
-    // Every section's pages are in the page, for the collapsed rail's flyouts, but only the
-    // current section's are marked to show under it
+    // In the sidebar, the current section's pages sit inline under it without a popover, while
+    // every other section with pages is a popover for hovering (and narrow screens have neither)
     const lists = [...html.matchAll(/<ul\b[^>]*>[\s\S]*?<\/ul>/g)].map(([list]) => list);
     const openingTag = (list?: string) => list?.slice(0, list.indexOf('>')) ?? '';
-    const users = lists.find((list) => list.includes(translate('users.add')));
-    const posts = lists.find((list) => list.includes(translate('posts.all')));
-    assert.match(openingTag(users), /data-current/);
-    assert.ok(posts, "other sections' pages are there for the flyouts");
-    assert.doesNotMatch(openingTag(posts), /data-current/, "and don't show under their section");
+    const sidebarUsers = lists.filter((list) => list.includes(translate('users.add')));
+    const sidebarPosts = lists.filter((list) => list.includes(translate('posts.all')));
+    assert.equal(sidebarUsers.length, 2);
+    assert.equal(sidebarPosts.length, 2);
+    assert.match(openingTag(sidebarUsers[0]), /data-current/);
+    assert.doesNotMatch(openingTag(sidebarUsers[0]), /popover=/);
+    assert.doesNotMatch(openingTag(sidebarPosts[0]), /data-current/);
+    assert.match(openingTag(sidebarPosts[0]), /popover="auto"/);
+    assert.doesNotMatch(openingTag(sidebarPosts[1]), /popover=/, 'narrow menu lists stay inline');
   });
 
   it('collapses the sidebar from a stored choice before first paint, and keeps it', async (t) => {
