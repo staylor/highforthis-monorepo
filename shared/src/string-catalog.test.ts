@@ -488,6 +488,12 @@ describe('problems', () => {
           'shows.year': { en: '<Bold>Year</Bold>', es: '</Bold>Año<Bold>' },
           'shows.number': { en: '<Bold>Number</Bold>', es: '<Bold><strong>Número</strong></Bold>' },
           'shows.history': { en: 'Shows > History', es: 'Conciertos > <em>Historial</em>' },
+          // A < or > that isn't a tag's is text, in a pair as outside one
+          'shows.path': {
+            en: '<Bold>Shows > History</Bold> < <Bold>2030</Bold>',
+            es: '<Bold>Conciertos > Historial</Bold> < <Bold>2030</Bold>',
+          },
+          'shows.first': { en: '<Bold>First</Bold>', es: '<Bold>Primero <Bold>1</Bold></Bold>' },
         },
       }),
       [
@@ -496,6 +502,7 @@ describe('problems', () => {
         'web.shows.year: es has unpaired or nested tags',
         'web.shows.number: es has unpaired or nested tags',
         'web.shows.history: es has the tags </em>, <em>, not none',
+        'web.shows.first: es has unpaired or nested tags',
       ]
     );
   });

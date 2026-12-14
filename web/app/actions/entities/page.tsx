@@ -12,6 +12,7 @@ import { cropFor, externalUrl, uploadUrl } from '#/ui/public/media.ts';
 import { md, pinkButton, text } from '#/ui/public/styles.ts';
 import { SectionHeader } from '#/ui/section-header.tsx';
 import { Attended, attendedFragment, Shows, showsGridFragment } from '#/ui/shows/shows.tsx';
+import { trans } from '#/ui/trans.tsx';
 
 export const artistQuery = gql`
   query Artist($first: Int, $slug: String!) {
@@ -263,11 +264,21 @@ export function VenuePage(handle: Handle<{ data: VenueQuery }>) {
             )}
             {venue.capacity && (
               <p mix={css({ marginBottom: '1.25rem', ...text.sm })}>
-                {t('venues.capacity', {
-                  capacity:
-                    venueCapacity(venue.capacity)?.toLocaleString(FORMATS[locale]) ??
-                    venue.capacity,
-                })}
+                {trans(
+                  t,
+                  'venues.capacity',
+                  {
+                    capacity:
+                      venueCapacity(venue.capacity)?.toLocaleString(FORMATS[locale]) ??
+                      venue.capacity,
+                  },
+                  {
+                    Bold: (children) => <strong>{children}</strong>,
+                    Muted: (children) => (
+                      <span mix={css({ color: 'var(--muted)' })}>{children}</span>
+                    ),
+                  }
+                )}
               </p>
             )}
             {website && (

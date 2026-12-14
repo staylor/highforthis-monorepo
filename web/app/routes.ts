@@ -20,6 +20,9 @@ const pages = {
     // The history's next page, which a lazy frame at the end of each page loads as it nears the
     // screen, appending another table of shows
     historyPage: get('/history(/:year)/page'),
+    // The same page as the history asked for it when it had a table and a list, each with its own
+    // rows (/page/grid). A page that has been open since then still asks that way as it scrolls.
+    historyPageBefore: get('/history(/:year)/page/:view'),
     list: get('/list'),
     stats: get('/stats/:entity'),
     show: get('/:id'),

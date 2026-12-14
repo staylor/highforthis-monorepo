@@ -325,7 +325,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
                 showNowPlaying()
             } catch {
                 guard !Task.isCancelled, !(error is CancellationError) else { return }
-                Logger.carPlay.error("Couldn't load episode: \(error.localizedDescription)")
+                Logger.carPlay.error("Couldn't load episode: \(error.localizedDescription, privacy: .public)")
                 showAlert(error.readerMessage ?? String(inAppLanguage: .couldNotLoad))
             }
         }

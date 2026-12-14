@@ -1029,7 +1029,9 @@
       "translate": false
     },
     "venues.capacity": {
-      "sameAs": "capacity"
+      "en": "<Bold>Capacity:</Bold> <Muted>{capacity}</Muted>",
+      "es": "<Bold>Capacidad:</Bold> <Muted>{capacity}</Muted>",
+      "fr": "<Bold>Capacité :</Bold> <Muted>{capacity}</Muted>"
     },
     "venues.description.been": {
       "en": {

@@ -437,8 +437,14 @@ function textProblems(catalog: Catalog, where: string, entry: Entry, source: Tex
       if (missing.length > 0) {
         found.push(`${at} leaves out ${list(missing)}`);
       }
-      // trans() renders pairs of flat tags. A closing tag on its own would reach the reader.
-      if (/<\/?\w+>/.test(each.replaceAll(/<(\w+)>[^<>]*<\/\1>/g, ''))) {
+      // trans() renders pairs of flat tags, as it finds them. A tag left outside a pair would
+      // reach the reader, and so would one inside it. A < or > that isn't a tag's is text.
+      const pair = /<(\w+)>(.*?)<\/\1>/g;
+      const unrendered = [
+        each.replaceAll(pair, ' '),
+        ...Array.from(each.matchAll(pair), (m) => m[2]),
+      ];
+      if (unrendered.some((part) => /<\/?\w+>/.test(part))) {
         found.push(`${at} has unpaired or nested tags`);
       } else if (tagsOf(each) !== tags) {
         found.push(`${at} has the tags ${tagsOf(each) || 'none'}, not ${tags || 'none'}`);
