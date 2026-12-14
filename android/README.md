@@ -11,9 +11,11 @@ The Android phone, tablet, Android Auto, Android TV and Wear OS apps for [highfo
 | History | The shows we've been to, a year at a time, starting with the most recent                                                                 |
 | Stats   | Who and where we've seen most, and how often, as on the website. On phones (`<600dp`), History's top bar links to Stats instead of a tab |
 
+A menu in the top bar of each tab's first screen has the app's settings: light or dark, and its language, each as the device has it until you choose. From Android 13 the system's settings have the app's language too.
+
 Android Auto (`:app`) provides a two-tab Car App Library interface (`Shows` by day, opening driving directions in the car's navigation app, and `Podcast` episodes playing through the shared Media3 `PodcastPlaybackService`).
 
-Android TV (`:tv`) has no web browser and can't open YouTube, so it leaves out the Videos tab and external links. Focus moves across a top `TabRow` with D-pad navigation; while an episode is loaded, a `Now Playing` tab appears last, and the remote's hardware Play/Pause button toggles playback from any screen.
+Android TV (`:tv`) has no web browser and can't open YouTube, so it leaves out the Videos tab and external links. Focus moves across a top `TabRow` with D-pad navigation; a `Settings` tab has the app's language; while an episode is loaded, a `Now Playing` tab appears last, and the remote's hardware Play/Pause button toggles playback from any screen.
 
 Wear OS (`:wear`) is a standalone watch app with a compact list for Shows, Podcast, Show History, Posts and Stats. It loads directly from the API, opens venues in Maps (`geo:`), and plays episodes on the watch. While an episode is loaded, `Now Playing` appears at the top of the home list. Add the **Next Show** complication or **Next Show** tile to open the next recommended show with the upcoming list one step back.
 

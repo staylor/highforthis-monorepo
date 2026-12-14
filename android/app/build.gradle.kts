@@ -49,6 +49,13 @@ android {
         }
     }
 
+    // The reader can choose the app's language in the app, so a bundle carries every language to every device
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
+
     lint {
         abortOnError = true
         warningsAsErrors = true

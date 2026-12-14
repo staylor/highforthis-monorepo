@@ -68,6 +68,7 @@ import com.highforthis.ui.components.LoadingStateView
 import com.highforthis.ui.components.RetryBanner
 import com.highforthis.ui.components.RowLabel
 import com.highforthis.ui.components.SectionHeading
+import com.highforthis.ui.components.SettingsMenu
 import com.highforthis.ui.components.YearFilterButton
 import com.highforthis.ui.components.isLargeText
 import java.util.Locale
@@ -174,6 +175,9 @@ fun ShowsScreen(
                                 contentDescription = stringResource(R.string.stats),
                             )
                         }
+                    }
+                    if (onBack == null) {
+                        SettingsMenu()
                     }
                 },
             )

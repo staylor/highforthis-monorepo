@@ -57,6 +57,7 @@ enum class TvTab {
     POSTS,
     HISTORY,
     STATS,
+    SETTINGS,
     NOW_PLAYING,
 }
 
@@ -142,6 +143,7 @@ fun HighForThisTvRoot(
                 TvTab.POSTS to mutableStateListOf(),
                 TvTab.HISTORY to mutableStateListOf(),
                 TvTab.STATS to mutableStateListOf(),
+                TvTab.SETTINGS to mutableStateListOf(),
                 TvTab.NOW_PLAYING to mutableStateListOf(),
             )
         }
@@ -164,6 +166,7 @@ fun HighForThisTvRoot(
                 add(TvTab.POSTS)
                 add(TvTab.HISTORY)
                 add(TvTab.STATS)
+                add(TvTab.SETTINGS)
                 if (hasEpisode) add(TvTab.NOW_PLAYING)
             }
         }
@@ -383,6 +386,10 @@ private fun TvContentHost(
                     )
                 }
 
+                TvTab.SETTINGS -> {
+                    TvSettingsScreen(modifier = modifier)
+                }
+
                 TvTab.NOW_PLAYING -> {
                     TvNowPlayingScreen(
                         player = player,
@@ -515,5 +522,6 @@ private fun TvTab.labelRes(): Int =
         TvTab.POSTS -> R.string.posts
         TvTab.HISTORY -> R.string.show_history
         TvTab.STATS -> R.string.stats
+        TvTab.SETTINGS -> R.string.settings
         TvTab.NOW_PLAYING -> R.string.now_playing
     }

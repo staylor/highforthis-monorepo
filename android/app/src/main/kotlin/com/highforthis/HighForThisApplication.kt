@@ -11,6 +11,7 @@ import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.highforthis.core.api.HighForThisClient
 import com.highforthis.core.model.FreshnessPolicy
+import com.highforthis.ui.theme.AppearanceStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -21,6 +22,8 @@ class HighForThisApplication :
     Application(),
     SingletonImageLoader.Factory {
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    val appearance: AppearanceStore by lazy { AppearanceStore(this) }
 
     val freshnessPolicy: FreshnessPolicy by lazy {
         FreshnessPolicy(

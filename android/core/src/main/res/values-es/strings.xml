@@ -86,4 +86,10 @@
         <item quantity="many">%1$d de veces</item>
         <item quantity="other">%1$d veces</item>
     </plurals>
+    <string name="settings">Configuración</string>
+    <string name="appearance">Apariencia</string>
+    <string name="follow_system">Sistema</string>
+    <string name="light">Claro</string>
+    <string name="dark">Oscuro</string>
+    <string name="language">Idioma</string>
 </resources>

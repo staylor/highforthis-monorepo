@@ -85,4 +85,10 @@
         <item quantity="one">%1$d Time</item>
         <item quantity="other">%1$d Times</item>
     </plurals>
+    <string name="settings">Settings</string>
+    <string name="appearance">Appearance</string>
+    <string name="follow_system">System</string>
+    <string name="light">Light</string>
+    <string name="dark">Dark</string>
+    <string name="language">Language</string>
 </resources>

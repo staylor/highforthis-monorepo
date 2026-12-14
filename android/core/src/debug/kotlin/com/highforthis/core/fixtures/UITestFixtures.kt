@@ -45,6 +45,10 @@ object UITestFixtures {
     @Volatile
     var widgetDeepLink: String? = null
 
+    /** Has the app keep its own language, as it does before Android 13, whatever the device runs. */
+    @Volatile
+    var appKeepsLanguage: Boolean = false
+
     @Volatile
     private var audioCacheDir: File? = null
 
