@@ -48,7 +48,7 @@ A few fields say where an app string goes, for the ones that aren't in every app
 | Platform | Files | Who picks the language |
 | --- | --- | --- |
 | Site | `web/app/lib/strings.<language>.json` | The address: `/shows` is English, `/es/shows` Spanish and `/fr/shows` French |
-| Apple apps | `apple/HighForThis/Localizable.xcstrings` | The device |
+| Apple apps | `apple/HighForThis/Localizable.xcstrings` | The device, or the reader in [the app's settings](#the-apps-language) |
 | Android apps | `android/<module>/src/main/res/values[-<language>]/strings.xml` | The device, or the reader in [the app's settings](#the-apps-language) |
 
 They are committed, so Xcode, Gradle and the site read them as they always did and no build runs the generator. It also keeps the languages the Xcode project lists (`knownRegions`), and the ones Android's settings offer for the apps (`android/core/src/main/res/xml/locales_config.xml`), as the catalog's. **Don't edit them**: change the catalog and run `pnpm strings`. `pnpm strings --check` writes nothing and says which files aren't what the catalog makes.
@@ -113,13 +113,14 @@ A page is in the language of its address, and everything on it follows from that
 
 ## The apps' language
 
-The apps have no addresses. The Apple apps take the device's language, and so do the Android apps until the reader chooses another in the app: from the settings menu in the top bar of each tab's first screen on a phone or a tablet, and from the Settings tab on a TV. The watch follows the device. Their dates go through `DateFormats.swift` and `LocalizedDates` (`android/core`), which order a date as the language does.
+The apps have no addresses. They take the device's language until the reader chooses another in the app: from the settings menu in the bar of each tab's first screen on a phone, a tablet or a Mac, and from the Settings tab on a TV. The watch apps follow the device. Their dates go through `DateFormats.swift` and `LocalizedDates` (`android/core`), which order a date as the language does.
 
-Android keeps an app's language itself from Android 13, and offers the same choice in the system's settings. Before that, `AppLanguage` (`android/core`) keeps it, and each activity takes it in `attachBaseContext`. Either way the activity starts again in the language, so a screen needs nothing more than `stringResource` and the locale Compose gives it.
+- **Android** keeps an app's language itself from Android 13, and offers the same choice in the system's settings. Before that, `AppLanguage` (`android/core`) keeps it, and each activity takes it in `attachBaseContext`. Either way the activity starts again in the language, so a screen needs nothing more than `stringResource` and the locale Compose gives it.
+- **Apple** has no such thing, so `AppSettings` keeps the choice where the system reads an app's language when it opens it, and until then gives the app's views their locale. Text in a view follows that at once. Code that looks a string up itself uses `String(inAppLanguage:)`, never `String(localized:)`, which is always in the language the app was opened in. What the system draws, such as the Share sheet, changes the next time the app opens.
 
 ## Adding a language
 
 1. Add its code to the catalog's `languages` and run `pnpm strings`: it lists every string still to translate. Translate them, add the language and its words to [the words](#the-words), and run it again to write the files.
 2. **Site**: add the code to `LOCALES` in `web/app/lib/locales.ts`, with its name in `LANGUAGE_NAMES` and whose dates and numbers it follows in `FORMATS`, and mount its pages in `web/app/routes.ts` (`fr: route('/fr', pages)`). The typecheck asks for each of these, and the router, the header's list of languages and the sitemap follow from the list.
 
-The apps need nothing more. Android looks for a `values-<language>` folder, and Xcode builds every language the string catalog has; `pnpm strings` also adds the language to the ones the Xcode project lists and to `locales_config.xml`. The Android apps' settings list the languages from that file, each by its own name.
+The apps need nothing more. Android looks for a `values-<language>` folder, and Xcode builds every language the string catalog has; `pnpm strings` also adds the language to the ones the Xcode project lists and to `locales_config.xml`. The apps' settings list the languages from those, each by its own name.

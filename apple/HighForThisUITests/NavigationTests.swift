@@ -216,6 +216,48 @@ final class NavigationTests: XCTestCase {
     }
 
     @MainActor
+    func testSettingsChooseTheLanguage() {
+        let app = launch()
+        select("History", in: app)
+        XCTAssertTrue(app.staticTexts["November 2025"].waitForExistence(timeout: 10))
+        choose("Español", in: app)
+        // The screen's title, its dates and the tabs are in Spanish at once, on the same screen.
+        XCTAssertTrue(app.staticTexts["Historial de conciertos"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Noviembre de 2025"].waitForExistence(timeout: 10))
+        screenshot("Spanish", app)
+        select("Podcast", in: app)
+        XCTAssertTrue(app.staticTexts["Episodios del podcast"].waitForExistence(timeout: 10))
+        // "System" is the language the test opened the app in. The appearance's System comes before the language's.
+        choose("Sistema", in: app, match: 1)
+        XCTAssertTrue(app.staticTexts["Podcast Episodes"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor
+    func testSettingsChooseTheAppearance() {
+        let app = launch()
+        XCTAssertTrue(app.staticTexts["Recommended Shows"].waitForExistence(timeout: 10))
+        let devices = isDark(app)
+        // The device's own appearance first, so that "System" afterwards has the other one to come back from.
+        for dark in [devices, !devices] {
+            choose(dark ? "Dark" : "Light", in: app)
+            waitUntil("the screen is \(dark ? "dark" : "light")") { self.isDark(app) == dark }
+            screenshot(dark ? "Dark" : "Light", app)
+        }
+        choose("System", in: app)
+        waitUntil("the screen is as the device is") { self.isDark(app) == devices }
+    }
+
+    /// Opens the menu in the bar of a tab's first screen and takes one of its choices: with `match`, the one that
+    /// comes after others of the same name.
+    @MainActor
+    private func choose(_ choice: String, in app: XCUIApplication, match: Int = 0) {
+        tap(app.buttons["settings"].firstMatch)
+        XCTAssertTrue(app.buttons["Español"].waitForExistence(timeout: 10))
+        screenshot("Settings", app)
+        tap(app.buttons.matching(NSPredicate(format: "label == %@", choice)).element(boundBy: match))
+    }
+
+    @MainActor
     private func launch(scenario: String = "normal", largeText: Bool = false, dark: Bool = false) -> XCUIApplication {
         launchApp(
             scenario: scenario,
@@ -229,9 +271,14 @@ final class NavigationTests: XCTestCase {
         let tabButton = app.tabBars.buttons[tab].firstMatch
         if tabButton.waitForExistence(timeout: 3) {
             tabButton.tap()
-        } else {
-            tap(app.buttons[tab].firstMatch)
+            return
         }
+        // Where the tab bar can't fit every tab, as on an 11-inch iPad held upright, it pages them.
+        let button = app.buttons[tab].firstMatch
+        for page in ["Previous Page", "Next Page"] where !button.exists && app.buttons[page].exists {
+            app.buttons[page].tap()
+        }
+        tap(button)
     }
 
     /// iPad has a Stats tab, and an iPhone's History links to the stats instead.
@@ -241,11 +288,6 @@ final class NavigationTests: XCTestCase {
             select("History", in: app)
             tap(app.buttons["show-stats"])
         } else {
-            // Where the tab bar can't fit every tab, as on an 11-inch iPad held upright, it pages them.
-            let nextPage = app.buttons["Next Page"]
-            if !app.buttons["Stats"].waitForExistence(timeout: 3), nextPage.exists {
-                nextPage.tap()
-            }
             select("Stats", in: app)
         }
         XCTAssertTrue(element("stats-subject", in: app).waitForExistence(timeout: 10))

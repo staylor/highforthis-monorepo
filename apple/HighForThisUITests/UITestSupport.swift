@@ -16,6 +16,35 @@ extension XCTestCase {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
+    #if os(iOS) || os(tvOS)
+    /// Whether the screen is drawn dark: a small copy of it is nearer black than white.
+    @MainActor
+    func isDark(_ app: XCUIApplication) -> Bool {
+        let side = 16
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        guard let image = app.screenshot().image.cgImage,
+            let context = CGContext(
+                data: &pixels, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+        else { return false }
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+        let light = stride(from: 0, to: pixels.count, by: 4).reduce(0) { sum, pixel in
+            sum + Int(pixels[pixel]) + Int(pixels[pixel + 1]) + Int(pixels[pixel + 2])
+        }
+        return light / (side * side * 3) < 128
+    }
+
+    @MainActor
+    func waitUntil(_ what: String, file: StaticString = #filePath, line: UInt = #line, _ condition: () -> Bool) {
+        let deadline = Date.now.addingTimeInterval(10)
+        while !condition() {
+            guard Date.now < deadline else { return XCTFail("Waited 10 seconds until \(what)", file: file, line: line) }
+            RunLoop.current.run(until: .now.addingTimeInterval(0.2))
+        }
+    }
+    #endif
+
     @MainActor
     func screenshot(_ name: String, _ app: XCUIApplication) {
         let attachment = XCTAttachment(screenshot: app.screenshot())

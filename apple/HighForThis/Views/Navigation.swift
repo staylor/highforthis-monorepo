@@ -57,6 +57,7 @@ struct BrowseStack<Root: View>: View {
     /// How many pushes the stack has turned away. Its path doesn't change when it turns one away, so this is what
     /// redraws it then.
     @State private var refusedPushes = 0
+    @Environment(\.locale) private var locale
 
     init(showPlayer: (() -> Void)? = nil, @ViewBuilder root: () -> Root) {
         self.root = root()
@@ -77,12 +78,16 @@ struct BrowseStack<Root: View>: View {
         NavigationStack(path: stackPath) {
             root
                 .modifier(PlayerInset(showPlayer: showPlayer))
+                .settingsInToolbar()
                 .navigationDestination(for: PushedRoute.self) { pushed in
                     destination(pushed.route)
                         .modifier(PlayerInset(showPlayer: showPlayer))
                         .environment(\.navigationDepth, pushed.depth)
                 }
         }
+        // A screen writes its dates, and the words it looks up itself, when it's drawn, so another language draws
+        // the stack's screens again. Its path is kept above, so they're the same screens.
+        .id(locale)
         #if os(watchOS)
         .onOpenURL { url in
             if let link = WatchShowLink(url: url) { path = Self.routes(for: link) }
@@ -137,6 +142,25 @@ struct BrowseStack<Root: View>: View {
         case .stats:
             ShowStats()
         }
+    }
+}
+
+extension View {
+    /// The settings menu in the bar of a tab's first screen. Apple TV has a Settings tab instead, and the watch
+    /// follows its phone.
+    @ViewBuilder fileprivate func settingsInToolbar() -> some View {
+        #if os(iOS)
+        // Opposite the screen's own buttons, which a phone's bar has little room beside.
+        toolbar {
+            ToolbarItem(placement: .topBarLeading) { SettingsMenu() }
+        }
+        #elseif os(macOS)
+        toolbar {
+            ToolbarItem { SettingsMenu() }
+        }
+        #else
+        self
+        #endif
     }
 }
 

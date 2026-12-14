@@ -17,7 +17,7 @@ nonisolated enum EpisodeText {
     static func length(
         seconds: Double?,
         width: Duration.UnitsFormatStyle.UnitWidth,
-        locale: Locale = .autoupdatingCurrent
+        locale: Locale = AppLanguage.locale
     ) -> String? {
         guard let seconds, seconds.isFinite, seconds > 0 else { return nil }
         return Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes], width: width).locale(locale))

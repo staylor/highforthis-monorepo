@@ -13,7 +13,7 @@ struct ShowStats: View {
             let board = StatsBoard(data, subject: subject)
             ScrollView {
                 VStack(alignment: .leading, spacing: 36) {
-                    DetailHeader(eyebrow: Text(.statsEyebrow), title: String(localized: .showStatsTitle)) {
+                    DetailHeader(eyebrow: Text(.statsEyebrow), title: String(inAppLanguage: .showStatsTitle)) {
                         Picker(.statsFor, selection: $subject) {
                             Text(.artists).tag(StatsSubject.artists)
                             Text(.venues).tag(StatsSubject.venues)
@@ -36,7 +36,7 @@ struct ShowStats: View {
                 .frame(maxWidth: .infinity)
             }
         }
-        .detailTitle(String(localized: .showStatsTitle))
+        .detailTitle(String(inAppLanguage: .showStatsTitle))
     }
 }
 
@@ -46,9 +46,9 @@ private struct StatsTotals: View {
 
     private var tiles: [StatsTotal] {
         var tiles = [
-            StatsTotal(label: .shows, value: totals.shows.formatted()),
-            StatsTotal(label: .artists, value: totals.artists.formatted()),
-            StatsTotal(label: .venues, value: totals.venues.formatted()),
+            StatsTotal(label: .shows, value: totals.shows.formatted(.number.locale(AppLanguage.locale))),
+            StatsTotal(label: .artists, value: totals.artists.formatted(.number.locale(AppLanguage.locale))),
+            StatsTotal(label: .venues, value: totals.venues.formatted(.number.locale(AppLanguage.locale))),
         ]
         if let year = totals.firstYear {
             tiles.append(StatsTotal(label: .since, value: String(year)))
@@ -186,7 +186,7 @@ private struct StatsLeaderRow: View {
 
     /// Where a venue is, and the years of the first show and the latest.
     private var detail: String {
-        leader.place.map { String(localized: .placeAndYears($0, leader.yearsText)) } ?? leader.yearsText
+        leader.place.map { String(inAppLanguage: .placeAndYears($0, leader.yearsText)) } ?? leader.yearsText
     }
 
     private var count: some View {

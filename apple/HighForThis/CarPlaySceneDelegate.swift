@@ -19,8 +19,8 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     private let podcastFeed = Feeds.podcasts()
     private let player = PodcastPlayer.shared
     private let client = ApolloClient.highForThis
-    private let shows = CPListTemplate(title: String(localized: .recommendedShows), sections: [])
-    private let episodes = CPListTemplate(title: String(localized: .podcastEpisodes), sections: [])
+    private let shows = CPListTemplate(title: String(inAppLanguage: .recommendedShows), sections: [])
+    private let episodes = CPListTemplate(title: String(inAppLanguage: .podcastEpisodes), sections: [])
     /// The shows list's rows, kept from one update of the list to the next while CarPlay is connected, so an update
     /// gives CarPlay the rows it already has, with the pictures they've been given, rather than new ones.
     private var showRows: [ShowRowKey: CPListItem] = [:]
@@ -40,9 +40,9 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         scene = templateApplicationScene
         self.interfaceController = interfaceController
         connection += 1
-        shows.tabTitle = String(localized: .shows)
+        shows.tabTitle = String(inAppLanguage: .shows)
         shows.tabImage = UIImage(systemName: "calendar")
-        episodes.tabTitle = String(localized: .podcast)
+        episodes.tabTitle = String(inAppLanguage: .podcast)
         episodes.tabImage = UIImage(systemName: "mic.circle")
         // Only failures from here on are news to the driver.
         playbackFailed = player.error != nil
@@ -124,7 +124,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
             sections = [CPListSection(items: days.flatMap(\.shows).map { row(for: $0, dated: true, reusing: previousRows) })]
         }
         shows.updateSections(sections + footer)
-        shows.emptyViewTitleVariants = [String(localized: showFeed.hasLoaded ? .noRecommendedShows : .loading)]
+        shows.emptyViewTitleVariants = [String(inAppLanguage: showFeed.hasLoaded ? .noRecommendedShows : .loading)]
         fetchArtwork()
     }
 
@@ -132,7 +132,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     private func row(for show: ShowList_show, dated: Bool, reusing previousRows: [ShowRowKey: CPListItem]) -> CPListItem {
         let key = ShowRowKey(id: show.id, dated: dated)
         let venue = show.venue.name
-        let detail = dated ? String(localized: .dateAndVenue(show.venueDay.formatted(.showDay), venue)) : venue
+        let detail = dated ? String(inAppLanguage: .dateAndVenue(show.venueDay.formatted(.showDay), venue)) : venue
         let item: CPListItem
         if let previous = previousRows[key] {
             item = previous
@@ -207,7 +207,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         Task {
             defer { completion() }
             if await !scene.open(directions, options: nil) {
-                showAlert(String(localized: .directionsUnavailable))
+                showAlert(String(inAppLanguage: .directionsUnavailable))
             }
         }
     }
@@ -220,7 +220,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
             items.append(footer)
         }
         episodes.updateSections(items.isEmpty ? [] : [CPListSection(items: items)])
-        episodes.emptyViewTitleVariants = [String(localized: podcastFeed.hasLoaded ? .noPodcastEpisodes : .loading)]
+        episodes.emptyViewTitleVariants = [String(inAppLanguage: podcastFeed.hasLoaded ? .noPodcastEpisodes : .loading)]
     }
 
     private func makeItem(for episode: PodcastsQuery.Data.Podcasts.Edge.Node) -> CPListItem {
@@ -242,7 +242,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         if let error = feed.error {
             // Retrying clears the error, so this row is replaced by Load More, or by nothing, while it runs.
             let item = CPListItem(
-                text: String(localized: .tryAgain),
+                text: String(inAppLanguage: .tryAgain),
                 detailText: error.localizedDescription,
                 image: UIImage(systemName: "exclamationmark.triangle")
             )
@@ -255,7 +255,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
             return item
         }
         guard feed.hasNextPage else { return nil }
-        let item = CPListItem(text: String(localized: feed.isLoading ? .loading : .loadMore), detailText: nil)
+        let item = CPListItem(text: String(inAppLanguage: feed.isLoading ? .loading : .loadMore), detailText: nil)
         item.isEnabled = !feed.isLoading
         item.handler = { _, completion in
             Task {
@@ -276,11 +276,11 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
             defer { completion() }
             do {
                 guard let podcast = try await client.data(for: PodcastQuery(id: id)).podcast else {
-                    showAlert(String(localized: .notFound))
+                    showAlert(String(inAppLanguage: .notFound))
                     return
                 }
                 guard let episode = PodcastPlayer.Episode(podcast) else {
-                    showAlert(String(localized: .audioUnavailable))
+                    showAlert(String(inAppLanguage: .audioUnavailable))
                     return
                 }
                 player.play(episode)
@@ -296,7 +296,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     private func alertPlaybackFailure() {
         let failed = player.error != nil
         if failed, !playbackFailed {
-            showAlert(String(localized: .playbackUnavailable))
+            showAlert(String(inAppLanguage: .playbackUnavailable))
         }
         playbackFailed = failed
     }
@@ -308,7 +308,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
 
     private func showAlert(_ message: String) {
         guard let interfaceController else { return }
-        let dismiss = CPAlertAction(title: String(localized: .done), style: .cancel) { [weak self] _ in
+        let dismiss = CPAlertAction(title: String(inAppLanguage: .done), style: .cancel) { [weak self] _ in
             self?.interfaceController?.dismissTemplate(animated: true, completion: nil)
         }
         // CarPlay presents one template at a time.

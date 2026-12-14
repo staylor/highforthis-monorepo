@@ -171,16 +171,67 @@ final class TVNavigationTests: XCTestCase {
     }
 
     @MainActor
+    func testSettingsChooseTheLanguage() {
+        let app = launch()
+        select("Settings", in: app)
+        // Focus comes down from the tabs to the first choice, and on down the list.
+        press(.down, untilFocusIsOn: row("language-es", in: app), times: 8)
+        remote.press(.select)
+        // The tabs and the list are in Spanish at once, and focus stays on the choice.
+        XCTAssertTrue(app.buttons["Configuración"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Idioma"].waitForExistence(timeout: 10))
+        waitForFocus(on: row("language-es", in: app))
+        XCTAssertTrue(element("language-es", in: app).isSelected)
+        screenshot("Spanish Settings", app)
+        // The other tabs' screens are drawn again in it, dates and all.
+        press(.up, untilFocusIsOn: app.buttons["Configuración"], times: 8)
+        select("Historial", in: app, among: Self.spanishTabs)
+        XCTAssertTrue(app.staticTexts["Noviembre de 2025"].waitForExistence(timeout: 10))
+        screenshot("Spanish History", app)
+        select("Configuración", in: app, among: Self.spanishTabs)
+        press(.down, untilFocusIsOn: row("language-system", in: app), times: 8)
+        remote.press(.select)
+        XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor
+    func testSettingsChooseTheAppearance() {
+        let app = launch()
+        select("Settings", in: app)
+        let devices = isDark(app)
+        // Focus comes down from the tabs to the first choice, System, which is over Light, which is over Dark.
+        let choices = ["appearance-system", "appearance-light", "appearance-dark"]
+        var focused = 0
+        press(.down, untilFocusIsOn: row(choices[focused], in: app))
+        func choose(_ choice: Int) {
+            press(choice > focused ? .down : .up, untilFocusIsOn: row(choices[choice], in: app))
+            focused = choice
+            remote.press(.select)
+        }
+        // The device's own appearance first, so that "System" afterwards has the other one to come back from.
+        for dark in [devices, !devices] {
+            choose(dark ? 2 : 1)
+            waitUntil("the screen is \(dark ? "dark" : "light")") { self.isDark(app) == dark }
+            screenshot(dark ? "Dark Settings" : "Light Settings", app)
+        }
+        choose(0)
+        waitUntil("the screen is as the device is") { self.isDark(app) == devices }
+    }
+
+    @MainActor
     private func launch(scenario: String = "normal") -> XCUIApplication {
         let app = launchApp(scenario: scenario)
         XCTAssertTrue(app.buttons["Shows"].waitForExistence(timeout: 20))
         return app
     }
 
+    private static let tabs = ["Shows", "Podcast", "Posts", "History", "Stats", "Settings", "Now Playing"]
+    private static let spanishTabs = ["Conciertos", "Podcast", "Artículos", "Historial", "Estadísticas", "Configuración", "Reproduciendo"]
+
     /// Focus starts in the tab bar, and moving it across the tabs selects them.
     @MainActor
-    private func select(_ tab: String, in app: XCUIApplication) {
-        let tabs = ["Shows", "Podcast", "Posts", "History", "Stats", "Now Playing"].filter { app.buttons[$0].exists }
+    private func select(_ tab: String, in app: XCUIApplication, among names: [String] = tabs) {
+        let tabs = names.filter { app.buttons[$0].exists }
         let target = app.buttons[tab]
         guard let index = tabs.firstIndex(of: tab) else { return XCTFail("No \(tab) tab") }
         for _ in tabs.indices where !target.hasFocus {

@@ -11,6 +11,7 @@ struct HighForThisApp: App {
     #endif
     @Environment(\.scenePhase) private var scenePhase
     @State private var freshness = Freshness()
+    @State private var settings = AppSettings.shared
 
     init() {
         URLCache.shared = URLCache(memoryCapacity: 32 * 1024 * 1024, diskCapacity: 256 * 1024 * 1024)
@@ -32,16 +33,26 @@ struct HighForThisApp: App {
             ContentView()
                 .environment(PodcastPlayer.shared)
                 .environment(freshness)
-                #if DEBUG
-            .preferredColorScheme(UITestFixtures.isEnabled && ProcessInfo.processInfo.environment["UI_TEST_DARK"] == "1" ? .dark : nil)
-                #endif
+                .environment(settings)
+                // Words in views follow this at once. The rest of the app reads `AppLanguage`.
+                .environment(\.locale, settings.locale)
+                .preferredColorScheme(colorScheme)
         }
         .onChange(of: scenePhase) { _, phase in
             Task { await freshness.appIsActive(phase == .active) }
         }
         #if os(macOS)
         .defaultSize(width: 900, height: 720)
+        .commands { SettingsCommands(settings: settings) }
         #endif
+    }
+
+    /// Light or dark as the reader chose, or nil for the device's.
+    private var colorScheme: ColorScheme? {
+        #if DEBUG
+        if UITestFixtures.isEnabled, ProcessInfo.processInfo.environment["UI_TEST_DARK"] == "1" { return .dark }
+        #endif
+        return settings.appearance.colorScheme
     }
 }
 

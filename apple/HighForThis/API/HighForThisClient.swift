@@ -37,5 +37,5 @@ nonisolated extension ApolloClient {
 
 nonisolated struct MissingDataError: LocalizedError {
     // Xcode 26's generated string symbols are main-actor isolated.
-    var errorDescription: String? { String(localized: "missingData") }
+    var errorDescription: String? { String(inAppLanguage: "missingData") }
 }
