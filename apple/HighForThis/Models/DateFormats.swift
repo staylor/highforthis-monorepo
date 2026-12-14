@@ -28,7 +28,7 @@ nonisolated struct VenueDay: Hashable, Comparable {
 nonisolated extension FormatStyle where Self == Date.FormatStyle {
     static var showDay: Self { label(.dateTime.weekday(.abbreviated).month(.abbreviated).day().year()) }
     static var showMonth: Self { label(.dateTime.month(.wide).year()) }
-    static var showDayNumber: Self { .dateTime.day(.twoDigits) }
+    static var showDayNumber: Self { .dateTime.day(.twoDigits).locale(AppLanguage.locale) }
     static var showWeekday: Self { label(.dateTime.weekday(.abbreviated)) }
     static var showSpokenDay: Self { label(.dateTime.weekday(.wide).month(.wide).day()) }
 
@@ -44,10 +44,10 @@ nonisolated extension FormatStyle where Self == Date.FormatStyle {
     static var postedDay: Self { inNewYork(label(.dateTime.month(.wide).day().year())) }
 }
 
-/// The style for a date that stands on its own as a label or a heading, so it starts with a capital in
-/// the languages that write days and months in lower case: "Diciembre de 2026".
-private nonisolated func label(_ style: Date.FormatStyle) -> Date.FormatStyle {
-    var style = style
+/// The style for a date that stands on its own as a label or a heading, in the app's language. It starts with a
+/// capital in the languages that write days and months in lower case: "Diciembre de 2026".
+private nonisolated func label(_ style: Date.FormatStyle, in locale: Locale = AppLanguage.locale) -> Date.FormatStyle {
+    var style = style.locale(locale)
     style.capitalizationContext = .beginningOfSentence
     return style
 }
@@ -60,8 +60,8 @@ private nonisolated func inNewYork(_ style: Date.FormatStyle) -> Date.FormatStyl
     return style
 }
 
-nonisolated func venueScheduleLabel(day: String, time: String?, locale: Locale = .current) -> String? {
-    var style = label(Date.FormatStyle.dateTime.weekday(.wide).month(.wide).day().year().locale(locale))
+nonisolated func venueScheduleLabel(day: String, time: String?, locale: Locale = AppLanguage.locale) -> String? {
+    var style = label(.dateTime.weekday(.wide).month(.wide).day().year(), in: locale)
     if time != nil { style = style.hour().minute() }
     return formatVenueClock(day: day, time: time, style: style)
 }

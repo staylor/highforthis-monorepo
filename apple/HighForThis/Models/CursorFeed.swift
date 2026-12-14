@@ -103,5 +103,5 @@ final class CursorFeed<Filter: Equatable, Item: FeedItem> {
 }
 
 nonisolated struct PaginationError: LocalizedError {
-    var errorDescription: String? { String(localized: "couldNotLoadNextPage") }
+    var errorDescription: String? { String(inAppLanguage: "couldNotLoadNextPage") }
 }

@@ -79,7 +79,7 @@ struct SectionHeading: View {
             Text(title)
                 .font(.title3.weight(.black))
                 .textCase(.uppercase)
-                .accessibilityLabel(String(localized: title))
+                .accessibilityLabel(String(inAppLanguage: title))
                 .accessibilityAddTraits(.isHeader)
             note?
                 .font(.subheadline)

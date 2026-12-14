@@ -54,6 +54,6 @@ struct YearFilter: View {
     }
 
     private var selectionTitle: String {
-        selection.map(String.init) ?? String(localized: .allYears)
+        selection.map(String.init) ?? String(inAppLanguage: .allYears)
     }
 }

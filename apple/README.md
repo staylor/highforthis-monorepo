@@ -11,6 +11,8 @@ The iPhone, iPad, Mac, Apple TV and Apple Watch app for [highforthis.com](https:
 | History | The shows we've been to, a year at a time, starting with the most recent                                                              |
 | Stats   | Who and where we've seen most, and how often, as on the website. On iPhone and narrow iPads, History links to them                    |
 
+A menu in the bar of each tab's first screen has the app's settings: light or dark, and its language, each as the device has it until you choose. A Mac has them under View in its menu bar too, and Apple TV in a Settings tab.
+
 Apple TV has no web browser and can't open YouTube, so it leaves out the Videos tab and links to websites. While an episode is loaded, a Now Playing tab holds the player, and the remote's Play/Pause button controls it.
 
 In CarPlay, the app lists the recommended shows, by day, which open directions to their venues in Maps, and the podcast episodes, which play in Now Playing. CarPlay needs the CarPlay audio entitlement (`com.apple.developer.carplay-audio`) on the app ID.

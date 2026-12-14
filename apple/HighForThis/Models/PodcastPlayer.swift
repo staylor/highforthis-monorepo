@@ -391,5 +391,5 @@ private actor PlaybackAudioSession {
 nonisolated enum PlaybackError: LocalizedError {
     case unavailable
 
-    var errorDescription: String? { String(localized: "playbackUnavailable") }
+    var errorDescription: String? { String(inAppLanguage: "playbackUnavailable") }
 }

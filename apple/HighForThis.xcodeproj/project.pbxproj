@@ -125,6 +125,7 @@
 				Models/CarPlayArtwork.swift,
 				Models/ImageCache.swift,
 				Views/Podcasts/PlaybackControls.swift,
+				Views/Settings/SettingsMenu.swift,
 				Views/Shared/FlowLayout.swift,
 				Views/Stats/ShowStats.swift,
 			);
@@ -144,6 +145,7 @@
 				API/HighForThisClient.swift,
 				Fixtures/UITestFixtures.swift,
 				Localizable.xcstrings,
+				Models/AppLanguage.swift,
 				Models/DateFormats.swift,
 				Models/NextShowMemory.swift,
 				Models/ShowSummary.swift,

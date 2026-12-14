@@ -77,6 +77,13 @@ struct ContentView: View {
                 }
             }
             #if os(tvOS)
+            // A gear without its name, as the system's own apps have a magnifying glass for Search: with a sixth
+            // name the bar is too wide for its tabs in Spanish and in French, and scrolls them.
+            Tab(value: .settings) {
+                SettingsList()
+            } label: {
+                Image(systemName: "gearshape").accessibilityLabel(.settings)
+            }
             // While an episode is loaded, the player is a tab of its own. It comes last, because adding a tab
             // before the others resets their navigation.
             if player.episode != nil {
@@ -109,9 +116,9 @@ struct ContentView: View {
 }
 
 private enum AppTab: Hashable {
-    case nowPlaying, shows, podcast, videos, posts, history, stats
+    case nowPlaying, shows, podcast, videos, posts, history, stats, settings
 }
 
 #Preview {
-    ContentView().environment(PodcastPlayer())
+    ContentView().environment(PodcastPlayer()).environment(AppSettings(defaults: nil))
 }
