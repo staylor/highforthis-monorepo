@@ -1179,6 +1179,7 @@ describe('shows', () => {
     const grid = await page('/es/shows/history/page/grid?after=cursor-s0');
     assert.equal(grid.status, 301);
     assert.equal(grid.headers.get('location'), '/es/shows/history/page?after=cursor-s0');
+    assert.equal((await page('/shows/history/20x4/page/grid?after=cursor-s0')).status, 404);
     assert.equal((await page('/shows/history/page/grid')).status, 404);
   });
 

@@ -78,12 +78,15 @@ class HighForThisClient(
 
         currentCoroutineContext().ensureActive()
 
-        val failure = response.errors?.firstOrNull()?.let { GraphQLErrorException(it.message) } ?: response.exception
+        val failure =
+            response.errors?.firstOrNull()?.let { GraphQLErrorException(it.message) }
+                ?: response.exception
+                ?: if (response.data == null) MissingDataException() else null
         if (failure != null) {
             logger.log(Level.WARNING, "Couldn't load ${query.name()}", failure)
             throw failure
         }
-        val data = response.data ?: throw MissingDataException()
+        val data = checkNotNull(response.data)
 
         if (!response.isFromCache) {
             try {
@@ -101,6 +104,12 @@ class HighForThisClient(
 
     suspend fun clearCache() {
         apolloClient.apolloStore.clearAll()
+    }
+
+    internal fun missingData(query: Query<*>): Nothing {
+        val failure = MissingDataException()
+        logger.log(Level.WARNING, "Couldn't load ${query.name()}", failure)
+        throw failure
     }
 
     override fun close() {

@@ -78,7 +78,7 @@ private struct NextShowProvider: TimelineProvider {
             memory.save(to: .standard)
             return NextShowEntry(date: .now, show: show.map { FeaturedShow($0) })
         } catch {
-            Logger.api.error("Couldn't load next show: \(error.localizedDescription)")
+            Logger.api.error("Couldn't load next show: \(error.localizedDescription, privacy: .public)")
             // The show the last fetch found, rather than none, until its day has passed
             if recordFailure {
                 memory.failed()

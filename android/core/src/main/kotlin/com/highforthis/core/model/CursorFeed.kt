@@ -1,6 +1,8 @@
 package com.highforthis.core.model
 
 import com.highforthis.core.api.CachePolicy
+import java.util.logging.Level
+import java.util.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -262,6 +264,7 @@ class CursorFeed<Filter, Item>(
             val nextCursor = page.endCursor
             if (nextCursor.isNullOrEmpty() || nextCursor in cursorSet) {
                 val paginationError = PaginationException()
+                logger.log(Level.WARNING, "Couldn't load next page", paginationError)
                 failedRequest = request
                 loadError = paginationError
                 _state.value =
@@ -303,5 +306,9 @@ class CursorFeed<Filter, Item>(
                 hasNextPage = page.hasNextPage,
                 error = null,
             )
+    }
+
+    companion object {
+        private val logger = Logger.getLogger("CursorFeed")
     }
 }

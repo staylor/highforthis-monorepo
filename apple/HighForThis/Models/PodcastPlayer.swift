@@ -161,7 +161,7 @@ final class PodcastPlayer {
         let sessionControl = sessionControl
         Task {
             do { try await sessionControl(false, revision) } catch {
-                Logger.playback.error("Couldn't release audio session: \(error.localizedDescription)")
+                Logger.playback.error("Couldn't release audio session: \(error.localizedDescription, privacy: .public)")
             }
         }
     }
@@ -277,7 +277,7 @@ final class PodcastPlayer {
     private func fail(_ error: any Error) {
         pause()
         self.error = error
-        Logger.playback.error("Playback failed: \(error.localizedDescription)")
+        Logger.playback.error("Playback failed: \(error.localizedDescription, privacy: .public)")
     }
 
     #if !os(macOS)

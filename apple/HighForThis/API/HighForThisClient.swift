@@ -27,7 +27,7 @@ nonisolated extension ApolloClient {
             do {
                 try await store.withinReadWriteTransaction { try await $0.write(data: data, for: query) }
             } catch {
-                Logger.api.error("Couldn't cache \(Query.operationName, privacy: .public): \(error.localizedDescription)")
+                Logger.api.error("Couldn't cache \(Query.operationName, privacy: .public): \(error.localizedDescription, privacy: .public)")
             }
         }
         try Task.checkCancellation()
