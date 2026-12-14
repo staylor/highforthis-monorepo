@@ -17,13 +17,14 @@ import { Icon } from './public/icon.tsx';
 import { NavCollapse } from './public/nav-collapse.tsx';
 
 // A sidebar on wide screens and a menu under the header on narrow ones. The menu is a
-// <details> element, so it opens without JavaScript. On wide screens the sidebar collapses to a
-// rail of icons (NavCollapse), where a section's pages open beside it on hover or focus.
+// <details> element, so it opens without JavaScript. On wide screens, other sections' pages open
+// beside the sidebar as a popover on hover; when the sidebar collapses to a rail of icons
+// (NavCollapse), every section's pages open beside it on hover or focus.
 
 /** While the wide-screen sidebar is collapsed: `data-nav="collapsed"` on <html>. */
 const collapsed = ':where(html[data-nav="collapsed"]) &';
 const railWidth = '4rem';
-const sidebarWidth = '16rem';
+const sidebarWidth = '12.5rem';
 const widthTransition = { transitionDuration: '200ms', transitionTimingFunction: 'var(--ease)' };
 
 const borderColor = { borderColor: 'oklch(92.2% 0 none / 0.8)' };
@@ -43,7 +44,10 @@ const sectionLink = css({
   '&:focus-visible': { boxShadow: '0 0 0 2px var(--pink)' },
   color: 'var(--neutral-600)',
   '&:visited': { color: 'var(--neutral-600)' },
-  '&:hover': { backgroundColor: 'var(--neutral-100)', color: 'var(--neutral-900)' },
+  '&:hover, &:has(+ :popover-open)': {
+    backgroundColor: 'var(--neutral-100)',
+    color: 'var(--neutral-900)',
+  },
   '&[aria-current="page"]': {
     backgroundColor: 'rgb(229 0 130 / 0.1)',
     color: 'var(--pink-text)',
@@ -73,51 +77,65 @@ const sectionButton = css({
   fontFamily: 'inherit',
 });
 
-// A page within the current section
+// A page within a section, inline under the current section or in a section's popover
 const pageLink = css({
   display: 'block',
   borderRadius: '0.375rem',
   padding: '0.25rem 0.5rem',
   ...text.sm,
   textDecoration: 'none',
+  ...colorTransition,
+  outline: 'none',
+  '&:focus-visible': { boxShadow: '0 0 0 2px var(--pink)' },
   color: 'var(--neutral-500)',
-  '&:hover': { color: 'var(--neutral-900)' },
+  '&:hover': { backgroundColor: 'var(--neutral-100)', color: 'var(--neutral-900)' },
   '&[aria-current="page"]': { fontWeight: 600, color: 'var(--neutral-900)' },
 });
 
-// A section and its pages (data-section marks it for the pages' flyout)
-const sectionItem = css({ position: 'relative' });
-
-// A section's pages, under it while it's the current section. In the collapsed rail they open
-// beside any section that's hovered or holds focus. Every rule is in this one style: each css()
-// style is its own cascade layer, so a parent's style couldn't override `display` here.
+// A section's pages: inline under it while it's the current section, and a top-layer popover
+// beside the sidebar when another section is hovered (or any section in the collapsed rail).
+// Every rule is in this one style: each css() style is its own cascade layer, so a parent's style
+// couldn't override `display` here.
 const pageList = css({
   display: 'none',
   flexDirection: 'column',
   gap: '0.125rem',
   marginBlock: '0.125rem 0.25rem',
   marginLeft: '2.5rem',
-  '&[data-current]': { display: 'flex' },
-  [lg]: {
-    [collapsed]: {
-      '&[data-current]': { display: 'none' },
-      // As specific as the rule above and after it, so a hovered current section opens too
-      ':where([data-section]:hover, [data-section]:focus-within) > &[class]': {
-        position: 'absolute',
-        top: 0,
-        left: '100%',
-        zIndex: 50,
-        display: 'flex',
-        marginBlock: 0,
-        marginLeft: '0.5rem',
-        minWidth: '11rem',
-        borderRadius: '0.75rem',
-        border: '1px solid',
-        ...borderColor,
-        backgroundColor: '#fff',
-        padding: '0.5rem',
-        boxShadow: 'var(--shadow-xl)',
-      },
+  '&[data-current]:not([popover])': {
+    display: 'flex',
+    [lg]: { [collapsed]: { display: 'none' } },
+  },
+  '&[popover]': {
+    position: 'fixed',
+    inset: 'auto',
+    margin: 0,
+    height: 'auto',
+    minWidth: '11rem',
+    overflow: 'visible',
+    borderRadius: '0.75rem',
+    border: '1px solid',
+    ...borderColor,
+    backgroundColor: '#fff',
+    padding: '0.5rem',
+    boxShadow: 'var(--shadow-xl)',
+    '@supports (position-area: block-end)': {
+      // Sits just past the labels in the expanded sidebar, and outside the rail when collapsed
+      marginInlineStart: '-4rem',
+      positionArea: 'inline-end span-block-end',
+      positionTryFallbacks: 'flip-block',
+      [lg]: { [collapsed]: { marginInlineStart: '0.5rem' } },
+    },
+    // Bridges the gap from the section so the pointer can cross into the popover
+    '&::before': {
+      content: '""',
+      position: 'absolute',
+      insetBlock: 0,
+      insetInlineEnd: '100%',
+      inlineSize: '0.75rem',
+    },
+    [lg]: {
+      '&:popover-open': { display: 'flex' },
     },
   },
 });
@@ -134,10 +152,10 @@ const flyoutTitle = css({
   [lg]: { [collapsed]: { display: 'block' } },
 });
 
-function SectionLink(handle: Handle<{ section: NavSection }>) {
+function SectionLink(handle: Handle<{ section: NavSection; anchor?: string }>) {
   return () => {
     const { t, url, siteUrl } = getAdmin(handle);
-    const { section } = handle.props;
+    const { section, anchor } = handle.props;
     const active = isSectionActive(section, url.pathname);
 
     if (section.site) {
@@ -160,14 +178,23 @@ function SectionLink(handle: Handle<{ section: NavSection }>) {
         </form>
       );
     }
+    const anchorTarget = anchor && section.pages ? anchor : undefined;
     return (
-      <div mix={sectionItem} data-section>
+      <div mix={anchorTarget ? css({ anchorName: anchorTarget }) : undefined} data-section>
         <a href={href} aria-current={active ? 'page' : undefined} mix={sectionLink}>
           <Icon name={section.icon} size="1.25rem" />
           <span mix={label}>{t(section.label)}</span>
         </a>
         {section.pages ? (
-          <ul mix={pageList} data-current={active ? '' : undefined}>
+          <ul
+            mix={[
+              pageList,
+              anchorTarget &&
+                css({ '@supports (position-area: block-end)': { positionAnchor: anchorTarget } }),
+            ]}
+            data-current={active ? '' : undefined}
+            popover={anchorTarget && !active ? 'auto' : undefined}
+          >
             <li mix={flyoutTitle} aria-hidden="true">
               {t(section.label)}
             </li>
@@ -196,9 +223,10 @@ const navGroup = css({
   '& + &': { marginTop: '0.5rem', borderTop: '1px solid', ...borderColor, paddingTop: '0.5rem' },
 });
 
-function NavList(handle: Handle) {
+function NavList(handle: Handle<{ sidebar?: boolean }>) {
   return () => {
     const { t } = getAdmin(handle);
+    const { sidebar } = handle.props;
     return (
       <nav
         aria-label={t('nav.menu')}
@@ -209,14 +237,15 @@ function NavList(handle: Handle) {
           gap: '0.25rem',
           overflowY: 'auto',
           padding: '0.75rem 0.5rem',
-          // The rail's flyouts reach past its edge
-          [lg]: { [collapsed]: { overflowY: 'visible' } },
         })}
       >
-        {adminNav.map((group) => (
+        {adminNav.map((group, groupIndex) => (
           <div mix={navGroup}>
-            {group.map((section) => (
-              <SectionLink section={section} />
+            {group.map((section, sectionIndex) => (
+              <SectionLink
+                section={section}
+                anchor={sidebar ? `--nav-${groupIndex}-${sectionIndex}` : undefined}
+              />
             ))}
           </div>
         ))}
@@ -310,13 +339,17 @@ export function AdminShell(handle: Handle<{ children?: RemixNode }>) {
               [lg]: { [collapsed]: { justifyContent: 'center', paddingInline: 0 } },
             })}
           >
-            <Brand />
+            <Brand styles={text.lg} />
           </div>
-          <NavList />
+          <NavList sidebar />
           <div
             mix={css({ flexShrink: 0, borderTop: '1px solid', ...borderColor, padding: '0.5rem' })}
           >
-            <NavCollapse collapseLabel={t('nav.collapse')} expandLabel={t('nav.expand')} />
+            <NavCollapse
+              collapseLabel={t('nav.collapse')}
+              expandLabel={t('nav.expand')}
+              pathname={url.pathname}
+            />
           </div>
         </aside>
         <div
