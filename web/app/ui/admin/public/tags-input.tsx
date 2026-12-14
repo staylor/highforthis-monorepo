@@ -79,14 +79,11 @@ export const TagsInput = clientEntry(
               wideInput,
               ref((node: HTMLInputElement) => (field = node)),
               on('keydown', (event) => {
-                if (event.key !== 'Enter') {
+                if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) {
                   return;
                 }
                 // Enter adds a tag instead of submitting the form, once IME composition is done
                 event.preventDefault();
-                if (event.isComposing || event.keyCode === 229) {
-                  return;
-                }
                 const input = event.currentTarget;
                 const tag = input.value.trim();
                 const key = tagKey(tag);
