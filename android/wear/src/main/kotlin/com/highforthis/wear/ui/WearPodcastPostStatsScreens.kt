@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.TextDefaults
 import com.highforthis.api.PodcastQuery
 import com.highforthis.api.PostQuery
 import com.highforthis.api.ShowStatsQuery
@@ -209,7 +210,14 @@ fun WearPodcastDetailScreen(
             WearScreenList(modifier = modifier) {
                 item(key = "header") {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .testTag("detail-header")
+                                .minimumVerticalContentPadding(
+                                    TextDefaults.minimumTopListContentPadding,
+                                    TextDefaults.minimumBottomListContentPadding,
+                                ).padding(horizontal = 4.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         if (!eyebrow.isNullOrBlank()) {
@@ -218,7 +226,8 @@ fun WearPodcastDetailScreen(
                                 fontSize = 11.sp,
                                 color = WearColors.Accent,
                                 textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth(),
+                                // The top of a round screen is narrow, and a date is long in some languages
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                             )
                         }
                         Text(
@@ -259,7 +268,14 @@ fun WearPodcastDetailScreen(
                             fontSize = 13.sp,
                             lineHeight = 18.sp,
                             color = WearColors.OnSurface,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .testTag("episode-description")
+                                    .minimumVerticalContentPadding(
+                                        TextDefaults.minimumTopListContentPadding,
+                                        TextDefaults.minimumBottomListContentPadding,
+                                    ).padding(horizontal = 4.dp),
                         )
                     }
                 }
@@ -443,7 +459,14 @@ fun WearPostDetailScreen(
             WearScreenList(modifier = modifier) {
                 item(key = "header") {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .testTag("detail-header")
+                                .minimumVerticalContentPadding(
+                                    TextDefaults.minimumTopListContentPadding,
+                                    TextDefaults.minimumBottomListContentPadding,
+                                ).padding(horizontal = 4.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         if (!date.isNullOrBlank()) {
@@ -452,7 +475,8 @@ fun WearPostDetailScreen(
                                 fontSize = 11.sp,
                                 color = WearColors.Accent,
                                 textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth(),
+                                // The top of a round screen is narrow, and a date is long in some languages
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                             )
                         }
                         Text(
@@ -478,7 +502,13 @@ fun WearPostDetailScreen(
                 items(items = visibleBlocks, key = { "block-${it.index}" }) { indexedBlock ->
                     WearPostBlockView(
                         block = indexedBlock.value,
-                        modifier = Modifier.testTag("post-block-${indexedBlock.index}"),
+                        modifier =
+                            Modifier
+                                .testTag("post-block-${indexedBlock.index}")
+                                .minimumVerticalContentPadding(
+                                    TextDefaults.minimumTopListContentPadding,
+                                    TextDefaults.minimumBottomListContentPadding,
+                                ),
                     )
                 }
             }

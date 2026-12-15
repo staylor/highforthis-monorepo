@@ -42,6 +42,7 @@ import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.SwipeToDismissBox
 import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.TextDefaults
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import com.highforthis.api.ArtistQuery
@@ -387,7 +388,14 @@ fun WearShowDetailScreen(
             WearScreenList(modifier = modifier) {
                 item(key = "header") {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .testTag("detail-header")
+                                .minimumVerticalContentPadding(
+                                    TextDefaults.minimumTopListContentPadding,
+                                    TextDefaults.minimumBottomListContentPadding,
+                                ).padding(horizontal = 4.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Text(
@@ -701,7 +709,13 @@ fun WearVenueDetailScreen(
                             fontSize = 12.sp,
                             color = WearColors.OnSurfaceVariant,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .minimumVerticalContentPadding(
+                                        TextDefaults.minimumTopListContentPadding,
+                                        TextDefaults.minimumBottomListContentPadding,
+                                    ).padding(horizontal = 6.dp),
                         )
                     }
                 }

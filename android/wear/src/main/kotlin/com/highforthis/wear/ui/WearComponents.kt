@@ -67,6 +67,7 @@ import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.ScrollIndicator
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.TextDefaults
 import androidx.wear.compose.material3.TitleCard
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
@@ -241,7 +242,7 @@ fun TransformingLazyColumnItemScope.WearRowCard(
 }
 
 @Composable
-fun WearPlaybackControls(
+fun TransformingLazyColumnItemScope.WearPlaybackControls(
     episode: PlayableEpisode,
     player: PodcastPlayer,
     modifier: Modifier = Modifier,
@@ -255,7 +256,7 @@ fun WearPlaybackControls(
     val playPauseLabel = stringResource(if (isPlaying) R.string.pause else R.string.play)
 
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -415,7 +416,14 @@ fun WearLoadFailedView(
     WearScreenList(modifier = modifier) {
         item(key = "failed-header") {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .testTag("failed-header")
+                        .minimumVerticalContentPadding(
+                            TextDefaults.minimumTopListContentPadding,
+                            TextDefaults.minimumBottomListContentPadding,
+                        ),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
@@ -466,7 +474,7 @@ fun WearLoadFailedView(
 }
 
 @Composable
-fun WearRetryCard(
+fun TransformingLazyColumnItemScope.WearRetryCard(
     error: Throwable,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
@@ -477,7 +485,8 @@ fun WearRetryCard(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
                 .background(WearColors.ErrorContainer)
-                .padding(10.dp),
+                .padding(10.dp)
+                .minimumVerticalContentPadding(CardDefaults.minimumVerticalListContentPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -510,13 +519,33 @@ fun WearRetryCard(
 }
 
 @Composable
-fun WearEmptyMessage(
+fun TransformingLazyColumnItemScope.WearEmptyMessage(
+    message: String,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+) {
+    WearMessage(
+        message = message,
+        modifier =
+            modifier.minimumVerticalContentPadding(
+                TextDefaults.minimumTopListContentPadding,
+                // Some of the space below the words is the message's own.
+                TextDefaults.minimumBottomListContentPadding - MESSAGE_VERTICAL_PADDING,
+            ),
+        icon = icon,
+    )
+}
+
+private val MESSAGE_VERTICAL_PADDING = 16.dp
+
+@Composable
+private fun WearMessage(
     message: String,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
 ) {
     Column(
-        modifier = modifier.fillMaxWidth().padding(vertical = 16.dp, horizontal = 8.dp),
+        modifier = modifier.fillMaxWidth().padding(vertical = MESSAGE_VERTICAL_PADDING, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -541,7 +570,7 @@ fun WearEmptyMessage(
 fun WearNotFoundView(modifier: Modifier = Modifier) {
     ScreenScaffold(modifier = modifier) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            WearEmptyMessage(
+            WearMessage(
                 message = stringResource(R.string.not_found),
                 icon = Icons.AutoMirrored.Filled.HelpOutline,
             )
