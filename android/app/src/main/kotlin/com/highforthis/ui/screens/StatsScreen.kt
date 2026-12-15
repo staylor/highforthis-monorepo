@@ -78,6 +78,7 @@ import com.highforthis.ui.components.RetryBanner
 import com.highforthis.ui.components.SectionHeading
 import com.highforthis.ui.components.SettingsMenu
 import com.highforthis.ui.components.isLargeText
+import com.highforthis.ui.components.withoutBottom
 import com.highforthis.ui.theme.EditorialTypography
 import kotlinx.coroutines.launch
 
@@ -145,6 +146,7 @@ fun StatsScreen(
             )
         },
     ) { innerPadding ->
+        val bottomInset = innerPadding.calculateBottomPadding()
         PullToRefreshBox(
             isRefreshing = snapshot.isLoading && snapshot.data != null,
             onRefresh = {
@@ -153,7 +155,7 @@ fun StatsScreen(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .padding(innerPadding),
+                    .padding(innerPadding.withoutBottom()),
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 val data = snapshot.data
@@ -203,7 +205,7 @@ fun StatsScreen(
                                     .fillMaxSize()
                                     .verticalScroll(scrollState)
                                     .padding(horizontal = 16.dp, vertical = 12.dp)
-                                    .padding(bottom = if (snapshot.visibleError != null) 72.dp else 24.dp),
+                                    .padding(bottom = bottomInset + if (snapshot.visibleError != null) 72.dp else 24.dp),
                             contentAlignment = Alignment.TopCenter,
                         ) {
                             Column(
@@ -253,7 +255,7 @@ fun StatsScreen(
                                 queryState.load(StatsBoard.DEFAULT_LEADER_LIMIT, refresh = true)
                             }
                         },
-                        modifier = Modifier.align(Alignment.BottomCenter),
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomInset),
                     )
                 }
             }

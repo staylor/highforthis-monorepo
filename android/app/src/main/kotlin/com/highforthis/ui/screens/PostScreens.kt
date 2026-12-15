@@ -96,6 +96,7 @@ import com.highforthis.ui.components.SettingsMenu
 import com.highforthis.ui.components.WebsiteButton
 import com.highforthis.ui.components.buildLexicalAnnotatedString
 import com.highforthis.ui.components.isLargeText
+import com.highforthis.ui.components.withoutBottom
 import java.util.UUID
 import kotlinx.coroutines.launch
 
@@ -130,6 +131,7 @@ fun PostsScreen(
             )
         },
     ) { innerPadding ->
+        val bottomInset = innerPadding.calculateBottomPadding()
         val isRefreshing = snapshot.isLoading && snapshot.hasLoaded && !snapshot.isLoadingMore
         PullToRefreshBox(
             isRefreshing = isRefreshing,
@@ -137,7 +139,7 @@ fun PostsScreen(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .padding(innerPadding),
+                    .padding(innerPadding.withoutBottom()),
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 when {
@@ -157,7 +159,7 @@ fun PostsScreen(
                         LazyColumn(
                             state = listState,
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(bottom = if (snapshot.error != null) 88.dp else 24.dp),
+                            contentPadding = PaddingValues(bottom = bottomInset + if (snapshot.error != null) 88.dp else 24.dp),
                         ) {
                             if (snapshot.items.isEmpty()) {
                                 item(key = "empty") {
@@ -217,7 +219,7 @@ fun PostsScreen(
                     RetryBanner(
                         error = snapshot.error!!,
                         onRetry = { scope.launch { feed.retry() } },
-                        modifier = Modifier.align(Alignment.BottomCenter),
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomInset),
                     )
                 }
             }
@@ -284,13 +286,14 @@ fun PostDetailScreen(
             )
         },
     ) { innerPadding ->
+        val bottomInset = innerPadding.calculateBottomPadding()
         PullToRefreshBox(
             isRefreshing = snapshot.isLoading && snapshot.data != null,
             onRefresh = { scope.launch { queryState.load(slug, refresh = true) } },
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .padding(innerPadding),
+                    .padding(innerPadding.withoutBottom()),
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 when {
@@ -321,7 +324,7 @@ fun PostDetailScreen(
                                     start = 16.dp,
                                     end = 16.dp,
                                     top = 12.dp,
-                                    bottom = if (snapshot.visibleError != null) 88.dp else 32.dp,
+                                    bottom = bottomInset + if (snapshot.visibleError != null) 88.dp else 32.dp,
                                 ),
                             verticalArrangement = Arrangement.spacedBy(20.dp),
                         ) {
@@ -358,7 +361,7 @@ fun PostDetailScreen(
                     RetryBanner(
                         error = snapshot.visibleError!!,
                         onRetry = { scope.launch { queryState.load(slug, refresh = true) } },
-                        modifier = Modifier.align(Alignment.BottomCenter),
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomInset),
                     )
                 }
             }

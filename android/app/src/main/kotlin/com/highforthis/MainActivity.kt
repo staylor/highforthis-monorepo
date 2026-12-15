@@ -12,6 +12,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.highforthis.core.api.HighForThisClient
 import com.highforthis.core.model.WebDeepLink
@@ -19,6 +20,7 @@ import com.highforthis.core.playback.PodcastPlayerRegistry
 import com.highforthis.core.settings.AppLanguage
 import com.highforthis.ui.DeepLinkRequest
 import com.highforthis.ui.HighForThisRoot
+import com.highforthis.ui.WideLayoutMinWidth
 import com.highforthis.ui.theme.Appearance
 import com.highforthis.ui.theme.HighForThisTheme
 
@@ -51,16 +53,30 @@ class MainActivity : ComponentActivity() {
                     Appearance.LIGHT -> false
                     Appearance.DARK -> true
                 }
+            val tabsAtBottom = LocalWindowInfo.current.containerDpSize.width < WideLayoutMinWidth
             // The system bars' icons are light or dark as the app is, which needn't be as the device is. The
-            // scrims are the ones enableEdgeToEdge() draws behind a three-button navigation bar.
-            LaunchedEffect(darkTheme) {
+            // scrims are the ones enableEdgeToEdge() draws behind a three-button navigation bar. The tab bar's
+            // own color is behind those buttons where it's at the bottom, and a scrim would only cut it off.
+            LaunchedEffect(darkTheme, tabsAtBottom) {
                 enableEdgeToEdge(
                     statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { darkTheme },
                     navigationBarStyle =
-                        SystemBarStyle.auto(
-                            lightScrim = Color.argb(0xe6, 0xFF, 0xFF, 0xFF),
-                            darkScrim = Color.argb(0x80, 0x1b, 0x1b, 0x1b),
-                        ) { darkTheme },
+                        when {
+                            !tabsAtBottom -> {
+                                SystemBarStyle.auto(
+                                    lightScrim = Color.argb(0xe6, 0xFF, 0xFF, 0xFF),
+                                    darkScrim = Color.argb(0x80, 0x1b, 0x1b, 0x1b),
+                                ) { darkTheme }
+                            }
+
+                            darkTheme -> {
+                                SystemBarStyle.dark(Color.TRANSPARENT)
+                            }
+
+                            else -> {
+                                SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                            }
+                        },
                 )
             }
             val freshnessGeneration by app.freshnessPolicy.generation.collectAsStateWithLifecycle()

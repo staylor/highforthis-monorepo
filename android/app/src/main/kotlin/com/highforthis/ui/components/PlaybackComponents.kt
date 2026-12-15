@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -232,6 +234,7 @@ private fun PlaybackPosition(
 fun MiniPlayerBar(
     player: PodcastPlayer,
     onOpenNowPlaying: () -> Unit,
+    windowInsets: WindowInsets,
     modifier: Modifier = Modifier,
 ) {
     val status by player.status.collectAsStateWithLifecycle()
@@ -248,6 +251,7 @@ fun MiniPlayerBar(
         Row(
             modifier =
                 Modifier
+                    .windowInsetsPadding(windowInsets)
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 56.dp)
                     .padding(horizontal = 12.dp, vertical = 4.dp),

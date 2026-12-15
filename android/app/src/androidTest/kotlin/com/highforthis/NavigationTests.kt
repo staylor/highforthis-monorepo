@@ -28,6 +28,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
@@ -241,6 +243,26 @@ class NavigationTests {
             val top = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
             assertTrue("Settings at ${settings.top} overlaps the status bar ending at $top", settings.top >= top)
         }
+    }
+
+    /** The tabs are below the list on a phone. On a tablet only the system's navigation bar is, which is see-through. */
+    @Test
+    fun listsReachTheTabsOrTheBottomOfTheWindow() {
+        launch()
+        waitForTag("load-more")
+        val list = composeRule.onNode(hasScrollToIndexAction()).getUnclippedBoundsInRoot()
+        val tabs = composeRule.onAllNodesWithTag("bottom-nav").fetchSemanticsNodes()
+        val end =
+            if (tabs.isEmpty()) {
+                composeRule
+                    .onAllNodes(isRoot())
+                    .onFirst()
+                    .getUnclippedBoundsInRoot()
+                    .bottom
+            } else {
+                composeRule.onNodeWithTag("bottom-nav").getUnclippedBoundsInRoot().top
+            }
+        assertEquals(end.value, list.bottom.value, 1f)
     }
 
     @Test

@@ -67,6 +67,7 @@ import com.highforthis.ui.components.PlaybackControls
 import com.highforthis.ui.components.RetryBanner
 import com.highforthis.ui.components.RowLabel
 import com.highforthis.ui.components.SettingsMenu
+import com.highforthis.ui.components.withoutBottom
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -97,6 +98,7 @@ fun PodcastsScreen(
             )
         },
     ) { innerPadding ->
+        val bottomInset = innerPadding.calculateBottomPadding()
         val isRefreshing = snapshot.isLoading && snapshot.hasLoaded && !snapshot.isLoadingMore
         PullToRefreshBox(
             isRefreshing = isRefreshing,
@@ -104,7 +106,7 @@ fun PodcastsScreen(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .padding(innerPadding),
+                    .padding(innerPadding.withoutBottom()),
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 when {
@@ -124,7 +126,7 @@ fun PodcastsScreen(
                         LazyColumn(
                             state = listState,
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(bottom = if (snapshot.error != null) 88.dp else 24.dp),
+                            contentPadding = PaddingValues(bottom = bottomInset + if (snapshot.error != null) 88.dp else 24.dp),
                         ) {
                             if (snapshot.items.isEmpty()) {
                                 item(key = "empty") {
@@ -184,7 +186,7 @@ fun PodcastsScreen(
                     RetryBanner(
                         error = snapshot.error!!,
                         onRetry = { scope.launch { feed.retry() } },
-                        modifier = Modifier.align(Alignment.BottomCenter),
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomInset),
                     )
                 }
             }
@@ -251,13 +253,14 @@ fun PodcastDetailScreen(
             )
         },
     ) { innerPadding ->
+        val bottomInset = innerPadding.calculateBottomPadding()
         PullToRefreshBox(
             isRefreshing = snapshot.isLoading && snapshot.data != null,
             onRefresh = { scope.launch { queryState.load(podcastId, refresh = true) } },
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .padding(innerPadding),
+                    .padding(innerPadding.withoutBottom()),
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 when {
@@ -298,7 +301,7 @@ fun PodcastDetailScreen(
                                     .fillMaxSize()
                                     .verticalScroll(scrollState)
                                     .padding(horizontal = 16.dp, vertical = 16.dp)
-                                    .padding(bottom = if (snapshot.visibleError != null) 72.dp else 16.dp),
+                                    .padding(bottom = bottomInset + if (snapshot.visibleError != null) 72.dp else 16.dp),
                             contentAlignment = Alignment.TopCenter,
                         ) {
                             Column(
@@ -355,7 +358,7 @@ fun PodcastDetailScreen(
                     RetryBanner(
                         error = snapshot.visibleError!!,
                         onRetry = { scope.launch { queryState.load(podcastId, refresh = true) } },
-                        modifier = Modifier.align(Alignment.BottomCenter),
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomInset),
                     )
                 }
             }
