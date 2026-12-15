@@ -393,6 +393,7 @@ describe('storeFile', () => {
     expect(copy.mock.calls.map(([, options]) => options)).toEqual(
       names.map((name) => ({
         destination: path.posix.join(stored.destination, name),
+        metadata: { cacheControl: 'public, max-age=31536000, immutable' },
         preconditionOpts: { ifGenerationMatch: 0 },
       }))
     );

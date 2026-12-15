@@ -55,7 +55,8 @@ Both Node services emit structured JSON logs. When an `OTEL_EXPORTER_OTLP_ENDPOI
 | `pnpm test:graphql`             | Run GraphQL workspace tests                                |
 | `pnpm test:web`                 | Run web workspace tests                                    |
 | `pnpm test:browser`             | Run web's in-browser tests, such as the post editor's      |
-| `pnpm test:e2e`                 | Run the end-to-end tests of the admin (see below)          |
+| `pnpm test:e2e`                 | Run the end-to-end and WCAG accessibility tests (see below) |
+| `pnpm test:lighthouse`          | Run Lighthouse 13 audits against public and seeded pages   |
 | `pnpm e2e:admin`                | Create the local test admin, or reset its password         |
 | `pnpm typecheck`                | Type-check all workspaces                                  |
 

@@ -55,6 +55,11 @@ interface ArtworkImage {
   id: string;
 }
 
+interface ImageSource {
+  id: string;
+  src: (targetWidth: number) => string;
+}
+
 interface DisplayImage {
   id: string;
   src: string;
@@ -132,8 +137,11 @@ const stackSize = {
   height: '7rem',
 } satisfies Styles;
 
-function displayImage(image: ArtworkImage, targetWidth: number): DisplayImage {
-  return { id: image.id, src: uploadUrl(image.destination, cropFor(image, targetWidth).fileName) };
+function imageSource(image: ArtworkImage): ImageSource {
+  return {
+    id: image.id,
+    src: (targetWidth) => uploadUrl(image.destination, cropFor(image, targetWidth).fileName),
+  };
 }
 
 function hashString(value: string) {
@@ -145,32 +153,40 @@ function hashString(value: string) {
   return hash >>> 0;
 }
 
-function randomizeImages(images: DisplayImage[], seed: string) {
+function randomizeImages(images: ImageSource[], seed: string) {
   return images.toSorted(
     (first, second) => hashString(`${seed}:${first.id}`) - hashString(`${seed}:${second.id}`)
   );
 }
 
-function postImages(post: PostArtwork_PostFragment, targetWidth: number, seed: string) {
+function postImageSources(post: PostArtwork_PostFragment, seed: string) {
   const editorImages = (post.editorState?.root?.children ?? []).flatMap((node) => {
     if (node && 'album' in node && node.album?.artwork.url) {
+      const { url } = node.album.artwork;
       return [
-        { id: `album-${node.album.id}`, src: artworkUrl(node.album.artwork.url, targetWidth) },
+        {
+          id: `album-${node.album.id}`,
+          src: (targetWidth: number) => artworkUrl(url, targetWidth),
+        },
       ];
     }
-    return node && 'image' in node && node.image ? displayImage(node.image, targetWidth) : [];
+    return node && 'image' in node && node.image ? imageSource(node.image) : [];
   });
   const preferredImages = editorImages.length
     ? [...new Map(editorImages.map((image) => [image.id, image])).values()]
-    : (post.featuredMedia ?? []).flatMap((media) =>
-        'crops' in media ? displayImage(media, targetWidth) : []
-      );
+    : (post.featuredMedia ?? []).flatMap((media) => ('crops' in media ? imageSource(media) : []));
 
   return randomizeImages(preferredImages, seed);
 }
 
-function Collage(images: DisplayImage[]) {
-  const visibleImages = images.slice(0, 5);
+function Collage(sources: ImageSource[], options: { lazy: boolean; priority: boolean }) {
+  const visible = sources.slice(0, 5);
+  // A single picture fills the card, and the first of three fills its tall half; the smaller cells
+  // fit the 300-wide crop.
+  const visibleImages: DisplayImage[] = visible.map(({ id, src }, index) => ({
+    id,
+    src: src(visible.length === 1 || (visible.length === 3 && index === 0) ? 640 : 300),
+  }));
 
   return (
     <div
@@ -187,11 +203,21 @@ function Collage(images: DisplayImage[]) {
         )
       )}
     >
-      {visibleImages.map(({ id, src }, index) => (
-        <div key={id} mix={collageItem}>
-          <img alt="" mix={collageImage} loading={index === 0 ? 'eager' : 'lazy'} src={src} />
-        </div>
-      ))}
+      {visibleImages.map(({ id, src }, index) => {
+        const highPriority = options.priority && index === 0;
+        const lazy = options.lazy && !options.priority;
+        return (
+          <div key={id} mix={collageItem}>
+            <img
+              alt=""
+              mix={collageImage}
+              fetchPriority={highPriority ? 'high' : undefined}
+              loading={lazy ? 'lazy' : undefined}
+              src={src}
+            />
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -252,19 +278,29 @@ function Stack(images: DisplayImage[]) {
   );
 }
 
+export function hasPostArtwork(post: PostArtwork_PostFragment) {
+  return postImageSources(post, '').length > 0;
+}
+
 export function PostArtwork(
   handle: Handle<{
     post: PostArtwork_PostFragment;
     seed: string;
     variant: 'collage' | 'stack';
+    /** Waits until the card is near the screen; off for the first row of the posts page. */
+    lazy?: boolean;
+    /** Prioritizes the first picture of the first post on the posts page. */
+    priority?: boolean;
   }>
 ) {
   return () => {
-    const { post, seed, variant } = handle.props;
-    const images = postImages(post, variant === 'collage' ? 640 : 300, seed);
-    if (images.length === 0) {
+    const { post, seed, variant, lazy = true, priority = false } = handle.props;
+    const sources = postImageSources(post, seed);
+    if (sources.length === 0) {
       return null;
     }
-    return variant === 'collage' ? Collage(images) : Stack(images);
+    return variant === 'collage'
+      ? Collage(sources, { lazy, priority })
+      : Stack(sources.map(({ id, src }) => ({ id, src: src(300) })));
   };
 }

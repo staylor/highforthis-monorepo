@@ -1,23 +1,33 @@
 import type { Handle } from 'remix/component';
 import { ImportMap } from 'remix/component/server';
 
-import { scriptEntry } from '#/assets.ts';
+import { fontHrefs, scriptEntry } from '#/assets.ts';
 import { srOnly } from '#/ui/public/styles.ts';
 
 import { ANNOUNCER_ID } from './public/announce.ts';
 
 // What the site's document and the admin's both have.
 
-/** The fonts, from Google, and the favicon. */
-export function Fonts() {
+/** Preloads the Latin fonts shown above the fold, and links the favicon. */
+export function Fonts(handle: Handle<{ title?: boolean }>) {
   return () => (
     <>
-      <link rel="preconnect" href="https://fonts.googleapis.com" />
-      <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
       <link
-        rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Bungee+Shade&family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap"
+        rel="preload"
+        href={fontHrefs.body}
+        as="font"
+        type="font/woff2"
+        crossOrigin="anonymous"
       />
+      {handle.props.title && (
+        <link
+          rel="preload"
+          href={fontHrefs.title}
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
+      )}
       <link rel="shortcut icon" href="/favicon.png" type="image/png" />
     </>
   );

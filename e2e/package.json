@@ -6,10 +6,14 @@
   "type": "module",
   "scripts": {
     "e2e": "bash run test",
+    "lighthouse": "bash run lighthouse",
+    "lighthouse:url": "node lighthouse.ts",
     "test:ui": "bash run ui",
     "typecheck": "tsgo"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.2"
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.2",
+    "lighthouse": "13.8.0"
   }
 }

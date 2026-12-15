@@ -430,9 +430,12 @@ function PodiumPlace(handle: Handle<{ leader: Leader; place: number; entity: Sta
           <img
             mix={[podiumArt, winner && winnerArt]}
             src={artworkUrl(artwork.url, winner ? 440 : 320)}
+            srcset={`${artworkUrl(artwork.url, 176)} 176w, ${artworkUrl(artwork.url, winner ? 440 : 320)} ${winner ? 440 : 320}w`}
+            sizes={winner ? '(min-width: 48rem) 11rem, 5.5rem' : '(min-width: 48rem) 8rem, 5.5rem'}
             alt=""
             width={winner ? 440 : 320}
             height={winner ? 440 : 320}
+            fetchPriority={winner ? 'high' : undefined}
           />
         ) : (
           <span mix={[monogram, winner && winnerMonogram]} aria-hidden="true">

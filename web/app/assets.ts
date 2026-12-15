@@ -58,6 +58,9 @@ export const assets = createAssetServer({
   allowPackages: ['remix', '@simplewebauthn/browser', ...lexicalPackages],
   // Tests, and what only tests use, such as the editor's (app/ui/admin/public/editor/*.fixtures.ts)
   denyFiles: ['app/**/*.test.*', 'app/**/*.fixtures.*'],
+  files: {
+    extensions: ['.woff2'],
+  },
   sourceMaps: isDevelopment ? 'external' : undefined,
   minify: !isDevelopment,
   fingerprint: isProduction,
@@ -87,4 +90,9 @@ const baseStylesheet = await assets.getHref('app/styles/public/base.css');
 export const stylesheetHrefs = {
   site: [baseStylesheet, await assets.getHref('app/styles/public/site.css')],
   admin: [baseStylesheet, await assets.getHref('app/styles/public/admin.css')],
+};
+
+export const fontHrefs = {
+  body: await assets.getHref('app/styles/public/fonts/inter-latin.woff2'),
+  title: await assets.getHref('app/styles/public/fonts/bungee-shade-latin.woff2'),
 };

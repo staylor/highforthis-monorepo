@@ -56,6 +56,7 @@
     "test:web": "pnpm --filter @highforthis/web test",
     "test:browser": "NODE_ENV=test node web/node_modules/remix/dist/cli-entry.js test --type browser 'web/app/**/*.test.browser.{ts,tsx}'",
     "test:e2e": "pnpm --filter @highforthis/e2e e2e",
+    "test:lighthouse": "pnpm --filter @highforthis/e2e lighthouse",
     "e2e:admin": "bash e2e/run admin",
     "typecheck": "pnpm --filter @highforthis/shared build && pnpm -r typecheck"
   }

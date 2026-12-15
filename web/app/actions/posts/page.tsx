@@ -6,7 +6,7 @@ import type { PostQuery, PostsQuery } from '#/types/graphql.ts';
 import { getApp } from '#/ui/app-context.tsx';
 import { Link } from '#/ui/link.tsx';
 import { PageHeader } from '#/ui/page-header.tsx';
-import { PostArtwork, postArtworkFragment } from '#/ui/post-artwork.tsx';
+import { hasPostArtwork, PostArtwork, postArtworkFragment } from '#/ui/post-artwork.tsx';
 import { PostContent } from '#/ui/post-content.tsx';
 import { card, cardGrid, cardSummary, cardTitle, merge, text } from '#/ui/public/styles.ts';
 import { videoFragment } from '#/ui/videos.tsx';
@@ -43,6 +43,7 @@ export function PostsPage(
 
   return () => {
     const { posts, artworkSeed } = handle.props;
+    const firstArtwork = posts.edges.findIndex(({ node }) => hasPostArtwork(node));
     return (
       <article>
         <PageHeader
@@ -51,7 +52,7 @@ export function PostsPage(
           title={t('posts.heading')}
         />
         <div mix={css(cardGrid)}>
-          {posts.edges.map(({ node }) => (
+          {posts.edges.map(({ node }, index) => (
             <Link
               href={pages.post.href({ slug: node.slug })}
               mix={css(merge(card, { overflow: 'hidden', borderRadius: '0.75rem' }))}
@@ -63,7 +64,13 @@ export function PostsPage(
                   backgroundColor: 'var(--neutral-950)',
                 })}
               >
-                <PostArtwork post={node} seed={`${artworkSeed}:${node.id}`} variant="collage" />
+                <PostArtwork
+                  post={node}
+                  seed={`${artworkSeed}:${node.id}`}
+                  variant="collage"
+                  priority={index === firstArtwork}
+                  lazy={index >= 3}
+                />
               </div>
               <div lang={english} mix={css({ padding: '1rem' })}>
                 <h2 mix={css({ ...cardTitle, ...text.base })}>{node.title}</h2>

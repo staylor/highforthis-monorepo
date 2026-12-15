@@ -306,6 +306,7 @@ export function PostContent(
                   alt=""
                   width={640}
                   height={640}
+                  fetchPriority={idx === firstImage ? 'high' : undefined}
                   loading={idx === firstImage ? undefined : 'lazy'}
                   decoding="async"
                 />
@@ -346,6 +347,7 @@ export function PostContent(
               src={uploadUrl(image.destination, crop.fileName)}
               width={crop.width ?? undefined}
               height={crop.height ?? undefined}
+              fetchPriority={idx === firstImage ? 'high' : undefined}
               loading={idx === firstImage ? undefined : 'lazy'}
               decoding="async"
             />
