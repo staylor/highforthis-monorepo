@@ -11,6 +11,51 @@ struct PodcastPlayerTests {
         PodcastPlayer.Episode(id: "episode", title: "Episode", url: UITestFixtures.audioURL)
     }
 
+    /// Load the local recording without starting the audio session or advancing the clock.
+    private func pausedPlayer() async throws -> PodcastPlayer {
+        let player = PodcastPlayer { _, _ in }
+        player.play(episode)
+        player.pause()
+        while player.duration == 0, player.error == nil {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try #require(player.duration > 0)
+        return player
+    }
+
+    @Test func `The player seeks to the last slider position without a view`() async throws {
+        let player = try await pausedPlayer()
+        defer { player.stop() }
+        player.sliderPosition = 20
+        player.sliderPosition = 60
+        #expect(player.sliderPosition == 60)
+        #expect(player.elapsed == 0)
+
+        while player.elapsed == 0 {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(player.elapsed == 60)
+    }
+
+    @Test func `A skip starts at the position shown on the slider`() async throws {
+        let player = try await pausedPlayer()
+        defer { player.stop() }
+        player.sliderPosition = 60
+        player.skip(by: 15)
+        #expect(player.elapsed == 75)
+        #expect(player.sliderPosition == 75)
+    }
+
+    @Test func `A pending slider move cannot follow playback to another episode`() async throws {
+        let player = try await pausedPlayer()
+        defer { player.stop() }
+        player.sliderPosition = 60
+        player.play(.init(id: "other", title: "Other", url: episode.url))
+        player.pause()
+        #expect(player.sliderPosition == 0)
+        #expect(player.elapsed == 0)
+    }
+
     @Test func pauseWhileActivatingDoesNotStartPlaybackLater() async {
         let activation = Suspended<Void>()
         let player = PodcastPlayer { active, _ in
