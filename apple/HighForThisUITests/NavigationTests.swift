@@ -131,6 +131,28 @@ final class NavigationTests: XCTestCase {
     }
 
     @MainActor
+    func testEpisodeShowsItsPosition() {
+        let app = launch()
+        select("Podcast", in: app)
+        tap(element("podcast-podcast-0", in: app))
+        tap(app.buttons["episode-play-pause"])
+        // The slider comes once the length of the episode, two minutes, is known, and follows it as it plays.
+        let position = app.sliders["Playback Position"]
+        XCTAssertTrue(position.waitForExistence(timeout: 10))
+        waitUntil("the position moves") { seconds(position) > 0 }
+        tap(app.buttons["episode-play-pause"])
+        let paused = seconds(position)
+        tap(app.buttons["Forward 15 Seconds"])
+        waitUntil("the position is 15 seconds later") { seconds(position) == paused + 15 }
+    }
+
+    /// The minutes and seconds a position says, such as 1:05, in seconds.
+    @MainActor
+    private func seconds(_ position: XCUIElement) -> Int {
+        (position.value as? String ?? "").split(separator: ":").reduce(0) { $0 * 60 + (Int($1) ?? 0) }
+    }
+
+    @MainActor
     func testEpisodeWithoutAudioHasNoPlayButton() {
         let app = launch()
         select("Podcast", in: app)

@@ -54,7 +54,7 @@ Uploads use the CMS's Cloud Storage bucket (`UPLOADS_URL`) at `destination/fileN
 - `PlaybackAudioSession` serializes activation and deactivation away from the main actor. Revisions prevent an older activation from undoing a newer deactivation.
 - On iOS and tvOS, `MPNowPlayingSession` supplies Lock Screen and Control Center metadata, play/pause, seeking and skips. Interruption handling resumes only when playback was requested and the system permits it; unplugging headphones pauses. Pausing, ending or failing releases the audio session.
 - Item failures are observed with KVO and notifications, displayed in the player, and retryable. Observers and remote-command handlers are removed when the player is released.
-- A one-second time observer updates only the controls that read elapsed time, not the browsing screens.
+- A one-second time observer updates only `PlaybackPosition`, the view that reads the elapsed time, not the buttons beside it or the browsing screens.
 
 ## Apple Watch
 

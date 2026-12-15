@@ -141,6 +141,9 @@ struct BrowseStack<Root: View>: View {
     /// The stack's path, which takes each route only at the depth its link pushed it for. On a Mac, a list opens the
     /// row it has selected, and the first time a screen three deep was popped, the tab's first list pushed its row
     /// again, on top of the rest: Back from an artist's shows landed on the show that led to the artist.
+    ///
+    /// The binding has to be closures. With a key path's, such as `$path.routes`, SwiftUI takes a push that was turned
+    /// away for no change, and leaves its screen up.
     private var stackPath: Binding<[PushedRoute]> {
         Binding {
             path

@@ -19,12 +19,7 @@ struct PlaybackControls: View {
                         .accessibilityIdentifier("playback-error")
                 }
                 if player.duration > 0 {
-                    ProgressView(value: min(player.elapsed, player.duration), total: player.duration)
-                        .accessibilityLabel(.playbackPosition)
-                        .accessibilityValue(Duration.seconds(player.elapsed).formatted(.time(pattern: .minuteSecond)))
-                    Text(Duration.seconds(player.elapsed), format: .time(pattern: .minuteSecond))
-                        .font(.caption.monospacedDigit())
-                        .accessibilityHidden(true)
+                    PlaybackPosition()
                     HStack {
                         Button(.skipBackward, systemImage: "gobackward.15") { player.skip(by: -15) }
                         Button(.skipForward, systemImage: "goforward.15") { player.skip(by: 15) }
@@ -32,6 +27,23 @@ struct PlaybackControls: View {
                     .labelStyle(.iconOnly)
                 }
             }
+        }
+    }
+}
+
+/// How far into the episode the player is. It's a view of its own because the time changes every second while an episode
+/// plays: read by the controls, it would redraw their buttons every second too.
+private struct PlaybackPosition: View {
+    @Environment(PodcastPlayer.self) private var player
+
+    var body: some View {
+        VStack(spacing: 6) {
+            ProgressView(value: min(player.elapsed, player.duration), total: player.duration)
+                .accessibilityLabel(.playbackPosition)
+                .accessibilityValue(Duration.seconds(player.elapsed).formatted(.time(pattern: .minuteSecond)))
+            Text(Duration.seconds(player.elapsed), format: .time(pattern: .minuteSecond))
+                .font(.caption.monospacedDigit())
+                .accessibilityHidden(true)
         }
     }
 }
