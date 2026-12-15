@@ -45,7 +45,9 @@ struct QueryView<Query: GraphQLQuery, Content: View>: View where Query.ResponseF
 extension View {
     /// Pull to refresh, and on a Mac, a Refresh button with ⌘R, disabled while it's loading.
     func refreshable(isLoading: Bool, action: @escaping @MainActor @Sendable () async -> Void) -> some View {
-        refreshable(action: action)
+        // In a task of its own, as SwiftUI can cancel the one it refreshes in once loading starts and a scroll view is
+        // drawn again. On iOS 26.5, a post, an episode and the stats threw away the answer to every pull.
+        refreshable { await Task { await action() }.value }
             #if os(macOS)
         .toolbar {
             ToolbarItem {
