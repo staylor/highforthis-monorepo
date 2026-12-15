@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "exclude": ["node_modules", "playwright-report", "test-results"]
+  "exclude": ["lighthouse-report", "node_modules", "playwright-report", "test-results"]
 }

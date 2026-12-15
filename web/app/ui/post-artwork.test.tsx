@@ -84,4 +84,22 @@ describe('PostArtwork', () => {
       'https://storage.googleapis.com/wonderboymusic/posts/featured-640.jpg'
     );
   });
+
+  it('uses 300-wide crops for small collage tiles, lazy-loads by default, and prioritizes when asked', async () => {
+    const defaultHtml = await renderToString(
+      <PostArtwork post={post(5)} seed="collage-seed" variant="collage" />
+    );
+    assert.ok(sources(defaultHtml).every((src) => src.endsWith('-300.jpg')));
+    assert.equal(defaultHtml.match(/loading="lazy"/g)?.length, 5);
+    assert.doesNotMatch(defaultHtml, /fetchpriority=/);
+
+    const priorityHtml = await renderToString(
+      <PostArtwork post={post(3)} seed="collage-seed" variant="collage" priority lazy={false} />
+    );
+    const [lead, ...rest] = sources(priorityHtml);
+    assert.ok(lead.endsWith('-640.jpg'));
+    assert.ok(rest.every((src) => src.endsWith('-300.jpg')));
+    assert.equal(priorityHtml.match(/fetchpriority="high"/g)?.length, 1);
+    assert.doesNotMatch(priorityHtml, /loading="lazy"/);
+  });
 });

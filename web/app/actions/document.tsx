@@ -139,7 +139,7 @@ export function Document(handle: Handle<DocumentProps>) {
             />
           )}
           {URL.canParse(mediaBase) && <link rel="preconnect" href={new URL(mediaBase).origin} />}
-          <Fonts />
+          <Fonts title />
           {stylesheetHrefs.site.map((stylesheetHref) => (
             <link key={stylesheetHref} rel="stylesheet" href={stylesheetHref} />
           ))}

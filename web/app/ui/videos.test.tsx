@@ -184,6 +184,8 @@ describe('Videos', () => {
       cards.map(({ lazy }) => lazy),
       [false, false, false, true]
     );
+    assert.match(cards[0].inside, /fetchpriority="high"/);
+    assert.doesNotMatch(cards[1].inside, /fetchpriority=/);
   });
 
   it('leaves no poster out of a whole page of them', async () => {

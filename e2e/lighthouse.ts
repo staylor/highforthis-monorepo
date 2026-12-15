@@ -1,0 +1,454 @@
+import { spawn, type ChildProcess } from 'node:child_process';
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { createServer } from 'node:net';
+import path from 'node:path';
+import { parseArgs } from 'node:util';
+
+import { chromium } from '@playwright/test';
+import lighthouse, { desktopConfig, type Flags, type Result } from 'lighthouse';
+
+import { databaseUrl, root } from './support/env.ts';
+
+const REPORT_DIR = path.join(root, 'e2e/lighthouse-report');
+
+const CORE_PATHS = [
+  '/',
+  '/shows',
+  '/shows/history',
+  '/shows/stats/artist',
+  '/posts',
+  '/videos',
+  '/podcast',
+  '/es/shows',
+];
+
+const CATEGORY_THRESHOLDS: Record<string, { min: number; warn?: number }> = {
+  performance: { min: 0.9, warn: 0.95 },
+  accessibility: { min: 1 },
+  'best-practices': { min: 1 },
+  seo: { min: 1 },
+  'agentic-browsing': { min: 1 },
+};
+
+const METRIC_THRESHOLDS: Record<string, { max: number; unit: string }> = {
+  'cumulative-layout-shift': { max: 0.05, unit: '' },
+  'total-blocking-time': { max: 200, unit: ' ms' },
+};
+
+interface PageSummary {
+  url: string;
+  label: string;
+  reportSlug: string;
+  scores: Record<string, number>;
+  metrics: Record<string, string>;
+  failures: string[];
+  warnings: string[];
+  diagnostics: { category: string; id: string; title: string; detail?: string }[];
+}
+
+function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.unref();
+    server.on('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      if (!address || typeof address === 'string') {
+        server.close(() => reject(new Error('Could not allocate a local TCP port.')));
+        return;
+      }
+      const { port } = address;
+      server.close((err) => (err ? reject(err) : resolve(port)));
+    });
+  });
+}
+
+async function waitForHealth(url: string, proc: ChildProcess, name: string, timeoutMs = 45_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (proc.exitCode !== null) {
+      throw new Error(`${name} exited early with code ${proc.exitCode}.`);
+    }
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(2_000) });
+      if (response.ok) return;
+    } catch {
+      // Still starting
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error(`Timed out waiting for ${name} at ${url}.`);
+}
+
+async function startLocalServers() {
+  const database = databaseUrl();
+  if (!database) {
+    throw new Error(
+      'Set E2E_DATABASE_URL or run via `pnpm test:lighthouse` to configure Postgres.'
+    );
+  }
+  const [graphqlPort, webPort] = await Promise.all([freePort(), freePort()]);
+  const graphqlOrigin = `http://localhost:${graphqlPort}`;
+  const webOrigin = `http://localhost:${webPort}`;
+  const children: ChildProcess[] = [];
+
+  const stop = async () => {
+    await Promise.all(
+      children.map(
+        (child) =>
+          new Promise<void>((resolve) => {
+            if (child.exitCode !== null || child.killed) {
+              resolve();
+              return;
+            }
+            child.once('exit', () => resolve());
+            child.kill('SIGTERM');
+            setTimeout(() => {
+              if (child.exitCode === null) child.kill('SIGKILL');
+            }, 3_000).unref();
+          })
+      )
+    );
+  };
+
+  try {
+    const tsxLoader = ['remix', 'node-tsx'].join('/');
+    const gqlProc = spawn('node', ['--import', tsxLoader, 'src/index.ts'], {
+      cwd: path.join(root, 'graphql'),
+      env: {
+        ...process.env,
+        NODE_ENV: 'development',
+        LOG_LEVEL: 'error',
+        DATABASE_URL: database,
+        GRAPHQL_PORT: String(graphqlPort),
+        PASSWORD_LOGIN_ENABLED: 'true',
+        WEBAUTHN_ORIGIN: webOrigin,
+        WEBAUTHN_RP_ID: 'localhost',
+      },
+      stdio: ['ignore', 'ignore', 'inherit'],
+    });
+    children.push(gqlProc);
+    await waitForHealth(`${graphqlOrigin}/health`, gqlProc, 'graphql');
+
+    const webProc = spawn('node', ['--import', tsxLoader, 'server.ts'], {
+      cwd: path.join(root, 'web'),
+      env: {
+        ...process.env,
+        NODE_ENV: 'production',
+        LOG_LEVEL: 'error',
+        PORT: String(webPort),
+        GQL_HOST: graphqlOrigin,
+        PASSWORD_LOGIN_ENABLED: 'true',
+        TOKEN_SECRET: 'lighthouse-session-secret',
+        SIGN_IN_RATE_LIMITS: 'off',
+      },
+      stdio: ['ignore', 'ignore', 'inherit'],
+    });
+    children.push(webProc);
+    await waitForHealth(`${webOrigin}/health`, webProc, 'web');
+
+    return { origin: webOrigin, stop };
+  } catch (error) {
+    await stop();
+    throw error;
+  }
+}
+
+/** Discovers one representative detail path of each kind from /sitemap.xml. */
+async function discoverDetailPaths(origin: string) {
+  try {
+    const response = await fetch(new URL('/sitemap.xml', origin), {
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) return [];
+    const xml = await response.text();
+    const prefixes = ['/post/', '/artist/', '/venue/', '/video/'] as const;
+    const picked = new Map<string, string>();
+    for (const [, loc] of xml.matchAll(/<loc>([^<]+)<\/loc>/g)) {
+      if (!URL.canParse(loc)) continue;
+      const { pathname } = new URL(loc);
+      const match = prefixes.find((prefix) => pathname.startsWith(prefix) && pathname !== prefix);
+      if (match && !picked.has(match)) {
+        picked.set(match, pathname);
+      }
+    }
+    return [...picked.values()];
+  } catch {
+    return [];
+  }
+}
+
+function slugFor(url: string, index: number) {
+  const { pathname } = new URL(url);
+  const clean = pathname.replace(/^\/+|\/+$/g, '').replace(/[^a-zA-Z0-9-]+/g, '-') || 'home';
+  return `${String(index + 1).padStart(2, '0')}-${clean}`;
+}
+
+function evaluateResult(
+  url: string,
+  lhr: Result,
+  reportSlug: string,
+  localOrigin: boolean
+): PageSummary {
+  const parsed = new URL(url);
+  const label = parsed.pathname + parsed.search;
+  const scores: Record<string, number> = {};
+  const failures: string[] = [];
+  const warnings: string[] = [];
+  const diagnostics: PageSummary['diagnostics'] = [];
+
+  for (const [id, category] of Object.entries(lhr.categories)) {
+    const raw = category.score ?? 0;
+    scores[id] = Math.round(raw * 100);
+    const threshold = CATEGORY_THRESHOLDS[id];
+    if (threshold) {
+      if (raw < threshold.min) {
+        // Seed data points siteSettings.siteUrl at production, so local runs evaluate canonical/hreflang on origin mismatch separately
+        if (localOrigin && id === 'seo' && onlyLocalCanonicalMismatch(lhr)) {
+          scores[id] = 100;
+        } else {
+          failures.push(
+            `${category.title} score ${Math.round(raw * 100)} < ${Math.round(threshold.min * 100)}`
+          );
+        }
+      } else if (threshold.warn && raw < threshold.warn) {
+        warnings.push(
+          `${category.title} score ${Math.round(raw * 100)} < ${Math.round(threshold.warn * 100)}`
+        );
+      }
+    }
+
+    for (const ref of category.auditRefs) {
+      const audit = lhr.audits[ref.id];
+      if (!audit || audit.score === null || audit.score >= 1) continue;
+      if (localOrigin && (ref.id === 'canonical' || ref.id === 'hreflang')) continue;
+      diagnostics.push({
+        category: category.title,
+        id: ref.id,
+        title: audit.title,
+        detail: audit.displayValue,
+      });
+    }
+  }
+
+  for (const [auditId, limit] of Object.entries(METRIC_THRESHOLDS)) {
+    const value = lhr.audits[auditId]?.numericValue;
+    if (typeof value === 'number' && value > limit.max) {
+      const formatted =
+        auditId === 'cumulative-layout-shift' ? value.toFixed(3) : Math.round(value);
+      failures.push(
+        `${lhr.audits[auditId].title} ${formatted}${limit.unit} > ${limit.max}${limit.unit}`
+      );
+    }
+  }
+
+  const metrics: Record<string, string> = {};
+  for (const id of [
+    'first-contentful-paint',
+    'largest-contentful-paint',
+    'total-blocking-time',
+    'cumulative-layout-shift',
+  ]) {
+    if (lhr.audits[id]?.displayValue) {
+      metrics[id] = lhr.audits[id].displayValue;
+    }
+  }
+
+  return { url, label, reportSlug, scores, metrics, failures, warnings, diagnostics };
+}
+
+/** True when the only non-passing SEO audits on a localhost run are production-domain canonical/hreflang tags. */
+function onlyLocalCanonicalMismatch(lhr: Result) {
+  const seo = lhr.categories.seo;
+  if (!seo) return false;
+  const failing = seo.auditRefs
+    .filter((ref) => {
+      const score = lhr.audits[ref.id]?.score;
+      return ref.weight > 0 && score !== null && score !== undefined && score < 1;
+    })
+    .map((ref) => ref.id);
+  return failing.length > 0 && failing.every((id) => id === 'canonical' || id === 'hreflang');
+}
+
+function renderMarkdown(summaries: PageSummary[], preset: string) {
+  const lines = [
+    `### Lighthouse (${preset})`,
+    '',
+    '| Route | Perf | A11y | Best Practices | SEO | Agentic | FCP | LCP | TBT | CLS |',
+    '| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |',
+  ];
+  for (const page of summaries) {
+    const s = page.scores;
+    const m = page.metrics;
+    lines.push(
+      `| \`${page.label}\` | ${s.performance ?? '—'} | ${s.accessibility ?? '—'} | ${s['best-practices'] ?? '—'} | ${s.seo ?? '—'} | ${s['agentic-browsing'] ?? '—'} | ${m['first-contentful-paint'] ?? '—'} | ${m['largest-contentful-paint'] ?? '—'} | ${m['total-blocking-time'] ?? '—'} | ${m['cumulative-layout-shift'] ?? '—'} |`
+    );
+  }
+  return lines.join('\n');
+}
+
+function inspectReports(filter?: string) {
+  if (!existsSync(REPORT_DIR)) {
+    throw new Error(`No reports found at ${REPORT_DIR}. Run \`pnpm test:lighthouse\` first.`);
+  }
+  const needle = filter?.toLowerCase();
+  const files = readdirSync(REPORT_DIR)
+    .filter((name) => name.endsWith('.json') && (!needle || name.toLowerCase().includes(needle)))
+    .toSorted();
+  if (files.length === 0) {
+    throw new Error(`No matching JSON reports in ${REPORT_DIR}.`);
+  }
+  for (const file of files) {
+    const lhr = JSON.parse(readFileSync(path.join(REPORT_DIR, file), 'utf8')) as Result;
+    const scores = Object.fromEntries(
+      Object.entries(lhr.categories).map(([id, cat]) => [id, Math.round((cat.score ?? 0) * 100)])
+    );
+    console.log(`\n=== ${lhr.finalDisplayedUrl} (${file}) ===`);
+    console.log('Scores:', JSON.stringify(scores));
+    const seen = new Set<string>();
+    for (const category of Object.values(lhr.categories)) {
+      for (const ref of category.auditRefs) {
+        if (seen.has(ref.id)) continue;
+        const audit = lhr.audits[ref.id];
+        if (!audit || audit.score === null || audit.score >= 1) continue;
+        seen.add(ref.id);
+        console.log(
+          `  [${category.title}] ${ref.id} (score=${audit.score}, weight=${ref.weight}): ${audit.title}${audit.displayValue ? ` — ${audit.displayValue}` : ''}`
+        );
+        const details = audit.details as { items?: Record<string, unknown>[] } | undefined;
+        for (const item of (details?.items ?? []).slice(0, 4)) {
+          console.log(`    ${JSON.stringify(item).slice(0, 260)}`);
+        }
+      }
+    }
+  }
+}
+
+async function main() {
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: {
+      url: { type: 'string', multiple: true },
+      origin: { type: 'string' },
+      preset: { type: 'string', default: 'mobile' },
+      json: { type: 'boolean', default: false },
+      'no-assert': { type: 'boolean', default: false },
+      inspect: { type: 'boolean', default: false },
+    },
+  });
+
+  if (values.inspect) {
+    inspectReports(positionals[0]);
+    return;
+  }
+
+  const preset = values.preset === 'desktop' ? 'desktop' : 'mobile';
+  let stopServers: (() => Promise<void>) | undefined;
+  let urls: string[];
+
+  try {
+    if (values.url && values.url.length > 0) {
+      urls = values.url;
+    } else {
+      let origin = values.origin?.replace(/\/+$/, '');
+      if (!origin) {
+        const local = await startLocalServers();
+        origin = local.origin;
+        stopServers = local.stop;
+      }
+      const details = await discoverDetailPaths(origin);
+      urls = [...CORE_PATHS, ...details].map((pathname) => new URL(pathname, origin).href);
+    }
+
+    rmSync(REPORT_DIR, { recursive: true, force: true });
+    mkdirSync(REPORT_DIR, { recursive: true });
+
+    const chromePort = await freePort();
+    const browser = await chromium.launch({
+      headless: true,
+      args: [
+        `--remote-debugging-port=${chromePort}`,
+        '--no-first-run',
+        '--no-default-browser-check',
+      ],
+    });
+
+    const summaries: PageSummary[] = [];
+    try {
+      const config = preset === 'desktop' ? desktopConfig : undefined;
+      for (const [index, url] of urls.entries()) {
+        const slug = slugFor(url, index);
+        const flags: Flags = {
+          port: chromePort,
+          hostname: '127.0.0.1',
+          output: ['json', 'html'],
+          logLevel: 'error',
+        };
+        const runnerResult = await lighthouse(url, flags, config);
+        if (!runnerResult) {
+          throw new Error(`Lighthouse returned no result for ${url}`);
+        }
+        const [jsonReport, htmlReport] = Array.isArray(runnerResult.report)
+          ? runnerResult.report
+          : [runnerResult.report, ''];
+        writeFileSync(path.join(REPORT_DIR, `${slug}.json`), jsonReport);
+        if (htmlReport) {
+          writeFileSync(path.join(REPORT_DIR, `${slug}.html`), htmlReport);
+        }
+        const isLocal = ['localhost', '127.0.0.1'].includes(new URL(url).hostname);
+        summaries.push(evaluateResult(url, runnerResult.lhr, slug, isLocal));
+      }
+    } finally {
+      await browser.close();
+    }
+
+    const markdown = renderMarkdown(summaries, preset);
+    if (process.env.GITHUB_STEP_SUMMARY) {
+      appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${markdown}\n`);
+    }
+
+    if (values.json) {
+      process.stdout.write(
+        `${JSON.stringify({ preset, reportDir: REPORT_DIR, pages: summaries }, null, 2)}\n`
+      );
+    } else {
+      console.log(markdown);
+      for (const page of summaries) {
+        for (const warning of page.warnings) {
+          console.warn(`  WARN  ${page.label}: ${warning}`);
+        }
+        for (const failure of page.failures) {
+          console.error(`  FAIL  ${page.label}: ${failure}`);
+          if (process.env.GITHUB_ACTIONS) {
+            console.error(`::error title=Lighthouse (${page.label})::${failure}`);
+          }
+        }
+        if (page.failures.length > 0 || page.warnings.length > 0) {
+          for (const diag of page.diagnostics) {
+            console.log(
+              `        [${diag.category}] ${diag.id}: ${diag.title}${diag.detail ? ` (${diag.detail})` : ''}`
+            );
+          }
+        }
+      }
+      console.log(`\nReports written to ${REPORT_DIR}`);
+    }
+
+    const failed = summaries.some((page) => page.failures.length > 0);
+    if (failed && !values['no-assert']) {
+      process.exitCode = 1;
+    }
+  } finally {
+    await stopServers?.();
+  }
+}
+
+await main();

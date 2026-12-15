@@ -161,12 +161,14 @@ function VenueMap(
     coordinates: NonNullable<Venue['coordinates']>;
     /** Google Maps' key, without which there's no map. */
     mapsKey?: string | null;
+    /** Without a venue picture above it, the map opens the page. */
+    priority?: boolean;
   }>
 ) {
   const size = 300;
 
   return () => {
-    const { name, coordinates, mapsKey: key } = handle.props;
+    const { name, coordinates, mapsKey: key, priority } = handle.props;
     if (!key) {
       return null;
     }
@@ -175,6 +177,7 @@ function VenueMap(
       ['zoom', '15'],
       ['center', center],
       ['size', `${size}x${size}`],
+      ['scale', '2'],
       ['key', key],
       ['style', 'feature:all|element:all|saturation:-100'],
       ['markers', `size:normal|color:0xe50082|${pinLabel(name)}${center}`],
@@ -194,7 +197,14 @@ function VenueMap(
         })}
         href={`https://maps.apple.com/?${new URLSearchParams({ q: name, ll: center, z: '18' })}`}
       >
-        <img width={size} height={size} src={src} loading="lazy" alt={handle.props.label} />
+        <img
+          width={size}
+          height={size}
+          src={src}
+          fetchPriority={priority ? 'high' : undefined}
+          loading={priority ? undefined : 'lazy'}
+          alt={handle.props.label}
+        />
       </a>
     );
   };
@@ -303,6 +313,7 @@ export function VenuePage(handle: Handle<{ data: VenueQuery }>) {
               label={t('venues.map', { name: venue.name })}
               coordinates={venue.coordinates}
               mapsKey={apiKeys?.googleMaps}
+              priority={firstImage}
             />
           )}
         </div>

@@ -65,8 +65,10 @@ class StorageAdapter {
     const relativeFile = this.bucketPath(info);
     const filePath = path.join(this.uploadDir, relativeFile);
 
+    // Each upload's name is random and never reused, so browsers and CDNs can keep it for good
     const [file] = await bucket.upload(filePath, {
       destination: relativeFile,
+      metadata: { cacheControl: 'public, max-age=31536000, immutable' },
       preconditionOpts: { ifGenerationMatch: 0 },
     });
     logger.info({ file: relativeFile, bucket: bucket.name }, 'Copied an upload to the bucket');

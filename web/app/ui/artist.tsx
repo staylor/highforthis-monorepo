@@ -40,6 +40,8 @@ function Artwork(handle: Handle<{ name: string; data: AppleMusic }>) {
         mix={picture}
         // Twice the size in pixels, for screens with two pixels to a point
         src={artworkUrl(data.artwork.url, IMAGE_SIZE * 2)}
+        srcset={`${artworkUrl(data.artwork.url, IMAGE_SIZE)} ${IMAGE_SIZE}w, ${artworkUrl(data.artwork.url, IMAGE_SIZE * 2)} ${IMAGE_SIZE * 2}w`}
+        sizes={`(max-width: ${IMAGE_SIZE + 48}px) calc(100vw - 3rem), ${IMAGE_SIZE}px`}
         alt={name}
         width={IMAGE_SIZE}
         height={IMAGE_SIZE}

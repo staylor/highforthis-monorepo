@@ -1,6 +1,7 @@
 import * as assert from 'remix/assert';
 import { describe, it, type TestContext } from 'remix/test';
 
+import { fontHrefs, stylesheetHrefs } from '#/assets.ts';
 import { testSecret, testSession } from '#/lib/admin/session.fixtures.ts';
 import { graphqlHost } from '#/lib/graphql.ts';
 import { openObserveBundleFiles, openObserveScripts } from '#/lib/openobserve-bundles.ts';
@@ -266,6 +267,23 @@ describe('OpenObserve SDK bundles', () => {
     for (const path of [`${rumBase}/package.json`, `${rumBase}/../browser-rum/package.json`]) {
       const response = await router.fetch(new URL(path, origin));
       assert.equal(response.status, 404, path);
+    }
+  });
+});
+
+describe('self-hosted fonts', () => {
+  it('serves every font referenced by base.css from the asset server', async () => {
+    const cssResponse = await router.fetch(new URL(stylesheetHrefs.site[0], origin));
+    assert.equal(cssResponse.status, 200);
+    const css = await cssResponse.text();
+    const urls = [...css.matchAll(/url\(["']?([^"')]+\.woff2)["']?\)/g)].map(([, url]) => url);
+    assert.equal(urls.length, 6);
+    assert.ok(urls.includes(fontHrefs.body));
+    assert.ok(urls.includes(fontHrefs.title));
+    for (const fontUrl of urls) {
+      const response = await router.fetch(new URL(fontUrl, origin));
+      assert.equal(response.status, 200, fontUrl);
+      assert.equal(response.headers.get('content-type'), 'font/woff2', fontUrl);
     }
   });
 });

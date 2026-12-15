@@ -34,10 +34,16 @@ if [ -z "$configured" ]; then
   fi
   pnpm db:setup
 fi
-pnpm db:e2e-admin
+if [ "$mode" != lighthouse ]; then
+  pnpm db:e2e-admin
+fi
 if [ "$mode" != admin ]; then
   cd ../e2e
   pnpm exec playwright install chromium
-  if [ "$mode" = ui ]; then set -- --ui "$@"; fi
-  pnpm exec playwright test "$@"
+  if [ "$mode" = lighthouse ]; then
+    node lighthouse.ts "$@"
+  else
+    if [ "$mode" = ui ]; then set -- --ui "$@"; fi
+    pnpm exec playwright test "$@"
+  fi
 fi

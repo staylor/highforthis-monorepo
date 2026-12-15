@@ -212,7 +212,8 @@ export function Layout(handle: Handle<{ children?: RemixNode }>) {
                 fontWeight: 700,
                 letterSpacing: '-0.025em',
                 whiteSpace: 'nowrap',
-                color: 'light-dark(var(--neutral-300), rgb(255 255 255 / 0.3))',
+                // Subtle, while keeping 3:1 large-text contrast in light and dark schemes
+                color: 'light-dark(#8c8c8c, rgb(255 255 255 / 0.36))',
               })}
             >
               {siteTitle}

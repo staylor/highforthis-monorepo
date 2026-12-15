@@ -224,6 +224,8 @@ export function Videos(
      * rows, or a row to swipe through on a phone, without links to the rest.
      */
     preview?: boolean;
+    /** Whether a preview opens near the top of the page, as when few shows precede it. */
+    aboveFold?: boolean;
     search?: URLSearchParams;
     /** For a grid under a section's own heading, as on the home page. */
     heading?: TitleHeading;
@@ -232,7 +234,7 @@ export function Videos(
   const { t, pages } = getApp(handle);
 
   return () => {
-    const { videos, preview = false, search } = handle.props;
+    const { videos, preview = false, aboveFold = !preview, search } = handle.props;
     const { heading: Title = 'h2' } = handle.props;
     // The links page from the first and last videos here, so a page without any has neither
     const first = videos.edges.at(0);
@@ -243,8 +245,8 @@ export function Videos(
     const posters = videos.edges.some(({ node }) => isUpright(node.aspectRatio));
     const edges = preview && !posters ? videos.edges.slice(0, PREVIEW_CARDS) : videos.edges;
     // The pictures in the first row of a page of videos are on the screen as it opens, so they
-    // load right away. The rest, and the home page's, load as they near the screen.
-    const firstRow = preview ? 0 : posters ? POSTERS.lg.columns : 3;
+    // load right away. The rest, and a preview down the home page, load as they near the screen.
+    const firstRow = !aboveFold ? 0 : posters ? POSTERS.lg.columns : 3;
     // The widths the home page leaves each poster out at, as its second row ends
     const leftOut = Object.entries(preview && posters ? POSTERS : {}).map(([width, layout]) => ({
       width,
@@ -271,6 +273,7 @@ export function Videos(
                 youtubeLabel={t('videos.youtube')}
                 aspectRatio={node.aspectRatio}
                 heading={posters ? Title : undefined}
+                priority={aboveFold && index === 0}
                 lazy={index >= firstRow}
                 {...videoPicture(node.thumbnails)}
               />

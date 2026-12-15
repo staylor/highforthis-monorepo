@@ -23,6 +23,8 @@ interface VideoTileProps {
    * grid. Without one it's a card's picture, and the card has the title under it.
    */
   heading?: 'h2' | 'h3';
+  /** The first picture on a page of videos, so it loads ahead of the rest. */
+  priority?: boolean;
   /** Its picture waits to load until it's near the screen. */
   lazy?: boolean;
 }
@@ -192,7 +194,7 @@ export const VideoTile = clientEntry(
 
     return () => {
       const { href, dataId, title, playLabel, closeLabel, youtubeLabel } = handle.props;
-      const { src, srcset, aspectRatio, lazy, heading: Title } = handle.props;
+      const { src, srcset, aspectRatio, priority, lazy, heading: Title } = handle.props;
 
       return (
         <>
@@ -218,6 +220,7 @@ export const VideoTile = clientEntry(
                 src={src}
                 srcset={srcset}
                 alt=""
+                fetchPriority={priority ? 'high' : undefined}
                 loading={lazy ? 'lazy' : undefined}
                 decoding="async"
               />
