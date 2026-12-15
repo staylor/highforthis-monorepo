@@ -1,8 +1,10 @@
 package com.highforthis.core.playback
 
+import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.os.Looper
+import androidx.annotation.OptIn
 import androidx.core.net.toUri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -10,7 +12,9 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.CommandButton
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaController
 import androidx.media3.session.MediaLibraryService
@@ -47,6 +51,7 @@ class PodcastPlaybackService : MediaLibraryService() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var mediaLibrarySession: MediaLibrarySession? = null
 
+    @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
         val audioAttributes =
@@ -69,7 +74,39 @@ class PodcastPlaybackService : MediaLibraryService() {
         mediaLibrarySession =
             MediaLibrarySession
                 .Builder(this, player, LibraryCallback(serviceScope, this))
+                .setMediaButtonPreferences(skipButtons())
+                .apply { openApp()?.let(::setSessionActivity) }
                 .build()
+    }
+
+    /** The skips the app's own player has, for the lock screen and the notification on either side of play. */
+    @OptIn(UnstableApi::class)
+    private fun skipButtons(): List<CommandButton> =
+        listOf(
+            CommandButton
+                .Builder(CommandButton.ICON_SKIP_BACK_15)
+                .setPlayerCommand(Player.COMMAND_SEEK_BACK)
+                .setDisplayName(getString(R.string.skip_backward))
+                .build(),
+            CommandButton
+                .Builder(CommandButton.ICON_SKIP_FORWARD_15)
+                .setPlayerCommand(Player.COMMAND_SEEK_FORWARD)
+                .setDisplayName(getString(R.string.skip_forward))
+                .build(),
+        )
+
+    /** What a tap on the notification does. The TV app has only the launcher entry that TVs look for. */
+    private fun openApp(): PendingIntent? {
+        val launcher =
+            packageManager.getLaunchIntentForPackage(packageName)
+                ?: packageManager.getLeanbackLaunchIntentForPackage(packageName)
+                ?: return null
+        return PendingIntent.getActivity(
+            this,
+            0,
+            launcher,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = mediaLibrarySession

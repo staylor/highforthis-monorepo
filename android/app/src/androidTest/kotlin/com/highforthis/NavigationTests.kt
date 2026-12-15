@@ -1,11 +1,14 @@
 package com.highforthis
 
 import android.app.LocaleManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.LocaleList
+import android.os.Looper
 import androidx.activity.compose.setContent
+import androidx.annotation.OptIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.getValue
@@ -43,17 +46,23 @@ import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.highforthis.core.fixtures.UITestFixtures
+import com.highforthis.core.playback.PodcastPlaybackService
 import com.highforthis.core.playback.PodcastPlayerRegistry
 import com.highforthis.core.settings.AppLanguage
 import com.highforthis.ui.AppNavigationRail
 import com.highforthis.ui.TopTab
 import com.highforthis.ui.theme.Appearance
 import com.highforthis.ui.theme.HighForThisTheme
+import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -489,6 +498,32 @@ class NavigationTests {
             composeRule.onAllNodesWithTag("player-play-pause").fetchSemanticsNodes().isEmpty()
         }
         composeRule.onNodeWithTag("video-video-0").assertIsDisplayed()
+    }
+
+    @Test
+    @OptIn(UnstableApi::class)
+    fun systemPlayerSkipsAndOpensTheApp() {
+        launch()
+        composeRule.onNodeWithTag("tab-podcast").performClick()
+        waitForTag("podcast-podcast-0")
+        composeRule.onNodeWithTag("podcast-podcast-0").performClick()
+        waitForTag("episode-play-pause")
+        composeRule.onNodeWithTag("episode-play-pause").performClick()
+        waitForTag("player-play-pause")
+
+        // The lock screen, the notification and a car connect to the session as this controller does.
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val token = SessionToken(context, ComponentName(context, PodcastPlaybackService::class.java))
+        val connecting = MediaController.Builder(context, token).setApplicationLooper(Looper.getMainLooper()).buildAsync()
+        val controller = connecting.get(10, TimeUnit.SECONDS)
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            assertEquals(context.packageName, controller.sessionActivity?.creatorPackage)
+            assertEquals(
+                listOf(Player.COMMAND_SEEK_BACK, Player.COMMAND_SEEK_FORWARD),
+                controller.mediaButtonPreferences.map { it.playerCommand },
+            )
+            controller.release()
+        }
     }
 
     @Test
