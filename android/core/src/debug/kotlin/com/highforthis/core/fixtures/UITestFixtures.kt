@@ -269,15 +269,7 @@ private class FixtureInterceptor(
                         if (scenario == UITestFixtures.SCENARIO_EMPTY) {
                             emptyList()
                         } else {
-                            (0 until 5).map { index ->
-                                buildJsonObject {
-                                    put("__typename", "Video")
-                                    put("id", "video-$index")
-                                    put("dataId", "video$index")
-                                    put("title", "Sample Artist \u2014 A Long Song Title, Live at Sample Hall")
-                                    putJsonArray("thumbnails") {}
-                                }
-                            }
+                            (0 until 5).map { videoJson(it) }
                         }
                     put("videos", connectionJson("Video", videos, after = after, years = listOf(2025, 2019)))
                 }
@@ -368,6 +360,15 @@ private class FixtureInterceptor(
                 put("latitude", 40.719)
                 put("longitude", -73.938)
             }
+        }
+
+    private fun videoJson(index: Int): JsonObject =
+        buildJsonObject {
+            put("__typename", "Video")
+            put("id", "video-$index")
+            put("dataId", "video$index")
+            put("title", "Sample Artist \u2014 A Long Song Title, Live at Sample Hall")
+            putJsonArray("thumbnails") {}
         }
 
     private fun showJson(
@@ -661,7 +662,15 @@ private class FixtureInterceptor(
                         listOf("Vinyl" to listOf("Original pressing", "Reissue"), "Tape" to emptyList()),
                     ),
                 )
-                if (index == 3) add(imageNodeJson(width = 1_000, height = 1_000))
+                if (index == 3) {
+                    add(imageNodeJson(width = 1_000, height = 1_000))
+                    add(
+                        buildJsonObject {
+                            put("__typename", "VideoNode")
+                            put("video", videoJson(0))
+                        },
+                    )
+                }
             }
 
         return buildJsonObject {

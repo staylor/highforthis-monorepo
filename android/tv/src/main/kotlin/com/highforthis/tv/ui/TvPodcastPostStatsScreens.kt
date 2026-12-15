@@ -387,6 +387,7 @@ fun TvNowPlayingScreen(
             Text(
                 text = episode.title,
                 fontSize = 28.sp,
+                lineHeight = 36.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
             )

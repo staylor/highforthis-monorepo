@@ -3,10 +3,12 @@ package com.highforthis.tv.ui
 import androidx.compose.material3.MaterialTheme as M3MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme as TvMaterialTheme
 import androidx.tv.material3.darkColorScheme as tvDarkColorScheme
 
@@ -94,7 +96,8 @@ private val TvDarkScheme =
 fun HighForThisTvTheme(content: @Composable () -> Unit) {
     M3MaterialTheme(colorScheme = M3TvDarkScheme) {
         TvMaterialTheme(colorScheme = TvDarkScheme) {
-            content()
+            // Text that isn't in a button, a row or a tab is black until something gives it a color.
+            CompositionLocalProvider(LocalContentColor provides TvColors.OnSurface, content = content)
         }
     }
 }

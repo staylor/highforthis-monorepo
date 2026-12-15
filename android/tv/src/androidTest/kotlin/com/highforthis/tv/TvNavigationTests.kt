@@ -6,6 +6,8 @@ import android.content.Intent
 import android.os.Build
 import android.os.LocaleList
 import android.view.KeyEvent
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -16,6 +18,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
@@ -654,6 +657,64 @@ class TvNavigationTests {
         waitForFocus("tv-tab-podcast")
     }
 
+    /** Checks the pixels of [text] for the contrast that WCAG asks for. */
+    private fun assertReadable(text: String) {
+        waitForText(text)
+        val pixels = composeRule.onNodeWithText(text, useUnmergedTree = true).captureToImage().toPixelMap()
+        val background = pixels[0, 0].luminance()
+        var contrast = 1f
+        for (y in 0 until pixels.height) {
+            for (x in 0 until pixels.width) {
+                val pixel = pixels[x, y].luminance()
+                contrast = maxOf(contrast, (maxOf(pixel, background) + 0.05f) / (minOf(pixel, background) + 0.05f))
+            }
+        }
+        assertTrue("\"$text\" is $contrast to 1 against what's behind it", contrast >= 4.5f)
+    }
+
+    @Test
+    fun statsTotalsAreReadable() {
+        launch()
+        moveTo("tv-tab-stats") { pressDPadRight() }
+        assertReadable("30")
+    }
+
+    @Test
+    fun theNowPlayingTitleIsReadable() {
+        launch()
+        moveTo("tv-tab-podcast") { pressDPadRight() }
+        waitForTag("podcast-podcast-0")
+        open("podcast-podcast-0")
+        waitForFocus("episode-play-pause")
+        device.pressDPadCenter()
+        goBack()
+        waitForFocus("podcast-podcast-0")
+        goBack()
+        waitForTag("tv-tab-now_playing")
+        moveTo("tv-tab-now_playing") { pressDPadRight() }
+        waitForTag("stop-playback")
+        assertReadable("Listening Notes 1")
+    }
+
+    @Test
+    fun theHeadingOfAFailedScreenIsReadable() {
+        launch(UITestFixtures.SCENARIO_GRAPHQL_ERROR)
+        assertReadable("Couldn’t Load")
+    }
+
+    @Test
+    fun theTitleOfAVideoInAPostIsReadable() {
+        launch()
+        moveTo("tv-tab-posts") { pressDPadRight() }
+        waitForTag("post-post-0")
+        open("load-more")
+        waitForFocus("post-post-2")
+        open("post-post-3")
+        waitForFocusOnText("Records Worth Hearing 4")
+        moveTo("post-block-8")
+        assertReadable("Sample Artist — A Long Song Title, Live at Sample Hall")
+    }
+
     @Test
     fun episodeWithoutAudioHasNoPlayButton() {
         launch()
@@ -687,6 +748,7 @@ class TvNavigationTests {
         waitForTag("post-post-0")
         focusAndSelect("post-post-0")
 
+        waitForTag("post-block-0")
         val listNode = composeRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.CollectionInfo))
         listNode.performScrollToNode(hasText("side A\nside B"))
         composeRule.onNodeWithText("side A\nside B").assertIsDisplayed()
