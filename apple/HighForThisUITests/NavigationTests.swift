@@ -1,8 +1,6 @@
 import XCTest
 
 #if os(iOS)
-import UIKit
-
 final class NavigationTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -118,7 +116,7 @@ final class NavigationTests: XCTestCase {
         select("Videos", in: app)
         let pause = app.buttons["player-play-pause"]
         let tabBar = app.tabBars.firstMatch
-        if tabBar.exists, tabBar.frame.minY > app.frame.height / 2 {
+        if tabBar.exists, tabBar.frame.minY > app.frame.midY {
             XCTAssertLessThanOrEqual(pause.frame.maxY, tabBar.frame.minY)
         }
         XCTAssertEqual(pause.label, "Pause")
@@ -297,11 +295,34 @@ final class NavigationTests: XCTestCase {
     }
 
     @MainActor
+    func testReturningToATabDoesNotReopenADismissedLink() throws {
+        let link = "https://highforthis.com/post/post-0"
+        let app = launchApp(environment: ["UI_TEST_NEXT_URL": link], opening: try XCTUnwrap(URL(string: link)))
+        let heading = app.staticTexts["A second listen"]
+        XCTAssertTrue(heading.waitForExistence(timeout: 10))
+        back(app)
+        let post = element("post-post-0", in: app)
+        XCTAssertTrue(post.waitForExistence(timeout: 10))
+
+        select("Videos", in: app)
+        XCTAssertTrue(element("video-video-0", in: app).waitForExistence(timeout: 10))
+        select("Posts", in: app)
+        XCTAssertTrue(post.waitForExistence(timeout: 10))
+        XCTAssertFalse(heading.exists)
+
+        tap(app.buttons["open-test-link"])
+        XCTAssertTrue(heading.waitForExistence(timeout: 10))
+    }
+
+    @MainActor
     func testALinkReplacesTheSameKindOfScreen() throws {
-        let app = launchApp(environment: ["UI_TEST_OPEN_URL": "https://highforthis.com/shows/stats/artist"])
+        let app = launchApp(
+            environment: ["UI_TEST_NEXT_URL": "https://highforthis.com/shows/stats/venue"],
+            opening: try XCTUnwrap(URL(string: "https://highforthis.com/shows/stats/artist"))
+        )
         XCTAssertTrue(app.staticTexts["Most Seen"].waitForExistence(timeout: 10))
         // The stats are open on the artists, and stay open when the link to the venues' comes.
-        app.open(try XCTUnwrap(URL(string: "https://highforthis.com/shows/stats/venue")))
+        tap(app.buttons["open-test-link"])
         XCTAssertTrue(app.staticTexts["Most Visited"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["Most Seen"].exists)
     }
@@ -404,12 +425,13 @@ final class NavigationTests: XCTestCase {
         tap(button)
     }
 
-    /// iPad has a Stats tab, and an iPhone's History links to the stats instead.
+    /// History links to Stats on iPhone and in a narrow iPad window. A wider window has a Stats tab.
     @MainActor
     private func openStats(in app: XCUIApplication) {
-        if UIDevice.current.userInterfaceIdiom == .phone {
-            select("History", in: app)
-            tap(app.buttons["show-stats"])
+        select("History", in: app)
+        let link = app.buttons["show-stats"]
+        if link.waitForExistence(timeout: 3) {
+            link.tap()
         } else {
             select("Stats", in: app)
         }
