@@ -12,6 +12,12 @@ function storage(action: (store: Storage) => string | null | void) {
   }
 }
 
+function syncThemeColor(dark: boolean) {
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute('content', dark ? '#0a0a0a' : '#fafafa');
+}
+
 // What the switch turns on: the moon shows beside the knob in the light, and the sun in the dark,
 // since the knob covers the other
 const icons = {
@@ -47,10 +53,12 @@ export const DarkMode = clientEntry(
       checked =
         Boolean(storage((store) => store.getItem(STORAGE_KEY))) || root.classList.contains('dark');
       root.classList.toggle('dark', checked);
+      syncThemeColor(checked);
       const observer = new MutationObserver(() => {
         const next = root.classList.contains('dark');
         if (next !== checked) {
           checked = next;
+          syncThemeColor(checked);
           handle.update();
         }
       });
@@ -84,6 +92,7 @@ export const DarkMode = clientEntry(
                   storage((store) => store.removeItem(STORAGE_KEY));
                 }
                 document.documentElement.classList.toggle('dark', checked);
+                syncThemeColor(checked);
                 handle.update();
               }),
             ]}

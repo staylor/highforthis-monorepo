@@ -16,6 +16,7 @@ interface VideoTileProps {
   youtubeLabel: string;
   src?: string;
   srcset?: string;
+  sizes?: string;
   /** The video's width over its height, when that's known. */
   aspectRatio?: number | null;
   /**
@@ -194,7 +195,7 @@ export const VideoTile = clientEntry(
 
     return () => {
       const { href, dataId, title, playLabel, closeLabel, youtubeLabel } = handle.props;
-      const { src, srcset, aspectRatio, priority, lazy, heading: Title } = handle.props;
+      const { src, srcset, sizes, aspectRatio, priority, lazy, heading: Title } = handle.props;
 
       return (
         <>
@@ -219,6 +220,7 @@ export const VideoTile = clientEntry(
               <img
                 src={src}
                 srcset={srcset}
+                sizes={sizes}
                 alt=""
                 fetchPriority={priority ? 'high' : undefined}
                 loading={lazy ? 'lazy' : undefined}

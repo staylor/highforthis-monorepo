@@ -29,6 +29,7 @@ const postsQuery = gql`
         node {
           id
           slug
+          updatedAt
         }
       }
       pageInfo {
@@ -189,6 +190,10 @@ export async function sitemapEntries(gql: GraphQLClient): Promise<SitemapEntry[]
     { path: routes.podcast.index.href() },
     ...(posts?.edges ?? []).map(({ node }) => ({
       path: routes.post.href({ slug: node.slug }),
+      modified:
+        typeof node.updatedAt === 'number'
+          ? new Date(node.updatedAt).toISOString().slice(0, 10)
+          : undefined,
     })),
     ...(podcasts?.edges ?? []).map(({ node }) => ({
       path: routes.podcast.show.href({ id: node.id }),

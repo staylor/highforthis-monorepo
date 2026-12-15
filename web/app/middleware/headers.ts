@@ -52,6 +52,8 @@ const contentSecurityPolicy = [
 // Sent with every response, unless it already sets its own, as a page does its policy
 const always: Record<string, string> = {
   'Content-Security-Policy': contentSecurityPolicy,
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
   'X-Frame-Options': 'SAMEORIGIN',
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',

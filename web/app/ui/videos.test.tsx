@@ -167,7 +167,7 @@ describe('Videos', () => {
     const html = await render([video('1', UPRIGHT)]);
     assert.ok(
       html.includes(
-        '<img src="https://i.ytimg.com/1/sd.jpg" srcset="https://i.ytimg.com/1/sd.jpg 1x, https://i.ytimg.com/1/maxres.jpg 2x" alt=""'
+        '<img src="https://i.ytimg.com/1/sd.jpg" srcset="https://i.ytimg.com/1/sd.jpg 640w, https://i.ytimg.com/1/maxres.jpg 1280w"'
       )
     );
   });

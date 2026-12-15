@@ -107,8 +107,8 @@ interface DocumentProps {
   children?: RemixNode;
 }
 
-// Runs before first paint so dark mode doesn't flash.
-const darkModeScript = `try{if(localStorage.getItem('darkMode'))document.documentElement.classList.add('dark')}catch(e){}`;
+// Runs before first paint so dark mode and browser chrome color don't flash.
+const darkModeScript = `try{if(localStorage.getItem('darkMode')){document.documentElement.classList.add('dark');var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#0a0a0a')}}catch(e){}`;
 
 /** The <html> shell, <head> links and meta, and the layout choice. */
 export function Document(handle: Handle<DocumentProps>) {
@@ -127,6 +127,8 @@ export function Document(handle: Handle<DocumentProps>) {
         <head>
           <meta charSet="utf-8" />
           <meta name="viewport" content="width=device-width,initial-scale=1" />
+          <meta name="theme-color" content="#fafafa" />
+          <link rel="manifest" href="/manifest.webmanifest" />
           <title>{title}</title>
           {meta && <Meta meta={meta} siteName={siteSettings?.siteTitle || app.t('title')} />}
           <script nonce={nonce} innerHTML={unsafeHTML(darkModeScript)} />

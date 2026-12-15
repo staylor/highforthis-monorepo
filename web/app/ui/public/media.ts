@@ -25,22 +25,32 @@ export const findThumbnail = <T extends { width: number }>(
     .find(Boolean);
 
 /**
- * A video's picture, as an `<img>` asks for it: the size that fits a grid, and the widest there
- * is for a screen with twice the pixels. A video on its own page (`large`) has the widest on
- * every screen.
+ * A video's picture, as an `<img>` asks for it: every width YouTube gave us (`srcset` + `sizes`)
+ * so phones load the 320–640px frame that fits a tile while wider Retina screens still get 1280px.
+ * A video on its own page (`large`) uses the widest frame directly.
  */
 export function videoPicture<T extends { url: string; width: number }>(
   thumbnails: readonly T[],
-  large = false
-): { src?: string; srcset?: string } {
+  large = false,
+  sizes?: string
+): { src?: string; srcset?: string; sizes?: string } {
   const widest = findThumbnail(thumbnails, true);
   const picture = large ? widest : findThumbnail(thumbnails);
   if (!picture) {
     return {};
   }
+  if (large) {
+    return { src: picture.url };
+  }
+  const candidates = [320, 480, 640, 1280]
+    .map((width) => thumbnails.find((t) => t.width === width))
+    .filter((t): t is T => Boolean(t));
+  const srcset =
+    candidates.length > 1 ? candidates.map((t) => `${t.url} ${t.width}w`).join(', ') : undefined;
   return {
     src: picture.url,
-    srcset: widest && widest !== picture ? `${picture.url} 1x, ${widest.url} 2x` : undefined,
+    srcset,
+    sizes: srcset ? sizes : undefined,
   };
 }
 

@@ -12,7 +12,7 @@ import {
   siteUrl,
 } from '#/actions/render-page.tsx';
 import { englishIn } from '#/lib/locales.ts';
-import type { SharedImage } from '#/lib/shared-images.ts';
+import { ogCardImage, type SharedImage } from '#/lib/shared-images.ts';
 import { breadcrumbs, podcastEpisode, podcastSeries } from '#/lib/structured-data.ts';
 import { summarize } from '#/lib/summary.ts';
 import { routes } from '#/routes.ts';
@@ -121,7 +121,7 @@ export default createController(routes.podcast, {
         {
           title,
           description: podcastSettings?.description,
-          image,
+          image: image ?? ogCardImage(site, context.locale, 'podcast', title),
           data: podcastSettings?.title
             ? [podcastSeries(site, context.pages, podcastSettings, image?.url)]
             : undefined,

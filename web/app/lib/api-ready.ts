@@ -10,6 +10,9 @@ import { graphqlFetch } from './graphql.ts';
  */
 export const newFields = `{
   __typename
+  post @skip(if: true) {
+    updatedAt
+  }
 }`;
 
 interface Answer {

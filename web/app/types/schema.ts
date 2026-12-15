@@ -699,6 +699,7 @@ export type Post = {
   status?: Maybe<PostStatus>;
   summary?: Maybe<Scalars['String']['output']>;
   title: Scalars['String']['output'];
+  updatedAt?: Maybe<Scalars['Float']['output']>;
 };
 
 export type PostConnection = {
