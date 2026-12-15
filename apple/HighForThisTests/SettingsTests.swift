@@ -4,7 +4,7 @@ import Testing
 
 @testable import HighForThis
 
-@MainActor struct SettingsTests {
+struct SettingsTests {
     /// Settings that keep nothing, on a device in English in the United States, with what they wrote in.
     private func settings(device: [String] = ["en-US"], launchLanguage: String = "en") -> (AppSettings, () -> Locale?) {
         var written: Locale?
@@ -14,7 +14,7 @@ import Testing
         return (settings, { written })
     }
 
-    @Test func theAppFollowsTheDeviceUntilTheReaderChooses() {
+    @Test func `The app follows the device until the reader chooses`() {
         let (settings, written) = settings()
 
         #expect(settings.appearance == .system)
@@ -25,7 +25,7 @@ import Testing
         #expect(written() == nil)
     }
 
-    @Test func aChosenLanguageIsWrittenAtOnce() {
+    @Test func `A chosen language is written at once`() {
         let (settings, written) = settings()
 
         settings.language = "es"
@@ -34,7 +34,7 @@ import Testing
         #expect(written()?.language.languageCode == "es")
     }
 
-    @Test func theDevicesLanguageComesBackWhenTheAppWasOpenedInAnother() {
+    @Test func `The device's language comes back when the app was opened in another`() {
         // Opened in Spanish, which the reader chose before, on a device in French
         let (settings, written) = settings(device: ["fr-FR", "en-US"], launchLanguage: "es")
 
@@ -44,7 +44,7 @@ import Testing
         #expect(written()?.language.languageCode == "fr")
     }
 
-    @Test func followingTheDeviceRestoresItsRegionBeforeRelaunch() {
+    @Test func `Following the device restores its region before a relaunch`() {
         let (settings, written) = settings(device: ["de-DE", "en-GB"], launchLanguage: "fr")
         settings.language = "en"
         #expect(written() == Locale(identifier: "en-US"))
@@ -53,13 +53,13 @@ import Testing
         #expect(written() == settings.locale)
     }
 
-    @Test func onlyCatalogErrorsCanShowDetails() {
+    @Test func `Only errors in the string catalog can show details`() {
         #expect(URLError(.cannotConnectToHost).readerMessage == nil)
         #expect(MissingDataError().readerMessage == String(inAppLanguage: .missingData))
         #expect(PaginationError().readerMessage == String(inAppLanguage: .couldNotLoadNextPage))
     }
 
-    @Test func theChoicesAreKeptForTheNextLaunch() throws {
+    @Test func `The choices are kept for the next launch`() throws {
         let domain = "SettingsTests-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: domain))
         defer { defaults.removePersistentDomain(forName: domain) }
@@ -83,7 +83,7 @@ import Testing
         #expect(launch().language == nil)
     }
 
-    @Test func aLanguageTheSystemKeptIsOneOfTheApps() throws {
+    @Test func `A language the system kept is one of the app's`() throws {
         // The app's page in Settings writes the language with a region
         let domain = "SettingsTests-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: domain))
@@ -98,7 +98,7 @@ import Testing
         #expect(settings.locale == Locale(identifier: "es-MX"))
     }
 
-    @Test func aChosenAppearanceIsLightOrDark() {
+    @Test func `A chosen appearance is light or dark`() {
         let (settings, _) = settings()
 
         settings.appearance = .dark
@@ -107,27 +107,24 @@ import Testing
         #expect(settings.appearance.colorScheme == .light)
     }
 
-    @Test func aLanguageUsesItsCatalogFormatLocale() {
-        #expect(AppLanguage.locale(for: "en") == Locale(identifier: "en-US"))
-        #expect(AppLanguage.locale(for: "es") == Locale(identifier: "es-MX"))
-        #expect(AppLanguage.locale(for: "fr") == Locale(identifier: "fr-FR"))
+    @Test(arguments: [("en", "en-US"), ("es", "es-MX"), ("fr", "fr-FR")])
+    func `A language uses its format locale from the string catalog`(language: String, locale: String) {
+        #expect(AppLanguage.locale(for: language) == Locale(identifier: locale))
     }
 
-    @Test func languagesAreNamedInThemselves() {
-        #expect(AppLanguage.name(of: "en") == "English")
-        #expect(AppLanguage.name(of: "es") == "Español")
-        #expect(AppLanguage.name(of: "fr") == "Français")
+    @Test(arguments: [("en", "English"), ("es", "Español"), ("fr", "Français")])
+    func `Languages are named in themselves`(language: String, name: String) {
+        #expect(AppLanguage.name(of: language) == name)
     }
 
-    @Test func stringsAreInTheLanguageAsked() {
-        #expect(String(inAppLanguage: "podcastEpisodes", locale: Locale(identifier: "es_US")) == "Episodios del podcast")
-        #expect(String(inAppLanguage: "podcastEpisodes", locale: Locale(identifier: "fr_FR")) == "Épisodes du podcast")
-        #expect(String(inAppLanguage: "podcastEpisodes", locale: Locale(identifier: "en_US")) == "Podcast Episodes")
+    @Test(arguments: [("en_US", "Podcast Episodes"), ("es_US", "Episodios del podcast"), ("fr_FR", "Épisodes du podcast")])
+    func `Strings are in the language asked for`(locale: String, words: String) {
+        #expect(String(inAppLanguage: "podcastEpisodes", locale: Locale(identifier: locale)) == words)
     }
 
     #if os(macOS)
     /// The Mac's menu bar has the same choices as the gear, each a menu of its own under View.
-    @Test func theMacsMenuBarHasTheChoices() throws {
+    @Test func `The Mac's menu bar has the choices`() throws {
         let appearance = try #require(menuBarMenu(named: "Appearance"))
         #expect(appearance.items.map(\.title) == ["System", "Light", "Dark"])
         let language = try #require(menuBarMenu(named: "Language"))

@@ -24,7 +24,7 @@ struct PostContentTests {
         Mock<ListEntry>(format: format, listType: listType, parentIndex: parent, start: start, text: text, type: type)
     }
 
-    @Test func formatBitsMatchLexical() {
+    @Test func `Format bits match Lexical`() {
         #expect(LexicalFormat(rawValue: 11) == [.bold, .italic, .underline])
         #expect(LexicalFormat(rawValue: 20) == [.strikethrough, .code])
     }
@@ -46,7 +46,7 @@ struct PostContentTests {
         #expect(runs[2].underlineStyle == nil)
     }
 
-    @Test func blocksFollowTheEditorState() async throws {
+    @Test func `Blocks follow the editor state`() async throws {
         let editorState = await PostQuery.Data.Post.EditorState.from(
             Mock<EditorState>(
                 root: Mock<ElementNode>(children: [
@@ -81,14 +81,12 @@ struct PostContentTests {
                 .quote(AttributedString(lexicalRuns: [.text("Quoted", .italic)])),
             ]
         )
-        guard case .video(let video) = try #require(blocks.last), blocks.count == 5 else {
-            Issue.record("Expected the video last, in five blocks: \(blocks)")
-            return
-        }
-        #expect(video.dataId == "fbFeM3QW8Cc")
+        #expect(blocks.count == 5)
+        let video = if case .video(let video) = blocks.last { video.dataId } else { String?.none }
+        #expect(video == "fbFeM3QW8Cc")
     }
 
-    @Test func albumReferencesKeepTheirPlaceAboveEditorialText() async {
+    @Test func `Album references keep their place above editorial text`() async {
         let link = "https://music.apple.com/us/album/example/123"
         let cover = "https://example.com/cover.jpg"
         let editor = await PostQuery.Data.Post.EditorState.from(
@@ -108,7 +106,7 @@ struct PostContentTests {
             ])
     }
 
-    @Test func albumsShowWhatThePostSavedUntilAppleMusicAnswers() async {
+    @Test func `Albums show what the post saved until Apple Music answers`() async {
         let saved = "https://music.apple.com/us/album/saved/123"
         let live = "https://music.apple.com/us/album/live/123"
         let cover = "https://example.com/cover.jpg"
@@ -131,7 +129,7 @@ struct PostContentTests {
             ])
     }
 
-    @Test func listsAreNumberedFromTheirStartOrBulleted() async {
+    @Test func `Lists are numbered from their start, or bulleted`() async {
         let editorState = await PostQuery.Data.Post.EditorState.from(
             Mock<EditorState>(
                 root: Mock<ElementNode>(children: [
@@ -175,7 +173,7 @@ struct PostContentTests {
         )
     }
 
-    @Test func nestedListsGoUnderTheItemTheyAreIndentedUnder() async {
+    @Test func `Nested lists go under the item they are indented under`() async {
         // Lexical keeps an indented list in an item of its own, after the item it's indented under
         let editorState = await PostQuery.Data.Post.EditorState.from(
             Mock<EditorState>(
@@ -219,7 +217,7 @@ struct PostContentTests {
         )
     }
 
-    @Test func listsShowWhatTheyHaveHoweverTheyAreNested() async {
+    @Test func `Lists show what they have, however they are nested`() async {
         let editorState = await PostQuery.Data.Post.EditorState.from(
             Mock<EditorState>(
                 root: Mock<ElementNode>(children: [
@@ -263,7 +261,7 @@ struct PostContentTests {
         )
     }
 
-    @Test func imagesWithoutCropsShowAsUploadedWhenTheirSizeIsKnown() async {
+    @Test func `Images without crops show as uploaded when their size is known`() async {
         let editorState = await PostQuery.Data.Post.EditorState.from(
             Mock<EditorState>(
                 root: Mock<ElementNode>(children: [
@@ -286,7 +284,7 @@ struct PostContentTests {
         )
     }
 
-    @Test func emptyTextAndUnsupportedNodesAreSkipped() async {
+    @Test func `Empty text and unsupported nodes are skipped`() async {
         let editorState = await PostQuery.Data.Post.EditorState.from(
             Mock<EditorState>(
                 root: Mock<ElementNode>(children: [
