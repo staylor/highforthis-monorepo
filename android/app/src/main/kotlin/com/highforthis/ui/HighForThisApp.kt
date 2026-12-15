@@ -48,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.highforthis.api.ShowStatsQuery
@@ -64,6 +65,8 @@ import com.highforthis.core.model.WebDeepLinkDestination
 import com.highforthis.core.playback.PodcastPlayer
 import com.highforthis.ui.components.MiniPlayerBar
 import com.highforthis.ui.components.NowPlayingSheet
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 /**
  * What the tabs' first screens have loaded. Activities come and go as the phone turns or the language
@@ -118,6 +121,9 @@ data class DeepLinkRequest(
 
 private val bottomTabs = TopTab.entries - TopTab.STATS
 
+/** The tabs in a window of this [width], in order. */
+internal fun tabsIn(width: Dp): List<TopTab> = if (width >= WideLayoutMinWidth) TopTab.entries else bottomTabs
+
 /** From this width the tabs are in a rail at the side. A narrower window has a bar at the bottom. */
 internal val WideLayoutMinWidth = 600.dp
 
@@ -154,6 +160,7 @@ fun HighForThisRoot(
     modifier: Modifier = Modifier,
     deepLink: DeepLinkRequest? = null,
     onDeepLinkHandled: (Long) -> Unit = {},
+    tabRequests: Flow<TopTab> = emptyFlow(),
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(TopTab.SHOWS) }
     var showNowPlaying by rememberSaveable { mutableStateOf(false) }
@@ -290,6 +297,10 @@ fun HighForThisRoot(
             )
         val popCurrent: () -> Unit = { backStacks.getValue(selectedTab).removeLastOrNull() }
 
+        LaunchedEffect(tabRequests) {
+            tabRequests.collect { selectedTab = it }
+        }
+
         Surface(modifier = Modifier.fillMaxSize()) {
             if (wideLayout) {
                 Row(modifier = Modifier.fillMaxSize()) {
@@ -368,7 +379,7 @@ fun HighForThisRoot(
     }
 }
 
-private fun TopTab.labelRes(): Int =
+internal fun TopTab.labelRes(): Int =
     when (this) {
         TopTab.SHOWS -> R.string.shows
         TopTab.PODCAST -> R.string.podcast

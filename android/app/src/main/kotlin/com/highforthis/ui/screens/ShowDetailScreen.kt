@@ -13,12 +13,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -49,6 +47,7 @@ import com.highforthis.core.model.QueryState
 import com.highforthis.core.model.headline
 import com.highforthis.core.model.heroArtworkTemplate
 import com.highforthis.ui.Route
+import com.highforthis.ui.components.BackButton
 import com.highforthis.ui.components.ClickableListRow
 import com.highforthis.ui.components.DetailHeader
 import com.highforthis.ui.components.DetailIntro
@@ -114,12 +113,7 @@ fun ShowDetailScreen(
                 },
                 navigationIcon = {
                     if (onBack != null) {
-                        IconButton(onClick = onBack, modifier = Modifier.testTag("back-button")) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.navigate_back),
-                            )
-                        }
+                        BackButton(onBack)
                     }
                 },
             )

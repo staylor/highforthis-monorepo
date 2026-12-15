@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
+import android.view.KeyEvent
+import android.view.KeyboardShortcutGroup
+import android.view.Menu
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -14,19 +17,27 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import com.highforthis.core.api.HighForThisClient
 import com.highforthis.core.model.WebDeepLink
 import com.highforthis.core.playback.PodcastPlayerRegistry
 import com.highforthis.core.settings.AppLanguage
 import com.highforthis.ui.DeepLinkRequest
 import com.highforthis.ui.HighForThisRoot
+import com.highforthis.ui.KeyboardCommand
+import com.highforthis.ui.TopTab
 import com.highforthis.ui.WideLayoutMinWidth
+import com.highforthis.ui.keyboardCommand
+import com.highforthis.ui.keyboardShortcutGroup
 import com.highforthis.ui.theme.Appearance
 import com.highforthis.ui.theme.HighForThisTheme
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private var nextDeepLinkId = 1L
     private val deepLinkState = mutableStateOf<DeepLinkRequest?>(null)
+    private val tabRequests = MutableSharedFlow<TopTab>(extraBufferCapacity = 1)
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLanguage.attach(newBase))
@@ -92,6 +103,7 @@ class MainActivity : ComponentActivity() {
                             deepLinkState.value = null
                         }
                     },
+                    tabRequests = tabRequests,
                 )
             }
         }
@@ -100,6 +112,36 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putLong(STATE_NEXT_DEEP_LINK_ID, nextDeepLinkId)
+    }
+
+    override fun onKeyDown(
+        keyCode: Int,
+        event: KeyEvent,
+    ): Boolean {
+        when (val command = keyboardCommand(this, event)) {
+            is KeyboardCommand.SelectTab -> {
+                tabRequests.tryEmit(command.tab)
+            }
+
+            KeyboardCommand.Refresh -> {
+                val app = application as HighForThisApplication
+                lifecycleScope.launch { app.freshnessPolicy.refresh() }
+            }
+
+            null -> {
+                return super.onKeyDown(keyCode, event)
+            }
+        }
+        return true
+    }
+
+    override fun onProvideKeyboardShortcuts(
+        data: MutableList<KeyboardShortcutGroup>,
+        menu: Menu?,
+        deviceId: Int,
+    ) {
+        super.onProvideKeyboardShortcuts(data, menu, deviceId)
+        data.add(keyboardShortcutGroup(this))
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -56,10 +55,12 @@ import com.highforthis.core.model.rowWords
 import com.highforthis.core.model.venueDay
 import com.highforthis.ui.Route
 import com.highforthis.ui.components.ArtistAvatar
+import com.highforthis.ui.components.BackButton
 import com.highforthis.ui.components.ClickableListRow
 import com.highforthis.ui.components.DateBadge
 import com.highforthis.ui.components.DetailHeader
 import com.highforthis.ui.components.EmptyStateView
+import com.highforthis.ui.components.IconTooltip
 import com.highforthis.ui.components.LoadFailedView
 import com.highforthis.ui.components.LoadMoreRow
 import com.highforthis.ui.components.LoadingStateView
@@ -144,12 +145,7 @@ fun ShowsScreen(
                 },
                 navigationIcon = {
                     if (onBack != null) {
-                        IconButton(onClick = onBack, modifier = Modifier.testTag("back-button")) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.navigate_back),
-                            )
-                        }
+                        BackButton(onBack)
                     }
                 },
                 actions = {
@@ -162,14 +158,14 @@ fun ShowsScreen(
                         )
                     }
                     if (showStatsAction) {
-                        IconButton(
-                            onClick = { onNavigate(Route.Stats) },
-                            modifier = Modifier.testTag("show-stats"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.BarChart,
-                                contentDescription = stringResource(R.string.stats),
-                            )
+                        val statsLabel = stringResource(R.string.stats)
+                        IconTooltip(text = statsLabel, below = true) {
+                            IconButton(
+                                onClick = { onNavigate(Route.Stats) },
+                                modifier = Modifier.testTag("show-stats"),
+                            ) {
+                                Icon(imageVector = Icons.Default.BarChart, contentDescription = statsLabel)
+                            }
                         }
                     }
                     if (onBack == null) {

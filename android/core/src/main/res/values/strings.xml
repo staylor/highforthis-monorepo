@@ -85,6 +85,7 @@
         <item quantity="other">%1$d Times</item>
     </plurals>
     <string name="next_show_description">See the next recommended show and open its details.</string>
+    <string name="refresh">Refresh</string>
     <string name="place_and_years">%1$s · %2$s</string>
     <string name="rank">Number %1$d</string>
     <string name="titled_value">%1$s: %2$s</string>

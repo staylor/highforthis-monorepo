@@ -50,14 +50,14 @@ fun SettingsMenu(modifier: Modifier = Modifier) {
     var expanded by remember { mutableStateOf(false) }
 
     Box(modifier = modifier) {
-        IconButton(
-            onClick = { expanded = true },
-            modifier = Modifier.testTag("settings"),
-        ) {
-            Icon(
-                imageVector = Icons.Default.Settings,
-                contentDescription = stringResource(R.string.settings),
-            )
+        val label = stringResource(R.string.settings)
+        IconTooltip(text = label, below = true) {
+            IconButton(
+                onClick = { expanded = true },
+                modifier = Modifier.testTag("settings"),
+            ) {
+                Icon(imageVector = Icons.Default.Settings, contentDescription = label)
+            }
         }
         DropdownMenu(
             expanded = expanded,

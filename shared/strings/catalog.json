@@ -498,8 +498,7 @@
     "refresh": {
       "en": "Refresh",
       "es": "Actualizar",
-      "fr": "Actualiser",
-      "android": false
+      "fr": "Actualiser"
     },
     "placeAndYears": {
       "note": "Where a venue is and the years of its first show and its latest, in one line.",
