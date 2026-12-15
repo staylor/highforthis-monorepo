@@ -64,6 +64,8 @@ describe('podcast feed', () => {
       /<atom:link href="https:\/\/highforthis\.com\/podcast\.xml" rel="self" type="application\/rss\+xml"\/>/
     );
     assert.match(xml, /<itunes:category text="Music" \/>/);
+    assert.match(xml, /<itunes:type>episodic<\/itunes:type>/);
+    assert.match(xml, /<itunes:explicit>false<\/itunes:explicit>/);
     assert.ok(xml.includes(`<itunes:image href="${storage}/2024/01/podcast.jpg" />`));
     assert.ok(xml.includes(`<url>${storage}/2024/01/podcast.jpg</url>`));
     assert.deepEqual(items(xml), []);
@@ -83,8 +85,10 @@ describe('podcast feed', () => {
   it('lists an episode with its audio, its length in seconds and when it came out', () => {
     const [item] = items(feed([episode()]));
     assert.match(item, /<title>Episode One<\/title>/);
-    assert.match(item, /<guid>https:\/\/highforthis\.com\/podcast\/p1<\/guid>/);
+    assert.match(item, /<link>https:\/\/highforthis\.com\/podcast\/p1<\/link>/);
+    assert.match(item, /<guid isPermaLink="true">https:\/\/highforthis\.com\/podcast\/p1<\/guid>/);
     assert.match(item, /<pubDate>Fri, 05 Jan 2024 17:00:00 GMT<\/pubDate>/);
+    assert.match(item, /<itunes:explicit>false<\/itunes:explicit>/);
     assert.match(item, /<itunes:duration>307<\/itunes:duration>/);
     assert.ok(
       item.includes(
@@ -138,5 +142,36 @@ describe('podcast feed', () => {
     assert.match(xml, /<title>Rock &amp; &lt;Roll&gt;<\/title>/);
     assert.match(xml, /<!\[CDATA\[<p>Q&amp;A<\/p>\]\]>/);
     assert.match(xml, /<copyright>&#xA9; 2026 Tom &amp; Jerry &lt;b&gt;&amp;copy;<\/copyright>/);
+  });
+
+  it('normalizes Apple Podcasts and PSP-1 explicit tags and directory metadata', () => {
+    for (const [raw, expected] of [
+      ['yes', 'true'],
+      ['true', 'true'],
+      ['YES', 'true'],
+      ['no', 'false'],
+      ['false', 'false'],
+      ['clean', 'false'],
+      [null, 'false'],
+    ] as const) {
+      const xml = feed([episode()], { ...settings, explicit: raw });
+      const channelHead = xml.slice(0, xml.indexOf('<item>'));
+      assert.match(channelHead, new RegExp(`<itunes:explicit>${expected}</itunes:explicit>`));
+    }
+
+    const xml = feed([episode()]);
+    // Required PSP-1 / Apple Podcasts / Spotify channel and item tags
+    for (const pattern of [
+      /<rss version="2\.0"[^>]*xmlns:itunes="http:\/\/www\.itunes\.com\/dtds\/podcast-1\.0\.dtd"/,
+      /xmlns:atom="http:\/\/www\.w3\.org\/2005\/Atom"/,
+      /xmlns:content="http:\/\/purl\.org\/rss\/1\.0\/modules\/content\/"/,
+      /<language>en-us<\/language>/,
+      /<itunes:author>High for This<\/itunes:author>/,
+      /<itunes:owner>\s*<itunes:name>High for This<\/itunes:name>\s*<itunes:email>podcast@highforthis\.test<\/itunes:email>\s*<\/itunes:owner>/,
+      /<itunes:image href="https:\/\/[^"]+\.(?:jpg|jpeg|png)" \/>/,
+      /<enclosure url="https:\/\/[^"]+" type="audio\/[^"]+" length="\d+" \/>/,
+    ]) {
+      assert.match(xml, pattern);
+    }
   });
 });

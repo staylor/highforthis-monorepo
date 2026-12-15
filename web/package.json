@@ -30,7 +30,8 @@
     "graphql": "16.15.0",
     "graphql-tag": "2.12.7",
     "lexical": "0.54.0",
-    "remix": "3.4.0"
+    "remix": "3.4.0",
+    "sharp": "0.35.6"
   },
   "scripts": {
     "dev": "pnpm --filter @highforthis/shared build && pnpm dev:service",
@@ -41,5 +42,8 @@
     "await-api": "NODE_ENV=production node --import remix/node-tsx await-api.ts",
     "test": "NODE_ENV=test LOG_LEVEL=silent remix test --type server",
     "typecheck": "tsgo"
+  },
+  "devDependencies": {
+    "schema-dts": "2.1.0"
   }
 }

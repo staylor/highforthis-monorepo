@@ -56,6 +56,9 @@ const resolvers = {
     date(post) {
       return new Date(post.date ?? post.createdAt).getTime();
     },
+    updatedAt(post) {
+      return new Date(post.updatedAt ?? post.date ?? post.createdAt).getTime();
+    },
     featuredMedia(post) {
       return resolveJoin(post.featuredMedia, 'media', () =>
         db.findMany(postFeaturedMedia, {

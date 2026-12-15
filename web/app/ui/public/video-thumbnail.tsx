@@ -12,6 +12,7 @@ interface VideoThumbnailProps {
   playLabel: string;
   src?: string;
   srcset?: string;
+  sizes?: string;
   /** The video's width over its height, when that's known. */
   aspectRatio?: number | null;
   /** What a link to the video on YouTube says, where there's one over the video: on its own page. */
@@ -66,7 +67,7 @@ export const VideoThumbnail = clientEntry(
     let frame: HTMLIFrameElement | undefined;
 
     return () => {
-      const { href, dataId, title, playLabel, src, srcset, aspectRatio } = handle.props;
+      const { href, dataId, title, playLabel, src, srcset, sizes, aspectRatio } = handle.props;
       const { youtubeLabel, priority } = handle.props;
       const upright = isUpright(aspectRatio) || undefined;
       const ratio = { '--ratio': String(playerRatio(aspectRatio)) };
@@ -127,6 +128,7 @@ export const VideoThumbnail = clientEntry(
                 <img
                   src={src}
                   srcset={srcset}
+                  sizes={sizes}
                   alt=""
                   fetchPriority={priority ? 'high' : undefined}
                   loading={priority ? undefined : 'lazy'}

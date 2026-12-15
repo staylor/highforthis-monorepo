@@ -173,6 +173,7 @@ const cover = {
 const post = {
   id: 'p1',
   date: Date.UTC(2024, 11, 26, 1),
+  updatedAt: Date.UTC(2024, 11, 28, 15, 30),
   slug: 'best-of-2024',
   summary: 'The year in records',
   title: 'Best of 2024',
@@ -350,9 +351,9 @@ describe('posts', () => {
     assert.match(html, /<title>Posts » High for This<\/title>/);
     assert.match(meta(html, 'description') ?? '', /^Posts from High for This/);
     assert.equal(canonical(html), 'https://highforthis.com/posts');
-    // Without a picture of its own, a page is shared with the site's, shown large
-    assert.equal(meta(html, 'og:image'), 'https://highforthis.com/share.png');
-    assert.equal(meta(html, 'og:image:alt'), 'High for This');
+    // A section without a photo of its own gets a generated Open Graph card, shown large
+    assert.equal(meta(html, 'og:image'), 'https://highforthis.com/og/en/posts.png');
+    assert.equal(meta(html, 'og:image:alt'), 'Posts');
     assert.equal(meta(html, 'twitter:card'), 'summary_large_image');
     assert.match(textOf(html), /2 posts Posts /);
     assert.match(link(html, '/post/best-of-2024') ?? '', /Best of 2024/);
@@ -404,6 +405,7 @@ describe('posts', () => {
     assert.equal(BlogPosting.headline, 'Best of 2024');
     assert.equal(BlogPosting.description, 'The year in records');
     assert.equal(BlogPosting.datePublished, '2024-12-26T01:00:00.000Z');
+    assert.equal(BlogPosting.dateModified, '2024-12-28T15:30:00.000Z');
     assert.equal(BlogPosting.image, `${storage}/2024/05/cover-640.jpg`);
     assert.equal(BlogPosting.mainEntityOfPage, 'https://highforthis.com/post/best-of-2024');
     assert.equal(Organization.name, 'High for This');
@@ -586,6 +588,13 @@ describe('artists and venues', () => {
       image: 'https://art.example/600x600.jpg',
       sameAs: ['https://music.apple.com/wilco', 'https://wilcoworld.net'],
     });
+    assert.deepEqual(
+      structured(html).BreadcrumbList.itemListElement.map((item: any) => [item.name, item.item]),
+      [
+        ['Shows', 'https://highforthis.com/shows'],
+        ['Wilco', 'https://highforthis.com/artist/wilco'],
+      ]
+    );
     assert.match(link(html, 'https://wilcoworld.net') ?? '', /Artist Website/);
     assert.match(
       html,
@@ -710,6 +719,13 @@ describe('artists and venues', () => {
       maximumAttendeeCapacity: 575,
       sameAs: 'https://boweryballroom.com',
     });
+    assert.deepEqual(
+      structured(html).BreadcrumbList.itemListElement.map((item: any) => [item.name, item.item]),
+      [
+        ['Shows', 'https://highforthis.com/shows'],
+        ['Bowery Ballroom', 'https://highforthis.com/venue/bowery-ballroom'],
+      ]
+    );
     // Its shows are all here, so they don't each say where, or link to the page they're on. A
     // screen reader gets each month's year, which the dates leave out.
     assert.match(
@@ -1389,6 +1405,7 @@ describe('shows', () => {
       url: 'https://highforthis.com/shows/s1',
       // The time on the venue's clock, which is what a listing gives
       startDate: '2030-06-14T20:00',
+      eventStatus: 'https://schema.org/EventScheduled',
       eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
       location: {
         '@type': 'MusicVenue',
@@ -1613,18 +1630,103 @@ describe('what a search engine finds', () => {
     assert.doesNotMatch(html, /application\/ld\+json/);
   });
 
-  it("serves the site's picture, at the size a page shared with it says", async (t) => {
-    stubGraphQL(t, { App, Posts: { posts } });
-    const { html } = await page(routes.posts.href());
-    const picture = new URL(meta(html, 'og:image') ?? '');
-    assert.equal(picture.pathname, '/share.png');
-    const response = await router.fetch(new URL(picture.pathname, origin));
-    assert.equal(response.status, 200);
-    assert.equal(response.headers.get('content-type'), 'image/png');
-    // A PNG says its width and height at the start of its first chunk
-    const file = new DataView(await response.arrayBuffer());
-    assert.equal(String(file.getUint32(16)), meta(html, 'og:image:width'));
-    assert.equal(String(file.getUint32(20)), meta(html, 'og:image:height'));
+  it("serves the site's picture and generated Open Graph cards at the size their pages declare", async (t) => {
+    stubGraphQL(t, {
+      App,
+      Home: { videos, posts, shows },
+      Posts: { posts },
+      Shows: { shows },
+    });
+
+    for (const [path, expectedPathname] of [
+      [routes.home.href(), '/share.png'],
+      [routes.posts.href(), '/og/en/posts.png'],
+      [routes.es.shows.index.href(), '/og/es/shows.png'],
+    ] as const) {
+      const { html } = await page(path);
+      const picture = new URL(meta(html, 'og:image') ?? '');
+      assert.equal(picture.pathname, expectedPathname, path);
+      const response = await router.fetch(new URL(picture.pathname, origin));
+      assert.equal(response.status, 200, picture.pathname);
+      assert.equal(response.headers.get('content-type'), 'image/png', picture.pathname);
+      // A PNG says its width and height at the start of its first chunk
+      const file = new DataView(await response.arrayBuffer());
+      assert.equal(String(file.getUint32(16)), meta(html, 'og:image:width'), picture.pathname);
+      assert.equal(String(file.getUint32(20)), meta(html, 'og:image:height'), picture.pathname);
+    }
+
+    assert.equal((await router.fetch(new URL('/og/en/unknown.png', origin))).status, 404);
+    assert.equal((await router.fetch(new URL('/og/de/shows.png', origin))).status, 404);
+  });
+
+  it('serves home-screen icons, the web app manifest, and theme-color metadata', async (t) => {
+    stubGraphQL(t, { App, Home: { videos, posts, shows } });
+    const { html } = await page(routes.home.href());
+    assert.equal(meta(html, 'theme-color'), '#fafafa');
+    assert.match(html, /<link rel="apple-touch-icon" href="\/apple-touch-icon\.png"/);
+    assert.match(html, /<link rel="manifest" href="\/manifest\.webmanifest"/);
+
+    for (const [iconPath, size] of [
+      ['/apple-touch-icon.png', 180],
+      ['/icon-192.png', 192],
+      ['/icon-512.png', 512],
+    ] as const) {
+      const response = await router.fetch(new URL(iconPath, origin));
+      assert.equal(response.status, 200, iconPath);
+      assert.equal(response.headers.get('content-type'), 'image/png', iconPath);
+      const png = new DataView(await response.arrayBuffer());
+      assert.equal(png.getUint32(16), size, `${iconPath} width`);
+      assert.equal(png.getUint32(20), size, `${iconPath} height`);
+    }
+
+    const manifestResponse = await router.fetch(new URL('/manifest.webmanifest', origin));
+    assert.equal(manifestResponse.status, 200);
+    const manifest = await manifestResponse.json();
+    assert.equal(manifest.name, 'High for This');
+    assert.equal(manifest.icons.length, 2);
+  });
+
+  it('serves /llms.txt in Markdown, and falls back cleanly when GraphQL is down', async (t) => {
+    stubGraphQL(t, {
+      App,
+      LlmsSummary: {
+        posts,
+        shows,
+      },
+    });
+    const { status, html: md, headers } = await page(routes.llms.href());
+    assert.equal(status, 200);
+    assert.equal(headers.get('content-type'), 'text/markdown; charset=utf-8');
+    assert.equal(headers.get('cache-control'), 'public, max-age=3600');
+    assert.match(md, /^# High for This\n\n> Music as it happens\./);
+    assert.match(
+      md,
+      /## Sections[\s\S]*- \[Recommended Shows\]\(https:\/\/highforthis\.com\/shows\)/
+    );
+    assert.match(md, /## Languages[\s\S]*- \[Español\]\(https:\/\/highforthis\.com\/es\)/);
+    assert.match(
+      md,
+      /## Upcoming Shows[\s\S]*- \[Wilco at Bowery Ballroom\]\(https:\/\/highforthis\.com\/artist\/wilco\): 2030-06-14/
+    );
+    assert.match(
+      md,
+      /- \[Fourth of July Jam at Bowery Ballroom\]\(https:\/\/highforthis\.com\/shows\/s3\): 2030-07-04/
+    );
+    assert.match(
+      md,
+      /## Recent Posts[\s\S]*- \[Best of 2024\]\(https:\/\/highforthis\.com\/post\/best-of-2024\): The year in records/
+    );
+    assert.match(
+      md,
+      /## Feeds[\s\S]*- \[Podcast RSS Feed\]\(https:\/\/highforthis\.com\/podcast\.xml\)/
+    );
+
+    stubGraphQL(t, {});
+    const down = await page(routes.llms.href());
+    assert.equal(down.status, 200);
+    assert.equal(down.headers.get('cache-control'), 'no-store');
+    assert.match(down.html, /^# High for This\n/);
+    assert.match(down.html, /\[Recommended Shows\]\(http:\/\/localhost\/shows\)/);
   });
 
   it('sends a path with a slash at its end to the path without, for good', async (t) => {
@@ -1690,7 +1792,12 @@ describe('what a search engine finds', () => {
       App,
       SitemapPosts: {
         posts: {
-          edges: [{ cursor: 'cursor-p1', node: { id: 'p1', slug: post.slug } }],
+          edges: [
+            {
+              cursor: 'cursor-p1',
+              node: { id: 'p1', slug: post.slug, updatedAt: post.updatedAt },
+            },
+          ],
           pageInfo: { hasNextPage: false },
         },
       },
@@ -1775,7 +1882,9 @@ describe('what a search engine finds', () => {
       '/video/video-1',
       '/video/video-2',
     ]);
-    assert.ok(xml.includes(`<url><loc>${site}/post/best-of-2024</loc></url>`));
+    assert.ok(
+      xml.includes(`<url><loc>${site}/post/best-of-2024</loc><lastmod>2024-12-28</lastmod></url>`)
+    );
     assert.ok(xml.includes(`<url><loc>${site}/podcast/e1</loc></url>`));
     assert.ok(xml.includes(`<loc>${site}/video/video-2</loc><lastmod>2026-12-02</lastmod>`));
     assert.ok(xml.includes(`<url><loc>${site}/shows/s1</loc></url>`));
@@ -2022,7 +2131,13 @@ describe('the pages in Spanish', () => {
 
   it('keeps what only English has out of Spanish: the admin, the feed and the files', async (t) => {
     stubGraphQL(t, { App });
-    for (const path of ['/es/admin', '/es/login', '/es/podcast.xml', '/es/sitemap.xml']) {
+    for (const path of [
+      '/es/admin',
+      '/es/login',
+      '/es/podcast.xml',
+      '/es/sitemap.xml',
+      '/es/llms.txt',
+    ]) {
       assert.equal((await page(path)).status, 404, path);
     }
   });
@@ -2089,5 +2204,150 @@ describe('the pages in French', () => {
     assert.deepEqual(titles(missing.html), ['Aïe ! Introuvable !']);
     assert.ok(missing.html.includes(`Aïe${noBreak}! Introuvable${noBreak}!`));
     assert.match(textOf(missing.html), /Retour à l’accueil → Calendrier complet →/);
+  });
+});
+
+describe('sitemap crawl and hreflang reciprocity', () => {
+  it('serves every sitemap URL in every language with 200, valid internal links, and reciprocal hreflang clusters', async (t) => {
+    const site = 'https://highforthis.com';
+    const episode = {
+      id: 'e1',
+      date: Date.UTC(2024, 0, 5, 17),
+      description: 'Talking about shows',
+      title: 'Episode One',
+      audio: {
+        id: 'a1',
+        destination: '2024/01',
+        duration: 307,
+        fileName: 'one.mp3',
+        fileSize: 4_915_200,
+        mimeType: 'audio/mpeg',
+      },
+      image: null,
+    };
+    const emptyPage = { edges: [], pageInfo: { hasNextPage: false } };
+    const singleShowPage = { edges: [shows.edges[0]], pageInfo: { hasNextPage: false } };
+    const singleVideoPage = {
+      years: [2024],
+      count: 1,
+      edges: [{ cursor: 'cursor-1', node: { ...video('1'), updatedAt: Date.UTC(2024, 10, 22) } }],
+      pageInfo: { hasNextPage: false, hasPreviousPage: false },
+    };
+
+    stubGraphQL(t, {
+      App,
+      SitemapPosts: {
+        posts: {
+          edges: [
+            { cursor: 'cursor-p1', node: { id: 'p1', slug: post.slug, updatedAt: post.updatedAt } },
+          ],
+          pageInfo: { hasNextPage: false },
+        },
+      },
+      SitemapVideos: { videos: singleVideoPage },
+      SitemapShows: { shows: singleShowPage },
+      SitemapPodcasts: {
+        podcasts: {
+          edges: [{ cursor: 'cursor-e1', node: { id: 'e1' } }],
+          pageInfo: { hasNextPage: false },
+        },
+      },
+      SitemapSeen: {
+        artists: [{ entity: wilco }],
+        venues: [{ entity: bowery }],
+        attended: { years: [2024] },
+      },
+      Home: { videos: singleVideoPage, posts: { edges: [{ node: post }] }, shows: singleShowPage },
+      Shows: { shows: singleShowPage },
+      ShowsHistory: {
+        shows: { ...singleShowPage, count: 1, years: [2024] },
+      },
+      ShowStats: {
+        leaders: [
+          { count: 1, firstLocalDate: '2024-06-14', lastLocalDate: '2024-06-14', entity: wilco },
+        ],
+        showStats: [{ count: 1, entity: wilco }],
+        showTotals: { artists: 1, firstLocalDate: '2024-06-14', shows: 1, venues: 1 },
+      },
+      Videos: { videos: singleVideoPage },
+      Video: { video: video('1') },
+      Posts: { posts: { edges: [{ node: post }], pageInfo: { hasNextPage: false } } },
+      Post: { post },
+      Podcasts: { podcasts: { edges: [{ node: episode }] } },
+      Podcast: { podcast: episode },
+      Show: { show: shows.edges[0].node },
+      Artist: {
+        artist: { ...wilco, website: null, appleMusic: null },
+        shows: emptyPage,
+        attended: emptyPage,
+      },
+      Venue: { apiKeys: null, venue: bowery, shows: emptyPage, attended: emptyPage },
+    });
+
+    const sitemap = await page(routes.sitemap.href());
+    assert.equal(sitemap.status, 200);
+    const urls = Array.from(sitemap.html.matchAll(/<loc>([^<]+)<\/loc>/g), ([, loc]) => loc);
+    assert.ok(
+      urls.length >= 16 * LOCALES.length,
+      `expected full localized sitemap, got ${urls.length}`
+    );
+
+    const hreflangByUrl = new Map<string, Record<string, string>>();
+    const crawledPaths = new Set<string>();
+
+    for (const fullUrl of urls) {
+      assert.ok(fullUrl.startsWith(site), fullUrl);
+      const pathname = fullUrl.slice(site.length) || '/';
+      crawledPaths.add(pathname);
+
+      // Zero redirect chains and zero 4xx/5xx across every sitemap URL
+      const response = await router.fetch(new URL(pathname, origin));
+      assert.equal(response.status, 200, pathname);
+      const html = await response.text();
+      assert.equal(canonical(html), fullUrl, `${pathname} canonical`);
+      assert.equal(meta(html, 'robots'), undefined, `${pathname} should be indexable`);
+
+      const cluster = languages(html);
+      for (const locale of LOCALES) {
+        assert.ok(cluster[locale], `${pathname} missing hreflang=${locale}`);
+      }
+      assert.ok(cluster['x-default'], `${pathname} missing hreflang=x-default`);
+      assert.equal(
+        Object.values(cluster).includes(fullUrl),
+        true,
+        `${pathname} must self-reference in hreflang`
+      );
+      hreflangByUrl.set(fullUrl, cluster);
+
+      // Every internal link on every crawled page must avoid trailing-slash redirects and resolve cleanly
+      for (const href of internalLinks(html)) {
+        const target = new URL(href, origin);
+        if (target.pathname !== '/') {
+          assert.equal(
+            target.pathname.endsWith('/'),
+            false,
+            `${pathname} links to trailing-slash URL ${href}`
+          );
+        }
+        if (!crawledPaths.has(target.pathname)) {
+          const check = await router.fetch(target);
+          assert.equal(check.status, 200, `broken link ${href} on ${pathname}`);
+          await check.arrayBuffer();
+        }
+      }
+    }
+
+    // Reciprocity: every alternate URL in a page's hreflang cluster must declare the exact same cluster back
+    for (const [fullUrl, cluster] of hreflangByUrl) {
+      for (const [tag, targetUrl] of Object.entries(cluster)) {
+        const peerCluster = hreflangByUrl.get(targetUrl);
+        assert.ok(peerCluster, `${fullUrl} points hreflang=${tag} at non-sitemap URL ${targetUrl}`);
+        assert.deepEqual(
+          peerCluster,
+          cluster,
+          `non-reciprocal hreflang between ${fullUrl} and ${targetUrl}`
+        );
+      }
+    }
   });
 });

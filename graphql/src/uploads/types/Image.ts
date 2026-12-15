@@ -44,7 +44,10 @@ export default class Image extends Upload {
   async handleCrop(src: string, size: (number | null)[]): Promise<StoredImage> {
     const { default: sharp } = await import('sharp');
     const [width = null, height = null] = size;
-    const cropName = `${this.basename}-${width || 0}x${height || 0}${this.ext}`;
+    // Originals keep their uploaded format (such as JPEG/PNG for podcast feeds), while crops are
+    // served as WebP, or AVIF when uploaded as AVIF.
+    const cropExt = this.ext === '.avif' ? '.avif' : '.webp';
+    const cropName = `${this.basename}-${width || 0}x${height || 0}${cropExt}`;
     // Every frame of an animation, the right way up
     const info = await sharp(src, { animated: true })
       .autoOrient()

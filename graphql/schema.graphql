@@ -500,6 +500,7 @@ type Post {
   status: PostStatus
   summary: String
   title: String!
+  updatedAt: Float
 }
 
 type PostConnection {

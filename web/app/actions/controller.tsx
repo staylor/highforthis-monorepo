@@ -4,7 +4,7 @@ import { assets } from '#/assets.ts';
 import type { Variables } from '#/lib/graphql.ts';
 import { DEFAULT_LOCALE } from '#/lib/locales.ts';
 import { everyPage } from '#/lib/paging.ts';
-import { artworkImage, uploadImage, videoImage } from '#/lib/shared-images.ts';
+import { artworkImage, ogCardImage, uploadImage, videoImage } from '#/lib/shared-images.ts';
 import {
   blogPosting,
   breadcrumbs,
@@ -20,6 +20,7 @@ import { routes } from '#/routes.ts';
 import type {
   ArtistQuery,
   HomeQuery,
+  LlmsSummaryQuery,
   PodcastFeedQuery,
   PostQuery,
   PostsQuery,
@@ -33,6 +34,8 @@ import { VIDEOS_PER_PAGE } from '#/ui/videos.tsx';
 
 import { ArtistPage, artistQuery, VenuePage, venueQuery } from './entities/page.tsx';
 import { HomePage, homeQuery } from './home/page.tsx';
+import { llmsQuery, llmsTemplate } from './llms.ts';
+import { parseOgParams, renderOgCard } from './og.ts';
 import { ALL_EPISODES, feedQuery, feedTemplate } from './podcast/feed.ts';
 import { PostPage, postQuery, PostsPage, postsQuery } from './posts/page.tsx';
 import {
@@ -54,6 +57,9 @@ const prefetch = [prefetchRootData()];
 // Cache crawler responses only when their links use the configured site URL.
 const crawlerCacheControl = (root: { siteSettings?: { siteUrl?: string | null } | null }) =>
   root.siteSettings?.siteUrl ? 'public, max-age=3600' : 'no-store';
+
+// Pages that show YouTube thumbnails above the fold warm the connection in <head>.
+const youtubePreconnect = <link rel="preconnect" href="https://i.ytimg.com" />;
 
 export default createController(routes, {
   actions: {
@@ -77,6 +83,7 @@ export default createController(routes, {
         const description = context.t('description');
         return renderPage(context, <HomePage data={data} artworkSeed={crypto.randomUUID()} />, {
           description,
+          head: youtubePreconnect,
           data: [
             website(site, {
               name,
@@ -102,9 +109,12 @@ export default createController(routes, {
         if (!posts) {
           return renderPage(context, null, { title, noindex: true });
         }
+        const root = await loadRootData(context);
+        const site = siteUrl(context, root);
         return renderPage(context, <PostsPage posts={posts} artworkSeed={crypto.randomUUID()} />, {
           title,
           description: context.t('posts.description'),
+          image: ogCardImage(site, context.locale, 'posts', title),
         });
       },
     },
@@ -172,12 +182,19 @@ export default createController(routes, {
             }),
           seen > 0 && context.t('artists.description.seen', { name, count: seen }),
         ];
+        const site = siteUrl(context, root);
         const image = artworkImage(artist.appleMusic?.artwork, name);
         return renderPage(context, <ArtistPage data={every} />, {
           title: name,
           description: description.filter(Boolean).join(' '),
           image,
-          data: [musicGroup(siteUrl(context, root), context.pages, artist, image?.url)],
+          data: [
+            musicGroup(site, context.pages, artist, image?.url),
+            breadcrumbs(site, [
+              { name: context.t('shows.heading'), path: context.pages.shows.index.href() },
+              { name, path: context.pages.artist.href({ slug: artist.slug }) },
+            ]),
+          ],
         });
       },
     },
@@ -215,7 +232,13 @@ export default createController(routes, {
           title: name,
           description: description.filter(Boolean).join(' '),
           image,
-          data: [musicVenue(site, context.pages, venue, image?.url)],
+          data: [
+            musicVenue(site, context.pages, venue, image?.url),
+            breadcrumbs(site, [
+              { name: context.t('shows.heading'), path: context.pages.shows.index.href() },
+              { name, path: context.pages.venue.href({ slug: venue.slug }) },
+            ]),
+          ],
         });
       },
     },
@@ -260,6 +283,7 @@ export default createController(routes, {
             title,
             description: empty ? undefined : description,
             image: videoImage(videos.edges[0]?.node),
+            head: empty ? undefined : youtubePreconnect,
             // A later page is the first page's videos moved along, under an address that lasts
             // only until the next video is added
             noindex: Boolean(after || before) || empty,
@@ -283,6 +307,7 @@ export default createController(routes, {
           title: video.title,
           description,
           image: videoImage(video),
+          head: youtubePreconnect,
           type: 'video.other',
           data: [
             videoObject(site, context.pages, video, description),
@@ -325,6 +350,33 @@ export default createController(routes, {
       ]);
       return new Response(sitemapTemplate(siteUrl(context, root), entries), {
         headers: { 'Cache-Control': crawlerCacheControl(root), 'Content-Type': 'application/xml' },
+      });
+    },
+
+    async llms(context) {
+      const [summary, root] = await Promise.all([
+        context.gql.query<LlmsSummaryQuery>(llmsQuery).catch(() => null),
+        loadRootData(context),
+      ]);
+      return new Response(llmsTemplate(siteUrl(context, root), root, summary), {
+        headers: {
+          'Cache-Control': summary ? crawlerCacheControl(root) : 'no-store',
+          'Content-Type': 'text/markdown; charset=utf-8',
+        },
+      });
+    },
+
+    async og(context) {
+      const parsed = parseOgParams(context.params.locale, context.params.card);
+      if (!parsed) {
+        return new Response('Not Found', { status: 404 });
+      }
+      const png = await renderOgCard(parsed.locale, parsed.card);
+      return new Response(Buffer.from(png), {
+        headers: {
+          'Cache-Control': 'public, max-age=86400',
+          'Content-Type': 'image/png',
+        },
       });
     },
 

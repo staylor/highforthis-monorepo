@@ -10,7 +10,7 @@ import {
   renderPage,
   siteUrl,
 } from '#/actions/render-page.tsx';
-import { artworkImage } from '#/lib/shared-images.ts';
+import { artworkImage, ogCardImage } from '#/lib/shared-images.ts';
 import { breadcrumbs, musicEvent } from '#/lib/structured-data.ts';
 import { isYear } from '#/lib/year.ts';
 import { routes } from '#/routes.ts';
@@ -97,7 +97,11 @@ export default createController(routes.shows, {
       middleware: prefetch,
       async handler(context) {
         const { t } = context;
-        const shows = await everyUpcomingShow(context.gql);
+        const [shows, root] = await Promise.all([
+          everyUpcomingShow(context.gql),
+          loadRootData(context),
+        ]);
+        const title = t('shows.heading');
         return renderPage(
           context,
           <article>
@@ -113,7 +117,11 @@ export default createController(routes.shows, {
               <p mix={css({ ...text.sm, color: 'var(--muted)' })}>{t('shows.noRecommended')}</p>
             )}
           </article>,
-          { title: t('shows.heading'), description: t('shows.description') }
+          {
+            title,
+            description: t('shows.description'),
+            image: ogCardImage(siteUrl(context, root), context.locale, 'shows', title),
+          }
         );
       },
     },
@@ -135,11 +143,14 @@ export default createController(routes.shows, {
           return renderNotFound(context);
         }
         const after = context.url.searchParams.get('after');
-        const { shows } = await context.gql.query<ShowsHistoryQuery>(showsHistoryQuery, {
-          after: after ?? undefined,
-          first: HISTORY_PAGE_SIZE,
-          year: year ? Number(year) : undefined,
-        });
+        const [{ shows }, root] = await Promise.all([
+          context.gql.query<ShowsHistoryQuery>(showsHistoryQuery, {
+            after: after ?? undefined,
+            first: HISTORY_PAGE_SIZE,
+            year: year ? Number(year) : undefined,
+          }),
+          loadRootData(context),
+        ]);
         const count = shows?.count ?? shows?.edges.length ?? 0;
         const [since] = (shows?.years ?? []).toSorted((a, b) => a - b);
         // A year we went to nothing in is a page of nothing, with nothing to say of it
@@ -152,9 +163,11 @@ export default createController(routes.shows, {
           }
           return since ? t('shows.historyDescription', { count, year: since }) : undefined;
         };
+        const title = year ? t('shows.historyIn', { year }) : t('shows.history');
         return renderPage(context, shows ? <HistoryPage shows={shows} year={year} /> : null, {
-          title: year ? t('shows.historyIn', { year }) : t('shows.history'),
+          title,
           description: described(),
+          image: ogCardImage(siteUrl(context, root), context.locale, 'history', title),
           // A later page goes on from one show, under an address that's only that show's place
           // in the list for now
           noindex: after !== null || count === 0,
@@ -214,16 +227,26 @@ export default createController(routes.shows, {
         if (entity !== 'artist' && entity !== 'venue') {
           return renderNotFound(context);
         }
-        const data = await context.gql.query<ShowStatsQuery>(showStatsQuery, {
-          entity: entity.toUpperCase(),
-          leaders: LEADERS,
-        });
+        const [data, root] = await Promise.all([
+          context.gql.query<ShowStatsQuery>(showStatsQuery, {
+            entity: entity.toUpperCase(),
+            leaders: LEADERS,
+          }),
+          loadRootData(context),
+        ]);
+        const title = context.t(entity === 'artist' ? 'entity.stats.artist' : 'entity.stats.venue');
         return renderPage(context, <StatsPage entity={entity} data={data} />, {
-          title: context.t(entity === 'artist' ? 'entity.stats.artist' : 'entity.stats.venue'),
+          title,
           description: context.t(
             entity === 'artist'
               ? 'entity.stats.description.artist'
               : 'entity.stats.description.venue'
+          ),
+          image: ogCardImage(
+            siteUrl(context, root),
+            context.locale,
+            entity === 'artist' ? 'stats-artist' : 'stats-venue',
+            title
           ),
         });
       },

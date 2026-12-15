@@ -711,6 +711,7 @@ export type Post = {
   status?: Maybe<PostStatus>;
   summary?: Maybe<Scalars['String']['output']>;
   title: Scalars['String']['output'];
+  updatedAt?: Maybe<Scalars['Float']['output']>;
 };
 
 export type PostConnection = {
@@ -2161,6 +2162,7 @@ export type PostResolvers<
   status?: Resolver<Maybe<ResolversTypes['PostStatus']>, ParentType, ContextType>;
   summary?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   title?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  updatedAt?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
 };
 
 export type PostConnectionResolvers<

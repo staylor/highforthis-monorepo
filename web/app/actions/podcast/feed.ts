@@ -74,11 +74,17 @@ function copyright(text: string | null) {
   return html.raw`${escaped}`;
 }
 
+/** Apple Podcasts and PSP-1 require boolean `true` or `false` on `<itunes:explicit>`. */
+function explicitValue(value?: string | null): 'true' | 'false' {
+  return /^(?:true|yes)$/i.test(value?.trim() ?? '') ? 'true' : 'false';
+}
+
 /** The podcast's RSS feed. An episode is in it once it has audio. */
 export function feedTemplate(
-  { podcastSettings: settings, podcasts }: PodcastFeedQuery,
+  { podcastSettings: settings, podcasts, siteSettings }: PodcastFeedQuery,
   origin: string
 ) {
+  const site = (siteSettings?.siteUrl || origin).replace(/\/+$/, '');
   const urlOf = (upload: Upload | null) =>
     upload ? uploadUrl(upload.destination, upload.fileName, origin) : null;
   const image = urlOf(settings.image);
@@ -89,6 +95,7 @@ export function feedTemplate(
       return null;
     }
     const episodeImage = urlOf(podcast.image) ?? image;
+    const episodeLink = `${site}/podcast/${podcast.id}`;
     // Podcast apps know an episode by its guid, so this stays as it was first published
     const guid = `https://highforthis.com/podcast/${podcast.id}`;
     const published =
@@ -103,12 +110,13 @@ export function feedTemplate(
 
     return html`<item>
       <title>${podcast.title}</title>
+      <link>${episodeLink}</link>
       <description>${podcast.description}</description>
       <itunes:summary>${podcast.description}</itunes:summary>
       <content:encoded><![CDATA[<p>${podcast.description}</p>]]></content:encoded>
-      <guid>${guid}</guid>
+      <guid isPermaLink="true">${guid}</guid>
       ${published}
-      <itunes:explicit>no</itunes:explicit>
+      <itunes:explicit>false</itunes:explicit>
       ${episodeImage && html`<itunes:image href="${episodeImage}" />`} ${duration}
       <enclosure url="${urlOf(audio)}" type="${audio.mimeType}" length="${audio.fileSize}" />
     </item> `;
@@ -126,6 +134,7 @@ export function feedTemplate(
     <generator>${settings.generator}</generator>
     <atom:link href="${settings.feedLink}" rel="self" type="application/rss+xml"/>
     <link>${settings.websiteLink}</link>
+    <itunes:type>episodic</itunes:type>
     <itunes:owner>
       <itunes:name>${settings.itunesName}</itunes:name>
       <itunes:email>${settings.itunesEmail}</itunes:email>
@@ -133,7 +142,7 @@ export function feedTemplate(
     <itunes:author>${settings.itunesName}</itunes:author>
     <itunes:summary>${settings.description}</itunes:summary>
     <language>${settings.language}</language>
-    <itunes:explicit>${settings.explicit}</itunes:explicit>
+    <itunes:explicit>${explicitValue(settings.explicit)}</itunes:explicit>
     <itunes:category text="${settings.category}" />
     ${image && html`<itunes:image href="${image}" />`}
     ${

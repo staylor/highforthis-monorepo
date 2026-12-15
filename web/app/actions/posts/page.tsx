@@ -92,6 +92,7 @@ export const postQuery = gql`
       slug
       summary
       title
+      updatedAt
       editorState {
         root {
           children {

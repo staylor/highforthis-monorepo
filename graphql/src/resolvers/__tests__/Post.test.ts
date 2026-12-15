@@ -530,3 +530,16 @@ describe('updatePost', () => {
     expect(db.createMany).not.toHaveBeenCalled();
   });
 });
+
+describe('Post timestamps', () => {
+  it('resolves updatedAt from updatedAt, falling back to date or createdAt', () => {
+    const createdAt = new Date('2025-01-01T00:00:00Z');
+    const date = new Date('2025-02-01T00:00:00Z');
+    const updatedAt = new Date('2025-03-01T12:30:00Z');
+
+    expect(postResolvers.Post.updatedAt({ updatedAt, date, createdAt } as never)).toBe(
+      updatedAt.getTime()
+    );
+    expect(postResolvers.Post.updatedAt({ date, createdAt } as never)).toBe(date.getTime());
+  });
+});

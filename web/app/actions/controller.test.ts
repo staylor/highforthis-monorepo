@@ -1,7 +1,7 @@
 import * as assert from 'remix/assert';
 import { describe, it, type TestContext } from 'remix/test';
 
-import { fontHrefs, stylesheetHrefs } from '#/assets.ts';
+import { fontHrefs, scriptEntry, stylesheetHrefs } from '#/assets.ts';
 import { testSecret, testSession } from '#/lib/admin/session.fixtures.ts';
 import { graphqlHost } from '#/lib/graphql.ts';
 import { openObserveBundleFiles, openObserveScripts } from '#/lib/openobserve-bundles.ts';
@@ -86,6 +86,11 @@ describe('root controller', () => {
     assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
     assert.equal(response.headers.get('x-frame-options'), 'SAMEORIGIN');
     assert.equal(response.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
+    assert.equal(response.headers.get('cross-origin-opener-policy'), 'same-origin');
+    assert.equal(
+      response.headers.get('permissions-policy'),
+      'camera=(), microphone=(), geolocation=(), payment=(), usb=()'
+    );
     assert.match(response.headers.get('content-security-policy') ?? '', /frame-ancestors 'self'/);
     assert.equal(response.headers.get('strict-transport-security'), null, 'not over HTTP');
 
@@ -350,6 +355,52 @@ describe('admin', () => {
       assert.equal(missing.headers.get('cache-control'), 'no-store');
     } finally {
       delete process.env.TOKEN_SECRET;
+    }
+  });
+});
+
+describe('asset and HTML payload budgets', () => {
+  it('keeps the import map, preloaded modules, global CSS, and compressed HTML within budget', async (t) => {
+    const imports = scriptEntry.importMap.imports ?? {};
+    const importCount = Object.keys(imports).length;
+    const importMapBytes = Buffer.byteLength(JSON.stringify(scriptEntry.importMap));
+    // Guard against accidentally exposing a large unbundled package (such as OpenObserve ~275 entries)
+    assert.ok(importCount <= 75, `import map grew to ${importCount} entries (max 75)`);
+    assert.ok(importMapBytes <= 12_288, `import map grew to ${importMapBytes} bytes (max 12 KiB)`);
+    assert.ok(
+      scriptEntry.preloads.length <= 35,
+      `initial modulepreloads grew to ${scriptEntry.preloads.length} (max 35)`
+    );
+
+    let totalCssBytes = 0;
+    for (const href of stylesheetHrefs.site) {
+      const response = await router.fetch(new URL(href, origin));
+      assert.equal(response.status, 200, href);
+      totalCssBytes += (await response.arrayBuffer()).byteLength;
+    }
+    assert.ok(
+      totalCssBytes <= 32_768,
+      `site global CSS grew to ${totalCssBytes} bytes (max 32 KiB)`
+    );
+
+    stubGraphQL(t, {
+      'graphql:App': () => ({ data: {} }),
+      'graphql:Home': () => ({ data: { shows: { edges: [] }, videos: null, posts: null } }),
+      'graphql:Shows': () => ({ data: { shows: { edges: [], pageInfo: { hasNextPage: false } } } }),
+      'graphql:Posts': () => ({ data: { posts: { edges: [], pageInfo: { hasNextPage: false } } } }),
+    });
+
+    for (const path of [routes.home.href(), routes.shows.index.href(), routes.posts.href()]) {
+      const response = await router.fetch(
+        new Request(new URL(path, origin), { headers: { 'accept-encoding': 'br' } })
+      );
+      assert.equal(response.status, 200, path);
+      assert.equal(response.headers.get('content-encoding'), 'br', path);
+      const compressedBytes = (await response.arrayBuffer()).byteLength;
+      assert.ok(
+        compressedBytes <= 24_576,
+        `${path} compressed HTML grew to ${compressedBytes} bytes (max 24 KiB)`
+      );
     }
   });
 });

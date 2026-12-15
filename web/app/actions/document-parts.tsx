@@ -29,6 +29,7 @@ export function Fonts(handle: Handle<{ title?: boolean }>) {
         />
       )}
       <link rel="shortcut icon" href="/favicon.png" type="image/png" />
+      <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     </>
   );
 }

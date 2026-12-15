@@ -101,9 +101,9 @@ describe('storeFile', () => {
       height,
     ]);
     expect(sizes).toEqual([
-      ['640x0.png', 500, 300],
-      ['1024x0.png', 500, 300],
-      ['0x900.png', 500, 300],
+      ['640x0.webp', 500, 300],
+      ['1024x0.webp', 500, 300],
+      ['0x900.webp', 500, 300],
     ]);
     // The image and its three sizes
     await expect(filesIn(uploadDir)).resolves.toHaveLength(4);
@@ -184,21 +184,40 @@ describe('storeFile', () => {
     await expect(fs.readFile(path.join(folder, stored.fileName))).resolves.toEqual(gif);
     await expect(
       sharp(path.join(folder, stored.crops?.[0].fileName ?? '')).metadata()
-    ).resolves.toMatchObject({ pages: 3, width: 30, height: 30 });
+    ).resolves.toMatchObject({ format: 'webp', pages: 3, width: 30, height: 30 });
   });
 
-  it('records and serves the original and crops in the decoded image format', async () => {
+  it('keeps the original in its decoded format and encodes crops as WebP (or AVIF for AVIF)', async () => {
     const upload = await jpeg();
     const stored = await storeFile(
       new File([new Uint8Array(upload)], 'picture.png', { type: 'image/png' }),
       uploadDir
     );
     expect(stored.mimeType).toBe('image/jpeg');
-    for (const file of [stored, ...(stored.crops ?? [])]) {
-      expect(path.extname(file.fileName)).toBe('.jpg');
+    expect(path.extname(stored.fileName)).toBe('.jpg');
+    expect(
+      (await sharp(path.join(uploadDir, stored.destination, stored.fileName)).metadata()).format
+    ).toBe('jpeg');
+    for (const crop of stored.crops ?? []) {
+      expect(path.extname(crop.fileName)).toBe('.webp');
       expect(
-        (await sharp(path.join(uploadDir, stored.destination, file.fileName)).metadata()).format
-      ).toBe('jpeg');
+        (await sharp(path.join(uploadDir, stored.destination, crop.fileName)).metadata()).format
+      ).toBe('webp');
+    }
+
+    const avif = await sharp({
+      create: { width: 64, height: 48, channels: 3, background: '#39c' },
+    })
+      .avif()
+      .toBuffer();
+    const storedAvif = await storeFile(
+      new File([new Uint8Array(avif)], 'picture.avif', { type: 'image/avif' }),
+      uploadDir
+    );
+    expect(storedAvif.mimeType).toBe('image/avif');
+    expect(path.extname(storedAvif.fileName)).toBe('.avif');
+    for (const crop of storedAvif.crops ?? []) {
+      expect(path.extname(crop.fileName)).toBe('.avif');
     }
   });
 

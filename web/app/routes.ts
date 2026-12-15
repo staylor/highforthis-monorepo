@@ -45,9 +45,11 @@ export const routes = route({
   es: route('/es', pages),
   fr: route('/fr', pages),
   podcastFeed: get('/podcast.xml'),
-  // For search engines: what not to crawl, and every page there is to find
+  og: get('/og/:locale/:card.png'),
+  // For search engines and AI agents: what not to crawl, every page there is, and a Markdown overview
   robots: get('/robots.txt'),
   sitemap: get('/sitemap.xml'),
+  llms: get('/llms.txt'),
   // Signing in to the admin, with an optional error to show: unauthorized, failed or throttled
   login: form('/login(/:error)'),
   // Each form route is a GET page and its POST.

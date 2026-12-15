@@ -14,6 +14,7 @@ const Post = `#graphql
     featuredMedia: [MediaUpload!]
     artists: [Artist]
     date: Float
+    updatedAt: Float
   }
 
   type PostEdge {

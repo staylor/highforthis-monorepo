@@ -87,7 +87,11 @@ export function Video(
         youtubeLabel={youtubeLabel}
         aspectRatio={video.aspectRatio}
         priority={!embed}
-        {...videoPicture(video.thumbnails, !embed)}
+        {...videoPicture(
+          video.thumbnails,
+          !embed,
+          embed ? '(min-width: 43rem) 40rem, calc(100vw - 3rem)' : undefined
+        )}
       />
     );
 
@@ -245,8 +249,8 @@ export function Videos(
     const posters = videos.edges.some(({ node }) => isUpright(node.aspectRatio));
     const edges = preview && !posters ? videos.edges.slice(0, PREVIEW_CARDS) : videos.edges;
     // The pictures in the first row of a page of videos are on the screen as it opens, so they
-    // load right away. The rest, and a preview down the home page, load as they near the screen.
-    const firstRow = !aboveFold ? 0 : posters ? POSTERS.lg.columns : 3;
+    // load right away. A mobile home-page preview shows only the first couple of tiles at once.
+    const firstRow = !aboveFold ? 0 : preview ? 2 : posters ? POSTERS.lg.columns : 3;
     // The widths the home page leaves each poster out at, as its second row ends
     const leftOut = Object.entries(preview && posters ? POSTERS : {}).map(([width, layout]) => ({
       width,
@@ -275,7 +279,13 @@ export function Videos(
                 heading={posters ? Title : undefined}
                 priority={aboveFold && index === 0}
                 lazy={index >= firstRow}
-                {...videoPicture(node.thumbnails)}
+                {...videoPicture(
+                  node.thumbnails,
+                  false,
+                  posters && isUpright(node.aspectRatio)
+                    ? '(min-width: 64rem) 13rem, (min-width: 48rem) 23vw, (min-width: 40rem) 31vw, calc((100vw - 3.75rem) / 2)'
+                    : '(min-width: 64rem) 25rem, (min-width: 48rem) 46vw, calc(100vw - 3rem)'
+                )}
               />
             );
             if (!posters) {

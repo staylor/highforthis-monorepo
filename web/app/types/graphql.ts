@@ -905,6 +905,11 @@ export type HomeQuery = { posts: { edges: Array<{ node: { id: string, slug: stri
           | { fileName: string, id: string, destination: string, crops: Array<{ fileName: string, width: number }> }
         > | null } }> } | null, shows: { edges: Array<{ node: { id: string, title: string | null, url: string | null, artists: Array<{ id: string, name: string, slug: string, appleMusic: { id: string | null, artwork: { url: string | null } | null } | null }>, schedule: { localDate: string }, venue: { id: string, name: string, slug: string } } }> } | null, videos: { count: number, edges: Array<{ cursor: string, node: { id: string, aspectRatio: number | null, dataId: string, slug: string, title: string, thumbnails: Array<{ height: number, url: string, width: number }> } }>, pageInfo: { hasNextPage: boolean | null, hasPreviousPage: boolean | null } } | null };
 
+export type LlmsSummaryQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type LlmsSummaryQuery = { posts: { edges: Array<{ node: { id: string, slug: string, summary: string | null, title: string } }> } | null, shows: { edges: Array<{ node: { id: string, title: string | null, artists: Array<{ id: string, name: string, slug: string }>, schedule: { localDate: string }, venue: { id: string, city: string | null, name: string, state: string | null } } }> } | null };
+
 export type PodcastsQueryVariables = Exact<{
   first?: number | null | undefined;
 }>;
@@ -946,7 +951,7 @@ export type PostQueryVariables = Exact<{
 }>;
 
 
-export type PostQuery = { post: { id: string, date: number | null, slug: string, summary: string | null, title: string, editorState: { root: { children: Array<
+export type PostQuery = { post: { id: string, date: number | null, slug: string, summary: string | null, title: string, updatedAt: number | null, editorState: { root: { children: Array<
           | { albumId: string | null, artistName: string | null, name: string | null, type: string | null, url: string | null, album: { id: string, artistName: string, cover: string, name: string, url: string | null } | null }
           | { type: string | null, children: Array<
               | { type: string | null }
@@ -1046,7 +1051,7 @@ export type SitemapPostsQueryVariables = Exact<{
 }>;
 
 
-export type SitemapPostsQuery = { posts: { edges: Array<{ cursor: string, node: { id: string, slug: string } }>, pageInfo: { hasNextPage: boolean | null } } | null };
+export type SitemapPostsQuery = { posts: { edges: Array<{ cursor: string, node: { id: string, slug: string, updatedAt: number | null } }>, pageInfo: { hasNextPage: boolean | null } } | null };
 
 export type SitemapVideosQueryVariables = Exact<{
   after?: string | null | undefined;
