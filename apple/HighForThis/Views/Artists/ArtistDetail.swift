@@ -42,7 +42,7 @@ struct ArtistDetail: View {
                     )
                 }
                 .listStyle(.plain)
-                .onAppear { loadedName = artist.name }
+                .onChange(of: artist.name, initial: true) { loadedName = $1 }
             } else {
                 NotFoundView()
             }

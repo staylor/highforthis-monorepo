@@ -47,7 +47,7 @@ struct VenueDetail: View {
                     )
                 }
                 .listStyle(.plain)
-                .onAppear { loadedName = venue.name }
+                .onChange(of: venue.name, initial: true) { loadedName = $1 }
             } else {
                 NotFoundView()
             }
