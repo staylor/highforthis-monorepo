@@ -128,6 +128,22 @@ const POSTERS = {
 const columns = (count: number) => `repeat(${count}, minmax(0, 1fr))`;
 
 /**
+ * How wide an upright poster's picture is drawn, for `sizes`. YouTube's pictures are all wide
+ * frames with an upright video in their middle, and a poster shows that middle at its own height,
+ * so the picture is wider than the poster by the frame's shape over the video's. The frame is
+ * taken as 4:3, the shape of the sizes between the narrowest and the widest.
+ */
+function uprightSizes(aspectRatio: number) {
+  const scale = (4 / 3 / aspectRatio).toFixed(2);
+  return [
+    `(min-width: 64rem) calc(13rem * ${scale})`,
+    `(min-width: 48rem) calc(23vw * ${scale})`,
+    `(min-width: 40rem) calc(31vw * ${scale})`,
+    `calc((100vw - 3.75rem) / 2 * ${scale})`,
+  ].join(', ');
+}
+
+/**
  * How many videos a page asks for: two rows of posters at their six across, which is whole rows
  * of four, three and two as well.
  */
@@ -283,7 +299,7 @@ export function Videos(
                   node.thumbnails,
                   false,
                   posters && isUpright(node.aspectRatio)
-                    ? '(min-width: 64rem) 13rem, (min-width: 48rem) 23vw, (min-width: 40rem) 31vw, calc((100vw - 3.75rem) / 2)'
+                    ? uprightSizes(playerRatio(node.aspectRatio))
                     : '(min-width: 64rem) 25rem, (min-width: 48rem) 46vw, calc(100vw - 3rem)'
                 )}
               />

@@ -149,6 +149,7 @@ describe('podcast feed', () => {
       ['yes', 'true'],
       ['true', 'true'],
       ['YES', 'true'],
+      ['explicit', 'true'],
       ['no', 'false'],
       ['false', 'false'],
       ['clean', 'false'],

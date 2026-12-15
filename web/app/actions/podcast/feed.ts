@@ -74,9 +74,12 @@ function copyright(text: string | null) {
   return html.raw`${escaped}`;
 }
 
-/** Apple Podcasts and PSP-1 require boolean `true` or `false` on `<itunes:explicit>`. */
+/**
+ * Apple Podcasts and PSP-1 require boolean `true` or `false` on `<itunes:explicit>`. The setting
+ * is free text, and the tag's older values for an explicit show were `yes` and `explicit`.
+ */
 function explicitValue(value?: string | null): 'true' | 'false' {
-  return /^(?:true|yes)$/i.test(value?.trim() ?? '') ? 'true' : 'false';
+  return /^(?:true|yes|explicit)$/i.test(value?.trim() ?? '') ? 'true' : 'false';
 }
 
 /** The podcast's RSS feed. An episode is in it once it has audio. */
