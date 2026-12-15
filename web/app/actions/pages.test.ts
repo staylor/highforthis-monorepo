@@ -1681,9 +1681,31 @@ describe('what a search engine finds', () => {
 
     const manifestResponse = await router.fetch(new URL('/manifest.webmanifest', origin));
     assert.equal(manifestResponse.status, 200);
+    assert.equal(
+      manifestResponse.headers.get('content-type'),
+      'application/manifest+json; charset=utf-8'
+    );
     const manifest = await manifestResponse.json();
     assert.equal(manifest.name, 'High for This');
+    assert.equal(manifest.lang, 'en');
+    assert.equal(manifest.start_url, '/');
+    assert.equal(manifest.scope, '/');
     assert.equal(manifest.icons.length, 2);
+
+    for (const [homePath, manifestPath, locale] of [
+      [routes.es.home.href(), routes.es.manifest.href(), 'es'],
+      [routes.fr.home.href(), routes.fr.manifest.href(), 'fr'],
+    ] as const) {
+      const localizedHome = await page(homePath);
+      assert.match(localizedHome.html, new RegExp(`<link rel="manifest" href="${manifestPath}"`));
+      const localizedManifestResponse = await router.fetch(new URL(manifestPath, origin));
+      assert.equal(localizedManifestResponse.status, 200, manifestPath);
+      const localizedManifest = await localizedManifestResponse.json();
+      assert.equal(localizedManifest.lang, locale, manifestPath);
+      assert.equal(localizedManifest.start_url, homePath, manifestPath);
+      assert.equal(localizedManifest.id, homePath, manifestPath);
+      assert.equal(localizedManifest.scope, '/', manifestPath);
+    }
   });
 
   it('serves /llms.txt in Markdown, and falls back cleanly when GraphQL is down', async (t) => {

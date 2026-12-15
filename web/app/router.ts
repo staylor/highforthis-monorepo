@@ -106,10 +106,10 @@ router.map(routes.shows, showsController);
 // The same pages in each other language, under its code: /es. The actions are the English pages'
 // own: each answers in the language of its request's path. A controller is typed by its routes'
 // patterns, so each is passed as an object of the same actions.
-const { home, posts, post, artist, venue, videos, video } = controller.actions;
+const { home, manifest, posts, post, artist, venue, videos, video } = controller.actions;
 for (const locale of TRANSLATED_LOCALES) {
   const pages = routes[locale];
-  router.map(pages, { actions: { home, posts, post, artist, venue, videos, video } });
+  router.map(pages, { actions: { home, manifest, posts, post, artist, venue, videos, video } });
   router.map(pages.podcast, { ...podcastController });
   router.map(pages.shows, { ...showsController });
 }

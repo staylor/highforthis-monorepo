@@ -128,7 +128,7 @@ export function Document(handle: Handle<DocumentProps>) {
           <meta charSet="utf-8" />
           <meta name="viewport" content="width=device-width,initial-scale=1" />
           <meta name="theme-color" content="#fafafa" />
-          <link rel="manifest" href="/manifest.webmanifest" />
+          <link rel="manifest" href={app.pages.manifest.href()} />
           <title>{title}</title>
           {meta && <Meta meta={meta} siteName={siteSettings?.siteTitle || app.t('title')} />}
           <script nonce={nonce} innerHTML={unsafeHTML(darkModeScript)} />
