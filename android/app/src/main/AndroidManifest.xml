@@ -38,8 +38,8 @@
 
                 <data android:scheme="https" />
                 <data android:host="highforthis.com" />
-                <data android:host="www.highforthis.com" />
 
+                <!-- The pages the app has a screen for. Any other, such as one video's, stays in the browser. -->
                 <data android:path="/" />
                 <data android:path="/shows" />
                 <data android:pathPrefix="/shows/" />
@@ -51,11 +51,32 @@
                 <data android:pathPrefix="/podcast/" />
                 <data android:path="/videos" />
                 <data android:pathPrefix="/videos/" />
-                <data android:pathPrefix="/video/" />
+
                 <data android:path="/es" />
-                <data android:pathPrefix="/es/" />
+                <data android:path="/es/" />
+                <data android:path="/es/shows" />
+                <data android:pathPrefix="/es/shows/" />
+                <data android:pathPrefix="/es/artist/" />
+                <data android:pathPrefix="/es/venue/" />
+                <data android:path="/es/posts" />
+                <data android:pathPrefix="/es/post/" />
+                <data android:path="/es/podcast" />
+                <data android:pathPrefix="/es/podcast/" />
+                <data android:path="/es/videos" />
+                <data android:pathPrefix="/es/videos/" />
+
                 <data android:path="/fr" />
-                <data android:pathPrefix="/fr/" />
+                <data android:path="/fr/" />
+                <data android:path="/fr/shows" />
+                <data android:pathPrefix="/fr/shows/" />
+                <data android:pathPrefix="/fr/artist/" />
+                <data android:pathPrefix="/fr/venue/" />
+                <data android:path="/fr/posts" />
+                <data android:pathPrefix="/fr/post/" />
+                <data android:path="/fr/podcast" />
+                <data android:pathPrefix="/fr/podcast/" />
+                <data android:path="/fr/videos" />
+                <data android:pathPrefix="/fr/videos/" />
             </intent-filter>
         </activity>
 
