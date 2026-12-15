@@ -21,7 +21,7 @@ struct ImageCacheTests {
         }
     }
 
-    @Test func aURLIsFetchedOnceWhileItLoads() async {
+    @Test func `A URL is fetched once while it loads`() async {
         let held = Suspended<String?>()
         let cache = ImageCache<String> { _ in try? await held.value() }
 
@@ -37,7 +37,7 @@ struct ImageCacheTests {
         #expect(cache[Self.url] == "picture")
     }
 
-    @Test func aFailedFetchIsTriedAgainAndAFetchedImageKept() async {
+    @Test func `A failed fetch is tried again and a fetched image kept`() async {
         let fetches = Fetches([nil, "picture"])
         let cache = ImageCache<String> { _ in await fetches.next() }
 
@@ -49,7 +49,7 @@ struct ImageCacheTests {
         #expect(await fetches.count == 2)
     }
 
-    @Test func emptyingTheCacheForgetsItsImages() async {
+    @Test func `Emptying the cache forgets its images`() async {
         let fetches = Fetches(["picture", "new picture"])
         let cache = ImageCache<String> { _ in await fetches.next() }
         _ = await cache.image(for: Self.url)
@@ -60,7 +60,7 @@ struct ImageCacheTests {
         #expect(await cache.image(for: Self.url) == "new picture")
     }
 
-    @Test func emptyingTheCacheForgetsAFetchStillRunning() async {
+    @Test func `Emptying the cache forgets a fetch still running`() async {
         let held = Suspended<String?>()
         let cache = ImageCache<String> { _ in try? await held.value() }
         let pending = Task { await cache.image(for: Self.url) }

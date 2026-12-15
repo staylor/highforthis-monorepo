@@ -33,7 +33,7 @@ struct WebDeepLinkTests {
             ("https://highforthis.com/fr/videos/2019", .videos(year: 2019)),
         ] as [(String, WebDeepLink)]
     )
-    func mapsPublicWebPathsAcrossLanguages(raw: String, expected: WebDeepLink) throws {
+    func `Maps public web paths in every language`(raw: String, expected: WebDeepLink) throws {
         let url = try #require(URL(string: raw))
         #expect(WebDeepLink(url: url) == expected)
     }
@@ -61,7 +61,7 @@ struct WebDeepLinkTests {
             "https://highforthis.com/unknown/section",
         ]
     )
-    func rejectsAdminFeedAssetAndExternalUrls(raw: String) throws {
+    func `Rejects admin, feed, asset and external URLs`(raw: String) throws {
         let url = try #require(URL(string: raw))
         #expect(WebDeepLink(url: url) == nil)
     }

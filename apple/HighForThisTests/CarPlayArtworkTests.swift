@@ -8,7 +8,7 @@ import UIKit
 struct CarPlayArtworkTests {
     private static let size = CGSize(width: 40, height: 40)
 
-    @Test func artworkFillsACircleAtTheCarScreensScale() async throws {
+    @Test func `Artwork fills a circle at the car screen's scale`() async throws {
         // A wide red picture, fetched from a file as it would be from Apple Music
         let file = FileManager.default.temporaryDirectory.appending(path: "carplay-artwork-\(UUID().uuidString).png")
         let picture = UIGraphicsImageRenderer(size: CGSize(width: 90, height: 60)).image { context in
@@ -28,13 +28,13 @@ struct CarPlayArtworkTests {
         #expect(alpha(of: image, x: 60, y: 3) == 255)
     }
 
-    @Test func thereIsNoArtworkWithoutAnImage() async {
+    @Test func `There is no artwork without an image`() async {
         let missing = FileManager.default.temporaryDirectory.appending(path: "missing-\(UUID().uuidString).png")
 
         #expect(await CarPlayArtwork.circle(from: missing, size: Self.size, scale: 2) == nil)
     }
 
-    @Test func placeholderHasTheCarScreensScaleInLightAndDark() throws {
+    @Test func `The placeholder has the car screen's scale in light and dark`() throws {
         let traits = UITraitCollection { traits in
             traits.displayScale = 2
             traits.userInterfaceStyle = .dark

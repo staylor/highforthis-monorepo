@@ -7,7 +7,7 @@ import Testing
 @testable import HighForThis
 
 struct DirectionsTests {
-    @Test func directionsJoinTheVenueAddressOnOneLine() async throws {
+    @Test func `Directions join the venue's address on one line`() async throws {
         let show = await ShowList_show.from(
             Mock<Show>(
                 id: "show",
@@ -25,13 +25,13 @@ struct DirectionsTests {
         )
     }
 
-    @Test func directionsEscapeTheAddress() throws {
+    @Test func `Directions escape the address`() throws {
         let directions = try #require(URL.directions(to: "Lot 5 & Main St"))
         #expect(directions.absoluteString == "maps://?daddr=Lot%205%20%26%20Main%20St&dirflg=d")
     }
 
     @Test(arguments: ["", " \n \n"])
-    func blankAddressHasNoDirections(address: String) {
+    func `A blank address has no directions`(address: String) {
         #expect(URL.directions(to: address) == nil)
     }
 }

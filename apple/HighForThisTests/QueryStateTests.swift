@@ -14,7 +14,7 @@ struct QueryStateTests {
         await ShowQuery.Data.from(Mock<Query>(show: Mock<Show>(id: id)))
     }
 
-    @Test func aCancelledQueryCannotOverwriteItsReplacement() async {
+    @Test func `A cancelled query cannot overwrite its replacement`() async {
         let old = Suspended<ShowQuery.Data>()
         let newData = await Self.data("new")
         let state = QueryState<ShowQuery> { query, _ in
@@ -33,7 +33,7 @@ struct QueryStateTests {
         #expect(state.error == nil)
     }
 
-    @Test func overlappingRefreshesKeepTheNewestResponse() async {
+    @Test func `Overlapping refreshes keep the newest response`() async {
         let old = Suspended<ShowQuery.Data>()
         let newData = await Self.data("new")
         var requests = 0
@@ -51,7 +51,7 @@ struct QueryStateTests {
         #expect(state.data?.show?.id == "new")
     }
 
-    @Test func staleErrorsCannotEraseNewerData() async {
+    @Test func `Stale errors cannot erase newer data`() async {
         let old = Suspended<ShowQuery.Data>()
         let newData = await Self.data("new")
         let state = QueryState<ShowQuery> { query, _ in
@@ -67,7 +67,7 @@ struct QueryStateTests {
         #expect(state.data?.show?.id == "new")
     }
 
-    @Test func failedRefreshKeepsDataAndExposesTheError() async {
+    @Test func `A failed refresh keeps the data and exposes the error`() async {
         let data = await Self.data("old")
         let state = QueryState<ShowQuery> { _, policy in
             if policy == .networkOnly { throw Failure() }
@@ -81,7 +81,7 @@ struct QueryStateTests {
         #expect(!state.isLoading)
     }
 
-    @Test func returningToALoadedQueryDoesNotFetchAgain() async {
+    @Test func `Returning to a loaded query does not fetch again`() async {
         let data = await Self.data("show")
         var requests = 0
         let state = QueryState<ShowQuery> { _, _ in
@@ -94,7 +94,7 @@ struct QueryStateTests {
         #expect(requests == 1)
     }
 
-    @Test func cancelledRefreshDoesNotWedgeAnInitialLoadOrEraseAPreviousError() async {
+    @Test func `A cancelled refresh does not wedge an initial load or erase a previous error`() async {
         let initial = Suspended<ShowQuery.Data>()
         let refresh = Suspended<ShowQuery.Data>()
         let state = QueryState<ShowQuery> { _, policy in
@@ -123,7 +123,7 @@ struct QueryStateTests {
         #expect(state.error is Failure)
     }
 
-    @Test func completedInitialQuerySurvivesACancelledRefresh() async {
+    @Test func `A completed initial query survives a cancelled refresh`() async {
         let initial = Suspended<ShowQuery.Data>()
         let refresh = Suspended<ShowQuery.Data>()
         let state = QueryState<ShowQuery> { _, policy in
