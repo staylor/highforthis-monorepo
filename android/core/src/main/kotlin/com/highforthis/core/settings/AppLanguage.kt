@@ -77,7 +77,8 @@ object AppLanguage {
                 if (language == null) LocaleList.getEmptyLocaleList() else LocaleList(language)
             return
         }
-        activity.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit(commit = true) {
+        // apply() updates the in-process preferences before recreate() reads them in attach().
+        activity.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit {
             if (language == null) remove(LANGUAGE) else putString(LANGUAGE, language.toLanguageTag())
         }
         activity.recreate()

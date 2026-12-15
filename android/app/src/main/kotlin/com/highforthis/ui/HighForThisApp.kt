@@ -1,6 +1,7 @@
 package com.highforthis.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -11,9 +12,11 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.filled.BarChart
@@ -44,6 +47,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -132,6 +136,33 @@ data class DeepLinkRequest(
     val destination: WebDeepLinkDestination,
 )
 
+private val bottomTabs = TopTab.entries - TopTab.STATS
+
+@Composable
+internal fun AppNavigationRail(
+    selectedTab: TopTab,
+    onSelectTab: (TopTab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    NavigationRail(modifier = modifier.fillMaxHeight()) {
+        Column(
+            modifier = Modifier.verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            for (tab in TopTab.entries) {
+                NavigationRailItem(
+                    selected = selectedTab == tab,
+                    onClick = { onSelectTab(tab) },
+                    icon = { Icon(tab.icon(), contentDescription = null) },
+                    label = { Text(stringResource(tab.labelRes())) },
+                    modifier = Modifier.testTag("tab-${tab.name.lowercase()}"),
+                )
+            }
+        }
+    }
+}
+
 @Composable
 fun HighForThisRoot(
     client: HighForThisClient,
@@ -160,9 +191,9 @@ fun HighForThisRoot(
             )
         }
 
-    val playbackSnapshot by player.state.collectAsStateWithLifecycle()
-    LaunchedEffect(playbackSnapshot.episode) {
-        if (playbackSnapshot.episode == null) {
+    val episode = player.episodeChanges.collectAsStateWithLifecycle(initialValue = player.currentEpisode).value
+    LaunchedEffect(episode) {
+        if (episode == null) {
             showNowPlaying = false
         }
     }
@@ -263,28 +294,6 @@ fun HighForThisRoot(
         }
         BackHandler(enabled = currentStack.isNotEmpty(), onBack = popCurrent)
 
-        val visibleTabs =
-            remember(wideLayout) {
-                if (wideLayout) {
-                    listOf(
-                        TopTab.SHOWS,
-                        TopTab.PODCAST,
-                        TopTab.VIDEOS,
-                        TopTab.POSTS,
-                        TopTab.HISTORY,
-                        TopTab.STATS,
-                    )
-                } else {
-                    listOf(
-                        TopTab.SHOWS,
-                        TopTab.PODCAST,
-                        TopTab.VIDEOS,
-                        TopTab.POSTS,
-                        TopTab.HISTORY,
-                    )
-                }
-            }
-
         val onSelectTab: (TopTab) -> Unit = { tab ->
             if (tab == selectedTab) {
                 val stack = backStacks.getValue(tab)
@@ -300,23 +309,14 @@ fun HighForThisRoot(
         Surface(modifier = Modifier.fillMaxSize()) {
             if (wideLayout) {
                 Row(modifier = Modifier.fillMaxSize()) {
-                    NavigationRail(modifier = Modifier.fillMaxHeight()) {
-                        for (tab in visibleTabs) {
-                            NavigationRailItem(
-                                selected = selectedTab == tab,
-                                onClick = { onSelectTab(tab) },
-                                icon = { Icon(tab.icon(), contentDescription = null) },
-                                label = { Text(stringResource(tab.labelRes())) },
-                                modifier = Modifier.testTag("tab-${tab.name.lowercase()}"),
-                            )
-                        }
-                    }
+                    AppNavigationRail(selectedTab, onSelectTab)
+                    // Only the start edge is behind the rail. The screen still meets both system bars.
                     Column(
                         modifier =
                             Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
-                                .consumeWindowInsets(NavigationRailDefaults.windowInsets),
+                                .consumeWindowInsets(NavigationRailDefaults.windowInsets.only(WindowInsetsSides.Start)),
                     ) {
                         Box(
                             modifier =
@@ -324,9 +324,9 @@ fun HighForThisRoot(
                                     .weight(1f)
                                     .fillMaxWidth()
                                     .then(
-                                        if (playbackSnapshot.episode != null) {
+                                        if (episode != null) {
                                             Modifier.consumeWindowInsets(
-                                                WindowInsets.navigationBars.only(WindowInsetsSides.Bottom),
+                                                WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom),
                                             )
                                         } else {
                                             Modifier
@@ -351,7 +351,7 @@ fun HighForThisRoot(
                             onOpenNowPlaying = { showNowPlaying = true },
                             modifier =
                                 Modifier.windowInsetsPadding(
-                                    WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.End),
+                                    WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.End),
                                 ),
                         )
                     }
@@ -363,7 +363,7 @@ fun HighForThisRoot(
                             Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
-                                .consumeWindowInsets(NavigationBarDefaults.windowInsets),
+                                .consumeWindowInsets(NavigationBarDefaults.windowInsets.only(WindowInsetsSides.Bottom)),
                     ) {
                         TabContentHost(
                             tab = selectedTab,
@@ -381,9 +381,10 @@ fun HighForThisRoot(
                     MiniPlayerBar(
                         player = player,
                         onOpenNowPlaying = { showNowPlaying = true },
+                        modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
                     )
                     NavigationBar(modifier = Modifier.testTag("bottom-nav")) {
-                        for (tab in visibleTabs) {
+                        for (tab in bottomTabs) {
                             NavigationBarItem(
                                 selected = selectedTab == tab,
                                 onClick = { onSelectTab(tab) },
@@ -397,8 +398,9 @@ fun HighForThisRoot(
             }
         }
 
-        if (showNowPlaying && playbackSnapshot.episode != null) {
+        if (showNowPlaying && episode != null) {
             NowPlayingSheet(
+                episode = episode,
                 player = player,
                 onDismiss = { showNowPlaying = false },
             )

@@ -14,6 +14,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -99,6 +101,9 @@ class PodcastPlayer(
     Closeable {
     private val _state = MutableStateFlow(PlaybackSnapshot())
     val state: StateFlow<PlaybackSnapshot> = _state.asStateFlow()
+
+    // Navigation and episode titles only change with the episode, not with each tick of the player.
+    val episodeChanges = state.map { it.episode }.distinctUntilChanged()
 
     private var episode: PlayableEpisode? = null
     private var isPreparing = false

@@ -31,13 +31,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.wear.compose.foundation.lazy.ScalingLazyListScope
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScope
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
 import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.itemsIndexed
 import androidx.wear.compose.material3.Button
-import androidx.wear.compose.material3.FilledTonalButton
+import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.lazy.rememberTransformationSpec
+import androidx.wear.compose.material3.lazy.transformedHeight
 import com.highforthis.api.ArtistQuery
 import com.highforthis.api.ShowQuery
 import com.highforthis.api.VenueQuery
@@ -155,18 +159,11 @@ fun WearShowsScreen(
                                 activeFilter.isByYear && availableYears.isNotEmpty() -> availableYears.first().toString()
                                 else -> stringResource(R.string.all_years)
                             }
-                        FilledTonalButton(
+                        WearListButton(
                             onClick = { pickingYear = true },
-                            icon = {
-                                Icon(
-                                    imageVector = Icons.Default.CalendarMonth,
-                                    contentDescription = null,
-                                    tint = WearColors.Accent,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            },
-                            label = { Text(text = "${stringResource(R.string.filter_by_year)}: $currentLabel") },
-                            modifier = Modifier.fillMaxWidth().testTag("year-filter"),
+                            icon = Icons.Default.CalendarMonth,
+                            title = "${stringResource(R.string.filter_by_year)}: $currentLabel",
+                            modifier = Modifier.testTag("year-filter"),
                         )
                     }
                 }
@@ -251,24 +248,24 @@ private fun WearYearPickerScreen(
         }
         if (!isByYear) {
             item(key = "year-all") {
-                FilledTonalButton(
+                WearListButton(
                     onClick = { onSelectYear(null) },
-                    label = { Text(text = stringResource(R.string.all_years)) },
-                    modifier = Modifier.fillMaxWidth().testTag("year-option-all"),
+                    title = stringResource(R.string.all_years),
+                    modifier = Modifier.testTag("year-option-all"),
                 )
             }
         }
         itemsIndexed(items = years, key = { _, year -> "year-$year" }) { index, year ->
-            FilledTonalButton(
+            WearListButton(
                 onClick = { onSelectYear(if (isByYear && index == 0) null else year) },
-                label = { Text(text = year.toString()) },
-                modifier = Modifier.fillMaxWidth().testTag("year-option-$year"),
+                title = year.toString(),
+                modifier = Modifier.testTag("year-option-$year"),
             )
         }
     }
 }
 
-private fun ScalingLazyListScope.wearShowMonthSections(
+private fun TransformingLazyColumnScope.wearShowMonthSections(
     months: List<ShowMonth>,
     filter: ShowFilter,
     onShowClick: (ShowList_show) -> Unit,
@@ -290,7 +287,7 @@ private fun ScalingLazyListScope.wearShowMonthSections(
 }
 
 @Composable
-private fun WearShowRow(
+private fun TransformingLazyColumnItemScope.WearShowRow(
     show: ShowList_show,
     filter: ShowFilter,
     onClick: () -> Unit,
@@ -405,10 +402,10 @@ fun WearShowDetailScreen(
                         WearSectionLabel(title = stringResource(R.string.artists))
                     }
                     items(items = show.artists, key = { "artist-${it.id}" }) { artist ->
-                        FilledTonalButton(
+                        WearListButton(
                             onClick = { onNavigate(WearRoute.ArtistDetail(artist.slug, artist.name)) },
-                            label = { Text(text = artist.name) },
-                            modifier = Modifier.fillMaxWidth().testTag("artist-${artist.slug}"),
+                            title = artist.name,
+                            modifier = Modifier.testTag("artist-${artist.slug}"),
                         )
                     }
                 }
@@ -518,10 +515,10 @@ fun WearArtistDetailScreen(
                     )
                     if (upcomingHasNext) {
                         item(key = "view-all-upcoming") {
-                            FilledTonalButton(
+                            WearListButton(
                                 onClick = { onNavigate(WearRoute.Shows(upcomingFilter, headerName = artist.name)) },
-                                label = { Text(text = stringResource(R.string.view_all)) },
-                                modifier = Modifier.fillMaxWidth().testTag("view-all-upcoming"),
+                                title = stringResource(R.string.view_all),
+                                modifier = Modifier.testTag("view-all-upcoming"),
                             )
                         }
                     }
@@ -544,10 +541,10 @@ fun WearArtistDetailScreen(
                     )
                     if (attendedHasNext) {
                         item(key = "view-all-history") {
-                            FilledTonalButton(
+                            WearListButton(
                                 onClick = { onNavigate(WearRoute.Shows(historyFilter, headerName = artist.name)) },
-                                label = { Text(text = stringResource(R.string.view_all)) },
-                                modifier = Modifier.fillMaxWidth().testTag("view-all-history"),
+                                title = stringResource(R.string.view_all),
+                                modifier = Modifier.testTag("view-all-history"),
                             )
                         }
                     }
@@ -678,6 +675,7 @@ fun WearVenueDetailScreen(
 
                 if (geoUri != null) {
                     item(key = "venue-map") {
+                        val transformationSpec = rememberTransformationSpec()
                         Button(
                             onClick = {
                                 val intent = Intent(Intent.ACTION_VIEW, geoUri.toUri())
@@ -695,7 +693,13 @@ fun WearVenueDetailScreen(
                                 )
                             },
                             label = { Text(text = stringResource(R.string.open_in_maps)) },
-                            modifier = Modifier.fillMaxWidth().testTag("venue-map"),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .testTag("venue-map")
+                                    .transformedHeight(this, transformationSpec)
+                                    .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+                            transformation = SurfaceTransformation(transformationSpec),
                         )
                     }
                 }
@@ -712,10 +716,10 @@ fun WearVenueDetailScreen(
                     )
                     if (upcomingHasNext) {
                         item(key = "view-all-upcoming") {
-                            FilledTonalButton(
+                            WearListButton(
                                 onClick = { onNavigate(WearRoute.Shows(upcomingFilter, headerName = venue.name)) },
-                                label = { Text(text = stringResource(R.string.view_all)) },
-                                modifier = Modifier.fillMaxWidth().testTag("view-all-upcoming"),
+                                title = stringResource(R.string.view_all),
+                                modifier = Modifier.testTag("view-all-upcoming"),
                             )
                         }
                     }
@@ -738,10 +742,10 @@ fun WearVenueDetailScreen(
                     )
                     if (attendedHasNext) {
                         item(key = "view-all-history") {
-                            FilledTonalButton(
+                            WearListButton(
                                 onClick = { onNavigate(WearRoute.Shows(historyFilter, headerName = venue.name)) },
-                                label = { Text(text = stringResource(R.string.view_all)) },
-                                modifier = Modifier.fillMaxWidth().testTag("view-all-history"),
+                                title = stringResource(R.string.view_all),
+                                modifier = Modifier.testTag("view-all-history"),
                             )
                         }
                     }

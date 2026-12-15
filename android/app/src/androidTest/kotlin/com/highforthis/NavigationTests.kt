@@ -5,6 +5,14 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.LocaleList
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
@@ -30,8 +38,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import androidx.core.net.toUri
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -39,7 +50,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.highforthis.core.fixtures.UITestFixtures
 import com.highforthis.core.playback.PodcastPlayerRegistry
 import com.highforthis.core.settings.AppLanguage
+import com.highforthis.ui.AppNavigationRail
+import com.highforthis.ui.TopTab
 import com.highforthis.ui.theme.Appearance
+import com.highforthis.ui.theme.HighForThisTheme
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -206,6 +220,42 @@ class NavigationTests {
         }
         collect(node)
         return texts.joinToString(" ")
+    }
+
+    @Test
+    fun settingsStayBelowTheStatusBarWithEitherNavigationLayout() {
+        launch()
+        waitForTag("settings")
+        val settings = composeRule.onNodeWithTag("settings").fetchSemanticsNode().boundsInWindow
+        checkNotNull(scenario).onActivity { activity ->
+            val insets = checkNotNull(ViewCompat.getRootWindowInsets(activity.window.decorView))
+            val top = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
+            assertTrue("Settings at ${settings.top} overlaps the status bar ending at $top", settings.top >= top)
+        }
+    }
+
+    @Test
+    fun aShortWindowCanReachBothEndsOfTheNavigationRail() {
+        launch()
+        checkNotNull(scenario).onActivity { activity ->
+            activity.setContent {
+                HighForThisTheme {
+                    var selected by remember { mutableStateOf(TopTab.SHOWS) }
+                    Box {
+                        AppNavigationRail(selected, { selected = it }, Modifier.height(320.dp))
+                    }
+                }
+            }
+        }
+
+        for (tab in listOf("tab-stats", "tab-shows")) {
+            composeRule
+                .onNodeWithTag(tab)
+                .performScrollTo()
+                .assertIsDisplayed()
+                .performClick()
+                .assertIsSelected()
+        }
     }
 
     @Test

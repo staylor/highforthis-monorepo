@@ -1,8 +1,6 @@
 package com.highforthis.wear.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.filled.BarChart
@@ -23,17 +21,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.material3.AppScaffold
-import androidx.wear.compose.material3.FilledTonalButton
-import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.SwipeToDismissBox
-import androidx.wear.compose.material3.Text
 import com.highforthis.core.R
 import com.highforthis.core.api.HighForThisClient
 import com.highforthis.core.api.ShowFilter
@@ -511,83 +504,60 @@ private fun WearHomeScreen(
     onNavigate: (WearRoute) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val playback by player.state.collectAsStateWithLifecycle()
+    val episode = player.episodeChanges.collectAsStateWithLifecycle(initialValue = player.currentEpisode).value
     WearScreenList(modifier = modifier) {
         item(key = "home-header") {
             WearScreenTitle(title = stringResource(R.string.app_name))
         }
-        if (playback.episode != null) {
+        if (episode != null) {
             item(key = "home-now-playing") {
-                WearHomeLink(
+                WearListButton(
                     title = stringResource(R.string.now_playing),
                     icon = Icons.Default.GraphicEq,
-                    tag = "watch-now-playing",
+                    modifier = Modifier.testTag("watch-now-playing"),
                     onClick = { onNavigate(WearRoute.NowPlaying) },
                 )
             }
         }
         item(key = "home-shows") {
-            WearHomeLink(
+            WearListButton(
                 title = stringResource(R.string.shows),
                 icon = Icons.Default.CalendarMonth,
-                tag = "watch-shows",
+                modifier = Modifier.testTag("watch-shows"),
                 onClick = { onNavigate(WearRoute.Shows(ShowFilter(kind = ShowKind.UPCOMING))) },
             )
         }
         item(key = "home-podcasts") {
-            WearHomeLink(
+            WearListButton(
                 title = stringResource(R.string.podcast),
                 icon = Icons.Default.Podcasts,
-                tag = "watch-podcasts",
+                modifier = Modifier.testTag("watch-podcasts"),
                 onClick = { onNavigate(WearRoute.Podcasts) },
             )
         }
         item(key = "home-history") {
-            WearHomeLink(
+            WearListButton(
                 title = stringResource(R.string.show_history_title),
                 icon = Icons.Default.History,
-                tag = "watch-history",
+                modifier = Modifier.testTag("watch-history"),
                 onClick = { onNavigate(WearRoute.Shows(ShowFilter(kind = ShowKind.HISTORY))) },
             )
         }
         item(key = "home-posts") {
-            WearHomeLink(
+            WearListButton(
                 title = stringResource(R.string.posts),
                 icon = Icons.AutoMirrored.Filled.Article,
-                tag = "watch-posts",
+                modifier = Modifier.testTag("watch-posts"),
                 onClick = { onNavigate(WearRoute.Posts) },
             )
         }
         item(key = "home-stats") {
-            WearHomeLink(
+            WearListButton(
                 title = stringResource(R.string.stats),
                 icon = Icons.Default.BarChart,
-                tag = "watch-stats",
+                modifier = Modifier.testTag("watch-stats"),
                 onClick = { onNavigate(WearRoute.Stats) },
             )
         }
     }
-}
-
-@Composable
-private fun WearHomeLink(
-    title: String,
-    icon: ImageVector,
-    tag: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    FilledTonalButton(
-        onClick = onClick,
-        icon = {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = WearColors.Accent,
-                modifier = Modifier.size(20.dp),
-            )
-        },
-        label = { Text(text = title) },
-        modifier = modifier.fillMaxWidth().testTag(tag),
-    )
 }
