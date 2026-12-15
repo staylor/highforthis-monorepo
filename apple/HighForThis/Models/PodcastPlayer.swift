@@ -30,6 +30,8 @@ final class PodcastPlayer {
     @ObservationIgnored private var itemObservation: NSKeyValueObservation?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var timeObserver: Any?
+    private var pendingPosition: Double?
+    @ObservationIgnored private var pendingSeek: Task<Void, Never>?
     @ObservationIgnored private var seekRevision = 0
     @ObservationIgnored private var isSeeking = false
     #if os(watchOS)
@@ -66,6 +68,7 @@ final class PodcastPlayer {
 
     isolated deinit {
         activation?.cancel()
+        pendingSeek?.cancel()
         if let timeObserver { player.removeTimeObserver(timeObserver) }
         for observer in observers { NotificationCenter.default.removeObserver(observer) }
         #if !os(macOS)
@@ -167,6 +170,7 @@ final class PodcastPlayer {
     }
 
     func stop() {
+        cancelPendingSeek()
         pause()
         player.replaceCurrentItem(with: nil)
         itemObservation = nil
@@ -182,8 +186,33 @@ final class PodcastPlayer {
         hasEnded = false
     }
 
+    /// The slider can disappear before it reports the end of a drag. Keep the last move with the player so
+    /// closing Now Playing or leaving the episode still seeks to the position the reader chose.
+    var sliderPosition: Double {
+        get { pendingPosition ?? min(elapsed, duration) }
+        set {
+            guard newValue.isFinite, duration > 0 else { return }
+            let target = min(max(0, newValue), duration)
+            pendingSeek?.cancel()
+            pendingPosition = target
+            pendingSeek = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(250))
+                guard let self, !Task.isCancelled else { return }
+                pendingSeek = nil
+                seek(to: target)
+            }
+        }
+    }
+
+    private func cancelPendingSeek() {
+        pendingSeek?.cancel()
+        pendingSeek = nil
+        pendingPosition = nil
+    }
+
     func seek(to seconds: Double) {
         guard seconds.isFinite, duration > 0 else { return }
+        cancelPendingSeek()
         hasEnded = false
         let target = min(max(0, seconds), duration)
         seekRevision += 1
@@ -201,9 +230,10 @@ final class PodcastPlayer {
         #endif
     }
 
-    func skip(by seconds: Double) { seek(to: elapsed + seconds) }
+    func skip(by seconds: Double) { seek(to: sliderPosition + seconds) }
 
     private func load(_ episode: Episode) {
+        cancelPendingSeek()
         pause()
         let item = AVPlayerItem(url: episode.url)
         #if os(iOS) || os(tvOS)
@@ -275,6 +305,7 @@ final class PodcastPlayer {
     }
 
     private func fail(_ error: any Error) {
+        cancelPendingSeek()
         pause()
         self.error = error
         Logger.playback.error("Playback failed: \(error.localizedDescription, privacy: .public)")
