@@ -322,6 +322,11 @@ final class NavigationTests: XCTestCase {
         openStats(in: app)
         XCTAssertTrue(app.staticTexts["Most Seen"].waitForExistence(timeout: 10))
         auditAccessibility("Stats", in: app)
+        // Everyone after the leaders is further down, and an audit only sees what's on the screen.
+        let lastArtist = element("stats-artist-24", in: app)
+        for _ in 0..<8 where !lastArtist.isHittable { app.swipeUp() }
+        XCTAssertTrue(lastArtist.isHittable)
+        auditAccessibility("Stats, everyone else", in: app)
 
         select("Videos", in: app)
         XCTAssertTrue(element("video-video-0", in: app).waitForExistence(timeout: 10))

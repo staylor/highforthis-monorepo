@@ -19,6 +19,19 @@ extension ShapeStyle where Self == SecondaryText {
     nonisolated static var secondaryText: SecondaryText { SecondaryText() }
 }
 
+/// The accent color for small words on a gray or tinted background. The accent color itself is 4.5:1 on white, which is
+/// only just enough for small text, and so too little on anything darker: 3.7:1 on a picture's gray circle, and 3.3:1 on
+/// a button's own tint of it. This one is darker in light mode, and at least 5.5:1 on those grays.
+nonisolated struct AccentText: ShapeStyle {
+    func resolve(in environment: EnvironmentValues) -> Color {
+        environment.colorScheme == .dark ? .accentColor : .accentColor.mix(with: .black, by: 0.25, in: .device)
+    }
+}
+
+extension ShapeStyle where Self == AccentText {
+    nonisolated static var accentText: AccentText { AccentText() }
+}
+
 extension View {
     func listRowSeparatorHidden() -> some View {
         #if os(tvOS) || os(watchOS)
