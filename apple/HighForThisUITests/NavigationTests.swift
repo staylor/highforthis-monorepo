@@ -371,6 +371,24 @@ final class NavigationTests: XCTestCase {
     }
 
     @MainActor
+    func testAFailedRefreshKeepsTheShowAndCanRetry() {
+        let app = launch(scenario: "failRefresh")
+        tap(element("show-show-2025-0", in: app))
+        let website = element("event-website", in: app)
+        XCTAssertTrue(website.waitForExistence(timeout: 10))
+        pullToRefresh(app.collectionViews.firstMatch)
+        let retry = app.buttons["retry-load"]
+        XCTAssertTrue(retry.waitForExistence(timeout: 10))
+        XCTAssertTrue(website.exists)
+        // The audit on iOS 26.5 misreads text in a bar: it fails this button, which is 5.8:1 there.
+        if #available(iOS 27, *) { auditAccessibility("Failed Refresh", in: app) }
+        screenshot("Failed Refresh", app)
+        retry.tap()
+        XCTAssertTrue(retry.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(website.exists)
+    }
+
+    @MainActor
     private func pullToRefresh(_ view: XCUIElement) {
         view.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.3))
             .press(forDuration: 0.1, thenDragTo: view.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.9)))

@@ -16,7 +16,7 @@ struct QueryView<Query: GraphQLQuery, Content: View>: View where Query.ResponseF
         Group {
             if state.query == query, let data = state.data {
                 content(data)
-                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                    .safeAreaBar(edge: .bottom, spacing: 0) {
                         if let error = state.error {
                             RetryBanner(error: error, isLoading: state.isLoading) {
                                 await state.load(query, refresh: true)
@@ -85,6 +85,8 @@ struct LoadFailedView: View {
     }
 }
 
+/// What went wrong and a retry, for a bar at the bottom of what's already loaded. It has no background of its own: the bar
+/// fades what scrolls under it, as the bar at the top does.
 struct RetryBanner: View {
     let error: any Error
     let isLoading: Bool
@@ -96,11 +98,14 @@ struct RetryBanner: View {
                 .font(.callout)
                 .multilineTextAlignment(.center)
             Button(.tryAgain) { Task { await retry() } }
+                #if !os(tvOS)
+            // On tvOS, the focus effect sets the colors.
+            .tint(AccentText())
+                #endif
                 .disabled(isLoading)
                 .accessibilityIdentifier("retry-load")
         }
         .frame(maxWidth: .infinity)
         .padding()
-        .background(.regularMaterial)
     }
 }

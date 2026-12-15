@@ -131,6 +131,22 @@ final class TVNavigationTests: XCTestCase {
     }
 
     @MainActor
+    func testAPageThatFailsToLoadCanBeRetried() {
+        let app = launch(scenario: "failRefresh")
+        press(.down, untilFocusIsOn: row("load-more", in: app), times: 6)
+        remote.press(.select)
+        let retry = app.buttons["retry-load"]
+        XCTAssertTrue(retry.waitForExistence(timeout: 10))
+        XCTAssertTrue(element("show-show-2025-0", in: app).exists)
+        screenshot("Failed Page", app)
+        press(.down, untilFocusIsOn: retry, times: 4)
+        screenshot("Failed Page, Retry", app)
+        remote.press(.select)
+        XCTAssertTrue(element("show-show-2025-2", in: app).waitForExistence(timeout: 10))
+        XCTAssertFalse(retry.exists)
+    }
+
+    @MainActor
     func testEpisodeWithoutAudioHasNoPlayButton() {
         let app = launch()
         select("Podcast", in: app)

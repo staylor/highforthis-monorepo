@@ -216,11 +216,11 @@ private struct PlayerInset: ViewModifier {
     let showPlayer: (() -> Void)?
 
     func body(content: Content) -> some View {
-        // On 26.0 the inset must belong to the scrolling content, not TabView or NavigationStack.
+        // On 26.0 the bar must belong to the scrolling content, not TabView or NavigationStack.
         #if os(watchOS)
         content
         #else
-        content.safeAreaInset(edge: .bottom, spacing: 0) {
+        content.safeAreaBar(edge: .bottom, spacing: 0) {
             if let showPlayer, player.episode != nil {
                 PlayerAccessory(openPlayer: showPlayer)
                     .glassEffect(.regular, in: .rect(cornerRadius: 16))

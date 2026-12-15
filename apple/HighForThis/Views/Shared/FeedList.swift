@@ -46,7 +46,7 @@ struct FeedList<Filter: Hashable, Item: FeedItem, Rows: View>: View {
                 }
             }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .safeAreaBar(edge: .bottom, spacing: 0) {
             if isCurrentFilter, !feed.items.isEmpty, let error = feed.error {
                 RetryBanner(error: error, isLoading: feed.isLoading) { await feed.retry() }
             }
