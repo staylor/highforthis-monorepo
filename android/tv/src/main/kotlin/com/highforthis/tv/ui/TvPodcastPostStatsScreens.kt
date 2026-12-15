@@ -21,7 +21,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
@@ -40,6 +42,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -357,12 +361,20 @@ fun TvNowPlayingScreen(
     modifier: Modifier = Modifier,
 ) {
     val episode = player.episodeChanges.collectAsStateWithLifecycle(initialValue = player.currentEpisode).value ?: return
+    val playRequester = remember { FocusRequester() }
     Box(
-        modifier = modifier.fillMaxSize().padding(48.dp),
+        modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
     ) {
         Column(
-            modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth(),
+            // Down from the tab bar goes to Play: the nearest button can be Stop, which scrolls past the rest.
+            modifier =
+                Modifier
+                    .focusRestorer(playRequester)
+                    .verticalScroll(rememberScrollState())
+                    .padding(48.dp)
+                    .widthIn(max = 720.dp)
+                    .fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
@@ -378,7 +390,11 @@ fun TvNowPlayingScreen(
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
             )
-            TvPlaybackControls(episode = episode, player = player)
+            TvPlaybackControls(
+                episode = episode,
+                player = player,
+                playModifier = Modifier.focusRequester(playRequester),
+            )
             Button(
                 onClick = {
                     player.stop()
@@ -597,6 +613,9 @@ fun TvPostDetailScreen(
     }
 }
 
+/** A TV's screen is 540dp high, and the D-pad moves from one block to the next: a taller image is never seen whole. */
+private val POST_IMAGE_MAX_HEIGHT = 440.dp
+
 @Composable
 private fun TvPostBlockContent(
     block: PostBlock,
@@ -707,19 +726,20 @@ private fun TvPostBlockContent(
             }
 
             is PostBlock.Image -> {
+                val ratio =
+                    block.image.aspectRatio
+                        .toFloat()
+                        .coerceIn(0.4f, 2.5f)
                 AsyncImage(
                     model = block.image.url,
                     contentDescription = block.image.altText.takeIf { it.isNotBlank() },
                     contentScale = ContentScale.Crop,
                     modifier =
                         Modifier
-                            .widthIn(max = 720.dp)
+                            .widthIn(max = minOf(720.dp, POST_IMAGE_MAX_HEIGHT * ratio))
                             .fillMaxWidth()
-                            .aspectRatio(
-                                block.image.aspectRatio
-                                    .toFloat()
-                                    .coerceIn(0.4f, 2.5f),
-                            ).clip(RoundedCornerShape(10.dp))
+                            .aspectRatio(ratio)
+                            .clip(RoundedCornerShape(10.dp))
                             .background(TvColors.Surface),
                 )
             }
