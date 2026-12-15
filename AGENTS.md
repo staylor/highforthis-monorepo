@@ -13,7 +13,13 @@
 - **Every string a reader sees is in every language the string catalog lists**, on the site and in the Apple and Android apps. [`TRANSLATIONS.md`](./TRANSLATIONS.md) has how a string is written, the words to use, and how the site's pages follow their language. The admin is in English alone.
 - **Write a string in `shared/strings/catalog.json` in every language, then run `pnpm strings`.** The site reads the catalog directly. The generator writes Apple and Android strings, language lists and format locales. Commit the generated files with the catalog and never edit them by hand. Run `pnpm --filter @highforthis/shared test` to check translations, usage and generated files.
 
-## iOS app
+## Shared skills
+
+- Keep one copy of each shared skill in [`.agents/skills/`](./.agents/skills/). Claude Code and Android Studio use relative symlinks to these files.
+- Follow the platform guide below. For each skill that matches the task, read its `SKILL.md` and the relevant references, even if your agent doesn't discover skills automatically. Keep project rules and supported versions in force.
+- Before adopting a new API or upgrading a dependency, check the current official documentation and release notes for availability and deprecations. The [refresh instructions](./README.md#shared-agent-skills) cover updates to the skills themselves.
+
+## Apple apps
 
 - **Work in `apple/` follows [`apple/AGENTS.md`](./apple/AGENTS.md)**, which has its own build, test and formatting commands.
 

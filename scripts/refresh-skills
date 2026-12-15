@@ -1,0 +1,73 @@
+#!/bin/bash
+# Refresh the selected vendor skills without touching other project skills.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+apple=(
+  swiftui-specialist swiftui-whats-new-27 modernize-tests app-resizability xctrace
+)
+android=(
+  devtools/android-cli
+  jetpack-compose/adaptive
+  jetpack-compose/jetpack-compose-performance
+  wear/wear-compose-m3
+  system/edge-to-edge
+  performance/r8-analyzer
+  performance/anr-audit-and-fix
+  testing/testing-setup
+)
+
+case "${1:-all}" in
+  apple) android=() ;;
+  android) apple=() ;;
+  all) ;;
+  *) echo "Usage: pnpm skills:refresh [apple|android]" >&2; exit 1 ;;
+esac
+
+temp=$(mktemp -d)
+trap 'rm -rf "$temp"' EXIT
+
+if (( ${#apple[@]} )); then
+  xcrun agent skills export --output-dir "$temp/apple"
+fi
+if (( ${#android[@]} )); then
+  git clone --quiet --depth 1 https://github.com/android/skills.git "$temp/android"
+fi
+
+refresh_skills() {
+  local source=$1 path name link
+  shift
+  # Check the whole selection before replacing any files in this set.
+  for path in "$@"; do
+    name=${path##*/}
+    link=.claude/skills/$name
+    if [[ ! -s "$source/$path/SKILL.md" || -L ".agents/skills/$name" ]]; then
+      echo "Cannot refresh $name. Check the source and destination directories." >&2
+      exit 1
+    fi
+    if [[ -e "$link" || -L "$link" ]] && [[ $(readlink "$link") != "../../.agents/skills/$name" ]]; then
+      echo "Refusing to replace $link" >&2
+      exit 1
+    fi
+  done
+  for path in "$@"; do
+    name=${path##*/}
+    link=.claude/skills/$name
+    rsync -rc --delete "$source/$path/" ".agents/skills/$name/"
+    if [[ ! -L "$link" ]]; then
+      ln -s "../../.agents/skills/$name" "$link"
+    fi
+    echo "Refreshed $name"
+  done
+}
+
+mkdir -p .agents/skills .claude/skills
+if (( ${#apple[@]} )); then
+  refresh_skills "$temp/apple" "${apple[@]}"
+fi
+if (( ${#android[@]} )); then
+  refresh_skills "$temp/android" "${android[@]}"
+  mkdir -p .agents/android-skills
+  cp "$temp/android/LICENSE.txt" .agents/android-skills/
+  git -C "$temp/android" rev-parse HEAD > .agents/android-skills/revision
+fi

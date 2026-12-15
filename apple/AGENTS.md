@@ -2,6 +2,16 @@
 
 Guidance for coding agents working in `apple/`. Read [`README.md`](README.md) for building and code generation, and [`ARCHITECTURE.md`](ARCHITECTURE.md) for how the code fits together.
 
+## Apple skills
+
+Use the matching Xcode skill in `../.agents/skills/<name>/SKILL.md`. If missing, run `pnpm skills:refresh apple` from the repository root with Xcode 27 selected. When Xcode's export is unavailable, use [Apple Developer Documentation](https://developer.apple.com/documentation/) directly.
+
+- `swiftui-specialist` for writing, reviewing and tuning SwiftUI views.
+- `swiftui-whats-new-27` for SDK 27 APIs and migration issues. Check availability and keep the Xcode 26 build and OS 26 fallback working.
+- `app-resizability` for window resizing, multitasking and adaptive layouts.
+- `modernize-tests` for Swift Testing patterns and XCTest migrations.
+- `xctrace` for profiling with Instruments and interpreting traces.
+
 ## Commands
 
 ```bash

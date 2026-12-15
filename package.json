@@ -35,6 +35,7 @@
   },
   "scripts": {
     "bootstrap": "bash scripts/bootstrap",
+    "skills:refresh": "bash scripts/refresh-skills",
     "dev": "pnpm --filter @highforthis/shared build && pnpm --parallel --filter @highforthis/graphql --filter @highforthis/web dev:service",
     "codegen": "graphql-codegen && pnpm codegen:ios",
     "codegen:ios": "sh apple/scripts/generate-api.sh",

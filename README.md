@@ -33,11 +33,21 @@ Bootstrap reuses Homebrew’s running PostgreSQL 18 cluster. If its configured p
 
 Both Node services emit structured JSON logs. When an `OTEL_EXPORTER_OTLP_ENDPOINT` is configured, they also export correlated logs, traces, HTTP/GraphQL spans, and runtime metrics through OTLP. See [`observability/README.md`](./observability/README.md) for OpenObserve and Railway setup.
 
+## Shared agent skills
+
+Coding agents share [`.agents/skills/`](./.agents/skills/) at the repository root. Claude Code uses links in `.claude/skills/`, and Android Studio can reach the same directory through `android/.android-studio/skills` when you open `android/` as the project. The [Apple](./apple/AGENTS.md#apple-skills) and [Android](./android/AGENTS.md#android-skills) guides list when to use each skill.
+
+- **Apple** — Run `pnpm skills:refresh apple` in each new checkout and after upgrading Xcode. This uses [Xcode 27's skill export](https://developer.apple.com/documentation/xcode/extending-and-customizing-agents) on your Mac. The exported skills and their Claude links stay out of Git.
+- **Android** — The checkout includes eight skills from [Google's Android skills repository](https://github.com/android/skills), with the [source revision](./.agents/android-skills/revision) and [Apache 2.0 license](./.agents/android-skills/LICENSE.txt). Run `pnpm skills:refresh android` to update them from upstream and review the diff before committing.
+
+Run `pnpm skills:refresh` to update both. The command replaces the selected skill directories, including bundled scripts and references. Keep project-specific instructions in `AGENTS.md`. If a running agent doesn't see new skills, reload its skills or start a new session.
+
 ## Scripts
 
 | Script                          | Description                                                |
 | ------------------------------- | ---------------------------------------------------------- |
 | `pnpm bootstrap`                | Set up a fresh clone (Postgres, packages, .env, database)  |
+| `pnpm skills:refresh`           | Refresh Apple and Android agent skills                    |
 | `pnpm dev`                      | Start GraphQL and the web app in development               |
 | `pnpm graphql:dev`              | Start GraphQL server in development (watch mode)           |
 | `pnpm web:dev`                  | Start web app in development                               |
