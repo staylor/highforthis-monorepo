@@ -38,6 +38,7 @@ import androidx.test.uiautomator.UiDevice
 import com.highforthis.core.fixtures.UITestFixtures
 import com.highforthis.core.playback.PodcastPlayerRegistry
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -603,11 +604,54 @@ class TvNavigationTests {
         selectTab("now_playing")
 
         waitForTag("stop-playback")
-        focusAndSelect("stop-playback")
+        open("stop-playback")
         composeRule.waitUntil(10_000L) {
             composeRule.onAllNodesWithTag("tv-tab-now_playing").fetchSemanticsNodes().isEmpty()
         }
         waitForTag("podcast-podcast-0")
+    }
+
+    @Test
+    fun aPhotoInAPostFitsTheScreen() {
+        launch()
+        moveTo("tv-tab-posts") { pressDPadRight() }
+        waitForTag("post-post-0")
+        open("load-more")
+        waitForFocus("post-post-2")
+        open("post-post-3")
+        waitForFocusOnText("Records Worth Hearing 4")
+
+        val photo = "post-block-7"
+        moveTo(photo)
+        assertTrue(nodeAllText(photo).contains("A record sleeve"))
+        val node = composeRule.onNodeWithTag(photo).fetchSemanticsNode()
+        val visible = node.boundsInRoot
+        assertEquals("${node.size} is cut off at $visible", node.size.height.toFloat(), visible.height, 1f)
+    }
+
+    @Test
+    fun nowPlayingScrollsWhenItDoesntFit() {
+        launch()
+        moveTo("tv-tab-podcast") { pressDPadRight() }
+        waitForTag("podcast-podcast-0")
+        open("load-more")
+        waitForFocus("podcast-podcast-2")
+        open("podcast-podcast-3")
+        waitForFocus("episode-play-pause")
+        device.pressDPadCenter()
+        goBack()
+        waitForFocus("podcast-podcast-3")
+        goBack()
+        waitForFocus("tv-tab-podcast")
+        waitForTag("tv-tab-now_playing")
+        moveTo("tv-tab-now_playing") { pressDPadRight() }
+
+        moveTo("episode-play-pause")
+        moveTo("stop-playback")
+        val stop = composeRule.onNodeWithTag("stop-playback").fetchSemanticsNode()
+        assertEquals("${stop.size} is cut off at ${stop.boundsInRoot}", stop.size.height.toFloat(), stop.boundsInRoot.height, 1f)
+        device.pressDPadCenter()
+        waitForFocus("tv-tab-podcast")
     }
 
     @Test

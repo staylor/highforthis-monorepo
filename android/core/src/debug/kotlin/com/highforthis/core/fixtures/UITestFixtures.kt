@@ -482,7 +482,9 @@ private class FixtureInterceptor(
             put("__typename", "Podcast")
             put("id", "podcast-$index")
             put("date", 1_762_300_800_000.0)
-            put("title", "Listening Notes ${index + 1}")
+            // The last one is long enough to run over several lines.
+            val subtitle = if (index == 3) ": ${"The Shows We Saw and the Records We Heard. ".repeat(6).trim()}" else ""
+            put("title", "Listening Notes ${index + 1}$subtitle")
             put("description", "A conversation about music, recordings, and live shows.")
             if (index == 1) {
                 put("audio", JsonNull)
@@ -563,6 +565,24 @@ private class FixtureInterceptor(
         }
     }
 
+    private fun imageNodeJson(
+        width: Int,
+        height: Int,
+    ): JsonObject =
+        buildJsonObject {
+            put("__typename", "ImageNode")
+            putJsonObject("image") {
+                put("__typename", "ImageUpload")
+                put("id", "image")
+                put("altText", "A record sleeve")
+                put("destination", "ui-test")
+                put("fileName", "sleeve.jpg")
+                put("width", width)
+                put("height", height)
+                putJsonArray("crops") {}
+            }
+        }
+
     private fun postJson(index: Int): JsonObject {
         val albumNode =
             buildJsonObject {
@@ -641,6 +661,7 @@ private class FixtureInterceptor(
                         listOf("Vinyl" to listOf("Original pressing", "Reissue"), "Tape" to emptyList()),
                     ),
                 )
+                if (index == 3) add(imageNodeJson(width = 1_000, height = 1_000))
             }
 
         return buildJsonObject {
