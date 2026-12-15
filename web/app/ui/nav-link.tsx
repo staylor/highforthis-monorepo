@@ -11,7 +11,14 @@ const navLinkStyle = css({
   color: 'var(--muted)',
   '&:hover': { color: 'light-dark(var(--neutral-900), #fff)' },
   // The page the reader is on, or the language it's in
-  '&[aria-current]': { color: 'var(--pink-text)' },
+  '&[aria-current]': {
+    color: 'var(--pink-text)',
+    '@media (forced-colors: active)': {
+      textDecoration: 'underline',
+      textDecorationThickness: '2px',
+      textUnderlineOffset: '0.35em',
+    },
+  },
 });
 
 /** A nav link, marked as the current page's when the page is in its section. */

@@ -155,17 +155,27 @@ const tabs = css({
 });
 
 const tab = css({
+  border: '2px solid transparent',
   borderRadius: '9999px',
-  padding: '0.5rem 1.25rem',
+  padding: '0.4375rem 1.1875rem',
   ...text.sm,
   fontWeight: 700,
   color: 'var(--muted)',
+  '@media (forced-colors: active)': {
+    borderColor: 'Canvas',
+  },
   ...colorTransition,
   '&:hover': { color: 'light-dark(var(--neutral-900), #fff)' },
   '&[aria-current="page"]': {
     backgroundColor: 'var(--pink)',
     color: '#fff',
     boxShadow: '0 6px 16px -6px rgb(229 0 130 / 0.7)',
+    // Keep Canvas background on <a> so Forced Colors text backplates never collide with HighlightText
+    '@media (forced-colors: active)': {
+      borderColor: 'Highlight',
+      backgroundColor: 'Canvas',
+      color: 'LinkText',
+    },
   },
 });
 
@@ -291,6 +301,11 @@ const podiumCard = css({
   border: '1px solid var(--card-border)',
   background: 'var(--bg, var(--card))',
   color: 'var(--fg, inherit)',
+  '@media (forced-colors: active)': {
+    borderColor: 'CanvasText',
+    background: 'Canvas',
+    color: 'CanvasText',
+  },
   boxShadow: 'var(--shadow-lg)',
   padding: '1.25rem',
   transition: 'translate 300ms var(--ease), box-shadow 300ms var(--ease)',
@@ -306,6 +321,7 @@ const podiumCard = css({
 const places = [
   css({
     boxShadow: '0 0 0 2px var(--pink), 0 25px 50px -12px rgb(229 0 130 / 0.5)',
+    '@media (forced-colors: active)': { outline: '2px solid Highlight' },
     [md]: { order: 2, paddingBlock: '2rem' },
     '&:hover': { boxShadow: '0 0 0 2px var(--pink), 0 30px 60px -12px rgb(229 0 130 / 0.6)' },
   }),
@@ -323,6 +339,7 @@ const rankNumeral = css({
   fontSize: '7rem',
   color: 'var(--fg, var(--pink))',
   opacity: 0.18,
+  '@media (forced-colors: active)': { color: 'CanvasText' },
   [md]: { fontSize: '10rem' },
 });
 
@@ -348,6 +365,7 @@ const monogram = css({
   fontFamily: 'var(--font-title)',
   fontSize: '1.75rem',
   color: 'var(--fg, var(--pink))',
+  '@media (forced-colors: active)': { border: '1px solid CanvasText', color: 'CanvasText' },
   [md]: { width: '8rem', fontSize: '2.5rem' },
 });
 
@@ -363,11 +381,16 @@ const podiumName = css({
   fontWeight: 800,
   lineHeight: 1.15,
   color: 'inherit',
+  '@media (forced-colors: active)': { color: 'LinkText' },
   '&:hover': { color: 'inherit', textDecoration: 'underline' },
   [md]: text['2xl'],
 });
 
-const secondary = css({ ...text.sm, color: 'var(--fg2, var(--muted))' });
+const secondary = css({
+  ...text.sm,
+  color: 'var(--fg2, var(--muted))',
+  '@media (forced-colors: active)': { color: 'CanvasText' },
+});
 
 const podiumCount = css({
   display: 'flex',
@@ -390,6 +413,7 @@ const unit = css({
   letterSpacing: '0.12em',
   textTransform: 'uppercase',
   color: 'var(--fg2, var(--muted))',
+  '@media (forced-colors: active)': { color: 'CanvasText' },
 });
 
 // The venue that won has no artwork to take colors from, so it takes the site's
@@ -542,6 +566,9 @@ const boardFill = css({
   height: '100%',
   borderRadius: '0 4px 4px 0',
   backgroundColor: 'var(--pink)',
+  '@media (forced-colors: active)': {
+    backgroundColor: 'Highlight',
+  },
   '@keyframes hft-stats-bar': {
     from: { clipPath: 'inset(0 100% 0 0)' },
     to: { clipPath: 'inset(0 0 0 0)' },

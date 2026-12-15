@@ -131,9 +131,13 @@ describe('VideoTile', () => {
     assert.equal(dialog(), null);
     assert.equal($('iframe'), null);
 
-    // And it opens again
+    // And it opens again, even if reopened before the queued `close` event fires
     await play();
-    assert.ok(dialog()!.matches(':modal'));
+    assert.ok(dialog()?.matches(':modal'));
+    dialog()!.close();
+    await play();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.ok(dialog()?.matches(':modal'));
   });
 
   it('closes on a click on the page around the player, and not on one in the player', async (t) => {

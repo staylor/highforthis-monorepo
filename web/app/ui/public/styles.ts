@@ -196,6 +196,7 @@ export const skipLink = css({
     margin: 0,
     overflow: 'visible',
     clip: 'auto',
+    border: '1px solid transparent',
     borderRadius: '0.5rem',
     backgroundColor: 'light-dark(#fff, var(--surface-dark-card))',
     boxShadow: 'var(--shadow-lg)',
