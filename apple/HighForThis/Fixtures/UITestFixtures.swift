@@ -68,12 +68,14 @@ private nonisolated final class FixtureSession: ApolloURLSession {
             requests[operation, default: 0] += 1
             return requests[operation, default: 0]
         }
-        if scenario == "renamed", attempt > 1 {
+        if scenario == "renamed" || scenario == "failRefresh", attempt > 1 {
             // As long as a real answer to a refresh takes, so what cancels the refresh has the time to.
             try await Task.sleep(for: .milliseconds(300))
         }
         let response: [String: Any]
-        if (scenario == "failOnce" && attempt == 1 && operation == "Shows") || scenario == "graphqlError" {
+        if (scenario == "failOnce" && attempt == 1 && operation == "Shows") || (scenario == "failRefresh" && attempt == 2)
+            || scenario == "graphqlError"
+        {
             response = ["data": ["__typename": "Query", "shows": Self.null], "errors": [["message": "Temporary fixture failure"]]]
         } else {
             response = ["data": try Self.data(operation: operation, variables: variables, scenario: scenario, attempt: attempt)]
