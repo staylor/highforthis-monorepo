@@ -34,6 +34,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
+        nextDeepLinkId = savedInstanceState?.getLong(STATE_NEXT_DEEP_LINK_ID, 1L) ?: 1L
         val forcedDark = configureLaunchOptions(intent, isInitialLaunch = savedInstanceState == null)
         if (savedInstanceState == null) {
             enqueueDeepLink(intent)
@@ -80,6 +81,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putLong(STATE_NEXT_DEEP_LINK_ID, nextDeepLinkId)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         configureLaunchOptions(intent, isInitialLaunch = false)
@@ -90,5 +96,9 @@ class MainActivity : ComponentActivity() {
         if (intent?.action != Intent.ACTION_VIEW) return
         val destination = WebDeepLink.parse(intent.dataString) ?: return
         deepLinkState.value = DeepLinkRequest(id = nextDeepLinkId++, destination = destination)
+    }
+
+    private companion object {
+        const val STATE_NEXT_DEEP_LINK_ID = "next_deep_link_id"
     }
 }
