@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -39,6 +40,7 @@ import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.SurfaceTransformation
+import androidx.wear.compose.material3.SwipeToDismissBox
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
@@ -49,6 +51,7 @@ import com.highforthis.api.fragment.ShowList_show
 import com.highforthis.core.R
 import com.highforthis.core.api.Feeds
 import com.highforthis.core.api.HighForThisClient
+import com.highforthis.core.api.ShowFeed
 import com.highforthis.core.api.ShowFilter
 import com.highforthis.core.api.ShowKind
 import com.highforthis.core.model.DateFormats
@@ -77,7 +80,6 @@ fun WearShowsScreen(
             Feeds.shows(client)
         }
     val snapshot by feed.state.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
 
     val availableYears =
         remember(snapshot.years, selectedYear) {
@@ -93,26 +95,57 @@ fun WearShowsScreen(
         feed.load(activeFilter, generation = freshnessGeneration)
     }
 
-    if (pickingYear) {
-        BackHandler { pickingYear = false }
-        WearYearPickerScreen(
-            years = availableYears,
-            isByYear = activeFilter.isByYear,
-            onSelectYear = { year ->
-                selectedYear = year
-                pickingYear = false
-            },
-            modifier = modifier,
-        )
-        return
+    // The years cover the list without being a screen of their own, so the swipe that closes them is caught here.
+    // It would otherwise reach the box around every screen, which leaves the list too.
+    BackHandler(enabled = pickingYear) { pickingYear = false }
+    SwipeToDismissBox(
+        onDismissed = { pickingYear = false },
+        modifier = modifier,
+        backgroundKey = if (pickingYear) "shows" else "nothing",
+        contentKey = if (pickingYear) "years" else "shows",
+        userSwipeEnabled = pickingYear,
+    ) { isBackground ->
+        if (pickingYear && !isBackground) {
+            WearYearPickerScreen(
+                years = availableYears,
+                isByYear = activeFilter.isByYear,
+                onSelectYear = { year ->
+                    selectedYear = year
+                    pickingYear = false
+                },
+            )
+        } else {
+            WearShowsList(
+                feed = feed,
+                filter = activeFilter,
+                years = availableYears,
+                headerName = headerName,
+                onPickYear = { pickingYear = true },
+                onNavigate = onNavigate,
+                modifier = if (isBackground) Modifier.clearAndSetSemantics {} else Modifier,
+            )
+        }
     }
+}
 
+@Composable
+private fun WearShowsList(
+    feed: ShowFeed,
+    filter: ShowFilter,
+    years: List<Int>,
+    headerName: String?,
+    onPickYear: () -> Unit,
+    onNavigate: (WearRoute) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val snapshot by feed.state.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
     val locale = LocalLocale.current.platformLocale
     val months = remember(snapshot.items, locale) { ShowMonth.group(snapshot.items, locale) }
-    val showYearFilter = activeFilter.kind == ShowKind.HISTORY && availableYears.isNotEmpty()
+    val showYearFilter = filter.kind == ShowKind.HISTORY && years.isNotEmpty()
     val kindTitle =
         stringResource(
-            if (activeFilter.kind == ShowKind.UPCOMING) {
+            if (filter.kind == ShowKind.UPCOMING) {
                 if (headerName != null) R.string.recommended_shows else R.string.shows
             } else {
                 R.string.show_history_title
@@ -155,12 +188,12 @@ fun WearShowsScreen(
                     item(key = "year-filter") {
                         val currentLabel =
                             when {
-                                selectedYear != null -> selectedYear.toString()
-                                activeFilter.isByYear && availableYears.isNotEmpty() -> availableYears.first().toString()
+                                filter.year != null -> filter.year.toString()
+                                filter.isByYear -> years.first().toString()
                                 else -> stringResource(R.string.all_years)
                             }
                         WearListButton(
-                            onClick = { pickingYear = true },
+                            onClick = onPickYear,
                             icon = Icons.Default.CalendarMonth,
                             title = "${stringResource(R.string.filter_by_year)}: $currentLabel",
                             modifier = Modifier.testTag("year-filter"),
@@ -194,7 +227,7 @@ fun WearShowsScreen(
                             icon = Icons.Default.Mic,
                             message =
                                 stringResource(
-                                    if (activeFilter.kind == ShowKind.UPCOMING) {
+                                    if (filter.kind == ShowKind.UPCOMING) {
                                         R.string.no_recommended_shows
                                     } else {
                                         R.string.no_shows
@@ -205,7 +238,7 @@ fun WearShowsScreen(
                 } else {
                     wearShowMonthSections(
                         months = months,
-                        filter = activeFilter,
+                        filter = filter,
                         onShowClick = { show ->
                             onNavigate(WearRoute.ShowDetail(id = show.id, title = show.headline))
                         },

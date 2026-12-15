@@ -271,6 +271,21 @@ class WearNavigationTests {
     }
 
     @Test
+    fun swipingBackFromTheYearsReturnsToHistory() {
+        launch()
+        scrollAndClick("watch-history")
+        scrollAndClick("year-filter")
+        waitForTag("year-option-2019")
+
+        composeRule.onRoot().performTouchInput { swipeRight() }
+        waitForTag("year-filter")
+        assertTrue(composeRule.onAllNodesWithTag("year-option-2019").fetchSemanticsNodes().isEmpty())
+
+        composeRule.onRoot().performTouchInput { swipeRight() }
+        waitForTag("watch-history")
+    }
+
+    @Test
     fun postsOpenTheReader() {
         launch()
         scrollAndClick("watch-posts")
