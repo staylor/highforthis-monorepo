@@ -5,6 +5,13 @@
 !.env.example
 .openobserve-data/
 
+# Xcode exports and their Claude Code links are local to each checkout.
+/.*/skills/swiftui-specialist
+/.*/skills/swiftui-whats-new-27
+/.*/skills/modernize-tests
+/.*/skills/app-resizability
+/.*/skills/xctrace
+
 node_modules
 
 graphql/dist

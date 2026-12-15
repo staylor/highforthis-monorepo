@@ -2,6 +2,19 @@
 
 Guidance for coding agents working in `android/`. Read [`README.md`](README.md) for setup, building, and testing, and [`ARCHITECTURE.md`](ARCHITECTURE.md) for how the modules fit together.
 
+## Android skills
+
+Use Google's skills for the tasks below. Check current APIs and library versions with `android docs search` or [Android Developers](https://developer.android.com/) before changing dependencies or adopting new APIs.
+
+- [`android-cli`](../.agents/skills/android-cli/SKILL.md) for documentation, SDKs, emulators and inspecting the running app.
+- [`adaptive`](../.agents/skills/adaptive/SKILL.md) for responsive layouts, navigation and state across window changes.
+- [`edge-to-edge`](../.agents/skills/edge-to-edge/SKILL.md) for system bars, keyboard insets and cutouts.
+- [`wear-compose-m3`](../.agents/skills/wear-compose-m3/SKILL.md) for Wear OS screens and Material 3 components.
+- [`jetpack-compose-performance`](../.agents/skills/jetpack-compose-performance/SKILL.md) for recompositions and dropped frames.
+- [`anr-audit-and-fix`](../.agents/skills/anr-audit-and-fix/SKILL.md) for main-thread blocking and ANR reports.
+- [`r8-analyzer`](../.agents/skills/r8-analyzer/SKILL.md) for release shrinking and keep rules.
+- [`testing-setup`](../.agents/skills/testing-setup/SKILL.md) for test infrastructure and coverage planning.
+
 ## Commands
 
 Run Gradle commands from `android/` with JDK 21 (`JAVA_HOME`) and `ANDROID_HOME` configured:
