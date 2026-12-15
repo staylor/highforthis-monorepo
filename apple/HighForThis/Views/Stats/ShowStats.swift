@@ -86,7 +86,7 @@ private struct StatsTotal: View {
                 .font(.caption.weight(.bold))
                 .tracking(1)
                 .textCase(.uppercase)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryText)
             Text(verbatim: value)
                 .font(.largeTitle.weight(.heavy))
                 .monospacedDigit()
@@ -164,7 +164,7 @@ private struct StatsLeaderRow: View {
         Text(leader.rank, format: .number)
             .font(.title3.weight(.heavy))
             .monospacedDigit()
-            .foregroundStyle(leader.isOnThePodium ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+            .foregroundStyle(leader.isOnThePodium ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondaryText))
             .accessibilityLabel(Text(.rank(leader.rank)))
     }
 

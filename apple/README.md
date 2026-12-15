@@ -17,6 +17,8 @@ Apple TV has no web browser and can't open YouTube, so it leaves out the Videos 
 
 In CarPlay, the app lists the recommended shows, by day, which open directions to their venues in Maps, and the podcast episodes, which play in Now Playing. CarPlay needs the CarPlay audio entitlement (`com.apple.developer.carplay-audio`) on the app ID.
 
+On iPhone, iPad and Mac, a link to a page of the website that the app has a screen for opens the app on that screen. The website lists those pages for the app's ID at `/.well-known/apple-app-site-association`, and the app claims them with the associated domain `applinks:highforthis.com`. Any other page, such as one video's, stays in the browser. A Mac build needs a provisioning profile to carry that entitlement, and the tests sign without one, so a Mac build has it in Release alone.
+
 Apple Watch has a compact list for Shows, Podcast, History, Posts and Stats. It loads directly from the API, opens venues in Maps, and plays episodes on the watch. While an episode is loaded, Now Playing appears at the top of the home list. Add the **Next Show** complication to a watch face or the Smart Stack to open the next recommended show.
 
 ## Building

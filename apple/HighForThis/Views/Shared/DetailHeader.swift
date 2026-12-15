@@ -84,7 +84,7 @@ struct SectionHeading: View {
                 .accessibilityAddTraits(.isHeader)
             note?
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryText)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -184,6 +184,12 @@ struct DetailLinks<Content: View>: View {
 struct WebsiteButton: View {
     let title: LocalizedStringResource
     let destination: URL
+    @Environment(\.colorScheme) private var colorScheme
+
+    /// The accent color, which on the light button's own tint of it is only 3.3:1, so there it's darker.
+    private var wordsColor: Color {
+        colorScheme == .dark ? .accentColor : .accentColor.mix(with: .black, by: 0.25, in: .device)
+    }
 
     var body: some View {
         WebLink(destination: destination) {
@@ -195,7 +201,7 @@ struct WebsiteButton: View {
                     .accessibilityHidden(true)
             }
             // A Mac's bordered button is gray whatever its tint, so its words take the accent color themselves.
-            .foregroundStyle(.tint)
+            .foregroundStyle(wordsColor)
         }
         .font(.subheadline.weight(.semibold))
         .buttonStyle(.bordered)
@@ -245,7 +251,7 @@ private struct DetailTitle: ViewModifier {
                         if let subtitle {
                             Text(subtitle)
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.secondaryText)
                         }
                     }
                     .lineLimit(1)

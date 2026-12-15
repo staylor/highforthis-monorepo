@@ -16,7 +16,7 @@ struct DateBadge: View {
             Text(date.formatted(.showWeekday))
                 .font(.caption2.weight(.semibold))
                 .textCase(.uppercase)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryText)
         }
         // As wide as the widest day, so the pictures and names beside the badges line up.
         .frame(minWidth: width)

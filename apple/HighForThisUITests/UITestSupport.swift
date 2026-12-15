@@ -70,13 +70,9 @@ extension XCTestCase {
         #if os(macOS) || targetEnvironment(macCatalyst)
         let auditTypes: XCUIAccessibilityAuditType = .all
         #else
-        var excluded: XCUIAccessibilityAuditType = [.dynamicType, .textClipped]
-        if ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"] == "iPhone Duo" {
-            // iPhone Duo's dual-display framebuffer offsets screenshot crops from scene-relative AX element frames.
-            excluded.insert(.contrast)
-        }
-        let auditTypes = XCUIAccessibilityAuditType.all.subtracting(excluded)
+        let auditTypes = XCUIAccessibilityAuditType.all.subtracting([.dynamicType, .textClipped])
         #endif
+        let screenFrame = app.frame
         var issues: [String] = []
         do {
             try app.performAccessibilityAudit(for: auditTypes) { issue in
@@ -95,6 +91,14 @@ extension XCTestCase {
                 {
                     return true
                 }
+                // What the screen's edge cuts off is measured from the part that shows, which may have none of its text.
+                if issue.auditType == .contrast,
+                    let element = issue.element,
+                    !element.frame.isEmpty,
+                    !screenFrame.contains(element.frame)
+                {
+                    return true
+                }
                 let elementInfo =
                     issue.element.map {
                         "type=\($0.elementType.rawValue) id='\($0.identifier)' label='\($0.label)' frame=\($0.frame)"
@@ -108,7 +112,11 @@ extension XCTestCase {
             XCTFail("Accessibility audit threw on \(screen): \(error)", file: file, line: line)
         }
         if !issues.isEmpty {
+            // A test goes on to its other screens after this, so one run says what's wrong on each of them.
+            let stopsAtAFailure = continueAfterFailure
+            continueAfterFailure = true
             XCTFail("Accessibility audit failed on \(screen):\n" + issues.joined(separator: "\n"), file: file, line: line)
+            continueAfterFailure = stopsAtAFailure
         }
     }
 }

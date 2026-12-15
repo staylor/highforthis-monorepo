@@ -30,7 +30,6 @@ struct WebDeepLinkTests {
             ("https://highforthis.com/podcast/podcast-0", .podcastEpisode(id: "podcast-0")),
             ("https://highforthis.com/videos", .videos),
             ("https://highforthis.com/videos/2024", .videos),
-            ("https://highforthis.com/video/dead-and-company", .videos),
         ] as [(String, WebDeepLink)]
     )
     func mapsPublicWebPathsAcrossLanguages(raw: String, expected: WebDeepLink) throws {
@@ -55,6 +54,9 @@ struct WebDeepLinkTests {
             "https://highforthis.com/shows/stats/unknown",
             "https://highforthis.com/shows/history/not-a-year",
             "https://highforthis.com/videos/not-a-year",
+            // The app has a list of videos and no screen for one, so its page stays in the browser.
+            "https://highforthis.com/video/dead-and-company",
+            "https://highforthis.com/es/video/dead-and-company",
             "https://highforthis.com/unknown/section",
         ]
     )

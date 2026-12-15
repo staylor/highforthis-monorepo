@@ -20,7 +20,7 @@ struct RowLabel: View {
             if let detail, !detail.isEmpty {
                 Text(detail)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
                     .multilineTextAlignment(.leading)
                     .lineLimit(detailLineLimit)
             }

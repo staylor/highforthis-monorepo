@@ -54,13 +54,52 @@ describe('root controller', () => {
     const aasa = await response.json();
     const [detail] = aasa.applinks.details;
     assert.deepEqual(detail.appIDs, ['LQR2VDPY65.com.scottctaylor.HighForThis']);
-    assert.ok(
-      detail.components.some(
-        (component: { '/': string; exclude?: boolean }) =>
-          component['/'] === '/admin/*' && component.exclude === true
-      )
-    );
-    assert.deepEqual(detail.components.at(-1), { '/': '/*' });
+    // As Apple matches a path: `*` is any run of characters and `?` any one
+    const patterns: RegExp[] = detail.components.map((component: { '/': string }) => {
+      const literal = component['/'].replace(/[.+^$(){}|[\]\\]/g, '\\$&');
+      return new RegExp(`^${literal.replaceAll('*', '.*').replaceAll('?', '.')}$`);
+    });
+    const opensTheApp = (path: string) => patterns.some((pattern) => pattern.test(path));
+    // The pages the apps have a screen for, in every language
+    for (const path of [
+      '/',
+      '/es',
+      '/fr/',
+      '/shows',
+      '/shows/list',
+      '/shows/history/2025',
+      '/shows/stats/artist',
+      '/fr/shows/show-2025-0',
+      '/artist/sample-artist',
+      '/es/venue/sample-hall',
+      '/posts',
+      '/fr/post/post-0',
+      '/podcast',
+      '/es/podcast/podcast-0',
+      '/videos',
+      '/fr/videos/2025',
+    ]) {
+      assert.ok(opensTheApp(path), `${path} opens the app`);
+    }
+    // One video's page, which the apps have no screen for, and what isn't a page
+    for (const path of [
+      '/video/live-set',
+      '/es/video/live-set',
+      '/admin',
+      '/admin/post/1',
+      '/login',
+      '/graphql',
+      '/podcast.xml',
+      '/sitemap.xml',
+      '/og/en/posts.png',
+      '/manifest.webmanifest',
+      '/es/manifest.webmanifest',
+      '/.well-known/assetlinks.json',
+      '/tour-dates',
+      '/de/shows',
+    ]) {
+      assert.ok(!opensTheApp(path), `${path} stays in the browser`);
+    }
     await settle();
     assert.equal(fetch.mock.calls.length, 0);
   });

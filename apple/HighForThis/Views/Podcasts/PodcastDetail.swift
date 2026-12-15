@@ -44,7 +44,7 @@ struct PodcastDetail: View {
                 .padding(.vertical, 4)
         } else {
             Label(.audioUnavailable, systemImage: "speaker.slash")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryText)
         }
     }
 }

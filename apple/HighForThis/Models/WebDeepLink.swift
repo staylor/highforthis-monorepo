@@ -63,8 +63,6 @@ nonisolated enum WebDeepLink: Equatable, Sendable {
             case "videos":
                 guard Self.isYear(second) else { return nil }
                 self = .videos
-            case "video":
-                self = .videos
             default:
                 return nil
             }
