@@ -3,11 +3,13 @@ import XCTest
 extension XCTestCase {
     /// Launches the app on the fixture transport, in English and New York's time zone, answering with `scenario`.
     @MainActor
-    func launchApp(scenario: String = "normal", arguments: [String] = [], environment: [String: String] = [:]) -> XCUIApplication {
+    func launchApp(
+        scenario: String = "normal", arguments: [String] = [], environment: [String: String] = [:], opening url: URL? = nil
+    ) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-ui-testing", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + arguments
         app.launchEnvironment = environment.merging(["UI_TEST_SCENARIO": scenario, "TZ": "America/New_York"]) { $1 }
-        app.launch()
+        if let url { app.open(url) } else { app.launch() }
         return app
     }
 
