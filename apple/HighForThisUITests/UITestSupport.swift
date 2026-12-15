@@ -67,7 +67,16 @@ extension XCTestCase {
             (app.tabBars.allElementsBoundByIndex + app.navigationBars.allElementsBoundByIndex)
             .map(\.frame)
             .filter { !$0.isEmpty }
-        let auditTypes = XCUIAccessibilityAuditType.all.subtracting([.dynamicType, .textClipped])
+        #if os(macOS) || targetEnvironment(macCatalyst)
+        let auditTypes: XCUIAccessibilityAuditType = .all
+        #else
+        var excluded: XCUIAccessibilityAuditType = [.dynamicType, .textClipped]
+        if ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"] == "iPhone Duo" {
+            // iPhone Duo's dual-display framebuffer offsets screenshot crops from scene-relative AX element frames.
+            excluded.insert(.contrast)
+        }
+        let auditTypes = XCUIAccessibilityAuditType.all.subtracting(excluded)
+        #endif
         var issues: [String] = []
         do {
             try app.performAccessibilityAudit(for: auditTypes) { issue in
