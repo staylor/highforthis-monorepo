@@ -1,0 +1,81 @@
+package com.highforthis.tv.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+
+/**
+ * The row of a screen that takes the D-pad's focus when the screen appears: the one it starts on, and after Back the
+ * one that the viewer opened.
+ *
+ * Only the top screen is composed, so focus is lost with the screen that another replaces, and Compose focuses nothing
+ * in its place until a key is pressed.
+ */
+@Stable
+class TvScreenFocus internal constructor(
+    awaited: String?,
+) {
+    /** The key of the row to focus as soon as it's on screen. */
+    internal var awaited by mutableStateOf(awaited)
+        private set
+
+    private var opened: String? = null
+
+    /** Call when the row named [key] opens another screen. */
+    fun leaveFrom(key: String) {
+        opened = key
+    }
+
+    internal fun found() {
+        awaited = null
+    }
+
+    internal companion object {
+        val Saver: Saver<TvScreenFocus, String> =
+            Saver(save = { it.opened ?: it.awaited }, restore = { TvScreenFocus(it) })
+    }
+}
+
+/** [start] names the row that a new screen starts on. A tab's first screen has none: focus stays on the tab bar. */
+@Composable
+fun rememberTvScreenFocus(start: String? = null): TvScreenFocus = rememberSaveable(saver = TvScreenFocus.Saver) { TvScreenFocus(start) }
+
+/** Names a focusable row of the screen, so that it can take [focus]. */
+@Composable
+fun Modifier.tvFocusRow(
+    focus: TvScreenFocus,
+    key: String,
+): Modifier {
+    val requester = remember { FocusRequester() }
+    if (focus.awaited == key) {
+        LaunchedEffect(requester) {
+            if (requester.requestFocus()) focus.found()
+        }
+    }
+    return focusRequester(requester)
+}
+
+/** For the list that holds the rows: takes [focus] itself if the awaited row is no longer in it. */
+@Composable
+fun Modifier.tvFocusList(focus: TvScreenFocus): Modifier {
+    val requester = remember { FocusRequester() }
+    LaunchedEffect(requester) {
+        // The rows on screen have taken focus by the next frame.
+        withFrameNanos {}
+        if (focus.awaited != null) {
+            focus.found()
+            requester.requestFocus()
+        }
+    }
+    return focusRequester(requester)
+}

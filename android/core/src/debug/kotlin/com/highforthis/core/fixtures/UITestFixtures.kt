@@ -57,6 +57,7 @@ object UITestFixtures {
     const val SCENARIO_EMPTY = "empty"
     const val SCENARIO_EMPTY_YEAR = "emptyYear"
     const val SCENARIO_FAIL_ONCE = "failOnce"
+    const val SCENARIO_FAIL_SHOW_ONCE = "failShowOnce"
     const val SCENARIO_GRAPHQL_ERROR = "graphqlError"
     const val SCENARIO_BROKEN_AUDIO = "brokenAudio"
 
@@ -176,10 +177,15 @@ private class FixtureInterceptor(
 
         val attempt = attempts.computeIfAbsent(operation) { AtomicInteger(0) }.incrementAndGet()
 
+        val fails =
+            when (scenario) {
+                UITestFixtures.SCENARIO_FAIL_ONCE -> operation == "Shows" && attempt == 1
+                UITestFixtures.SCENARIO_FAIL_SHOW_ONCE -> operation == "Show" && attempt == 1
+                UITestFixtures.SCENARIO_GRAPHQL_ERROR -> true
+                else -> false
+            }
         val payload: JsonObject =
-            if ((scenario == UITestFixtures.SCENARIO_FAIL_ONCE && attempt == 1 && operation == "Shows") ||
-                scenario == UITestFixtures.SCENARIO_GRAPHQL_ERROR
-            ) {
+            if (fails) {
                 buildJsonObject {
                     putJsonObject("data") {
                         put("__typename", "Query")

@@ -6,8 +6,10 @@ import android.content.Intent
 import android.os.Build
 import android.os.LocaleList
 import android.view.KeyEvent
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -15,6 +17,7 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -133,11 +136,12 @@ class TvNavigationTests {
         }
     }
 
-    private fun nodeAllText(tag: String): String {
-        val node = composeRule.onAllNodesWithTag(tag).onFirst().fetchSemanticsNode()
+    private fun nodeAllText(tag: String): String = allText(composeRule.onAllNodesWithTag(tag).onFirst().fetchSemanticsNode())
+
+    private fun allText(node: SemanticsNode): String {
         val texts = mutableListOf<String>()
 
-        fun collect(n: androidx.compose.ui.semantics.SemanticsNode) {
+        fun collect(n: SemanticsNode) {
             n.config.getOrNull(SemanticsProperties.Text)?.forEach { texts.add(it.text) }
             n.config.getOrNull(SemanticsProperties.ContentDescription)?.forEach { texts.add(it) }
             n.children.forEach(::collect)
@@ -189,6 +193,184 @@ class TvNavigationTests {
         composeRule.waitForIdle()
         device.pressDPadCenter()
         composeRule.waitForIdle()
+    }
+
+    private fun focusedNode(): SemanticsNode? = composeRule.onAllNodes(isFocused()).fetchSemanticsNodes().firstOrNull()
+
+    private fun focusedTag(): String? = focusedNode()?.config?.getOrNull(SemanticsProperties.TestTag)
+
+    /** Waits for focus to reach [tag] by itself, with no key pressed. */
+    private fun waitForFocus(tag: String) {
+        try {
+            composeRule.waitUntil(10_000L) { focusedTag() == tag }
+        } catch (timeout: ComposeTimeoutException) {
+            throw AssertionError("Expected focus on $tag, but it's on ${focusedTag()}", timeout)
+        }
+    }
+
+    /** Waits for focus to reach something that says [text] by itself, with no key pressed. */
+    private fun waitForFocusOnText(text: String) {
+        try {
+            composeRule.waitUntil(10_000L) { focusedNode()?.let(::allText).orEmpty().contains(text) }
+        } catch (timeout: ComposeTimeoutException) {
+            throw AssertionError("Expected focus on \"$text\", but it's on ${focusedNode()?.let(::allText)}", timeout)
+        }
+    }
+
+    /** Presses a key of the D-pad until focus is on one of [tags], and returns which. */
+    private fun moveTo(
+        vararg tags: String,
+        press: UiDevice.() -> Unit = { pressDPadDown() },
+    ): String {
+        repeat(60) {
+            val tag = focusedTag()
+            if (tag != null && tag in tags) return tag
+            device.press()
+            composeRule.waitForIdle()
+        }
+        throw AssertionError("The D-pad didn't reach ${tags.joinToString()}: focus is on ${focusedTag()}")
+    }
+
+    private fun open(tag: String) {
+        moveTo(tag)
+        device.pressDPadCenter()
+        composeRule.waitForIdle()
+    }
+
+    private fun goBack() {
+        device.pressBack()
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun showsArtistsAndVenuesOpenWithFocusAndBackReturnsItToTheirRow() {
+        launch()
+        waitForTag("show-show-2025-1")
+        open("show-show-2025-1")
+        waitForFocusOnText("November 5, 2025")
+
+        open("artist-sample-artist")
+        waitForText("Recommended Shows", ignoreCase = true)
+        waitForFocusOnText("Sample Artist")
+
+        // The same shows are in both of the artist's sections: focus returns to the section it left.
+        moveTo("view-all-history")
+        moveTo("show-show-2025-1") { pressDPadUp() }
+        device.pressDPadCenter()
+        waitForFocusOnText("November 5, 2025")
+        goBack()
+        waitForFocus("show-show-2025-1")
+        device.pressDPadDown()
+        waitForFocus("view-all-history")
+
+        device.pressDPadCenter()
+        waitForFocusOnText("Show History")
+        goBack()
+        waitForFocus("view-all-history")
+        goBack()
+        waitForFocus("artist-sample-artist")
+
+        open("venue-sample-hall")
+        waitForFocusOnText("123 Music Street")
+        goBack()
+        waitForFocus("venue-sample-hall")
+        goBack()
+        waitForFocus("show-show-2025-1")
+    }
+
+    @Test
+    fun backFocusesTheListWhenTheRowThatWasOpenedIsGone() {
+        launch()
+        waitForTag("show-show-2025-0")
+        open("show-show-2025-0")
+        waitForFocusOnText("November 5, 2025")
+        open("artist-sample-artist")
+        waitForText("Recommended Shows", ignoreCase = true)
+        open("view-all-history")
+        waitForFocusOnText("Show History")
+        open("load-more")
+        waitForTag("show-show-2025-3")
+        moveTo("show-show-2025-3") { pressDPadUp() }
+        device.pressDPadCenter()
+        waitForFocusOnText("November 5, 2025")
+
+        // The list starts again from its first page, without the show that was opened.
+        goBack()
+        waitForFocusOnText("Show History")
+        assertTrue(composeRule.onAllNodesWithTag("show-show-2025-3").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun backReturnsFocusToARowOfTheChosenYear() {
+        launch()
+        waitForTag("show-show-2025-0")
+        open("show-show-2025-0")
+        waitForFocusOnText("November 5, 2025")
+        open("artist-sample-artist")
+        waitForText("Recommended Shows", ignoreCase = true)
+        open("view-all-history")
+        waitForFocusOnText("Show History")
+        open("year-filter")
+        focusAndSelect("year-option-2019")
+        waitForTag("show-show-2019-1")
+        open("show-show-2019-1")
+        waitForTag("artist-sample-artist")
+
+        goBack()
+        waitForFocus("show-show-2019-1")
+    }
+
+    @Test
+    fun episodesAndPostsOpenWithFocusAndBackReturnsItToTheirRow() {
+        launch()
+        moveTo("tv-tab-podcast") { pressDPadRight() }
+        waitForTag("podcast-podcast-0")
+        open("podcast-podcast-0")
+        waitForFocus("episode-play-pause")
+        goBack()
+        waitForFocus("podcast-podcast-0")
+        open("podcast-podcast-1")
+        waitForText("Audio is unavailable for this episode.")
+        waitForFocusOnText("Listening Notes 2")
+        goBack()
+        waitForFocus("podcast-podcast-1")
+
+        moveTo("tv-tab-podcast") { pressDPadUp() }
+        moveTo("tv-tab-posts") { pressDPadRight() }
+        waitForTag("post-post-1")
+        open("post-post-1")
+        waitForTag("post-block-0")
+        waitForFocusOnText("Records Worth Hearing 2")
+        goBack()
+        waitForFocus("post-post-1")
+    }
+
+    @Test
+    fun backFromAnArtistReturnsFocusToTheirPlaceInTheStats() {
+        launch()
+        moveTo("tv-tab-stats") { pressDPadRight() }
+        waitForTag("stats-sample-artist")
+        open("stats-artist-3")
+        waitForText("Recommended Shows", ignoreCase = true)
+        goBack()
+        waitForFocus("stats-artist-3")
+
+        // Artists seen less often share a row of buttons.
+        val button = moveTo("stats-artist-21", "stats-artist-22", "stats-artist-23", "stats-artist-24")
+        device.pressDPadCenter()
+        waitForText("Recommended Shows", ignoreCase = true)
+        goBack()
+        waitForFocus(button)
+    }
+
+    @Test
+    fun aShowThatFailsToLoadOpensWithFocusOnTryAgain() {
+        launch(UITestFixtures.SCENARIO_FAIL_SHOW_ONCE)
+        waitForTag("show-show-2025-0")
+        open("show-show-2025-0")
+        waitForFocus("retry-load")
+        device.pressDPadCenter()
+        waitForFocusOnText("November 5, 2025")
     }
 
     @Test

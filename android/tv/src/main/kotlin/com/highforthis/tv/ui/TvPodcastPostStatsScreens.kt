@@ -105,6 +105,7 @@ fun TvPodcastsScreen(
     val snapshot by feed.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+    val focus = rememberTvScreenFocus()
     val locale = LocalLocale.current.platformLocale
 
     LaunchedEffect(freshnessGeneration) {
@@ -129,7 +130,7 @@ fun TvPodcastsScreen(
                 else -> {
                     LazyColumn(
                         state = listState,
-                        modifier = Modifier.fillMaxSize().focusRestorer(),
+                        modifier = Modifier.fillMaxSize().tvFocusList(focus).focusRestorer(),
                         contentPadding = PaddingValues(horizontal = 48.dp, vertical = 20.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
@@ -154,8 +155,11 @@ fun TvPodcastsScreen(
                                     }
                                 val preview = remember(podcast.description) { PodcastEpisode.preview(podcast.description) }
                                 TvPlatter(
-                                    onClick = { onNavigate(TvRoute.PodcastDetail(podcast.id, podcast.title)) },
-                                    modifier = Modifier.testTag("podcast-${podcast.id}"),
+                                    onClick = {
+                                        focus.leaveFrom(podcast.id)
+                                        onNavigate(TvRoute.PodcastDetail(podcast.id, podcast.title))
+                                    },
+                                    modifier = Modifier.tvFocusRow(focus, podcast.id).testTag("podcast-${podcast.id}"),
                                 ) {
                                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         if (!eyebrow.isNullOrBlank()) {
@@ -219,6 +223,9 @@ fun TvPodcastDetailScreen(
     val listState = rememberLazyListState()
     val locale = LocalLocale.current.platformLocale
 
+    // An episode starts on Play, or on its title if there's nothing to play.
+    val focus = rememberTvScreenFocus(start = "start")
+
     LaunchedEffect(podcastId, freshnessGeneration) {
         queryState.load(podcastId, generation = freshnessGeneration)
     }
@@ -232,6 +239,7 @@ fun TvPodcastDetailScreen(
                         error = snapshot.visibleError!!,
                         onRetry = { scope.launch { queryState.load(podcastId, refresh = true) } },
                         modifier = Modifier.align(Alignment.Center),
+                        takesFocus = true,
                     )
                 }
 
@@ -268,13 +276,18 @@ fun TvPodcastDetailScreen(
 
                     LazyColumn(
                         state = listState,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().tvFocusList(focus),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         contentPadding = PaddingValues(horizontal = 48.dp, vertical = 24.dp),
                         verticalArrangement = Arrangement.spacedBy(20.dp),
                     ) {
                         item(key = "header") {
-                            TvFocusableReadingBlock(modifier = Modifier.widthIn(max = 960.dp)) {
+                            TvFocusableReadingBlock(
+                                modifier =
+                                    Modifier
+                                        .then(if (playable == null) Modifier.tvFocusRow(focus, "start") else Modifier)
+                                        .widthIn(max = 960.dp),
+                            ) {
                                 TvDetailHeader(
                                     eyebrow = eyebrow,
                                     title = podcast.title,
@@ -285,7 +298,11 @@ fun TvPodcastDetailScreen(
                         item(key = "controls") {
                             Box(modifier = Modifier.widthIn(max = 960.dp).fillMaxWidth()) {
                                 if (playable != null) {
-                                    TvPlaybackControls(episode = playable, player = player)
+                                    TvPlaybackControls(
+                                        episode = playable,
+                                        player = player,
+                                        playModifier = Modifier.tvFocusRow(focus, "start"),
+                                    )
                                 } else {
                                     TvFocusableReadingBlock {
                                         Row(
@@ -394,6 +411,7 @@ fun TvPostsScreen(
     val snapshot by feed.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+    val focus = rememberTvScreenFocus()
     val locale = LocalLocale.current.platformLocale
     val artworkSeed = rememberSaveable { UUID.randomUUID().toString() }
 
@@ -419,7 +437,7 @@ fun TvPostsScreen(
                 else -> {
                     LazyColumn(
                         state = listState,
-                        modifier = Modifier.fillMaxSize().focusRestorer(),
+                        modifier = Modifier.fillMaxSize().tvFocusList(focus).focusRestorer(),
                         contentPadding = PaddingValues(horizontal = 48.dp, vertical = 20.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
@@ -437,8 +455,11 @@ fun TvPostsScreen(
                                         PostArtwork.select(post, width = PostArtwork.DEFAULT_WIDTH, seed = artworkSeed)
                                     }
                                 TvPlatter(
-                                    onClick = { onNavigate(TvRoute.PostDetail(post.slug, post.title)) },
-                                    modifier = Modifier.testTag("post-${post.slug}"),
+                                    onClick = {
+                                        focus.leaveFrom(post.id)
+                                        onNavigate(TvRoute.PostDetail(post.slug, post.title))
+                                    },
+                                    modifier = Modifier.tvFocusRow(focus, post.id).testTag("post-${post.slug}"),
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
@@ -502,6 +523,7 @@ fun TvPostDetailScreen(
     val snapshot by queryState.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+    val focus = rememberTvScreenFocus(start = "post-header")
     val locale = LocalLocale.current.platformLocale
 
     LaunchedEffect(slug, freshnessGeneration) {
@@ -518,6 +540,7 @@ fun TvPostDetailScreen(
                         error = snapshot.visibleError!!,
                         onRetry = { scope.launch { queryState.load(slug, refresh = true) } },
                         modifier = Modifier.align(Alignment.Center),
+                        takesFocus = true,
                     )
                 }
 
@@ -533,13 +556,15 @@ fun TvPostDetailScreen(
                     val date = remember(post.date, locale) { ApiDates.postedDay(post.date, locale) }
                     LazyColumn(
                         state = listState,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().tvFocusList(focus),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         contentPadding = PaddingValues(horizontal = 48.dp, vertical = 24.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         item(key = "post-header") {
-                            TvFocusableReadingBlock(modifier = Modifier.widthIn(max = 1040.dp)) {
+                            TvFocusableReadingBlock(
+                                modifier = Modifier.tvFocusRow(focus, "post-header").widthIn(max = 1040.dp),
+                            ) {
                                 TvDetailHeader(
                                     eyebrow = date ?: stringResource(R.string.posts),
                                     title = post.title,
@@ -781,6 +806,7 @@ fun TvStatsScreen(
     val snapshot by queryState.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+    val focus = rememberTvScreenFocus()
     var subject by rememberSaveable { mutableStateOf(StatsSubject.ARTISTS) }
 
     LaunchedEffect(freshnessGeneration) {
@@ -830,7 +856,7 @@ fun TvStatsScreen(
 
                     LazyColumn(
                         state = listState,
-                        modifier = Modifier.fillMaxSize().focusRestorer(),
+                        modifier = Modifier.fillMaxSize().tvFocusList(focus).focusRestorer(),
                         contentPadding = PaddingValues(horizontal = 48.dp, vertical = 20.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
@@ -941,8 +967,14 @@ fun TvStatsScreen(
                                         0f
                                     }
                                 TvPlatter(
-                                    onClick = { onNavigate(leader.entity.toTvRoute()) },
-                                    modifier = Modifier.testTag("stats-${leader.entity.slug}"),
+                                    onClick = {
+                                        focus.leaveFrom(leader.entity.slug)
+                                        onNavigate(leader.entity.toTvRoute())
+                                    },
+                                    modifier =
+                                        Modifier
+                                            .tvFocusRow(focus, leader.entity.slug)
+                                            .testTag("stats-${leader.entity.slug}"),
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -1063,9 +1095,13 @@ fun TvStatsScreen(
                                     ) {
                                         for (entry in tier.entries) {
                                             Button(
-                                                onClick = { onNavigate(entry.entity.toTvRoute()) },
+                                                onClick = {
+                                                    focus.leaveFrom(entry.entity.slug)
+                                                    onNavigate(entry.entity.toTvRoute())
+                                                },
                                                 modifier =
                                                     Modifier
+                                                        .tvFocusRow(focus, entry.entity.slug)
                                                         .testTag("stats-${entry.entity.slug}")
                                                         .semantics { contentDescription = entry.entity.name },
                                             ) {
