@@ -53,33 +53,33 @@ struct ShowStats: View {
 private struct StatsTotals: View {
     let totals: ShowStatsQuery.Data.ShowTotals
 
-    private var tiles: [StatsTotal] {
-        var tiles = [
-            StatsTotal(label: .shows, value: totals.shows.formatted(.number.locale(AppLanguage.locale))),
-            StatsTotal(label: .artists, value: totals.artists.formatted(.number.locale(AppLanguage.locale))),
-            StatsTotal(label: .venues, value: totals.venues.formatted(.number.locale(AppLanguage.locale))),
-        ]
-        if let year = totals.firstYear {
-            tiles.append(StatsTotal(label: .since, value: String(year)))
-        }
-        return tiles
-    }
-
     var body: some View {
-        let tiles = tiles
+        let shows = StatsTotal(label: .shows, value: totals.shows.formatted(.number.locale(AppLanguage.locale)))
+        let artists = StatsTotal(label: .artists, value: totals.artists.formatted(.number.locale(AppLanguage.locale)))
+        let venues = StatsTotal(label: .venues, value: totals.venues.formatted(.number.locale(AppLanguage.locale)))
+        let since = totals.firstYear.map { StatsTotal(label: .since, value: String($0)) }
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 12) {
-                ForEach(tiles.indices, id: \.self) { tiles[$0] }
+                shows
+                artists
+                venues
+                since
             }
             Grid(horizontalSpacing: 12, verticalSpacing: 12) {
-                ForEach(Array(stride(from: 0, to: tiles.count, by: 2)), id: \.self) { start in
-                    GridRow {
-                        ForEach(start..<min(start + 2, tiles.count), id: \.self) { tiles[$0] }
-                    }
+                GridRow {
+                    shows
+                    artists
+                }
+                GridRow {
+                    venues
+                    since
                 }
             }
             VStack(spacing: 12) {
-                ForEach(tiles.indices, id: \.self) { tiles[$0] }
+                shows
+                artists
+                venues
+                since
             }
         }
     }
@@ -270,7 +270,7 @@ private struct StatsLineup: View {
                 VStack(spacing: 12) {
                     StatsTierName(count: tier.count)
                     FlowLayout(spacing: .readable(10), lineSpacing: 0) {
-                        ForEach(Array(tier.entities.enumerated()), id: \.element.id) { index, entity in
+                        ForEach(tier.entities.enumerated(), id: \.element.id) { index, entity in
                             HStack(spacing: .readable(10)) {
                                 if index > 0 {
                                     Text(verbatim: "★")
