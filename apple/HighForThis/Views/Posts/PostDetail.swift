@@ -27,7 +27,7 @@ private struct PostReader: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 20) {
                 DetailHeader(eyebrow: post.date.map { Text(Date(apiTimestamp: $0), format: .postedDay) }, title: post.title)
-                ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
+                ForEach(blocks.enumerated(), id: \.offset) { index, block in
                     PostBlockView(block: block)
                         .focusableForReading()
                         .accessibilityIdentifier("post-block-\(index)")
@@ -124,7 +124,7 @@ private struct ListBlockView: View {
 
     var body: some View {
         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 8, verticalSpacing: 8) {
-            ForEach(Array(list.items.enumerated()), id: \.offset) { index, item in
+            ForEach(list.items.enumerated(), id: \.offset) { index, item in
                 let marker = list.numbered ? "\(list.start + index)." : "•"
                 GridRow {
                     Text(verbatim: marker)
@@ -140,7 +140,7 @@ private struct ListBlockView: View {
                                 .accessibilityLabel(
                                     Text(verbatim: list.numbered ? "\(marker) \(String(text.characters))" : String(text.characters)))
                         }
-                        ForEach(Array(item.lists.enumerated()), id: \.offset) { _, nested in
+                        ForEach(item.lists.enumerated(), id: \.offset) { _, nested in
                             ListBlockView(list: nested)
                         }
                     }
