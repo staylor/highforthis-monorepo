@@ -165,6 +165,25 @@ final class NavigationTests: XCTestCase {
         waitUntil("the position is 15 seconds later") { seconds(position) == paused + 15 }
     }
 
+    @MainActor
+    func testClosingNowPlayingKeepsThePositionChosenOnItsSlider() {
+        let app = launch()
+        select("Podcast", in: app)
+        tap(element("podcast-podcast-0", in: app))
+        tap(app.buttons["episode-play-pause"])
+        select("Videos", in: app)
+        tap(app.buttons["open-player"])
+        let position = app.sliders["Playback Position"]
+        XCTAssertTrue(position.waitForExistence(timeout: 10))
+        position.adjust(toNormalizedSliderPosition: 0.5)
+        app.buttons["Done"].tap()
+        XCTAssertTrue(position.waitForNonExistence(timeout: 10))
+
+        tap(app.buttons["open-player"])
+        XCTAssertTrue(position.waitForExistence(timeout: 10))
+        waitUntil("playback continues near the middle") { (45...80).contains(seconds(position)) }
+    }
+
     /// The minutes and seconds a position says, such as 1:05, in seconds.
     @MainActor
     private func seconds(_ position: XCUIElement) -> Int {

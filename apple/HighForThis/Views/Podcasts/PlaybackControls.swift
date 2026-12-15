@@ -53,25 +53,13 @@ struct PlaybackControls: View {
 /// every second while an episode plays: read by the controls, it would redraw their buttons and glass every second too.
 private struct PlaybackPosition: View {
     @Environment(PodcastPlayer.self) private var player
-    #if !os(tvOS)
-    /// Where the slider was moved to, until the player goes there.
-    @State private var scrubPosition: Double?
-    #endif
-
-    private var displayedElapsed: Double {
-        #if os(tvOS)
-        player.elapsed
-        #else
-        scrubPosition ?? player.elapsed
-        #endif
-    }
 
     var body: some View {
         VStack(spacing: 4) {
             position
-                .accessibilityValue(Duration.seconds(displayedElapsed).formatted(.time(pattern: .minuteSecond)))
+                .accessibilityValue(Duration.seconds(player.sliderPosition).formatted(.time(pattern: .minuteSecond)))
             HStack {
-                Text(Duration.seconds(displayedElapsed), format: .time(pattern: .minuteSecond))
+                Text(Duration.seconds(player.sliderPosition), format: .time(pattern: .minuteSecond))
                 Spacer()
                 Text(Duration.seconds(player.duration), format: .time(pattern: .minuteSecond))
             }
@@ -84,23 +72,12 @@ private struct PlaybackPosition: View {
     /// tvOS has no slider; the remote moves through the episode with the skip buttons.
     @ViewBuilder private var position: some View {
         #if os(tvOS)
-        ProgressView(value: min(player.elapsed, player.duration), total: player.duration)
+        ProgressView(value: player.sliderPosition, total: player.duration)
             .accessibilityLabel(.playbackPosition)
         #else
-        Slider(
-            value: Binding(get: { min(displayedElapsed, player.duration) }, set: { scrubPosition = $0 }),
-            in: 0...player.duration
-        ) {
+        @Bindable var player = player
+        Slider(value: $player.sliderPosition, in: 0...player.duration) {
             Text(.playbackPosition)
-        }
-        // The player goes where the slider has stayed for a moment. Since iOS 26 a slider doesn't always say when it's
-        // let go, and waiting for that left the player where it was and the slider stuck.
-        .task(id: scrubPosition) {
-            guard let target = scrubPosition else { return }
-            try? await Task.sleep(for: .milliseconds(250))
-            guard !Task.isCancelled else { return }
-            player.seek(to: target)
-            scrubPosition = nil
         }
         .accessibilityAdjustableAction { direction in
             switch direction {
