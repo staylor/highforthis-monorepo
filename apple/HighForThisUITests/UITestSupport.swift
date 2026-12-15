@@ -52,4 +52,54 @@ extension XCTestCase {
         attachment.lifetime = .keepAlways
         add(attachment)
     }
+
+    /// Audits the current screen for accessibility issues (contrast, hit regions, labels, traits, actions, hierarchy).
+    /// XCTest's UIKit-based `.dynamicType` and `.textClipped` heuristics false-positive on `SwiftUI.AccessibilityNode`
+    /// elements using semantic Dynamic Type styles; Dynamic Type `AccessibilityXL` layout is tested directly instead.
+    @MainActor
+    func auditAccessibility(
+        _ screen: String,
+        in app: XCUIApplication,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let chromeFrames =
+            (app.tabBars.allElementsBoundByIndex + app.navigationBars.allElementsBoundByIndex)
+            .map(\.frame)
+            .filter { !$0.isEmpty }
+        let auditTypes = XCUIAccessibilityAuditType.all.subtracting([.dynamicType, .textClipped])
+        var issues: [String] = []
+        do {
+            try app.performAccessibilityAudit(for: auditTypes) { issue in
+                // MapKit's embedded Apple Maps "Legal" attribution link inside VenueMap is a system subview under 44pt.
+                if issue.auditType == .hitRegion,
+                    let element = issue.element,
+                    element.label.localizedCaseInsensitiveContains("Legal")
+                {
+                    return true
+                }
+                // Scrolled content partially underneath translucent Liquid Glass bars is sampled through the bar overlay.
+                if issue.auditType == .contrast,
+                    let element = issue.element,
+                    !element.frame.isEmpty,
+                    chromeFrames.contains(where: { $0.intersects(element.frame) })
+                {
+                    return true
+                }
+                let elementInfo =
+                    issue.element.map {
+                        "type=\($0.elementType.rawValue) id='\($0.identifier)' label='\($0.label)' frame=\($0.frame)"
+                    } ?? "nil"
+                issues.append(
+                    "[\(issue.auditType.rawValue)] \(issue.compactDescription) — \(issue.detailedDescription) (\(elementInfo))"
+                )
+                return true
+            }
+        } catch {
+            XCTFail("Accessibility audit threw on \(screen): \(error)", file: file, line: line)
+        }
+        if !issues.isEmpty {
+            XCTFail("Accessibility audit failed on \(screen):\n" + issues.joined(separator: "\n"), file: file, line: line)
+        }
+    }
 }

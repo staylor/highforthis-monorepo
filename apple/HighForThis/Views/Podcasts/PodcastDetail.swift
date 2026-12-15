@@ -4,6 +4,7 @@ import SwiftUI
 struct PodcastDetail: View {
     let id: String
     let title: String
+    @State private var loadedTitle: String?
 
     var body: some View {
         QueryView(PodcastQuery(id: id)) { data in
@@ -21,11 +22,12 @@ struct PodcastDetail: View {
                     .padding()
                     .frame(maxWidth: .infinity)
                 }
+                .onAppear { loadedTitle = podcast.title }
             } else {
                 NotFoundView()
             }
         }
-        .detailTitle(title)
+        .detailTitle(loadedTitle ?? title)
     }
 
     private func eyebrow(of podcast: PodcastQuery.Data.Podcast) -> Text? {

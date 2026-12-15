@@ -29,16 +29,17 @@ struct DetailHeader<Details: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                eyebrow?.eyebrowStyle()
-                Text(title)
+                eyebrow?
+                    .eyebrowStyle()
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(title.uppercased(with: AppLanguage.locale))
                     #if os(watchOS)
                 .font(.title3.bold())
                     #else
                 .font(.title.weight(.black))
                     #endif
-                    .textCase(.uppercase)
                     .fixedSize(horizontal: false, vertical: true)
-                    // In capitals on the screen, but not to VoiceOver. A label that's text would be in capitals too.
+                    // In capitals on the screen, but not to VoiceOver.
                     .accessibilityLabel(title)
                     .accessibilityAddTraits(.isHeader)
             }
@@ -75,11 +76,11 @@ struct SectionHeading: View {
     }
 
     var body: some View {
+        let heading = String(inAppLanguage: title)
         VStack(alignment: .leading, spacing: 2) {
-            Text(title)
+            Text(heading.uppercased(with: AppLanguage.locale))
                 .font(.title3.weight(.black))
-                .textCase(.uppercase)
-                .accessibilityLabel(String(inAppLanguage: title))
+                .accessibilityLabel(heading)
                 .accessibilityAddTraits(.isHeader)
             note?
                 .font(.subheadline)
@@ -251,7 +252,7 @@ private struct DetailTitle: ViewModifier {
                     .opacity(header.isVisible ? 0 : 1)
                     .animation(.easeInOut(duration: 0.2), value: header.isVisible)
                     .accessibilityElement(children: .combine)
-                    .accessibilityHidden(header.isVisible)
+                    .accessibilityHidden(header.isVisible || (title.isEmpty && subtitle == nil))
                 }
             }
             .environment(header)

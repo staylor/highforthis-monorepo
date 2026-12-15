@@ -4,16 +4,18 @@ import SwiftUI
 struct PostDetail: View {
     let slug: String
     let title: String
+    @State private var loadedTitle: String?
 
     var body: some View {
         QueryView(PostQuery(slug: slug)) { data in
             if let post = data.post {
                 PostReader(post: post)
+                    .onAppear { loadedTitle = post.title }
             } else {
                 NotFoundView()
             }
         }
-        .detailTitle(title)
+        .detailTitle(loadedTitle ?? title)
     }
 }
 
@@ -32,7 +34,6 @@ private struct PostReader: View {
                         .padding(.top, block.spacingAbove)
                 }
             }
-            .selectableText()
             .frame(maxWidth: .readable(680), alignment: .leading)
             .padding()
             .frame(maxWidth: .infinity)
@@ -50,10 +51,12 @@ private struct PostBlockView: View {
             if level == 3 {
                 // Album titles, as posts wrote them before album blocks
                 RuledTitle(title: Text(text))
+                    .selectableText()
             } else {
                 Text(text)
                     .font(level == 1 ? .title.bold() : level == 2 ? .title2.bold() : .title3.weight(.black))
                     .fixedSize(horizontal: false, vertical: true)
+                    .selectableText()
                     .accessibilityAddTraits(.isHeader)
             }
         case .album(let title, let cover, let url):
@@ -70,11 +73,14 @@ private struct PostBlockView: View {
                 }
             }
         case .paragraph(let text):
-            Text(text).fixedSize(horizontal: false, vertical: true)
+            Text(text)
+                .fixedSize(horizontal: false, vertical: true)
+                .selectableText()
         case .quote(let text):
             Text(text)
                 .italic()
                 .fixedSize(horizontal: false, vertical: true)
+                .selectableText()
                 .padding(.leading, 16)
                 .overlay(alignment: .leading) {
                     Rectangle().fill(.tint).frame(width: 3)
@@ -89,7 +95,10 @@ private struct PostBlockView: View {
                 .background(.quaternary, in: .rect(cornerRadius: 8))
             #else
             ScrollView(.horizontal) {
-                Text(text).font(.body.monospaced()).padding()
+                Text(text)
+                    .font(.body.monospaced())
+                    .selectableText()
+                    .padding()
             }
             .background(.quaternary, in: .rect(cornerRadius: 8))
             #endif
@@ -126,6 +135,7 @@ private struct ListBlockView: View {
                         if let text = item.text {
                             Text(text)
                                 .fixedSize(horizontal: false, vertical: true)
+                                .selectableText()
                                 // VoiceOver reads an item's number with it, though not a bullet
                                 .accessibilityLabel(
                                     Text(verbatim: list.numbered ? "\(marker) \(String(text.characters))" : String(text.characters)))

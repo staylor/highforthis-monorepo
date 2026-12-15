@@ -188,6 +188,7 @@ final class NavigationTests: XCTestCase {
         let app = launch(largeText: true, dark: true)
         select("Videos", in: app)
         XCTAssertTrue(element("video-video-0", in: app).waitForExistence(timeout: 10))
+        auditAccessibility("Dark Large Text Videos", in: app)
         screenshot("Large Text Videos", app)
         select("Podcast", in: app)
         tap(element("podcast-podcast-0", in: app))
@@ -195,6 +196,7 @@ final class NavigationTests: XCTestCase {
         let play = app.buttons["episode-play-pause"]
         XCTAssertTrue(play.waitForExistence(timeout: 10))
         XCTAssertTrue(play.isHittable)
+        auditAccessibility("Dark Large Text PodcastDetail", in: app)
         play.tap()
         XCTAssertTrue(app.buttons["open-player"].waitForExistence(timeout: 10))
         app.swipeUp()
@@ -207,6 +209,7 @@ final class NavigationTests: XCTestCase {
         openStats(in: app)
         let leader = element("stats-sample-artist", in: app)
         XCTAssertTrue(leader.waitForExistence(timeout: 10))
+        auditAccessibility("Dark Large Text Stats", in: app)
         screenshot("Large Text Stats", app)
         app.swipeUp()
         screenshot("Large Text Stats Scrolled", app)
@@ -257,6 +260,69 @@ final class NavigationTests: XCTestCase {
         }
         choose("System", in: app)
         waitUntil("the screen is as the device is") { self.isDark(app) == devices }
+    }
+
+    @MainActor
+    func testUniversalLinksOpenDetailScreensAndTabs() {
+        let artistApp = launchApp(environment: ["UI_TEST_OPEN_URL": "https://highforthis.com/es/artist/sample-artist"])
+        XCTAssertTrue(artistApp.staticTexts["Sample Artist"].waitForExistence(timeout: 10))
+        XCTAssertTrue(artistApp.staticTexts["Recommended Shows"].waitForExistence(timeout: 10))
+        back(artistApp)
+        XCTAssertTrue(element("show-show-2025-0", in: artistApp).waitForExistence(timeout: 10))
+
+        let postApp = launchApp(environment: ["UI_TEST_OPEN_URL": "https://highforthis.com/post/post-0"])
+        XCTAssertTrue(postApp.staticTexts["A second listen"].waitForExistence(timeout: 10))
+        back(postApp)
+        XCTAssertTrue(element("post-post-0", in: postApp).waitForExistence(timeout: 10))
+
+        let statsApp = launchApp(environment: ["UI_TEST_OPEN_URL": "https://highforthis.com/fr/shows/stats/artist"])
+        XCTAssertTrue(statsApp.staticTexts["Most Seen"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor
+    func testAccessibilityAuditAcrossScreens() {
+        let app = launch()
+        XCTAssertTrue(app.staticTexts["Recommended Shows"].waitForExistence(timeout: 10))
+        auditAccessibility("Shows", in: app)
+
+        select("History", in: app)
+        XCTAssertTrue(element("show-show-2025-0", in: app).waitForExistence(timeout: 10))
+        auditAccessibility("History", in: app)
+
+        tap(element("show-show-2025-0", in: app))
+        XCTAssertTrue(element("event-website", in: app).waitForExistence(timeout: 10))
+        auditAccessibility("ShowDetail", in: app)
+
+        tap(element("artist-sample-artist", in: app))
+        XCTAssertTrue(app.staticTexts["Recommended Shows"].waitForExistence(timeout: 10))
+        auditAccessibility("ArtistDetail", in: app)
+
+        back(app)
+        tap(element("venue-sample-hall", in: app))
+        XCTAssertTrue(app.buttons["venue-map"].waitForExistence(timeout: 10))
+        auditAccessibility("VenueDetail", in: app)
+
+        openStats(in: app)
+        XCTAssertTrue(app.staticTexts["Most Seen"].waitForExistence(timeout: 10))
+        auditAccessibility("Stats", in: app)
+
+        select("Videos", in: app)
+        XCTAssertTrue(element("video-video-0", in: app).waitForExistence(timeout: 10))
+        auditAccessibility("Videos", in: app)
+
+        select("Posts", in: app)
+        XCTAssertTrue(element("post-post-0", in: app).waitForExistence(timeout: 10))
+        auditAccessibility("Posts", in: app)
+        tap(element("post-post-0", in: app))
+        XCTAssertTrue(app.staticTexts["A second listen"].waitForExistence(timeout: 10))
+        auditAccessibility("PostDetail", in: app)
+
+        select("Podcast", in: app)
+        XCTAssertTrue(element("podcast-podcast-0", in: app).waitForExistence(timeout: 10))
+        auditAccessibility("Podcast", in: app)
+        tap(element("podcast-podcast-0", in: app))
+        XCTAssertTrue(app.buttons["episode-play-pause"].waitForExistence(timeout: 10))
+        auditAccessibility("PodcastDetail", in: app)
     }
 
     /// Opens the menu in the bar of a tab's first screen and takes one of its choices: with `match`, the one that
