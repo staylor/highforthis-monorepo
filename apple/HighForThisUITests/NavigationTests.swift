@@ -280,6 +280,23 @@ final class NavigationTests: XCTestCase {
     }
 
     @MainActor
+    func testUniversalLinksKeepTheYearAndTheStatsTheyName() {
+        let historyApp = launchApp(environment: ["UI_TEST_OPEN_URL": "https://highforthis.com/shows/history/2019"])
+        XCTAssertTrue(element("show-show-2019-0", in: historyApp).waitForExistence(timeout: 10))
+        // The menu has the other years too, though the link opened the list on one.
+        tap(historyApp.buttons["year-filter"])
+        tap(historyApp.buttons["2025"])
+        XCTAssertTrue(element("show-show-2025-0", in: historyApp).waitForExistence(timeout: 10))
+
+        let videosApp = launchApp(environment: ["UI_TEST_OPEN_URL": "https://highforthis.com/es/videos/2019"])
+        XCTAssertTrue(element("video-video-0", in: videosApp).waitForExistence(timeout: 10))
+        XCTAssertEqual(videosApp.buttons["year-filter"].value as? String, "2019")
+
+        let statsApp = launchApp(environment: ["UI_TEST_OPEN_URL": "https://highforthis.com/shows/stats/venue"])
+        XCTAssertTrue(statsApp.staticTexts["Most Visited"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor
     func testAccessibilityAuditAcrossScreens() {
         let app = launch()
         XCTAssertTrue(app.staticTexts["Recommended Shows"].waitForExistence(timeout: 10))

@@ -13,7 +13,7 @@ struct ContentView: View {
                 link(.podcast, "mic.circle", .podcasts, id: "podcasts")
                 link(.showHistory, "clock.arrow.circlepath", .shows(ShowFilter(kind: .history), name: nil), id: "history")
                 link(.posts, "note.text", .posts, id: "posts")
-                link(.stats, "chart.bar.xaxis", .stats, id: "stats")
+                link(.stats, "chart.bar.xaxis", .stats(.artists), id: "stats")
             }
             .navigationTitle(.appName)
         }

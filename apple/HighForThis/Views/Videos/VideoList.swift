@@ -2,13 +2,20 @@ import HighForThisAPI
 import SwiftUI
 
 struct VideoList: View {
+    private let deepLink: DeepLinkStackRequest?
     @State private var feed = Feeds.videos()
     @State private var year: Int?
+
+    init(deepLink: DeepLinkStackRequest? = nil) {
+        self.deepLink = deepLink
+        _year = State(initialValue: deepLink?.year)
+    }
 
     var body: some View {
         FeedList(feed: feed, filter: VideoFilter(year: year), emptyTitle: .noVideos, systemImage: "video.slash") { videos in
             ForEach(videos, id: \.id) { video in VideoLink(video: video) }
         }
+        .linkedYear(deepLink, selection: $year)
         .navigationTitle(inAppLanguage: .videos)
         .toolbar {
             if !feed.years.isEmpty || year != nil {

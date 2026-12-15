@@ -6,7 +6,13 @@ import SwiftUI
 /// many shows they had, billed like a festival poster. The query asks for the artists' stats and the venues' at once,
 /// so choosing between them doesn't wait for another request.
 struct ShowStats: View {
-    @State private var subject = StatsSubject.artists
+    private let deepLink: DeepLinkStackRequest?
+    @State private var subject: StatsSubject
+
+    init(subject: StatsSubject = .artists, deepLink: DeepLinkStackRequest? = nil) {
+        self.deepLink = deepLink
+        _subject = State(initialValue: subject)
+    }
 
     var body: some View {
         QueryView(ShowStatsQuery(leaders: Int32(StatsBoard.leaderLimit))) { data in
@@ -37,6 +43,9 @@ struct ShowStats: View {
             }
         }
         .detailTitle(String(inAppLanguage: .showStatsTitle))
+        .onChange(of: deepLink) { _, request in
+            if let linked = request?.statsSubject { subject = linked }
+        }
     }
 }
 

@@ -7,9 +7,19 @@ struct ShowList: View {
     var venue: String?
     /// The artist's or the venue's name, which their shows open with, as a detail screen opens with its title.
     var name: String?
+    private let deepLink: DeepLinkStackRequest?
     @State private var year: Int?
     @State private var feed = Feeds.shows()
     @Environment(\.statsHaveATab) private var statsHaveATab
+
+    init(kind: ShowKind, artist: String? = nil, venue: String? = nil, name: String? = nil, deepLink: DeepLinkStackRequest? = nil) {
+        self.kind = kind
+        self.artist = artist
+        self.venue = venue
+        self.name = name
+        self.deepLink = deepLink
+        _year = State(initialValue: deepLink?.year)
+    }
 
     private var filter: ShowFilter { ShowFilter(kind: kind, artist: artist, venue: venue, year: year) }
 
@@ -37,11 +47,12 @@ struct ShowList: View {
                 ShowMonthSections(shows: shows, filter: filter)
             }
         )
+        .linkedYear(deepLink, selection: $year)
         #if !os(tvOS) && !os(watchOS)
         .toolbar {
             if showsStatsLink {
                 ToolbarItem {
-                    RouteLink(.stats) {
+                    RouteLink(.stats(.artists)) {
                         Label(.showStatsTitle, systemImage: "chart.bar.xaxis")
                     }
                     .accessibilityIdentifier("show-stats")
