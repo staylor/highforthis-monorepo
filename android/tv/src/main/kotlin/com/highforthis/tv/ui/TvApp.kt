@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -157,6 +158,12 @@ fun HighForThisTvRoot(
         }
     }
 
+    // On a tab's first screen, Back goes up to the tab bar, and from there it leaves the app.
+    var contentHasFocus by remember { mutableStateOf(false) }
+    BackHandler(enabled = currentStack.isEmpty() && contentHasFocus) {
+        tabFocusRequesters.getValue(activeTab).requestFocus()
+    }
+
     // Now Playing is always appended LAST so earlier tabs never reset their stacks.
     val visibleTabs =
         remember(hasEpisode) {
@@ -224,7 +231,7 @@ fun HighForThisTvRoot(
             }
         }
 
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        Box(modifier = Modifier.weight(1f).fillMaxWidth().onFocusChanged { contentHasFocus = it.hasFocus }) {
             TvContentHost(
                 tab = activeTab,
                 stack = currentStack,
