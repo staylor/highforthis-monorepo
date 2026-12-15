@@ -297,6 +297,29 @@ final class NavigationTests: XCTestCase {
     }
 
     @MainActor
+    func testALinkReplacesTheSameKindOfScreen() throws {
+        let app = launchApp(environment: ["UI_TEST_OPEN_URL": "https://highforthis.com/shows/stats/artist"])
+        XCTAssertTrue(app.staticTexts["Most Seen"].waitForExistence(timeout: 10))
+        // The stats are open on the artists, and stay open when the link to the venues' comes.
+        app.open(try XCTUnwrap(URL(string: "https://highforthis.com/shows/stats/venue")))
+        XCTAssertTrue(app.staticTexts["Most Visited"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Most Seen"].exists)
+    }
+
+    @MainActor
+    func testARefreshedTitleReachesTheBar() {
+        let app = launch(scenario: "renamed")
+        select("History", in: app)
+        tap(element("show-show-2025-0", in: app))
+        XCTAssertTrue(element("event-website", in: app).waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Evening Set 1"].waitForExistence(timeout: 10))
+        let list = app.collectionViews.firstMatch
+        list.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.3))
+            .press(forDuration: 0.1, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.9)))
+        XCTAssertTrue(app.navigationBars["Evening Set, Renamed"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor
     func testAccessibilityAuditAcrossScreens() {
         let app = launch()
         XCTAssertTrue(app.staticTexts["Recommended Shows"].waitForExistence(timeout: 10))

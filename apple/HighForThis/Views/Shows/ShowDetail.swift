@@ -36,7 +36,7 @@ struct ShowDetail: View {
                 }
                 .listStyle(.plain)
                 .rowLabelSpacing()
-                .onAppear { loadedTitle = show.headline }
+                .onChange(of: show.headline, initial: true) { loadedTitle = $1 }
             } else {
                 NotFoundView()
             }

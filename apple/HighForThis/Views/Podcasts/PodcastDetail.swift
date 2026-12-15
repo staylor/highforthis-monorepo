@@ -22,7 +22,7 @@ struct PodcastDetail: View {
                     .padding()
                     .frame(maxWidth: .infinity)
                 }
-                .onAppear { loadedTitle = podcast.title }
+                .onChange(of: podcast.title, initial: true) { loadedTitle = $1 }
             } else {
                 NotFoundView()
             }
