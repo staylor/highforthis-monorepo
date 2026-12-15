@@ -56,7 +56,7 @@ struct PodcastPlayerTests {
         #expect(player.elapsed == 0)
     }
 
-    @Test func pauseWhileActivatingDoesNotStartPlaybackLater() async {
+    @Test func `Pausing while activating does not start playback later`() async {
         let activation = Suspended<Void>()
         let player = PodcastPlayer { active, _ in
             if active { try await activation.value() }
@@ -75,7 +75,7 @@ struct PodcastPlayerTests {
         player.stop()
     }
 
-    @Test func stoppingWhileActivatingClearsTheEpisode() async {
+    @Test func `Stopping while activating clears the episode`() async {
         let activation = Suspended<Void>()
         let player = PodcastPlayer { active, _ in
             if active { try await activation.value() }
@@ -91,7 +91,7 @@ struct PodcastPlayerTests {
         #expect(player.elapsed == 0)
     }
 
-    @Test func activationFailureIsVisibleAndRetryable() async {
+    @Test func `A failed activation is visible and can be retried`() async {
         let failed = Suspended<Void>()
         let player = PodcastPlayer { active, _ in
             if active { try await failed.value() }
@@ -108,7 +108,7 @@ struct PodcastPlayerTests {
         #expect(player.error == nil)
     }
 
-    @Test func repeatedPlayWhilePreparingDoesNotActivateTwice() async {
+    @Test func `Playing again while preparing does not activate twice`() async {
         let activation = Suspended<Void>()
         var attempts = 0
         let player = PodcastPlayer { active, _ in
@@ -125,7 +125,7 @@ struct PodcastPlayerTests {
         activation.finish(.success(()))
     }
 
-    @Test func playingThePlayingEpisodeKeepsItPlaying() async {
+    @Test func `Playing the episode that is playing keeps it playing`() async {
         let activation = Suspended<Void>()
         var attempts = 0
         let player = PodcastPlayer { active, _ in

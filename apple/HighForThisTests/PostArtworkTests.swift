@@ -32,7 +32,7 @@ struct PostArtworkTests {
         )
     }
 
-    @Test func albumCoversReplaceTheFeaturedImage() async {
+    @Test func `Album covers replace the featured image`() async {
         let post = await Self.post(covers: ["cover-a", "cover-b"], featured: ["featured"])
 
         let artwork = post.artwork(seed: "seed", width: 300)
@@ -41,13 +41,13 @@ struct PostArtworkTests {
         #expect(artwork.contains { $0.url.absoluteString == "https://storage.googleapis.com/wonderboymusic/2023/12/cover-a-300.jpg" })
     }
 
-    @Test func aCoverInThePostTwiceShowsOnce() async {
+    @Test func `A cover in the post twice shows once`() async {
         let post = await Self.post(covers: ["cover-a", "cover-b", "cover-a"])
 
         #expect(post.artwork(seed: "seed", width: 300).map(\.id).sorted() == ["cover-a", "cover-b"])
     }
 
-    @Test func appleMusicCoversAreNoLargerThanTheRowNeeds() async {
+    @Test func `Apple Music covers are no larger than the row needs`() async {
         let post = await Self.post(albums: [
             Self.album("square"), Self.album("wide", width: 3000, height: 1500), Self.album("small", width: 200, height: 200),
         ])
@@ -62,19 +62,19 @@ struct PostArtworkTests {
             ])
     }
 
-    @Test func anAlbumInThePostTwiceShowsOnce() async {
+    @Test func `An album in the post twice shows once`() async {
         let post = await Self.post(albums: [Self.album("a"), Self.album("b"), Self.album("a")])
 
         #expect(post.artwork(seed: "seed", width: 300).map(\.id).sorted() == ["album-a", "album-b"])
     }
 
-    @Test func albumsAndImagesShareARowInPlaceOfTheFeaturedImage() async {
+    @Test func `Albums and images share a row in place of the featured image`() async {
         let post = await Self.post(covers: ["cover-a"], albums: [Self.album("a")], featured: ["featured"])
 
         #expect(Set(post.artwork(seed: "seed", width: 300).map(\.id)) == ["album-a", "cover-a"])
     }
 
-    @Test func albumsWithoutArtworkAreLeftOut() async {
+    @Test func `Albums without artwork are left out`() async {
         // One Apple Music has no answer for, and one whose artwork has no size
         let albums = [Mock<AlbumNode>(albumId: "gone"), Self.album("bare", width: nil, height: nil)]
         let post = await Self.post(albums: albums, featured: ["featured"])
@@ -82,7 +82,7 @@ struct PostArtworkTests {
         #expect(post.artwork(seed: "seed", width: 300).map(\.id) == ["featured"])
     }
 
-    @Test func aRowShowsFiveCovers() async {
+    @Test func `A row shows five covers`() async {
         let post = await Self.post(covers: (1...7).map { "cover-\($0)" })
 
         let artwork = post.artwork(seed: "seed", width: 300)
@@ -91,7 +91,7 @@ struct PostArtworkTests {
         #expect(Set(artwork.map(\.id)).count == 5)
     }
 
-    @Test func postsWithoutCoversShowTheirFeaturedImage() async {
+    @Test func `Posts without covers show their featured image`() async {
         let post = await Self.post(covers: [], featured: ["featured"])
 
         #expect(
@@ -100,7 +100,7 @@ struct PostArtworkTests {
             ])
     }
 
-    @Test func imagesWithoutCropsShowAsUploaded() async {
+    @Test func `Images without crops show as uploaded`() async {
         // A picture in the post is one of its covers without crops too, so the featured image doesn't show
         let withoutCrops = await Self.post(covers: ["cover-a"], coverWidths: [], featured: ["featured"])
         let featuredWithoutCrops = await Self.post(featured: ["featured"], featuredWidths: [])
@@ -115,7 +115,7 @@ struct PostArtworkTests {
             ])
     }
 
-    @Test func theSeedSetsTheOrder() async {
+    @Test func `The seed sets the order`() async {
         let post = await Self.post(covers: (1...5).map { "cover-\($0)" })
         let order = { (seed: String) in post.artwork(seed: seed, width: 300).map(\.id) }
 

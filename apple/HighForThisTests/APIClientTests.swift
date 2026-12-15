@@ -12,14 +12,14 @@ struct APIClientTests {
             venue: .none, year: .none)
     }
 
-    @Test func graphQLErrorsAreNotCachedAsEmptySuccesses() async throws {
+    @Test func `GraphQL errors are not cached as empty successes`() async throws {
         let client = UITestFixtures.client(scenario: "graphqlError")
         await #expect(throws: (any Error).self) { try await client.data(for: query) }
         let cached = try await client.fetch(query: query, cachePolicy: .cacheOnly)
         #expect(cached == nil)
     }
 
-    @Test func validResponsesCanBeReadFromCache() async throws {
+    @Test func `Valid responses can be read from the cache`() async throws {
         let client = UITestFixtures.client(scenario: "normal")
         let data = try await client.data(for: query)
         #expect(data.shows?.edges.count == 2)
@@ -27,7 +27,7 @@ struct APIClientTests {
         #expect(cached?.data == data)
     }
 
-    @Test func theHistoryAsksForOneYearAtATimeStartingWithTheMostRecent() {
+    @Test func `The history asks for one year at a time, starting with the most recent`() {
         let history = ShowsQuery(ShowFilter(kind: .history), after: nil)
         #expect(history.attended == true)
         #expect(history.mostRecentYear == true)
@@ -61,7 +61,7 @@ struct APIClientTests {
         #expect(!upcoming.includeYears)
     }
 
-    @Test func theHistoryListsTheMostRecentYearAndKeepsItsYearsForTheOthers() async {
+    @Test func `The history lists the most recent year and keeps its years for the others`() async {
         let shows = Feeds.shows(client: UITestFixtures.client(scenario: "emptyYear"))
         await shows.load(ShowFilter(kind: .history))
         #expect(shows.years == [2025, 2019])
@@ -73,14 +73,14 @@ struct APIClientTests {
     }
 
     /// As a link to a year opens it.
-    @Test func theHistoryOpenedOnAYearHasTheOtherYearsToo() async {
+    @Test func `The history opened on a year has the other years too`() async {
         let shows = Feeds.shows(client: UITestFixtures.client(scenario: "normal"))
         await shows.load(ShowFilter(kind: .history, year: 2019))
         #expect(shows.items.map(\.id).first == "show-2019-0")
         #expect(shows.years == [2025, 2019])
     }
 
-    @Test func complicationQueryReadsTheNextShowAndAnEmptySchedule() async throws {
+    @Test func `The complication's query reads the next show and an empty schedule`() async throws {
         let query = NextShowQuery()
         let data = try await UITestFixtures.client().data(for: query)
         let shows = try #require(data.shows)
@@ -94,7 +94,7 @@ struct APIClientTests {
         #expect(empty.shows?.edges.isEmpty == true)
     }
 
-    @Test func anActualEmptyConnectionIsASuccess() async {
+    @Test func `A connection that is really empty is a success`() async {
         let feed = Feeds.shows(client: UITestFixtures.client(scenario: "empty"))
         await feed.load(ShowFilter(kind: .upcoming))
         #expect(feed.error == nil)
@@ -102,16 +102,13 @@ struct APIClientTests {
         #expect(feed.items.isEmpty)
     }
 
-    @Test func postFixturesUseTheRealResponseParser() async throws {
+    @Test func `Post fixtures use the real response parser`() async throws {
         let client = UITestFixtures.client(scenario: "normal")
         let post = try await client.data(for: PostQuery(slug: "post-0")).post
         let blocks = PostBlock.blocks(in: post?.editorState)
-        #expect(blocks.count == 7)
-        guard blocks.count == 7, case .code(let code) = blocks[4] else {
-            Issue.record("The code block is missing")
-            return
-        }
-        #expect(String(code.characters) == "side A\nside B")
+        try #require(blocks.count == 7)
+        let code = if case .code(let code) = blocks[4] { String(code.characters) } else { String?.none }
+        #expect(code == "side A\nside B")
         let pressings = ListBlock(
             numbered: false, start: 1,
             items: [.init(text: AttributedString("Original pressing")), .init(text: AttributedString("Reissue"))])
@@ -131,7 +128,7 @@ struct APIClientTests {
         )
     }
 
-    @Test func allFeedsCanPageWithoutTheProductionAPI() async {
+    @Test func `Every feed can page without the production API`() async {
         let client = UITestFixtures.client(scenario: "normal")
         let shows = Feeds.shows(client: client)
         await shows.load(ShowFilter(kind: .history))

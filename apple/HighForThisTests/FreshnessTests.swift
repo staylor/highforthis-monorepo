@@ -4,7 +4,7 @@ import Testing
 @testable import HighForThis
 
 struct FreshnessTests {
-    @Test func aShortTimeAwayKeepsWhatsLoaded() async {
+    @Test func `A short time away keeps what's loaded`() async {
         var now = ContinuousClock.now
         var emptied = 0
         let freshness = Freshness(clearCache: { emptied += 1 }, now: { now })
@@ -18,7 +18,7 @@ struct FreshnessTests {
     }
 
     // Leaving goes through inactive to the background, and it's away from the first
-    @Test func aWhileAwayEmptiesTheCacheAndStartsANewGeneration() async {
+    @Test func `A while away empties the cache and starts a new generation`() async {
         var now = ContinuousClock.now
         var emptied = 0
         let freshness = Freshness(clearCache: { emptied += 1 }, now: { now })
@@ -40,7 +40,7 @@ struct FreshnessTests {
         #expect(emptied == 1)
     }
 
-    @Test func launchingIsNotComingBack() async {
+    @Test func `Launching is not coming back`() async {
         var emptied = 0
         let freshness = Freshness(clearCache: { emptied += 1 })
 
@@ -53,7 +53,7 @@ struct FreshnessTests {
     struct CacheError: Error {}
 
     // The open screens refresh, so what they show is current even if the cache wasn't emptied
-    @Test func aCacheThatCantBeEmptiedStillStartsANewGeneration() async {
+    @Test func `A cache that can't be emptied still starts a new generation`() async {
         var now = ContinuousClock.now
         let freshness = Freshness(clearCache: { throw CacheError() }, now: { now })
 
@@ -64,7 +64,7 @@ struct FreshnessTests {
         #expect(freshness.generation == 1)
     }
 
-    @Test func crossingMidnightInNewYorkStartsANewGeneration() async {
+    @Test func `Crossing midnight in New York starts a new generation`() async {
         var now = ContinuousClock.now
         var day = VenueDay("2026-11-18")
         var emptied = 0

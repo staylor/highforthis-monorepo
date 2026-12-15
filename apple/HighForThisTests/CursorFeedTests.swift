@@ -23,7 +23,7 @@ struct CursorFeedTests {
         FeedPage(items: ids.map(Item.init), endCursor: next, hasNextPage: next != nil, years: years)
     }
 
-    @Test func pagesAreDeduplicatedWithinAndAcrossResponses() async {
+    @Test func `Pages are deduplicated within and across responses`() async {
         var requests: [Request] = []
         let feed = Feed { filter, cursor, policy in
             requests.append(Request(filter: filter, cursor: cursor, policy: policy))
@@ -39,7 +39,7 @@ struct CursorFeedTests {
         #expect(!feed.hasNextPage)
     }
 
-    @Test func pagesAfterARefreshComeFromTheServerToo() async {
+    @Test func `Pages after a refresh come from the server too`() async {
         var requests: [Request] = []
         let feed = Feed { filter, cursor, policy in
             requests.append(Request(filter: filter, cursor: cursor, policy: policy))
@@ -54,7 +54,7 @@ struct CursorFeedTests {
         #expect(feed.items.map(\.id) == ["a", "b"])
     }
 
-    @Test func changingFiltersDiscardsLateResults() async {
+    @Test func `Changing filters discards late results`() async {
         let old = Suspended<FeedPage<Item>>()
         let feed = Feed { filter, _, _ in
             if filter == 2025 { return try await old.value() }
@@ -71,7 +71,7 @@ struct CursorFeedTests {
         #expect(!feed.isLoading)
     }
 
-    @Test func changingFiltersDiscardsLateFailures() async {
+    @Test func `Changing filters discards late failures`() async {
         let old = Suspended<FeedPage<Item>>()
         let feed = Feed { filter, _, _ in
             if filter == 2025 { return try await old.value() }
@@ -87,7 +87,7 @@ struct CursorFeedTests {
         #expect(feed.items.map(\.id) == ["new"])
     }
 
-    @Test func cancellationDiscardsEvenANonCooperativeSuccess() async {
+    @Test func `Cancellation discards even a success that ignored it`() async {
         let request = Suspended<FeedPage<Item>>()
         let feed = Feed { _, _, _ in try await request.value() }
         let task = Task { await feed.load(2025) }
@@ -102,7 +102,7 @@ struct CursorFeedTests {
         #expect(feed.error == nil)
     }
 
-    @Test func retryRepeatsAFailedRefreshNotTheNextPage() async {
+    @Test func `Retry repeats a failed refresh, not the next page`() async {
         var requests: [Request] = []
         let feed = Feed { filter, cursor, policy in
             requests.append(Request(filter: filter, cursor: cursor, policy: policy))
@@ -120,7 +120,7 @@ struct CursorFeedTests {
         #expect(feed.error == nil)
     }
 
-    @Test func retryRepeatsTheFailedPageWithoutDroppingExistingRows() async {
+    @Test func `Retry repeats the failed page without dropping existing rows`() async {
         var requests: [Request] = []
         let feed = Feed { filter, cursor, policy in
             requests.append(Request(filter: filter, cursor: cursor, policy: policy))
@@ -136,7 +136,7 @@ struct CursorFeedTests {
         #expect(requests.last?.cursor == "next")
     }
 
-    @Test func concurrentPageRequestsAreCoalesced() async {
+    @Test func `Concurrent page requests are coalesced`() async {
         let next = Suspended<FeedPage<Item>>()
         var requests = 0
         let feed = Feed { _, cursor, _ in
@@ -153,7 +153,7 @@ struct CursorFeedTests {
         await loading.value
     }
 
-    @Test func aRepeatedCursorFailsInsteadOfLooping() async {
+    @Test func `A repeated cursor fails instead of looping`() async {
         let feed = Feed { _, _, _ in Self.page(["first"], next: "same") }
         await feed.load(2025)
         await feed.loadMore()
@@ -162,14 +162,14 @@ struct CursorFeedTests {
         #expect(feed.items.map(\.id) == ["first"])
     }
 
-    @Test func aMissingNextCursorIsNotTreatedAsTheEnd() async {
+    @Test func `A missing next cursor is not treated as the end`() async {
         let feed = Feed { _, _, _ in FeedPage(items: [Item(id: "a")], endCursor: nil, hasNextPage: true) }
         await feed.load(2025)
         #expect(feed.error is PaginationError)
         #expect(!feed.hasLoaded)
     }
 
-    @Test func refreshCanEmptyTheListAndTheYears() async {
+    @Test func `A refresh can empty the list and the years`() async {
         var requests = 0
         let feed = Feed { _, _, _ in
             requests += 1
@@ -183,7 +183,7 @@ struct CursorFeedTests {
         #expect(feed.hasLoaded)
     }
 
-    @Test func cancelledRefreshOrRetryDoesNotWedgeTheFeed() async {
+    @Test func `A cancelled refresh or retry does not wedge the feed`() async {
         let initial = Suspended<FeedPage<Item>>()
         let refresh = Suspended<FeedPage<Item>>()
         var succeed = false
@@ -217,7 +217,7 @@ struct CursorFeedTests {
         #expect(feed.error == nil)
     }
 
-    @Test func completedFirstPageSurvivesACancelledRefresh() async {
+    @Test func `A completed first page survives a cancelled refresh`() async {
         let initial = Suspended<FeedPage<Item>>()
         let refresh = Suspended<FeedPage<Item>>()
         var pagePolicy: CachePolicy.Query.SingleResponse?

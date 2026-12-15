@@ -8,7 +8,7 @@ struct NextShowMemoryTests {
 
     private static func instant(_ iso: String) throws -> Date { try Date(iso, strategy: .iso8601) }
 
-    @Test func aFailedFetchKeepsTheLastShowFound() throws {
+    @Test func `A failed fetch keeps the last show found`() throws {
         var memory = NextShowMemory()
         memory.found(Self.show)
         memory.failed()
@@ -17,7 +17,7 @@ struct NextShowMemoryTests {
     }
 
     // The API's list of shows to come changes at midnight in New York
-    @Test func keepsTheShowThroughItsDayInNewYork() throws {
+    @Test func `Keeps the show through its day in New York`() throws {
         var memory = NextShowMemory()
         memory.found(Self.show)
 
@@ -27,7 +27,7 @@ struct NextShowMemoryTests {
         #expect(memory.fallback(at: try Self.instant("2027-01-01T05:00:00Z")) == nil)
     }
 
-    @Test func aFetchThatFindsNoShowForgetsTheLastOne() throws {
+    @Test func `A fetch that finds no show forgets the last one`() throws {
         var memory = NextShowMemory()
         memory.found(Self.show)
         memory.found(nil)
@@ -36,7 +36,7 @@ struct NextShowMemoryTests {
         #expect(memory.fallback(at: try Self.instant("2026-12-30T17:00:00Z")) == nil)
     }
 
-    @Test func asksLessOftenWhileFetchesKeepFailing() {
+    @Test func `Asks less often while fetches keep failing`() {
         var memory = NextShowMemory()
         var delays: [TimeInterval] = []
         for _ in 1...4 {
@@ -50,7 +50,7 @@ struct NextShowMemoryTests {
         #expect(memory.failures == 0)
     }
 
-    @Test func keepsWhatItFoundBetweenRuns() throws {
+    @Test func `Keeps what it found between runs`() throws {
         let suite = "NextShowMemoryTests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -64,7 +64,7 @@ struct NextShowMemoryTests {
         #expect(NextShowMemory.load(from: defaults) == memory)
     }
 
-    @Test func startsAfreshFromWhatItCanNotRead() throws {
+    @Test func `Starts afresh from what it cannot read`() throws {
         let suite = "NextShowMemoryTests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -73,7 +73,7 @@ struct NextShowMemoryTests {
         #expect(NextShowMemory.load(from: defaults) == NextShowMemory())
     }
 
-    @Test func watchShowLinksRoundTripAndRejectOtherURLs() throws {
+    @Test func `The watch's show links round trip and reject other URLs`() throws {
         let showLink = WatchShowLink(id: "show-1", title: "Phish")
         #expect(WatchShowLink(url: showLink.url) == showLink)
 

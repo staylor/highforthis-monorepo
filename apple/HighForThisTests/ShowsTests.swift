@@ -7,13 +7,13 @@ import Testing
 @testable import HighForThis
 
 struct ShowsTests {
-    @Test func headlineIsTheTitleWhenThereIsOne() async {
+    @Test func `The headline is the title when there is one`() async {
         let show = await ShowList_show.from(Mock<Show>(artists: [Mock<Artist>(name: "Phish")], title: "New Year’s Eve"))
         #expect(show.headline == "New Year’s Eve")
     }
 
     @Test(arguments: [nil, ""])
-    func headlineNamesTheArtistsWithoutATitle(title: String?) async {
+    func `The headline names the artists without a title`(title: String?) async {
         let show = await ShowList_show.from(
             Mock<Show>(artists: [Mock<Artist>(name: "Bob Weir"), Mock<Artist>(name: "Wolf Bros")], title: title)
         )
@@ -26,7 +26,7 @@ struct ShowsTests {
             name: name)
     }
 
-    @Test func headlinerArtworkIsTheMainArtists() async throws {
+    @Test func `The headliner's artwork is the main artist's`() async throws {
         let show = await ShowList_show.from(
             Mock<Show>(artists: [
                 Self.artist("Wilco", artwork: "https://example.com/wilco/{w}x{h}bb.jpg"),
@@ -39,7 +39,7 @@ struct ShowsTests {
         #expect(artwork.url.absoluteString == "https://example.com/wilco/132x132bb.jpg")
     }
 
-    @Test func anotherArtistsArtworkDoesNotStandInForTheMainArtists() async {
+    @Test func `Another artist's artwork does not stand in for the main artist's`() async {
         let show = await ShowList_show.from(
             Mock<Show>(artists: [Self.artist("Wilco"), Self.artist("Spoon", artwork: "https://example.com/spoon/{w}x{h}bb.jpg")])
         )
@@ -47,7 +47,7 @@ struct ShowsTests {
         #expect(show.headlinerArtwork(maximumWidth: 132) == nil)
     }
 
-    @Test func aShowWithoutArtistsHasNoHeadlinerArtwork() async {
+    @Test func `A show without artists has no headliner's artwork`() async {
         let show = await ShowList_show.from(Mock<Show>(artists: [], title: "Open Mic"))
 
         #expect(show.headlinerArtwork(maximumWidth: 132) == nil)
@@ -61,7 +61,7 @@ struct ShowsTests {
         )
     }
 
-    @Test func anArtistsShowsSayWhereTheyAreInsteadOfTheArtist() async {
+    @Test func `An artist's shows say where they are instead of the artist`() async {
         let show = await ShowList_show.from(Self.billed)
 
         let words = show.rowWords(in: ShowFilter(kind: .history, artist: "phoebe-bridgers"))
@@ -69,7 +69,7 @@ struct ShowsTests {
         #expect(words == ShowRowWords(title: "Brooklyn Steel", detail: "Brooklyn, NY", hasPicture: false))
     }
 
-    @Test func aVenuesShowsSayWhoPlayedButNotWhere() async {
+    @Test func `A venue's shows say who played but not where`() async {
         let show = await ShowList_show.from(Self.billed)
 
         let words = show.rowWords(in: ShowFilter(kind: .upcoming, venue: "brooklyn-steel"))
@@ -77,7 +77,7 @@ struct ShowsTests {
         #expect(words == ShowRowWords(title: "Phoebe Bridgers / Muna", detail: nil, hasPicture: true))
     }
 
-    @Test func everyonesShowsSayWhoPlayedAndWhere() async {
+    @Test func `Everyone's shows say who played and where`() async {
         let show = await ShowList_show.from(Self.billed)
 
         let words = show.rowWords(in: ShowFilter(kind: .upcoming))
@@ -93,11 +93,11 @@ struct ShowsTests {
             (" ", "", nil),
             (nil, nil, nil),
         ] as [(String?, String?, String?)])
-    func aPlaceIsItsCityAndState(city: String?, state: String?, name: String?) {
+    func `A place is its city and state`(city: String?, state: String?, name: String?) {
         #expect(Place.name(city: city, state: state) == name)
     }
 
-    @Test func showsOnTheSameLocalDayShareADay() async throws {
+    @Test func `Shows on the same local day share a day`() async throws {
         let early = await ShowList_show.from(
             Mock<Show>(artists: [Mock<Artist>(name: "Wilco")], id: "early", schedule: Mock<ShowSchedule>(localDate: "2026-11-04")))
         let late = await ShowList_show.from(
@@ -111,7 +111,7 @@ struct ShowsTests {
         #expect(day.shows.map(\.id) == ["late", "early"])
     }
 
-    @Test func aShowKeepsItsVenueDayAtTheYearBoundary() async throws {
+    @Test func `A show keeps its venue's day at the year boundary`() async throws {
         let newYearsEve = await ShowList_show.from(Mock<Show>(id: "new-years-eve", schedule: Mock<ShowSchedule>(localDate: "2024-12-31")))
 
         let day = try #require(ShowDay.days(from: [newYearsEve]).first)
@@ -120,14 +120,14 @@ struct ShowsTests {
         #expect(day.date.formatted(Date.FormatStyle.showDay.locale(Self.english)).contains("Dec 31, 2024"))
     }
 
-    @Test func venueDayLabelsUseTheSameCalendarAsTheMonthGroups() {
+    @Test func `A venue day's labels use the same calendar as the month groups`() {
         var style = Date.FormatStyle.showDay.locale(Self.english)
         style.calendar = Calendar(identifier: .hebrew)
         style.timeZone = TimeZone(identifier: "Pacific/Honolulu")!
         #expect(VenueDay("2024-12-31").formatted(style).contains("Dec 31, 2024"))
     }
 
-    @Test func aShowsTimeDisplaysTheVenuesClockWithoutAnEasternZoneLabel() {
+    @Test func `A show's time is on the venue's clock, without an Eastern zone label`() {
         let displayed = venueScheduleLabel(day: "2026-03-08", time: "02:30", locale: Self.english)
         #expect(displayed?.contains("March 8, 2026") == true && displayed?.contains("2:30") == true)
         #expect(venueScheduleLabel(day: "2026-03-08", time: nil, locale: Self.english) == "Sunday, March 8, 2026")
@@ -137,7 +137,7 @@ struct ShowsTests {
     private static let spanish = AppLanguage.locale(for: "es")
 
     // Spanish writes days and months in lower case, and each of these stands on its own as a label
-    @Test func datesFollowTheLocalesOrderAndStartWithACapital() {
+    @Test func `Dates follow the locale's order and start with a capital`() {
         let day = VenueDay("2026-12-13")
 
         #expect(day.formatted(Date.FormatStyle.showMonth.locale(Self.spanish)) == "Diciembre de 2026")
@@ -152,7 +152,7 @@ struct ShowsTests {
     private static let french = AppLanguage.locale(for: "fr")
 
     // French writes them in lower case too, and reads a time on the 24-hour clock
-    @Test func datesInFrenchStartWithACapitalAndTellTheTimeOver24Hours() {
+    @Test func `Dates in French start with a capital and tell the time over 24 hours`() {
         let day = VenueDay("2026-12-13")
 
         #expect(day.formatted(Date.FormatStyle.showMonth.locale(Self.french)) == "Décembre 2026")
@@ -162,7 +162,7 @@ struct ShowsTests {
         #expect(evening?.hasPrefix("Dimanche 13 décembre 2026") == true && evening?.contains("20:00") == true)
     }
 
-    @Test func showsAreHeadedByTheirVenueMonth() async {
+    @Test func `Shows are headed by their venue's month`() async {
         let november = await ShowList_show.from(Mock<Show>(id: "november", schedule: Mock<ShowSchedule>(localDate: "2026-11-30")))
         let december = await ShowList_show.from(Mock<Show>(id: "december", schedule: Mock<ShowSchedule>(localDate: "2026-12-01")))
 
@@ -175,7 +175,7 @@ struct ShowsTests {
     }
 
     // The history comes most recent first, and two shows on one day by their headlines
-    @Test func monthsKeepTheAPIOrderAndTheirDays() async {
+    @Test func `Months keep the API's order and their days`() async {
         let shows = await [
             ("2026-12-05", "the-fifth", "Wilco"),
             ("2026-12-03", "the-third-late", "Spoon"),
@@ -191,7 +191,7 @@ struct ShowsTests {
         #expect(months.map { $0.shows.map(\.id) } == [["the-fifth", "the-third-early", "the-third-late"], ["november"]])
     }
 
-    @Test func aShowsBadgeHasItsVenueDay() {
+    @Test func `A show's badge has its venue's day`() {
         let newYearsEve = VenueDay("2024-12-31")
         let third = VenueDay("2026-12-03")
 
@@ -202,7 +202,7 @@ struct ShowsTests {
         #expect(third.formatted(Date.FormatStyle.showDayNumber.locale(Self.english)) == "03")
     }
 
-    @Test func daysKeepTheAPIOrder() async {
+    @Test func `Days keep the API's order`() async {
         let shows = await ["2026-11-05", "2026-11-03", "2026-11-04"].asyncMap { date in
             await ShowList_show.from(Mock<Show>(id: date, schedule: Mock<ShowSchedule>(localDate: date)))
         }

@@ -11,27 +11,27 @@ struct StatsTests {
         Mock<Artist>(id: "artist-\(index)", name: "Artist \(index)", slug: "artist-\(index)")
     }
 
-    @Test func aTieSharesItsRankAndTheNextRankCountsPastIt() {
+    @Test func `A tie shares its rank, and the next rank counts past it`() {
         #expect(StatsBoard.rankings([20, 20, 18, 12, 12, 11]) == [1, 1, 3, 4, 4, 6])
         #expect(StatsBoard.rankings([]) == [])
     }
 
     // The 20th and the 21st both had 5, so neither leads, and the tiers start with everyone who had 5
-    @Test func theLeaderboardStopsBeforeATieThatGoesPastIt() {
+    @Test func `The leaderboard stops before a tie that goes past it`() {
         let counts = [20, 20, 18, 12, 12, 12, 12, 11, 10, 10, 8, 8, 7, 7, 7, 7, 6, 6, 6, 5, 5, 5]
         #expect(StatsBoard.leaderCount(counts) == 19)
     }
 
-    @Test func everyoneLeadsWhenThereAreNoMoreThanTheLimit() {
+    @Test func `Everyone leads when there are no more than the limit`() {
         #expect(StatsBoard.leaderCount([3, 2, 1]) == 3)
         #expect(StatsBoard.leaderCount(Array(repeating: 1, count: 20)) == 20)
     }
 
-    @Test func thePodiumKeepsItsThreeWhenEveryoneTies() {
+    @Test func `The podium keeps its three when everyone ties`() {
         #expect(StatsBoard.leaderCount(Array(repeating: 5, count: 30)) == 3)
     }
 
-    @Test func theRestAreInTiersByHowManyShowsEachHad() async {
+    @Test func `The rest are in tiers by how many shows each had`() async {
         let counts = [5, 5, 3, 2, 2, 1, 1]
         let everyone = await counts.enumerated().asyncMap { index, count in
             await StatsLineup_stat.from(Mock<ShowStat>(count: count, entity: Self.artist(index + 1)))
@@ -53,7 +53,7 @@ struct StatsTests {
     }
 
     // The website's podium has three places, so the fourth, tied with the third, shares its rank but not its place
-    @Test func aTieForThirdLeavesTheFourthOffThePodium() async {
+    @Test func `A tie for third leaves the fourth off the podium`() async {
         let counts = [5, 4, 3, 3, 1]
         let everyone = await counts.enumerated().asyncMap { index, count in
             await StatsLineup_stat.from(Mock<ShowStat>(count: count, entity: Self.artist(index + 1)))
@@ -69,7 +69,7 @@ struct StatsTests {
         #expect(board.leaders.map(\.isOnThePodium) == [true, true, true, false, false])
     }
 
-    @Test func aLeadersYearsUseTheVenueCalendar() async throws {
+    @Test func `A leader's years use the venue's calendar`() async throws {
         let stat = await StatsLeader_stat.from(
             Mock<ShowStat>(count: 2, entity: Self.artist(1), firstLocalDate: "2008-12-31", lastLocalDate: "2024-12-31")
         )
@@ -80,7 +80,7 @@ struct StatsTests {
         #expect(leader.yearsText == "2008–2024")
     }
 
-    @Test func aLeaderOfOneYearSaysOnlyThatYear() async throws {
+    @Test func `A leader of one year says only that year`() async throws {
         let stat = await StatsLeader_stat.from(
             Mock<ShowStat>(count: 2, entity: Self.artist(1), firstLocalDate: "2019-11-05", lastLocalDate: "2019-11-05")
         )
@@ -94,7 +94,7 @@ struct StatsTests {
             (city: "Brooklyn", state: nil, place: "Brooklyn"),
             (city: nil, state: " ", place: nil),
         ] as [(city: String?, state: String?, place: String?)])
-    func aVenueSaysWhereItIs(city: String?, state: String?, place: String?) async throws {
+    func `A venue says where it is`(city: String?, state: String?, place: String?) async throws {
         let stat = await StatsLeader_stat.from(
             Mock<ShowStat>(
                 count: 9, entity: Mock<Venue>(city: city, id: "venue", name: "Brooklyn Bowl", slug: "brooklyn-bowl", state: state),
@@ -107,7 +107,7 @@ struct StatsTests {
         #expect(leader.place == place)
     }
 
-    @Test func anArtistHasItsArtworkAndNoPlace() async throws {
+    @Test func `An artist has its artwork and no place`() async throws {
         let artist = Mock<Artist>(
             appleMusic: Mock<AppleMusicData>(
                 artwork: Mock<AppleMusicArtwork>(height: 2400, url: "https://example.com/{w}x{h}bb.jpg", width: 2400)),
@@ -130,11 +130,11 @@ struct StatsTests {
         ("The The", "TT"),
         ("Bob Weir & Wolf Bros", "BWW"),
     ])
-    func initialsLeaveOutSmallWords(name: String, initials: String) {
+    func `Initials leave out small words`(name: String, initials: String) {
         #expect(StatsEntity(kind: .venue, id: "", name: name, slug: "").initials == initials)
     }
 
-    @Test func theFirstShowUsesItsVenueYear() async {
+    @Test func `The first show uses its venue's year`() async {
         let totals = await ShowStatsQuery.Data.ShowTotals.from(Mock<ShowTotals>(firstLocalDate: "2008-12-31"))
         #expect(totals.firstYear == 2008)
     }
