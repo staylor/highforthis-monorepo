@@ -394,10 +394,26 @@ final class NavigationTests: XCTestCase {
         tap(element("show-show-2025-0", in: app))
         XCTAssertTrue(element("event-website", in: app).waitForExistence(timeout: 10))
         XCTAssertTrue(app.navigationBars["Evening Set 1"].waitForExistence(timeout: 10))
-        let list = app.collectionViews.firstMatch
-        list.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.3))
-            .press(forDuration: 0.1, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.9)))
-        XCTAssertTrue(app.navigationBars["Evening Set, Renamed"].waitForExistence(timeout: 10))
+        pullToRefresh(app.collectionViews.firstMatch)
+        XCTAssertTrue(app.navigationBars["Renamed"].waitForExistence(timeout: 10))
+    }
+
+    // A show's page is a list, and a post's is a scroll view, whose refresh iOS 26.5 cancelled once it had begun.
+    @MainActor
+    func testAPostCanBePulledToRefresh() {
+        let app = launch(scenario: "renamed")
+        select("Posts", in: app)
+        tap(element("post-post-0", in: app))
+        XCTAssertTrue(app.staticTexts["A second listen"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Renamed"].exists)
+        pullToRefresh(app.scrollViews.firstMatch)
+        XCTAssertTrue(app.staticTexts["Renamed"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor
+    private func pullToRefresh(_ view: XCUIElement) {
+        view.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.3))
+            .press(forDuration: 0.1, thenDragTo: view.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.9)))
     }
 
     @MainActor
