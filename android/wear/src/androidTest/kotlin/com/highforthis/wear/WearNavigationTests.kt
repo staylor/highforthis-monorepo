@@ -2,14 +2,18 @@ package com.highforthis.wear
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -22,8 +26,10 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
+import com.highforthis.core.R
 import com.highforthis.core.fixtures.UITestFixtures
 import com.highforthis.core.playback.PodcastPlayerRegistry
+import com.highforthis.wear.ui.WearColors
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -187,6 +193,41 @@ class WearNavigationTests {
 
         waitForTag("watch-shows")
         assertTrue(composeRule.onAllNodesWithTag("watch-now-playing").fetchSemanticsNodes().isEmpty())
+    }
+
+    /** How much of the playback bar is drawn as played, from the pixels across its middle. */
+    private fun playedPartOfPlaybackBar(): Float {
+        val bar = composeRule.onNodeWithTag("playback-position").captureToImage().toPixelMap()
+        val played = (0 until bar.width).count { x -> bar[x, bar.height / 2] == WearColors.Accent }
+        return played.toFloat() / bar.width
+    }
+
+    @Test
+    fun playbackBarMovesWithTheEpisode() {
+        launch()
+        scrollAndClick("watch-podcasts")
+        scrollAndClick("podcast-podcast-0")
+        scrollAndClick("episode-play-pause")
+        waitForTag("playback-position")
+        tryScrollToTag("playback-position")
+        composeRule.waitForIdle()
+        assertTrue(playedPartOfPlaybackBar() < 0.2f)
+
+        // The episode is two minutes long
+        val forward = ApplicationProvider.getApplicationContext<Context>().getString(R.string.skip_forward)
+        repeat(4) {
+            composeRule.onNodeWithContentDescription(forward).performClick()
+        }
+        composeRule.waitForIdle()
+
+        val position =
+            composeRule
+                .onNodeWithTag("playback-position")
+                .fetchSemanticsNode()
+                .config[SemanticsProperties.ProgressBarRangeInfo]
+        assertTrue("TalkBack hears ${position.current}", position.current in 0.45f..0.7f)
+        val played = playedPartOfPlaybackBar()
+        assertTrue("The bar is drawn as $played played", played in 0.45f..0.7f)
     }
 
     @Test
