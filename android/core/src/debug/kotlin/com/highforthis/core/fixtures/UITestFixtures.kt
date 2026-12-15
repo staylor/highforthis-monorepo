@@ -2,6 +2,7 @@ package com.highforthis.core.fixtures
 
 import com.highforthis.core.api.HighForThisClient
 import java.io.File
+import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.ConcurrentHashMap
@@ -58,6 +59,9 @@ object UITestFixtures {
     const val SCENARIO_FAIL_ONCE = "failOnce"
     const val SCENARIO_GRAPHQL_ERROR = "graphqlError"
     const val SCENARIO_BROKEN_AUDIO = "brokenAudio"
+
+    /** Every request waits until whoever made it gives up. */
+    const val SCENARIO_NO_ANSWER = "noAnswer"
 
     fun configure(
         enabled: Boolean,
@@ -164,6 +168,11 @@ private class FixtureInterceptor(
         val parsed = json.parseToJsonElement(bodyBuffer.readUtf8()).jsonObject
         val operation = parsed["operationName"]?.jsonPrimitive?.content ?: error("Missing operationName")
         val variables = parsed["variables"] as? JsonObject ?: JsonObject(emptyMap())
+
+        if (scenario == UITestFixtures.SCENARIO_NO_ANSWER) {
+            while (!chain.call().isCanceled()) Thread.sleep(50L)
+            throw IOException("Canceled")
+        }
 
         val attempt = attempts.computeIfAbsent(operation) { AtomicInteger(0) }.incrementAndGet()
 

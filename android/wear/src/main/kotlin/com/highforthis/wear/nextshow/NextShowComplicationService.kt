@@ -11,14 +11,18 @@ import androidx.wear.watchface.complications.data.MonochromaticImage
 import androidx.wear.watchface.complications.data.PlainComplicationText
 import androidx.wear.watchface.complications.data.ShortTextComplicationData
 import androidx.wear.watchface.complications.data.TimeRange
+import androidx.wear.watchface.complications.datasource.ComplicationDataTimeline
 import androidx.wear.watchface.complications.datasource.ComplicationRequest
-import androidx.wear.watchface.complications.datasource.SuspendingComplicationDataSourceService
+import androidx.wear.watchface.complications.datasource.SuspendingTimelineComplicationDataSourceService
+import androidx.wear.watchface.complications.datasource.TimeInterval
+import androidx.wear.watchface.complications.datasource.TimelineEntry
 import com.highforthis.core.R
 import com.highforthis.core.model.NextShowSnapshot
 import com.highforthis.core.model.VenueDay
 import com.highforthis.core.model.WatchShowLink
 import com.highforthis.wear.R as WearR
 import com.highforthis.wear.WearMainActivity
+import java.time.Instant
 
 // Wear's validity range includes its end millisecond.
 internal fun NextShowSnapshot?.complicationValidity(): TimeRange =
@@ -29,7 +33,7 @@ internal fun NextShowSnapshot?.complicationValidity(): TimeRange =
  * Tapping opens [WearMainActivity] with `highforthis://shows?id=...&title=...` so Back returns
  * to the Upcoming Shows list.
  */
-class NextShowComplicationService : SuspendingComplicationDataSourceService() {
+class NextShowComplicationService : SuspendingTimelineComplicationDataSourceService() {
     override fun getPreviewData(type: ComplicationType): ComplicationData? {
         val sample =
             NextShowSnapshot(
@@ -46,13 +50,21 @@ class NextShowComplicationService : SuspendingComplicationDataSourceService() {
         )
     }
 
-    override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? {
+    override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationDataTimeline? {
         val outcome = NextShowRepository.load(applicationContext, recordFailure = true)
-        return buildComplicationData(
-            type = request.complicationType,
-            show = outcome.show,
-            unavailable = !outcome.loadedFromServer,
-        )
+        val data =
+            buildComplicationData(
+                type = request.complicationType,
+                show = outcome.show,
+                unavailable = !outcome.loadedFromServer,
+            ) ?: return null
+        // The next update can be hours after the show's day ends, and a watch face may keep an expired show until then.
+        val afterwards =
+            outcome.show?.expiresAt?.let { expiresAt ->
+                buildComplicationData(type = request.complicationType, show = null, unavailable = true)
+                    ?.let { TimelineEntry(TimeInterval(expiresAt, Instant.ofEpochMilli(Long.MAX_VALUE)), it) }
+            }
+        return ComplicationDataTimeline(data, listOfNotNull(afterwards))
     }
 
     private fun buildComplicationData(
