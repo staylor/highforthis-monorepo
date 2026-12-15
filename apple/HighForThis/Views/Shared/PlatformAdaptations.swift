@@ -1,5 +1,24 @@
 import SwiftUI
 
+/// The gray of a row's detail, a date's weekday and a section's header. The system's own secondary gray is 4:1 against
+/// a white list, and less in a header, which is under the 4.5:1 that small text needs. This one is at least 5.5:1, and
+/// darker still for a reader who has asked for more contrast. tvOS and watchOS draw on dark screens, where the system's
+/// is clear enough and follows the focused row's colors.
+nonisolated struct SecondaryText: ShapeStyle {
+    func resolve(in environment: EnvironmentValues) -> some ShapeStyle {
+        #if os(tvOS) || os(watchOS)
+        HierarchicalShapeStyle.secondary
+        #else
+        (environment.colorScheme == .dark ? Color.white : Color.black)
+            .opacity(environment.colorSchemeContrast == .increased ? 0.8 : 0.6)
+        #endif
+    }
+}
+
+extension ShapeStyle where Self == SecondaryText {
+    nonisolated static var secondaryText: SecondaryText { SecondaryText() }
+}
+
 extension View {
     func listRowSeparatorHidden() -> some View {
         #if os(tvOS) || os(watchOS)
@@ -27,13 +46,15 @@ extension View {
         #endif
     }
 
-    /// On tvOS a section's first row, when focused, has a platter that would touch the section's header, so there the
-    /// header has room under it.
+    /// A section's header, in the gray of the rows' details. On tvOS a section's first row, when focused, has a platter
+    /// that would touch the header, so there the header has room under it, and the system's color.
     func spacedSectionHeader() -> some View {
         #if os(tvOS)
         padding(.bottom, 12)
-        #else
+        #elseif os(watchOS)
         self
+        #else
+        foregroundStyle(.secondaryText)
         #endif
     }
 

@@ -24,7 +24,7 @@ struct VenueDetail: View {
                                 }
                             }
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.secondaryText)
                             if let website {
                                 DetailLinks {
                                     WebsiteButton(title: .venueWebsite, destination: website)

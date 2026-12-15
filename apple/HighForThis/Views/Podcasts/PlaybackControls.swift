@@ -31,7 +31,7 @@ struct PlaybackControls: View {
                         Text(Duration.seconds(player.duration), format: .time(pattern: .minuteSecond))
                     }
                     .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
                     .accessibilityHidden(true)
                 }
             }
@@ -64,7 +64,7 @@ struct PlaybackControls: View {
             if isCurrent, player.error != nil {
                 Label(.playbackUnavailable, systemImage: "exclamationmark.triangle")
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
                     .multilineTextAlignment(.center)
                     .accessibilityIdentifier("playback-error")
             }
