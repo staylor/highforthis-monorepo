@@ -1,5 +1,13 @@
 package com.highforthis.core
 
+import com.apollographql.apollo.ApolloClient
+import com.apollographql.apollo.network.okHttpClient
+import com.apollographql.cache.normalized.api.CacheKey
+import com.apollographql.cache.normalized.api.CacheKeyGenerator
+import com.apollographql.cache.normalized.api.CacheKeyGeneratorContext
+import com.apollographql.cache.normalized.api.DefaultCacheResolver
+import com.apollographql.cache.normalized.memory.MemoryCacheFactory
+import com.apollographql.cache.normalized.normalizedCache
 import com.highforthis.api.ArtistQuery
 import com.highforthis.api.NextShowQuery
 import com.highforthis.api.PostQuery
@@ -17,7 +25,9 @@ import com.highforthis.core.api.buildShowsQuery
 import com.highforthis.core.fixtures.UITestFixtures
 import com.highforthis.core.model.PostBlock
 import com.highforthis.core.model.PostContent
+import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
@@ -106,6 +116,60 @@ class APIClientTests {
             client.data(NextShowQuery(), CachePolicy.CACHE_FIRST)
             assertEquals(3, networkCalls.get())
         }
+
+    /** Screens load from the main thread, where saving a long response would drop frames. */
+    @Test
+    fun responsesAreSavedAwayFromTheCallersThread() {
+        val savedOn = CopyOnWriteArraySet<Thread>()
+        val okHttp =
+            HighForThisClient
+                .defaultOkHttpClient()
+                .newBuilder()
+                .addInterceptor(
+                    Interceptor { chain ->
+                        Response
+                            .Builder()
+                            .request(chain.request())
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(200)
+                            .message("OK")
+                            .body(
+                                """{"data": {"__typename": "Query", "shows": {"__typename": "ShowConnection", "edges": []}}}"""
+                                    .toResponseBody("application/json".toMediaType()),
+                            ).build()
+                    },
+                ).build()
+        val client =
+            HighForThisClient(
+                ApolloClient
+                    .Builder()
+                    .serverUrl("https://example.test/graphql")
+                    .okHttpClient(okHttp)
+                    .normalizedCache(
+                        normalizedCacheFactory = MemoryCacheFactory(),
+                        cacheKeyGenerator =
+                            object : CacheKeyGenerator {
+                                override fun cacheKeyForObject(
+                                    obj: Map<String, Any?>,
+                                    context: CacheKeyGeneratorContext,
+                                ): CacheKey? {
+                                    savedOn += Thread.currentThread()
+                                    return null
+                                }
+                            },
+                        cacheResolver = DefaultCacheResolver,
+                    ).build(),
+            )
+
+        val caller =
+            runBlocking {
+                client.data(NextShowQuery(), CachePolicy.NETWORK_ONLY)
+                Thread.currentThread()
+            }
+
+        assertTrue("The response was not saved", savedOn.isNotEmpty())
+        assertFalse("The response was saved on the caller's thread", caller in savedOn)
+    }
 
     @Test
     fun appleMusicDataIsExcludedFromEntityIdCacheNormalization() {

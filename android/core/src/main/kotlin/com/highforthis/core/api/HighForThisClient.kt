@@ -2,7 +2,7 @@ package com.highforthis.core.api
 
 import com.apollographql.apollo.ApolloClient
 import com.apollographql.apollo.api.Query
-import com.apollographql.apollo.network.okHttpClient
+import com.apollographql.apollo.network.okHttpCallFactory
 import com.apollographql.cache.normalized.FetchPolicy
 import com.apollographql.cache.normalized.api.CacheKey
 import com.apollographql.cache.normalized.api.CacheKeyGenerator
@@ -21,8 +21,11 @@ import java.util.concurrent.TimeUnit
 import java.util.logging.Level
 import java.util.logging.Logger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import okhttp3.Call
 import okhttp3.OkHttpClient
 
 enum class CachePolicy {
@@ -56,6 +59,10 @@ object HighForThisCacheKeyGenerator : CacheKeyGenerator {
 /**
  * Wraps ApolloClient with an in-memory normalized cache that never caches GraphQL error
  * responses as successful empty hits.
+ *
+ * Screens call this from the main thread. The store does its work on the thread that calls it,
+ * and a year of shows or the stats take long enough to drop frames, so it is called on
+ * [Dispatchers.IO].
  */
 class HighForThisClient(
     val apolloClient: ApolloClient,
@@ -90,7 +97,7 @@ class HighForThisClient(
 
         if (!response.isFromCache) {
             try {
-                apolloClient.apolloStore.writeOperation(query, data)
+                withContext(Dispatchers.IO) { apolloClient.apolloStore.writeOperation(query, data) }
             } catch (ce: CancellationException) {
                 throw ce
             } catch (t: Throwable) {
@@ -103,7 +110,7 @@ class HighForThisClient(
     }
 
     suspend fun clearCache() {
-        apolloClient.apolloStore.clearAll()
+        withContext(Dispatchers.IO) { apolloClient.apolloStore.clearAll() }
     }
 
     internal fun missingData(query: Query<*>): Nothing {
@@ -173,19 +180,25 @@ class HighForThisClient(
             }
             return create(
                 serverUrl = AppConfiguration.graphQLEndpoint,
-                okHttpClient = defaultOkHttpClient(),
+                callFactory = ::defaultOkHttpClient,
             )
         }
 
         fun create(
             serverUrl: String,
-            okHttpClient: OkHttpClient = defaultOkHttpClient(),
+            okHttpClient: OkHttpClient,
+        ): HighForThisClient = create(serverUrl) { okHttpClient }
+
+        /** [callFactory] is called for the first request, away from the main thread, as an OkHttpClient is slow to build. */
+        private fun create(
+            serverUrl: String,
+            callFactory: () -> Call.Factory,
         ): HighForThisClient {
             val apollo =
                 ApolloClient
                     .Builder()
                     .serverUrl(serverUrl)
-                    .okHttpClient(okHttpClient)
+                    .okHttpCallFactory(callFactory)
                     .normalizedCache(
                         normalizedCacheFactory = MemoryCacheFactory(maxSizeBytes = CACHE_MAX_BYTES),
                         cacheKeyGenerator = HighForThisCacheKeyGenerator,
