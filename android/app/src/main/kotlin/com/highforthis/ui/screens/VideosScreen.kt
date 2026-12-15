@@ -26,11 +26,8 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,12 +66,13 @@ import kotlinx.coroutines.launch
 @Composable
 fun VideosScreen(
     client: HighForThisClient,
+    selectedYear: Int?,
+    onSelectYear: (Int?) -> Unit,
     freshnessGeneration: Int,
     wideLayout: Boolean,
     modifier: Modifier = Modifier,
     retainedFeed: VideoFeed? = null,
 ) {
-    var selectedYear by rememberSaveable { mutableStateOf<Int?>(null) }
     val activeFilter = remember(selectedYear) { VideoFilter(year = selectedYear) }
     val feed = retainedFeed ?: remember(client) { Feeds.videos(client) }
     val snapshot by feed.state.collectAsStateWithLifecycle()
@@ -97,7 +95,7 @@ fun VideosScreen(
                             years = snapshot.years,
                             selectedYear = selectedYear,
                             includeAllYears = true,
-                            onSelectYear = { selectedYear = it },
+                            onSelectYear = onSelectYear,
                         )
                     }
                     SettingsMenu()

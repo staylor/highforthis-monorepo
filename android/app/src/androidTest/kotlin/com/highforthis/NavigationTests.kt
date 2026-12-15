@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -486,5 +487,43 @@ class NavigationTests {
             )
         }
         waitForText("Most Seen", ignoreCase = true)
+    }
+
+    @Test
+    fun appLinksKeepTheYearAndTheStatsTheyName() {
+        fun open(url: String) {
+            scenario?.onActivity { activity ->
+                InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(
+                    activity,
+                    Intent(Intent.ACTION_VIEW, url.toUri(), activity, MainActivity::class.java),
+                )
+            }
+        }
+
+        // The menu has the other years too, though the link opened the list on one.
+        launch(deepLinkUrl = "https://highforthis.com/shows/history/2019")
+        waitForTag("show-show-2019-0")
+        composeRule.onNodeWithTag("year-filter").performClick()
+        composeRule.onNodeWithText("2025").performClick()
+        waitForTag("show-show-2025-0")
+
+        // With the list on screen, the same link again goes back to its year, which outlives the activity.
+        open("https://highforthis.com/es/shows/history/2019")
+        waitForTag("show-show-2019-0")
+        scenario?.recreate()
+        waitForTag("show-show-2019-0")
+        open("https://highforthis.com/shows/history")
+        waitForTag("show-show-2025-0")
+
+        open("https://highforthis.com/videos/2019")
+        waitForTag("video-video-0")
+        composeRule.onNodeWithTag("year-filter").assertTextEquals("2019")
+
+        open("https://highforthis.com/shows/stats/venue")
+        waitForText("Most Visited", ignoreCase = true)
+        composeRule.onNodeWithText("Artists").performScrollTo().performClick()
+        waitForText("Most Seen", ignoreCase = true)
+        open("https://highforthis.com/fr/shows/stats/venue")
+        waitForText("Most Visited", ignoreCase = true)
     }
 }

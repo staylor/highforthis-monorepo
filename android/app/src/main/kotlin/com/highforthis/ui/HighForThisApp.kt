@@ -39,6 +39,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.SaveableStateHolder
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -60,6 +61,7 @@ import com.highforthis.core.api.ShowFilter
 import com.highforthis.core.api.ShowKind
 import com.highforthis.core.api.VideoFeed
 import com.highforthis.core.model.QueryState
+import com.highforthis.core.model.StatsSubject
 import com.highforthis.core.model.WebDeepLinkDestination
 import com.highforthis.core.playback.PodcastPlayer
 import com.highforthis.ui.components.MiniPlayerBar
@@ -89,6 +91,34 @@ private class TabRootStates(
         }
 }
 
+/**
+ * What the tabs' lists are narrowed to, and whom the stats rank. It's kept here rather than in the
+ * screens because a link can change it while one of them is showing.
+ */
+private class TabSelections(
+    historyYear: Int? = null,
+    videoYear: Int? = null,
+    statsSubject: StatsSubject = StatsSubject.ARTISTS,
+) {
+    var historyYear by mutableStateOf(historyYear)
+    var videoYear by mutableStateOf(videoYear)
+    var statsSubject by mutableStateOf(statsSubject)
+
+    companion object {
+        val Saver =
+            listSaver<TabSelections, Any?>(
+                save = { listOf(it.historyYear, it.videoYear, it.statsSubject.name) },
+                restore = { (historyYear, videoYear, subject) ->
+                    TabSelections(
+                        historyYear = historyYear as Int?,
+                        videoYear = videoYear as Int?,
+                        statsSubject = StatsSubject.valueOf(subject as String),
+                    )
+                },
+            )
+    }
+}
+
 private fun routeStateKey(
     tab: TopTab,
     index: Int,
@@ -116,6 +146,7 @@ fun HighForThisRoot(
     var handledDeepLinkId by rememberSaveable { mutableLongStateOf(0L) }
     val saveableStateHolder = rememberSaveableStateHolder()
     val tabRootStates = remember(client) { TabRootStates(client) }
+    val selections = rememberSaveable(saver = TabSelections.Saver) { TabSelections() }
 
     val backStacks =
         rememberSaveable(saver = backStacksSaver()) {
@@ -184,11 +215,13 @@ fun HighForThisRoot(
                     openOnTab(TopTab.SHOWS, Route.VenueDetail(slug = destination.slug, name = ""))
                 }
 
-                WebDeepLinkDestination.History -> {
+                is WebDeepLinkDestination.History -> {
+                    selections.historyYear = destination.year
                     openOnTab(TopTab.HISTORY)
                 }
 
-                WebDeepLinkDestination.Stats -> {
+                is WebDeepLinkDestination.Stats -> {
+                    selections.statsSubject = destination.subject
                     if (wideLayout) {
                         openOnTab(TopTab.STATS)
                     } else {
@@ -212,7 +245,8 @@ fun HighForThisRoot(
                     openOnTab(TopTab.PODCAST, Route.PodcastDetail(id = destination.id, title = ""))
                 }
 
-                WebDeepLinkDestination.Videos -> {
+                is WebDeepLinkDestination.Videos -> {
+                    selections.videoYear = destination.year
                     openOnTab(TopTab.VIDEOS)
                 }
             }
@@ -304,6 +338,7 @@ fun HighForThisRoot(
                                 stack = currentStack,
                                 saveableStateHolder = saveableStateHolder,
                                 tabRootStates = tabRootStates,
+                                selections = selections,
                                 client = client,
                                 player = player,
                                 freshnessGeneration = freshnessGeneration,
@@ -335,6 +370,7 @@ fun HighForThisRoot(
                             stack = currentStack,
                             saveableStateHolder = saveableStateHolder,
                             tabRootStates = tabRootStates,
+                            selections = selections,
                             client = client,
                             player = player,
                             freshnessGeneration = freshnessGeneration,
@@ -376,6 +412,7 @@ private fun TabContentHost(
     stack: SnapshotStateList<Route>,
     saveableStateHolder: SaveableStateHolder,
     tabRootStates: TabRootStates,
+    selections: TabSelections,
     client: HighForThisClient,
     player: PodcastPlayer,
     freshnessGeneration: Int,
@@ -383,7 +420,11 @@ private fun TabContentHost(
     onPop: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val push: (Route) -> Unit = { route -> stack.add(route) }
+    val push: (Route) -> Unit = { route ->
+        // The History tab's button opens the stats on the artists, whatever they last showed.
+        if (route == Route.Stats) selections.statsSubject = StatsSubject.ARTISTS
+        stack.add(route)
+    }
 
     val topIndex = stack.lastIndex
     val topRoute = stack.lastOrNull()
@@ -406,9 +447,11 @@ private fun TabContentHost(
                     }
 
                     is Route.ShowsFiltered -> {
+                        var year by rememberSaveable { mutableStateOf(topRoute.filter.year) }
                         ShowsScreen(
                             client = client,
-                            initialFilter = topRoute.filter,
+                            filter = topRoute.filter.copy(year = year),
+                            onSelectYear = { year = it },
                             freshnessGeneration = freshnessGeneration,
                             statsHasOwnTab = wideLayout,
                             onNavigate = push,
@@ -471,6 +514,8 @@ private fun TabContentHost(
                         StatsScreen(
                             client = client,
                             freshnessGeneration = freshnessGeneration,
+                            subject = selections.statsSubject,
+                            onSelectSubject = { selections.statsSubject = it },
                             onNavigate = push,
                             modifier = modifier,
                             retainedQueryState = tabRootStates.stats,
@@ -490,7 +535,8 @@ private fun TabContentHost(
                 TopTab.SHOWS -> {
                     ShowsScreen(
                         client = client,
-                        initialFilter = ShowFilter(kind = ShowKind.UPCOMING),
+                        filter = ShowFilter(kind = ShowKind.UPCOMING),
+                        onSelectYear = {},
                         freshnessGeneration = freshnessGeneration,
                         statsHasOwnTab = wideLayout,
                         onNavigate = push,
@@ -512,6 +558,8 @@ private fun TabContentHost(
                 TopTab.VIDEOS -> {
                     VideosScreen(
                         client = client,
+                        selectedYear = selections.videoYear,
+                        onSelectYear = { selections.videoYear = it },
                         freshnessGeneration = freshnessGeneration,
                         wideLayout = wideLayout,
                         modifier = modifier,
@@ -533,7 +581,8 @@ private fun TabContentHost(
                 TopTab.HISTORY -> {
                     ShowsScreen(
                         client = client,
-                        initialFilter = ShowFilter(kind = ShowKind.HISTORY),
+                        filter = ShowFilter(kind = ShowKind.HISTORY, year = selections.historyYear),
+                        onSelectYear = { selections.historyYear = it },
                         freshnessGeneration = freshnessGeneration,
                         statsHasOwnTab = wideLayout,
                         onNavigate = push,
@@ -546,6 +595,8 @@ private fun TabContentHost(
                     StatsScreen(
                         client = client,
                         freshnessGeneration = freshnessGeneration,
+                        subject = selections.statsSubject,
+                        onSelectSubject = { selections.statsSubject = it },
                         onNavigate = push,
                         modifier = modifier,
                         retainedQueryState = tabRootStates.stats,

@@ -39,11 +39,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -88,6 +85,8 @@ import kotlinx.coroutines.launch
 fun StatsScreen(
     client: HighForThisClient,
     freshnessGeneration: Int,
+    subject: StatsSubject,
+    onSelectSubject: (StatsSubject) -> Unit,
     onNavigate: (Route) -> Unit,
     modifier: Modifier = Modifier,
     retainedQueryState: QueryState<Int, ShowStatsQuery.Data>? = null,
@@ -103,7 +102,6 @@ fun StatsScreen(
     val snapshot by queryState.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
-    var subject by rememberSaveable { mutableStateOf(StatsSubject.ARTISTS) }
 
     LaunchedEffect(freshnessGeneration) {
         queryState.load(StatsBoard.DEFAULT_LEADER_LIMIT, generation = freshnessGeneration)
@@ -221,7 +219,7 @@ fun StatsScreen(
                                     )
                                     StatsSubjectPicker(
                                         subject = subject,
-                                        onSelect = { subject = it },
+                                        onSelect = onSelectSubject,
                                     )
                                 }
 

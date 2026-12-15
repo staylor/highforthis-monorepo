@@ -30,11 +30,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -78,7 +75,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun ShowsScreen(
     client: HighForThisClient,
-    initialFilter: ShowFilter,
+    filter: ShowFilter,
+    onSelectYear: (Int?) -> Unit,
     freshnessGeneration: Int,
     statsHasOwnTab: Boolean,
     onNavigate: (Route) -> Unit,
@@ -87,14 +85,9 @@ fun ShowsScreen(
     headerName: String? = null,
     onBack: (() -> Unit)? = null,
 ) {
-    var selectedYear by rememberSaveable(initialFilter) { mutableStateOf(initialFilter.year) }
-    val activeFilter =
-        remember(initialFilter, selectedYear) {
-            initialFilter.copy(year = selectedYear)
-        }
     val feed =
         retainedFeed
-            ?: remember(client, initialFilter.kind, initialFilter.artist, initialFilter.venue) {
+            ?: remember(client, filter.kind, filter.artist, filter.venue) {
                 Feeds.shows(client)
             }
     val snapshot by feed.state.collectAsStateWithLifecycle()
@@ -102,13 +95,13 @@ fun ShowsScreen(
     val listState = rememberLazyListState()
     val locale = LocalLocale.current.platformLocale
 
-    LaunchedEffect(activeFilter, freshnessGeneration) {
-        feed.load(activeFilter, generation = freshnessGeneration)
+    LaunchedEffect(filter, freshnessGeneration) {
+        feed.load(filter, generation = freshnessGeneration)
     }
 
     val listTitle =
         stringResource(
-            if (activeFilter.kind == ShowKind.UPCOMING) R.string.recommended_shows else R.string.show_history_title,
+            if (filter.kind == ShowKind.UPCOMING) R.string.recommended_shows else R.string.show_history_title,
         )
     val showBarTitle by remember(headerName, snapshot.hasLoaded) {
         derivedStateOf {
@@ -121,8 +114,8 @@ fun ShowsScreen(
     )
 
     val months = remember(snapshot.items, locale) { ShowMonth.group(snapshot.items, locale) }
-    val showYearFilter = activeFilter.kind == ShowKind.HISTORY && (snapshot.years.isNotEmpty() || selectedYear != null)
-    val showStatsAction = activeFilter.isByYear && !statsHasOwnTab && headerName == null
+    val showYearFilter = filter.kind == ShowKind.HISTORY && (snapshot.years.isNotEmpty() || filter.year != null)
+    val showStatsAction = filter.isByYear && !statsHasOwnTab && headerName == null
 
     Scaffold(
         modifier = modifier,
@@ -160,9 +153,9 @@ fun ShowsScreen(
                     if (showYearFilter) {
                         YearFilterButton(
                             years = snapshot.years,
-                            selectedYear = selectedYear,
-                            includeAllYears = !activeFilter.isByYear,
-                            onSelectYear = { selectedYear = it },
+                            selectedYear = filter.year,
+                            includeAllYears = !filter.isByYear,
+                            onSelectYear = onSelectYear,
                         )
                     }
                     if (showStatsAction) {
@@ -186,7 +179,7 @@ fun ShowsScreen(
         val isRefreshing = snapshot.isLoading && snapshot.hasLoaded && !snapshot.isLoadingMore
         PullToRefreshBox(
             isRefreshing = isRefreshing,
-            onRefresh = { scope.launch { feed.load(activeFilter, refresh = true) } },
+            onRefresh = { scope.launch { feed.load(filter, refresh = true) } },
             modifier =
                 Modifier
                     .fillMaxSize()
@@ -228,7 +221,7 @@ fun ShowsScreen(
                                         icon = Icons.Default.Mic,
                                         message =
                                             stringResource(
-                                                if (activeFilter.kind == ShowKind.UPCOMING) {
+                                                if (filter.kind == ShowKind.UPCOMING) {
                                                     R.string.no_recommended_shows
                                                 } else {
                                                     R.string.no_shows
@@ -240,7 +233,7 @@ fun ShowsScreen(
                             } else {
                                 showMonthSections(
                                     months = months,
-                                    filter = activeFilter,
+                                    filter = filter,
                                     onShowClick = { show ->
                                         onNavigate(Route.ShowDetail(id = show.id, title = show.headline))
                                     },

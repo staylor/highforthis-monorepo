@@ -1,5 +1,6 @@
 package com.highforthis.core
 
+import com.highforthis.core.model.StatsSubject
 import com.highforthis.core.model.WebDeepLink
 import com.highforthis.core.model.WebDeepLinkDestination
 import com.highforthis.core.model.formatLocales
@@ -25,11 +26,11 @@ class WebDeepLinkTests {
                 "https://highforthis.com/shows/show-2025-0" to WebDeepLinkDestination.ShowDetail("show-2025-0"),
                 "https://highforthis.com/fr/shows/show-2025-0?utm_source=share" to
                     WebDeepLinkDestination.ShowDetail("show-2025-0"),
-                "https://highforthis.com/shows/history" to WebDeepLinkDestination.History,
-                "https://highforthis.com/es/shows/history/2025" to WebDeepLinkDestination.History,
-                "https://highforthis.com/shows/stats" to WebDeepLinkDestination.Stats,
-                "https://highforthis.com/shows/stats/artist" to WebDeepLinkDestination.Stats,
-                "https://highforthis.com/fr/shows/stats/venue" to WebDeepLinkDestination.Stats,
+                "https://highforthis.com/shows/history" to WebDeepLinkDestination.History(),
+                "https://highforthis.com/es/shows/history/2025" to WebDeepLinkDestination.History(2025),
+                "https://highforthis.com/shows/stats" to WebDeepLinkDestination.Stats(StatsSubject.ARTISTS),
+                "https://highforthis.com/shows/stats/artist" to WebDeepLinkDestination.Stats(StatsSubject.ARTISTS),
+                "https://highforthis.com/fr/shows/stats/venue" to WebDeepLinkDestination.Stats(StatsSubject.VENUES),
                 "https://highforthis.com/artist/sample-artist" to
                     WebDeepLinkDestination.ArtistDetail("sample-artist"),
                 "https://highforthis.com/es/artist/sigur%20r%C3%B3s" to
@@ -42,9 +43,9 @@ class WebDeepLinkTests {
                 "https://highforthis.com/podcast" to WebDeepLinkDestination.Podcast,
                 "https://highforthis.com/podcast/podcast-0" to
                     WebDeepLinkDestination.PodcastDetail("podcast-0"),
-                "https://highforthis.com/videos" to WebDeepLinkDestination.Videos,
-                "https://highforthis.com/videos/2025" to WebDeepLinkDestination.Videos,
-                "https://highforthis.com/es/videos/2025" to WebDeepLinkDestination.Videos,
+                "https://highforthis.com/videos" to WebDeepLinkDestination.Videos(),
+                "https://highforthis.com/videos/2025" to WebDeepLinkDestination.Videos(2025),
+                "https://highforthis.com/es/videos/2019" to WebDeepLinkDestination.Videos(2019),
             )
 
         for ((url, expected) in cases) {
