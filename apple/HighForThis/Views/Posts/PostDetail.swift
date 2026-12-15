@@ -10,7 +10,7 @@ struct PostDetail: View {
         QueryView(PostQuery(slug: slug)) { data in
             if let post = data.post {
                 PostReader(post: post)
-                    .onAppear { loadedTitle = post.title }
+                    .onChange(of: post.title, initial: true) { loadedTitle = $1 }
             } else {
                 NotFoundView()
             }

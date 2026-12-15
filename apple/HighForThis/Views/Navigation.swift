@@ -21,8 +21,8 @@ enum Route: Hashable {
 private struct PushedRoute: Hashable {
     let route: Route
     let depth: Int
-    /// The incoming link that opened it. Without this, the same link opened again would leave the screen as it is,
-    /// such as the stats on the artists when the link is to the venues.
+    /// The incoming link that opened it, so the same link opened again opens a new screen, and undoes what was chosen
+    /// on the one it opened before.
     var deepLinkID: UUID?
 }
 
@@ -102,6 +102,9 @@ struct BrowseStack<Root: View>: View {
                     destination(pushed.route)
                         .modifier(PlayerInset(showPlayer: showPlayer))
                         .environment(\.navigationDepth, pushed.depth)
+                        // A link can put another route of the same kind where one is, such as the venues' stats in place
+                        // of the artists'. Without an identity of its own, the new screen would keep the old one's state.
+                        .id(pushed)
                 }
         }
         // Also as the tab first appears, rather than before: a Mac's stack that's given a path before then shows its

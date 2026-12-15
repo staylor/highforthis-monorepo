@@ -72,7 +72,7 @@ private nonisolated final class FixtureSession: ApolloURLSession {
         if (scenario == "failOnce" && attempt == 1 && operation == "Shows") || scenario == "graphqlError" {
             response = ["data": ["__typename": "Query", "shows": Self.null], "errors": [["message": "Temporary fixture failure"]]]
         } else {
-            response = ["data": try Self.data(operation: operation, variables: variables, scenario: scenario)]
+            response = ["data": try Self.data(operation: operation, variables: variables, scenario: scenario, attempt: attempt)]
         }
         let data = try JSONSerialization.data(withJSONObject: response)
         let http = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!
@@ -127,7 +127,7 @@ private nonisolated final class FixtureSession: ApolloURLSession {
         ]
     }
 
-    private static func data(operation: String, variables: [String: Any], scenario: String) throws -> [String: Any] {
+    private static func data(operation: String, variables: [String: Any], scenario: String, attempt: Int) throws -> [String: Any] {
         let after = variables["after"] as? String
         // Without a year, the most recent: 2025, the first of the years
         let year = variables["year"] as? Int ?? 2025
@@ -139,7 +139,10 @@ private nonisolated final class FixtureSession: ApolloURLSession {
         switch operation {
         case "NextShow": result["shows"] = connection("Show", items: Array(shows.prefix(1)))
         case "Shows": result["shows"] = showConnection
-        case "Show": result["show"] = variables["id"] as? String == "missing" ? null : show(0)
+        case "Show":
+            // A show whose title changes on the server while its page is open
+            let renamed = scenario == "renamed" && attempt > 1 ? ["title": "Evening Set, Renamed"] : [:]
+            result["show"] = variables["id"] as? String == "missing" ? null : show(0).merging(renamed) { _, new in new }
         case "Artist":
             result.merge(["artist": artist, "shows": showConnection, "attended": showConnection]) { _, new in new }
         case "Venue":
