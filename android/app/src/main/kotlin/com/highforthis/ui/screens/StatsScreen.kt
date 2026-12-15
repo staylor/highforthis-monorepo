@@ -41,6 +41,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.retain.retain
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -94,7 +95,7 @@ fun StatsScreen(
 ) {
     val queryState =
         retainedQueryState
-            ?: remember(client) {
+            ?: retain(client) {
                 QueryState<Int, ShowStatsQuery.Data> { leaders, policy ->
                     client.data(ShowStatsQuery(leaders = leaders), cachePolicy = policy)
                 }

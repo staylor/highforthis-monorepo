@@ -40,6 +40,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -108,7 +109,7 @@ fun PostsScreen(
     modifier: Modifier = Modifier,
     retainedFeed: PostFeed? = null,
 ) {
-    val feed = retainedFeed ?: remember(client) { Feeds.posts(client) }
+    val feed = retainedFeed ?: retain(client) { Feeds.posts(client) }
     val snapshot by feed.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
@@ -235,7 +236,7 @@ fun PostDetailScreen(
     modifier: Modifier = Modifier,
 ) {
     val queryState =
-        remember(client) {
+        retain(client) {
             QueryState<String, PostQuery.Data> { postSlug, policy ->
                 client.data(PostQuery(slug = postSlug), cachePolicy = policy)
             }

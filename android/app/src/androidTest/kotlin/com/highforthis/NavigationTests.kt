@@ -399,6 +399,46 @@ class NavigationTests {
     }
 
     @Test
+    fun loadedPagesOutliveTheActivity() {
+        launch()
+        composeRule.onNodeWithTag("tab-history").performClick()
+        waitForTag("load-more")
+        composeRule.onNodeWithTag("load-more").performClick()
+        waitForTag("show-show-2025-3")
+
+        // As turning the phone, folding it or changing the language does
+        scenario?.recreate()
+        waitForTag("show-show-2025-0")
+        composeRule.onNodeWithTag("show-show-2025-3").assertExists()
+    }
+
+    @Test
+    fun loadedPagesOutliveAScreenOnTop() {
+        launch(deepLinkUrl = "https://highforthis.com/artist/sample-artist")
+        waitForText("Attended", ignoreCase = true)
+        composeRule
+            .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.CollectionInfo))
+            .performScrollToNode(hasTestTag("view-all-history"))
+        composeRule.onNodeWithTag("view-all-history").performClick()
+        waitForTag("load-more")
+        composeRule.onNodeWithTag("load-more").performClick()
+        waitForTag("show-show-2025-3")
+        composeRule.onNodeWithTag("show-show-2025-3").performClick()
+        waitForTag("event-website")
+
+        composeRule.onNodeWithTag("back-button").performClick()
+        waitForTag("show-show-2025-0")
+        composeRule.onNodeWithTag("show-show-2025-3").assertExists()
+
+        // Leaving the list forgets it, and opening it again starts with the first page.
+        composeRule.onNodeWithTag("back-button").performClick()
+        waitForTag("view-all-history")
+        composeRule.onNodeWithTag("view-all-history").performClick()
+        waitForTag("load-more")
+        assertTrue(composeRule.onAllNodesWithTag("show-show-2025-3").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
     fun emptyYearKeepsFilterAndCanReturnToMostRecentYear() {
         launch(fixtureScenario = UITestFixtures.SCENARIO_EMPTY_YEAR)
         composeRule.onNodeWithTag("tab-history").performClick()

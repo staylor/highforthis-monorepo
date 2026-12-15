@@ -32,6 +32,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.retain.retain
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -87,7 +88,7 @@ fun ShowsScreen(
 ) {
     val feed =
         retainedFeed
-            ?: remember(client, filter.kind, filter.artist, filter.venue) {
+            ?: retain(client, filter.kind, filter.artist, filter.venue) {
                 Feeds.shows(client)
             }
     val snapshot by feed.state.collectAsStateWithLifecycle()

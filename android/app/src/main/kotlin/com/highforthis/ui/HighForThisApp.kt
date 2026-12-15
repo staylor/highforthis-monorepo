@@ -41,6 +41,9 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.retain.RetainedValuesStoreRegistry
+import androidx.compose.runtime.retain.retain
+import androidx.compose.runtime.retain.retainRetainedValuesStoreRegistry
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -81,6 +84,10 @@ import com.highforthis.ui.screens.StatsScreen
 import com.highforthis.ui.screens.VenueDetailScreen
 import com.highforthis.ui.screens.VideosScreen
 
+/**
+ * What the tabs' first screens have loaded. Activities come and go as the phone turns or the language
+ * changes, and the lists outlive them, with every page the reader asked for.
+ */
 private class TabRootStates(
     client: HighForThisClient,
 ) {
@@ -131,6 +138,37 @@ private fun routeStateKey(
 
 private fun rootStateKey(tab: TopTab): String = "root:${tab.name}"
 
+/**
+ * What each screen in the back stacks keeps while another covers it: its place, which is saved, and
+ * what it has loaded, which is only retained. Popping the screen forgets both.
+ */
+private class RouteStates(
+    val saved: SaveableStateHolder,
+    val retained: RetainedValuesStoreRegistry,
+) {
+    @Composable
+    fun Provider(
+        key: String,
+        content: @Composable () -> Unit,
+    ) {
+        saved.SaveableStateProvider(key) {
+            retained.LocalRetainedValuesStoreProvider(key, content)
+        }
+    }
+
+    fun forget(key: String) {
+        saved.removeState(key)
+        retained.clearChild(key)
+    }
+}
+
+@Composable
+private fun rememberRouteStates(): RouteStates {
+    val saved = rememberSaveableStateHolder()
+    val retained = retainRetainedValuesStoreRegistry()
+    return remember(saved, retained) { RouteStates(saved, retained) }
+}
+
 data class DeepLinkRequest(
     val id: Long,
     val destination: WebDeepLinkDestination,
@@ -175,8 +213,8 @@ fun HighForThisRoot(
     var selectedTab by rememberSaveable { mutableStateOf(TopTab.SHOWS) }
     var showNowPlaying by rememberSaveable { mutableStateOf(false) }
     var handledDeepLinkId by rememberSaveable { mutableLongStateOf(0L) }
-    val saveableStateHolder = rememberSaveableStateHolder()
-    val tabRootStates = remember(client) { TabRootStates(client) }
+    val routeStates = rememberRouteStates()
+    val tabRootStates = retain(client) { TabRootStates(client) }
     val selections = rememberSaveable(saver = TabSelections.Saver) { TabSelections() }
 
     val backStacks =
@@ -219,7 +257,7 @@ fun HighForThisRoot(
             ) {
                 val stack = backStacks.getValue(tab)
                 for (i in stack.indices.reversed()) {
-                    saveableStateHolder.removeState(routeStateKey(tab, i, stack[i]))
+                    routeStates.forget(routeStateKey(tab, i, stack[i]))
                 }
                 stack.clear()
                 if (route != null) {
@@ -289,7 +327,7 @@ fun HighForThisRoot(
             if (currentStack.isNotEmpty()) {
                 val lastIdx = currentStack.lastIndex
                 val removed = currentStack.removeAt(lastIdx)
-                saveableStateHolder.removeState(routeStateKey(selectedTab, lastIdx, removed))
+                routeStates.forget(routeStateKey(selectedTab, lastIdx, removed))
             }
         }
         BackHandler(enabled = currentStack.isNotEmpty(), onBack = popCurrent)
@@ -298,7 +336,7 @@ fun HighForThisRoot(
             if (tab == selectedTab) {
                 val stack = backStacks.getValue(tab)
                 for (i in stack.indices.reversed()) {
-                    saveableStateHolder.removeState(routeStateKey(tab, i, stack[i]))
+                    routeStates.forget(routeStateKey(tab, i, stack[i]))
                 }
                 stack.clear()
             } else {
@@ -336,7 +374,7 @@ fun HighForThisRoot(
                             TabContentHost(
                                 tab = selectedTab,
                                 stack = currentStack,
-                                saveableStateHolder = saveableStateHolder,
+                                routeStates = routeStates,
                                 tabRootStates = tabRootStates,
                                 selections = selections,
                                 client = client,
@@ -368,7 +406,7 @@ fun HighForThisRoot(
                         TabContentHost(
                             tab = selectedTab,
                             stack = currentStack,
-                            saveableStateHolder = saveableStateHolder,
+                            routeStates = routeStates,
                             tabRootStates = tabRootStates,
                             selections = selections,
                             client = client,
@@ -412,7 +450,7 @@ fun HighForThisRoot(
 private fun TabContentHost(
     tab: TopTab,
     stack: SnapshotStateList<Route>,
-    saveableStateHolder: SaveableStateHolder,
+    routeStates: RouteStates,
     tabRootStates: TabRootStates,
     selections: TabSelections,
     client: HighForThisClient,
@@ -433,7 +471,7 @@ private fun TabContentHost(
     if (topRoute != null) {
         val stateKey = routeStateKey(tab, topIndex, topRoute)
         key(stateKey) {
-            saveableStateHolder.SaveableStateProvider(stateKey) {
+            routeStates.Provider(stateKey) {
                 when (topRoute) {
                     is Route.ShowDetail -> {
                         ShowDetailScreen(
@@ -532,7 +570,7 @@ private fun TabContentHost(
 
     val rootKey = rootStateKey(tab)
     key(rootKey) {
-        saveableStateHolder.SaveableStateProvider(rootKey) {
+        routeStates.Provider(rootKey) {
             when (tab) {
                 TopTab.SHOWS -> {
                     ShowsScreen(
