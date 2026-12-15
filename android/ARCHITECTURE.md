@@ -52,6 +52,7 @@ The Android project is a four-module Gradle build sharing `applicationId = "com.
 
 - Uses Jetpack Compose for TV (`androidx.tv:tv-material:1.1.0`) with a Leanback launcher manifest and `tv_banner.xml`. External web links, Maps intents, and the `Videos` tab are excluded.
 - `HighForThisTvRoot` hosts a top `TabRow` (`Shows`, `Podcast`, `Posts`, `History`, `Stats`, `Settings`, plus a dynamic last `Now Playing` tab while an episode is loaded) wrapped in `Modifier.focusRestorer` pointing at the active tab so D-pad Up and focus recovery never yank focus back to tab 0.
+- Only the top screen of a tab is composed, so focus is lost when one screen replaces another. Each screen keeps a `TvScreenFocus` (`TvFocus.kt`) that puts it back: on the first block when a detail screen opens (Play, for an episode), and on the row that the viewer opened when Back returns. A tab's first screen leaves focus on the tab bar.
 - `TvMainActivity.onKeyDown` intercepts hardware remote `KEYCODE_MEDIA_PLAY_PAUSE`, `KEYCODE_MEDIA_PLAY`, and `KEYCODE_MEDIA_PAUSE` globally from any screen.
 - Reading blocks (`TvFocusableReadingBlock`), inline History year filtering, mounted `Load More` loading states, and non-draggable progress controls with ±15s buttons keep every screen reachable and scrollable with D-pad navigation alone.
 

@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +41,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -547,6 +550,7 @@ fun TvPlaybackControls(
     episode: PlayableEpisode,
     player: PodcastPlayer,
     modifier: Modifier = Modifier,
+    playModifier: Modifier = Modifier,
 ) {
     val status by player.status.collectAsStateWithLifecycle()
     val isCurrent = status.episode?.id == episode.id
@@ -578,7 +582,7 @@ fun TvPlaybackControls(
                         focusedContentColor = Color.Black,
                     ),
                 modifier =
-                    Modifier
+                    playModifier
                         .testTag("episode-play-pause")
                         .semantics { contentDescription = playPauseLabel },
             ) {
@@ -689,12 +693,18 @@ fun TvLoadingView(modifier: Modifier = Modifier) {
     }
 }
 
+/** [takesFocus] puts focus on the button, for a screen that has nothing else to focus. */
 @Composable
 fun TvLoadFailedView(
     error: Throwable,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    takesFocus: Boolean = false,
 ) {
+    val requester = remember { FocusRequester() }
+    if (takesFocus) {
+        LaunchedEffect(requester) { requester.requestFocus() }
+    }
     Column(
         modifier = modifier.padding(48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -710,7 +720,7 @@ fun TvLoadFailedView(
         error.userMessage(LocalResources.current)?.let { msg ->
             Text(text = msg, color = TvColors.OnSurfaceVariant, textAlign = TextAlign.Center)
         }
-        Button(onClick = onRetry, modifier = Modifier.testTag("retry-load")) {
+        Button(onClick = onRetry, modifier = Modifier.focusRequester(requester).testTag("retry-load")) {
             Text(text = stringResource(R.string.try_again))
         }
     }

@@ -96,6 +96,7 @@ fun TvShowsScreen(
     val snapshot by feed.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+    val focus = rememberTvScreenFocus(start = if (headerName != null) "header" else null)
     val locale = LocalLocale.current.platformLocale
 
     LaunchedEffect(activeFilter, freshnessGeneration) {
@@ -107,7 +108,11 @@ fun TvShowsScreen(
         remember(snapshot.years, selectedYear) {
             (snapshot.years + listOfNotNull(selectedYear)).distinct().sortedDescending()
         }
-    val showYearFilter = activeFilter.kind == ShowKind.HISTORY && availableYears.isNotEmpty()
+    // A chosen year is known before anything has loaded, when the screen is restored. The list waits for its rows then, or
+    // it would lose its place and the row to focus.
+    val showYearFilter =
+        activeFilter.kind == ShowKind.HISTORY && availableYears.isNotEmpty() &&
+            (snapshot.hasLoaded || snapshot.years.isNotEmpty())
     val listTitle =
         stringResource(
             if (activeFilter.kind == ShowKind.UPCOMING) R.string.recommended_shows else R.string.show_history_title,
@@ -121,6 +126,7 @@ fun TvShowsScreen(
                         error = snapshot.error!!,
                         onRetry = { scope.launch { feed.retry() } },
                         modifier = Modifier.align(Alignment.Center),
+                        takesFocus = headerName != null,
                     )
                 }
 
@@ -131,13 +137,13 @@ fun TvShowsScreen(
                 else -> {
                     LazyColumn(
                         state = listState,
-                        modifier = Modifier.fillMaxSize().focusRestorer(),
+                        modifier = Modifier.fillMaxSize().tvFocusList(focus).focusRestorer(),
                         contentPadding = PaddingValues(horizontal = 48.dp, vertical = 20.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         if (headerName != null) {
                             item(key = "header") {
-                                TvFocusableReadingBlock {
+                                TvFocusableReadingBlock(modifier = Modifier.tvFocusRow(focus, "header")) {
                                     TvDetailHeader(
                                         eyebrow = listTitle,
                                         title = headerName,
@@ -213,6 +219,7 @@ fun TvShowsScreen(
                             tvShowMonthSections(
                                 months = months,
                                 filter = activeFilter,
+                                focus = focus,
                                 onShowClick = { show ->
                                     onNavigate(TvRoute.ShowDetail(id = show.id, title = show.headline))
                                 },
@@ -290,6 +297,7 @@ fun TvShowsScreen(
 private fun LazyListScope.tvShowMonthSections(
     months: List<ShowMonth>,
     filter: ShowFilter,
+    focus: TvScreenFocus,
     onShowClick: (ShowList_show) -> Unit,
     keyPrefix: String = "tv-shows",
 ) {
@@ -305,10 +313,15 @@ private fun LazyListScope.tvShowMonthSections(
             )
         }
         items(items = month.shows, key = { "$keyPrefix-${it.id}" }) { show ->
+            val key = "$keyPrefix-${show.id}"
             TvShowRow(
                 show = show,
                 filter = filter,
-                onClick = { onShowClick(show) },
+                onClick = {
+                    focus.leaveFrom(key)
+                    onShowClick(show)
+                },
+                modifier = Modifier.tvFocusRow(focus, key),
             )
         }
     }
@@ -354,6 +367,7 @@ private fun LazyListScope.tvDatedShowsSection(
     shows: List<ShowList_show>,
     hasNextPage: Boolean,
     filter: ShowFilter,
+    focus: TvScreenFocus,
     viewAllTag: String,
     onShowClick: (ShowList_show) -> Unit,
     onViewAllClick: () -> Unit,
@@ -367,14 +381,19 @@ private fun LazyListScope.tvDatedShowsSection(
     tvShowMonthSections(
         months = ShowMonth.group(shows, locale),
         filter = filter,
+        focus = focus,
         onShowClick = onShowClick,
         keyPrefix = keyPrefix,
     )
     if (hasNextPage) {
-        item(key = "$keyPrefix-view-all") {
+        val viewAllKey = "$keyPrefix-view-all"
+        item(key = viewAllKey) {
             Button(
-                onClick = onViewAllClick,
-                modifier = Modifier.testTag(viewAllTag),
+                onClick = {
+                    focus.leaveFrom(viewAllKey)
+                    onViewAllClick()
+                },
+                modifier = Modifier.tvFocusRow(focus, viewAllKey).testTag(viewAllTag),
             ) {
                 Text(text = stringResource(R.string.view_all_shows))
             }
@@ -399,6 +418,7 @@ fun TvShowDetailScreen(
     val snapshot by queryState.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+    val focus = rememberTvScreenFocus(start = "intro")
     val locale = LocalLocale.current.platformLocale
 
     LaunchedEffect(showId, freshnessGeneration) {
@@ -414,6 +434,7 @@ fun TvShowDetailScreen(
                         error = snapshot.visibleError!!,
                         onRetry = { scope.launch { queryState.load(showId, refresh = true) } },
                         modifier = Modifier.align(Alignment.Center),
+                        takesFocus = true,
                     )
                 }
 
@@ -429,12 +450,12 @@ fun TvShowDetailScreen(
                     val hero = remember(show) { show.heroArtworkTemplate() }
                     LazyColumn(
                         state = listState,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().tvFocusList(focus),
                         contentPadding = PaddingValues(horizontal = 48.dp, vertical = 24.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         item(key = "intro") {
-                            TvFocusableReadingBlock {
+                            TvFocusableReadingBlock(modifier = Modifier.tvFocusRow(focus, "intro")) {
                                 TvDetailIntroRow(
                                     hero = hero,
                                     header = {
@@ -453,9 +474,13 @@ fun TvShowDetailScreen(
                         }
 
                         items(items = show.artists, key = { "artist-${it.id}" }) { artist ->
+                            val artistKey = "artist-${artist.id}"
                             TvPlatter(
-                                onClick = { onNavigate(TvRoute.ArtistDetail(artist.slug, artist.name)) },
-                                modifier = Modifier.testTag("artist-${artist.slug}"),
+                                onClick = {
+                                    focus.leaveFrom(artistKey)
+                                    onNavigate(TvRoute.ArtistDetail(artist.slug, artist.name))
+                                },
+                                modifier = Modifier.tvFocusRow(focus, artistKey).testTag("artist-${artist.slug}"),
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -470,10 +495,14 @@ fun TvShowDetailScreen(
                             }
                         }
 
-                        item(key = "venue-${show.venue.id}") {
+                        val venueKey = "venue-${show.venue.id}"
+                        item(key = venueKey) {
                             TvPlatter(
-                                onClick = { onNavigate(TvRoute.VenueDetail(show.venue.slug, show.venue.name)) },
-                                modifier = Modifier.testTag("venue-${show.venue.slug}"),
+                                onClick = {
+                                    focus.leaveFrom(venueKey)
+                                    onNavigate(TvRoute.VenueDetail(show.venue.slug, show.venue.name))
+                                },
+                                modifier = Modifier.tvFocusRow(focus, venueKey).testTag("venue-${show.venue.slug}"),
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -519,6 +548,7 @@ fun TvArtistDetailScreen(
     val snapshot by queryState.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+    val focus = rememberTvScreenFocus(start = "intro")
     val locale = LocalLocale.current.platformLocale
 
     LaunchedEffect(slug, freshnessGeneration) {
@@ -534,6 +564,7 @@ fun TvArtistDetailScreen(
                         error = snapshot.visibleError!!,
                         onRetry = { scope.launch { queryState.load(slug, refresh = true) } },
                         modifier = Modifier.align(Alignment.Center),
+                        takesFocus = true,
                     )
                 }
 
@@ -584,12 +615,12 @@ fun TvArtistDetailScreen(
 
                     LazyColumn(
                         state = listState,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().tvFocusList(focus),
                         contentPadding = PaddingValues(horizontal = 48.dp, vertical = 24.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         item(key = "intro") {
-                            TvFocusableReadingBlock {
+                            TvFocusableReadingBlock(modifier = Modifier.tvFocusRow(focus, "intro")) {
                                 TvDetailIntroRow(
                                     hero = hero,
                                     header = {
@@ -608,6 +639,7 @@ fun TvArtistDetailScreen(
                             shows = upcomingShows,
                             hasNextPage = upcomingHasMore,
                             filter = ShowFilter(kind = ShowKind.UPCOMING, artist = slug),
+                            focus = focus,
                             viewAllTag = "view-all-upcoming",
                             onShowClick = { show -> onNavigate(TvRoute.ShowDetail(show.id, show.headline)) },
                             onViewAllClick = {
@@ -628,6 +660,7 @@ fun TvArtistDetailScreen(
                             shows = attendedShows,
                             hasNextPage = attendedHasMore,
                             filter = ShowFilter(kind = ShowKind.HISTORY, artist = slug),
+                            focus = focus,
                             viewAllTag = "view-all-history",
                             onShowClick = { show -> onNavigate(TvRoute.ShowDetail(show.id, show.headline)) },
                             onViewAllClick = {
@@ -673,6 +706,7 @@ fun TvVenueDetailScreen(
     val snapshot by queryState.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+    val focus = rememberTvScreenFocus(start = "intro")
     val locale = LocalLocale.current.platformLocale
 
     LaunchedEffect(slug, freshnessGeneration) {
@@ -688,6 +722,7 @@ fun TvVenueDetailScreen(
                         error = snapshot.visibleError!!,
                         onRetry = { scope.launch { queryState.load(slug, refresh = true) } },
                         modifier = Modifier.align(Alignment.Center),
+                        takesFocus = true,
                     )
                 }
 
@@ -739,12 +774,12 @@ fun TvVenueDetailScreen(
 
                     LazyColumn(
                         state = listState,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().tvFocusList(focus),
                         contentPadding = PaddingValues(horizontal = 48.dp, vertical = 24.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         item(key = "intro") {
-                            TvFocusableReadingBlock {
+                            TvFocusableReadingBlock(modifier = Modifier.tvFocusRow(focus, "intro")) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(28.dp),
@@ -783,6 +818,7 @@ fun TvVenueDetailScreen(
                             shows = upcomingShows,
                             hasNextPage = upcomingHasMore,
                             filter = ShowFilter(kind = ShowKind.UPCOMING, venue = slug),
+                            focus = focus,
                             viewAllTag = "view-all-upcoming",
                             onShowClick = { show -> onNavigate(TvRoute.ShowDetail(show.id, show.headline)) },
                             onViewAllClick = {
@@ -803,6 +839,7 @@ fun TvVenueDetailScreen(
                             shows = attendedShows,
                             hasNextPage = attendedHasMore,
                             filter = ShowFilter(kind = ShowKind.HISTORY, venue = slug),
+                            focus = focus,
                             viewAllTag = "view-all-history",
                             onShowClick = { show -> onNavigate(TvRoute.ShowDetail(show.id, show.headline)) },
                             onViewAllClick = {
