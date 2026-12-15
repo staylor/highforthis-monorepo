@@ -74,6 +74,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.process)
 
     implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.runtime.retain)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)

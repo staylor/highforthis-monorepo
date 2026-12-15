@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -105,7 +106,7 @@ fun TvPodcastsScreen(
     modifier: Modifier = Modifier,
     retainedFeed: PodcastFeed? = null,
 ) {
-    val feed = retainedFeed ?: remember(client) { Feeds.podcasts(client) }
+    val feed = retainedFeed ?: retain(client) { Feeds.podcasts(client) }
     val snapshot by feed.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
@@ -217,7 +218,7 @@ fun TvPodcastDetailScreen(
     modifier: Modifier = Modifier,
 ) {
     val queryState =
-        remember(client) {
+        retain(client) {
             QueryState<String, PodcastQuery.Data> { id, policy ->
                 client.data(PodcastQuery(id = id), cachePolicy = policy)
             }
@@ -424,7 +425,7 @@ fun TvPostsScreen(
     modifier: Modifier = Modifier,
     retainedFeed: PostFeed? = null,
 ) {
-    val feed = retainedFeed ?: remember(client) { Feeds.posts(client) }
+    val feed = retainedFeed ?: retain(client) { Feeds.posts(client) }
     val snapshot by feed.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
@@ -532,7 +533,7 @@ fun TvPostDetailScreen(
     modifier: Modifier = Modifier,
 ) {
     val queryState =
-        remember(client) {
+        retain(client) {
             QueryState<String, PostQuery.Data> { postSlug, policy ->
                 client.data(PostQuery(slug = postSlug), cachePolicy = policy)
             }
@@ -819,7 +820,7 @@ fun TvStatsScreen(
 ) {
     val queryState =
         retainedQueryState
-            ?: remember(client) {
+            ?: retain(client) {
                 QueryState<Int, ShowStatsQuery.Data> { leaders, policy ->
                     client.data(ShowStatsQuery(leaders = leaders), cachePolicy = policy)
                 }

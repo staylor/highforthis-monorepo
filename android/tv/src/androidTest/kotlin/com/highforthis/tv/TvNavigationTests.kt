@@ -285,7 +285,7 @@ class TvNavigationTests {
     }
 
     @Test
-    fun backFocusesTheListWhenTheRowThatWasOpenedIsGone() {
+    fun aListKeepsItsPagesWhileAShowFromItIsOpen() {
         launch()
         waitForTag("show-show-2025-0")
         open("show-show-2025-0")
@@ -296,12 +296,22 @@ class TvNavigationTests {
         waitForFocusOnText("Show History")
         open("load-more")
         waitForFocus("show-show-2025-2")
+        open("load-more")
+        waitForFocus("show-show-2025-4")
         device.pressDPadCenter()
         waitForFocusOnText("November 5, 2025")
 
-        // The list starts again from its first page, without the show that was opened.
         goBack()
+        waitForFocus("show-show-2025-4")
+        device.pressDPadUp()
+        waitForFocus("show-show-2025-3")
+
+        // Going back from the list forgets it, and opening it again starts with the first page.
+        goBack()
+        waitForFocus("view-all-history")
+        device.pressDPadCenter()
         waitForFocusOnText("Show History")
+        moveTo("load-more")
         assertTrue(composeRule.onAllNodesWithTag("show-show-2025-2").fetchSemanticsNodes().isEmpty())
     }
 
@@ -323,6 +333,20 @@ class TvNavigationTests {
 
         goBack()
         waitForFocus("show-show-2019-1")
+    }
+
+    @Test
+    fun loadedPagesOutliveTheActivity() {
+        launch()
+        moveTo("tv-tab-history") { pressDPadRight() }
+        waitForTag("show-show-2025-0")
+        open("load-more")
+        waitForFocus("show-show-2025-2")
+
+        // As choosing a language does
+        scenario?.recreate()
+        waitForTag("tv-tab-history")
+        waitForTag("show-show-2025-2")
     }
 
     @Test
