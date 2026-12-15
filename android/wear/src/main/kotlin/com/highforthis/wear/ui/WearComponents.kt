@@ -30,8 +30,10 @@ import androidx.compose.ui.platform.LocalScrollCaptureInProgress
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -244,13 +246,12 @@ fun WearPlaybackControls(
     player: PodcastPlayer,
     modifier: Modifier = Modifier,
 ) {
-    val snapshot by player.state.collectAsStateWithLifecycle()
-    val isCurrent = snapshot.episode?.id == episode.id
-    val isPlaying = isCurrent && snapshot.isPlaying
-    val isPreparing = isCurrent && snapshot.isPreparing
-    val duration = if (isCurrent) snapshot.durationSeconds else 0.0
-    val elapsed = if (isCurrent) snapshot.elapsedSeconds else 0.0
-    val error = if (isCurrent) snapshot.error else null
+    val status by player.status.collectAsStateWithLifecycle()
+    val isCurrent = status.episode?.id == episode.id
+    val isPlaying = isCurrent && status.isPlaying
+    val isPreparing = isCurrent && status.isPreparing
+    val duration = if (isCurrent) status.durationSeconds else 0.0
+    val error = if (isCurrent) status.error else null
     val playPauseLabel = stringResource(if (isPlaying) R.string.pause else R.string.play)
 
     Column(
@@ -316,17 +317,7 @@ fun WearPlaybackControls(
         }
 
         if (isCurrent && duration > 0.0) {
-            val progress = (elapsed / duration).toFloat().coerceIn(0f, 1f)
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-            )
-            Text(
-                text = PodcastEpisode.formatElapsed(elapsed),
-                fontSize = 12.sp,
-                fontFamily = FontFamily.Monospace,
-                color = WearColors.OnSurfaceVariant,
-            )
+            WearPlaybackPosition(player)
             Row(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -351,6 +342,48 @@ fun WearPlaybackControls(
                 }
             }
         }
+    }
+}
+
+/** The bar and the time, which are the only parts of the controls that change every second. */
+@Composable
+private fun WearPlaybackPosition(
+    player: PodcastPlayer,
+    modifier: Modifier = Modifier,
+) {
+    val snapshot by player.state.collectAsStateWithLifecycle()
+    val positionLabel = stringResource(R.string.playback_position)
+    // The bar keeps the first function it is given, so that function has to read the position itself.
+    val progress = {
+        if (snapshot.durationSeconds > 0.0) {
+            (snapshot.elapsedSeconds / snapshot.durationSeconds).toFloat().coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+    }
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        LinearProgressIndicator(
+            progress = progress,
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp)
+                    .testTag("playback-position")
+                    .semantics {
+                        contentDescription = positionLabel
+                        progressBarRangeInfo = ProgressBarRangeInfo(progress(), 0f..1f)
+                    },
+        )
+        Text(
+            text = PodcastEpisode.formatElapsed(snapshot.elapsedSeconds),
+            fontSize = 12.sp,
+            fontFamily = FontFamily.Monospace,
+            color = WearColors.OnSurfaceVariant,
+        )
     }
 }
 
