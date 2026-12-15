@@ -16,6 +16,9 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.retain.RetainedValuesStoreRegistry
+import androidx.compose.runtime.retain.retain
+import androidx.compose.runtime.retain.retainRetainedValuesStoreRegistry
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
@@ -94,6 +97,7 @@ sealed interface TvRoute {
     ) : TvRoute
 }
 
+/** What the tabs' first screens have loaded, which outlives the activity: a new language starts it again. */
 private class TvTabRootStates(
     client: HighForThisClient,
 ) {
@@ -115,6 +119,37 @@ private fun tvRouteStateKey(
 
 private fun tvRootStateKey(tab: TvTab): String = "tv-root:${tab.name}"
 
+/**
+ * What each screen in the back stacks keeps while another covers it: its place, which is saved, and
+ * what it has loaded, which is only retained. Going back from the screen forgets both.
+ */
+private class TvRouteStates(
+    val saved: SaveableStateHolder,
+    val retained: RetainedValuesStoreRegistry,
+) {
+    @Composable
+    fun Provider(
+        key: String,
+        content: @Composable () -> Unit,
+    ) {
+        saved.SaveableStateProvider(key) {
+            retained.LocalRetainedValuesStoreProvider(key, content)
+        }
+    }
+
+    fun forget(key: String) {
+        saved.removeState(key)
+        retained.clearChild(key)
+    }
+}
+
+@Composable
+private fun rememberTvRouteStates(): TvRouteStates {
+    val saved = rememberSaveableStateHolder()
+    val retained = retainRetainedValuesStoreRegistry()
+    return remember(saved, retained) { TvRouteStates(saved, retained) }
+}
+
 @Composable
 fun HighForThisTvRoot(
     client: HighForThisClient,
@@ -126,8 +161,8 @@ fun HighForThisTvRoot(
     val episode = player.episodeChanges.collectAsStateWithLifecycle(initialValue = player.currentEpisode).value
     val hasEpisode = episode != null
     val tabFocusRequesters = remember { TvTab.entries.associateWith { FocusRequester() } }
-    val saveableStateHolder = rememberSaveableStateHolder()
-    val tabRootStates = remember(client) { TvTabRootStates(client) }
+    val routeStates = rememberTvRouteStates()
+    val tabRootStates = retain(client) { TvTabRootStates(client) }
 
     val activeTab = if (!hasEpisode && selectedTab == TvTab.NOW_PLAYING) TvTab.PODCAST else selectedTab
     LaunchedEffect(hasEpisode) {
@@ -154,7 +189,7 @@ fun HighForThisTvRoot(
         if (currentStack.isNotEmpty()) {
             val lastIdx = currentStack.lastIndex
             val removed = currentStack.removeAt(lastIdx)
-            saveableStateHolder.removeState(tvRouteStateKey(activeTab, lastIdx, removed))
+            routeStates.forget(tvRouteStateKey(activeTab, lastIdx, removed))
         }
     }
 
@@ -235,7 +270,7 @@ fun HighForThisTvRoot(
             TvContentHost(
                 tab = activeTab,
                 stack = currentStack,
-                saveableStateHolder = saveableStateHolder,
+                routeStates = routeStates,
                 tabRootStates = tabRootStates,
                 client = client,
                 player = player,
@@ -256,7 +291,7 @@ fun HighForThisTvRoot(
 private fun TvContentHost(
     tab: TvTab,
     stack: SnapshotStateList<TvRoute>,
-    saveableStateHolder: SaveableStateHolder,
+    routeStates: TvRouteStates,
     tabRootStates: TvTabRootStates,
     client: HighForThisClient,
     player: PodcastPlayer,
@@ -270,7 +305,7 @@ private fun TvContentHost(
     if (top != null) {
         val stateKey = tvRouteStateKey(tab, topIndex, top)
         key(stateKey) {
-            saveableStateHolder.SaveableStateProvider(stateKey) {
+            routeStates.Provider(stateKey) {
                 when (top) {
                     is TvRoute.ShowDetail -> {
                         TvShowDetailScreen(
@@ -339,7 +374,7 @@ private fun TvContentHost(
 
     val rootKey = tvRootStateKey(tab)
     key(rootKey) {
-        saveableStateHolder.SaveableStateProvider(rootKey) {
+        routeStates.Provider(rootKey) {
             when (tab) {
                 TvTab.SHOWS -> {
                     TvShowsScreen(

@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -89,7 +90,7 @@ fun TvShowsScreen(
     val activeFilter = remember(initialFilter, selectedYear) { initialFilter.copy(year = selectedYear) }
     val feed =
         retainedFeed
-            ?: remember(client, initialFilter.kind, initialFilter.artist, initialFilter.venue) {
+            ?: retain(client, initialFilter.kind, initialFilter.artist, initialFilter.venue) {
                 Feeds.shows(client)
             }
     val snapshot by feed.state.collectAsStateWithLifecycle()
@@ -416,7 +417,7 @@ fun TvShowDetailScreen(
     modifier: Modifier = Modifier,
 ) {
     val queryState =
-        remember(client) {
+        retain(client) {
             QueryState<String, ShowQuery.Data> { id, policy ->
                 client.data(ShowQuery(id = id), cachePolicy = policy)
             }
@@ -546,7 +547,7 @@ fun TvArtistDetailScreen(
     modifier: Modifier = Modifier,
 ) {
     val queryState =
-        remember(client) {
+        retain(client) {
             QueryState<String, ArtistQuery.Data> { artistSlug, policy ->
                 client.data(ArtistQuery(slug = artistSlug), cachePolicy = policy)
             }
@@ -704,7 +705,7 @@ fun TvVenueDetailScreen(
     modifier: Modifier = Modifier,
 ) {
     val queryState =
-        remember(client) {
+        retain(client) {
             QueryState<String, VenueQuery.Data> { venueSlug, policy ->
                 client.data(VenueQuery(slug = venueSlug), cachePolicy = policy)
             }
