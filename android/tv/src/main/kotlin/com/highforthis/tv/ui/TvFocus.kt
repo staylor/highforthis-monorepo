@@ -13,6 +13,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import com.highforthis.core.model.CursorFeed
 
 /**
  * The row of a screen that takes the D-pad's focus when the screen appears: the one it starts on, and after Back the
@@ -31,6 +32,8 @@ class TvScreenFocus internal constructor(
 
     private var opened: String? = null
 
+    internal var isOnLoadMore = false
+
     /** Call when the row named [key] opens another screen. */
     fun leaveFrom(key: String) {
         opened = key
@@ -38,6 +41,22 @@ class TvScreenFocus internal constructor(
 
     internal fun found() {
         awaited = null
+    }
+
+    /**
+     * Loads the next page of [feed], or asks again for one that failed. Focus moves from the button to the first new row,
+     * since the rows push the button down and the last page removes it.
+     */
+    suspend fun <Item> loadMore(
+        feed: CursorFeed<*, Item>,
+        keyOf: (Item) -> String,
+    ) {
+        val count = feed.items.size
+        if (feed.state.value.nextPageFailed) feed.retry() else feed.loadMore()
+        if (isOnLoadMore) {
+            val row = feed.items.getOrNull(count) ?: feed.items.lastOrNull().takeUnless { feed.hasNextPage }
+            awaited = row?.let(keyOf)
+        }
     }
 
     internal companion object {
@@ -59,7 +78,9 @@ fun Modifier.tvFocusRow(
     val requester = remember { FocusRequester() }
     if (focus.awaited == key) {
         LaunchedEffect(requester) {
-            if (requester.requestFocus()) focus.found()
+            // From outside the list, focusRestorer sends a request to the row that focus last left the list from. The
+            // second is from inside it.
+            if (requester.requestFocus() && requester.requestFocus()) focus.found()
         }
     }
     return focusRequester(requester)
