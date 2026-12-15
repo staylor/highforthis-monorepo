@@ -7,6 +7,19 @@ import { hydrated } from '../support/ui.ts';
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 async function expectAccessible(page: Page, label: string) {
+  // Finish entrance animations so axe measures settled colors rather than mid-fade opacity
+  await page.evaluate(() =>
+    Promise.allSettled(
+      document.getAnimations().map((animation) => {
+        try {
+          animation.finish();
+        } catch {
+          animation.cancel();
+        }
+        return animation.finished;
+      })
+    )
+  );
   const { violations } = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   const summary = violations.map((violation) => ({
     id: violation.id,

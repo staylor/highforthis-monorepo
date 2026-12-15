@@ -169,7 +169,6 @@
   body {
     height: 100%;
     font-family: var(--font-body);
-    font-size-adjust: from-font;
   }
 
   hr {
