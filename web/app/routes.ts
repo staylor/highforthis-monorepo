@@ -6,6 +6,7 @@ import type { Locale, TranslatedLocale } from './lib/locales.ts';
 // others under its code.
 const pages = {
   home: get('/'),
+  manifest: get('/manifest.webmanifest'),
   posts: get('/posts'),
   post: get('/post/:slug'),
   artist: get('/artist/:slug'),
