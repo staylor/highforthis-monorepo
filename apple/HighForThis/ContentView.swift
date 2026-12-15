@@ -34,6 +34,20 @@ struct ContentView: View {
         .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
             #endif
             #if DEBUG
+        // XCUIApplication.open can relaunch the app. Deliver the next link to the window already on screen.
+        .overlay {
+            if UITestFixtures.isEnabled, let raw = ProcessInfo.processInfo.environment["UI_TEST_NEXT_URL"],
+                let url = URL(string: raw)
+            {
+                Button {
+                    open(url)
+                } label: {
+                    Image(systemName: "link")
+                }
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("open-test-link")
+            }
+        }
         .task {
             if !appliedLaunchURL, UITestFixtures.isEnabled,
                 let raw = ProcessInfo.processInfo.environment["UI_TEST_OPEN_URL"],

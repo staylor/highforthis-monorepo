@@ -69,6 +69,7 @@ struct BrowseStack<Root: View>: View {
     private let showPlayer: (() -> Void)?
     private let deepLink: DeepLinkStackRequest?
     @State private var path: [PushedRoute] = []
+    @State private var handledLinkID: UUID?
     /// How many pushes the stack has turned away. Its path doesn't change when it turns one away, so this is what
     /// redraws it then.
     @State private var refusedPushes = 0
@@ -107,12 +108,12 @@ struct BrowseStack<Root: View>: View {
                         .id(pushed)
                 }
         }
-        // Also as the tab first appears, rather than before: a Mac's stack that's given a path before then shows its
-        // first screen instead.
-        .onChange(of: deepLink, initial: true) { _, request in
-            if let request {
-                path = Self.pushed(request)
-            }
+        // A Mac needs the tab to appear before setting its path. Returning to the tab runs this action again,
+        // so only a new link request should replace the reader's path.
+        .onChange(of: deepLink?.id, initial: true) {
+            guard let deepLink, deepLink.id != handledLinkID else { return }
+            handledLinkID = deepLink.id
+            path = Self.pushed(deepLink)
         }
         #if os(watchOS)
         .onOpenURL { url in
