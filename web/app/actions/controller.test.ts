@@ -45,6 +45,26 @@ describe('root controller', () => {
     assert.equal(fetch.mock.calls.length, 0);
   });
 
+  it('serves /.well-known/apple-app-site-association for Universal Links without touching GraphQL', async (t) => {
+    const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ data: {} }));
+    const response = await router.fetch(new URL(routes.appleAppSiteAssociation.href(), origin));
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('content-type') ?? '', /^application\/json/);
+    assert.equal(response.headers.get('cache-control'), 'public, max-age=3600');
+    const aasa = await response.json();
+    const [detail] = aasa.applinks.details;
+    assert.deepEqual(detail.appIDs, ['LQR2VDPY65.com.scottctaylor.HighForThis']);
+    assert.ok(
+      detail.components.some(
+        (component: { '/': string; exclude?: boolean }) =>
+          component['/'] === '/admin/*' && component.exclude === true
+      )
+    );
+    assert.deepEqual(detail.components.at(-1), { '/': '/*' });
+    await settle();
+    assert.equal(fetch.mock.calls.length, 0);
+  });
+
   it('serves browser modules without touching GraphQL', async (t) => {
     const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ data: {} }));
     const response = await router.fetch(

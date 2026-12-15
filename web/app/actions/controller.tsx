@@ -49,6 +49,7 @@ import {
 import { withEveryShow } from './shows/lists.ts';
 import { robotsTemplate, sitemapEntries, sitemapTemplate } from './sitemap.ts';
 import { VideoPage, VideosPage, videoQuery, videosQuery } from './videos/page.tsx';
+import { appleAppSiteAssociation } from './well-known.ts';
 
 // Pages that run their own query start the App query first, so the two run together. The rest
 // of this controller's actions (assets, health, feeds) don't render a page, so they skip it.
@@ -416,6 +417,12 @@ export default createController(routes, {
           'Cache-Control': 'public, max-age=86400',
           'Content-Type': 'image/png',
         },
+      });
+    },
+
+    appleAppSiteAssociation() {
+      return Response.json(appleAppSiteAssociation(), {
+        headers: { 'Cache-Control': 'public, max-age=3600' },
       });
     },
 

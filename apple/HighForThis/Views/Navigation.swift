@@ -50,17 +50,32 @@ extension RouteLink where Label == Text {
     }
 }
 
+/// A request to reset a tab's stack to `routes` from an incoming Universal Link.
+struct DeepLinkStackRequest: Equatable {
+    let id = UUID()
+    let routes: [Route]
+}
+
 struct BrowseStack<Root: View>: View {
     private let root: Root
     private let showPlayer: (() -> Void)?
+    private let deepLink: DeepLinkStackRequest?
     @State private var path: [PushedRoute] = []
     /// How many pushes the stack has turned away. Its path doesn't change when it turns one away, so this is what
     /// redraws it then.
     @State private var refusedPushes = 0
 
-    init(showPlayer: (() -> Void)? = nil, @ViewBuilder root: () -> Root) {
+    init(
+        showPlayer: (() -> Void)? = nil,
+        deepLink: DeepLinkStackRequest? = nil,
+        @ViewBuilder root: () -> Root
+    ) {
         self.root = root()
         self.showPlayer = showPlayer
+        self.deepLink = deepLink
+        if let deepLink {
+            _path = State(initialValue: Self.pushed(deepLink.routes))
+        }
         #if DEBUG && os(watchOS)
         // XCUI launches a watch app by bundle ID. Seed the stack once with the link WidgetKit would deliver.
         if UITestFixtures.isEnabled, let value = ProcessInfo.processInfo.environment["UI_TEST_WIDGET_URL"],
@@ -84,11 +99,22 @@ struct BrowseStack<Root: View>: View {
                         .environment(\.navigationDepth, pushed.depth)
                 }
         }
+        .onChange(of: deepLink) { _, request in
+            if let request {
+                path = Self.pushed(request.routes)
+            }
+        }
         #if os(watchOS)
         .onOpenURL { url in
             if let link = WatchShowLink(url: url) { path = Self.routes(for: link) }
         }
         #endif
+    }
+
+    private static func pushed(_ routes: [Route]) -> [PushedRoute] {
+        routes.enumerated().map { index, route in
+            PushedRoute(route: route, depth: index + 1)
+        }
     }
 
     #if os(watchOS)

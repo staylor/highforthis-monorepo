@@ -4,6 +4,7 @@ import SwiftUI
 struct ShowDetail: View {
     let id: String
     let title: String
+    @State private var loadedTitle: String?
 
     var body: some View {
         QueryView(ShowQuery(id: id)) { data in
@@ -35,11 +36,12 @@ struct ShowDetail: View {
                 }
                 .listStyle(.plain)
                 .rowLabelSpacing()
+                .onAppear { loadedTitle = show.headline }
             } else {
                 NotFoundView()
             }
         }
-        .detailTitle(title)
+        .detailTitle(loadedTitle ?? title)
     }
 }
 

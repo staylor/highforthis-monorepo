@@ -5,6 +5,10 @@ struct ContentView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var selection = AppTab.shows
     @State private var showingPlayer = false
+    @State private var deepLinks: [AppTab: DeepLinkStackRequest] = [:]
+    #if DEBUG
+    @State private var appliedLaunchURL = false
+    #endif
 
     var body: some View {
         #if os(tvOS)
@@ -13,6 +17,7 @@ struct ContentView: View {
             .onChange(of: player.episode == nil) { _, stopped in
                 if stopped, selection == .nowPlaying { selection = .podcast }
             }
+            .onOpenURL(perform: open)
         #else
         playbackContainer
             .sheet(isPresented: $showingPlayer) {
@@ -23,6 +28,18 @@ struct ContentView: View {
             .onChange(of: player.episode?.id) { _, id in
                 if id == nil { showingPlayer = false }
             }
+            .onOpenURL(perform: open)
+            #if DEBUG
+        .task {
+            if !appliedLaunchURL, UITestFixtures.isEnabled,
+                let raw = ProcessInfo.processInfo.environment["UI_TEST_OPEN_URL"],
+                let url = URL(string: raw)
+            {
+                appliedLaunchURL = true
+                open(url)
+            }
+        }
+            #endif
         #endif
     }
 
@@ -54,26 +71,26 @@ struct ContentView: View {
     private func tabs(showPlayer: (() -> Void)? = nil) -> some View {
         TabView(selection: $selection) {
             Tab(.shows, systemImage: "calendar", value: .shows) {
-                BrowseStack(showPlayer: showPlayer) { ShowList(kind: .upcoming) }
+                BrowseStack(showPlayer: showPlayer, deepLink: deepLinks[.shows]) { ShowList(kind: .upcoming) }
             }
             Tab(.podcast, systemImage: "mic.circle", value: .podcast) {
-                BrowseStack(showPlayer: showPlayer) { PodcastList() }
+                BrowseStack(showPlayer: showPlayer, deepLink: deepLinks[.podcast]) { PodcastList() }
             }
             #if !os(tvOS)
             // tvOS can't open YouTube.
             Tab(.videos, systemImage: "video", value: .videos) {
-                BrowseStack(showPlayer: showPlayer) { VideoList() }
+                BrowseStack(showPlayer: showPlayer, deepLink: deepLinks[.videos]) { VideoList() }
             }
             #endif
             Tab(.posts, systemImage: "note.text", value: .posts) {
-                BrowseStack(showPlayer: showPlayer) { PostList() }
+                BrowseStack(showPlayer: showPlayer, deepLink: deepLinks[.posts]) { PostList() }
             }
             Tab(.showHistory, systemImage: "clock.arrow.circlepath", value: .history) {
-                BrowseStack(showPlayer: showPlayer) { ShowList(kind: .history) }
+                BrowseStack(showPlayer: showPlayer, deepLink: deepLinks[.history]) { ShowList(kind: .history) }
             }
             if statsHaveATab {
                 Tab(.stats, systemImage: "chart.bar.xaxis", value: .stats) {
-                    BrowseStack(showPlayer: showPlayer) { ShowStats() }
+                    BrowseStack(showPlayer: showPlayer, deepLink: deepLinks[.stats]) { ShowStats() }
                 }
             }
             #if os(tvOS)
@@ -112,6 +129,42 @@ struct ContentView: View {
         #else
         true
         #endif
+    }
+
+    private func open(_ url: URL) {
+        guard let link = WebDeepLink(url: url) else { return }
+        showingPlayer = false
+        let destination: (tab: AppTab, routes: [Route])
+        switch link {
+        case .shows:
+            destination = (.shows, [])
+        case .show(let id):
+            destination = (.shows, [.show(id: id, title: "")])
+        case .artist(let slug):
+            destination = (.shows, [.artist(slug: slug, name: "")])
+        case .venue(let slug):
+            destination = (.shows, [.venue(slug: slug, name: "")])
+        case .history:
+            destination = (.history, [])
+        case .stats:
+            destination = statsHaveATab ? (.stats, []) : (.history, [.stats])
+        case .posts:
+            destination = (.posts, [])
+        case .post(let slug):
+            destination = (.posts, [.post(slug: slug, title: "")])
+        case .podcast:
+            destination = (.podcast, [])
+        case .podcastEpisode(let id):
+            destination = (.podcast, [.podcast(id: id, title: "")])
+        case .videos:
+            #if os(tvOS)
+            return
+            #else
+            destination = (.videos, [])
+            #endif
+        }
+        selection = destination.tab
+        deepLinks[destination.tab] = DeepLinkStackRequest(routes: destination.routes)
     }
 }
 

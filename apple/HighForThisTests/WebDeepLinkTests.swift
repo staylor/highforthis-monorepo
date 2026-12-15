@@ -1,0 +1,65 @@
+import Foundation
+import Testing
+
+@testable import HighForThis
+
+struct WebDeepLinkTests {
+    @Test(
+        arguments: [
+            ("https://highforthis.com", WebDeepLink.shows),
+            ("https://highforthis.com/", .shows),
+            ("https://www.highforthis.com/shows", .shows),
+            ("https://highforthis.com/shows/list", .shows),
+            ("https://highforthis.com/es", .shows),
+            ("https://highforthis.com/fr/shows/", .shows),
+            ("https://highforthis.com/shows/history", .history),
+            ("https://highforthis.com/shows/history/2025", .history),
+            ("https://highforthis.com/es/shows/history/2024", .history),
+            ("https://highforthis.com/shows/stats", .stats),
+            ("https://highforthis.com/shows/stats/artist", .stats),
+            ("https://highforthis.com/fr/shows/stats/venue", .stats),
+            ("https://highforthis.com/shows/show-2025-0", .show(id: "show-2025-0")),
+            ("https://highforthis.com/es/shows/show-2025-0", .show(id: "show-2025-0")),
+            ("https://highforthis.com/artist/sample-artist", .artist(slug: "sample-artist")),
+            ("https://highforthis.com/fr/artist/wilco", .artist(slug: "wilco")),
+            ("https://highforthis.com/venue/sample-hall", .venue(slug: "sample-hall")),
+            ("https://highforthis.com/posts", .posts),
+            ("https://highforthis.com/post/best-of-2024", .post(slug: "best-of-2024")),
+            ("https://highforthis.com/es/post/best-of-2024", .post(slug: "best-of-2024")),
+            ("https://highforthis.com/podcast", .podcast),
+            ("https://highforthis.com/podcast/podcast-0", .podcastEpisode(id: "podcast-0")),
+            ("https://highforthis.com/videos", .videos),
+            ("https://highforthis.com/videos/2024", .videos),
+            ("https://highforthis.com/video/dead-and-company", .videos),
+        ] as [(String, WebDeepLink)]
+    )
+    func mapsPublicWebPathsAcrossLanguages(raw: String, expected: WebDeepLink) throws {
+        let url = try #require(URL(string: raw))
+        #expect(WebDeepLink(url: url) == expected)
+    }
+
+    @Test(
+        arguments: [
+            "https://example.com/shows",
+            "highforthis://shows?id=show-1",
+            "https://highforthis.com/admin",
+            "https://highforthis.com/admin/post/1",
+            "https://highforthis.com/login",
+            "https://highforthis.com/graphql",
+            "https://highforthis.com/podcast.xml",
+            "https://highforthis.com/sitemap.xml",
+            "https://highforthis.com/robots.txt",
+            "https://highforthis.com/llms.txt",
+            "https://highforthis.com/og/en/shows.png",
+            "https://highforthis.com/.well-known/apple-app-site-association",
+            "https://highforthis.com/shows/stats/unknown",
+            "https://highforthis.com/shows/history/not-a-year",
+            "https://highforthis.com/videos/not-a-year",
+            "https://highforthis.com/unknown/section",
+        ]
+    )
+    func rejectsAdminFeedAssetAndExternalUrls(raw: String) throws {
+        let url = try #require(URL(string: raw))
+        #expect(WebDeepLink(url: url) == nil)
+    }
+}

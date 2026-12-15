@@ -5,6 +5,7 @@ import SwiftUI
 struct VenueDetail: View {
     let slug: String
     let name: String
+    @State private var loadedName: String?
 
     var body: some View {
         QueryView(VenueQuery(slug: slug)) { data in
@@ -46,11 +47,12 @@ struct VenueDetail: View {
                     )
                 }
                 .listStyle(.plain)
+                .onAppear { loadedName = venue.name }
             } else {
                 NotFoundView()
             }
         }
-        .detailTitle(name)
+        .detailTitle(loadedName ?? name)
     }
 }
 

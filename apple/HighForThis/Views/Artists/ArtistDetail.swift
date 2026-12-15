@@ -4,6 +4,7 @@ import SwiftUI
 struct ArtistDetail: View {
     let slug: String
     let name: String
+    @State private var loadedName: String?
 
     var body: some View {
         QueryView(ArtistQuery(slug: slug)) { data in
@@ -41,11 +42,12 @@ struct ArtistDetail: View {
                     )
                 }
                 .listStyle(.plain)
+                .onAppear { loadedName = artist.name }
             } else {
                 NotFoundView()
             }
         }
-        .detailTitle(name)
+        .detailTitle(loadedName ?? name)
     }
 }
 
