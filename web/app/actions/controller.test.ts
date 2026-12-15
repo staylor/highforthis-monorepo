@@ -104,6 +104,40 @@ describe('root controller', () => {
     assert.equal(fetch.mock.calls.length, 0);
   });
 
+  it('serves /.well-known/assetlinks.json for Android App Links without touching GraphQL', async (t) => {
+    const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ data: {} }));
+    const env: NodeJS.ProcessEnv = { ...process.env };
+    delete env.ANDROID_SHA256_CERT_FINGERPRINTS;
+    t.mock.property(process, 'env', env);
+
+    const unconfigured = await router.fetch(new URL(routes.assetLinks.href(), origin));
+    assert.equal(unconfigured.status, 200);
+    assert.match(unconfigured.headers.get('content-type') ?? '', /^application\/json/);
+    assert.equal(unconfigured.headers.get('cache-control'), 'no-store');
+    assert.deepEqual(await unconfigured.json(), []);
+
+    const fp1 =
+      '14:6D:E9:83:C5:73:06:50:D8:EE:B9:95:2F:34:FC:64:16:A0:83:42:E6:1D:BE:A8:8A:04:96:B2:3F:CF:44:E5';
+    const fp2LowerHex = 'aa'.repeat(32);
+    const fp2Normalized = Array.from({ length: 32 }, () => 'AA').join(':');
+    env.ANDROID_SHA256_CERT_FINGERPRINTS = `${fp1}, ${fp2LowerHex} ${fp1} invalid-token`;
+    const configured = await router.fetch(new URL(routes.assetLinks.href(), origin));
+    assert.equal(configured.status, 200);
+    assert.equal(configured.headers.get('cache-control'), 'public, max-age=3600');
+    assert.deepEqual(await configured.json(), [
+      {
+        relation: ['delegate_permission/common.handle_all_urls'],
+        target: {
+          namespace: 'android_app',
+          package_name: 'com.highforthis',
+          sha256_cert_fingerprints: [fp1, fp2Normalized],
+        },
+      },
+    ]);
+    await settle();
+    assert.equal(fetch.mock.calls.length, 0);
+  });
+
   it('serves browser modules without touching GraphQL', async (t) => {
     const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ data: {} }));
     const response = await router.fetch(

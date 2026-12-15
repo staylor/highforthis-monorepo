@@ -1,6 +1,8 @@
 import { TRANSLATED_LOCALES } from '#/lib/locales.ts';
 
 const APPLE_APP_ID = 'LQR2VDPY65.com.scottctaylor.HighForThis';
+const ANDROID_PACKAGE_NAME = 'com.highforthis';
+const HEX_64 = /^[0-9A-F]{64}$/;
 
 /**
  * The pages the app has a screen for, as Apple's patterns: `*` is any run of characters and `?` any
@@ -42,4 +44,45 @@ export function appleAppSiteAssociation() {
       ],
     },
   };
+}
+
+function normalizeSha256Fingerprint(token: string): string | null {
+  const hex = token.replaceAll(':', '').toUpperCase();
+  if (!HEX_64.test(hex)) {
+    return null;
+  }
+  return hex.match(/.{2}/g)!.join(':');
+}
+
+/**
+ * Android Digital Asset Links statement list (`/.well-known/assetlinks.json`), read from
+ * comma- or whitespace-separated SHA-256 certificate fingerprints in
+ * `ANDROID_SHA256_CERT_FINGERPRINTS`.
+ */
+export function androidAssetLinks(env: NodeJS.ProcessEnv = process.env) {
+  const raw = env.ANDROID_SHA256_CERT_FINGERPRINTS?.trim();
+  if (!raw) {
+    return [];
+  }
+  const fingerprints = [
+    ...new Set(
+      raw
+        .split(/[\s,]+/)
+        .map((token) => normalizeSha256Fingerprint(token))
+        .filter((fingerprint): fingerprint is string => fingerprint !== null)
+    ),
+  ];
+  if (fingerprints.length === 0) {
+    return [];
+  }
+  return [
+    {
+      relation: ['delegate_permission/common.handle_all_urls'],
+      target: {
+        namespace: 'android_app',
+        package_name: ANDROID_PACKAGE_NAME,
+        sha256_cert_fingerprints: fingerprints,
+      },
+    },
+  ];
 }

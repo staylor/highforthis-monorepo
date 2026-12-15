@@ -35,6 +35,7 @@ pnpm web:dev   # just this app
 | `TOKEN_SECRET` | Admin session cookie secret; required in production and on Railway (development and tests have a default) |
 | `PASSWORD_LOGIN_ENABLED` | Set to `false` to sign in with passkeys only; must match `graphql` |
 | `SIGN_IN_RATE_LIMITS` | Set to `off` to stop limiting sign-ins per address, as the end-to-end tests do |
+| `ANDROID_SHA256_CERT_FINGERPRINTS` | Comma- or whitespace-separated SHA-256 signing certificate fingerprints published at `/.well-known/assetlinks.json` for Android App Links (`com.highforthis`) |
 | `OPENOBSERVE_URL`, `OPENOBSERVE_USER`, `OPENOBSERVE_PASSWORD` | OpenObserve's address and credentials, for the admin dashboard's page views |
 | `OPENOBSERVE_ORG` | OpenObserve organization the dashboard searches (default: `default`) |
 | `OPENOBSERVE_RUM_APPLICATION_ID` | OpenObserve RUM application ID; setting any required RUM variable enables browser monitoring |

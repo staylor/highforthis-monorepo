@@ -52,6 +52,7 @@ export const routes = route({
   sitemap: get('/sitemap.xml'),
   llms: get('/llms.txt'),
   appleAppSiteAssociation: get('/.well-known/apple-app-site-association'),
+  assetLinks: get('/.well-known/assetlinks.json'),
   // Signing in to the admin, with an optional error to show: unauthorized, failed or throttled
   login: form('/login(/:error)'),
   // Each form route is a GET page and its POST.

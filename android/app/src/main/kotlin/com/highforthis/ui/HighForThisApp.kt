@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,6 +60,7 @@ import com.highforthis.core.api.ShowFilter
 import com.highforthis.core.api.ShowKind
 import com.highforthis.core.api.VideoFeed
 import com.highforthis.core.model.QueryState
+import com.highforthis.core.model.WebDeepLinkDestination
 import com.highforthis.core.playback.PodcastPlayer
 import com.highforthis.ui.components.MiniPlayerBar
 import com.highforthis.ui.components.NowPlayingSheet
@@ -95,15 +97,23 @@ private fun routeStateKey(
 
 private fun rootStateKey(tab: TopTab): String = "root:${tab.name}"
 
+data class DeepLinkRequest(
+    val id: Long,
+    val destination: WebDeepLinkDestination,
+)
+
 @Composable
 fun HighForThisRoot(
     client: HighForThisClient,
     player: PodcastPlayer,
     freshnessGeneration: Int,
     modifier: Modifier = Modifier,
+    deepLink: DeepLinkRequest? = null,
+    onDeepLinkHandled: (Long) -> Unit = {},
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(TopTab.SHOWS) }
     var showNowPlaying by rememberSaveable { mutableStateOf(false) }
+    var handledDeepLinkId by rememberSaveable { mutableLongStateOf(0L) }
     val saveableStateHolder = rememberSaveableStateHolder()
     val tabRootStates = remember(client) { TabRootStates(client) }
 
@@ -134,6 +144,79 @@ fun HighForThisRoot(
             if (!wideLayout && selectedTab == TopTab.STATS) {
                 selectedTab = TopTab.HISTORY
             }
+        }
+
+        LaunchedEffect(deepLink?.id, wideLayout) {
+            val request = deepLink ?: return@LaunchedEffect
+            if (request.id == handledDeepLinkId) return@LaunchedEffect
+            handledDeepLinkId = request.id
+
+            fun openOnTab(
+                tab: TopTab,
+                route: Route? = null,
+            ) {
+                val stack = backStacks.getValue(tab)
+                for (i in stack.indices.reversed()) {
+                    saveableStateHolder.removeState(routeStateKey(tab, i, stack[i]))
+                }
+                stack.clear()
+                if (route != null) {
+                    stack.add(route)
+                }
+                selectedTab = tab
+                showNowPlaying = false
+            }
+
+            when (val destination = request.destination) {
+                WebDeepLinkDestination.Shows -> {
+                    openOnTab(TopTab.SHOWS)
+                }
+
+                is WebDeepLinkDestination.ShowDetail -> {
+                    openOnTab(TopTab.SHOWS, Route.ShowDetail(id = destination.id, title = ""))
+                }
+
+                is WebDeepLinkDestination.ArtistDetail -> {
+                    openOnTab(TopTab.SHOWS, Route.ArtistDetail(slug = destination.slug, name = ""))
+                }
+
+                is WebDeepLinkDestination.VenueDetail -> {
+                    openOnTab(TopTab.SHOWS, Route.VenueDetail(slug = destination.slug, name = ""))
+                }
+
+                WebDeepLinkDestination.History -> {
+                    openOnTab(TopTab.HISTORY)
+                }
+
+                WebDeepLinkDestination.Stats -> {
+                    if (wideLayout) {
+                        openOnTab(TopTab.STATS)
+                    } else {
+                        openOnTab(TopTab.HISTORY, Route.Stats)
+                    }
+                }
+
+                WebDeepLinkDestination.Posts -> {
+                    openOnTab(TopTab.POSTS)
+                }
+
+                is WebDeepLinkDestination.PostDetail -> {
+                    openOnTab(TopTab.POSTS, Route.PostDetail(slug = destination.slug, title = ""))
+                }
+
+                WebDeepLinkDestination.Podcast -> {
+                    openOnTab(TopTab.PODCAST)
+                }
+
+                is WebDeepLinkDestination.PodcastDetail -> {
+                    openOnTab(TopTab.PODCAST, Route.PodcastDetail(id = destination.id, title = ""))
+                }
+
+                WebDeepLinkDestination.Videos -> {
+                    openOnTab(TopTab.VIDEOS)
+                }
+            }
+            onDeepLinkHandled(request.id)
         }
 
         val currentStack = backStacks.getValue(selectedTab)

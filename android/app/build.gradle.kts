@@ -90,7 +90,13 @@ dependencies {
 
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4.accessibility)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.espresso.core)
+
+    constraints {
+        // Align Guava's runtime annotation version with Espresso 3.7.0 for AGP consistent resolution.
+        implementation(libs.errorprone.annotations)
+    }
 }

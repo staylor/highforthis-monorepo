@@ -1,6 +1,7 @@
 package com.highforthis
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -10,15 +11,21 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.highforthis.core.api.HighForThisClient
+import com.highforthis.core.model.WebDeepLink
 import com.highforthis.core.playback.PodcastPlayerRegistry
 import com.highforthis.core.settings.AppLanguage
+import com.highforthis.ui.DeepLinkRequest
 import com.highforthis.ui.HighForThisRoot
 import com.highforthis.ui.theme.Appearance
 import com.highforthis.ui.theme.HighForThisTheme
 
 class MainActivity : ComponentActivity() {
+    private var nextDeepLinkId = 1L
+    private val deepLinkState = mutableStateOf<DeepLinkRequest?>(null)
+
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLanguage.attach(newBase))
     }
@@ -28,6 +35,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         val forcedDark = configureLaunchOptions(intent, isInitialLaunch = savedInstanceState == null)
+        if (savedInstanceState == null) {
+            enqueueDeepLink(intent)
+        }
         val app = application as HighForThisApplication
         val client = HighForThisClient.shared
         val player = PodcastPlayerRegistry.shared(applicationContext)
@@ -53,13 +63,32 @@ class MainActivity : ComponentActivity() {
                 )
             }
             val freshnessGeneration by app.freshnessPolicy.generation.collectAsStateWithLifecycle()
+            val deepLink = deepLinkState.value
             HighForThisTheme(darkTheme = darkTheme) {
                 HighForThisRoot(
                     client = client,
                     player = player,
                     freshnessGeneration = freshnessGeneration,
+                    deepLink = deepLink,
+                    onDeepLinkHandled = { handledId ->
+                        if (deepLinkState.value?.id == handledId) {
+                            deepLinkState.value = null
+                        }
+                    },
                 )
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        configureLaunchOptions(intent, isInitialLaunch = false)
+        enqueueDeepLink(intent)
+    }
+
+    private fun enqueueDeepLink(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_VIEW) return
+        val destination = WebDeepLink.parse(intent.dataString) ?: return
+        deepLinkState.value = DeepLinkRequest(id = nextDeepLinkId++, destination = destination)
     }
 }
