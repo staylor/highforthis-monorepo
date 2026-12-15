@@ -2,6 +2,7 @@ package com.highforthis.wear
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
 import androidx.core.net.toUri
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -291,6 +293,71 @@ class WearNavigationTests {
         scrollAndClick("watch-posts")
         scrollAndClick("post-post-0")
         waitForText("A second listen")
+    }
+
+    private fun boundsOf(tag: String): Rect = composeRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+
+    /** The clock covers the top of the screen, which is also where a round one is narrow. */
+    private fun assertStartsBelowTheClock(tag: String) {
+        waitForTag(tag)
+        val top =
+            boundsOf(tag).top /
+                composeRule
+                    .onRoot()
+                    .fetchSemanticsNode()
+                    .size.height
+        assertTrue("$tag starts $top of the way down", top >= 0.125f)
+    }
+
+    /** A line of text is wider than a round screen is in its last fifth. */
+    private fun assertEndsAboveTheRoundEdge(tag: String) {
+        waitForTag(tag)
+        repeat(3) {
+            composeRule.onRoot().performTouchInput { swipeUp() }
+            composeRule.waitForIdle()
+        }
+        val bottom =
+            boundsOf(tag).bottom /
+                composeRule
+                    .onRoot()
+                    .fetchSemanticsNode()
+                    .size.height
+        assertTrue("$tag ends $bottom of the way down", bottom <= 0.775f)
+    }
+
+    @Test
+    fun postKeepsClearOfTheRoundEdge() {
+        launch()
+        scrollAndClick("watch-posts")
+        scrollAndClick("post-post-0")
+        assertStartsBelowTheClock("detail-header")
+        assertEndsAboveTheRoundEdge("post-block-6")
+    }
+
+    @Test
+    fun episodeKeepsClearOfTheRoundEdge() {
+        launch()
+        scrollAndClick("watch-podcasts")
+        scrollAndClick("podcast-podcast-0")
+        assertStartsBelowTheClock("detail-header")
+        scrollAndClick("episode-play-pause")
+        waitForTag("playback-position")
+        assertEndsAboveTheRoundEdge("episode-description")
+    }
+
+    @Test
+    fun showKeepsClearOfTheClock() {
+        launch()
+        scrollAndClick("watch-shows")
+        scrollAndClick("show-show-2025-0")
+        assertStartsBelowTheClock("detail-header")
+    }
+
+    @Test
+    fun failureKeepsClearOfTheClock() {
+        launch(fixtureScenario = UITestFixtures.SCENARIO_GRAPHQL_ERROR)
+        scrollAndClick("watch-shows")
+        assertStartsBelowTheClock("failed-header")
     }
 
     @Test
