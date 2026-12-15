@@ -237,16 +237,18 @@ jobs:
             cat /tmp/emulator.log || true
             exit 1
           fi
+          # The emulator's own post-boot setup can briefly cycle adbd right after boot_completed=1.
+          adb wait-for-device
           if [ "$UNPLUG_BATTERY" = "true" ]; then
-            adb shell dumpsys battery unplug
-            adb shell settings put system screen_off_timeout 600000
+            adb wait-for-device shell dumpsys battery unplug
+            adb wait-for-device shell settings put system screen_off_timeout 600000
           fi
-          adb shell settings put global window_animation_scale 0
-          adb shell settings put global transition_animation_scale 0
-          adb shell settings put global animator_duration_scale 0
-          adb shell am wait-for-broadcast-idle >/dev/null 2>&1 || true
-          adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
-          adb shell input keyevent KEYCODE_WAKEUP
+          adb wait-for-device shell settings put global window_animation_scale 0
+          adb wait-for-device shell settings put global transition_animation_scale 0
+          adb wait-for-device shell settings put global animator_duration_scale 0
+          adb wait-for-device shell am wait-for-broadcast-idle >/dev/null 2>&1 || true
+          adb wait-for-device shell wm dismiss-keyguard >/dev/null 2>&1 || true
+          adb wait-for-device shell input keyevent KEYCODE_WAKEUP
           cd android
           ./gradlew "${MODULE}:connectedDebugAndroidTest"
       - name: Upload test reports on failure

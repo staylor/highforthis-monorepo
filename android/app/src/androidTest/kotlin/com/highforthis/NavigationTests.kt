@@ -458,6 +458,11 @@ class NavigationTests {
         composeRule.onNodeWithTag("back-button").performClick()
         waitForTag("show-show-2025-0")
 
+        // Recreate the activity (as on rotation or language change) and verify the next App Link still routes.
+        scenario?.recreate()
+        composeRule.waitForIdle()
+        waitForTag("show-show-2025-0")
+
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         scenario?.onActivity { activity ->
             instrumentation.callActivityOnNewIntent(
