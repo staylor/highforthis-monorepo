@@ -22,10 +22,18 @@ const tab = css({
   letterSpacing: '0.025em',
   textTransform: 'uppercase',
   '@media (width < 24rem)': { ...text.xs, letterSpacing: 0 },
+  '@media (forced-colors: active)': { borderBottomStyle: 'none' },
   color: 'var(--muted)',
   ...colorTransition,
   '&:hover': { color: 'light-dark(var(--neutral-900), #fff)' },
-  '&[aria-current="page"]': { borderBottomColor: 'var(--pink)', color: 'var(--pink-text)' },
+  '&[aria-current="page"]': {
+    borderBottomColor: 'var(--pink)',
+    color: 'var(--pink-text)',
+    '@media (forced-colors: active)': {
+      borderBottomStyle: 'solid',
+      borderBottomColor: 'Highlight',
+    },
+  },
 });
 
 /** The shows' pages: what's coming up, what we've been to, and who and where we've seen most. */

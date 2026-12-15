@@ -81,6 +81,7 @@ const closeButton = css({
   cursor: 'pointer',
   alignItems: 'center',
   justifyContent: 'center',
+  border: '1px solid transparent',
   borderRadius: '9999px',
   color: 'var(--dark)',
   ...colorTransition,
@@ -109,6 +110,7 @@ const itemStyle = css({
   flexDirection: 'column',
   justifyContent: 'flex-start',
   overflow: 'hidden',
+  border: '1px solid transparent',
   backgroundColor: 'var(--zinc-50)',
   textAlign: 'left',
 });
@@ -281,7 +283,7 @@ export function PickerModal(
         <button
           type="button"
           aria-label={closeLabel}
-          mix={[closeButton, on('click', () => onClose())]}
+          mix={[closeButton, on('click', () => (dialog?.open ? dialog.close() : onClose()))]}
         >
           <Icon name="close" size="1rem" />
         </button>

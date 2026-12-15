@@ -166,6 +166,7 @@ const closeButton = css({
   height: '2.5rem',
   alignItems: 'center',
   justifyContent: 'center',
+  border: '1px solid transparent',
   borderRadius: '9999px',
   backgroundColor: 'rgb(255 255 255 / 0.12)',
   color: '#fff',
@@ -187,9 +188,15 @@ export const VideoTile = clientEntry(
     // The video that's playing. Client navigation keeps this where the next page has a video in
     // the same place, and that one hasn't been asked to play.
     let playing: string | undefined;
+    let playerDialog: HTMLDialogElement | null = null;
 
     const close = () => {
+      // If the user already reopened the dialog before the queued `close` event ran, keep it open
+      if (playerDialog?.open) {
+        return;
+      }
       playing = undefined;
+      playerDialog = null;
       handle.update();
     };
 
@@ -212,6 +219,9 @@ export const VideoTile = clientEntry(
                 }
                 event.preventDefault();
                 playing = dataId;
+                if (playerDialog && !playerDialog.open) {
+                  playerDialog.showModal();
+                }
                 handle.update();
               }),
             ]}
@@ -244,7 +254,12 @@ export const VideoTile = clientEntry(
                 dialog,
                 // Modal, so the keyboard stays in it and Escape closes it. It opens on its
                 // button: the keys the player takes for itself include Escape.
-                ref((node: HTMLDialogElement) => node.showModal()),
+                ref((node: HTMLDialogElement) => {
+                  playerDialog = node;
+                  if (!node.open) {
+                    node.showModal();
+                  }
+                }),
                 // However it's closed, the player goes with it, and so does the sound
                 on('close', close),
                 on('click', (event) => {

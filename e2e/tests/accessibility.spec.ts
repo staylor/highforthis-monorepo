@@ -106,6 +106,182 @@ test.describe('public site accessibility', () => {
     await page.getByRole('button', { name: 'Menu' }).click();
     await expectAccessible(page, '/shows (mobile menu open)');
   });
+
+  test('reflows cleanly at 320px width (WCAG 1.4.10) across every public and detail route in en, es, and fr', async ({
+    page,
+    request,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    const sitemap = await request.get('/sitemap.xml');
+    expect(sitemap.ok()).toBe(true);
+    const details = await sampleDetailPaths(await sitemap.text());
+    expect(details.length).toBeGreaterThan(0);
+
+    const englishPaths = [
+      '/',
+      '/shows',
+      '/shows/history',
+      '/shows/stats/artist',
+      '/shows/stats/venue',
+      '/posts',
+      '/videos',
+      '/podcast',
+      ...details,
+    ];
+    const localizedPaths = ['', '/es', '/fr'].flatMap((prefix) =>
+      englishPaths.map((path) => (prefix ? (path === '/' ? prefix : `${prefix}${path}`) : path))
+    );
+
+    for (const path of localizedPaths) {
+      const response = await page.goto(path);
+      expect(response?.status(), path).toBe(200);
+      const reflow = await page.evaluate(() => {
+        const scrollWidth = document.documentElement.scrollWidth;
+        if (scrollWidth <= 320) {
+          return { scrollWidth, culprits: [] as string[] };
+        }
+        const culprits: string[] = [];
+        for (const el of document.querySelectorAll<HTMLElement>('body *')) {
+          const rect = el.getBoundingClientRect();
+          if (rect.right > 320.5) {
+            const tag = el.tagName.toLowerCase();
+            const id = el.id ? `#${el.id}` : '';
+            const text = (el.textContent ?? '').trim().slice(0, 32);
+            culprits.push(`${tag}${id} (right=${Math.round(rect.right)}, "${text}")`);
+            if (culprits.length >= 5) break;
+          }
+        }
+        return { scrollWidth, culprits };
+      });
+      expect(
+        reflow.scrollWidth,
+        `${path} overflowed 320px (${reflow.scrollWidth}px): ${reflow.culprits.join(', ')}`
+      ).toBeLessThanOrEqual(320);
+    }
+  });
+
+  test('supports keyboard skip-link navigation and restores focus after closing video modal dialogs', async ({
+    page,
+  }) => {
+    await page.goto('/shows');
+    await hydrated(page);
+
+    // First Tab lands on the skip link, which becomes visible on screen
+    await page.keyboard.press('Tab');
+    const skipLink = page.locator('a[href="#main"]');
+    await expect(skipLink).toBeFocused();
+    const skipBox = await skipLink.boundingBox();
+    expect(skipBox?.width ?? 0).toBeGreaterThan(24);
+    expect(skipBox?.height ?? 0).toBeGreaterThan(24);
+
+    // Activating the skip link focuses <main id="main">, and the next Tab enters <main>'s first link
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#main')).toBeFocused();
+    await page.keyboard.press('Tab');
+    const insideMain = await page.evaluate(() => document.activeElement?.closest('#main') !== null);
+    expect(insideMain, 'next Tab after skip link enters <main>').toBe(true);
+
+    // VideoTile modal dialog: Enter opens modal, traps Tab inside <dialog>, and restores focus on Escape and Close
+    await page.goto('/videos');
+    await hydrated(page);
+    const firstTile = page.locator('main a[aria-label^="Play "]').first();
+    await firstTile.focus();
+    await expect(firstTile).toBeFocused();
+
+    await page.keyboard.press('Enter');
+    const dialog = page.locator('dialog[open]');
+    await expect(dialog).toBeVisible();
+    const closeButton = dialog.getByRole('button', { name: 'Close' });
+    await expect(closeButton).toBeFocused();
+
+    // Navigate within the modal dialog's links/close button; outside page controls stay inert
+    for (const key of ['Shift+Tab', 'Shift+Tab', 'Tab', 'Tab'] as const) {
+      await page.keyboard.press(key);
+      const leakedOutside = await page.evaluate(() => {
+        const active = document.activeElement;
+        return Boolean(
+          active && active !== document.body && active.closest('dialog[open]') === null
+        );
+      });
+      expect(leakedOutside, `${key} never escapes modal <dialog> to inert page`).toBe(false);
+    }
+    await expect(closeButton).toBeFocused();
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(firstTile).toBeFocused();
+
+    // Reopen and dismiss via the Close button with Enter
+    await page.keyboard.press('Enter');
+    await expect(closeButton).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(dialog).toHaveCount(0);
+    await expect(firstTile).toBeFocused();
+  });
+
+  test('renders custom controls visibly and meets WCAG 2.2 AA in Forced Colors Mode', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+
+    for (const path of [
+      '/',
+      '/shows',
+      '/shows/stats/artist',
+      '/shows/stats/venue',
+      '/posts',
+      '/videos',
+      '/podcast',
+    ]) {
+      await page.goto(path);
+      await expectAccessible(page, `${path} (forced-colors)`);
+    }
+
+    // Verify custom controls (DarkMode switch thumb, ShowsNav underline, and Stats pill tab) retain visible system borders/colors
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/shows/stats/artist');
+    await hydrated(page);
+
+    const controlStyles = await page.evaluate(() => {
+      const track = document.querySelector<HTMLElement>('input#dark-mode + div');
+      const activeTab = document.querySelector<HTMLElement>(
+        'main a[href="/shows/stats/artist"][aria-current="page"]'
+      );
+      const inactiveTab = document.querySelector<HTMLElement>(
+        'main a[href="/shows/stats/venue"]:not([aria-current])'
+      );
+      const activeShowsTab = document.querySelector<HTMLElement>(
+        'nav[aria-label="Shows"] a[aria-current="page"]'
+      );
+      const inactiveShowsTab = document.querySelector<HTMLElement>(
+        'nav[aria-label="Shows"] a:not([aria-current])'
+      );
+      const thumbBg = track ? getComputedStyle(track, '::before').backgroundColor : '';
+      const trackBorder = track ? getComputedStyle(track).borderTopWidth : '';
+      const activeTabBorder = activeTab ? getComputedStyle(activeTab).borderTopColor : '';
+      const inactiveTabBorder = inactiveTab ? getComputedStyle(inactiveTab).borderTopColor : '';
+      const activeShowsStyle = activeShowsTab
+        ? getComputedStyle(activeShowsTab).borderBottomStyle
+        : '';
+      const inactiveShowsStyle = inactiveShowsTab
+        ? getComputedStyle(inactiveShowsTab).borderBottomStyle
+        : '';
+      return {
+        thumbBg,
+        trackBorder,
+        activeTabBorder,
+        inactiveTabBorder,
+        activeShowsStyle,
+        inactiveShowsStyle,
+      };
+    });
+
+    expect(controlStyles.trackBorder).toBe('1px');
+    expect(controlStyles.thumbBg).not.toBe('rgba(0, 0, 0, 0)');
+    expect(controlStyles.activeTabBorder).not.toBe(controlStyles.inactiveTabBorder);
+    expect(controlStyles.activeShowsStyle).toBe('solid');
+    expect(controlStyles.inactiveShowsStyle).toBe('none');
+  });
 });
 
 test.describe('admin accessibility', () => {
@@ -131,5 +307,39 @@ test.describe('admin accessibility', () => {
       expect(response?.status(), path).toBe(200);
       await expectAccessible(page, path);
     }
+  });
+
+  test('traps and restores keyboard focus on the admin media PickerDialog and passes forced-colors checks', async ({
+    page,
+  }) => {
+    await page.goto('/admin/post/add');
+    await hydrated(page);
+
+    const openPicker = page.getByRole('button', { name: 'Set Featured Media' });
+    await openPicker.focus();
+    await expect(openPicker).toBeFocused();
+
+    await page.keyboard.press('Enter');
+    const picker = page.getByRole('dialog', { name: 'Media' });
+    await expect(picker).toBeVisible();
+
+    const focusedInPicker = await page.evaluate(
+      () => document.activeElement?.closest('dialog[open]') !== null
+    );
+    expect(focusedInPicker, 'initial focus moves inside PickerDialog').toBe(true);
+
+    await page.keyboard.press('Escape');
+    await expect(picker).toBeHidden();
+    await expect(openPicker).toBeFocused();
+
+    // Reopen and dismiss via the Close button
+    await page.keyboard.press('Enter');
+    await expect(picker).toBeVisible();
+    await picker.getByRole('button', { name: 'Close' }).click();
+    await expect(picker).toBeHidden();
+    await expect(openPicker).toBeFocused();
+
+    await page.emulateMedia({ forcedColors: 'active' });
+    await expectAccessible(page, '/admin/post/add (forced-colors)');
   });
 });

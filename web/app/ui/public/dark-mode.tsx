@@ -107,6 +107,9 @@ export const DarkMode = clientEntry(
               borderRadius: '9999px',
               border: '1px solid light-dark(var(--neutral-200), rgb(255 255 255 / 0.1))',
               backgroundColor: 'light-dark(var(--neutral-200), var(--surface-dark-card))',
+              '@media (forced-colors: active)': {
+                borderColor: 'ButtonText',
+              },
               ...colorTransition,
               transitionDuration: '300ms',
               '&::before': {
@@ -121,10 +124,16 @@ export const DarkMode = clientEntry(
                 backgroundColor: '#fff',
                 boxShadow: 'var(--shadow-sm)',
                 transition: 'translate 300ms var(--ease)',
+                '@media (forced-colors: active)': {
+                  backgroundColor: 'ButtonText',
+                },
               },
               ':checked + &::before': {
                 translate: '1.5rem 0',
                 backgroundColor: 'var(--pink)',
+                '@media (forced-colors: active)': {
+                  backgroundColor: 'Highlight',
+                },
               },
               ':focus-visible + &': { outline: '2px solid var(--pink)', outlineOffset: '2px' },
             })}
