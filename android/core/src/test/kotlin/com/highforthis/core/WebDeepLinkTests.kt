@@ -2,8 +2,12 @@ package com.highforthis.core
 
 import com.highforthis.core.model.WebDeepLink
 import com.highforthis.core.model.WebDeepLinkDestination
+import com.highforthis.core.model.formatLocales
+import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WebDeepLinkTests {
@@ -40,7 +44,7 @@ class WebDeepLinkTests {
                     WebDeepLinkDestination.PodcastDetail("podcast-0"),
                 "https://highforthis.com/videos" to WebDeepLinkDestination.Videos,
                 "https://highforthis.com/videos/2025" to WebDeepLinkDestination.Videos,
-                "https://highforthis.com/es/video/live-set" to WebDeepLinkDestination.Videos,
+                "https://highforthis.com/es/videos/2025" to WebDeepLinkDestination.Videos,
             )
 
         for ((url, expected) in cases) {
@@ -70,6 +74,9 @@ class WebDeepLinkTests {
                 "https://highforthis.com/.well-known/assetlinks.json",
                 "https://highforthis.com/og/en/posts.png",
                 "https://highforthis.com/videos/not-a-year",
+                // The app has a list of videos and no screen for one, so its page stays in the browser.
+                "https://highforthis.com/video/live-set",
+                "https://highforthis.com/es/video/live-set",
                 "https://highforthis.com/shows/history/not-a-year",
                 "https://highforthis.com/shows/history/2025/page",
                 "https://highforthis.com/shows/stats/nope",
@@ -77,6 +84,36 @@ class WebDeepLinkTests {
 
         for (url in rejected) {
             assertNull("Expected null for $url", WebDeepLink.parse(url))
+        }
+    }
+
+    /**
+     * The phone app's manifest lists by hand the paths that open it. Each is one the app has a screen for, and a
+     * language the catalog adds needs its own lines there, the same as English has.
+     */
+    @Test
+    fun theManifestClaimsThePagesTheAppShowsInEveryLanguage() {
+        val manifest = File("../app/src/main/AndroidManifest.xml").readText()
+        val claims =
+            Regex("""<data android:(path|pathPrefix)="([^"]+)" />""")
+                .findAll(manifest)
+                .map { it.groupValues[1] to it.groupValues[2] }
+                .toSet()
+        val languages = formatLocales.keys - "en"
+        val english = claims.filter { (_, path) -> languages.none { path == "/$it" || path.startsWith("/$it/") } }
+        assertTrue("The manifest claims the home page", ("path" to "/") in english)
+
+        for (language in languages) {
+            val expected =
+                english.map { (kind, path) -> kind to if (path == "/") "/$language" else "/$language$path" } +
+                    ("path" to "/$language/")
+            val claimed = claims.filter { (_, path) -> path == "/$language" || path.startsWith("/$language/") }
+            assertEquals("The manifest's paths in $language", expected.toSet(), claimed.toSet())
+        }
+        for ((kind, path) in claims) {
+            // A prefix is claimed for the pages under it, such as an artist's.
+            val page = if (kind == "pathPrefix") path + (if (path.endsWith("/videos/")) "2025" else "sample") else path
+            assertNotNull("The app has a screen for $page", WebDeepLink.parse("https://highforthis.com$page"))
         }
     }
 }

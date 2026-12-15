@@ -123,10 +123,6 @@ object WebDeepLink {
                         if (isYear(second)) WebDeepLinkDestination.Videos else null
                     }
 
-                    "video" -> {
-                        WebDeepLinkDestination.Videos
-                    }
-
                     else -> {
                         null
                     }
