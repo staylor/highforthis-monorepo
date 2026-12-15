@@ -60,6 +60,7 @@ import com.highforthis.ui.components.RetryBanner
 import com.highforthis.ui.components.RowLabel
 import com.highforthis.ui.components.SettingsMenu
 import com.highforthis.ui.components.YearFilterButton
+import com.highforthis.ui.components.withoutBottom
 import com.highforthis.ui.theme.HighForThisColors
 import kotlinx.coroutines.launch
 
@@ -104,6 +105,7 @@ fun VideosScreen(
             )
         },
     ) { innerPadding ->
+        val bottomInset = innerPadding.calculateBottomPadding()
         val isRefreshing = snapshot.isLoading && snapshot.hasLoaded && !snapshot.isLoadingMore
         PullToRefreshBox(
             isRefreshing = isRefreshing,
@@ -111,7 +113,7 @@ fun VideosScreen(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .padding(innerPadding),
+                    .padding(innerPadding.withoutBottom()),
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 when {
@@ -132,7 +134,7 @@ fun VideosScreen(
                         LazyColumn(
                             state = listState,
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(bottom = if (snapshot.error != null) 88.dp else 24.dp),
+                            contentPadding = PaddingValues(bottom = bottomInset + if (snapshot.error != null) 88.dp else 24.dp),
                         ) {
                             if (snapshot.items.isEmpty()) {
                                 item(key = "empty") {
@@ -192,7 +194,7 @@ fun VideosScreen(
                     RetryBanner(
                         error = snapshot.error!!,
                         onRetry = { scope.launch { feed.retry() } },
-                        modifier = Modifier.align(Alignment.BottomCenter),
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomInset),
                     )
                 }
             }

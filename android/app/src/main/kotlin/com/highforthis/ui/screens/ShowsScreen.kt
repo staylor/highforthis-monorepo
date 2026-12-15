@@ -69,6 +69,7 @@ import com.highforthis.ui.components.SectionHeading
 import com.highforthis.ui.components.SettingsMenu
 import com.highforthis.ui.components.YearFilterButton
 import com.highforthis.ui.components.isLargeText
+import com.highforthis.ui.components.withoutBottom
 import java.util.Locale
 import kotlinx.coroutines.launch
 
@@ -177,6 +178,7 @@ fun ShowsScreen(
             )
         },
     ) { innerPadding ->
+        val bottomInset = innerPadding.calculateBottomPadding()
         val isRefreshing = snapshot.isLoading && snapshot.hasLoaded && !snapshot.isLoadingMore
         PullToRefreshBox(
             isRefreshing = isRefreshing,
@@ -184,7 +186,7 @@ fun ShowsScreen(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .padding(innerPadding),
+                    .padding(innerPadding.withoutBottom()),
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 when {
@@ -204,7 +206,7 @@ fun ShowsScreen(
                         LazyColumn(
                             state = listState,
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(bottom = if (snapshot.error != null) 88.dp else 24.dp),
+                            contentPadding = PaddingValues(bottom = bottomInset + if (snapshot.error != null) 88.dp else 24.dp),
                         ) {
                             if (headerName != null) {
                                 item(key = "filtered-header") {
@@ -258,7 +260,7 @@ fun ShowsScreen(
                     RetryBanner(
                         error = snapshot.error!!,
                         onRetry = { scope.launch { feed.retry() } },
-                        modifier = Modifier.align(Alignment.BottomCenter),
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomInset),
                     )
                 }
             }

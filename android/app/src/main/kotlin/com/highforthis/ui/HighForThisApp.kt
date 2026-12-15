@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -176,6 +175,9 @@ data class DeepLinkRequest(
 
 private val bottomTabs = TopTab.entries - TopTab.STATS
 
+/** From this width the tabs are in a rail at the side. A narrower window has a bar at the bottom. */
+internal val WideLayoutMinWidth = 600.dp
+
 @Composable
 internal fun AppNavigationRail(
     selectedTab: TopTab,
@@ -237,7 +239,7 @@ fun HighForThisRoot(
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val wideLayout = maxWidth >= 600.dp
+        val wideLayout = maxWidth >= WideLayoutMinWidth
 
         // Narrowing a window while on the Stats tab moves selection to History, matching Apple.
         LaunchedEffect(wideLayout) {
@@ -387,10 +389,8 @@ fun HighForThisRoot(
                         MiniPlayerBar(
                             player = player,
                             onOpenNowPlaying = { showNowPlaying = true },
-                            modifier =
-                                Modifier.windowInsetsPadding(
-                                    WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.End),
-                                ),
+                            windowInsets =
+                                WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.End),
                         )
                     }
                 }
@@ -419,7 +419,7 @@ fun HighForThisRoot(
                     MiniPlayerBar(
                         player = player,
                         onOpenNowPlaying = { showNowPlaying = true },
-                        modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+                        windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
                     )
                     NavigationBar(modifier = Modifier.testTag("bottom-nav")) {
                         for (tab in bottomTabs) {

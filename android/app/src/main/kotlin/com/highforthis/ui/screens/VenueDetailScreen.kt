@@ -53,6 +53,7 @@ import com.highforthis.ui.components.NotFoundView
 import com.highforthis.ui.components.RetryBanner
 import com.highforthis.ui.components.VenueMap
 import com.highforthis.ui.components.WebsiteButton
+import com.highforthis.ui.components.withoutBottom
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -115,13 +116,14 @@ fun VenueDetailScreen(
             )
         },
     ) { innerPadding ->
+        val bottomInset = innerPadding.calculateBottomPadding()
         PullToRefreshBox(
             isRefreshing = snapshot.isLoading && snapshot.data != null,
             onRefresh = { scope.launch { queryState.load(slug, refresh = true) } },
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .padding(innerPadding),
+                    .padding(innerPadding.withoutBottom()),
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 when {
@@ -184,7 +186,7 @@ fun VenueDetailScreen(
                         LazyColumn(
                             state = listState,
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(bottom = if (snapshot.visibleError != null) 88.dp else 24.dp),
+                            contentPadding = PaddingValues(bottom = bottomInset + if (snapshot.visibleError != null) 88.dp else 24.dp),
                         ) {
                             item(key = "header") {
                                 DetailIntro(
@@ -298,7 +300,7 @@ fun VenueDetailScreen(
                     RetryBanner(
                         error = snapshot.visibleError!!,
                         onRetry = { scope.launch { queryState.load(slug, refresh = true) } },
-                        modifier = Modifier.align(Alignment.BottomCenter),
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomInset),
                     )
                 }
             }
