@@ -28,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.retain.retain
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,7 +75,7 @@ fun VideosScreen(
     retainedFeed: VideoFeed? = null,
 ) {
     val activeFilter = remember(selectedYear) { VideoFilter(year = selectedYear) }
-    val feed = retainedFeed ?: remember(client) { Feeds.videos(client) }
+    val feed = retainedFeed ?: retain(client) { Feeds.videos(client) }
     val snapshot by feed.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()

@@ -23,6 +23,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.retain.retain
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -67,7 +68,7 @@ fun VenueDetailScreen(
     modifier: Modifier = Modifier,
 ) {
     val queryState =
-        remember(client) {
+        retain(client) {
             QueryState<String, VenueQuery.Data> { venueSlug, policy ->
                 client.data(VenueQuery(slug = venueSlug), cachePolicy = policy)
             }
