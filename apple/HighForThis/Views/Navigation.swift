@@ -11,7 +11,8 @@ enum Route: Hashable {
     #if os(watchOS)
     case podcasts, posts, nowPlaying
     #endif
-    case stats
+    /// The stats, which open on the artists or on the venues.
+    case stats(StatsSubject)
 }
 
 /// A route as a link pushes it: with how deep in the stack the screen it opens is. A list draws a link as selected
@@ -20,6 +21,9 @@ enum Route: Hashable {
 private struct PushedRoute: Hashable {
     let route: Route
     let depth: Int
+    /// The incoming link that opened it. Without this, the same link opened again would leave the screen as it is,
+    /// such as the stats on the artists when the link is to the venues.
+    var deepLinkID: UUID?
 }
 
 extension EnvironmentValues {
@@ -50,10 +54,14 @@ extension RouteLink where Label == Text {
     }
 }
 
-/// A request to reset a tab's stack to `routes` from an incoming Universal Link.
+/// A request to reset a tab's stack to `routes` from an incoming Universal Link, and to show what the link asks for on
+/// the screen it opens. Each link is a request of its own, so the same one opened again undoes what was chosen since.
 struct DeepLinkStackRequest: Equatable {
     let id = UUID()
     let routes: [Route]
+    /// The year the tab's first screen is to show, or nil for what it shows until a year is chosen.
+    var year: Int?
+    var statsSubject: StatsSubject?
 }
 
 struct BrowseStack<Root: View>: View {
@@ -73,9 +81,6 @@ struct BrowseStack<Root: View>: View {
         self.root = root()
         self.showPlayer = showPlayer
         self.deepLink = deepLink
-        if let deepLink {
-            _path = State(initialValue: Self.pushed(deepLink.routes))
-        }
         #if DEBUG && os(watchOS)
         // XCUI launches a watch app by bundle ID. Seed the stack once with the link WidgetKit would deliver.
         if UITestFixtures.isEnabled, let value = ProcessInfo.processInfo.environment["UI_TEST_WIDGET_URL"],
@@ -99,9 +104,11 @@ struct BrowseStack<Root: View>: View {
                         .environment(\.navigationDepth, pushed.depth)
                 }
         }
-        .onChange(of: deepLink) { _, request in
+        // Also as the tab first appears, rather than before: a Mac's stack that's given a path before then shows its
+        // first screen instead.
+        .onChange(of: deepLink, initial: true) { _, request in
             if let request {
-                path = Self.pushed(request.routes)
+                path = Self.pushed(request)
             }
         }
         #if os(watchOS)
@@ -111,9 +118,9 @@ struct BrowseStack<Root: View>: View {
         #endif
     }
 
-    private static func pushed(_ routes: [Route]) -> [PushedRoute] {
-        routes.enumerated().map { index, route in
-            PushedRoute(route: route, depth: index + 1)
+    private static func pushed(_ request: DeepLinkStackRequest) -> [PushedRoute] {
+        request.routes.enumerated().map { index, route in
+            PushedRoute(route: route, depth: index + 1, deepLinkID: request.id)
         }
     }
 
@@ -161,8 +168,13 @@ struct BrowseStack<Root: View>: View {
         case .posts: PostList()
         case .nowPlaying: NowPlayingView()
         #endif
-        case .stats:
+        case .stats(let subject):
+            #if os(watchOS)
+            // Every link to the watch's stats opens them on the artists.
             ShowStats()
+            #else
+            ShowStats(subject: subject)
+            #endif
         }
     }
 }

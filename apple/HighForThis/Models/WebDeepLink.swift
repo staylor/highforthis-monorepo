@@ -4,15 +4,16 @@ import Foundation
 nonisolated enum WebDeepLink: Equatable, Sendable {
     case shows
     case show(id: String)
-    case history
-    case stats
+    /// The shows we've been to, in the most recent year when the link doesn't say which.
+    case history(year: Int? = nil)
+    case stats(StatsSubject)
     case artist(slug: String)
     case venue(slug: String)
     case posts
     case post(slug: String)
     case podcast
     case podcastEpisode(id: String)
-    case videos
+    case videos(year: Int? = nil)
 
     private static let supportedHosts: Set<String> = ["highforthis.com", "www.highforthis.com"]
 
@@ -38,7 +39,7 @@ nonisolated enum WebDeepLink: Equatable, Sendable {
             case "shows": self = .shows
             case "posts": self = .posts
             case "podcast": self = .podcast
-            case "videos": self = .videos
+            case "videos": self = .videos()
             default: return nil
             }
         case 2:
@@ -48,8 +49,8 @@ nonisolated enum WebDeepLink: Equatable, Sendable {
             case "shows":
                 switch second {
                 case "list": self = .shows
-                case "history": self = .history
-                case "stats": self = .stats
+                case "history": self = .history()
+                case "stats": self = .stats(.artists)
                 default: self = .show(id: second)
                 }
             case "artist":
@@ -61,17 +62,20 @@ nonisolated enum WebDeepLink: Equatable, Sendable {
             case "podcast":
                 self = .podcastEpisode(id: second)
             case "videos":
-                guard Self.isYear(second) else { return nil }
-                self = .videos
+                guard let year = Self.year(second) else { return nil }
+                self = .videos(year: year)
             default:
                 return nil
             }
         case 3:
             switch (segments[0], segments[1], segments[2]) {
-            case ("shows", "history", let year) where Self.isYear(year):
-                self = .history
-            case ("shows", "stats", "artist"), ("shows", "stats", "venue"):
-                self = .stats
+            case ("shows", "history", let segment):
+                guard let year = Self.year(segment) else { return nil }
+                self = .history(year: year)
+            case ("shows", "stats", "artist"):
+                self = .stats(.artists)
+            case ("shows", "stats", "venue"):
+                self = .stats(.venues)
             default:
                 return nil
             }
@@ -80,8 +84,8 @@ nonisolated enum WebDeepLink: Equatable, Sendable {
         }
     }
 
-    private static func isYear(_ value: String) -> Bool {
-        value.count == 4 && value.allSatisfy(\.isASCIIWholeNumber)
+    private static func year(_ value: String) -> Int? {
+        value.count == 4 && value.allSatisfy(\.isASCIIWholeNumber) ? Int(value) : nil
     }
 }
 

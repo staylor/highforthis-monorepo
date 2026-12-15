@@ -57,3 +57,13 @@ struct YearFilter: View {
         selection.map(String.init) ?? String(inAppLanguage: .allYears)
     }
 }
+
+extension View {
+    /// Shows the year a link asks for in a list that's already on screen. A link that opens a screen over the list
+    /// leaves the list's year as it is.
+    func linkedYear(_ deepLink: DeepLinkStackRequest?, selection: Binding<Int?>) -> some View {
+        onChange(of: deepLink) { _, request in
+            if let request, request.routes.isEmpty { selection.wrappedValue = request.year }
+        }
+    }
+}

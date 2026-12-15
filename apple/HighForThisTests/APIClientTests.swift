@@ -46,6 +46,7 @@ struct APIClientTests {
         #expect(chosen.year == 2019)
         #expect(!chosen.includeYears)
         #expect(ShowsQuery(ShowFilter(kind: .history, year: 2019), after: nil, refresh: true).includeYears)
+        #expect(ShowsQuery(ShowFilter(kind: .history, year: 2019), after: nil, needsYears: true).includeYears)
 
         // An artist's or a venue's shows come whole, from every year, until one is chosen.
         let artist = ShowsQuery(ShowFilter(kind: .history, artist: "sample-artist"), after: nil)
@@ -68,6 +69,14 @@ struct APIClientTests {
         await shows.load(ShowFilter(kind: .history, year: 2019))
         #expect(shows.error == nil)
         #expect(shows.items.isEmpty)
+        #expect(shows.years == [2025, 2019])
+    }
+
+    /// As a link to a year opens it.
+    @Test func theHistoryOpenedOnAYearHasTheOtherYearsToo() async {
+        let shows = Feeds.shows(client: UITestFixtures.client(scenario: "normal"))
+        await shows.load(ShowFilter(kind: .history, year: 2019))
+        #expect(shows.items.map(\.id).first == "show-2019-0")
         #expect(shows.years == [2025, 2019])
     }
 

@@ -38,7 +38,7 @@ nonisolated extension PodcastsQuery.Data.Podcasts.Edge.Node: FeedItem {}
 
 nonisolated extension ShowsQuery {
     /// A page of the shows a filter lists, after the cursor when there is one.
-    init(_ filter: ShowFilter, after cursor: String?, refresh: Bool = false) {
+    init(_ filter: ShowFilter, after cursor: String?, refresh: Bool = false, needsYears: Bool = false) {
         self.init(
             after: cursor ?? .none,
             artist: filter.artist.map { EntityArg(slug: .some($0)) } ?? .none,
@@ -46,7 +46,8 @@ nonisolated extension ShowsQuery {
             // Enough for a year of the history in one request. Load More finishes one that has more.
             first: filter.isByYear ? 100 : 50,
             // The years are the same whichever year is shown, so switching years reuses them and refreshing reloads them.
-            includeYears: cursor == nil && filter.kind == .history && (filter.year == nil || refresh),
+            // A link can open the list on a year, before it has them.
+            includeYears: cursor == nil && filter.kind == .history && (filter.year == nil || refresh || needsYears),
             latest: filter.kind == .upcoming ? true : .none,
             // GraphQL picks the most recent year, so the history needn't ask which years there are first.
             mostRecentYear: filter.isByYear && filter.year == nil ? true : .none,
@@ -58,8 +59,9 @@ nonisolated extension ShowsQuery {
 
 enum Feeds {
     static func shows(client: ApolloClient = .highForThis) -> ShowFeed {
-        ShowFeed { filter, cursor, policy in
-            let query = ShowsQuery(filter, after: cursor, refresh: policy == .networkOnly)
+        weak var loaded: ShowFeed?
+        let feed = ShowFeed { filter, cursor, policy in
+            let query = ShowsQuery(filter, after: cursor, refresh: policy == .networkOnly, needsYears: loaded?.years.isEmpty ?? true)
             guard let shows = try await client.data(for: query, cachePolicy: policy).shows else { throw MissingDataError() }
             return FeedPage(
                 items: shows.edges.map(\.node.fragments.showList_show),
@@ -68,6 +70,8 @@ enum Feeds {
                 years: shows.years
             )
         }
+        loaded = feed
+        return feed
     }
 
     static func videos(client: ApolloClient = .highForThis) -> VideoFeed {
