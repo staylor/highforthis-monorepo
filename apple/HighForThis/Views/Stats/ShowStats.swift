@@ -241,7 +241,7 @@ private struct StatsPicture: View {
                     .overlay {
                         Text(verbatim: entity.initials)
                             .font(.system(size: size * 0.36, weight: .heavy))
-                            .foregroundStyle(.tint)
+                            .foregroundStyle(.accentText)
                             .lineLimit(1)
                             .minimumScaleFactor(0.5)
                             .padding(size * 0.14)
@@ -260,13 +260,16 @@ private struct StatsLineup: View {
     let tiers: [StatsTier]
     let subject: StatsSubject
 
+    /// Half the space between two lines of names, which each name's link takes so that the smallest are easier to tap.
+    private let linkPadding: CGFloat = 4
+
     var body: some View {
         VStack(spacing: 20) {
             SectionHeading(subject == .artists ? .alsoOnTheBill : .everywhereElse)
             ForEach(tiers) { tier in
                 VStack(spacing: 12) {
                     StatsTierName(count: tier.count)
-                    FlowLayout(spacing: .readable(10), lineSpacing: 8) {
+                    FlowLayout(spacing: .readable(10), lineSpacing: 0) {
                         ForEach(Array(tier.entities.enumerated()), id: \.element.id) { index, entity in
                             HStack(spacing: .readable(10)) {
                                 if index > 0 {
@@ -277,6 +280,8 @@ private struct StatsLineup: View {
                                 RouteLink(entity.route) {
                                     Text(entity.name)
                                         .multilineTextAlignment(.center)
+                                        .padding(.vertical, linkPadding)
+                                        .contentShape(.rect)
                                         // In capitals on the screen, but not to VoiceOver
                                         .accessibilityLabel(entity.name)
                                 }
@@ -285,6 +290,7 @@ private struct StatsLineup: View {
                             }
                         }
                     }
+                    .padding(.vertical, -linkPadding)
                     .font(tier.font.weight(.heavy))
                     .textCase(.uppercase)
                 }
@@ -306,7 +312,7 @@ private struct StatsTierName: View {
                 .font(.caption.weight(.heavy))
                 .tracking(3)
                 .textCase(.uppercase)
-                .foregroundStyle(.tint)
+                .foregroundStyle(.accentText)
                 .fixedSize()
                 .accessibilityAddTraits(.isHeader)
             rule
