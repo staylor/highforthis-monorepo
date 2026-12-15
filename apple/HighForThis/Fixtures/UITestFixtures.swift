@@ -68,6 +68,10 @@ private nonisolated final class FixtureSession: ApolloURLSession {
             requests[operation, default: 0] += 1
             return requests[operation, default: 0]
         }
+        if scenario == "renamed", attempt > 1 {
+            // As long as a real answer to a refresh takes, so what cancels the refresh has the time to.
+            try await Task.sleep(for: .milliseconds(300))
+        }
         let response: [String: Any]
         if (scenario == "failOnce" && attempt == 1 && operation == "Shows") || scenario == "graphqlError" {
             response = ["data": ["__typename": "Query", "shows": Self.null], "errors": [["message": "Temporary fixture failure"]]]
@@ -132,6 +136,8 @@ private nonisolated final class FixtureSession: ApolloURLSession {
         // Without a year, the most recent: 2025, the first of the years
         let year = variables["year"] as? Int ?? 2025
         // A year chosen from the menu that has no shows, as one could after they're deleted
+        // A show or a post whose title changes on the server while its page is open
+        let renamed = scenario == "renamed" && attempt > 1 ? ["title": "Renamed"] : [:]
         let emptyYear = scenario == "emptyYear" && variables["year"] is Int
         let shows = scenario == "empty" || emptyYear ? [] : (0..<5).map { show($0, year: year) }
         let showConnection = connection("Show", items: shows, after: after, years: [2025, 2019])
@@ -140,8 +146,6 @@ private nonisolated final class FixtureSession: ApolloURLSession {
         case "NextShow": result["shows"] = connection("Show", items: Array(shows.prefix(1)))
         case "Shows": result["shows"] = showConnection
         case "Show":
-            // A show whose title changes on the server while its page is open
-            let renamed = scenario == "renamed" && attempt > 1 ? ["title": "Evening Set, Renamed"] : [:]
             result["show"] = variables["id"] as? String == "missing" ? null : show(0).merging(renamed) { _, new in new }
         case "Artist":
             result.merge(["artist": artist, "shows": showConnection, "attended": showConnection]) { _, new in new }
@@ -164,7 +168,7 @@ private nonisolated final class FixtureSession: ApolloURLSession {
             result["posts"] = connection("Post", items: scenario == "empty" ? [] : (0..<4).map(post), after: after)
         case "Post":
             let index = Int((variables["slug"] as? String ?? "").replacingOccurrences(of: "post-", with: "")) ?? 0
-            result["post"] = post(index)
+            result["post"] = post(index).merging(renamed) { _, new in new }
         case "ShowStats":
             let leaders = variables["leaders"] as? Int ?? 20
             let artists = scenario == "empty" ? [] : statsArtists
