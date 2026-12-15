@@ -14,6 +14,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -28,6 +29,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.requestFocus
 import androidx.core.content.edit
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -195,25 +197,26 @@ class TvNavigationTests {
         composeRule.waitForIdle()
     }
 
-    private fun focusedNode(): SemanticsNode? = composeRule.onAllNodes(isFocused()).fetchSemanticsNodes().firstOrNull()
+    /** What has focus: one thing in each window, such as a dialog's and the screen's behind it. */
+    private fun focusedNodes(): List<SemanticsNode> = composeRule.onAllNodes(isFocused()).fetchSemanticsNodes()
 
-    private fun focusedTag(): String? = focusedNode()?.config?.getOrNull(SemanticsProperties.TestTag)
+    private fun focusedTags(): List<String> = focusedNodes().mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) }
 
     /** Waits for focus to reach [tag] by itself, with no key pressed. */
     private fun waitForFocus(tag: String) {
         try {
-            composeRule.waitUntil(10_000L) { focusedTag() == tag }
+            composeRule.waitUntil(10_000L) { tag in focusedTags() }
         } catch (timeout: ComposeTimeoutException) {
-            throw AssertionError("Expected focus on $tag, but it's on ${focusedTag()}", timeout)
+            throw AssertionError("Expected focus on $tag, but it's on ${focusedTags()}", timeout)
         }
     }
 
     /** Waits for focus to reach something that says [text] by itself, with no key pressed. */
     private fun waitForFocusOnText(text: String) {
         try {
-            composeRule.waitUntil(10_000L) { focusedNode()?.let(::allText).orEmpty().contains(text) }
+            composeRule.waitUntil(10_000L) { focusedNodes().any { allText(it).contains(text) } }
         } catch (timeout: ComposeTimeoutException) {
-            throw AssertionError("Expected focus on \"$text\", but it's on ${focusedNode()?.let(::allText)}", timeout)
+            throw AssertionError("Expected focus on \"$text\", but it's on ${focusedNodes().map(::allText)}", timeout)
         }
     }
 
@@ -223,12 +226,11 @@ class TvNavigationTests {
         press: UiDevice.() -> Unit = { pressDPadDown() },
     ): String {
         repeat(60) {
-            val tag = focusedTag()
-            if (tag != null && tag in tags) return tag
+            focusedTags().firstOrNull { it in tags }?.let { return it }
             device.press()
             composeRule.waitForIdle()
         }
-        throw AssertionError("The D-pad didn't reach ${tags.joinToString()}: focus is on ${focusedTag()}")
+        throw AssertionError("The D-pad didn't reach ${tags.joinToString()}: focus is on ${focusedTags()}")
     }
 
     private fun open(tag: String) {
@@ -473,6 +475,44 @@ class TvNavigationTests {
         composeRule.waitUntil(5_000L) {
             composeRule.onAllNodesWithTag("load-more").fetchSemanticsNodes().isEmpty()
         }
+    }
+
+    @Test
+    fun backGoesUpToTheTabBarBeforeItLeavesTheApp() {
+        launch()
+        moveTo("tv-tab-history") { pressDPadRight() }
+        waitForTag("show-show-2025-1")
+        moveTo("show-show-2025-1")
+        goBack()
+        waitForFocus("tv-tab-history")
+
+        // The list keeps its place.
+        device.pressDPadDown()
+        waitForFocus("show-show-2025-1")
+        goBack()
+        waitForFocus("tv-tab-history")
+
+        device.pressBack()
+        composeRule.waitUntil(10_000L) { scenario?.state?.isAtLeast(Lifecycle.State.STARTED) == false }
+    }
+
+    @Test
+    fun theYearsOpenOnTheOneThatsChosen() {
+        launch()
+        moveTo("tv-tab-history") { pressDPadRight() }
+        waitForTag("year-filter")
+        open("year-filter")
+        waitForFocus("year-option-2025")
+        open("year-option-2019")
+        waitForTag("show-show-2019-0")
+
+        waitForFocus("year-filter")
+        device.pressDPadCenter()
+        waitForFocus("year-option-2019")
+        composeRule.onNodeWithTag("year-option-2019").assertIsSelected()
+        composeRule.onNodeWithTag("year-option-2025").assertIsNotSelected()
+        device.pressBack()
+        waitForFocus("year-filter")
     }
 
     @Test

@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -108,6 +107,7 @@ fun TvShowsScreen(
         remember(snapshot.years, selectedYear) {
             (snapshot.years + listOfNotNull(selectedYear)).distinct().sortedDescending()
         }
+    val chosenYear = selectedYear ?: availableYears.firstOrNull().takeIf { activeFilter.isByYear }
     // A chosen year is known before anything has loaded, when the screen is restored. The list waits for its rows then, or
     // it would lose its place and the row to focus.
     val showYearFilter =
@@ -155,12 +155,7 @@ fun TvShowsScreen(
                         // On TV, History's year filter is the list's first focusable row.
                         if (showYearFilter) {
                             item(key = "year-filter-row") {
-                                val currentLabel =
-                                    when {
-                                        selectedYear != null -> selectedYear.toString()
-                                        activeFilter.isByYear && availableYears.isNotEmpty() -> availableYears.first().toString()
-                                        else -> stringResource(R.string.all_years)
-                                    }
+                                val currentLabel = chosenYear?.toString() ?: stringResource(R.string.all_years)
                                 TvPlatter(
                                     onClick = { showYearDialog = true },
                                     modifier = Modifier.testTag("year-filter"),
@@ -250,44 +245,55 @@ fun TvShowsScreen(
     }
 
     if (showYearDialog) {
-        Dialog(onDismissRequest = { showYearDialog = false }) {
-            Column(
-                modifier =
-                    Modifier
-                        .widthIn(min = 320.dp, max = 420.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(TvColors.Background)
-                        .padding(24.dp),
+        TvYearDialog(
+            years = availableYears,
+            chosen = chosenYear,
+            hasAllYears = !activeFilter.isByYear,
+            onChoose = { year ->
+                selectedYear = if (activeFilter.isByYear && year == availableYears.first()) null else year
+                showYearDialog = false
+            },
+            onDismiss = { showYearDialog = false },
+        )
+    }
+}
+
+/** The years to choose from, opened on the one that's [chosen]: null for all of them. */
+@Composable
+private fun TvYearDialog(
+    years: List<Int>,
+    chosen: Int?,
+    hasAllYears: Boolean,
+    onChoose: (Int?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val choices = remember(years, hasAllYears) { if (hasAllYears) listOf(null) + years else years }
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = choices.indexOf(chosen).coerceAtLeast(0))
+    val focus = rememberTvScreenFocus(start = "year-$chosen")
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier =
+                Modifier
+                    .widthIn(min = 320.dp, max = 420.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(TvColors.Background)
+                    .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            TvSectionHeading(title = stringResource(R.string.filter_by_year))
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.heightIn(max = 360.dp),
+                contentPadding = PaddingValues(vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                TvSectionHeading(title = stringResource(R.string.filter_by_year))
-                LazyColumn(
-                    modifier = Modifier.heightIn(max = 360.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    if (!activeFilter.isByYear) {
-                        item(key = "all-years") {
-                            TvPlatter(
-                                onClick = {
-                                    selectedYear = null
-                                    showYearDialog = false
-                                },
-                            ) {
-                                Text(text = stringResource(R.string.all_years), fontSize = 18.sp)
-                            }
-                        }
-                    }
-                    itemsIndexed(items = availableYears, key = { _, year -> "year-$year" }) { index, year ->
-                        TvPlatter(
-                            onClick = {
-                                selectedYear = if (activeFilter.isByYear && index == 0) null else year
-                                showYearDialog = false
-                            },
-                            modifier = Modifier.testTag("year-option-$year"),
-                        ) {
-                            Text(text = year.toString(), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
+                items(items = choices, key = { "year-$it" }) { year ->
+                    TvChoice(
+                        text = year?.toString() ?: stringResource(R.string.all_years),
+                        selected = year == chosen,
+                        onClick = { onChoose(year) },
+                        modifier = Modifier.tvFocusRow(focus, "year-$year").testTag("year-option-${year ?: "all"}"),
+                    )
                 }
             }
         }

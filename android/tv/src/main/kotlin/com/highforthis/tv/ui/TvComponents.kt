@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Pause
@@ -58,6 +59,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -127,6 +129,32 @@ fun TvPlatter(
     ) {
         Box(modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
             content()
+        }
+    }
+}
+
+/** One of a heading's choices, with a check beside the one that's chosen. */
+@Composable
+fun TvChoice(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    TvPlatter(
+        onClick = onClick,
+        modifier = modifier.semantics { this.selected = selected },
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (selected) {
+                Icon(imageVector = Icons.Default.Check, contentDescription = null, tint = TvColors.Accent)
+            } else {
+                Spacer(modifier = Modifier.size(24.dp))
+            }
+            Text(text = text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
