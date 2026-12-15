@@ -1,6 +1,5 @@
 package com.highforthis.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -35,18 +34,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.retain.RetainedValuesStoreRegistry
 import androidx.compose.runtime.retain.retain
-import androidx.compose.runtime.retain.retainRetainedValuesStoreRegistry
-import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
@@ -63,8 +57,6 @@ import com.highforthis.core.api.HighForThisClient
 import com.highforthis.core.api.PodcastFeed
 import com.highforthis.core.api.PostFeed
 import com.highforthis.core.api.ShowFeed
-import com.highforthis.core.api.ShowFilter
-import com.highforthis.core.api.ShowKind
 import com.highforthis.core.api.VideoFeed
 import com.highforthis.core.model.QueryState
 import com.highforthis.core.model.StatsSubject
@@ -72,22 +64,12 @@ import com.highforthis.core.model.WebDeepLinkDestination
 import com.highforthis.core.playback.PodcastPlayer
 import com.highforthis.ui.components.MiniPlayerBar
 import com.highforthis.ui.components.NowPlayingSheet
-import com.highforthis.ui.screens.ArtistDetailScreen
-import com.highforthis.ui.screens.PodcastDetailScreen
-import com.highforthis.ui.screens.PodcastsScreen
-import com.highforthis.ui.screens.PostDetailScreen
-import com.highforthis.ui.screens.PostsScreen
-import com.highforthis.ui.screens.ShowDetailScreen
-import com.highforthis.ui.screens.ShowsScreen
-import com.highforthis.ui.screens.StatsScreen
-import com.highforthis.ui.screens.VenueDetailScreen
-import com.highforthis.ui.screens.VideosScreen
 
 /**
  * What the tabs' first screens have loaded. Activities come and go as the phone turns or the language
  * changes, and the lists outlive them, with every page the reader asked for.
  */
-private class TabRootStates(
+internal class TabRootStates(
     client: HighForThisClient,
 ) {
     val upcomingShows: ShowFeed = Feeds.shows(client)
@@ -105,7 +87,7 @@ private class TabRootStates(
  * What the tabs' lists are narrowed to, and whom the stats rank. It's kept here rather than in the
  * screens because a link can change it while one of them is showing.
  */
-private class TabSelections(
+internal class TabSelections(
     historyYear: Int? = null,
     videoYear: Int? = null,
     statsSubject: StatsSubject = StatsSubject.ARTISTS,
@@ -127,45 +109,6 @@ private class TabSelections(
                 },
             )
     }
-}
-
-private fun routeStateKey(
-    tab: TopTab,
-    index: Int,
-    route: Route,
-): String = "route:${tab.name}:$index:$route"
-
-private fun rootStateKey(tab: TopTab): String = "root:${tab.name}"
-
-/**
- * What each screen in the back stacks keeps while another covers it: its place, which is saved, and
- * what it has loaded, which is only retained. Popping the screen forgets both.
- */
-private class RouteStates(
-    val saved: SaveableStateHolder,
-    val retained: RetainedValuesStoreRegistry,
-) {
-    @Composable
-    fun Provider(
-        key: String,
-        content: @Composable () -> Unit,
-    ) {
-        saved.SaveableStateProvider(key) {
-            retained.LocalRetainedValuesStoreProvider(key, content)
-        }
-    }
-
-    fun forget(key: String) {
-        saved.removeState(key)
-        retained.clearChild(key)
-    }
-}
-
-@Composable
-private fun rememberRouteStates(): RouteStates {
-    val saved = rememberSaveableStateHolder()
-    val retained = retainRetainedValuesStoreRegistry()
-    return remember(saved, retained) { RouteStates(saved, retained) }
 }
 
 data class DeepLinkRequest(
@@ -215,7 +158,6 @@ fun HighForThisRoot(
     var selectedTab by rememberSaveable { mutableStateOf(TopTab.SHOWS) }
     var showNowPlaying by rememberSaveable { mutableStateOf(false) }
     var handledDeepLinkId by rememberSaveable { mutableLongStateOf(0L) }
-    val routeStates = rememberRouteStates()
     val tabRootStates = retain(client) { TabRootStates(client) }
     val selections = rememberSaveable(saver = TabSelections.Saver) { TabSelections() }
 
@@ -258,9 +200,6 @@ fun HighForThisRoot(
                 route: Route? = null,
             ) {
                 val stack = backStacks.getValue(tab)
-                for (i in stack.indices.reversed()) {
-                    routeStates.forget(routeStateKey(tab, i, stack[i]))
-                }
                 stack.clear()
                 if (route != null) {
                     stack.add(route)
@@ -324,27 +263,25 @@ fun HighForThisRoot(
             onDeepLinkHandled(request.id)
         }
 
-        val currentStack = backStacks.getValue(selectedTab)
-        val popCurrent: () -> Unit = {
-            if (currentStack.isNotEmpty()) {
-                val lastIdx = currentStack.lastIndex
-                val removed = currentStack.removeAt(lastIdx)
-                routeStates.forget(routeStateKey(selectedTab, lastIdx, removed))
-            }
-        }
-        BackHandler(enabled = currentStack.isNotEmpty(), onBack = popCurrent)
-
         val onSelectTab: (TopTab) -> Unit = { tab ->
             if (tab == selectedTab) {
-                val stack = backStacks.getValue(tab)
-                for (i in stack.indices.reversed()) {
-                    routeStates.forget(routeStateKey(tab, i, stack[i]))
-                }
-                stack.clear()
+                backStacks.getValue(tab).clear()
             } else {
                 selectedTab = tab
             }
         }
+
+        val tabEntries =
+            rememberTabEntries(
+                backStacks = backStacks,
+                tabRootStates = tabRootStates,
+                selections = selections,
+                client = client,
+                player = player,
+                freshnessGeneration = freshnessGeneration,
+                wideLayout = wideLayout,
+            )
+        val popCurrent: () -> Unit = { backStacks.getValue(selectedTab).removeLastOrNull() }
 
         Surface(modifier = Modifier.fillMaxSize()) {
             if (wideLayout) {
@@ -373,18 +310,7 @@ fun HighForThisRoot(
                                         },
                                     ),
                         ) {
-                            TabContentHost(
-                                tab = selectedTab,
-                                stack = currentStack,
-                                routeStates = routeStates,
-                                tabRootStates = tabRootStates,
-                                selections = selections,
-                                client = client,
-                                player = player,
-                                freshnessGeneration = freshnessGeneration,
-                                wideLayout = true,
-                                onPop = popCurrent,
-                            )
+                            TabScreens(tabEntries.getValue(selectedTab), onBack = popCurrent)
                         }
                         MiniPlayerBar(
                             player = player,
@@ -403,18 +329,7 @@ fun HighForThisRoot(
                                 .fillMaxWidth()
                                 .consumeWindowInsets(NavigationBarDefaults.windowInsets.only(WindowInsetsSides.Bottom)),
                     ) {
-                        TabContentHost(
-                            tab = selectedTab,
-                            stack = currentStack,
-                            routeStates = routeStates,
-                            tabRootStates = tabRootStates,
-                            selections = selections,
-                            client = client,
-                            player = player,
-                            freshnessGeneration = freshnessGeneration,
-                            wideLayout = false,
-                            onPop = popCurrent,
-                        )
+                        TabScreens(tabEntries.getValue(selectedTab), onBack = popCurrent)
                     }
                     MiniPlayerBar(
                         player = player,
@@ -442,207 +357,6 @@ fun HighForThisRoot(
                 player = player,
                 onDismiss = { showNowPlaying = false },
             )
-        }
-    }
-}
-
-@Composable
-private fun TabContentHost(
-    tab: TopTab,
-    stack: SnapshotStateList<Route>,
-    routeStates: RouteStates,
-    tabRootStates: TabRootStates,
-    selections: TabSelections,
-    client: HighForThisClient,
-    player: PodcastPlayer,
-    freshnessGeneration: Int,
-    wideLayout: Boolean,
-    onPop: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val push: (Route) -> Unit = { route ->
-        // The History tab's button opens the stats on the artists, whatever they last showed.
-        if (route == Route.Stats) selections.statsSubject = StatsSubject.ARTISTS
-        stack.add(route)
-    }
-
-    val topIndex = stack.lastIndex
-    val topRoute = stack.lastOrNull()
-    if (topRoute != null) {
-        val stateKey = routeStateKey(tab, topIndex, topRoute)
-        key(stateKey) {
-            routeStates.Provider(stateKey) {
-                when (topRoute) {
-                    is Route.ShowDetail -> {
-                        ShowDetailScreen(
-                            client = client,
-                            showId = topRoute.id,
-                            initialTitle = topRoute.title,
-                            freshnessGeneration = freshnessGeneration,
-                            wideLayout = wideLayout,
-                            onNavigate = push,
-                            onBack = onPop,
-                            modifier = modifier,
-                        )
-                    }
-
-                    is Route.ShowsFiltered -> {
-                        var year by rememberSaveable { mutableStateOf(topRoute.filter.year) }
-                        ShowsScreen(
-                            client = client,
-                            filter = topRoute.filter.copy(year = year),
-                            onSelectYear = { year = it },
-                            freshnessGeneration = freshnessGeneration,
-                            statsHasOwnTab = wideLayout,
-                            onNavigate = push,
-                            modifier = modifier,
-                            headerName = topRoute.headerName,
-                            onBack = onPop,
-                        )
-                    }
-
-                    is Route.ArtistDetail -> {
-                        ArtistDetailScreen(
-                            client = client,
-                            slug = topRoute.slug,
-                            initialName = topRoute.name,
-                            freshnessGeneration = freshnessGeneration,
-                            wideLayout = wideLayout,
-                            onNavigate = push,
-                            onBack = onPop,
-                            modifier = modifier,
-                        )
-                    }
-
-                    is Route.VenueDetail -> {
-                        VenueDetailScreen(
-                            client = client,
-                            slug = topRoute.slug,
-                            initialName = topRoute.name,
-                            freshnessGeneration = freshnessGeneration,
-                            wideLayout = wideLayout,
-                            onNavigate = push,
-                            onBack = onPop,
-                            modifier = modifier,
-                        )
-                    }
-
-                    is Route.PodcastDetail -> {
-                        PodcastDetailScreen(
-                            client = client,
-                            player = player,
-                            podcastId = topRoute.id,
-                            initialTitle = topRoute.title,
-                            freshnessGeneration = freshnessGeneration,
-                            onBack = onPop,
-                            modifier = modifier,
-                        )
-                    }
-
-                    is Route.PostDetail -> {
-                        PostDetailScreen(
-                            client = client,
-                            slug = topRoute.slug,
-                            initialTitle = topRoute.title,
-                            freshnessGeneration = freshnessGeneration,
-                            onBack = onPop,
-                            modifier = modifier,
-                        )
-                    }
-
-                    Route.Stats -> {
-                        StatsScreen(
-                            client = client,
-                            freshnessGeneration = freshnessGeneration,
-                            subject = selections.statsSubject,
-                            onSelectSubject = { selections.statsSubject = it },
-                            onNavigate = push,
-                            modifier = modifier,
-                            retainedQueryState = tabRootStates.stats,
-                            onBack = onPop,
-                        )
-                    }
-                }
-            }
-        }
-        return
-    }
-
-    val rootKey = rootStateKey(tab)
-    key(rootKey) {
-        routeStates.Provider(rootKey) {
-            when (tab) {
-                TopTab.SHOWS -> {
-                    ShowsScreen(
-                        client = client,
-                        filter = ShowFilter(kind = ShowKind.UPCOMING),
-                        onSelectYear = {},
-                        freshnessGeneration = freshnessGeneration,
-                        statsHasOwnTab = wideLayout,
-                        onNavigate = push,
-                        modifier = modifier,
-                        retainedFeed = tabRootStates.upcomingShows,
-                    )
-                }
-
-                TopTab.PODCAST -> {
-                    PodcastsScreen(
-                        client = client,
-                        freshnessGeneration = freshnessGeneration,
-                        onNavigate = push,
-                        modifier = modifier,
-                        retainedFeed = tabRootStates.podcasts,
-                    )
-                }
-
-                TopTab.VIDEOS -> {
-                    VideosScreen(
-                        client = client,
-                        selectedYear = selections.videoYear,
-                        onSelectYear = { selections.videoYear = it },
-                        freshnessGeneration = freshnessGeneration,
-                        wideLayout = wideLayout,
-                        modifier = modifier,
-                        retainedFeed = tabRootStates.videos,
-                    )
-                }
-
-                TopTab.POSTS -> {
-                    PostsScreen(
-                        client = client,
-                        freshnessGeneration = freshnessGeneration,
-                        wideLayout = wideLayout,
-                        onNavigate = push,
-                        modifier = modifier,
-                        retainedFeed = tabRootStates.posts,
-                    )
-                }
-
-                TopTab.HISTORY -> {
-                    ShowsScreen(
-                        client = client,
-                        filter = ShowFilter(kind = ShowKind.HISTORY, year = selections.historyYear),
-                        onSelectYear = { selections.historyYear = it },
-                        freshnessGeneration = freshnessGeneration,
-                        statsHasOwnTab = wideLayout,
-                        onNavigate = push,
-                        modifier = modifier,
-                        retainedFeed = tabRootStates.historyShows,
-                    )
-                }
-
-                TopTab.STATS -> {
-                    StatsScreen(
-                        client = client,
-                        freshnessGeneration = freshnessGeneration,
-                        subject = selections.statsSubject,
-                        onSelectSubject = { selections.statsSubject = it },
-                        onNavigate = push,
-                        modifier = modifier,
-                        retainedQueryState = tabRootStates.stats,
-                    )
-                }
-            }
         }
     }
 }

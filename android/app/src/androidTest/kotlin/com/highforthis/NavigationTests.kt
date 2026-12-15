@@ -4,9 +4,12 @@ import android.app.LocaleManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.os.Build
 import android.os.LocaleList
 import android.os.Looper
+import android.os.SystemClock
 import androidx.activity.compose.setContent
 import androidx.annotation.OptIn
 import androidx.compose.foundation.layout.Box
@@ -54,8 +57,11 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import com.highforthis.core.fixtures.UITestFixtures
 import com.highforthis.core.playback.PodcastPlaybackService
 import com.highforthis.core.playback.PodcastPlayerRegistry
@@ -441,6 +447,56 @@ class NavigationTests {
         scenario?.recreate()
         waitForTag("show-show-2025-0")
         composeRule.onNodeWithTag("show-show-2025-3").assertExists()
+    }
+
+    /**
+     * Turns the device, if it isn't on its side already, and waits for the activity that starts for it. Compose's own
+     * waiting has no end if it begins on a window that is closing.
+     */
+    private fun turnToLandscape() {
+        var turned: MainActivity? = null
+        scenario!!.onActivity {
+            if (it.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE) {
+                turned = it
+                it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            }
+        }
+        val before = turned ?: return
+        val deadline = SystemClock.uptimeMillis() + 10_000L
+        var hasRestarted = false
+        while (!hasRestarted) {
+            check(SystemClock.uptimeMillis() < deadline) { "The activity didn't start again" }
+            SystemClock.sleep(50L)
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                val resumed = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+                hasRestarted = before.isDestroyed && resumed.any { it is MainActivity }
+            }
+        }
+    }
+
+    /** On its side, a phone is wide enough for the tabs to move to a rail, and for the lists to be in another layout. */
+    @Test
+    fun loadedPagesOutliveATurnOfThePhone() {
+        launch()
+        composeRule.onNodeWithTag("tab-history").performClick()
+        waitForTag("load-more")
+        composeRule.onNodeWithTag("load-more").performClick()
+        waitForTag("show-show-2025-3")
+
+        turnToLandscape()
+        waitForTag("tab-stats")
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag("show-show-2025-3"))
+    }
+
+    @Test
+    fun systemBackReturnsThroughATabsScreens() {
+        launch()
+        waitForTag("show-show-2025-1")
+        composeRule.onNodeWithTag("show-show-2025-1").performClick()
+        waitForTag("back-button")
+        Espresso.pressBack()
+        waitForTag("show-show-2025-1")
+        composeRule.onNodeWithTag("back-button").assertDoesNotExist()
     }
 
     @Test
