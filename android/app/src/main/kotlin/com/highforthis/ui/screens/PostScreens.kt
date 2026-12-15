@@ -109,6 +109,7 @@ fun PostsScreen(
     onNavigate: (Route) -> Unit,
     modifier: Modifier = Modifier,
     retainedFeed: PostFeed? = null,
+    selectedPostSlug: String? = null,
 ) {
     val feed = retainedFeed ?: retain(client) { Feeds.posts(client) }
     val snapshot by feed.state.collectAsStateWithLifecycle()
@@ -181,6 +182,7 @@ fun PostsScreen(
                                             onNavigate(Route.PostDetail(slug = post.slug, title = post.title))
                                         },
                                         modifier = Modifier.testTag("post-${post.slug}"),
+                                        selected = post.slug == selectedPostSlug,
                                     ) {
                                         PictureRow(
                                             wideLayout = wideLayout,
@@ -234,7 +236,7 @@ fun PostDetailScreen(
     slug: String,
     initialTitle: String,
     freshnessGeneration: Int,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val queryState =
@@ -276,11 +278,13 @@ fun PostDetailScreen(
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack, modifier = Modifier.testTag("back-button")) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.navigate_back),
-                        )
+                    if (onBack != null) {
+                        IconButton(onClick = onBack, modifier = Modifier.testTag("back-button")) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.navigate_back),
+                            )
+                        }
                     }
                 },
             )

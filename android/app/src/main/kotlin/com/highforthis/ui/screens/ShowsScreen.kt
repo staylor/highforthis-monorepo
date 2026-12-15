@@ -85,6 +85,7 @@ fun ShowsScreen(
     modifier: Modifier = Modifier,
     retainedFeed: ShowFeed? = null,
     headerName: String? = null,
+    selectedShowId: String? = null,
     onBack: (() -> Unit)? = null,
 ) {
     val feed =
@@ -240,6 +241,7 @@ fun ShowsScreen(
                                     onShowClick = { show ->
                                         onNavigate(Route.ShowDetail(id = show.id, title = show.headline))
                                     },
+                                    selectedShowId = selectedShowId,
                                 )
                             }
 
@@ -273,6 +275,7 @@ fun LazyListScope.showMonthSections(
     filter: ShowFilter,
     onShowClick: (ShowList_show) -> Unit,
     keyPrefix: String = "shows",
+    selectedShowId: String? = null,
 ) {
     for (month in months) {
         item(key = "$keyPrefix-month-${month.id}") {
@@ -295,6 +298,7 @@ fun LazyListScope.showMonthSections(
                 show = show,
                 filter = filter,
                 onClick = { onShowClick(show) },
+                selected = show.id == selectedShowId,
             )
         }
     }
@@ -351,6 +355,7 @@ fun ShowListRow(
     filter: ShowFilter,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    selected: Boolean = false,
 ) {
     val words = remember(show, filter) { show.rowWords(filter) }
     val day = remember(show.schedule.localDate) { show.venueDay }
@@ -360,6 +365,7 @@ fun ShowListRow(
     ClickableListRow(
         onClick = onClick,
         modifier = modifier.testTag("show-${show.id}"),
+        selected = selected,
     ) {
         if (largeText) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
