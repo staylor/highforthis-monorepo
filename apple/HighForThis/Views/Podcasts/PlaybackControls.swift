@@ -54,15 +54,15 @@ struct PlaybackControls: View {
 private struct PlaybackPosition: View {
     @Environment(PodcastPlayer.self) private var player
     #if !os(tvOS)
-    @State private var scrubPosition = 0.0
-    @State private var isScrubbing = false
+    /// Where the slider was moved to, until the player goes there.
+    @State private var scrubPosition: Double?
     #endif
 
     private var displayedElapsed: Double {
         #if os(tvOS)
         player.elapsed
         #else
-        isScrubbing ? scrubPosition : player.elapsed
+        scrubPosition ?? player.elapsed
         #endif
     }
 
@@ -88,13 +88,19 @@ private struct PlaybackPosition: View {
             .accessibilityLabel(.playbackPosition)
         #else
         Slider(
-            value: Binding(get: { isScrubbing ? scrubPosition : min(player.elapsed, player.duration) }, set: { scrubPosition = $0 }),
+            value: Binding(get: { min(displayedElapsed, player.duration) }, set: { scrubPosition = $0 }),
             in: 0...player.duration
         ) {
             Text(.playbackPosition)
-        } onEditingChanged: { editing in
-            if editing { scrubPosition = player.elapsed } else { player.seek(to: scrubPosition) }
-            isScrubbing = editing
+        }
+        // The player goes where the slider has stayed for a moment. Since iOS 26 a slider doesn't always say when it's
+        // let go, and waiting for that left the player where it was and the slider stuck.
+        .task(id: scrubPosition) {
+            guard let target = scrubPosition else { return }
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled else { return }
+            player.seek(to: target)
+            scrubPosition = nil
         }
         .accessibilityAdjustableAction { direction in
             switch direction {
@@ -103,7 +109,6 @@ private struct PlaybackPosition: View {
             @unknown default: break
             }
         }
-        .onDisappear { isScrubbing = false }
         #endif
     }
 }
