@@ -4,36 +4,13 @@ struct PlaybackControls: View {
     let episode: PodcastPlayer.Episode
     @Environment(PodcastPlayer.self) private var player
     @Environment(\.colorScheme) private var colorScheme
-    #if !os(tvOS)
-    @State private var scrubPosition = 0.0
-    @State private var isScrubbing = false
-    #endif
 
     private var isCurrent: Bool { player.episode?.id == episode.id }
-
-    private var displayedElapsed: Double {
-        #if os(tvOS)
-        player.elapsed
-        #else
-        isScrubbing ? scrubPosition : player.elapsed
-        #endif
-    }
 
     var body: some View {
         VStack(spacing: 16) {
             if isCurrent, player.duration > 0 {
-                VStack(spacing: 4) {
-                    position
-                        .accessibilityValue(Duration.seconds(displayedElapsed).formatted(.time(pattern: .minuteSecond)))
-                    HStack {
-                        Text(Duration.seconds(displayedElapsed), format: .time(pattern: .minuteSecond))
-                        Spacer()
-                        Text(Duration.seconds(player.duration), format: .time(pattern: .minuteSecond))
-                    }
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondaryText)
-                    .accessibilityHidden(true)
-                }
+                PlaybackPosition()
             }
             GlassEffectContainer(spacing: 16) {
                 HStack(spacing: 20) {
@@ -68,6 +45,39 @@ struct PlaybackControls: View {
                     .multilineTextAlignment(.center)
                     .accessibilityIdentifier("playback-error")
             }
+        }
+    }
+}
+
+/// How far into the episode the player is, and how long the episode is. It's a view of its own because the time changes
+/// every second while an episode plays: read by the controls, it would redraw their buttons and glass every second too.
+private struct PlaybackPosition: View {
+    @Environment(PodcastPlayer.self) private var player
+    #if !os(tvOS)
+    @State private var scrubPosition = 0.0
+    @State private var isScrubbing = false
+    #endif
+
+    private var displayedElapsed: Double {
+        #if os(tvOS)
+        player.elapsed
+        #else
+        isScrubbing ? scrubPosition : player.elapsed
+        #endif
+    }
+
+    var body: some View {
+        VStack(spacing: 4) {
+            position
+                .accessibilityValue(Duration.seconds(displayedElapsed).formatted(.time(pattern: .minuteSecond)))
+            HStack {
+                Text(Duration.seconds(displayedElapsed), format: .time(pattern: .minuteSecond))
+                Spacer()
+                Text(Duration.seconds(player.duration), format: .time(pattern: .minuteSecond))
+            }
+            .font(.caption.monospacedDigit())
+            .foregroundStyle(.secondaryText)
+            .accessibilityHidden(true)
         }
     }
 
