@@ -297,12 +297,11 @@ fun MiniPlayerBar(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NowPlayingSheet(
+    episode: PlayableEpisode,
     player: PodcastPlayer,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val snapshot by player.state.collectAsStateWithLifecycle()
-    val episode = snapshot.episode ?: return
     val sheetState =
         rememberBottomSheetState(
             initialValue = SheetValue.Hidden,

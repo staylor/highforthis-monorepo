@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalScrollCaptureInProgress
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -45,22 +46,28 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.session.R as Media3SessionR
-import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
-import androidx.wear.compose.foundation.lazy.ScalingLazyListScope
-import androidx.wear.compose.foundation.lazy.ScalingLazyListState
-import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScope
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
+import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.CardDefaults
 import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.FilledTonalIconButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.LinearProgressIndicator
 import androidx.wear.compose.material3.ListHeader
+import androidx.wear.compose.material3.ListHeaderDefaults
 import androidx.wear.compose.material3.ListSubHeader
 import androidx.wear.compose.material3.ScreenScaffold
+import androidx.wear.compose.material3.ScrollIndicator
+import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.TitleCard
+import androidx.wear.compose.material3.lazy.rememberTransformationSpec
+import androidx.wear.compose.material3.lazy.transformedHeight
 import com.highforthis.core.R
 import com.highforthis.core.model.PlayableEpisode
 import com.highforthis.core.model.PodcastEpisode
@@ -71,15 +78,20 @@ import com.highforthis.core.playback.PodcastPlayer
 @Composable
 fun WearScreenList(
     modifier: Modifier = Modifier,
-    listState: ScalingLazyListState = rememberScalingLazyListState(initialCenterItemIndex = 0),
-    content: ScalingLazyListScope.() -> Unit,
+    content: TransformingLazyColumnScope.() -> Unit,
 ) {
-    ScreenScaffold(scrollState = listState, modifier = modifier) { contentPadding ->
-        ScalingLazyColumn(
+    val listState = rememberTransformingLazyColumnState()
+    ScreenScaffold(
+        scrollState = listState,
+        modifier = modifier,
+        scrollIndicator = {
+            if (!LocalScrollCaptureInProgress.current) ScrollIndicator(listState)
+        },
+    ) { contentPadding ->
+        TransformingLazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = contentPadding,
-            autoCentering = null,
             verticalArrangement = Arrangement.spacedBy(6.dp),
             content = content,
         )
@@ -87,11 +99,45 @@ fun WearScreenList(
 }
 
 @Composable
-fun WearScreenTitle(
+fun TransformingLazyColumnItemScope.WearListButton(
+    title: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+) {
+    val transformationSpec = rememberTransformationSpec()
+    FilledTonalButton(
+        onClick = onClick,
+        icon =
+            icon?.let {
+                { Icon(imageVector = it, contentDescription = null, tint = WearColors.Accent, modifier = Modifier.size(20.dp)) }
+            },
+        label = { Text(text = title) },
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .transformedHeight(this, transformationSpec)
+                .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+        transformation = SurfaceTransformation(transformationSpec),
+    )
+}
+
+@Composable
+fun TransformingLazyColumnItemScope.WearScreenTitle(
     title: String,
     modifier: Modifier = Modifier,
 ) {
-    ListHeader(modifier = modifier) {
+    val transformationSpec = rememberTransformationSpec()
+    ListHeader(
+        modifier =
+            modifier
+                .transformedHeight(this, transformationSpec)
+                .minimumVerticalContentPadding(
+                    ListHeaderDefaults.minimumTopListContentPadding,
+                    ListHeaderDefaults.minimumBottomListContentPadding,
+                ),
+        transformation = SurfaceTransformation(transformationSpec),
+    ) {
         Text(
             text = title,
             color = WearColors.Accent,
@@ -106,12 +152,22 @@ fun WearScreenTitle(
 }
 
 @Composable
-fun WearSectionLabel(
+fun TransformingLazyColumnItemScope.WearSectionLabel(
     title: String,
     modifier: Modifier = Modifier,
 ) {
+    val transformationSpec = rememberTransformationSpec()
     val locale = LocalLocale.current.platformLocale
-    ListSubHeader(modifier = modifier) {
+    ListSubHeader(
+        modifier =
+            modifier
+                .transformedHeight(this, transformationSpec)
+                .minimumVerticalContentPadding(
+                    ListHeaderDefaults.minimumTopListContentPadding,
+                    ListHeaderDefaults.minimumBottomListContentPadding,
+                ),
+        transformation = SurfaceTransformation(transformationSpec),
+    ) {
         Text(
             text = title.uppercase(locale),
             color = WearColors.Accent,
@@ -128,13 +184,14 @@ fun WearSectionLabel(
 }
 
 @Composable
-fun WearRowCard(
+fun TransformingLazyColumnItemScope.WearRowCard(
     title: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     eyebrow: String? = null,
     detail: String? = null,
 ) {
+    val transformationSpec = rememberTransformationSpec()
     TitleCard(
         onClick = onClick,
         title = {
@@ -162,7 +219,12 @@ fun WearRowCard(
             } else {
                 null
             },
-        modifier = modifier.fillMaxWidth(),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .transformedHeight(this, transformationSpec)
+                .minimumVerticalContentPadding(CardDefaults.minimumVerticalListContentPadding),
+        transformation = SurfaceTransformation(transformationSpec),
     ) {
         if (!detail.isNullOrBlank()) {
             Text(
@@ -349,9 +411,16 @@ fun WearLoadFailedView(
             }
         }
         item(key = "failed-retry") {
+            val transformationSpec = rememberTransformationSpec()
             Button(
                 onClick = onRetry,
-                modifier = Modifier.fillMaxWidth().testTag("retry-load"),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .testTag("retry-load")
+                        .transformedHeight(this, transformationSpec)
+                        .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+                transformation = SurfaceTransformation(transformationSpec),
             ) {
                 Text(
                     text = stringResource(R.string.try_again),
@@ -448,12 +517,13 @@ fun WearNotFoundView(modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun WearLoadMoreButton(
+fun TransformingLazyColumnItemScope.WearLoadMoreButton(
     isLoading: Boolean,
     enabled: Boolean,
     onLoadMore: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val transformationSpec = rememberTransformationSpec()
     FilledTonalButton(
         onClick = {
             if (!isLoading && enabled) {
@@ -461,7 +531,13 @@ fun WearLoadMoreButton(
             }
         },
         enabled = enabled && !isLoading,
-        modifier = modifier.fillMaxWidth().testTag("load-more"),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .testTag("load-more")
+                .transformedHeight(this, transformationSpec)
+                .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+        transformation = SurfaceTransformation(transformationSpec),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -478,11 +554,12 @@ fun WearLoadMoreButton(
 }
 
 @Composable
-fun WearDestructiveButton(
+fun TransformingLazyColumnItemScope.WearDestructiveButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val transformationSpec = rememberTransformationSpec()
     Button(
         onClick = onClick,
         colors =
@@ -490,7 +567,12 @@ fun WearDestructiveButton(
                 containerColor = WearColors.ErrorContainer,
                 contentColor = WearColors.OnSurface,
             ),
-        modifier = modifier.fillMaxWidth(),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .transformedHeight(this, transformationSpec)
+                .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+        transformation = SurfaceTransformation(transformationSpec),
     ) {
         Text(
             text = text,

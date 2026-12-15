@@ -122,8 +122,8 @@ fun HighForThisTvRoot(
     modifier: Modifier = Modifier,
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(TvTab.SHOWS) }
-    val playback by player.state.collectAsStateWithLifecycle()
-    val hasEpisode = playback.episode != null
+    val episode = player.episodeChanges.collectAsStateWithLifecycle(initialValue = player.currentEpisode).value
+    val hasEpisode = episode != null
     val tabFocusRequesters = remember { TvTab.entries.associateWith { FocusRequester() } }
     val saveableStateHolder = rememberSaveableStateHolder()
     val tabRootStates = remember(client) { TvTabRootStates(client) }

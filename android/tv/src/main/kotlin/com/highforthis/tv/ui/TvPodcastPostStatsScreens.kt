@@ -339,8 +339,7 @@ fun TvNowPlayingScreen(
     onStopped: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val snapshot by player.state.collectAsStateWithLifecycle()
-    val episode = snapshot.episode ?: return
+    val episode = player.episodeChanges.collectAsStateWithLifecycle(initialValue = player.currentEpisode).value ?: return
     Box(
         modifier = modifier.fillMaxSize().padding(48.dp),
         contentAlignment = Alignment.Center,

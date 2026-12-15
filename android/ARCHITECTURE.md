@@ -34,7 +34,7 @@ The Android project is a four-module Gradle build sharing `applicationId = "com.
 
 ## Phone and Tablet (`:app`)
 
-- `HighForThisApp` adapts navigation to window width: phones (`<600dp`) show a 5-tab `NavigationBar` (`Shows`, `Podcast`, `Videos`, `Posts`, `History`) with a `show-stats` button in History's top bar; tablets (`>=600dp`) show a 6-tab `NavigationRail` including `Stats` directly. Each tab maintains its own typed `AppRoute` back stack.
+- `HighForThisRoot` adapts navigation to window width. Below 600 dp, the `NavigationBar` shows Shows, Podcast, Videos, Posts and History. History's top bar has a `show-stats` button. At 600 dp and above, the `NavigationRail` adds Stats as a sixth tab and scrolls when the window is short. The screen beside the rail handles its own top and bottom insets. Each tab keeps its own `Route` back stack.
 - Show lists group by month using `VenueDay` (civil venue dates without timezone or DST drift) and display a date badge plus headliner artwork. Show detail uses the venue's advertised date/time (`DateFormats.venueScheduleLabel`) and links to artists, venue, and ticket/event URLs via Custom Tabs.
 - `VenueMap` renders a zero-API-key 3×3 OpenStreetMap tile preview with a vector grid fallback and launches native Maps (`geo:`) or web Maps fallback on tap.
 - `PostContent` converts Lexical `EditorState` nodes (`ElementNodeType`, `HeadingNode`, `QuoteNode`, `CodeNode`, `ListNode` with flat `entries` reconstructed into nested `ListBlock`s, `AlbumNode`, `ImageNode`, `VideoNode`) into typed `PostBlock` values. `PostArtwork` collects unique images for 1–5 tile 4:3 collages (`PostArtworkCollage`) shuffled deterministically per session seed.
@@ -43,7 +43,7 @@ The Android project is a four-module Gradle build sharing `applicationId = "com.
 
 ## Playback and Android Auto
 
-- `PodcastPlayer` (`:core`) is a pure, unit-testable state machine managing active episode, preparing state, elapsed/duration updates, ±15-second skips, error recovery, and cancellation tokens so stale activations cannot restart paused or stopped playback.
+- `PodcastPlayer` (`:core`) is a pure, unit-testable state machine managing active episode, preparing state, elapsed/duration updates, ±15-second skips, error recovery, and cancellation tokens so stale activations cannot restart paused or stopped playback. Navigation observes `episodeChanges` so that playback progress updates only reach the controls.
 - `PodcastPlaybackService` (`:core`) extends Media3 `MediaLibraryService` backed by ExoPlayer (`handleAudioFocus = true`, `handleAudioBecomingNoisy = true`, 15-second seek increments) and publishes lock-screen / system media controls plus a podcast browse tree of the newest 100 episodes, paged as the browser asks. `PodcastPlayerRegistry` shares one `PodcastPlayer` instance across all app surfaces.
 - `:app` renders a persistent `MiniPlayerBar` above the bottom navigation and a `NowPlayingSheet` modal with Material 3 `SliderState`, ±15s skip controls, and Stop.
 - `HighForThisCarAppService` (`:app`) exposes a two-tab Android Auto `TabTemplate` (`Shows` grouped by day, tapping launches `CarContext.ACTION_NAVIGATE` driving directions; `Podcast` listing episodes, tapping starts playback on the shared `PodcastPlayerRegistry` instance). Both lists start with the soonest shows and the newest episodes, keep to the host's row limit, and end with `Load More` while another page could add a row, or `Try Again` after a failure.
@@ -57,7 +57,7 @@ The Android project is a four-module Gradle build sharing `applicationId = "com.
 
 ## Wear OS (`:wear`)
 
-- Uses Wear Compose Material 3 (`1.7.2`) with pure black OLED surfaces and `#FF70B7` brand accent inside `AppScaffold` + `ScreenScaffold` + `ScalingLazyColumn`.
+- Uses Wear Compose Material 3 (`1.7.2`) with pure black OLED surfaces and `#FF70B7` brand accent inside `AppScaffold` + `ScreenScaffold` + `TransformingLazyColumn`.
 - `WearHomeScreen` mirrors `apple/HighForThisWatch`: a single root list with dynamic `Now Playing` at the top when an episode is loaded, followed by `Shows`, `Podcast`, `Show History`, `Posts`, and `Stats`. Rows are text-only; History uses a full-screen year picker; Venue details include an `Open in Maps` (`geo:`) button; Stats renders a compact list with an Artists/Venues subject toggle.
 - `NextShowRepository` fetches `NextShowQuery` (`CachePolicy.NETWORK_ONLY`) and persists snapshots through `NextShowMemory` (`SharedPreferences`), applying 15/30/60-minute exponential failure backoff and clearing stale shows at New York midnight.
 - `NextShowComplicationService` (`SHORT_TEXT` and `LONG_TEXT`) and `NextShowTileService` (ProtoLayout Material 3 `1.4.2`) both surface the next recommended show and deep-link to `highforthis://shows?id=...&title=...` (`WatchShowLink`). `HighForThisWearRoot` initializes the back stack synchronously as `[Shows(UPCOMING), ShowDetail(id, title)]` so pressing Back returns to the Upcoming Shows list.

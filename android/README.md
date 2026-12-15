@@ -68,9 +68,9 @@ From `android/`:
 Instrumented UI tests run against booted emulators (or physical devices):
 
 ```sh
-./gradlew :app:connectedDebugAndroidTest    # Phone & Tablet (10 tests)
-./gradlew :tv:connectedDebugAndroidTest     # Android TV D-pad & remote (7 tests)
-./gradlew :wear:connectedDebugAndroidTest   # Wear OS & deep link (7 tests)
+./gradlew :app:connectedDebugAndroidTest    # Phone & Tablet
+./gradlew :tv:connectedDebugAndroidTest     # Android TV D-pad & remote
+./gradlew :wear:connectedDebugAndroidTest   # Wear OS & deep link
 ```
 
 On Wear OS emulators, unplug the virtual battery before running instrumented tests (`adb shell dumpsys battery unplug`) so the charging overlay doesn't cover the app mid-run. To test Android Auto locally, install `:app` on a phone emulator with Developer Mode enabled in Android Auto and run `$ANDROID_HOME/extras/google/auto/desktop-head-unit`.

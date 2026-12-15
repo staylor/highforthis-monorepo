@@ -34,7 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -122,7 +122,7 @@ fun ShowsScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Column(modifier = Modifier.alpha(barTitleAlpha)) {
+                    Column(modifier = Modifier.graphicsLayer { alpha = barTitleAlpha }) {
                         Text(
                             text = headerName ?: listTitle,
                             maxLines = 1,

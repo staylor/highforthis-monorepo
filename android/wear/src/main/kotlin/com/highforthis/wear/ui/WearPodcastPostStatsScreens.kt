@@ -38,7 +38,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.items
-import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Text
 import com.highforthis.api.PodcastQuery
 import com.highforthis.api.PostQuery
@@ -275,8 +274,7 @@ fun WearNowPlayingScreen(
     onStopped: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val snapshot by player.state.collectAsStateWithLifecycle()
-    val episode = snapshot.episode
+    val episode = player.episodeChanges.collectAsStateWithLifecycle(initialValue = player.currentEpisode).value
     if (episode == null) {
         LaunchedEffect(Unit) { onStopped() }
         return
@@ -743,7 +741,7 @@ fun WearStatsScreen(
                         stringResource(
                             if (subject == StatsSubject.ARTISTS) R.string.artists else R.string.venues,
                         )
-                    FilledTonalButton(
+                    WearListButton(
                         onClick = {
                             subject =
                                 if (subject == StatsSubject.ARTISTS) {
@@ -752,17 +750,8 @@ fun WearStatsScreen(
                                     StatsSubject.ARTISTS
                                 }
                         },
-                        label = {
-                            Text(
-                                text =
-                                    stringResource(
-                                        R.string.titled_value,
-                                        stringResource(R.string.stats_for),
-                                        subjectLabel,
-                                    ),
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth().testTag("stats-subject"),
+                        title = stringResource(R.string.titled_value, stringResource(R.string.stats_for), subjectLabel),
+                        modifier = Modifier.testTag("stats-subject"),
                     )
                 }
 
@@ -798,10 +787,10 @@ fun WearStatsScreen(
                             )
                         }
                         items(items = tier.entries, key = { "tier-${tier.count}-${it.entity.slug}" }) { entry ->
-                            FilledTonalButton(
+                            WearListButton(
                                 onClick = { navigateEntity(entry.entity) },
-                                label = { Text(text = entry.entity.name) },
-                                modifier = Modifier.fillMaxWidth().testTag("stats-${entry.entity.slug}"),
+                                title = entry.entity.name,
+                                modifier = Modifier.testTag("stats-${entry.entity.slug}"),
                             )
                         }
                     }

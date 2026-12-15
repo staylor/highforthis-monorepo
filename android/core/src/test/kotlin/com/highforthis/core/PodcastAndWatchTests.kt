@@ -16,6 +16,8 @@ import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -133,6 +135,32 @@ class PodcastAndWatchTests {
         assertNull(episodeBrowseRange(page = -1, pageSize = 10))
         assertNull(episodeBrowseRange(page = 0, pageSize = 0))
     }
+
+    @Test
+    fun episodeChangesSkipProgressAndPauseButIncludeSwitchesAndStop() =
+        runTest {
+            val engine = FakePlaybackEngine()
+            val player = PodcastPlayer(engine, scope = TestScope(testScheduler))
+            val first = PlayableEpisode("ep-1", "First", "https://audio.test/1.mp3")
+            val second = PlayableEpisode("ep-2", "Second", "https://audio.test/2.mp3")
+            val episodes = mutableListOf<PlayableEpisode?>()
+            player.episodeChanges.onEach { episodes.add(it) }.launchIn(backgroundScope)
+            runCurrent()
+
+            player.play(first)
+            runCurrent()
+            engine.position = 10.0
+            advanceTimeBy(1_001L)
+            assertEquals(10.0, player.state.value.elapsedSeconds, 0.01)
+            player.pause()
+            runCurrent()
+            player.play(second)
+            runCurrent()
+            player.stop()
+            runCurrent()
+
+            assertEquals(listOf(null, first, second, null), episodes)
+        }
 
     @Test
     fun pauseDuringAsyncActivationPreventsLateStart() =
