@@ -32,15 +32,18 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -75,6 +78,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -214,6 +218,19 @@ class NavigationTests {
         }
     }
 
+    /** Back from a screen. What a list has opened beside it has no button of its own for that. */
+    private fun goBack() {
+        if (composeRule.onAllNodesWithTag("back-button").fetchSemanticsNodes().isEmpty()) {
+            Espresso.pressBack()
+        } else {
+            composeRule.onNodeWithTag("back-button").performClick()
+        }
+        composeRule.waitForIdle()
+    }
+
+    /** The list on the screen that was opened last, which can have the tab's own list beside it. */
+    private fun topScreensList() = composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.CollectionInfo)).onLast()
+
     private fun openStats() {
         val hasStatsTab = composeRule.onAllNodesWithTag("tab-stats").fetchSemanticsNodes().isNotEmpty()
         if (hasStatsTab) {
@@ -227,7 +244,7 @@ class NavigationTests {
     }
 
     private fun nodeAllText(tag: String): String {
-        val node = composeRule.onAllNodesWithTag(tag).onFirst().fetchSemanticsNode()
+        val node = composeRule.onAllNodesWithTag(tag).onLast().fetchSemanticsNode()
         val texts = mutableListOf<String>()
 
         fun collect(n: androidx.compose.ui.semantics.SemanticsNode) {
@@ -364,14 +381,13 @@ class NavigationTests {
         assertTrue("Expected Sample Hall in $artistShowText", artistShowText.contains("Sample Hall"))
         assertFalse("Unexpected Evening Set in $artistShowText", artistShowText.contains("Evening Set"))
 
-        composeRule.onNodeWithTag("back-button").performClick()
+        goBack()
         waitForTag("venue-sample-hall")
         composeRule.onNodeWithTag("venue-sample-hall").performClick()
 
         waitForTag("venue-map")
         composeRule.onNodeWithText("© OpenStreetMap contributors").assertIsDisplayed().assertHasClickAction()
-        composeRule
-            .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.CollectionInfo))
+        topScreensList()
             .performScrollToNode(hasTestTag("show-show-2025-0"))
         val venueShowText = nodeAllText("show-show-2025-0")
         assertTrue("Expected Evening Set in $venueShowText", venueShowText.contains("Evening Set"))
@@ -388,8 +404,7 @@ class NavigationTests {
         composeRule.onNodeWithTag("artist-sample-artist").performClick()
 
         waitForText("Attended", ignoreCase = true)
-        composeRule
-            .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.CollectionInfo))
+        topScreensList()
             .performScrollToNode(hasTestTag("view-all-history"))
         composeRule.onNodeWithTag("view-all-history").performClick()
 
@@ -407,14 +422,14 @@ class NavigationTests {
         composeRule.onNodeWithTag("stats-sample-artist").performScrollTo().performClick()
 
         waitForText("Recommended Shows", ignoreCase = true)
-        composeRule.onNodeWithTag("back-button").performClick()
+        goBack()
 
         waitForTag("stats-subject")
         composeRule.onNodeWithText("Venues").performScrollTo().performClick()
         waitForText("Most Visited", ignoreCase = true)
         composeRule.onNodeWithTag("stats-sample-hall").performScrollTo().performClick()
         waitForTag("venue-map")
-        composeRule.onNodeWithTag("back-button").performClick()
+        goBack()
         waitForText("Most Visited", ignoreCase = true)
     }
 
@@ -425,8 +440,7 @@ class NavigationTests {
         waitForTag("load-more")
         composeRule.onNodeWithTag("load-more").performClick()
         waitForTag("show-show-2025-3")
-        composeRule
-            .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.CollectionInfo))
+        topScreensList()
             .performScrollToNode(hasTestTag("load-more"))
         composeRule.onNodeWithTag("load-more").performClick()
         waitForTag("show-show-2025-4")
@@ -493,32 +507,63 @@ class NavigationTests {
         launch()
         waitForTag("show-show-2025-1")
         composeRule.onNodeWithTag("show-show-2025-1").performClick()
-        waitForTag("back-button")
+        waitForTag("artist-sample-artist")
+        composeRule.onNodeWithTag("artist-sample-artist").performClick()
+        composeRule.onNodeWithTag("artist-sample-artist").assertDoesNotExist()
+
+        Espresso.pressBack()
+        waitForTag("artist-sample-artist")
         Espresso.pressBack()
         waitForTag("show-show-2025-1")
+        composeRule.onNodeWithTag("artist-sample-artist").assertDoesNotExist()
         composeRule.onNodeWithTag("back-button").assertDoesNotExist()
+    }
+
+    @Test
+    fun aListStaysBesideWhatItOpensWhereBothFit() {
+        launch()
+        waitForTag("show-show-2025-1")
+        scenario!!.onActivity {
+            val window = it.resources.configuration
+            assumeTrue("This window has room for one pane", window.screenWidthDp >= 840 && window.screenHeightDp >= 480)
+        }
+        composeRule.onNodeWithTag("show-show-2025-1").performClick()
+        waitForTag("event-website")
+        composeRule.onNode(isSelected() and hasAnyAncestor(hasTestTag("show-show-2025-1"))).assertIsDisplayed()
+        composeRule.onNodeWithTag("back-button").assertDoesNotExist()
+
+        // Another show takes the first one's place, along with what was opened from it.
+        composeRule.onNodeWithTag("artist-sample-artist").performClick()
+        waitForTag("back-button")
+        composeRule.onAllNodesWithTag("show-show-2025-0").onFirst().performClick()
+        waitForTag("event-website")
+        composeRule.onNode(isSelected() and hasAnyAncestor(hasTestTag("show-show-2025-0"))).assertIsDisplayed()
+        composeRule.onNodeWithTag("back-button").assertDoesNotExist()
+
+        Espresso.pressBack()
+        composeRule.onNodeWithTag("event-website").assertDoesNotExist()
+        composeRule.onNodeWithTag("show-show-2025-0").assertIsDisplayed()
     }
 
     @Test
     fun loadedPagesOutliveAScreenOnTop() {
         launch(deepLinkUrl = "https://highforthis.com/artist/sample-artist")
         waitForText("Attended", ignoreCase = true)
-        composeRule
-            .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.CollectionInfo))
+        topScreensList()
             .performScrollToNode(hasTestTag("view-all-history"))
         composeRule.onNodeWithTag("view-all-history").performClick()
-        waitForTag("load-more")
-        composeRule.onNodeWithTag("load-more").performClick()
+        waitForText("Show History")
+        composeRule.onAllNodesWithTag("load-more").onLast().performClick()
         waitForTag("show-show-2025-3")
         composeRule.onNodeWithTag("show-show-2025-3").performClick()
         waitForTag("event-website")
 
-        composeRule.onNodeWithTag("back-button").performClick()
+        goBack()
         waitForTag("show-show-2025-0")
         composeRule.onNodeWithTag("show-show-2025-3").assertExists()
 
         // Leaving the list forgets it, and opening it again starts with the first page.
-        composeRule.onNodeWithTag("back-button").performClick()
+        goBack()
         waitForTag("view-all-history")
         composeRule.onNodeWithTag("view-all-history").performClick()
         waitForTag("load-more")
@@ -636,17 +681,16 @@ class NavigationTests {
         composeRule.onNodeWithTag("post-post-1").performClick()
 
         waitForText("The Quartet \u2013 Side Two")
-        composeRule
-            .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.CollectionInfo))
+        topScreensList()
             .performScrollToNode(hasText("Listen on Apple Music"))
         composeRule.onNodeWithText("Listen on Apple Music").assertIsDisplayed()
 
-        composeRule.onNodeWithTag("back-button").performClick()
+        goBack()
         waitForTag("post-post-0")
         composeRule.onNodeWithTag("post-post-0").performClick()
 
         waitForText("A second listen")
-        val listNode = composeRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.CollectionInfo))
+        val listNode = topScreensList()
         listNode.performScrollToNode(hasText("Music brings people together."))
         listNode.performScrollToNode(hasText("side A\nside B"))
         listNode.performScrollToNode(hasText("2. The encore", substring = true))
@@ -659,7 +703,7 @@ class NavigationTests {
         launch(deepLinkUrl = "https://highforthis.com/es/artist/sample-artist")
         waitForText("Sample Artist", ignoreCase = true)
         waitForText("Recommended Shows", ignoreCase = true)
-        composeRule.onNodeWithTag("back-button").performClick()
+        goBack()
         waitForTag("show-show-2025-0")
 
         // Recreate the activity (as on rotation or language change) and verify the next App Link still routes.
@@ -675,7 +719,7 @@ class NavigationTests {
             )
         }
         waitForText("A second listen")
-        composeRule.onNodeWithTag("back-button").performClick()
+        goBack()
         waitForTag("post-post-0")
 
         scenario?.onActivity { activity ->

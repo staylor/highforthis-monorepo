@@ -78,6 +78,7 @@ fun PodcastsScreen(
     onNavigate: (Route) -> Unit,
     modifier: Modifier = Modifier,
     retainedFeed: PodcastFeed? = null,
+    selectedPodcastId: String? = null,
 ) {
     val feed = retainedFeed ?: retain(client) { Feeds.podcasts(client) }
     val snapshot by feed.state.collectAsStateWithLifecycle()
@@ -158,6 +159,7 @@ fun PodcastsScreen(
                                             onNavigate(Route.PodcastDetail(id = podcast.id, title = podcast.title))
                                         },
                                         modifier = Modifier.testTag("podcast-${podcast.id}"),
+                                        selected = podcast.id == selectedPodcastId,
                                     ) {
                                         RowLabel(
                                             eyebrow = eyebrow,
@@ -202,7 +204,7 @@ fun PodcastDetailScreen(
     podcastId: String,
     initialTitle: String,
     freshnessGeneration: Int,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val queryState =
@@ -243,11 +245,13 @@ fun PodcastDetailScreen(
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack, modifier = Modifier.testTag("back-button")) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.navigate_back),
-                        )
+                    if (onBack != null) {
+                        IconButton(onClick = onBack, modifier = Modifier.testTag("back-button")) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.navigate_back),
+                            )
+                        }
                     }
                 },
             )

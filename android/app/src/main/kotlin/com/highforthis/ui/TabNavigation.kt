@@ -6,6 +6,23 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
+import androidx.compose.material3.adaptive.layout.PaneScaffoldDirective
+import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
+import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
+import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
+import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -16,7 +33,12 @@ import androidx.compose.runtime.retain.retainRetainedValuesStoreRegistry
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation3.runtime.NavEntry
@@ -25,6 +47,7 @@ import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.scene.Scene
 import androidx.navigation3.ui.NavDisplay
+import androidx.window.core.layout.WindowSizeClass.Companion.HEIGHT_DP_MEDIUM_LOWER_BOUND
 import com.highforthis.core.api.HighForThisClient
 import com.highforthis.core.api.ShowFilter
 import com.highforthis.core.api.ShowKind
@@ -52,6 +75,50 @@ internal data class TabScreen(
 ) {
     /** What the screen's state is kept under, so it has to fit in a `Bundle`. */
     val contentKey: String = "${tab.name}:$index:$route"
+}
+
+/**
+ * How the window is divided. A tab with [hasDetails] shows its list beside what was opened from it when
+ * there are [twoPanes], and the details are laid out for the width that's left to them.
+ */
+internal data class TabLayout(
+    val tabsInRail: Boolean,
+    val twoPanes: Boolean,
+    val detailsAreWide: Boolean,
+)
+
+/** Videos open in another app, and the stats are a page to read across rather than a list. */
+private val TopTab.hasDetails: Boolean
+    get() =
+        when (this) {
+            TopTab.SHOWS, TopTab.PODCAST, TopTab.POSTS, TopTab.HISTORY -> true
+            TopTab.VIDEOS, TopTab.STATS -> false
+        }
+
+/** The width of the list when it has something beside it. */
+internal val ListPaneWidth = 360.dp
+
+/**
+ * Two panes at most, next to each other, and nothing between them but the line at the end of the list. A
+ * phone on its side is wide enough for two, but so short that a picture would fill the second.
+ */
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
+@Composable
+internal fun rememberPaneDirective(): PaneScaffoldDirective {
+    val windowInfo = currentWindowAdaptiveInfoV2()
+    return remember(windowInfo) {
+        val directive = calculatePaneScaffoldDirective(windowInfo)
+        directive.copy(
+            maxHorizontalPartitions =
+                if (windowInfo.windowSizeClass.isHeightAtLeastBreakpoint(HEIGHT_DP_MEDIUM_LOWER_BOUND)) {
+                    minOf(directive.maxHorizontalPartitions, 2)
+                } else {
+                    1
+                },
+            horizontalPartitionSpacerSize = 0.dp,
+            maxVerticalPartitions = 1,
+        )
+    }
 }
 
 /** Keeps what a screen has loaded while another covers it and while the activity restarts, until it is popped. */
@@ -97,11 +164,11 @@ internal fun rememberTabEntries(
     client: HighForThisClient,
     player: PodcastPlayer,
     freshnessGeneration: Int,
-    wideLayout: Boolean,
+    layout: TabLayout,
 ): Map<TopTab, List<NavEntry<TabScreen>>> {
     // Entries are only made anew when their back stack changes, so what else changes is read through state.
     val currentFreshnessGeneration by rememberUpdatedState(freshnessGeneration)
-    val currentWideLayout by rememberUpdatedState(wideLayout)
+    val currentLayout by rememberUpdatedState(layout)
 
     return TopTab.entries.associateWith { tab ->
         key(tab) {
@@ -118,7 +185,7 @@ internal fun rememberTabEntries(
                         rememberRetainedValuesNavEntryDecorator(),
                     ),
             ) { screen ->
-                NavEntry(key = screen, contentKey = screen.contentKey) {
+                NavEntry(key = screen, contentKey = screen.contentKey, metadata = screen.paneMetadata()) {
                     TabScreenContent(
                         screen = screen,
                         tabRootStates = tabRootStates,
@@ -126,8 +193,11 @@ internal fun rememberTabEntries(
                         client = client,
                         player = player,
                         freshnessGeneration = currentFreshnessGeneration,
-                        wideLayout = currentWideLayout,
+                        layout = currentLayout,
+                        opened = stack.firstOrNull(),
                         onNavigate = { route ->
+                            // What a tab's own list opens takes the place of what was beside it.
+                            if (screen.route == null) stack.clear()
                             // The History tab's button opens the stats on the artists, whatever they last showed.
                             if (route == Route.Stats) selections.statsSubject = StatsSubject.ARTISTS
                             stack.add(route)
@@ -140,16 +210,55 @@ internal fun rememberTabEntries(
     }
 }
 
-/** A tab's screens, the last of [entries] on top. */
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
+private fun TabScreen.paneMetadata(): Map<String, Any> =
+    when {
+        !tab.hasDetails -> {
+            emptyMap()
+        }
+
+        route == null -> {
+            ListDetailSceneStrategy.listPane(sceneKey = tab) { NothingOpened(tab) } +
+                ListDetailSceneStrategy.preferredPaneSize(width = ListPaneWidth)
+        }
+
+        else -> {
+            ListDetailSceneStrategy.detailPane(sceneKey = tab)
+        }
+    }
+
+/** Beside a list that nothing has been opened from yet. */
+@Composable
+private fun NothingOpened(tab: TopTab) {
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Icon(
+            imageVector = tab.icon(),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.outlineVariant,
+            modifier = Modifier.size(96.dp),
+        )
+    }
+}
+
+/** A tab's screens, the last of [entries] on top, or beside the tab's list where [directive] has room for both. */
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 internal fun TabScreens(
     entries: List<NavEntry<TabScreen>>,
+    directive: PaneScaffoldDirective,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     NavDisplay(
         entries = entries,
         modifier = modifier,
+        sceneStrategies =
+            listOf(
+                rememberListDetailSceneStrategy(
+                    backNavigationBehavior = BackNavigationBehavior.PopLatest,
+                    directive = directive,
+                ),
+            ),
         transitionSpec = { transition(SlideDirection.Start) },
         popTransitionSpec = { transition(SlideDirection.End) },
         onBack = onBack,
@@ -164,18 +273,26 @@ private fun TabScreenContent(
     client: HighForThisClient,
     player: PodcastPlayer,
     freshnessGeneration: Int,
-    wideLayout: Boolean,
+    layout: TabLayout,
+    opened: Route?,
     onNavigate: (Route) -> Unit,
     onBack: () -> Unit,
 ) {
+    val inPanes = layout.twoPanes && screen.tab.hasDetails
+    val wideLayout = if (inPanes) layout.detailsAreWide else layout.tabsInRail
+
     // A screen is only resumed while nothing is sliding over it, so a second tap doesn't open a second screen.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val navigate: (Route) -> Unit = { route ->
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) onNavigate(route)
     }
-    val goBack: () -> Unit = {
-        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) onBack()
-    }
+    val goBack: (() -> Unit)? =
+        if (inPanes && screen.index == 1) {
+            // The list it was opened from is still there.
+            null
+        } else {
+            { if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) onBack() }
+        }
 
     when (val route = screen.route) {
         null -> {
@@ -185,8 +302,11 @@ private fun TabScreenContent(
                 selections = selections,
                 client = client,
                 freshnessGeneration = freshnessGeneration,
-                wideLayout = wideLayout,
+                wideLayout = layout.tabsInRail && !inPanes,
+                statsHasOwnTab = layout.tabsInRail,
+                opened = opened.takeIf { inPanes },
                 onNavigate = navigate,
+                modifier = if (inPanes) Modifier.listBesideDetails() else Modifier,
             )
         }
 
@@ -209,7 +329,7 @@ private fun TabScreenContent(
                 filter = route.filter.copy(year = year),
                 onSelectYear = { year = it },
                 freshnessGeneration = freshnessGeneration,
-                statsHasOwnTab = wideLayout,
+                statsHasOwnTab = layout.tabsInRail,
                 onNavigate = navigate,
                 headerName = route.headerName,
                 onBack = goBack,
@@ -275,7 +395,19 @@ private fun TabScreenContent(
     }
 }
 
-/** A tab's own screen. */
+/** Ends the list with a line, as the details have the same background, and leaves the window's far edge to them. */
+@Composable
+private fun Modifier.listBesideDetails(): Modifier {
+    val line = MaterialTheme.colorScheme.outlineVariant
+    return consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.End))
+        .drawWithContent {
+            drawContent()
+            val x = if (layoutDirection == LayoutDirection.Ltr) size.width else 0f
+            drawLine(line, start = Offset(x, 0f), end = Offset(x, size.height), strokeWidth = 1.dp.toPx())
+        }
+}
+
+/** A tab's own screen. [opened] is what is beside it, if it has room for that. */
 @Composable
 private fun TabRootContent(
     tab: TopTab,
@@ -284,7 +416,10 @@ private fun TabRootContent(
     client: HighForThisClient,
     freshnessGeneration: Int,
     wideLayout: Boolean,
+    statsHasOwnTab: Boolean,
+    opened: Route?,
     onNavigate: (Route) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     when (tab) {
         TopTab.SHOWS -> {
@@ -293,8 +428,10 @@ private fun TabRootContent(
                 filter = ShowFilter(kind = ShowKind.UPCOMING),
                 onSelectYear = {},
                 freshnessGeneration = freshnessGeneration,
-                statsHasOwnTab = wideLayout,
+                statsHasOwnTab = statsHasOwnTab,
                 onNavigate = onNavigate,
+                modifier = modifier,
+                selectedShowId = (opened as? Route.ShowDetail)?.id,
                 retainedFeed = tabRootStates.upcomingShows,
             )
         }
@@ -304,6 +441,8 @@ private fun TabRootContent(
                 client = client,
                 freshnessGeneration = freshnessGeneration,
                 onNavigate = onNavigate,
+                modifier = modifier,
+                selectedPodcastId = (opened as? Route.PodcastDetail)?.id,
                 retainedFeed = tabRootStates.podcasts,
             )
         }
@@ -315,6 +454,7 @@ private fun TabRootContent(
                 onSelectYear = { selections.videoYear = it },
                 freshnessGeneration = freshnessGeneration,
                 wideLayout = wideLayout,
+                modifier = modifier,
                 retainedFeed = tabRootStates.videos,
             )
         }
@@ -325,6 +465,8 @@ private fun TabRootContent(
                 freshnessGeneration = freshnessGeneration,
                 wideLayout = wideLayout,
                 onNavigate = onNavigate,
+                modifier = modifier,
+                selectedPostSlug = (opened as? Route.PostDetail)?.slug,
                 retainedFeed = tabRootStates.posts,
             )
         }
@@ -335,8 +477,10 @@ private fun TabRootContent(
                 filter = ShowFilter(kind = ShowKind.HISTORY, year = selections.historyYear),
                 onSelectYear = { selections.historyYear = it },
                 freshnessGeneration = freshnessGeneration,
-                statsHasOwnTab = wideLayout,
+                statsHasOwnTab = statsHasOwnTab,
                 onNavigate = onNavigate,
+                modifier = modifier,
+                selectedShowId = (opened as? Route.ShowDetail)?.id,
                 retainedFeed = tabRootStates.historyShows,
             )
         }
@@ -348,6 +492,7 @@ private fun TabRootContent(
                 subject = selections.statsSubject,
                 onSelectSubject = { selections.statsSubject = it },
                 onNavigate = onNavigate,
+                modifier = modifier,
                 retainedQueryState = tabRootStates.stats,
             )
         }

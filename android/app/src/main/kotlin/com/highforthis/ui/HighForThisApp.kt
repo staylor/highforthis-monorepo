@@ -271,6 +271,7 @@ fun HighForThisRoot(
             }
         }
 
+        val paneDirective = rememberPaneDirective()
         val tabEntries =
             rememberTabEntries(
                 backStacks = backStacks,
@@ -279,7 +280,13 @@ fun HighForThisRoot(
                 client = client,
                 player = player,
                 freshnessGeneration = freshnessGeneration,
-                wideLayout = wideLayout,
+                layout =
+                    TabLayout(
+                        tabsInRail = wideLayout,
+                        twoPanes = paneDirective.maxHorizontalPartitions > 1,
+                        // The rail is about 80 dp wide.
+                        detailsAreWide = maxWidth - 80.dp - ListPaneWidth >= WideLayoutMinWidth,
+                    ),
             )
         val popCurrent: () -> Unit = { backStacks.getValue(selectedTab).removeLastOrNull() }
 
@@ -310,7 +317,7 @@ fun HighForThisRoot(
                                         },
                                     ),
                         ) {
-                            TabScreens(tabEntries.getValue(selectedTab), onBack = popCurrent)
+                            TabScreens(tabEntries.getValue(selectedTab), paneDirective, onBack = popCurrent)
                         }
                         MiniPlayerBar(
                             player = player,
@@ -329,7 +336,7 @@ fun HighForThisRoot(
                                 .fillMaxWidth()
                                 .consumeWindowInsets(NavigationBarDefaults.windowInsets.only(WindowInsetsSides.Bottom)),
                     ) {
-                        TabScreens(tabEntries.getValue(selectedTab), onBack = popCurrent)
+                        TabScreens(tabEntries.getValue(selectedTab), paneDirective, onBack = popCurrent)
                     }
                     MiniPlayerBar(
                         player = player,
@@ -371,7 +378,7 @@ private fun TopTab.labelRes(): Int =
         TopTab.STATS -> R.string.stats
     }
 
-private fun TopTab.icon(): ImageVector =
+internal fun TopTab.icon(): ImageVector =
     when (this) {
         TopTab.SHOWS -> Icons.Default.CalendarMonth
         TopTab.PODCAST -> Icons.Default.Podcasts

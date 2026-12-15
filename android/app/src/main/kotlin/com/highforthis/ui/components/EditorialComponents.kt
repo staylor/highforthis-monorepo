@@ -61,6 +61,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -733,6 +734,7 @@ fun ClickableListRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     showDivider: Boolean = true,
+    selected: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -740,7 +742,15 @@ fun ClickableListRow(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .clickable(onClick = onClick)
+                    .then(
+                        if (selected) {
+                            Modifier
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .semantics { this.selected = true }
+                        } else {
+                            Modifier
+                        },
+                    ).clickable(onClick = onClick)
                     .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
             content()
