@@ -29,6 +29,8 @@ data class CursorFeedSnapshot<Filter, Item>(
     val isLoadingMore: Boolean = false,
     val hasNextPage: Boolean = false,
     val error: Throwable? = null,
+    /** Whether [error] is from asking for the next page, which [CursorFeed.retry] then asks for again. */
+    val nextPageFailed: Boolean = false,
 )
 
 /**
@@ -197,6 +199,7 @@ class CursorFeed<Filter, Item>(
                             isLoading = loads.isLoading,
                             isLoadingMore = loadingMoreIds.isNotEmpty(),
                             error = null,
+                            nextPageFailed = false,
                         )
                     }
                 loadId
@@ -223,12 +226,7 @@ class CursorFeed<Filter, Item>(
             }
 
             if (published == null) {
-                _state.value =
-                    _state.value.copy(
-                        isLoading = loads.isLoading,
-                        isLoadingMore = loadingMoreIds.isNotEmpty(),
-                        error = if (loads.isLoading) null else loadError,
-                    )
+                publishError()
             } else {
                 val (publishedRequest, publishedResult) = published
                 publishedResult.fold(
@@ -236,18 +234,25 @@ class CursorFeed<Filter, Item>(
                     onFailure = { failure ->
                         failedRequest = publishedRequest
                         loadError = failure
-                        _state.value =
-                            _state.value.copy(
-                                isLoading = loads.isLoading,
-                                isLoadingMore = loadingMoreIds.isNotEmpty(),
-                                error = if (loads.isLoading) null else failure,
-                            )
+                        publishError()
                     },
                 )
             }
         }
 
         cancelledError?.let { throw it }
+    }
+
+    /** Publishes the last failure, if there is one, once nothing is loading. */
+    private fun publishError() {
+        val error = if (loads.isLoading) null else loadError
+        _state.value =
+            _state.value.copy(
+                isLoading = loads.isLoading,
+                isLoadingMore = loadingMoreIds.isNotEmpty(),
+                error = error,
+                nextPageFailed = error != null && failedRequest?.cursor != null,
+            )
     }
 
     private fun applyPage(
@@ -267,12 +272,7 @@ class CursorFeed<Filter, Item>(
                 logger.log(Level.WARNING, "Couldn't load next page", paginationError)
                 failedRequest = request
                 loadError = paginationError
-                _state.value =
-                    _state.value.copy(
-                        isLoading = loads.isLoading,
-                        isLoadingMore = loadingMoreIds.isNotEmpty(),
-                        error = if (loads.isLoading) null else paginationError,
-                    )
+                publishError()
                 return
             }
         }

@@ -85,6 +85,7 @@ import coil3.compose.SubcomposeAsyncImage
 import coil3.request.ImageRequest
 import com.highforthis.core.R
 import com.highforthis.core.model.ArtworkTemplate
+import com.highforthis.core.model.CursorFeedSnapshot
 import com.highforthis.core.model.PlayableEpisode
 import com.highforthis.core.model.PodcastEpisode
 import com.highforthis.core.model.PostArtworkImage
@@ -751,19 +752,34 @@ fun TvNotFoundView(modifier: Modifier = Modifier) {
     )
 }
 
+/** Asks for a list's next page, and again if that fails. [onLoadMore] calls [TvScreenFocus.loadMore]. */
 @Composable
 fun TvLoadMorePlatter(
-    isLoading: Boolean,
-    enabled: Boolean,
+    snapshot: CursorFeedSnapshot<*, *>,
+    focus: TvScreenFocus,
     onLoadMore: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(
+    val isLoading = snapshot.isLoadingMore
+    val enabled = !snapshot.isLoading && (snapshot.error == null || snapshot.nextPageFailed)
+    Row(
         modifier = modifier.fillMaxWidth().padding(vertical = 12.dp),
-        contentAlignment = Alignment.Center,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
     ) {
-        // Keep the button mounted while loading so D-pad focus stays in the list instead of
-        // jumping back to the top tab row mid-pagination.
+        val error = snapshot.error.takeIf { snapshot.nextPageFailed }
+        if (error != null) {
+            Icon(imageVector = Icons.Default.Warning, contentDescription = null, tint = TvColors.Error)
+            Text(
+                text = error.userMessage(LocalResources.current) ?: stringResource(R.string.could_not_load),
+                color = TvColors.OnSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+        }
+        // Keep the button mounted while loading and after a failure so D-pad focus stays in the list
+        // instead of jumping back to the top tab row mid-pagination.
         Button(
             onClick = {
                 if (!isLoading && enabled) {
@@ -771,7 +787,7 @@ fun TvLoadMorePlatter(
                 }
             },
             enabled = enabled || isLoading,
-            modifier = Modifier.testTag("load-more"),
+            modifier = Modifier.onFocusChanged { focus.isOnLoadMore = it.isFocused }.testTag("load-more"),
         ) {
             if (isLoading) {
                 CircularProgressIndicator(
@@ -780,7 +796,7 @@ fun TvLoadMorePlatter(
                     strokeWidth = 2.dp,
                 )
             } else {
-                Text(text = stringResource(R.string.load_more))
+                Text(text = stringResource(if (error != null) R.string.try_again else R.string.load_more))
             }
         }
     }

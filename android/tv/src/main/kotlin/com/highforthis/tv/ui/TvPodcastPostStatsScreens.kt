@@ -183,9 +183,9 @@ fun TvPodcastsScreen(
                         if (snapshot.hasNextPage) {
                             item(key = "load-more") {
                                 TvLoadMorePlatter(
-                                    isLoading = snapshot.isLoadingMore,
-                                    enabled = !snapshot.isLoading && snapshot.error == null,
-                                    onLoadMore = { scope.launch { feed.loadMore() } },
+                                    snapshot = snapshot,
+                                    focus = focus,
+                                    onLoadMore = { scope.launch { focus.loadMore(feed) { it.id } } },
                                 )
                             }
                         }
@@ -194,7 +194,7 @@ fun TvPodcastsScreen(
             }
         }
 
-        if (snapshot.hasLoaded && snapshot.error != null) {
+        if (snapshot.hasLoaded && snapshot.error != null && !snapshot.nextPageFailed) {
             TvRetryBanner(
                 error = snapshot.error!!,
                 onRetry = { scope.launch { feed.retry() } },
@@ -486,9 +486,9 @@ fun TvPostsScreen(
                         if (snapshot.hasNextPage) {
                             item(key = "load-more") {
                                 TvLoadMorePlatter(
-                                    isLoading = snapshot.isLoadingMore,
-                                    enabled = !snapshot.isLoading && snapshot.error == null,
-                                    onLoadMore = { scope.launch { feed.loadMore() } },
+                                    snapshot = snapshot,
+                                    focus = focus,
+                                    onLoadMore = { scope.launch { focus.loadMore(feed) { it.id } } },
                                 )
                             }
                         }
@@ -497,7 +497,7 @@ fun TvPostsScreen(
             }
         }
 
-        if (snapshot.hasLoaded && snapshot.error != null) {
+        if (snapshot.hasLoaded && snapshot.error != null && !snapshot.nextPageFailed) {
             TvRetryBanner(
                 error = snapshot.error!!,
                 onRetry = { scope.launch { feed.retry() } },

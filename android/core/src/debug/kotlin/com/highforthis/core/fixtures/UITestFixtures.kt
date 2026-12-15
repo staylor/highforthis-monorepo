@@ -58,6 +58,7 @@ object UITestFixtures {
     const val SCENARIO_EMPTY_YEAR = "emptyYear"
     const val SCENARIO_FAIL_ONCE = "failOnce"
     const val SCENARIO_FAIL_SHOW_ONCE = "failShowOnce"
+    const val SCENARIO_FAIL_NEXT_PAGE_ONCE = "failNextPageOnce"
     const val SCENARIO_GRAPHQL_ERROR = "graphqlError"
     const val SCENARIO_BROKEN_AUDIO = "brokenAudio"
 
@@ -175,12 +176,14 @@ private class FixtureInterceptor(
             throw IOException("Canceled")
         }
 
-        val attempt = attempts.computeIfAbsent(operation) { AtomicInteger(0) }.incrementAndGet()
+        val isNextPage = (variables["after"] as? JsonPrimitive)?.isString == true
+        val attempt = attempts.computeIfAbsent("$operation:$isNextPage") { AtomicInteger(0) }.incrementAndGet()
 
         val fails =
             when (scenario) {
                 UITestFixtures.SCENARIO_FAIL_ONCE -> operation == "Shows" && attempt == 1
                 UITestFixtures.SCENARIO_FAIL_SHOW_ONCE -> operation == "Show" && attempt == 1
+                UITestFixtures.SCENARIO_FAIL_NEXT_PAGE_ONCE -> isNextPage && attempt == 1
                 UITestFixtures.SCENARIO_GRAPHQL_ERROR -> true
                 else -> false
             }

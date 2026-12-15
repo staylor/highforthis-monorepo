@@ -229,9 +229,9 @@ fun TvShowsScreen(
                         if (snapshot.hasNextPage) {
                             item(key = "load-more") {
                                 TvLoadMorePlatter(
-                                    isLoading = snapshot.isLoadingMore,
-                                    enabled = !snapshot.isLoading && snapshot.error == null,
-                                    onLoadMore = { scope.launch { feed.loadMore() } },
+                                    snapshot = snapshot,
+                                    focus = focus,
+                                    onLoadMore = { scope.launch { focus.loadMore(feed) { "tv-shows-${it.id}" } } },
                                 )
                             }
                         }
@@ -240,7 +240,7 @@ fun TvShowsScreen(
             }
         }
 
-        if (snapshot.hasLoaded && snapshot.error != null) {
+        if (snapshot.hasLoaded && snapshot.error != null && !snapshot.nextPageFailed) {
             TvRetryBanner(
                 error = snapshot.error!!,
                 onRetry = { scope.launch { feed.retry() } },

@@ -172,6 +172,52 @@ class CursorFeedTests {
         }
 
     @Test
+    fun aFailedNextPageIsToldApartFromAFailedRefresh() =
+        runTest {
+            var respond: suspend (cursor: String?) -> FeedPage<Item> = { throw IllegalStateException("offline") }
+            val feed = CursorFeed<String, Item>(idOf = { it.id }) { _, cursor, _ -> respond(cursor) }
+            val firstPage = FeedPage(items = listOf(Item("1", "one")), endCursor = "c1", hasNextPage = true)
+
+            feed.load("all")
+            assertNotNull(feed.error)
+            assertFalse(feed.state.value.nextPageFailed)
+
+            respond = { cursor -> if (cursor == null) firstPage else throw IllegalStateException("offline") }
+            feed.retry()
+            assertFalse(feed.state.value.nextPageFailed)
+            feed.loadMore()
+            assertTrue(feed.state.value.nextPageFailed)
+
+            // It isn't failed while it's asked for again, and is once more if that's given up.
+            respond = { awaitCancellation() }
+            val retry = launch { feed.retry() }
+            advanceUntilIdle()
+            assertTrue(feed.isLoadingMore)
+            assertFalse(feed.state.value.nextPageFailed)
+            retry.cancelAndJoin()
+            assertNotNull(feed.error)
+            assertTrue(feed.state.value.nextPageFailed)
+
+            respond = { throw IllegalStateException("offline") }
+            feed.load("all", refresh = true)
+            assertNotNull(feed.error)
+            assertFalse(feed.state.value.nextPageFailed)
+
+            // A page that repeats its cursor
+            respond = { firstPage }
+            feed.retry()
+            assertNull(feed.error)
+            feed.loadMore()
+            assertTrue(feed.error is PaginationException)
+            assertTrue(feed.state.value.nextPageFailed)
+
+            respond = { FeedPage(items = listOf(Item("2", "two"))) }
+            feed.retry()
+            assertEquals(listOf("1", "2"), feed.items.map { it.id })
+            assertFalse(feed.state.value.nextPageFailed)
+        }
+
+    @Test
     fun completedInitialPageSurvivesCancelledRefresh() =
         runTest {
             val initialGate = CompletableDeferred<FeedPage<Item>>()

@@ -289,15 +289,14 @@ class TvNavigationTests {
         open("view-all-history")
         waitForFocusOnText("Show History")
         open("load-more")
-        waitForTag("show-show-2025-3")
-        moveTo("show-show-2025-3") { pressDPadUp() }
+        waitForFocus("show-show-2025-2")
         device.pressDPadCenter()
         waitForFocusOnText("November 5, 2025")
 
         // The list starts again from its first page, without the show that was opened.
         goBack()
         waitForFocusOnText("Show History")
-        assertTrue(composeRule.onAllNodesWithTag("show-show-2025-3").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithTag("show-show-2025-2").fetchSemanticsNodes().isEmpty())
     }
 
     @Test
@@ -474,6 +473,45 @@ class TvNavigationTests {
         composeRule.waitUntil(5_000L) {
             composeRule.onAllNodesWithTag("load-more").fetchSemanticsNodes().isEmpty()
         }
+    }
+
+    @Test
+    fun loadMoreMovesFocusToTheFirstNewRow() {
+        launch()
+        waitForTag("show-show-2025-0")
+        // The list now goes back to this row when focus enters it from the tab bar.
+        moveTo("show-show-2025-0")
+        moveTo("tv-tab-shows") { pressDPadUp() }
+
+        open("load-more")
+        waitForFocus("show-show-2025-2")
+        open("load-more")
+        waitForFocus("show-show-2025-4")
+        assertTrue(composeRule.onAllNodesWithTag("load-more").fetchSemanticsNodes().isEmpty())
+        device.pressDPadUp()
+        waitForFocus("show-show-2025-3")
+
+        moveTo("tv-tab-shows") { pressDPadUp() }
+        for ((tab, row) in listOf("podcast" to "podcast-podcast", "posts" to "post-post")) {
+            moveTo("tv-tab-$tab") { pressDPadRight() }
+            waitForTag("$row-0")
+            open("load-more")
+            waitForFocus("$row-2")
+            moveTo("tv-tab-$tab") { pressDPadUp() }
+        }
+    }
+
+    @Test
+    fun aPageThatFailsToLoadIsAskedForAgainFromTheSameButton() {
+        launch(UITestFixtures.SCENARIO_FAIL_NEXT_PAGE_ONCE)
+        waitForTag("show-show-2025-0")
+        open("load-more")
+        waitForText("Try Again")
+        waitForFocus("load-more")
+        assertTrue(composeRule.onAllNodesWithTag("retry-load").fetchSemanticsNodes().isEmpty())
+
+        device.pressDPadCenter()
+        waitForFocus("show-show-2025-2")
     }
 
     @Test
