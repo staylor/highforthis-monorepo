@@ -79,7 +79,7 @@ private class CarHomeScreen(
 
     private var activeTabId: String = TAB_SHOWS
     private var episodeLoadJob: Job? = null
-    private var hadPlaybackError: Boolean = player.state.value.error != null
+    private var hadPlaybackError: Boolean = player.status.value.error != null
 
     private val locale: Locale
         get() = carContext.resources.configuration.locales[0]
@@ -95,8 +95,8 @@ private class CarHomeScreen(
                         podcastsFeed.state.collect { invalidate() }
                     }
                     scope.launch {
-                        player.state.collect { snapshot ->
-                            val hasError = snapshot.error != null
+                        player.status.collect { status ->
+                            val hasError = status.error != null
                             if (hasError && !hadPlaybackError) {
                                 CarToast
                                     .makeText(
@@ -319,7 +319,7 @@ private class CarHomeScreen(
 
     private fun buildPodcastsListTemplate(includeLegacyChrome: Boolean): ListTemplate {
         val snapshot = podcastsFeed.state.value
-        val playback = player.state.value
+        val playback = player.status.value
         val builder = ListTemplate.Builder()
         if (includeLegacyChrome) {
             applyLegacyChrome(builder, R.string.podcast_episodes, TAB_SHOWS, R.string.shows)

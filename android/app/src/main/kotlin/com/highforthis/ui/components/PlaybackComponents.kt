@@ -63,31 +63,24 @@ import com.highforthis.core.model.PlayableEpisode
 import com.highforthis.core.model.PodcastEpisode
 import com.highforthis.core.playback.PodcastPlayer
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlaybackControls(
     episode: PlayableEpisode,
     player: PodcastPlayer,
     modifier: Modifier = Modifier,
 ) {
-    val snapshot by player.state.collectAsStateWithLifecycle()
-    val isCurrent = snapshot.episode?.id == episode.id
-    val isPlaying = isCurrent && snapshot.isPlaying
-    val isPreparing = isCurrent && snapshot.isPreparing
-    val duration = if (isCurrent) snapshot.durationSeconds else 0.0
-    val elapsed = if (isCurrent) snapshot.elapsedSeconds else 0.0
-    val error = if (isCurrent) snapshot.error else null
-
-    var isScrubbing by remember(episode.id) { mutableStateOf(false) }
-    var scrubPosition by remember(episode.id) { mutableFloatStateOf(0f) }
-    val displayElapsed = if (isScrubbing) scrubPosition.toDouble() else elapsed
+    val status by player.status.collectAsStateWithLifecycle()
+    val isCurrent = status.episode?.id == episode.id
+    val isPlaying = isCurrent && status.isPlaying
+    val isPreparing = isCurrent && status.isPreparing
+    val duration = if (isCurrent) status.durationSeconds else 0.0
+    val error = if (isCurrent) status.error else null
 
     val playLabel = stringResource(R.string.play)
     val pauseLabel = stringResource(R.string.pause)
     val playPauseLabel = if (isPlaying) pauseLabel else playLabel
     val skipBackLabel = stringResource(R.string.skip_backward)
     val skipForwardLabel = stringResource(R.string.skip_forward)
-    val positionLabel = stringResource(R.string.playback_position)
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -95,51 +88,7 @@ fun PlaybackControls(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (isCurrent && duration > 0.0) {
-            val clampedPosition = displayElapsed.toFloat().coerceIn(0f, duration.toFloat())
-            val sliderState =
-                remember(episode.id, duration) {
-                    SliderState(clampedPosition, 0, 0f..duration.toFloat())
-                }
-            LaunchedEffect(clampedPosition, isScrubbing) {
-                if (!isScrubbing) {
-                    sliderState.value = clampedPosition
-                }
-            }
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Slider(
-                    state = sliderState,
-                    onValueChange = {
-                        sliderState.value = it
-                        isScrubbing = true
-                        scrubPosition = it
-                    },
-                    onValueChangeFinished = {
-                        if (isScrubbing) {
-                            player.seek(scrubPosition.toDouble())
-                            isScrubbing = false
-                        }
-                    },
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .semantics { contentDescription = positionLabel },
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = PodcastEpisode.formatElapsed(displayElapsed),
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = PodcastEpisode.formatElapsed(duration),
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+            PlaybackPosition(episode, duration, player)
         }
 
         Row(
@@ -218,15 +167,76 @@ fun PlaybackControls(
     }
 }
 
+/** The slider and the times, which are the only parts of the controls that change every second. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PlaybackPosition(
+    episode: PlayableEpisode,
+    duration: Double,
+    player: PodcastPlayer,
+    modifier: Modifier = Modifier,
+) {
+    val snapshot by player.state.collectAsStateWithLifecycle()
+    val positionLabel = stringResource(R.string.playback_position)
+    var isScrubbing by remember(episode.id) { mutableStateOf(false) }
+    var scrubPosition by remember(episode.id) { mutableFloatStateOf(0f) }
+    val displayElapsed = if (isScrubbing) scrubPosition.toDouble() else snapshot.elapsedSeconds
+    val clampedPosition = displayElapsed.toFloat().coerceIn(0f, duration.toFloat())
+    val sliderState =
+        remember(episode.id, duration) {
+            SliderState(clampedPosition, 0, 0f..duration.toFloat())
+        }
+    LaunchedEffect(clampedPosition, isScrubbing) {
+        if (!isScrubbing) {
+            sliderState.value = clampedPosition
+        }
+    }
+    Column(modifier = modifier.fillMaxWidth()) {
+        Slider(
+            state = sliderState,
+            onValueChange = {
+                sliderState.value = it
+                isScrubbing = true
+                scrubPosition = it
+            },
+            onValueChangeFinished = {
+                if (isScrubbing) {
+                    player.seek(scrubPosition.toDouble())
+                    isScrubbing = false
+                }
+            },
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .semantics { contentDescription = positionLabel },
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = PodcastEpisode.formatElapsed(displayElapsed),
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = PodcastEpisode.formatElapsed(duration),
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
 @Composable
 fun MiniPlayerBar(
     player: PodcastPlayer,
     onOpenNowPlaying: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val snapshot by player.state.collectAsStateWithLifecycle()
-    val episode = snapshot.episode ?: return
-    val playPauseLabel = stringResource(if (snapshot.isPlaying) R.string.pause else R.string.play)
+    val status by player.status.collectAsStateWithLifecycle()
+    val episode = status.episode ?: return
+    val playPauseLabel = stringResource(if (status.isPlaying) R.string.pause else R.string.play)
     val openPlayerLabel = stringResource(R.string.open_player)
 
     Surface(
@@ -257,10 +267,10 @@ fun MiniPlayerBar(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Icon(
-                    imageVector = if (snapshot.error != null) Icons.Default.Warning else Icons.Default.GraphicEq,
+                    imageVector = if (status.error != null) Icons.Default.Warning else Icons.Default.GraphicEq,
                     contentDescription = null,
                     tint =
-                        if (snapshot.error != null) {
+                        if (status.error != null) {
                             MaterialTheme.colorScheme.error
                         } else {
                             MaterialTheme.colorScheme.primary
@@ -285,7 +295,7 @@ fun MiniPlayerBar(
                         .semantics { contentDescription = playPauseLabel },
             ) {
                 Icon(
-                    imageVector = if (snapshot.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    imageVector = if (status.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                 )

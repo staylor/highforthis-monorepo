@@ -548,13 +548,12 @@ fun TvPlaybackControls(
     player: PodcastPlayer,
     modifier: Modifier = Modifier,
 ) {
-    val snapshot by player.state.collectAsStateWithLifecycle()
-    val isCurrent = snapshot.episode?.id == episode.id
-    val isPlaying = isCurrent && snapshot.isPlaying
-    val isPreparing = isCurrent && snapshot.isPreparing
-    val duration = if (isCurrent) snapshot.durationSeconds else 0.0
-    val elapsed = if (isCurrent) snapshot.elapsedSeconds else 0.0
-    val error = if (isCurrent) snapshot.error else null
+    val status by player.status.collectAsStateWithLifecycle()
+    val isCurrent = status.episode?.id == episode.id
+    val isPlaying = isCurrent && status.isPlaying
+    val isPreparing = isCurrent && status.isPreparing
+    val duration = if (isCurrent) status.durationSeconds else 0.0
+    val error = if (isCurrent) status.error else null
     val playPauseLabel = stringResource(if (isPlaying) R.string.pause else R.string.play)
 
     Column(
@@ -562,30 +561,7 @@ fun TvPlaybackControls(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         if (isCurrent && duration > 0.0) {
-            val progress = (elapsed / duration).toFloat().coerceIn(0f, 1f)
-            LinearProgressIndicator(
-                progress = { progress },
-                color = TvColors.Accent,
-                trackColor = TvColors.SurfaceFocused,
-                modifier = Modifier.fillMaxWidth().height(6.dp),
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = PodcastEpisode.formatElapsed(elapsed),
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 14.sp,
-                    color = TvColors.OnSurfaceVariant,
-                )
-                Text(
-                    text = PodcastEpisode.formatElapsed(duration),
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 14.sp,
-                    color = TvColors.OnSurfaceVariant,
-                )
-            }
+            TvPlaybackPosition(duration, player)
         }
 
         Row(
@@ -658,6 +634,44 @@ fun TvPlaybackControls(
                 fontSize = 15.sp,
                 color = TvColors.Error,
                 modifier = Modifier.testTag("playback-error"),
+            )
+        }
+    }
+}
+
+/** The bar and the times, which are the only parts of the controls that change every second. */
+@Composable
+private fun TvPlaybackPosition(
+    duration: Double,
+    player: PodcastPlayer,
+    modifier: Modifier = Modifier,
+) {
+    val snapshot by player.state.collectAsStateWithLifecycle()
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        LinearProgressIndicator(
+            progress = { (snapshot.elapsedSeconds / duration).toFloat().coerceIn(0f, 1f) },
+            color = TvColors.Accent,
+            trackColor = TvColors.SurfaceFocused,
+            modifier = Modifier.fillMaxWidth().height(6.dp),
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = PodcastEpisode.formatElapsed(snapshot.elapsedSeconds),
+                fontFamily = FontFamily.Monospace,
+                fontSize = 14.sp,
+                color = TvColors.OnSurfaceVariant,
+            )
+            Text(
+                text = PodcastEpisode.formatElapsed(duration),
+                fontFamily = FontFamily.Monospace,
+                fontSize = 14.sp,
+                color = TvColors.OnSurfaceVariant,
             )
         }
     }

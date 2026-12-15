@@ -10,6 +10,7 @@ import com.highforthis.core.model.WatchShowLink
 import com.highforthis.core.playback.MAX_BROWSABLE_EPISODES
 import com.highforthis.core.playback.PlaybackEngine
 import com.highforthis.core.playback.PlaybackEngineCallbacks
+import com.highforthis.core.playback.PlaybackStatus
 import com.highforthis.core.playback.PodcastPlayer
 import com.highforthis.core.playback.episodeBrowseRange
 import java.time.Duration
@@ -160,6 +161,33 @@ class PodcastAndWatchTests {
             runCurrent()
 
             assertEquals(listOf(null, first, second, null), episodes)
+        }
+
+    @Test
+    fun statusStaysTheSameWhileThePositionMoves() =
+        runTest {
+            val engine = FakePlaybackEngine()
+            val player = PodcastPlayer(engine, scope = TestScope(testScheduler))
+            player.play(PlayableEpisode("ep-1", "First", "https://audio.test/1.mp3"))
+            advanceTimeBy(1_001L)
+            val positions = mutableListOf<Double>()
+            val statuses = mutableListOf<PlaybackStatus>()
+            player.state.onEach { positions.add(it.elapsedSeconds) }.launchIn(backgroundScope)
+            player.status.onEach { statuses.add(it) }.launchIn(backgroundScope)
+            runCurrent()
+
+            for (second in 1..3) {
+                engine.position = second.toDouble()
+                advanceTimeBy(1_000L)
+                runCurrent()
+            }
+            assertEquals(listOf(0.0, 1.0, 2.0, 3.0), positions)
+            assertEquals(listOf(true), statuses.map { it.isPlaying })
+
+            player.pause()
+            runCurrent()
+            assertEquals(listOf(true, false), statuses.map { it.isPlaying })
+            player.stop()
         }
 
     @Test
