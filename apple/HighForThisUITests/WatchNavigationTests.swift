@@ -25,6 +25,7 @@ final class WatchNavigationTests: XCTestCase {
         tap("episode-play-pause", in: app)
         let pause = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@", "episode-play-pause", "Pause")).firstMatch
         XCTAssertTrue(pause.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.progressIndicators["Playback Position"].waitForExistence(timeout: 10))
         pause.tap()
         XCTAssertEqual(element("episode-play-pause", in: app).label, "Play")
         app.buttons["BackButton"].tap()

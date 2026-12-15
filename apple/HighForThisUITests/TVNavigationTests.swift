@@ -110,6 +110,7 @@ final class TVNavigationTests: XCTestCase {
         remote.press(.select)
         waitForLabel("Pause", of: playPause)
         XCTAssertTrue(app.buttons["Now Playing"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.progressIndicators["Playback Position"].waitForExistence(timeout: 10))
         screenshot("Episode", app)
 
         remote.press(.playPause)
