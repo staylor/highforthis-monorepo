@@ -33,8 +33,20 @@ data class PlaybackSnapshot(
     val hasEnded: Boolean = false,
     val error: Throwable? = null,
 ) {
+    val status: PlaybackStatus
+        get() = PlaybackStatus(episode, isPreparing, isPlaying, durationSeconds, error)
+
     fun isPlayingEpisode(id: String): Boolean = episode?.id == id && isPlaying
 }
+
+/** What a [PlaybackSnapshot] says apart from the position, which changes every second while an episode plays. */
+data class PlaybackStatus(
+    val episode: PlayableEpisode? = null,
+    val isPreparing: Boolean = false,
+    val isPlaying: Boolean = false,
+    val durationSeconds: Double = 0.0,
+    val error: Throwable? = null,
+)
 
 interface PlaybackEngineCallbacks {
     fun onPlaybackStateChanged(
@@ -101,6 +113,11 @@ class PodcastPlayer(
     Closeable {
     private val _state = MutableStateFlow(PlaybackSnapshot())
     val state: StateFlow<PlaybackSnapshot> = _state.asStateFlow()
+
+    private val _status = MutableStateFlow(PlaybackStatus())
+
+    /** For buttons, titles and errors. Collect [state] only where the position is shown, as that updates every second. */
+    val status: StateFlow<PlaybackStatus> = _status.asStateFlow()
 
     // Navigation and episode titles only change with the episode, not with each tick of the player.
     val episodeChanges = state.map { it.episode }.distinctUntilChanged()
@@ -416,7 +433,7 @@ class PodcastPlayer(
     private fun sanitizeDuration(seconds: Double): Double = if (seconds.isFinite() && seconds > 0.0) seconds else 0.0
 
     private fun publish() {
-        _state.value =
+        val snapshot =
             PlaybackSnapshot(
                 episode = episode,
                 isPreparing = isPreparing,
@@ -426,6 +443,8 @@ class PodcastPlayer(
                 hasEnded = hasEnded,
                 error = error,
             )
+        _state.value = snapshot
+        _status.value = snapshot.status
     }
 
     companion object {
