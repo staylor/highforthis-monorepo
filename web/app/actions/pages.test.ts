@@ -1659,6 +1659,36 @@ describe('what a search engine finds', () => {
     assert.equal((await router.fetch(new URL('/og/de/shows.png', origin))).status, 404);
   });
 
+  it("draws a card's words in the font it brings, which a server without fonts has too", async () => {
+    const response = await router.fetch(new URL('/og/en/posts.png', origin));
+    const { default: sharp } = await import('sharp');
+    const { data, info } = await sharp(Buffer.from(await response.arrayBuffer()))
+      .removeAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+
+    // The ink on the title's line, and the box around it
+    let ink = 0;
+    const box = { left: info.width, right: 0, top: info.height, bottom: 0 };
+    for (let y = 280; y < 400; y++) {
+      for (let x = 0; x < info.width; x++) {
+        const pixel = (y * info.width + x) * info.channels;
+        if (data[pixel] < 96 && data[pixel + 1] < 96 && data[pixel + 2] < 96) {
+          ink++;
+          box.left = Math.min(box.left, x);
+          box.right = Math.max(box.right, x);
+          box.top = Math.min(box.top, y);
+          box.bottom = Math.max(box.bottom, y);
+        }
+      }
+    }
+    assert.ok(ink > 0, 'the title is drawn');
+    // "Posts" in the heaviest weight fills half of its line. Without a font each letter is drawn
+    // as an empty box, and they fill a fifth of it.
+    const filled = ink / ((box.right - box.left + 1) * (box.bottom - box.top + 1));
+    assert.ok(filled > 0.4, `the title is letters, not empty boxes: ${filled.toFixed(2)} filled`);
+  });
+
   it('serves home-screen icons, the web app manifest, and theme-color metadata', async (t) => {
     stubGraphQL(t, { App, Home: { videos, posts, shows } });
     const { html } = await page(routes.home.href());

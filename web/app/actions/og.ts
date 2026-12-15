@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 import { getT } from '#/lib/i18n.ts';
 import { LOCALES, type Locale } from '#/lib/locales.ts';
@@ -114,8 +115,7 @@ function cardSvg(locale: Locale, card: OgCard): string {
   const titleStartY = titleLines.length > 1 ? 334 : 368;
   const titleStep = titleSize + 12;
   const subtitleStartY = titleStartY + (titleLines.length - 1) * titleStep + 62;
-  const font =
-    'system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif';
+  const font = 'Inter';
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${OG_WIDTH}" height="${OG_HEIGHT}" viewBox="0 0 ${OG_WIDTH} ${OG_HEIGHT}">
   <rect width="${OG_WIDTH}" height="${OG_HEIGHT}" fill="#fafafa"/>
@@ -137,6 +137,17 @@ function cardSvg(locale: Locale, card: OgCard): string {
     .join('\n  ')}
   <rect x="88" y="554" width="80" height="6" rx="3" fill="#e50082"/>
 </svg>`;
+}
+
+/**
+ * sharp draws a card's words in the fonts fontconfig finds, and a server's image may have none: each
+ * letter then comes out as an empty box. So the cards bring their own, the site's Inter in
+ * `og-fonts`, and are drawn with it alone on every machine. Without the second setting, a Mac
+ * would look among its own fonts with Core Text. Both are read when the first words are drawn.
+ */
+function useCardFonts() {
+  process.env.FONTCONFIG_FILE = fileURLToPath(new URL('./og-fonts/fonts.conf', import.meta.url));
+  process.env.PANGOCAIRO_BACKEND = 'fontconfig';
 }
 
 // Up to 18 small PNGs (6 cards × 3 languages), rendered on first request and reused in memory.
@@ -161,6 +172,7 @@ export async function renderOgCard(locale: Locale, card: OgCard): Promise<Uint8A
   let pending = renderedCards.get(key);
   if (!pending) {
     pending = (async () => {
+      useCardFonts();
       // Loaded lazily so idle processes and non-image tests don't pull libvips into memory
       const { default: sharp } = await import('sharp');
       const png = await sharp(Buffer.from(cardSvg(locale, card)))

@@ -172,6 +172,16 @@ describe('Videos', () => {
     );
   });
 
+  it("gives an upright poster's picture the width it's drawn at, which is wider than the poster", async () => {
+    const [first, second] = cells(await render([video('1', UPRIGHT), video('2', WIDE)]));
+    // A wide frame's middle at the poster's height: 4/3 over 9/16 of the poster's width
+    assert.match(
+      first.inside,
+      /sizes="\(min-width: 64rem\) calc\(13rem \* 2\.37\), .*calc\(\(100vw - 3\.75rem\) \/ 2 \* 2\.37\)"/
+    );
+    assert.match(second.inside, /sizes="\(min-width: 64rem\) 25rem, /);
+  });
+
   it("loads the pictures in a page's first row with the page, and the rest later", async () => {
     const posters = cells(await render(upright(8)));
     assert.deepEqual(
