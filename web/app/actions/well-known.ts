@@ -20,6 +20,8 @@ const EXCLUDED_COMPONENTS = [
   { '/': '/robots.txt', exclude: true },
   { '/': '/sitemap.xml', exclude: true },
   { '/': '/llms.txt', exclude: true },
+  { '/': '/manifest.webmanifest', exclude: true },
+  { '/': '/*/manifest.webmanifest', exclude: true },
 ];
 
 /** Apple Universal Links association document (`/.well-known/apple-app-site-association`). */
