@@ -10,6 +10,8 @@ import android.os.Build
 import android.os.LocaleList
 import android.os.Looper
 import android.os.SystemClock
+import android.view.KeyEvent
+import android.view.KeyboardShortcutGroup
 import androidx.activity.compose.setContent
 import androidx.annotation.OptIn
 import androidx.compose.foundation.layout.Box
@@ -40,6 +42,7 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -49,6 +52,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import androidx.core.net.toUri
@@ -517,6 +521,67 @@ class NavigationTests {
         waitForTag("show-show-2025-1")
         composeRule.onNodeWithTag("artist-sample-artist").assertDoesNotExist()
         composeRule.onNodeWithTag("back-button").assertDoesNotExist()
+    }
+
+    /** Presses a key as a keyboard does, with Ctrl held down or not. */
+    private fun press(
+        keyCode: Int,
+        ctrl: Boolean = true,
+    ) {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val now = SystemClock.uptimeMillis()
+        val modifiers = if (ctrl) KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON else 0
+        for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            instrumentation.sendKeySync(KeyEvent(now, now, action, keyCode, 0, modifiers))
+        }
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun keyboardSwitchesTabsAndRefreshes() {
+        launch()
+        waitForTag("show-show-2025-0")
+        press(KeyEvent.KEYCODE_4)
+        waitForTag("post-post-1")
+        composeRule.onNodeWithTag("tab-posts").assertIsSelected()
+        press(KeyEvent.KEYCODE_1)
+        composeRule.onNodeWithTag("tab-shows").assertIsSelected()
+        // Without Ctrl a number is only a number.
+        press(KeyEvent.KEYCODE_4, ctrl = false)
+        composeRule.onNodeWithTag("tab-shows").assertIsSelected()
+
+        val freshness = ApplicationProvider.getApplicationContext<HighForThisApplication>().freshnessPolicy
+        val loads = freshness.generation.value
+        press(KeyEvent.KEYCODE_R)
+        composeRule.waitUntil(5_000) { freshness.generation.value == loads + 1 }
+        press(KeyEvent.KEYCODE_F5, ctrl = false)
+        composeRule.waitUntil(5_000) { freshness.generation.value == loads + 2 }
+        waitForTag("show-show-2025-0")
+    }
+
+    @Test
+    fun systemListsTheKeyboardShortcuts() {
+        launch()
+        scenario!!.onActivity { activity ->
+            val groups = mutableListOf<KeyboardShortcutGroup>()
+            activity.onProvideKeyboardShortcuts(groups, null, 0)
+            val keys = groups.flatMap { it.items }.associate { it.keycode to it.label.toString() }
+            assertEquals("Shows", keys[KeyEvent.KEYCODE_1])
+            assertEquals("History", keys[KeyEvent.KEYCODE_5])
+            val hasStatsTab = activity.resources.configuration.screenWidthDp >= 600
+            assertEquals(if (hasStatsTab) "Stats" else null, keys[KeyEvent.KEYCODE_6])
+            assertEquals("Refresh", keys[KeyEvent.KEYCODE_R])
+            assertEquals("Refresh", keys[KeyEvent.KEYCODE_F5])
+        }
+    }
+
+    @Test
+    fun longPressNamesAnIconButton() {
+        launch()
+        waitForTag("settings")
+        composeRule.onNodeWithText("Settings").assertDoesNotExist()
+        composeRule.onNodeWithTag("settings").performTouchInput { longClick() }
+        waitForText("Settings")
     }
 
     @Test

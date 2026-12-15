@@ -97,49 +97,55 @@ fun PlaybackControls(
             horizontalArrangement = Arrangement.spacedBy(24.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(
-                onClick = { player.skip(-PodcastPlayer.SKIP_INTERVAL_SECONDS) },
-                enabled = isCurrent && duration > 0.0,
-                modifier = Modifier.size(48.dp),
-            ) {
-                Icon(
-                    painter = painterResource(Media3SessionR.drawable.media3_icon_skip_back_15),
-                    contentDescription = skipBackLabel,
-                    modifier = Modifier.size(28.dp),
-                )
+            IconTooltip(text = skipBackLabel) {
+                IconButton(
+                    onClick = { player.skip(-PodcastPlayer.SKIP_INTERVAL_SECONDS) },
+                    enabled = isCurrent && duration > 0.0,
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(Media3SessionR.drawable.media3_icon_skip_back_15),
+                        contentDescription = skipBackLabel,
+                        modifier = Modifier.size(28.dp),
+                    )
+                }
             }
 
-            FilledIconButton(
-                onClick = { player.toggle(episode) },
-                shape = CircleShape,
-                colors =
-                    IconButtonDefaults.filledIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                modifier =
-                    Modifier
-                        .size(64.dp)
-                        .testTag("episode-play-pause")
-                        .semantics { contentDescription = playPauseLabel },
-            ) {
-                Icon(
-                    imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    contentDescription = null,
-                    modifier = Modifier.size(34.dp),
-                )
+            IconTooltip(text = playPauseLabel) {
+                FilledIconButton(
+                    onClick = { player.toggle(episode) },
+                    shape = CircleShape,
+                    colors =
+                        IconButtonDefaults.filledIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                        ),
+                    modifier =
+                        Modifier
+                            .size(64.dp)
+                            .testTag("episode-play-pause")
+                            .semantics { contentDescription = playPauseLabel },
+                ) {
+                    Icon(
+                        imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(34.dp),
+                    )
+                }
             }
 
-            IconButton(
-                onClick = { player.skip(PodcastPlayer.SKIP_INTERVAL_SECONDS) },
-                enabled = isCurrent && duration > 0.0,
-                modifier = Modifier.size(48.dp),
-            ) {
-                Icon(
-                    painter = painterResource(Media3SessionR.drawable.media3_icon_skip_forward_15),
-                    contentDescription = skipForwardLabel,
-                    modifier = Modifier.size(28.dp),
-                )
+            IconTooltip(text = skipForwardLabel) {
+                IconButton(
+                    onClick = { player.skip(PodcastPlayer.SKIP_INTERVAL_SECONDS) },
+                    enabled = isCurrent && duration > 0.0,
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(Media3SessionR.drawable.media3_icon_skip_forward_15),
+                        contentDescription = skipForwardLabel,
+                        modifier = Modifier.size(28.dp),
+                    )
+                }
             }
         }
 
@@ -290,19 +296,21 @@ fun MiniPlayerBar(
                 )
             }
 
-            IconButton(
-                onClick = { player.togglePlayback() },
-                modifier =
-                    Modifier
-                        .size(48.dp)
-                        .testTag("player-play-pause")
-                        .semantics { contentDescription = playPauseLabel },
-            ) {
-                Icon(
-                    imageVector = if (status.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                )
+            IconTooltip(text = playPauseLabel) {
+                IconButton(
+                    onClick = { player.togglePlayback() },
+                    modifier =
+                        Modifier
+                            .size(48.dp)
+                            .testTag("player-play-pause")
+                            .semantics { contentDescription = playPauseLabel },
+                ) {
+                    Icon(
+                        imageVector = if (status.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
             }
         }
     }

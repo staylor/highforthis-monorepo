@@ -86,6 +86,18 @@ class FreshnessPolicyTests {
         }
 
     @Test
+    fun askingToRefreshClearsCacheHoweverRecentItIs() =
+        runTest {
+            var cleared = 0
+            val policy = FreshnessPolicy(clearCache = { cleared += 1 })
+
+            policy.refresh()
+
+            assertEquals(1, cleared)
+            assertEquals(1, policy.generation.value)
+        }
+
+    @Test
     fun cacheClearFailureStillBumpsGeneration() =
         runTest {
             var nanos = 0L

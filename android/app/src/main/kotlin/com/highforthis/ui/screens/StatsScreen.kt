@@ -20,12 +20,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -71,6 +67,7 @@ import com.highforthis.core.model.StatsTier
 import com.highforthis.core.model.StatsTotals
 import com.highforthis.ui.Route
 import com.highforthis.ui.components.ArtistAvatar
+import com.highforthis.ui.components.BackButton
 import com.highforthis.ui.components.DetailHeader
 import com.highforthis.ui.components.LoadFailedView
 import com.highforthis.ui.components.LoadingStateView
@@ -130,12 +127,7 @@ fun StatsScreen(
                 },
                 navigationIcon = {
                     if (onBack != null) {
-                        IconButton(onClick = onBack, modifier = Modifier.testTag("back-button")) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.navigate_back),
-                            )
-                        }
+                        BackButton(onBack)
                     }
                 },
                 actions = {

@@ -54,7 +54,7 @@ class FreshnessPolicy(
         if (!isStale) return
 
         try {
-            clearCache()
+            refresh()
         } catch (ce: CancellationException) {
             synchronized(lock) {
                 if (awaySinceNanos == null) {
@@ -62,6 +62,15 @@ class FreshnessPolicy(
                     awayDay = leftDay
                 }
             }
+            throw ce
+        }
+    }
+
+    /** Forgets what was cached and has every open screen load again, however recent it is. */
+    suspend fun refresh() {
+        try {
+            clearCache()
+        } catch (ce: CancellationException) {
             throw ce
         } catch (t: Throwable) {
             onClearCacheError(t)
