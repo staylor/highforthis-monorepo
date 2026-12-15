@@ -1,0 +1,82 @@
+package com.highforthis.core
+
+import com.highforthis.core.model.WebDeepLink
+import com.highforthis.core.model.WebDeepLinkDestination
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class WebDeepLinkTests {
+    @Test
+    fun parsesPublicPagesAcrossSupportedLanguages() {
+        val cases =
+            listOf(
+                "https://highforthis.com" to WebDeepLinkDestination.Shows,
+                "https://highforthis.com/" to WebDeepLinkDestination.Shows,
+                "https://www.highforthis.com/es" to WebDeepLinkDestination.Shows,
+                "https://highforthis.com/fr/" to WebDeepLinkDestination.Shows,
+                "https://highforthis.com/shows" to WebDeepLinkDestination.Shows,
+                "https://highforthis.com/shows/list" to WebDeepLinkDestination.Shows,
+                "https://highforthis.com/es/shows" to WebDeepLinkDestination.Shows,
+                "https://highforthis.com/shows/show-2025-0" to WebDeepLinkDestination.ShowDetail("show-2025-0"),
+                "https://highforthis.com/fr/shows/show-2025-0?utm_source=share" to
+                    WebDeepLinkDestination.ShowDetail("show-2025-0"),
+                "https://highforthis.com/shows/history" to WebDeepLinkDestination.History,
+                "https://highforthis.com/es/shows/history/2025" to WebDeepLinkDestination.History,
+                "https://highforthis.com/shows/stats" to WebDeepLinkDestination.Stats,
+                "https://highforthis.com/shows/stats/artist" to WebDeepLinkDestination.Stats,
+                "https://highforthis.com/fr/shows/stats/venue" to WebDeepLinkDestination.Stats,
+                "https://highforthis.com/artist/sample-artist" to
+                    WebDeepLinkDestination.ArtistDetail("sample-artist"),
+                "https://highforthis.com/es/artist/sigur%20r%C3%B3s" to
+                    WebDeepLinkDestination.ArtistDetail("sigur rós"),
+                "https://highforthis.com/venue/sample-hall" to
+                    WebDeepLinkDestination.VenueDetail("sample-hall"),
+                "https://highforthis.com/posts" to WebDeepLinkDestination.Posts,
+                "https://highforthis.com/post/post-0" to WebDeepLinkDestination.PostDetail("post-0"),
+                "https://highforthis.com/fr/post/post-0#section" to WebDeepLinkDestination.PostDetail("post-0"),
+                "https://highforthis.com/podcast" to WebDeepLinkDestination.Podcast,
+                "https://highforthis.com/podcast/podcast-0" to
+                    WebDeepLinkDestination.PodcastDetail("podcast-0"),
+                "https://highforthis.com/videos" to WebDeepLinkDestination.Videos,
+                "https://highforthis.com/videos/2025" to WebDeepLinkDestination.Videos,
+                "https://highforthis.com/es/video/live-set" to WebDeepLinkDestination.Videos,
+            )
+
+        for ((url, expected) in cases) {
+            assertEquals("URL $url", expected, WebDeepLink.parse(url))
+        }
+    }
+
+    @Test
+    fun rejectsAdminApiFeedAndForeignUrls() {
+        val rejected =
+            listOf(
+                null,
+                "",
+                "highforthis://shows?id=show-2025-0",
+                "mailto:hello@highforthis.com",
+                "https://example.com/shows",
+                "https://api.highforthis.com/graphql",
+                "https://highforthis.com/admin",
+                "https://highforthis.com/admin/show",
+                "https://highforthis.com/es/admin",
+                "https://highforthis.com/login",
+                "https://highforthis.com/graphql",
+                "https://highforthis.com/podcast.xml",
+                "https://highforthis.com/sitemap.xml",
+                "https://highforthis.com/robots.txt",
+                "https://highforthis.com/llms.txt",
+                "https://highforthis.com/.well-known/assetlinks.json",
+                "https://highforthis.com/og/en/posts.png",
+                "https://highforthis.com/videos/not-a-year",
+                "https://highforthis.com/shows/history/not-a-year",
+                "https://highforthis.com/shows/history/2025/page",
+                "https://highforthis.com/shows/stats/nope",
+            )
+
+        for (url in rejected) {
+            assertNull("Expected null for $url", WebDeepLink.parse(url))
+        }
+    }
+}

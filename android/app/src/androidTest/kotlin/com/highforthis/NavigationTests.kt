@@ -19,6 +19,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -29,6 +30,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.core.content.edit
+import androidx.core.net.toUri
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -56,6 +58,7 @@ class NavigationTests {
     @Before
     fun setUp() {
         forgetSettings()
+        composeRule.enableAccessibilityChecks()
     }
 
     @After
@@ -89,10 +92,15 @@ class NavigationTests {
     private fun launch(
         fixtureScenario: String = UITestFixtures.SCENARIO_NORMAL,
         dark: Boolean? = false,
+        deepLinkUrl: String? = null,
     ) {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val intent =
             Intent(context, MainActivity::class.java).apply {
+                if (deepLinkUrl != null) {
+                    action = Intent.ACTION_VIEW
+                    data = deepLinkUrl.toUri()
+                }
                 putExtra(EXTRA_UI_TEST_SCENARIO, fixtureScenario)
                 if (dark != null) putExtra(EXTRA_UI_TEST_DARK, dark)
             }
@@ -440,5 +448,38 @@ class NavigationTests {
         listNode.performScrollToNode(hasText("2. The encore", substring = true))
         listNode.performScrollToNode(hasText("Original pressing", substring = true))
         listNode.performScrollToNode(hasText("Tape", substring = true))
+    }
+
+    @Test
+    fun appLinksOpenDetailScreensAndTabs() {
+        launch(deepLinkUrl = "https://highforthis.com/es/artist/sample-artist")
+        waitForText("Sample Artist", ignoreCase = true)
+        waitForText("Recommended Shows", ignoreCase = true)
+        composeRule.onNodeWithTag("back-button").performClick()
+        waitForTag("show-show-2025-0")
+
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        scenario?.onActivity { activity ->
+            instrumentation.callActivityOnNewIntent(
+                activity,
+                Intent(Intent.ACTION_VIEW, "https://highforthis.com/post/post-0".toUri(), activity, MainActivity::class.java),
+            )
+        }
+        waitForText("A second listen")
+        composeRule.onNodeWithTag("back-button").performClick()
+        waitForTag("post-post-0")
+
+        scenario?.onActivity { activity ->
+            instrumentation.callActivityOnNewIntent(
+                activity,
+                Intent(
+                    Intent.ACTION_VIEW,
+                    "https://highforthis.com/fr/shows/stats/artist".toUri(),
+                    activity,
+                    MainActivity::class.java,
+                ),
+            )
+        }
+        waitForText("Most Seen", ignoreCase = true)
     }
 }
