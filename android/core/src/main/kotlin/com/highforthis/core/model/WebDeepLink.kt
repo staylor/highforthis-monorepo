@@ -11,9 +11,14 @@ sealed interface WebDeepLinkDestination {
         val id: String,
     ) : WebDeepLinkDestination
 
-    data object History : WebDeepLinkDestination
+    /** The shows we've been to, in the most recent year when the link doesn't say which. */
+    data class History(
+        val year: Int? = null,
+    ) : WebDeepLinkDestination
 
-    data object Stats : WebDeepLinkDestination
+    data class Stats(
+        val subject: StatsSubject,
+    ) : WebDeepLinkDestination
 
     data class ArtistDetail(
         val slug: String,
@@ -35,7 +40,9 @@ sealed interface WebDeepLinkDestination {
         val id: String,
     ) : WebDeepLinkDestination
 
-    data object Videos : WebDeepLinkDestination
+    data class Videos(
+        val year: Int? = null,
+    ) : WebDeepLinkDestination
 }
 
 object WebDeepLink {
@@ -86,7 +93,7 @@ object WebDeepLink {
                     "shows" -> WebDeepLinkDestination.Shows
                     "posts" -> WebDeepLinkDestination.Posts
                     "podcast" -> WebDeepLinkDestination.Podcast
-                    "videos" -> WebDeepLinkDestination.Videos
+                    "videos" -> WebDeepLinkDestination.Videos()
                     else -> null
                 }
             }
@@ -97,8 +104,8 @@ object WebDeepLink {
                     "shows" -> {
                         when (second) {
                             "list" -> WebDeepLinkDestination.Shows
-                            "history" -> WebDeepLinkDestination.History
-                            "stats" -> WebDeepLinkDestination.Stats
+                            "history" -> WebDeepLinkDestination.History()
+                            "stats" -> WebDeepLinkDestination.Stats(StatsSubject.ARTISTS)
                             else -> WebDeepLinkDestination.ShowDetail(id = second)
                         }
                     }
@@ -120,7 +127,7 @@ object WebDeepLink {
                     }
 
                     "videos" -> {
-                        if (isYear(second)) WebDeepLinkDestination.Videos else null
+                        year(second)?.let { WebDeepLinkDestination.Videos(it) }
                     }
 
                     else -> {
@@ -130,15 +137,18 @@ object WebDeepLink {
             }
 
             3 -> {
+                val (section, page, third) = segments
                 when {
-                    segments[0] == "shows" && segments[1] == "history" && isYear(segments[2]) -> {
-                        WebDeepLinkDestination.History
+                    section == "shows" && page == "history" -> {
+                        year(third)?.let { WebDeepLinkDestination.History(it) }
                     }
 
-                    segments[0] == "shows" &&
-                        segments[1] == "stats" &&
-                        (segments[2] == "artist" || segments[2] == "venue") -> {
-                        WebDeepLinkDestination.Stats
+                    section == "shows" && page == "stats" && third == "artist" -> {
+                        WebDeepLinkDestination.Stats(StatsSubject.ARTISTS)
+                    }
+
+                    section == "shows" && page == "stats" && third == "venue" -> {
+                        WebDeepLinkDestination.Stats(StatsSubject.VENUES)
                     }
 
                     else -> {
@@ -153,7 +163,7 @@ object WebDeepLink {
         }
     }
 
-    private fun isYear(value: String): Boolean = value.length == 4 && value.all { it in '0'..'9' }
+    private fun year(value: String): Int? = value.takeIf { it.length == 4 && it.all { digit -> digit in '0'..'9' } }?.toInt()
 
     private fun decodePathSegment(value: String): String = URLDecoder.decode(value.replace("+", "%2B"), StandardCharsets.UTF_8.toString())
 }
