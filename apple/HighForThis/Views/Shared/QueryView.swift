@@ -16,13 +16,7 @@ struct QueryView<Query: GraphQLQuery, Content: View>: View where Query.ResponseF
         Group {
             if state.query == query, let data = state.data {
                 content(data)
-                    .safeAreaBar(edge: .bottom, spacing: 0) {
-                        if let error = state.error {
-                            RetryBanner(error: error, isLoading: state.isLoading) {
-                                await state.load(query, refresh: true)
-                            }
-                        }
-                    }
+                    .retryBar(state.error, isLoading: state.isLoading) { await state.load(query, refresh: true) }
             } else if state.query == query, let error = state.error {
                 LoadFailedView(error: error, isLoading: state.isLoading) {
                     await state.load(query, refresh: true)
@@ -85,9 +79,25 @@ struct LoadFailedView: View {
     }
 }
 
-/// What went wrong and a retry, for a bar at the bottom of what's already loaded. It has no background of its own: the bar
-/// fades what scrolls under it, as the bar at the top does.
-struct RetryBanner: View {
+extension View {
+    /// What went wrong and a retry, in a bar at the bottom of what's already loaded.
+    func retryBar(_ error: (any Error)?, isLoading: Bool, retry: @escaping () async -> Void) -> some View {
+        #if os(tvOS)
+        // Below the content, as on tvOS 26 the remote can't move from a list to a button in a bar over it
+        VStack(spacing: 0) {
+            self
+            if let error { RetryBanner(error: error, isLoading: isLoading, retry: retry).focusSection() }
+        }
+        #else
+        safeAreaBar(edge: .bottom, spacing: 0) {
+            if let error { RetryBanner(error: error, isLoading: isLoading, retry: retry) }
+        }
+        #endif
+    }
+}
+
+/// It has no background of its own: the bar fades what scrolls under it, as the bar at the top does.
+private struct RetryBanner: View {
     let error: any Error
     let isLoading: Bool
     let retry: () async -> Void

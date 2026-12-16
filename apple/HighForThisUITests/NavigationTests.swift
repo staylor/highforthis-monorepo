@@ -420,8 +420,7 @@ final class NavigationTests: XCTestCase {
         let retry = app.buttons["retry-load"]
         XCTAssertTrue(retry.waitForExistence(timeout: 10))
         XCTAssertTrue(website.exists)
-        // The audit on iOS 26.5 misreads text in a bar: it fails this button, which is 5.8:1 there.
-        if #available(iOS 27, *) { auditAccessibility("Failed Refresh", in: app) }
+        auditAccessibility("Failed Refresh", in: app)
         screenshot("Failed Refresh", app)
         retry.tap()
         XCTAssertTrue(retry.waitForNonExistence(timeout: 10))
