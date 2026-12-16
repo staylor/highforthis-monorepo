@@ -617,7 +617,8 @@ class NavigationTests {
         topScreensList()
             .performScrollToNode(hasTestTag("view-all-history"))
         composeRule.onNodeWithTag("view-all-history").performClick()
-        waitForText("Show History")
+        // Only this list has years. On a tablet, the list beside it has a Load More too.
+        waitForTag("year-filter")
         composeRule.onAllNodesWithTag("load-more").onLast().performClick()
         waitForTag("show-show-2025-3")
         composeRule.onNodeWithTag("show-show-2025-3").performClick()
@@ -631,7 +632,7 @@ class NavigationTests {
         goBack()
         waitForTag("view-all-history")
         composeRule.onNodeWithTag("view-all-history").performClick()
-        waitForTag("load-more")
+        waitForTag("year-filter")
         assertTrue(composeRule.onAllNodesWithTag("show-show-2025-3").fetchSemanticsNodes().isEmpty())
     }
 
