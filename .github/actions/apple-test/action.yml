@@ -20,34 +20,10 @@ inputs:
   only-testing:
     description: An -only-testing identifier, to run some of the tests.
     default: ''
-  products:
-    description: >-
-      The name of an artifact with a build for testing's products in test-products.tar, which the tests run from
-      instead of building the app. Without one, the tests build it.
-    default: ''
 
 runs:
   using: composite
   steps:
-    # An artifact loses the executables' permissions, so the products come in a tar, which keeps them.
-    - name: Download the test products
-      if: inputs.products != ''
-      uses: actions/download-artifact@v8
-      with:
-        name: ${{ inputs.products }}
-        path: ${{ runner.temp }}/test-products
-    - name: Unpack the test products
-      id: products
-      if: inputs.products != ''
-      shell: bash
-      run: |
-        tar -xf "$RUNNER_TEMP/test-products/test-products.tar" -C "$RUNNER_TEMP/test-products"
-        set -- "$RUNNER_TEMP"/test-products/Products/*.xctestrun
-        if [ ! -e "$1" ]; then
-          echo "::error::The test products have no .xctestrun file."
-          exit 1
-        fi
-        echo "xctestrun=$1" >> "$GITHUB_OUTPUT"
     - name: Install the simulator runtime
       if: inputs.build != ''
       shell: bash
@@ -129,37 +105,35 @@ runs:
     # tests still fails CI.
     #
     # Parallel testing is off on simulators: with the unit tests parallelizable, xcodebuild ran every test on a clone of
-    # the simulator booted above, which booted cold after the build. Given test products, the tests run from them
-    # without building; otherwise the build skips the index, which nothing on CI reads.
+    # the simulator booted above, which booted cold after the build. The build skips the index and the tests skip code
+    # coverage, which nothing on CI reads; coverage data that can't be read would also count as a warning below.
     - name: Test
       shell: bash
       working-directory: apple
       env:
+        PLATFORM: ${{ inputs.platform }}
         DESTINATION: ${{ steps.simulator.outputs.destination || 'platform=macOS' }}
         UDID: ${{ steps.simulator.outputs.udid }}
         SCHEME: ${{ inputs.scheme }}
         ONLY_TESTING: ${{ inputs.only-testing }}
-        XCTESTRUN: ${{ steps.products.outputs.xctestrun }}
         BOOT: ${{ github.action_path }}/boot-simulator.sh
       run: |
         # Runs the tests into the result bundle named first, with the arguments after it, such as -only-testing.
         run_tests() {
           local bundle=$1
           shift
-          if [ -n "$XCTESTRUN" ]; then
-            set -- test-without-building -xctestrun "$XCTESTRUN" "$@"
-          else
-            set -- test -project HighForThis.xcodeproj -scheme "$SCHEME" "$@" \
-              COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
-          fi
-          xcodebuild "$@" \
+          xcodebuild test -project HighForThis.xcodeproj -scheme "$SCHEME" "$@" \
+            COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
             -destination "$DESTINATION" \
             -resultBundlePath "$bundle" \
+            -enableCodeCoverage NO \
             ${UDID:+-parallel-testing-enabled NO} \
             ${UDID:+-test-timeouts-enabled YES -default-test-execution-time-allowance 300} \
             | xcbeautify --renderer github-actions
           return "${PIPESTATUS[0]}"
         }
+        # A job can run this action for several devices in turn.
+        rm -rf Tests*.xcresult
         selection=(${ONLY_TESTING:+"-only-testing:$ONLY_TESTING"})
         status=0
         run_tests Tests.xcresult "${selection[@]}" || status=$?
@@ -196,6 +170,13 @@ runs:
           status=0
           run_tests "$bundle" "${arguments[@]}" || status=$?
         done
+        # The result bundle counts every warning, from asset catalogs and the linker as well as the compiler.
+        warnings=$(xcrun xcresulttool get build-results --path Tests.xcresult | jq -r '.warnings[]? | .message')
+        if [ -n "$warnings" ]; then
+          echo "::error::The build for $PLATFORM has warnings."
+          echo "$warnings"
+          status=1
+        fi
         exit "$status"
     - name: Upload test results
       if: failure()

@@ -2,8 +2,6 @@ name: Apple
 
 on:
   pull_request:
-    # A draft skips the Apple jobs, so marking it ready has to start them.
-    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
   workflow_dispatch:
@@ -19,17 +17,22 @@ concurrency:
 env:
   DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
 
+# A pull request gets one Mac job. With ten, most runs had a job that GitHub never found a Mac for. The other devices'
+# tests and the Xcode 26 build are in apple-full.yml, which runs every night and by hand.
 jobs:
   changes:
     name: Changes
     runs-on: ubuntu-26.04
-    # Reading this workflow's runs and their jobs needs actions: read, and a job's permissions replace the workflow's.
+    # Reading this workflow's runs and the pull requests needs more than contents: read, and a job's permissions replace
+    # the workflow's.
     permissions:
       actions: read
       contents: read
+      pull-requests: read
     outputs:
       apple: ${{ steps.diff.outputs.apple }}
-      schema: ${{ steps.diff.outputs.schema }}
+      test: ${{ steps.diff.outputs.test }}
+      release: ${{ steps.diff.outputs.release }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -37,307 +40,106 @@ jobs:
       - id: diff
         env:
           GH_TOKEN: ${{ github.token }}
-          DRAFT: ${{ github.event.pull_request.draft }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          # A draft can't be merged, so its Apple jobs wait until it's ready for review. To test one before then,
-          # run the workflow manually on its branch.
-          if [ "$DRAFT" = true ]; then
-            printf 'apple=false\nschema=false\n' >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          # A pull request is checked out as its merge commit, whose first parent is the base branch.
-          base=HEAD^1
           if [ "$GITHUB_EVENT_NAME" = push ]; then
             # Diffing a push from main's previous head would miss an earlier push's app changes when that push's run
-            # didn't build and upload them: it was cancelled, failed, or was replaced by a newer push while it waited.
-            # So a push is diffed from the head of the last push or manual run on main that passed, or whose CI and
-            # TestFlight jobs passed although a job outside CI's needs, such as a manual run's older-runtime tests,
-            # didn't. That head's app has been built and uploaded, by that run's Apple jobs or, when they were skipped,
-            # by an earlier run's. A pull request from a fork's branch named main is listed under main too, so only
-            # pushes and manual runs count.
-            base=''
-            # Whether a run that didn't pass still uploaded the app: its CI job and all its TestFlight jobs passed.
-            uploaded='.jobs | any(.name == "CI" and .conclusion == "success")
-              and (map(select(.name | startswith("TestFlight")) | .conclusion) | length > 0 and all(. == "success"))'
-            while read -r run conclusion sha; do
-              if [ "$conclusion" = success ] || [ "$(gh run view "$run" --json jobs --jq "$uploaded")" = true ]; then
-                base=$sha
-                break
-              fi
-            done < <(gh run list --workflow apple.yml --branch main --status completed --limit 20 \
-              --json databaseId,conclusion,event,headSha \
-              --jq '.[] | select(.event == "push" or .event == "workflow_dispatch")
-                | "\(.databaseId) \(.conclusion) \(.headSha)"')
+            # didn't upload them: it was cancelled, failed, or was replaced by a newer push while it waited. So a push is
+            # diffed from the head of the last push or manual run on main that passed. A pull request from a fork's
+            # branch named main is listed under main too, so only pushes and manual runs count.
+            base=$(gh run list --workflow apple.yml --branch main --status success --limit 20 --json event,headSha \
+              --jq 'map(select(.event == "push" or .event == "workflow_dispatch")) | first | .headSha // ""') || base=''
             # The checkout has only the last two commits. Without a good run's head to diff from, everything runs.
             git fetch --quiet --depth=1 origin "$base" || true
+          elif [ -n "$BASE_REF" ] && [ "$BASE_REF" != main ]; then
+            # The top of a stack is tested for the pull requests below it, so it's diffed from main.
+            git fetch --quiet --depth=1 origin main
+            base=$(git rev-parse FETCH_HEAD)
+          else
+            # A pull request is checked out as its merge commit, whose first parent is the base branch.
+            base=HEAD^1
           fi
           # Whether the diff changes a file the pattern matches, other than documentation.
           changed() {
             git diff --name-only "$base" HEAD | grep -v '\.md$' | grep -qE "$1"
           }
           apple=false
-          schema=false
-          # Documentation and this workflow don't change the app, so changing only them skips the Apple jobs.
+          test=false
+          release=false
+          # Documentation and this workflow don't change the app, so changing only them skips the Mac jobs.
           # To test a workflow change, run the workflow manually on its branch.
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
             apple=true
           elif changed '^(apple/|shared/graphql/|apollo-codegen-config\.json$)'; then
             apple=true
           elif changed '^graphql/schema\.graphql$'; then
-            # Apollo iOS generates HighForThisAPI from the schema, so the generated code check runs, failing if
-            # HighForThisAPI needs regenerating. The app itself is unchanged, so the other Apple jobs don't run.
-            schema=true
+            # Apollo iOS generates HighForThisAPI from the schema, so the test job checks the generated code, failing if
+            # HighForThisAPI needs regenerating. The app itself is unchanged, so its tests don't run.
+            test=true
           fi
-          echo "apple=$apple" >> "$GITHUB_OUTPUT"
-          echo "schema=$schema" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF" = refs/heads/main ]; then
+            release=$apple
+            test=false
+          elif [ "$apple" = true ]; then
+            test=true
+          fi
+          # In a stack, only the top is tested: it has the changes of every pull request below it. So this one is skipped
+          # when another is open on its branch and starts from its latest commit. A stack's pull requests are opened and
+          # pushed seconds apart, so this waits for the next one first.
+          if [ "$test" = true ] && [ "$HEAD_REPO" = "$GITHUB_REPOSITORY" ]; then
+            sleep 30
+            for above in $(gh pr list --base "$HEAD_REF" --state open --json number --jq '.[].number'); do
+              parent=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$above/commits?per_page=1" --jq '.[0].parents[0].sha') || parent=''
+              if [ "$parent" = "$HEAD_SHA" ]; then
+                echo "::notice::The Apple tests run on the top of the stack, which has these changes. #$above is above this one."
+                test=false
+                break
+              fi
+            done
+          fi
+          {
+            echo "apple=$apple"
+            echo "test=$test"
+            echo "release=$release"
+          } | tee -a "$GITHUB_OUTPUT"
 
-  # The check for branch rules to require. Skipped jobs count as passing, so this has to run, and fail,
-  # when a job it needs fails or the run is cancelled. The step
-  # needs always() too, because a step's condition implicitly includes success(), which is false once the run is
-  # cancelled.
+  # The check for branch rules to require. A skipped job counts as passing, so this has to run, and fail, when the tests
+  # should have run and didn't pass. It asks for a success because a job that GitHub never finds a Mac for ends as
+  # neither a failure nor cancelled here. The step needs always() too, because a step's condition implicitly includes
+  # success(), which is false once the run is cancelled.
   ci:
     name: CI
     if: always()
-    needs: [changes, build, build-tests, test-ios, test, checks]
+    needs: [changes, test]
     runs-on: ubuntu-26.04
     steps:
       - name: Check results
-        if: always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
-        run: exit 1
-
-  build:
-    name: Build (${{ matrix.name }})
-    needs: changes
-    # TestFlight archives all three platforms on main and checks each signed archive for warnings.
-    if: github.ref != 'refs/heads/main' && needs.changes.outputs.apple == 'true'
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
-    env:
-      DEVELOPER_DIR: ${{ matrix.developer-dir }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Xcode 27
-            runner: xcode-27
-            developer-dir: /Applications/Xcode_27.2.app/Contents/Developer
-            platforms: iOS macOS tvOS
-          # Swift 6.2 infers main-actor isolation in places 6.4 doesn't, so check the image's default Xcode 26 too.
-          - name: Xcode 26
-            runner: macos-26
-            developer-dir: /Applications/Xcode.app/Contents/Developer
-            platforms: iOS tvOS
-    defaults:
-      run:
-        working-directory: apple
-    steps:
-      - uses: actions/checkout@v7
-      # The tests build Debug for the simulators, so this archives Release for devices, as an App Store build would.
-      # GitHub runs only five Mac jobs at once, so each Xcode archives its platforms one after another in one job: a job
-      # for each platform waited longer for a runner than it took to archive. A failed archive doesn't stop the next.
-      - name: Archive
+        if: always()
         env:
-          PLATFORMS: ${{ matrix.platforms }}
+          CHANGES: ${{ needs.changes.result }}
+          EXPECTED: ${{ needs.changes.outputs.test }}
+          TEST: ${{ needs.test.result }}
         run: |
-          set -o pipefail
-          failed=''
-          for platform in $PLATFORMS; do
-            echo "::group::$platform"
-            if ! xcodebuild archive \
-              -project HighForThis.xcodeproj \
-              -scheme HighForThis \
-              -destination "generic/platform=$platform" \
-              -archivePath "$RUNNER_TEMP/HighForThis-$platform.xcarchive" \
-              -resultBundlePath "Build-$platform.xcresult" \
-              CODE_SIGNING_ALLOWED=NO \
-              | xcbeautify --renderer github-actions; then
-              failed="$failed $platform"
-            fi
-            echo "::endgroup::"
-          done
-          if [ -n "$failed" ]; then
-            echo "::error::Archiving failed for$failed."
+          if [ "$CHANGES" != success ]; then
+            echo "::error::The Changes job didn't pass: $CHANGES."
             exit 1
           fi
-      # The result bundle counts every warning, from asset catalogs and the linker as well as the compiler, where
-      # SWIFT_TREAT_WARNINGS_AS_ERRORS would only catch Swift's.
-      - name: Check for warnings
-        env:
-          PLATFORMS: ${{ matrix.platforms }}
-        run: |
-          status=0
-          for platform in $PLATFORMS; do
-            warnings=$(xcrun xcresulttool get build-results --path "Build-$platform.xcresult" | jq .warningCount)
-            if [ "$warnings" != 0 ]; then
-              echo "::error::The $platform build has $warnings warnings."
-              status=1
-            fi
-          done
-          exit "$status"
+          if [ "$EXPECTED" != false ] && [ "$TEST" != success ]; then
+            echo "::error::The tests should have run and didn't pass: ${TEST:-no result}."
+            exit 1
+          fi
 
-  # A push to main is a merged pull request, whose run tested its changes, so the tests run only on pull requests and
-  # manual runs. A push checks the generated code and formatting before the TestFlight jobs archive and upload.
-  #
-  # The iPhone, iPhone Duo and iPad tests run one build for the simulator, which this job makes and uploads, rather than
-  # each building the app again.
-  build-tests:
-    name: Build tests (iOS)
-    needs: changes
-    if: github.event_name != 'push' && needs.changes.outputs.apple == 'true'
-    runs-on: xcode-27
-    timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: apple
-    steps:
-      - uses: actions/checkout@v7
-      # For any simulator, so one build serves iPhone, iPhone Duo and iPad, and for Apple silicon only, as CI's
-      # simulators are: a build for any simulator would otherwise build for Intel too. An artifact loses the
-      # executables' permissions, which a tar keeps.
-      - name: Build for testing
-        run: |
-          set -o pipefail
-          xcodebuild build-for-testing \
-            -project HighForThis.xcodeproj \
-            -scheme HighForThis \
-            -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
-            ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO \
-            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
-            | xcbeautify --renderer github-actions
-          tar -cf "$RUNNER_TEMP/test-products.tar" -C "$RUNNER_TEMP/DerivedData/Build" Products
-      - uses: actions/upload-artifact@v7
-        with:
-          name: iOS test products
-          path: ${{ runner.temp }}/test-products.tar
-          retention-days: 1
-          if-no-files-found: error
-
-  test-ios:
-    name: Test (${{ matrix.name }})
-    needs: [changes, build-tests]
-    if: github.event_name != 'push' && needs.changes.outputs.apple == 'true'
-    runs-on: xcode-27
-    # The longest runs take about 30 minutes, which leaves room to run the tests again after a failure that isn't the
-    # app's.
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: iPhone
-            device: iPhone 18 Pro
-          # Built with the iOS 27.2 SDK, the app fills iPhone Duo's displays, with its bars down the side. simctl can't
-          # fold or unfold the simulator, so the tests see the pose it boots in.
-          - name: iPhone Duo
-            device: iPhone Duo
-          - name: iPad
-            device: iPad Pro 11-inch (M5)
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/apple-test
-        with:
-          name: ${{ matrix.name }}
-          platform: iOS
-          device: ${{ matrix.device }}
-          products: iOS test products
-
+  # The iPad's tests failed in every run where the iPhone's or iPhone Duo's did, so a pull request runs those. The steps
+  # are in one job, quickest first, and stop at the first failure, to wait for a Mac once.
   test:
-    name: Test (${{ matrix.name }})
+    name: Test
     needs: changes
-    if: github.event_name != 'push' && needs.changes.outputs.apple == 'true'
+    if: needs.changes.outputs.test == 'true'
     runs-on: xcode-27
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Apple TV
-            platform: tvOS
-            device: Apple TV 4K (3rd generation)
-          - name: Apple Watch
-            platform: watchOS
-            device: Apple Watch Series 12 (42mm)
-            scheme: HighForThisWatch
-          # The Mac runs the unit tests alone.
-          - name: Mac
-            platform: macOS
-            only-testing: HighForThisTests
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/apple-test
-        with:
-          name: ${{ matrix.name }}
-          platform: ${{ matrix.platform }}
-          device: ${{ matrix.device }}
-          scheme: ${{ matrix.scheme || 'HighForThis' }}
-          only-testing: ${{ matrix.only-testing }}
-
-  # The deployment target is 26.0, and the image only has 27 simulators, so these download the 26.5 releases' builds:
-  # asking for version 26.5 sometimes installs its release candidate.
-  # The xcode-27 image 20261119.0378, with macOS 27.2 and the Xcode 27.3 beta's CoreSimulator, breaks simulators of a
-  # downloaded runtime: downloads fail, boots and tests hang, and the test runner can't launch. Until a fixed image
-  # ships, these run only on manual runs and aren't one of CI's needs, so a failure shows on the run without blocking
-  # TestFlight. On pull requests they took a third of the Mac runners' time, and GitHub runs only five Mac jobs at once.
-  # Once a fixed image ships, run them on pull requests again: move the iPhone and iPad ones into test-ios's matrix and
-  # Apple TV's into test's, passing build to the action.
-  test-older-runtimes:
-    name: Test (${{ matrix.name }})
-    needs: changes
-    if: github.event_name == 'workflow_dispatch' && needs.changes.outputs.apple == 'true'
-    runs-on: xcode-27
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: iPhone, iOS 26.5
-            platform: iOS
-            build: 23F77
-            device: iPhone 17 Pro
-          - name: iPad, iOS 26.5
-            platform: iOS
-            build: 23F77
-            device: iPad Pro 11-inch (M5)
-          - name: Apple TV, tvOS 26.5
-            platform: tvOS
-            build: 23L470
-            device: Apple TV 4K (3rd generation)
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/apple-test
-        with:
-          name: ${{ matrix.name }}
-          platform: ${{ matrix.platform }}
-          build: ${{ matrix.build }}
-          device: ${{ matrix.device }}
-
-  # iOS 26.0 lacks the tab accessory API, so this checks the player's fallback. Its simulator often hangs while booting,
-  # so it runs only on manual runs: not on pull requests, and like the other tests, not on a push. It isn't one of CI's
-  # needs: a failure marks the run without holding up TestFlight.
-  test-ios-26-0:
-    name: Test (iPhone, iOS 26.0 player)
-    needs: changes
-    if: github.event_name == 'workflow_dispatch' && needs.changes.outputs.apple == 'true'
-    runs-on: xcode-27
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/apple-test
-        with:
-          name: iPhone, iOS 26.0 player
-          platform: iOS
-          build: 23A343
-          device: iPhone 17 Pro
-          only-testing: HighForThisUITests/NavigationTests/testPlayerStaysAvailableAcrossTabsAndCanBeStopped
-
-  # Unlike the other jobs, this also runs when the schema changed and the app didn't, to check the generated code.
-  checks:
-    name: Generated code and format
-    needs: changes
-    if: needs.changes.outputs.apple == 'true' || needs.changes.outputs.schema == 'true'
-    runs-on: xcode-27
-    timeout-minutes: 10
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
       # Fails when an operation or the schema changed without regenerating HighForThisAPI, or it was edited by hand.
@@ -354,29 +156,31 @@ jobs:
         if: ${{ !cancelled() && needs.changes.outputs.apple == 'true' }}
         working-directory: apple
         run: swift format lint --recursive --strict HighForThis HighForThisWatch HighForThisWatchWidgets HighForThisTests HighForThisUITests
+      # The Mac runs the unit tests alone.
+      - name: Mac tests
+        if: needs.changes.outputs.apple == 'true'
+        uses: ./.github/actions/apple-test
+        with:
+          name: Mac
+          platform: macOS
+          only-testing: HighForThisTests
+      - name: iPad tests
+        if: needs.changes.outputs.apple == 'true'
+        uses: ./.github/actions/apple-test
+        with:
+          name: iPad
+          platform: iOS
+          device: iPad Pro 11-inch (M5)
 
   testflight:
-    name: TestFlight ${{ matrix.name }}
-    needs: [changes, ci]
-    if: >-
-      !cancelled() && needs.ci.result == 'success' && needs.changes.outputs.apple == 'true'
-      && github.ref == 'refs/heads/main'
-      && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    name: TestFlight
+    needs: changes
+    if: needs.changes.outputs.release == 'true' && github.ref == 'refs/heads/main'
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 75
     environment:
       name: testflight
       url: https://appstoreconnect.apple.com/apps/6480232697/testflight
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: iOS
-            destination: generic/platform=iOS
-          - name: macOS
-            destination: generic/platform=macOS
-          - name: tvOS
-            destination: generic/platform=tvOS
     defaults:
       run:
         working-directory: apple
@@ -416,33 +220,49 @@ jobs:
             echo "::error::The development certificate is missing or has expired. Replace the signing secrets."
             exit 1
           fi
-      - name: Archive
+      # One job uploads every platform, the iPhone's first, because a job for each waited for its own Mac and often never
+      # got one. A platform that fails doesn't stop the next.
+      - name: Archive and upload
         run: |
           set -o pipefail
-          sh scripts/archive-for-testflight.sh "${{ matrix.destination }}" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
-            -authenticationKeyID "$ASC_KEY_ID" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            | xcbeautify --renderer github-actions
-      - name: Check for warnings
-        run: |
-          warnings=$(xcrun xcresulttool get build-results --path "$RUNNER_TEMP/Archive.xcresult" | jq .warningCount)
-          if [ "$warnings" != 0 ]; then
-            echo "::error::The signed archive has $warnings warnings."
+          archive="$RUNNER_TEMP/HighForThis.xcarchive"
+          results="$RUNNER_TEMP/Archive.xcresult"
+          key=(
+            -allowProvisioningUpdates
+            -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8"
+            -authenticationKeyID "$ASC_KEY_ID"
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          )
+          # It runs as a condition, where set -e has no effect, so each step returns on failure.
+          upload() {
+            local warnings
+            rm -rf "$archive" "$results" "$RUNNER_TEMP/export"
+            sh scripts/archive-for-testflight.sh "generic/platform=$1" "${key[@]}" \
+              | xcbeautify --renderer github-actions || return 1
+            warnings=$(xcrun xcresulttool get build-results --path "$results" | jq .warningCount) || return 1
+            if [ "$warnings" != 0 ]; then
+              echo "::error::The signed $1 archive has $warnings warnings."
+              return 1
+            fi
+            # Xcode's export runs rsync with arguments only the system rsync accepts, so keep Homebrew's off the PATH.
+            PATH="/usr/bin:$PATH" xcodebuild -exportArchive \
+              -archivePath "$archive" \
+              -exportOptionsPlist ExportOptions.plist \
+              -exportPath "$RUNNER_TEMP/export" \
+              "${key[@]}"
+          }
+          failed=''
+          for platform in iOS tvOS macOS; do
+            echo "::group::$platform"
+            if ! upload "$platform"; then
+              failed="$failed $platform"
+            fi
+            echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then
+            echo "::error::Uploading failed for$failed."
             exit 1
           fi
-      # Xcode's export runs rsync with arguments only the system rsync accepts, so keep Homebrew's off the PATH.
-      - name: Upload to TestFlight
-        run: |
-          PATH="/usr/bin:$PATH" xcodebuild -exportArchive \
-            -archivePath "$RUNNER_TEMP/HighForThis.xcarchive" \
-            -exportOptionsPlist ExportOptions.plist \
-            -exportPath "$RUNNER_TEMP/export" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
-            -authenticationKeyID "$ASC_KEY_ID" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
       - name: Remove signing credentials
         if: always()
         run: |

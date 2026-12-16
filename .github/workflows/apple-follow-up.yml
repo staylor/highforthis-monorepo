@@ -1,0 +1,75 @@
+name: Apple follow-up
+
+# Runs after each Apple run that didn't pass. GitHub often never finds a Mac for a job and drops it, which says nothing
+# about the app, so this runs the dropped jobs again. When a nightly run still fails, it opens an issue.
+on:
+  workflow_run:
+    workflows: [Apple, Apple full tests]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+  contents: read
+  issues: write
+
+jobs:
+  follow-up:
+    name: Follow up
+    if: >-
+      github.event.workflow_run.conclusion != 'success'
+      && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ github.event.workflow_run.id }}
+      ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+      EVENT: ${{ github.event.workflow_run.event }}
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+      URL: ${{ github.event.workflow_run.html_url }}
+    steps:
+      # A dropped job has no runner, and an annotation that says so. A job cancelled by a newer push can have no runner
+      # either, so only the annotation counts. A branch that has moved on has a newer run, which this one would cancel, so
+      # only a nightly run is run again then.
+      - name: Run dropped jobs again
+        id: retry
+        run: |
+          dropped=''
+          for job in $(gh api "repos/$GH_REPO/actions/runs/$RUN/jobs?per_page=100" \
+            --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped" and (.runner_name // "") == "") | .id'); do
+            if gh api "repos/$GH_REPO/check-runs/$job/annotations" --jq '.[].message' |
+              grep -q 'not acquired by Runner'; then
+              dropped="$dropped $job"
+            fi
+          done
+          echo "Dropped jobs:${dropped:- none}, attempt $ATTEMPT"
+          if [ -z "$dropped" ] || [ "$ATTEMPT" -ge 4 ]; then
+            exit 0
+          fi
+          if [ "$EVENT" != schedule ] &&
+            [ "$(gh api "repos/$GH_REPO/git/ref/heads/$BRANCH" --jq .object.sha)" != "$SHA" ]; then
+            echo "$BRANCH has moved on from $SHA."
+            exit 0
+          fi
+          gh run rerun "$RUN" --failed
+          echo "again=true" >> "$GITHUB_OUTPUT"
+      - name: Open an issue for a failed night
+        if: github.event.workflow_run.event == 'schedule' && steps.retry.outputs.again != 'true'
+        run: |
+          title='The nightly Apple tests failed'
+          body=$(
+            echo "[The run on $SHA]($URL) didn't pass:"
+            echo
+            gh api "repos/$GH_REPO/actions/runs/$RUN/jobs?per_page=100" \
+              --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | "- \(.name): \(.conclusion)"'
+          )
+          issue=$(gh issue list --state open --author app/github-actions --json number,title \
+            --jq "map(select(.title == \"$title\")) | first | .number // \"\"")
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi
