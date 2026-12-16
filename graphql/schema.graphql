@@ -531,6 +531,7 @@ type Query {
   podcasts(after: String, first: Int, search: String): PodcastConnection
   post(id: String, slug: String): Post
   posts(after: String, first: Int, search: String, status: PostStatus): PostConnection
+  search(query: String!): SearchResults!
   show(id: String, lastAdded: Boolean): Show
   showStats(entity: ShowEntityType!, first: Int): [ShowStat!]!
   showTotals: ShowTotals!
@@ -558,6 +559,22 @@ input RootNodeInput {
   indent: Int
   type: String
   version: Int
+}
+
+"""
+What a search of the site found: each kind of record apart, the best match first.
+"""
+type SearchResults {
+  artists(after: String, first: Int): ArtistConnection!
+  """
+  Whether nothing had every word that was typed, and these are only spelled like it.
+  """
+  fuzzy: Boolean!
+  podcasts(after: String, first: Int): PodcastConnection!
+  posts(after: String, first: Int): PostConnection!
+  shows(after: String, first: Int): ShowConnection!
+  venues(after: String, first: Int): VenueConnection!
+  videos(after: String, first: Int): VideoConnection!
 }
 
 type Show {

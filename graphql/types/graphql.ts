@@ -2,6 +2,7 @@ import type { GraphQLResolveInfo } from 'graphql';
 
 import type { Album } from '../src/appleMusic.ts';
 import type { AppContext } from '../src/context.ts';
+import type { Found } from '../src/database/full-text.ts';
 import type { AppleMusicDataSource, ArtistSource } from '../src/resolvers/Artist.ts';
 import type { EditorNodeData } from '../src/resolvers/EditorState.ts';
 import type { MediaUploadSource } from '../src/resolvers/Media.ts';
@@ -745,6 +746,7 @@ export type Query = {
   podcasts?: Maybe<PodcastConnection>;
   post?: Maybe<Post>;
   posts?: Maybe<PostConnection>;
+  search: SearchResults;
   show?: Maybe<Show>;
   showStats: Array<ShowStat>;
   showTotals: ShowTotals;
@@ -800,6 +802,10 @@ export type QueryPostsArgs = {
   first?: InputMaybe<Scalars['Int']['input']>;
   search?: InputMaybe<Scalars['String']['input']>;
   status?: InputMaybe<PostStatus>;
+};
+
+export type QuerySearchArgs = {
+  query: Scalars['String']['input'];
 };
 
 export type QueryShowArgs = {
@@ -887,6 +893,55 @@ export type RootNodeInput = {
   indent?: InputMaybe<Scalars['Int']['input']>;
   type?: InputMaybe<Scalars['String']['input']>;
   version?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** What a search of the site found: each kind of record apart, the best match first. */
+export type SearchResults = {
+  __typename?: 'SearchResults';
+  artists: ArtistConnection;
+  /** Whether nothing had every word that was typed, and these are only spelled like it. */
+  fuzzy: Scalars['Boolean']['output'];
+  podcasts: PodcastConnection;
+  posts: PostConnection;
+  shows: ShowConnection;
+  venues: VenueConnection;
+  videos: VideoConnection;
+};
+
+/** What a search of the site found: each kind of record apart, the best match first. */
+export type SearchResultsArtistsArgs = {
+  after?: InputMaybe<Scalars['String']['input']>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** What a search of the site found: each kind of record apart, the best match first. */
+export type SearchResultsPodcastsArgs = {
+  after?: InputMaybe<Scalars['String']['input']>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** What a search of the site found: each kind of record apart, the best match first. */
+export type SearchResultsPostsArgs = {
+  after?: InputMaybe<Scalars['String']['input']>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** What a search of the site found: each kind of record apart, the best match first. */
+export type SearchResultsShowsArgs = {
+  after?: InputMaybe<Scalars['String']['input']>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** What a search of the site found: each kind of record apart, the best match first. */
+export type SearchResultsVenuesArgs = {
+  after?: InputMaybe<Scalars['String']['input']>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** What a search of the site found: each kind of record apart, the best match first. */
+export type SearchResultsVideosArgs = {
+  after?: InputMaybe<Scalars['String']['input']>;
+  first?: InputMaybe<Scalars['Int']['input']>;
 };
 
 export type Show = {
@@ -1369,6 +1424,7 @@ export type ResolversTypes = {
   Query: ResolverTypeWrapper<Record<PropertyKey, never>>;
   QuoteNode: ResolverTypeWrapper<EditorNodeData>;
   RootNodeInput: RootNodeInput;
+  SearchResults: ResolverTypeWrapper<Found>;
   Show: ResolverTypeWrapper<ShowSource>;
   ShowConnection: ResolverTypeWrapper<ShowConnectionSource>;
   ShowEdge: ResolverTypeWrapper<Omit<ShowEdge, 'node'> & { node: ResolversTypes['Show'] }>;
@@ -1481,6 +1537,7 @@ export type ResolversParentTypes = {
   Query: Record<PropertyKey, never>;
   QuoteNode: EditorNodeData;
   RootNodeInput: RootNodeInput;
+  SearchResults: Found;
   Show: ShowSource;
   ShowConnection: ShowConnectionSource;
   ShowEdge: Omit<ShowEdge, 'node'> & { node: ResolversParentTypes['Show'] };
@@ -2233,6 +2290,12 @@ export type QueryResolvers<
     ContextType,
     Partial<QueryPostsArgs>
   >;
+  search?: Resolver<
+    ResolversTypes['SearchResults'],
+    ParentType,
+    ContextType,
+    RequireFields<QuerySearchArgs, 'query'>
+  >;
   show?: Resolver<Maybe<ResolversTypes['Show']>, ParentType, ContextType, Partial<QueryShowArgs>>;
   showStats?: Resolver<
     Array<ResolversTypes['ShowStat']>,
@@ -2305,6 +2368,49 @@ export type QuoteNodeResolvers<
   children?: Resolver<Maybe<Array<Maybe<ResolversTypes['EditorNode']>>>, ParentType, ContextType>;
   type?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+};
+
+export type SearchResultsResolvers<
+  ContextType = AppContext,
+  ParentType extends ResolversParentTypes['SearchResults'] = ResolversParentTypes['SearchResults'],
+> = {
+  artists?: Resolver<
+    ResolversTypes['ArtistConnection'],
+    ParentType,
+    ContextType,
+    Partial<SearchResultsArtistsArgs>
+  >;
+  fuzzy?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  podcasts?: Resolver<
+    ResolversTypes['PodcastConnection'],
+    ParentType,
+    ContextType,
+    Partial<SearchResultsPodcastsArgs>
+  >;
+  posts?: Resolver<
+    ResolversTypes['PostConnection'],
+    ParentType,
+    ContextType,
+    Partial<SearchResultsPostsArgs>
+  >;
+  shows?: Resolver<
+    ResolversTypes['ShowConnection'],
+    ParentType,
+    ContextType,
+    Partial<SearchResultsShowsArgs>
+  >;
+  venues?: Resolver<
+    ResolversTypes['VenueConnection'],
+    ParentType,
+    ContextType,
+    Partial<SearchResultsVenuesArgs>
+  >;
+  videos?: Resolver<
+    ResolversTypes['VideoConnection'],
+    ParentType,
+    ContextType,
+    Partial<SearchResultsVideosArgs>
+  >;
 };
 
 export type ShowResolvers<
@@ -2607,6 +2713,7 @@ export type Resolvers<ContextType = AppContext> = {
   PostEdge?: PostEdgeResolvers<ContextType>;
   Query?: QueryResolvers<ContextType>;
   QuoteNode?: QuoteNodeResolvers<ContextType>;
+  SearchResults?: SearchResultsResolvers<ContextType>;
   Show?: ShowResolvers<ContextType>;
   ShowConnection?: ShowConnectionResolvers<ContextType>;
   ShowEdge?: ShowEdgeResolvers<ContextType>;

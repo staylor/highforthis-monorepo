@@ -34,7 +34,7 @@ import { createPostSchema, updatePostSchema } from './validations.ts';
 
 type Post = TableRow<typeof posts>;
 
-const postIncludes = { featuredMedia: postMedia, artists: postTags };
+export const postIncludes = { featuredMedia: postMedia, artists: postTags };
 
 /** The IDs of the artists a post's tags name, in order, and of the ones added for new names */
 async function tagArtists(tx: Database, names: readonly string[] | null | undefined) {

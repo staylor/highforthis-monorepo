@@ -7,6 +7,7 @@ import Listing from '#/resolvers/Listing.ts';
 import Media from '#/resolvers/Media.ts';
 import Podcast from '#/resolvers/Podcast.ts';
 import Post from '#/resolvers/Post.ts';
+import Search from '#/resolvers/Search.ts';
 import Settings from '#/resolvers/Settings.ts';
 import Show from '#/resolvers/Show.ts';
 import ShowStats from '#/resolvers/ShowStats.ts';
@@ -24,6 +25,7 @@ const modules: Resolvers[] = [
   Media,
   Podcast,
   Post,
+  Search,
   Settings,
   Show,
   ShowStats,

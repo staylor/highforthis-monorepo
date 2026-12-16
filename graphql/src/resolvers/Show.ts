@@ -73,7 +73,7 @@ export interface ShowConnectionSource extends Connection<ShowSource> {
  * 3.5 ms of a 5 ms query. Going through Show's IDs, which have no common values, plans in about
  * 0.4 ms. The rows come in lineup order, which grouping them by show keeps.
  */
-async function includeVenuesAndArtists(page: ShowSource[]) {
+export async function includeVenuesAndArtists(page: ShowSource[]) {
   if (page.length === 0) return;
   const showIds = page.map((show) => show.id);
   const [venueRows, { rows = [] }] = await Promise.all([

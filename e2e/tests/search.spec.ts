@@ -1,0 +1,99 @@
+import { expect, test } from '../support/test.ts';
+
+// What a search matches and how it ranks is SQL (graphql/src/database/full-text.ts), so only a
+// database can say. Each test names its records with words of its own, beside the seed's.
+
+test('finds a name without its accents and punctuation, and by the start of a word', async ({
+  graphql,
+  prefix,
+}) => {
+  const artist = await graphql.createArtist(`${prefix} Zølta Quarrow's Band & Friends`);
+
+  for (const typed of [
+    "Zølta Quarrow's Band & Friends",
+    'zolta quarrows band and friends',
+    'friends zolta',
+    'zolt quarr',
+  ]) {
+    expect(await graphql.search(typed), typed).toMatchObject({
+      fuzzy: false,
+      artists: [artist.id],
+    });
+  }
+  // Every word has to be there
+  expect((await graphql.search('zolta quarrow orchestra')).fuzzy).toBe(true);
+});
+
+test('finds a show by who played, where and when, and names before places', async ({
+  graphql,
+  prefix,
+}) => {
+  const band = await graphql.createArtist(`${prefix} Velmora`);
+  const other = await graphql.createArtist(`${prefix} Opener`);
+  const hall = await graphql.createVenue(`${prefix} Hall`, { city: 'Tarnwick' });
+  const namesake = await graphql.createVenue(`${prefix} Velmora Theatre`);
+  const show = (artist: string, venue: string, localDate: string) =>
+    graphql.createShow({ artists: [artist], venue, schedule: { localDate } });
+  const older = await show(band.id, hall.id, '2018-03-01');
+  const newer = await show(band.id, hall.id, '2019-03-01');
+  // The newest, but only its venue has the name
+  const elsewhere = await show(other.id, namesake.id, '2020-03-01');
+
+  const { artists, venues, shows } = await graphql.search('velmora');
+  expect(artists).toEqual([band.id]);
+  expect(venues).toEqual([namesake.id]);
+  expect(shows).toEqual([newer.id, older.id, elsewhere.id]);
+
+  expect((await graphql.search('velmora tarnwick 2018')).shows).toEqual([older.id]);
+});
+
+test('finds the nearest name to one that’s misspelled', async ({ graphql, prefix }) => {
+  const artist = await graphql.createArtist(`${prefix} Marigold Thunderhens`);
+
+  const found = await graphql.search('marigold thunderhesn');
+  expect(found.fuzzy).toBe(true);
+  expect(found.artists).toEqual([artist.id]);
+  expect(await graphql.search('marigold thunderhens')).toMatchObject({
+    fuzzy: false,
+    artists: [artist.id],
+  });
+});
+
+test('finds a post by other forms of the words in it, and no drafts', async ({
+  graphql,
+  prefix,
+}) => {
+  const post = { summary: 'Recordings of glimmerfolk weather' };
+  const published = await graphql.createPost({
+    ...post,
+    title: `${prefix} Published`,
+    status: 'PUBLISH',
+  });
+  await graphql.createPost({ ...post, title: `${prefix} Draft` });
+
+  // Signed in as an admin, who does see drafts in the admin's lists
+  expect((await graphql.search('glimmerfolk recorded')).posts).toEqual([published.id]);
+});
+
+test('leaves out an artist that’s excluded from search, but not their shows', async ({
+  graphql,
+  prefix,
+}) => {
+  const artist = await graphql.createArtist(`${prefix} Pellucidar`, { excludeFromSearch: true });
+  const venue = await graphql.createVenue(`${prefix} Hall`);
+  const show = await graphql.createShow({ artists: [artist.id], venue: venue.id });
+
+  expect(await graphql.search('pellucidar')).toMatchObject({ artists: [], shows: [show.id] });
+});
+
+test('finds nothing for what has no words in it', async ({ graphql }) => {
+  for (const typed of ['', '!!!', ":* | '"]) {
+    expect(await graphql.search(typed), typed).toEqual({
+      fuzzy: false,
+      artists: [],
+      venues: [],
+      shows: [],
+      posts: [],
+    });
+  }
+});

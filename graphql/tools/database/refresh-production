@@ -72,10 +72,13 @@ mkdir -p "$(dirname "$DUMP_FILE")"
 dump_temp="$(mktemp "${DUMP_FILE}.tmp.XXXXXX")"
 trap 'rm -f "$dump_temp"' EXIT
 
+# A dump of one schema leaves out the extensions in it, which dropping the schema takes away, and the
+# migrations that made them have already run. So the dump names them too.
 echo "Dumping ${production_host}/${production_database} to ${DUMP_FILE}..."
 pg_dump \
   --dbname="$PRODUCTION_DATABASE_URL" \
   --schema=public \
+  --extension='*' \
   --no-owner \
   --no-privileges \
   --format=custom \

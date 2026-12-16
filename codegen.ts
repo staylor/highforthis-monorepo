@@ -46,6 +46,7 @@ const resolverMappers = {
   Post: server('resolvers/Post', 'PostSource'),
   PostConnection: connection('PostSource'),
   QuoteNode: editorNode,
+  SearchResults: server('database/full-text', 'Found'),
   Show: server('resolvers/Show', 'ShowSource'),
   ShowConnection: server('resolvers/Show', 'ShowConnectionSource'),
   ShowEntity: server('resolvers/ShowStats', 'ShowEntitySource'),
