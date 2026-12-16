@@ -1,8 +1,9 @@
-# Dependabot opens pull requests that update dependencies: the packages every week, and the
-# workflows' actions, the OpenObserve image and Terraform's provider every month. Each version
-# waits a week after its release before it's proposed, so one that's pulled or found compromised
-# in the meantime never is. Security updates, a repository setting apart from this file, don't
-# wait.
+# Dependabot opens pull requests that update dependencies: the packages and the Android apps'
+# libraries every week, and the workflows' actions, the OpenObserve image and Terraform's provider
+# every month. Each version waits a week after its release before it's proposed, so one that's
+# pulled or found compromised in the meantime never is. Security updates, a repository setting
+# apart from this file, don't wait. There are none for the Android apps: GitHub doesn't read
+# Gradle's dependencies by itself.
 #
 # The app's Apollo iOS isn't here. Its version is in apple/scripts/generate-api.sh, with the
 # checksum of the code generator that script downloads, in the Xcode project's package pin, and in
@@ -55,6 +56,30 @@ updates:
           - 'eslint'
           - 'eslint-plugin-*'
           - '@graphql-eslint/*'
+      minor-and-patch:
+        patterns: ['*']
+        update-types: ['minor', 'patch']
+
+  # The Android apps. Their versions are in android/gradle/libs.versions.toml, and Dependabot updates
+  # Gradle's wrapper too. It can't see ktlint, which is a version there without a library, so update
+  # that by hand.
+  - package-ecosystem: gradle
+    directory: /android
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: America/New_York
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: build
+      include: scope
+    # As for the packages: what has to move together, then the minor and patch releases of the rest
+    groups:
+      apollo:
+        patterns: ['com.apollographql.*']
       minor-and-patch:
         patterns: ['*']
         update-types: ['minor', 'patch']
