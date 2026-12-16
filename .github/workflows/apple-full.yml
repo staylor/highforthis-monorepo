@@ -1,0 +1,185 @@
+name: Apple full tests
+
+# What a pull request's one job in apple.yml leaves out: the other devices, the release archives and Xcode 26. Run it by
+# hand on a branch whose changes need it before they're merged.
+on:
+  schedule:
+    - cron: '23 8 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+
+jobs:
+  changes:
+    name: Changes
+    runs-on: ubuntu-26.04
+    # Reading this workflow's runs needs actions: read, and a job's permissions replace the workflow's.
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      apple: ${{ steps.diff.outputs.apple }}
+    steps:
+      - uses: actions/checkout@v7
+      # A night is skipped when the app hasn't changed since the last one that passed, so a failure runs again each night
+      # until it's fixed.
+      - id: diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apple=true
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            base=$(gh run list --workflow apple-full.yml --branch main --event schedule --status success --limit 1 \
+              --json headSha --jq 'first | .headSha // ""')
+            if [ -n "$base" ] && git fetch --quiet --depth=1 origin "$base" &&
+              ! git diff --name-only "$base" HEAD | grep -v '\.md$' |
+                grep -qE '^(apple/|shared/graphql/|apollo-codegen-config\.json$)'; then
+              apple=false
+            fi
+          fi
+          echo "apple=$apple" | tee -a "$GITHUB_OUTPUT"
+
+  # The tests build Debug for the simulators, so this archives Release for devices, as an App Store build would. Swift 6.2
+  # infers main-actor isolation in places 6.4 doesn't, so Xcode 26 is checked too. TestFlight archives with Xcode 27 on
+  # every push to main, so only manual runs do here.
+  build:
+    name: Build (Xcode ${{ matrix.xcode }})
+    needs: changes
+    if: needs.changes.outputs.apple == 'true'
+    runs-on: ${{ matrix.xcode == 26 && 'macos-26' || 'xcode-27' }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        xcode: ${{ fromJSON(github.event_name == 'schedule' && '[26]' || '[26, 27]') }}
+    env:
+      # The macos-26 image's default Xcode is 26.
+      DEVELOPER_DIR: ${{ matrix.xcode == 26 && '/Applications/Xcode.app/Contents/Developer' || '/Applications/Xcode_27.2.app/Contents/Developer' }}
+      PLATFORMS: ${{ matrix.xcode == 26 && 'iOS tvOS' || 'iOS macOS tvOS' }}
+    defaults:
+      run:
+        working-directory: apple
+    steps:
+      - uses: actions/checkout@v7
+      # Each Xcode archives its platforms one after another in one job: a job for each platform waited longer for a runner
+      # than it took to archive. A failed archive doesn't stop the next.
+      - name: Archive
+        run: |
+          set -o pipefail
+          failed=''
+          for platform in $PLATFORMS; do
+            echo "::group::$platform"
+            if ! xcodebuild archive \
+              -project HighForThis.xcodeproj \
+              -scheme HighForThis \
+              -destination "generic/platform=$platform" \
+              -archivePath "$RUNNER_TEMP/HighForThis-$platform.xcarchive" \
+              -resultBundlePath "Build-$platform.xcresult" \
+              CODE_SIGNING_ALLOWED=NO \
+              | xcbeautify --renderer github-actions; then
+              failed="$failed $platform"
+            fi
+            echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then
+            echo "::error::Archiving failed for$failed."
+            exit 1
+          fi
+      # The result bundle counts every warning, from asset catalogs and the linker as well as the compiler, where
+      # SWIFT_TREAT_WARNINGS_AS_ERRORS would only catch Swift's.
+      - name: Check for warnings
+        run: |
+          status=0
+          for platform in $PLATFORMS; do
+            warnings=$(xcrun xcresulttool get build-results --path "Build-$platform.xcresult" | jq .warningCount)
+            if [ "$warnings" != 0 ]; then
+              echo "::error::The $platform build has $warnings warnings."
+              status=1
+            fi
+          done
+          exit "$status"
+
+  test:
+    name: Test (${{ matrix.name }})
+    needs: changes
+    if: needs.changes.outputs.apple == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: iPhone
+            platform: iOS
+            device: iPhone 18 Pro
+          # Built with the iOS 27.2 SDK, the app fills iPhone Duo's displays, with its bars down the side. simctl can't
+          # fold or unfold the simulator, so the tests see the pose it boots in.
+          - name: iPhone Duo
+            platform: iOS
+            device: iPhone Duo
+          - name: Apple TV
+            platform: tvOS
+            device: Apple TV 4K (3rd generation)
+          - name: Apple Watch
+            platform: watchOS
+            device: Apple Watch Series 12 (42mm)
+            scheme: HighForThisWatch
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/apple-test
+        with:
+          name: ${{ matrix.name }}
+          platform: ${{ matrix.platform }}
+          device: ${{ matrix.device }}
+          scheme: ${{ matrix.scheme || 'HighForThis' }}
+
+  # The deployment target is 26.0, and the image only has 27 simulators, so these download the 26.5 releases' builds:
+  # asking for version 26.5 sometimes installs its release candidate.
+  # The xcode-27 image 20261119.0378, with macOS 27.2 and the Xcode 27.3 beta's CoreSimulator, breaks simulators of a
+  # downloaded runtime: downloads fail, boots and tests hang, and the test runner can't launch. Until a fixed image
+  # ships, these run only on manual runs. Once one ships, add them to the job above, to run every night.
+  test-older-runtimes:
+    name: Test (${{ matrix.name }})
+    needs: changes
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: xcode-27
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: iPhone, iOS 26.5
+            platform: iOS
+            build: 23F77
+            device: iPhone 17 Pro
+          - name: iPad, iOS 26.5
+            platform: iOS
+            build: 23F77
+            device: iPad Pro 11-inch (M5)
+          - name: Apple TV, tvOS 26.5
+            platform: tvOS
+            build: 23L470
+            device: Apple TV 4K (3rd generation)
+          # iOS 26.0 lacks the tab accessory API, so this checks the player's fallback. Its simulator often hangs while
+          # booting.
+          - name: iPhone, iOS 26.0 player
+            platform: iOS
+            build: 23A343
+            device: iPhone 17 Pro
+            only-testing: HighForThisUITests/NavigationTests/testPlayerStaysAvailableAcrossTabsAndCanBeStopped
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/apple-test
+        with:
+          name: ${{ matrix.name }}
+          platform: ${{ matrix.platform }}
+          build: ${{ matrix.build }}
+          device: ${{ matrix.device }}
+          only-testing: ${{ matrix.only-testing }}
