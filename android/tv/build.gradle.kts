@@ -59,6 +59,8 @@ android {
     lint {
         abortOnError = true
         warningsAsErrors = true
+        // Reported without failing: a release of a library would otherwise stop every build until it's adopted.
+        informational += setOf("AndroidGradlePluginVersion", "GradleDependency")
     }
 }
 
