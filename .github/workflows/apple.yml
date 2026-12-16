@@ -2,6 +2,8 @@ name: Apple
 
 on:
   pull_request:
+    # A draft skips the Apple jobs, so marking it ready has to start them.
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
   workflow_dispatch:
@@ -35,7 +37,14 @@ jobs:
       - id: diff
         env:
           GH_TOKEN: ${{ github.token }}
+          DRAFT: ${{ github.event.pull_request.draft }}
         run: |
+          # A draft can't be merged, so its Apple jobs wait until it's ready for review. To test one before then,
+          # run the workflow manually on its branch.
+          if [ "$DRAFT" = true ]; then
+            printf 'apple=false\nschema=false\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           # A pull request is checked out as its merge commit, whose first parent is the base branch.
           base=HEAD^1
           if [ "$GITHUB_EVENT_NAME" = push ]; then
