@@ -301,6 +301,7 @@ describe('root controller', () => {
       routes.podcast.index.href(),
       routes.podcast.show.href({ id: 'p1' }),
       routes.podcastFeed.href(),
+      `${routes.search.href()}?q=wilco`,
     ];
     for (const path of paths) {
       const response = await router.fetch(new URL(path, origin));

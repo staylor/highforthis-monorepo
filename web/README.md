@@ -74,6 +74,10 @@ Signing in is at `/login`, and the admin's pages are under `/admin`.
 
 `/robots.txt` keeps crawlers out of the admin and the API and names `/sitemap.xml`, which lists every page there is to find, in each language (`app/actions/sitemap.ts`): a new kind of page needs adding there. A path with a slash at its end redirects to the path without it, and `/shows/list`, the calendar's shows as a list, to `/shows`.
 
+### The site's own search
+
+`/search` (`app/actions/search/page.tsx`) is a form that sends what's typed back to the page (`?q=wilco`), so a search is an address that can be shared, and it works with no script. GraphQL finds and ranks the results ([its README](../graphql/README.md#search)). The page has a few of each kind, with a tab for each that says how many there are, and `type` and `after` in the address page through one kind. The page isn't in the sitemap and has `noindex`: what it finds is listed already, and there's no end of searches.
+
 ### Languages
 
 The public pages are in English at the site's root and in each other language under its code: `/es/shows` in Spanish, `/fr/shows` in French. The admin, the podcast feed and what we write, such as a post, are in English alone. [`TRANSLATIONS.md`](../TRANSLATIONS.md) has how to add a string, the words to use and how to add a language.

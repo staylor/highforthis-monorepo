@@ -1,0 +1,57 @@
+import { expect, test } from '../support/test.ts';
+import { hydrated } from '../support/ui.ts';
+
+// What a search finds is search.spec.ts's. This is the page: a form, links and addresses, which
+// work with no script of ours and then as navigations in place once the page has hydrated.
+
+test('searches from the header, narrows to one kind and goes back', async ({
+  page,
+  graphql,
+  prefix,
+}) => {
+  const artist = await graphql.createArtist(`${prefix} Quillwarble`);
+  const venue = await graphql.createVenue(`${prefix} Quillwarble Hall`);
+  await graphql.createShow({ artists: [artist.id], venue: venue.id });
+
+  await page.goto('/');
+  await hydrated(page);
+  await page.getByRole('banner').getByRole('link', { name: 'Search' }).click();
+  const box = page.getByRole('searchbox', { name: 'Search' });
+  await expect(box).toBeFocused();
+
+  await box.fill('quillwarble');
+  await box.press('Enter');
+  await expect(page).toHaveURL('/search?q=quillwarble');
+  await expect(page.getByText('3 results for “quillwarble”')).toBeVisible();
+  await expect(box).toHaveValue('quillwarble');
+
+  const kinds = page.getByRole('navigation', { name: 'Results by type' });
+  await kinds.getByRole('link', { name: 'Venues 1' }).click();
+  await expect(page).toHaveURL('/search?q=quillwarble&type=venues');
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Venues']);
+
+  await page.goBack();
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Artists', 'Venues', 'Shows']);
+  await page.getByRole('link', { name: venue.name, exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(venue.name);
+});
+
+test.describe('without JavaScript, on a phone', () => {
+  test.use({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
+
+  test('searches from the menu, in the page’s language', async ({ page, graphql, prefix }) => {
+    const artist = await graphql.createArtist(`${prefix} Ombrelune`);
+
+    await page.goto('/fr');
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await page.getByRole('link', { name: 'Rechercher' }).click();
+    await page.getByRole('searchbox', { name: 'Rechercher' }).fill('ombrelune');
+    await page.getByRole('button', { name: 'Rechercher' }).click();
+
+    await expect(page).toHaveURL('/fr/search?q=ombrelune');
+    await expect(page.getByRole('link', { name: artist.name })).toHaveAttribute(
+      'href',
+      /^\/fr\/artist\//
+    );
+  });
+});

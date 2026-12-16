@@ -301,7 +301,7 @@ describe('the frame around every page', () => {
   it('has the navigation, the podcast feed, and a footer with only safe markup', async (t) => {
     stubGraphQL(t, { App, Posts: { posts } });
     const { html } = await page(routes.posts.href());
-    for (const href of ['/', '/podcast', '/shows', '/videos']) {
+    for (const href of ['/', '/podcast', '/shows', '/videos', '/search']) {
       assert.ok(link(html, href) !== undefined, `a link to ${href}`);
     }
     assert.match(
@@ -335,11 +335,125 @@ describe('the frame around every page', () => {
       [routes.shows.stats.href({ entity: 'venue' })]: 'Show Stats',
       [routes.venue.href({ slug: bowery.slug })]: 'Bowery Ballroom',
       [routes.podcast.index.href()]: 'Podcast',
+      [routes.search.href()]: 'Search',
       '/no/such/page': 'Yikes! Not Found!',
     };
     for (const [path, title] of Object.entries(pages)) {
       assert.deepEqual(titles((await page(path)).html), [title], path);
     }
+  });
+});
+
+describe('search', () => {
+  const found = (nodes: { id: string }[] = [], count = nodes.length, hasNextPage = false) => ({
+    count,
+    edges: nodes.map((node) => ({ cursor: `cursor-${node.id}`, node })),
+    pageInfo: { hasNextPage },
+  });
+  const results = (kinds: object = {}) => ({
+    search: {
+      fuzzy: false,
+      artists: found(),
+      venues: found(),
+      shows: found(),
+      videos: found(),
+      posts: found(),
+      podcasts: found(),
+      ...kinds,
+    },
+  });
+  const asked = (operations: Operation[]) =>
+    operations.find(({ operationName }) => operationName === 'Search')?.variables;
+
+  it('is only a box to type in until there is something to look for', async (t) => {
+    const operations = stubGraphQL(t, { App });
+    for (const path of ['/search', '/search?q=', '/search?q=%20%20']) {
+      const { status, html } = await page(path);
+      assert.equal(status, 200, path);
+      assert.match(html, /<form role="search" action="\/search"/, path);
+      assert.match(textOf(html), /Find artists, venues, shows, videos, posts and podcast/, path);
+    }
+    assert.equal(asked(operations), undefined);
+  });
+
+  it('shows a few of each kind it finds, with a link to the rest', async (t) => {
+    const shown = shows.edges.map(({ node }) => node);
+    const operations = stubGraphQL(t, {
+      App,
+      Search: results({ artists: found([wilco]), shows: found(shown, 1234, true) }),
+    });
+    const { html } = await page('/search?q=+wilco%20%26%20co+');
+
+    assert.deepEqual(asked(operations), {
+      query: 'wilco & co',
+      artists: 6,
+      venues: 6,
+      shows: 6,
+      videos: 6,
+      posts: 6,
+      podcasts: 6,
+    });
+    assert.match(html, /<title>Search: wilco &amp; co » High for This<\/title>/);
+    assert.match(html, /<input type="search" name="q" value="wilco &amp; co"/);
+    const body = textOf(html);
+    assert.match(body, /1,235 results for “wilco &amp; co”/);
+    // A kind nothing was found of has no tab, and no section
+    assert.match(body, /All 1,235 Artists 1 Shows 1,234 Artists .*Wilco .*Shows View All/);
+    assert.doesNotMatch(body, /Venues/);
+    assert.match(link(html, '/artist/wilco') ?? '', /Wilco/);
+    assert.match(link(html, '/shows/s2') ?? '', /Wilco \/ Spoon.*July 4, 2030 · Bowery Ballroom/);
+    assert.ok(html.includes('href="/search?q=wilco+%26+co&amp;type=shows"'));
+    // There's no end of searches, and what they find is listed on its own
+    assert.match(html, /<meta name="robots" content="noindex/);
+    assert.equal(canonical(html), undefined);
+  });
+
+  it('shows a page of one kind, and only counts the others', async (t) => {
+    const operations = stubGraphQL(t, {
+      App,
+      Search: results({ artists: found([], 1), venues: found([bowery], 40, true) }),
+    });
+    const { html } = await page('/es/search?q=bowery&type=venues&after=cursor-v0');
+
+    assert.deepEqual(asked(operations), {
+      query: 'bowery',
+      after: 'cursor-v0',
+      artists: 0,
+      venues: 24,
+      shows: 0,
+      videos: 0,
+      posts: 0,
+      podcasts: 0,
+    });
+    assert.match(textOf(html), /41 resultados para “bowery” Todo 41 Artistas 1 Recintos 40 /);
+    assert.match(link(html, '/es/venue/bowery-ballroom') ?? '', /Bowery Ballroom/);
+    assert.ok(html.includes('href="/es/search?q=bowery&amp;type=venues&amp;after=cursor-v1"'));
+  });
+
+  it('leaves out what it can make nothing of in its address', async (t) => {
+    const operations = stubGraphQL(t, { App, Search: results() });
+    await page(`/search?q=${'x'.repeat(200)}&type=people&after=cursor-v0`);
+    const { query, after, artists } = asked(operations)!;
+    assert.deepEqual([String(query).length, after, artists], [100, undefined, 6]);
+  });
+
+  it('says when names are only spelled alike, and when nothing is', async (t) => {
+    stubGraphQL(t, {
+      App,
+      Search: ({ query }: { query: string }) =>
+        query === 'wiclo' ? results({ fuzzy: true, artists: found([wilco]) }) : results(),
+    });
+    const close = textOf((await page('/search?q=wiclo')).html);
+    assert.match(close, /Nothing matches “wiclo”\. These are the closest names\. .*Wilco/);
+    const nothing = textOf((await page('/search?q=xyzzy')).html);
+    assert.match(nothing, /Nothing found for “xyzzy”\. Try an artist/);
+    assert.doesNotMatch(nothing, /All 0/);
+  });
+
+  it('shows what was typed as text, whatever is in it', async (t) => {
+    stubGraphQL(t, { App, Search: results() });
+    const { html } = await page(`/search?q=${encodeURIComponent('"><script>alert(1)</script>')}`);
+    assert.doesNotMatch(html, /<script>alert/);
   });
 });
 
