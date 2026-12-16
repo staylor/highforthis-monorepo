@@ -114,7 +114,12 @@ export class GraphQL {
     return data;
   }
 
-  async createPost(input: { title: string; date?: number }) {
+  async createPost(input: {
+    title: string;
+    date?: number;
+    summary?: string;
+    status?: 'DRAFT' | 'PUBLISH';
+  }) {
     const { createPost } = await this.query<{ createPost: Pick<Post, 'id' | 'title'> }>(
       `mutation ($input: CreatePostInput!) { createPost(input: $input) { id title } }`,
       // Drafts stay off the public site
@@ -137,7 +142,15 @@ export class GraphQL {
     return post;
   }
 
-  async createVenue(name: string, fields: { listingsUrl?: string } = {}) {
+  async createArtist(name: string, fields: { excludeFromSearch?: boolean } = {}) {
+    const { createArtist } = await this.query<{ createArtist: Entity }>(
+      `mutation ($input: CreateArtistInput!) { createArtist(input: $input) { id name } }`,
+      { input: { name, ...fields } }
+    );
+    return createArtist;
+  }
+
+  async createVenue(name: string, fields: { listingsUrl?: string; city?: string } = {}) {
     const { createVenue } = await this.query<{ createVenue: Entity }>(
       `mutation ($input: CreateVenueInput!) { createVenue(input: $input) { id name } }`,
       { input: { name, ...fields } }
@@ -274,12 +287,50 @@ export class GraphQL {
     );
   }
 
-  async createShow(input: { title: string; artists: string[]; venue: string }) {
+  async createShow(input: {
+    title?: string;
+    artists: string[];
+    venue: string;
+    schedule?: { localDate: string };
+  }) {
     const { createShow } = await this.query<{ createShow: Pick<Show, 'id' | 'title'> }>(
       `mutation ($input: CreateShowInput!) { createShow(input: $input) { id title } }`,
       { input: { schedule: { localDate: '2026-05-10' }, ...input } }
     );
     return createShow;
+  }
+
+  /** The IDs of what a search finds, the best match first. */
+  async search(query: string) {
+    const { search } = await this.query<{
+      search: {
+        fuzzy: boolean;
+        artists: Connection<{ id: string }>;
+        venues: Connection<{ id: string }>;
+        shows: Connection<{ id: string }>;
+        posts: Connection<{ id: string }>;
+      };
+    }>(
+      `query ($query: String!) {
+        search(query: $query) {
+          fuzzy
+          artists { edges { node { id } } }
+          venues { edges { node { id } } }
+          shows { edges { node { id } } }
+          posts { edges { node { id } } }
+        }
+      }`,
+      { query }
+    );
+    const ids = ({ edges }: Pick<Connection<{ id: string }>, 'edges'>) =>
+      edges.map(({ node }) => node.id);
+    return {
+      fuzzy: search.fuzzy,
+      artists: ids(search.artists),
+      venues: ids(search.venues),
+      shows: ids(search.shows),
+      posts: ids(search.posts),
+    };
   }
 
   async show(id: string) {

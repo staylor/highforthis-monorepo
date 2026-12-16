@@ -6,6 +6,7 @@ import Listing from '#/schema/Listing.ts';
 import Media from '#/schema/Media.ts';
 import Podcast from '#/schema/Podcast.ts';
 import Post from '#/schema/Post.ts';
+import Search from '#/schema/Search.ts';
 import Settings from '#/schema/Settings.ts';
 import Show from '#/schema/Show.ts';
 import ShowStats from '#/schema/ShowStats.ts';
@@ -22,6 +23,7 @@ const modules = [
   Media,
   Podcast,
   Post,
+  Search,
   Settings,
   Show,
   ShowStats,

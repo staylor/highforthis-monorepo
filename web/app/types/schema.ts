@@ -734,6 +734,7 @@ export type Query = {
   podcasts?: Maybe<PodcastConnection>;
   post?: Maybe<Post>;
   posts?: Maybe<PostConnection>;
+  search: SearchResults;
   show?: Maybe<Show>;
   showStats: Array<ShowStat>;
   showTotals: ShowTotals;
@@ -797,6 +798,11 @@ export type QueryPostsArgs = {
   first?: InputMaybe<Scalars['Int']['input']>;
   search?: InputMaybe<Scalars['String']['input']>;
   status?: InputMaybe<PostStatus>;
+};
+
+
+export type QuerySearchArgs = {
+  query: Scalars['String']['input'];
 };
 
 
@@ -894,6 +900,61 @@ export type RootNodeInput = {
   indent?: InputMaybe<Scalars['Int']['input']>;
   type?: InputMaybe<Scalars['String']['input']>;
   version?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** What a search of the site found: each kind of record apart, the best match first. */
+export type SearchResults = {
+  __typename?: 'SearchResults';
+  artists: ArtistConnection;
+  /** Whether nothing had every word that was typed, and these are only spelled like it. */
+  fuzzy: Scalars['Boolean']['output'];
+  podcasts: PodcastConnection;
+  posts: PostConnection;
+  shows: ShowConnection;
+  venues: VenueConnection;
+  videos: VideoConnection;
+};
+
+
+/** What a search of the site found: each kind of record apart, the best match first. */
+export type SearchResultsArtistsArgs = {
+  after?: InputMaybe<Scalars['String']['input']>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+};
+
+
+/** What a search of the site found: each kind of record apart, the best match first. */
+export type SearchResultsPodcastsArgs = {
+  after?: InputMaybe<Scalars['String']['input']>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+};
+
+
+/** What a search of the site found: each kind of record apart, the best match first. */
+export type SearchResultsPostsArgs = {
+  after?: InputMaybe<Scalars['String']['input']>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+};
+
+
+/** What a search of the site found: each kind of record apart, the best match first. */
+export type SearchResultsShowsArgs = {
+  after?: InputMaybe<Scalars['String']['input']>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+};
+
+
+/** What a search of the site found: each kind of record apart, the best match first. */
+export type SearchResultsVenuesArgs = {
+  after?: InputMaybe<Scalars['String']['input']>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+};
+
+
+/** What a search of the site found: each kind of record apart, the best match first. */
+export type SearchResultsVideosArgs = {
+  after?: InputMaybe<Scalars['String']['input']>;
+  first?: InputMaybe<Scalars['Int']['input']>;
 };
 
 export type Show = {

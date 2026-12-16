@@ -112,6 +112,15 @@ pnpm start
 
 The server keeps 10 connections to Postgres open between requests and opens up to 20 (`src/database/db.ts`), so a request seldom waits for one to open or come free. The tools that run a job (`apple-music.ts`, `youtube.ts`, `shows.ts`, `listings-urls.ts`) use the server's pool. `db:check`, `db:e2e-admin` and `db:reset-admin-password` use `pg`'s own, which closes a connection after 10 idle seconds.
 
+## Search
+
+The site's search is the `search` query, and it runs in Postgres ([`src/database/full-text.ts`](src/database/full-text.ts)). Each search makes a short document of every public record from the tables as they are, and finds the ones with every word that was typed. When there are none, it finds the names spelled most like it. `unaccent` and `pg_trgm`, which the migrations turn on, take the accents off and compare the spellings.
+
+- **There's no index** to build or keep up to date, so a saved change is found at once. Going through about 1,650 documents takes 12 ms. If there are ever enough that it's slow, save each record's `tsvector` in a column and add a GIN index to it.
+- **What's left out:** drafts, a show's notes, and the artists and venues marked to exclude from search, though not their shows. It's the same for an admin.
+- **To search something new**, add it to `documents`, with its name in `name`, and where it is or who it's about in `place`. Text to read goes in `prose`, where a search also finds other forms of a word.
+- **Its tests** are in [`e2e/tests/search.spec.ts`](../e2e/tests/search.spec.ts), since only a database can say what the SQL finds.
+
 ## Scripts
 
 | Script                                | Description                                                   |
