@@ -46,11 +46,7 @@ struct FeedList<Filter: Hashable, Item: FeedItem, Rows: View>: View {
                 }
             }
         }
-        .safeAreaBar(edge: .bottom, spacing: 0) {
-            if isCurrentFilter, !feed.items.isEmpty, let error = feed.error {
-                RetryBanner(error: error, isLoading: feed.isLoading) { await feed.retry() }
-            }
-        }
+        .retryBar(isCurrentFilter && !feed.items.isEmpty ? feed.error : nil, isLoading: feed.isLoading) { await feed.retry() }
         .task(id: filter) { await feed.load(filter) }
         .refreshable(isLoading: feed.isLoading) { await feed.load(filter, refresh: true) }
         // Back after a while away, what it lists may be out of date

@@ -65,14 +65,17 @@ extension XCTestCase {
         file: StaticString = #filePath,
         line: UInt = #line
     ) {
+        // A navigation bar's fade goes on up behind the status bar.
         let chromeFrames =
-            (app.tabBars.allElementsBoundByIndex + app.navigationBars.allElementsBoundByIndex)
-            .map(\.frame)
-            .filter { !$0.isEmpty }
+            app.tabBars.allElementsBoundByIndex.map(\.frame).filter { !$0.isEmpty }
+            + app.navigationBars.allElementsBoundByIndex.map(\.frame).filter { !$0.isEmpty }
+            .map { CGRect(x: $0.minX, y: app.frame.minY, width: $0.width, height: $0.maxY - app.frame.minY) }
         #if os(macOS) || targetEnvironment(macCatalyst)
         let auditTypes: XCUIAccessibilityAuditType = .all
         #else
-        let auditTypes = XCUIAccessibilityAuditType.all.subtracting([.dynamicType, .textClipped])
+        var auditTypes = XCUIAccessibilityAuditType.all.subtracting([.dynamicType, .textClipped])
+        // On iOS 26.5 it fails small text that has the contrast it needs, such as an artist's "ARTIST".
+        if #unavailable(iOS 27, tvOS 27) { auditTypes.remove(.contrast) }
         #endif
         let screenFrame = app.frame
         var issues: [String] = []
@@ -83,6 +86,10 @@ extension XCTestCase {
                     let element = issue.element,
                     element.label.localizedCaseInsensitiveContains("Legal")
                 {
+                    return true
+                }
+                // iOS 26.5 takes text that can be selected, such as a venue's address, for something to tap.
+                if #unavailable(iOS 27, tvOS 27), issue.auditType == .hitRegion, issue.element?.elementType == .staticText {
                     return true
                 }
                 // Scrolled content partially underneath translucent Liquid Glass bars is sampled through the bar overlay.
