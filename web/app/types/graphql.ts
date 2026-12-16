@@ -989,6 +989,20 @@ export type AppQueryVariables = Exact<{ [key: string]: never; }>;
 
 export type AppQuery = { podcastSettings: { description: string | null, feedLink: string | null, title: string | null, image: { destination: string, fileName: string } | null }, siteSettings: { copyrightText: string | null, language: string | null, siteTitle: string | null, siteUrl: string | null, tagline: string | null } };
 
+export type SearchQueryVariables = Exact<{
+  after?: string | null | undefined;
+  artists: number;
+  podcasts: number;
+  posts: number;
+  query: string;
+  shows: number;
+  venues: number;
+  videos: number;
+}>;
+
+
+export type SearchQuery = { search: { fuzzy: boolean, artists: { count: number, edges: Array<{ cursor: string, node: { id: string, name: string, slug: string, appleMusic: { id: string | null, artwork: { url: string | null } | null } | null } }>, pageInfo: { hasNextPage: boolean | null } }, podcasts: { count: number, edges: Array<{ cursor: string, node: { id: string, description: string, title: string } }>, pageInfo: { hasNextPage: boolean | null } }, posts: { count: number, edges: Array<{ cursor: string, node: { id: string, slug: string, summary: string | null, title: string } }>, pageInfo: { hasNextPage: boolean | null } }, shows: { count: number | null, edges: Array<{ cursor: string, node: { id: string, title: string | null, url: string | null, artists: Array<{ id: string, name: string, slug: string, appleMusic: { id: string | null, artwork: { url: string | null } | null } | null }>, schedule: { localDate: string }, venue: { id: string, city: string | null, name: string } } }>, pageInfo: { hasNextPage: boolean | null } }, venues: { count: number, edges: Array<{ cursor: string, node: { id: string, city: string | null, name: string, slug: string, state: string | null } }>, pageInfo: { hasNextPage: boolean | null } }, videos: { count: number, edges: Array<{ cursor: string, node: { id: string, slug: string, title: string, thumbnails: Array<{ url: string, width: number }> } }>, pageInfo: { hasNextPage: boolean | null } } } };
+
 export type ShowQueryVariables = Exact<{
   id?: string | null | undefined;
 }>;

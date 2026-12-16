@@ -24,6 +24,7 @@ import type {
   PodcastFeedQuery,
   PostQuery,
   PostsQuery,
+  SearchQuery,
   VenueQuery,
   VideoQuery,
   VideosQuery,
@@ -46,6 +47,7 @@ import {
   siteName,
   siteUrl,
 } from './render-page.tsx';
+import { parseSearch, SearchPage, searchQuery, searchVariables } from './search/page.tsx';
 import { withEveryShow } from './shows/lists.ts';
 import { robotsTemplate, sitemapEntries, sitemapTemplate } from './sitemap.ts';
 import { VideoPage, VideosPage, videoQuery, videosQuery } from './videos/page.tsx';
@@ -356,6 +358,24 @@ export default createController(routes, {
               { name: video.title, path: context.pages.video.href({ slug: video.slug }) },
             ]),
           ],
+        });
+      },
+    },
+
+    search: {
+      middleware: prefetch,
+      async handler(context) {
+        const search = parseSearch(context.url.searchParams);
+        // Without anything to look for, the page is its box
+        const data = search.query
+          ? await context.gql.query<SearchQuery>(searchQuery, searchVariables(search))
+          : undefined;
+        return renderPage(context, <SearchPage search={search} results={data?.search} />, {
+          title: search.query
+            ? context.t('search.title', { query: search.query })
+            : context.t('search.heading'),
+          // What it finds has pages of its own, and there's no end of searches to list
+          noindex: true,
         });
       },
     },

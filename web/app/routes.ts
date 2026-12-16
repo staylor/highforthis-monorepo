@@ -30,6 +30,8 @@ const pages = {
   }),
   videos: get('/videos(/:year)'),
   video: get('/video/:slug'),
+  // What's typed is in the query string, with a kind of result to see more of: ?q=wilco&type=shows
+  search: get('/search'),
 };
 
 /**

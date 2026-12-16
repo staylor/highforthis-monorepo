@@ -9,7 +9,8 @@ import { Link } from './link.tsx';
 import { MobileMenu } from './mobile-menu.tsx';
 import { NavLink } from './nav-link.tsx';
 import { DarkMode } from './public/dark-mode.tsx';
-import { lg, md, skipLink, text } from './public/styles.ts';
+import { colorTransition, lg, md, skipLink, text, xl } from './public/styles.ts';
+import { SearchIcon } from './search-icon.tsx';
 import { SocialIcons } from './social-icons.tsx';
 
 const centered = {
@@ -28,6 +29,18 @@ const logo = css({
   letterSpacing: '-0.025em',
   textTransform: 'uppercase',
   whiteSpace: 'nowrap',
+});
+
+// The way to the search page, beside the languages and the color scheme. A phone's is in its menu.
+const searchLink = css({
+  display: 'none',
+  // More to press than the icon, without moving it
+  margin: '-0.25rem',
+  padding: '0.25rem',
+  color: 'var(--muted)',
+  ...colorTransition,
+  '&:hover, &[aria-current]': { color: 'var(--pink-text)' },
+  [lg]: { display: 'block' },
 });
 
 const showsPattern = /^\/(shows|venue|artist)/;
@@ -87,6 +100,11 @@ export function Layout(handle: Handle<{ children?: RemixNode }>) {
       { href: pages.shows.index.href(), label: t('nav.shows') },
       { href: pages.videos.href(), label: t('nav.videos') },
     ].map((link) => ({ ...link, current: isActive(withoutLocale(link.href), path) }));
+    const searching = {
+      href: pages.search.href(),
+      label: t('nav.search'),
+      current: path === '/search',
+    };
     // Both menus offer the same page in each language.
     const languages = LOCALES.map((language) => ({
       href: `${inLocale(pathname, language)}${search}`,
@@ -136,8 +154,11 @@ export function Layout(handle: Handle<{ children?: RemixNode }>) {
               mix={css({
                 display: 'none',
                 alignItems: 'center',
-                gap: '2rem',
+                // As far apart as leaves room for French's, the longest, on the narrowest screen
+                // that has them
+                gap: '1.5rem',
                 [lg]: { display: 'flex' },
+                [xl]: { gap: '2rem' },
               })}
             >
               {links.map(({ href, label, current }) => (
@@ -148,6 +169,16 @@ export function Layout(handle: Handle<{ children?: RemixNode }>) {
             </nav>
 
             <div mix={css({ display: 'flex', alignItems: 'center', gap: '1rem' })}>
+              <a
+                href={searching.href}
+                aria-label={searching.label}
+                title={searching.label}
+                aria-current={searching.current ? 'page' : undefined}
+                data-rmx-prefetch="intent"
+                mix={searchLink}
+              >
+                <SearchIcon />
+              </a>
               <div mix={css({ display: 'none', [lg]: { display: 'flex' } })}>
                 <LanguageMenu languages={languages} />
               </div>
@@ -165,7 +196,7 @@ export function Layout(handle: Handle<{ children?: RemixNode }>) {
               >
                 <SocialIcons />
               </div>
-              <MobileMenu links={links} languages={languages} />
+              <MobileMenu links={[...links, searching]} languages={languages} />
             </div>
           </div>
         </header>

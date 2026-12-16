@@ -73,6 +73,7 @@ test.describe('public site accessibility', () => {
       '/posts',
       '/videos',
       '/podcast',
+      '/search?q=new+york',
       '/es/shows',
       '/fr/shows',
       '/login',
@@ -89,7 +90,15 @@ test.describe('public site accessibility', () => {
   test('meets WCAG 2.2 AA in dark mode and open navigation menus', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('darkMode', '1'));
 
-    for (const path of ['/', '/shows', '/shows/stats/artist', '/posts', '/videos', '/podcast']) {
+    for (const path of [
+      '/',
+      '/shows',
+      '/shows/stats/artist',
+      '/posts',
+      '/videos',
+      '/podcast',
+      '/search?q=new+york',
+    ]) {
       await page.goto(path);
       await expect(page.locator('html')).toHaveClass(/dark/);
       await expectAccessible(page, `${path} (dark)`);
@@ -126,6 +135,7 @@ test.describe('public site accessibility', () => {
       '/posts',
       '/videos',
       '/podcast',
+      '/search?q=new+york',
       ...details,
     ];
     const localizedPaths = ['', '/es', '/fr'].flatMap((prefix) =>
