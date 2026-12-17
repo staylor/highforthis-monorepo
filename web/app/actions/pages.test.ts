@@ -432,6 +432,19 @@ describe('search', () => {
     assert.ok(html.includes('href="/es/search?q=bowery&amp;type=venues&amp;after=cursor-v1"'));
   });
 
+  it('returns a stale link to the first page in its language, keeping the kind while it has results', async (t) => {
+    stubGraphQL(t, {
+      App,
+      Search: results({ venues: found([], 3) }),
+    });
+    const later = await page('/fr/search?q=bowery+hall&type=venues&after=cursor-v30');
+    assert.equal(later.status, 302);
+    assert.equal(later.headers.get('location'), '/fr/search?q=bowery+hall&type=venues');
+    const gone = await page('/fr/search?q=bowery+hall&type=artists');
+    assert.equal(gone.status, 302);
+    assert.equal(gone.headers.get('location'), '/fr/search?q=bowery+hall');
+  });
+
   it('leaves out what it can make nothing of in its address', async (t) => {
     const operations = stubGraphQL(t, { App, Search: results() });
     await page(`/search?q=${'x'.repeat(200)}&type=people&after=cursor-v0`);

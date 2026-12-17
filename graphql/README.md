@@ -114,11 +114,11 @@ The server keeps 10 connections to Postgres open between requests and opens up t
 
 ## Search
 
-The site's search is the `search` query, and it runs in Postgres ([`src/database/full-text.ts`](src/database/full-text.ts)). Each search makes a short document of every public record from the tables as they are, and finds the ones with every word that was typed. When there are none, it finds the names spelled most like it. `unaccent` and `pg_trgm`, which the migrations turn on, take the accents off and compare the spellings.
+The site's search is the `search` query, and it runs in Postgres ([`src/database/full-text.ts`](src/database/full-text.ts)). Each search makes a short document of every public record from the tables as they are, and finds the ones with every word that was typed. When there are none, the same SQL statement reuses those documents to find the names spelled most like it. `unaccent` and `pg_trgm`, which the migrations turn on, take the accents off and compare the spellings.
 
 - **There's no index** to build or keep up to date, so a saved change is found at once. Going through about 1,650 documents takes 12 ms. If there are ever enough that it's slow, save each record's `tsvector` in a column and add a GIN index to it.
-- **What's left out:** drafts, a show's notes, and the artists and venues marked to exclude from search, though not their shows. It's the same for an admin.
-- **To search something new**, add it to `documents`, with its name in `name`, and where it is or who it's about in `place`. Text to read goes in `prose`, where a search also finds other forms of a word.
+- **What's left out:** drafts, a show's notes, and the artists and venues marked to exclude from search, though not their shows. It's the same for an admin. The TV apps send `includeVideos: false` so a video alone can't rule out spelling suggestions.
+- **To search something new**, add it to `documents`, with its name in `name`, and where it is or who it's about in `place`. Text to read goes in `prose`, where a search also finds other forms of a word. The `site_prose` text search configuration stems English words and keeps even the common ones, so it can find “The Who”.
 - **Its tests** are in [`e2e/tests/search.spec.ts`](../e2e/tests/search.spec.ts), since only a database can say what the SQL finds.
 
 ## Scripts

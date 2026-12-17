@@ -1,3 +1,4 @@
+import { createRedirectResponse } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
 import { assets } from '#/assets.ts';
@@ -370,6 +371,19 @@ export default createController(routes, {
         const data = search.query
           ? await context.gql.query<SearchQuery>(searchQuery, searchVariables(search))
           : undefined;
+        // A shared link can outlive its page, or even its whole kind of result.
+        if (data && search.kind && !data.search[search.kind].edges.length) {
+          const { query: q, kind: type } = search;
+          const hasResults = (data.search[type].count ?? 0) > 0;
+          if (!hasResults || search.after) {
+            return createRedirectResponse(
+              context.pages.search.href(undefined, {
+                searchParams: hasResults ? { q, type } : { q },
+              }),
+              302
+            );
+          }
+        }
         return renderPage(context, <SearchPage search={search} results={data?.search} />, {
           title: search.query
             ? context.t('search.title', { query: search.query })

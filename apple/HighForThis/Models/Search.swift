@@ -96,10 +96,11 @@ nonisolated extension SearchQuery {
         self.init(filter.text, after: cursor) { $0 == filter.kind ? Self.pageCount : 0 }
     }
 
-    /// The query has every kind in it, each with a page size of its own. The first 0 of a kind loads none of them.
+    /// A page size of 0 still counts matches. Exclude videos from ranking on TV even when paging through another kind.
     private init(_ text: String, after cursor: String? = nil, first: (SearchKind) -> Int32) {
         self.init(
-            after: cursor ?? .none, artists: first(.artists), podcasts: first(.podcasts), posts: first(.posts), query: text,
+            after: cursor ?? .none, artists: first(.artists), includeVideos: SearchKind.available.contains(.videos),
+            podcasts: first(.podcasts), posts: first(.posts), query: text,
             shows: first(.shows), venues: first(.venues), videos: first(.videos))
     }
 }

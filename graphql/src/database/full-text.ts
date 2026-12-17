@@ -8,16 +8,14 @@ import db from './db.ts';
 // 2. Analyze the text: turn it into words that compare as equal when a reader would say they are
 //    (`words`), and the words into a `tsvector`, the set that a search looks them up in.
 // 3. Match and rank: find the documents with every word that was typed, the best ones first
-//    (`exactMatches`), or failing that the ones spelled most like it (`closeMatches`).
+//    (`exact`), or failing that the ones spelled most like it (`scored`).
 //
 // It reads the tables as they are, so a change is found as soon as it's saved. There's no index of
 // the documents, which would be a second copy to keep up to date: on 2026-12-16 there were about
 // 1,650, and going through them all took 12 ms. An index (GIN, over a saved `tsvector` column) is
 // worth having once there are enough of them for that to be slow.
 
-/** The kinds of record a search finds */
-const SEARCHED = ['artist', 'venue', 'show', 'video', 'post', 'podcast'] as const;
-type Searched = (typeof SEARCHED)[number];
+type Searched = 'artist' | 'venue' | 'show' | 'video' | 'post' | 'podcast';
 
 /** What a search found: the IDs of each kind of record, the best match first */
 export interface Found {
@@ -52,13 +50,12 @@ const words = (text: SqlStatement) => sql`
 /**
  * What was typed, as queries. Each word also finds the longer ones it starts (`:*`), and a document
  * needs them all (`&`): "frank oc" is `frank:* & oc:*`. The `simple` query has the words as they
- * are, for names. The `english` one has their stems, for prose, where "albums" should find "album",
- * and leaves out words like "the", which would be all of The Who. With no words to look for, as for
- * "!!!", both are null and match nothing.
+ * are, for names. The site's English stemmer finds "albums" by "album" in prose and keeps every
+ * word, even in "The Who". A search without words, such as "!!!", has nothing to compare.
  */
 const asked = (text: string) => sql`
   asked as materialized (
-    select words, to_tsquery('simple', terms) as names, to_tsquery('english', terms) as prose
+    select words, to_tsquery('simple', terms) as names, to_tsquery('site_prose', terms) as prose
     from (
       select words, replace(words, ' ', ':* & ') || ':*' as terms
       from (select nullif(${words(sql`${text}::text`)}, '') as words) typed
@@ -76,7 +73,7 @@ const asked = (text: string) => sql`
  * Drafts aren't here, nor a show's notes, which only an admin sees, nor the artists and venues
  * marked to exclude from search. Their shows are.
  */
-const documents = sql`
+const documents = (includeVideos: boolean) => sql`
   documents as materialized (
     select type, id, weight, ${words(sql`name`)} as name, ${words(sql`place`)} as place,
       ${words(sql`prose`)} as prose
@@ -106,7 +103,7 @@ const documents = sql`
 
       union all
       select 'video', id, title, year::text, '', extract(epoch from "publishedAt")
-      from "Video"
+      from "Video" where ${includeVideos}
 
       union all
       select 'post', p.id, p.title, coalesce(string_agg(a.name, ' '), ''),
@@ -123,54 +120,51 @@ const documents = sql`
         extract(epoch from "createdAt")
       from "Podcast"
     ) records
+    where (select words is not null from asked)
   )`;
 
 /**
- * The documents with every word that was typed. First the one whose whole name it is, then the ones
- * with every word in their name, so a band called Phoenix comes before the shows in Phoenix. Posts
- * and episodes then go by how much they say about it (`ts_rank`).
+ * Make the documents once, even for a miss. Only when nothing matches every word does Postgres
+ * compare spellings. `word_similarity` compares the query to the part of a name it's most like, so
+ * "brookyln" is as near to Brooklyn Steel as to Brooklyn Bowl.
+ *
+ * A whole name comes first, then a match on the name alone (Phoenix before shows in Phoenix).
+ * Posts and episodes then go by how much they say about it. When only spellings matched, the
+ * closest comes first. The ID breaks ties the same way on every page.
  */
-const exactMatches = (text: string) => sql`
-  with ${asked(text)}, ${documents}, vectors as materialized (
+const ranked = (text: string, includeVideos: boolean) => sql`
+  with ${asked(text)}, ${documents(includeVideos)}, vectors as materialized (
     select type, id, weight, name, to_tsvector('simple', name) as names,
-      to_tsvector('simple', place) as places, to_tsvector('english', prose) as prose
+      to_tsvector('simple', place) as places, to_tsvector('site_prose', prose) as prose
     from documents
-  )
-  select type, id
-  from vectors, asked
-  where (vectors.names || places) @@ asked.names or vectors.prose @@ asked.prose
-  order by name = words desc, vectors.names @@ asked.names desc,
-    ts_rank(vectors.prose, asked.prose) desc, weight desc, id`;
-
-/**
- * The documents spelled most like what was typed. `word_similarity` compares it with the part of
- * the name it's most like, so "brookyln" is as near to Brooklyn Steel as to Brooklyn Bowl.
- */
-const closeMatches = (text: string) => sql`
-  with ${asked(text)}, ${documents}, scored as (
+  ), exact as materialized (
+    select type, id, weight, name = words as whole, vectors.names @@ asked.names as named,
+      ts_rank(vectors.prose, asked.prose) as score
+    from vectors, asked
+    where (vectors.names || places) @@ asked.names or vectors.prose @@ asked.prose
+  ), scored as materialized (
     select type, id, weight, word_similarity(words, concat_ws(' ', name, place)) as alike
     from documents, asked
+    where not exists (select 1 from exact)
   )
-  select type, id
-  from scored
-  where alike >= greatest(${ALIKE}::real, (select max(alike) from scored) * ${NEAREST}::real)
-  order by alike desc, weight desc, id`;
-
-async function find(statement: SqlStatement) {
-  const { rows = [] } = await db.exec(statement);
-  return rows as { type: Searched; id: string }[];
-}
+  select type, id, fuzzy from (
+    select type, id, false as fuzzy, whole, named, score, weight from exact
+    union all
+    select type, id, true, null, null, alike, weight from scored
+    where alike >= greatest(${ALIKE}::real, (select max(alike) from scored) * ${NEAREST}::real)
+  ) matches
+  order by whole desc, named desc, score desc, weight desc, id`;
 
 /** Finds the records that match what was typed, or the nearest in spelling when none do */
-export async function searchSite(query: string): Promise<Found> {
+export async function searchSite(query: string, includeVideos = true): Promise<Found> {
   const text = query.trim().slice(0, MAX_LENGTH);
-  const exact = text ? await find(exactMatches(text)) : [];
-  const fuzzy = text !== '' && exact.length === 0;
-  const matches = fuzzy ? await find(closeMatches(text)) : exact;
+  const ids: Found['ids'] = { artist: [], venue: [], show: [], video: [], post: [], podcast: [] };
+  if (!text) return { fuzzy: false, ids };
 
-  const ids = Object.fromEntries(SEARCHED.map((type) => [type, []])) as unknown as Found['ids'];
+  const { rows = [] } = await db.exec(ranked(text, includeVideos));
+  const matches = rows as { type: Searched; id: string; fuzzy: boolean }[];
   for (const { type, id } of matches) {
     ids[type].push(id);
   }
-  return { fuzzy: fuzzy && matches.length > 0, ids };
+  return { fuzzy: matches[0]?.fuzzy ?? false, ids };
 }

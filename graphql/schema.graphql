@@ -531,7 +531,13 @@ type Query {
   podcasts(after: String, first: Int, search: String): PodcastConnection
   post(id: String, slug: String): Post
   posts(after: String, first: Int, search: String, status: PostStatus): PostConnection
-  search(query: String!): SearchResults!
+  search(
+    """
+    Whether videos can match or influence the closest spelling. TVs can't play them.
+    """
+    includeVideos: Boolean! = true
+    query: String!
+  ): SearchResults!
   show(id: String, lastAdded: Boolean): Show
   showStats(entity: ShowEntityType!, first: Int): [ShowStat!]!
   showTotals: ShowTotals!

@@ -15,7 +15,11 @@ const Search = `#graphql
 
   extend type Query {
     # Drafts and what's marked to exclude from search aren't found, whoever asks
-    search(query: String!): SearchResults!
+    search(
+      query: String!
+      """Whether videos can match or influence the closest spelling. TVs can't play them."""
+      includeVideos: Boolean! = true
+    ): SearchResults!
   }
 `;
 

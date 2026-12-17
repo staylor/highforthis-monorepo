@@ -1,6 +1,7 @@
-import type { Database, TableRow } from 'remix/data-table';
+import { inList, type Database, type TableRow } from 'remix/data-table';
 
 import { isAdmin } from '#/authorization.ts';
+import { batchManyBy } from '#/database/batch.ts';
 import db from '#/database/db.ts';
 import { anyContaining } from '#/database/search.ts';
 import { uniqueSlug } from '#/database/slugs.ts';
@@ -34,7 +35,23 @@ import { createPostSchema, updatePostSchema } from './validations.ts';
 
 type Post = TableRow<typeof posts>;
 
-export const postIncludes = { featuredMedia: postMedia, artists: postTags };
+const postIncludes = { featuredMedia: postMedia, artists: postTags };
+
+// Search lists need neither relation. If a query asks for one, load it for the page together.
+const loadFeaturedMedia = batchManyBy('postId', (ids: string[]) =>
+  db.findMany(postFeaturedMedia, {
+    where: inList('postId', ids),
+    orderBy: ['position', 'asc'],
+    with: { media: postFeaturedMediaUpload },
+  })
+);
+const loadTags = batchManyBy('postId', (ids: string[]) =>
+  db.findMany(postArtists, {
+    where: inList('postId', ids),
+    orderBy: ['position', 'asc'],
+    with: { artist: postTagArtist },
+  })
+);
 
 /** The IDs of the artists a post's tags name, in order, and of the ones added for new names */
 async function tagArtists(tx: Database, names: readonly string[] | null | undefined) {
@@ -60,22 +77,10 @@ const resolvers = {
       return new Date(post.updatedAt ?? post.date ?? post.createdAt).getTime();
     },
     featuredMedia(post) {
-      return resolveJoin(post.featuredMedia, 'media', () =>
-        db.findMany(postFeaturedMedia, {
-          where: { postId: post.id },
-          orderBy: ['position', 'asc'],
-          with: { media: postFeaturedMediaUpload },
-        })
-      );
+      return resolveJoin(post.featuredMedia, 'media', () => loadFeaturedMedia(post.id));
     },
     artists(post) {
-      return resolveJoin(post.artists, 'artist', () =>
-        db.findMany(postArtists, {
-          where: { postId: post.id },
-          orderBy: ['position', 'asc'],
-          with: { artist: postTagArtist },
-        })
-      );
+      return resolveJoin(post.artists, 'artist', () => loadTags(post.id));
     },
   },
   Query: {

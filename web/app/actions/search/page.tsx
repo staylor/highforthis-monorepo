@@ -431,9 +431,8 @@ export function SearchPage(handle: Handle<{ search: Search; results?: Results }>
 
     const counts = KINDS.map((each) => ({ kind: each, count: results?.[each].count ?? 0 }));
     const total = counts.reduce((sum, { count }) => sum + count, 0);
-    // The kinds something was found of, and the one that was asked for even so
-    const found = counts.filter((each) => each.count > 0 || each.kind === kind);
-    const shown = found.filter((each) => each.count > 0 && (!kind || each.kind === kind));
+    const found = counts.filter((each) => each.count > 0);
+    const shown = found.filter((each) => !kind || each.kind === kind);
     const outcome =
       total === 0 ? 'search.nothing' : results?.fuzzy ? 'search.closest' : 'search.results';
     const last = kind && results?.[kind].pageInfo.hasNextPage && results[kind].edges.at(-1);

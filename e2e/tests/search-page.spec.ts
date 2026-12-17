@@ -36,6 +36,18 @@ test('searches from the header, narrows to one kind and goes back', async ({
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(venue.name);
 });
 
+test('a search link past the last page goes back to the first', async ({
+  page,
+  graphql,
+  prefix,
+}) => {
+  const artist = await graphql.createArtist(`${prefix} Glintwave`);
+  const after = Buffer.from('arrayconnection:23').toString('base64');
+  await page.goto(`/es/search?q=glintwave&type=artists&after=${encodeURIComponent(after)}`);
+  await expect(page).toHaveURL('/es/search?q=glintwave&type=artists');
+  await expect(page.getByRole('link', { name: artist.name })).toBeVisible();
+});
+
 test.describe('without JavaScript, on a phone', () => {
   test.use({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
 

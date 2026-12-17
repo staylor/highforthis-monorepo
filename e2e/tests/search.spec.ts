@@ -59,6 +59,47 @@ test('finds the nearest name to one that’s misspelled', async ({ graphql, pref
   });
 });
 
+test('an exact video match only rules out spelling suggestions on devices that play videos', async ({
+  graphql,
+  prefix,
+}) => {
+  const artist = await graphql.createArtist(`${prefix} Wanderwillow`);
+  await graphql.createVideo({
+    title: `${prefix} Wanderwilow`,
+    slug: `e2e-${prefix.slice(-8)}-wanderwilow`,
+    year: 2026,
+  });
+  // A page of artists still counts videos. TV leaves them out of the search altogether.
+  const result = await graphql.query(`{
+    all: search(query: "wanderwilow") { ...matches }
+    tv: search(query: "wanderwilow", includeVideos: false) { ...matches }
+  }
+  fragment matches on SearchResults {
+    fuzzy
+    artists { edges { node { id } } }
+    videos(first: 0) { count }
+  }`);
+  expect(result).toEqual({
+    all: { fuzzy: false, artists: { edges: [] }, videos: { count: 1 } },
+    tv: { fuzzy: true, artists: { edges: [{ node: { id: artist.id } }] }, videos: { count: 0 } },
+  });
+});
+
+test('keeps every word of The Who in prose, including alongside a stemmed word', async ({
+  graphql,
+  prefix,
+}) => {
+  const post = (title: string, summary: string) =>
+    graphql.createPost({ title: `${prefix} ${title}`, summary, status: 'PUBLISH' });
+  const match = await post('Encore', 'Recordings of The Who at Thornvale');
+  await post('Another night', 'Recordings at Thornvale');
+  expect((await graphql.search('the who')).posts).toContain(match.id);
+  expect(await graphql.search('the who thornvale recorded')).toMatchObject({
+    fuzzy: false,
+    posts: [match.id],
+  });
+});
+
 test('finds a post by other forms of the words in it, and no drafts', async ({
   graphql,
   prefix,

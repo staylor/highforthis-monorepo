@@ -112,33 +112,36 @@ data class SearchMatches(
 const val SEARCH_PREVIEW_COUNT = 4
 private const val SEARCH_PAGE_COUNT = 20
 
-/** A few of each of [kinds]. */
+/** A few of each kind this device can open. */
 fun searchPreviewQuery(
     text: String,
-    kinds: Collection<SearchKind>,
-): SearchQuery = searchQuery(text) { if (it in kinds) SEARCH_PREVIEW_COUNT else 0 }
+    includeVideos: Boolean,
+): SearchQuery = searchQuery(text, includeVideos) { SEARCH_PREVIEW_COUNT }
 
 /** A page of one kind, after the cursor when there is one. */
 fun searchPageQuery(
     filter: SearchFilter,
     after: String?,
-): SearchQuery = searchQuery(filter.text, after) { if (it == filter.kind) SEARCH_PAGE_COUNT else 0 }
+    includeVideos: Boolean,
+): SearchQuery = searchQuery(filter.text, includeVideos, after) { if (it == filter.kind) SEARCH_PAGE_COUNT else 0 }
 
-/** The query has every kind in it, each with a page size of its own. The first 0 of a kind loads none of them. */
+/** A page size of 0 still counts matches. Exclude videos from ranking on TV, even when paging through another kind. */
 private fun searchQuery(
     text: String,
+    includeVideos: Boolean,
     after: String? = null,
     first: (SearchKind) -> Int,
 ): SearchQuery =
     SearchQuery(
         after = Optional.presentIfNotNull(after),
         artists = first(SearchKind.ARTISTS),
+        includeVideos = includeVideos,
         podcasts = first(SearchKind.PODCASTS),
         posts = first(SearchKind.POSTS),
         query = text,
         shows = first(SearchKind.SHOWS),
         venues = first(SearchKind.VENUES),
-        videos = first(SearchKind.VIDEOS),
+        videos = if (includeVideos) first(SearchKind.VIDEOS) else 0,
     )
 
 fun SearchQuery.Search.count(kind: SearchKind): Int =
