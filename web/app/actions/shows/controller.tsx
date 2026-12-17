@@ -12,11 +12,12 @@ import {
   renderPage,
   siteUrl,
 } from '#/actions/render-page.tsx';
+import type { SiteTFunction } from '#/lib/i18n.ts';
 import { monthFrom } from '#/lib/month.ts';
 import { artworkImage, ogCardImage } from '#/lib/shared-images.ts';
 import { breadcrumbs, musicEvent } from '#/lib/structured-data.ts';
 import { isYear } from '#/lib/year.ts';
-import { routes } from '#/routes.ts';
+import { routes, type Pages } from '#/routes.ts';
 import type {
   ShowQuery,
   ShowsHistoryPageQuery,
@@ -97,6 +98,13 @@ const showQuery = gql`
 // later pages are only rows, for a frame in the page, so they skip it.
 const prefetch = [prefetchRootData()];
 
+/** The way to one of the section's pages from the shows coming up, for a search result to show */
+const trail = (
+  { t, pages }: { t: SiteTFunction; pages: Pages },
+  site: string,
+  ...crumbs: { name: string; path: string }[]
+) => breadcrumbs(site, [{ name: t('shows.heading'), path: pages.shows.index.href() }, ...crumbs]);
+
 export default createController(routes.shows, {
   actions: {
     index: {
@@ -153,6 +161,7 @@ export default createController(routes.shows, {
         if (asked && (asked <= first || asked > last)) {
           return createRedirectResponse(pages.shows.calendar.href(), 302);
         }
+        const site = siteUrl(context, root);
         const title = asked
           ? t('shows.calendarIn', { month: formatMonth({ localDate: `${asked}-01` }, locale) })
           : t('shows.calendar');
@@ -162,7 +171,13 @@ export default createController(routes.shows, {
           {
             title,
             description: t('shows.calendarDescription'),
-            image: ogCardImage(siteUrl(context, root), locale, 'shows', title),
+            image: ogCardImage(site, locale, 'shows', title),
+            data: [
+              trail(context, site, {
+                name: t('shows.nav.calendar'),
+                path: pages.shows.calendar.href(),
+              }),
+            ],
             // A month's page goes when the month does
             noindex: asked !== undefined,
           }
@@ -173,16 +188,18 @@ export default createController(routes.shows, {
     map: {
       middleware: prefetch,
       async handler(context) {
-        const { t } = context;
+        const { t, locale, pages } = context;
         const [venues, root] = await Promise.all([
           venuesWithShows(context.gql),
           loadRootData(context),
         ]);
+        const site = siteUrl(context, root);
         const title = t('shows.map');
         return renderPage(context, <MapPage venues={venues} />, {
           title,
           description: t('shows.mapDescription'),
-          image: ogCardImage(siteUrl(context, root), context.locale, 'shows', title),
+          image: ogCardImage(site, locale, 'shows', title),
+          data: [trail(context, site, { name: t('shows.nav.map'), path: pages.shows.map.href() })],
         });
       },
     },
@@ -224,11 +241,20 @@ export default createController(routes.shows, {
           }
           return since ? t('shows.historyDescription', { count, year: since }) : undefined;
         };
+        const site = siteUrl(context, root);
         const title = year ? t('shows.historyIn', { year }) : t('shows.history');
         return renderPage(context, shows ? <HistoryPage shows={shows} year={year} /> : null, {
           title,
           description: described(),
-          image: ogCardImage(siteUrl(context, root), context.locale, 'history', title),
+          image: ogCardImage(site, context.locale, 'history', title),
+          data: [
+            trail(
+              context,
+              site,
+              { name: t('shows.nav.history'), path: context.pages.shows.history.href() },
+              ...(year ? [{ name: year, path: context.pages.shows.history.href({ year }) }] : [])
+            ),
+          ],
           // A later page goes on from one show, under an address that's only that show's place
           // in the list for now
           noindex: after !== null || count === 0,
@@ -295,6 +321,7 @@ export default createController(routes.shows, {
           }),
           loadRootData(context),
         ]);
+        const site = siteUrl(context, root);
         const title = context.t(entity === 'artist' ? 'entity.stats.artist' : 'entity.stats.venue');
         return renderPage(context, <StatsPage entity={entity} data={data} />, {
           title,
@@ -304,11 +331,17 @@ export default createController(routes.shows, {
               : 'entity.stats.description.venue'
           ),
           image: ogCardImage(
-            siteUrl(context, root),
+            site,
             context.locale,
             entity === 'artist' ? 'stats-artist' : 'stats-venue',
             title
           ),
+          data: [
+            trail(context, site, {
+              name: title,
+              path: context.pages.shows.stats.href({ entity }),
+            }),
+          ],
         });
       },
     },

@@ -1091,6 +1091,14 @@ export type SitemapShowsQueryVariables = Exact<{
 
 export type SitemapShowsQuery = { shows: { edges: Array<{ cursor: string, node: { id: string, artists: Array<{ id: string, slug: string }>, venue: { id: string, slug: string } } }>, pageInfo: { hasNextPage: boolean | null } } | null };
 
+export type SitemapAttendedQueryVariables = Exact<{
+  after?: string | null | undefined;
+  first?: number | null | undefined;
+}>;
+
+
+export type SitemapAttendedQuery = { shows: { edges: Array<{ cursor: string, node: { id: string, title: string | null, url: string | null, artists: Array<{ id: string, name: string, slug: string }> } }>, pageInfo: { hasNextPage: boolean | null } } | null };
+
 export type SitemapPodcastsQueryVariables = Exact<{
   after?: string | null | undefined;
   first?: number | null | undefined;

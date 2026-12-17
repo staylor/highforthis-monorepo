@@ -311,10 +311,18 @@ export const ShowsMap = clientEntry(
         }
         // In the middle of the map there's room for its card
         drawn.easeTo({ center: [longitude, latitude] });
-        new maplibre.Popup({ offset: 20, maxWidth: 'min(18rem, 90cqw)' })
+        const popup = new maplibre.Popup({ offset: 20, maxWidth: 'min(18rem, 90cqw)' })
           .setLngLat([longitude, latitude])
           .setDOMContent(venueCard(venues[pin.properties.index]))
           .addTo(drawn);
+        // The keyboard goes to the card, so Escape closes it, and however it's closed the keyboard
+        // goes back to the map, unless it has somewhere else to be
+        popup.getElement().addEventListener('keydown', ({ key }) => {
+          if (key === 'Escape') popup.remove();
+        });
+        popup.on('close', () => {
+          if (document.activeElement === document.body) canvas.focus({ preventScroll: true });
+        });
       });
     }
 

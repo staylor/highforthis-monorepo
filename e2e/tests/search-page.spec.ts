@@ -18,11 +18,16 @@ test('searches from the header, narrows to one kind and goes back', async ({
   await page.getByRole('banner').getByRole('link', { name: 'Search' }).click();
   const box = page.getByRole('searchbox', { name: 'Search' });
   await expect(box).toBeFocused();
+  // A screen reader says what's put in a status that was there before the search
+  const status = await page.getByRole('main').getByRole('status').elementHandle();
 
   await box.fill('quillwarble');
   await box.press('Enter');
   await expect(page).toHaveURL('/search?q=quillwarble');
   await expect(page.getByText('3 results for “quillwarble”')).toBeVisible();
+  expect(await status?.evaluate((node) => node.isConnected && node.textContent)).toBe(
+    '3 results for “quillwarble”'
+  );
   await expect(box).toHaveValue('quillwarble');
 
   const kinds = page.getByRole('navigation', { name: 'Results by type' });

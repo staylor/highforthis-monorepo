@@ -15,6 +15,7 @@ import {
   linkHover,
   pinkButton,
   quietButton,
+  srOnly,
   text,
 } from '#/ui/public/styles.ts';
 import { SectionHeader } from '#/ui/section-header.tsx';
@@ -446,18 +447,17 @@ export function SearchPage(handle: Handle<{ search: Search; results?: Results }>
           styles={{ marginBottom: '1.5rem' }}
         />
         <SearchForm query={query} />
-        {results && (
-          <p
-            role="status"
-            mix={css({
-              marginTop: '1.5rem',
-              color: 'var(--muted)',
-              overflowWrap: 'anywhere',
-            })}
-          >
-            {t(outcome, { count: total, query })}
-          </p>
-        )}
+        {/* Here before there's a search, as a screen reader says what's put in a status it knows */}
+        <p
+          role="status"
+          mix={css({
+            marginTop: '1.5rem',
+            color: 'var(--muted)',
+            overflowWrap: 'anywhere',
+          })}
+        >
+          {results && t(outcome, { count: total, query })}
+        </p>
         {total > 0 && (
           <nav
             aria-label={t('search.kinds')}
@@ -485,7 +485,12 @@ export function SearchPage(handle: Handle<{ search: Search; results?: Results }>
               <SectionHeader
                 label={t(KIND_LABELS[each.kind])}
                 viewAllLink={!kind && each.count > PREVIEW ? href(each.kind) : undefined}
-                viewAllText={t('search.viewAll')}
+                // Each kind has one, and a list of a page's links has only their words
+                viewAllText={
+                  <>
+                    {t('search.viewAll')} <span mix={srOnly}>{t(KIND_LABELS[each.kind])}</span>
+                  </>
+                }
               />
               <ResultList kind={each.kind} results={results} />
             </section>

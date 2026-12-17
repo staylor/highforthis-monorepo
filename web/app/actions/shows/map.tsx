@@ -110,7 +110,7 @@ export function MapPage(handle: Handle<{ venues: VenueWithShows[] }>) {
         <PageHeader
           display
           eyebrow={t('shows.mapEyebrow', { count: handle.props.venues.length })}
-          title={t('shows.recommended')}
+          title={t('shows.map')}
           nav={<ShowsNav />}
         />
         {areas.length === 0 && <p mix={detail}>{t('shows.noRecommended')}</p>}

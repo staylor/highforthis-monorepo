@@ -6,12 +6,14 @@ import { inLocale, LOCALES } from '#/lib/locales.ts';
 import { everyPage } from '#/lib/paging.ts';
 import { routes } from '#/routes.ts';
 import type {
+  SitemapAttendedQuery,
   SitemapPodcastsQuery,
   SitemapPostsQuery,
   SitemapSeenQuery,
   SitemapShowsQuery,
   SitemapVideosQuery,
 } from '#/types/graphql.ts';
+import { formatShowLink } from '#/ui/shows/utils.ts';
 
 // The sitemap: every page there is for a search engine to find, which it would otherwise have to
 // reach by following links. Some pages have none to follow: a year's videos are behind a menu, and
@@ -84,6 +86,30 @@ const showsQuery = gql`
   }
 `;
 
+// The shows we've been to, with what decides whether one has a page to link to
+const attendedQuery = gql`
+  query SitemapAttended($after: String, $first: Int) {
+    shows(after: $after, attended: true, first: $first) {
+      edges {
+        cursor
+        node {
+          id
+          title
+          url
+          artists {
+            id
+            name
+            slug
+          }
+        }
+      }
+      pageInfo {
+        hasNextPage
+      }
+    }
+  }
+`;
+
 const podcastsQuery = gql`
   query SitemapPodcasts($after: String, $first: Int) {
     podcasts(after: $after, first: $first) {
@@ -142,12 +168,12 @@ export interface SitemapEntry {
 
 /**
  * Every page of the site's, a path for each: its sections, its posts, videos and episodes, the
- * shows coming up, and the artists and venues that have a show coming up or one we've been to.
+ * shows coming up, those we've been to that the history links to, and the artists and venues of both.
  * An artist or a venue with neither has a page with only its name on it, which is left out. So
  * are the pages a search engine is asked not to keep: a list's later pages, and the admin.
  */
 export async function sitemapEntries(gql: GraphQLClient): Promise<SitemapEntry[]> {
-  const [posts, videos, shows, podcasts, seen] = await Promise.all([
+  const [posts, videos, shows, attended, podcasts, seen] = await Promise.all([
     everyPage(
       async (after) =>
         (await gql.query<SitemapPostsQuery>(postsQuery, { after, first: PAGE_SIZE })).posts
@@ -162,12 +188,23 @@ export async function sitemapEntries(gql: GraphQLClient): Promise<SitemapEntry[]
     ),
     everyPage(
       async (after) =>
+        (await gql.query<SitemapAttendedQuery>(attendedQuery, { after, first: PAGE_SIZE })).shows
+    ),
+    everyPage(
+      async (after) =>
         (await gql.query<SitemapPodcastsQuery>(podcastsQuery, { after, first: PAGE_SIZE })).podcasts
     ),
     gql.query<SitemapSeenQuery>(seenQuery),
   ]);
 
   const upcoming = (shows?.edges ?? []).map(({ node }) => node);
+  // One that's over and is only its artist's is on the artist's page, and nothing links to its own
+  const showPages = new Set([
+    ...upcoming.map(({ id }) => routes.shows.show.href({ id })),
+    ...(attended?.edges ?? [])
+      .filter(({ node }) => formatShowLink(node) === routes.shows.show.href({ id: node.id }))
+      .map(({ node }) => routes.shows.show.href({ id: node.id })),
+  ]);
   // Each once, whether it's here for a show coming up, one we've been to, or both
   const slugs = (seenOnes: SitemapSeenQuery['artists'], playing: { slug: string }[]) =>
     [...new Set([...seenOnes.map(({ entity }) => entity.slug), ...playing.map(({ slug }) => slug)])]
@@ -200,7 +237,7 @@ export async function sitemapEntries(gql: GraphQLClient): Promise<SitemapEntry[]
     ...(podcasts?.edges ?? []).map(({ node }) => ({
       path: routes.podcast.show.href({ id: node.id }),
     })),
-    ...upcoming.map(({ id }) => ({ path: routes.shows.show.href({ id }) })),
+    ...[...showPages].map((path) => ({ path })),
     ...slugs(
       seen.artists,
       upcoming.flatMap(({ artists }) => artists)

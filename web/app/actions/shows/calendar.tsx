@@ -207,7 +207,7 @@ export function CalendarPage(
         <PageHeader
           display
           eyebrow={t('shows.today', { date: formatToday(locale) })}
-          title={t('shows.recommended')}
+          title={t('shows.calendar')}
           nav={<ShowsNav />}
         />
         {shows.length === 0 ? (

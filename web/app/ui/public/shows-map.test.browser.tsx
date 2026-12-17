@@ -22,6 +22,7 @@ declare global {
 
 const fakeLibrary = `
   const canvas = document.createElement('canvas');
+  canvas.tabIndex = 0;
   export class Map {
     calls = []; handlers = {}; removed = false;
     touchZoomRotate = { disableRotation() {} };
@@ -42,7 +43,16 @@ const fakeLibrary = `
   export class Popup {
     setLngLat() { return this; }
     setDOMContent(card) { this.card = card; return this; }
-    addTo(map) { map.calls.push(['card', this.card]); return this; }
+    addTo(map) {
+      map.calls.push(['card', this.card]);
+      this.element = document.createElement('div');
+      this.element.append(this.card);
+      document.body.append(canvas, this.element);
+      return this;
+    }
+    getElement() { return this.element; }
+    on(type, closed) { this.closed = closed; }
+    remove() { this.element.remove(); this.closed(); }
   }
 `;
 const script = URL.createObjectURL(new Blob([fakeLibrary], { type: 'text/javascript' }));
@@ -143,6 +153,21 @@ describe('ShowsMap', () => {
       Array.from(card.querySelectorAll('a'), (link) => link.getAttribute('href')),
       ['/venue/sphere', '/shows/s1']
     );
+  });
+
+  it('closes the card with Escape, and puts the keyboard back on the map', async (t) => {
+    const { drawn } = await renderReady(t);
+    drawn.fire('click', pin({ index: 0 }));
+    await until(() => callsTo(drawn, 'card').length === 1);
+    const card: HTMLElement = callsTo(drawn, 'card')[0][1];
+    const press = (key: string) =>
+      document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    card.querySelector('a')?.focus();
+    press('a');
+    assert.equal(card.isConnected, true);
+    press('Escape');
+    assert.equal(card.isConnected, false);
+    assert.equal(document.activeElement?.tagName, 'CANVAS');
   });
 
   it('goes nearer to take apart the venues in one pin', async (t) => {
