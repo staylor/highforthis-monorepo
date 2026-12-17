@@ -724,6 +724,56 @@
       "es": "Error",
       "fr": "Erreur"
     },
+    "map.areas": {
+      "en": "Areas",
+      "es": "Zonas",
+      "fr": "Zones"
+    },
+    "map.close": {
+      "en": "Close",
+      "es": "Cerrar",
+      "fr": "Fermer"
+    },
+    "map.credits": {
+      "en": "Map credits",
+      "es": "Créditos del mapa",
+      "fr": "Crédits de la carte"
+    },
+    "map.failed": {
+      "en": "The map couldn't load. The venues are listed below.",
+      "es": "No se pudo cargar el mapa. Los recintos están en la lista de abajo.",
+      "fr": "Impossible de charger la carte. Les salles sont dans la liste ci-dessous."
+    },
+    "map.label": {
+      "en": "Map of the shows",
+      "es": "Mapa de los conciertos",
+      "fr": "Carte des concerts"
+    },
+    "map.scroll": {
+      "en": "Use Ctrl + scroll to zoom the map",
+      "es": "Usa Ctrl + desplazamiento para acercar o alejar el mapa",
+      "fr": "Utilisez Ctrl + défilement pour zoomer sur la carte"
+    },
+    "map.scrollOnMac": {
+      "en": "Use ⌘ + scroll to zoom the map",
+      "es": "Usa ⌘ + desplazamiento para acercar o alejar el mapa",
+      "fr": "Utilisez ⌘ + défilement pour zoomer sur la carte"
+    },
+    "map.twoFingers": {
+      "en": "Use two fingers to move the map",
+      "es": "Usa dos dedos para mover el mapa",
+      "fr": "Utilisez deux doigts pour déplacer la carte"
+    },
+    "map.zoomIn": {
+      "en": "Zoom in",
+      "es": "Acercar",
+      "fr": "Zoom avant"
+    },
+    "map.zoomOut": {
+      "en": "Zoom out",
+      "es": "Alejar",
+      "fr": "Zoom arrière"
+    },
     "notFound.message": {
       "en": "Yikes! Not Found!",
       "es": "¡Uy! ¡No encontrado!",
@@ -1039,6 +1089,9 @@
     "shows.columns.venue": {
       "sameAs": "venue"
     },
+    "shows.count": {
+      "sameAs": "showCount"
+    },
     "shows.description": {
       "en": "The shows we recommend in New York City and beyond, in date order: who's playing, where, and where to get tickets.",
       "es": "Los conciertos que recomendamos en Nueva York y más allá, por fecha: quién toca, dónde y dónde conseguir boletos.",
@@ -1091,6 +1144,32 @@
       "es": "Conciertos de {year} > Historial",
       "fr": "Concerts de {year} > Historique"
     },
+    "shows.map": {
+      "en": "Shows > Map",
+      "es": "Conciertos > Mapa",
+      "fr": "Concerts > Carte"
+    },
+    "shows.mapDescription": {
+      "en": "Where the shows we recommend are, in New York City and beyond: each venue on a map, with who's playing there.",
+      "es": "Dónde son los conciertos que recomendamos en Nueva York y más allá: cada recinto en un mapa, con quién toca ahí.",
+      "fr": "Où ont lieu les concerts que nous recommandons à New York et au-delà : chaque salle sur une carte, avec qui y joue."
+    },
+    "shows.mapEyebrow": {
+      "en": {
+        "one": "{count} venue",
+        "other": "{count} venues"
+      },
+      "es": {
+        "one": "{count} recinto",
+        "many": "{count} de recintos",
+        "other": "{count} recintos"
+      },
+      "fr": {
+        "one": "{count} salle",
+        "many": "{count} de salles",
+        "other": "{count} salles"
+      }
+    },
     "shows.monthEmpty": {
       "en": "No recommended shows this month.",
       "es": "No hay conciertos recomendados este mes.",
@@ -1122,8 +1201,18 @@
       "es": "Lista",
       "fr": "Liste"
     },
+    "shows.nav.map": {
+      "en": "Map",
+      "es": "Mapa",
+      "fr": "Carte"
+    },
     "shows.nav.stats": {
       "sameAs": "stats"
+    },
+    "shows.next": {
+      "en": "Next: {date}",
+      "es": "Próximo: {date}",
+      "fr": "Prochain : {date}"
     },
     "shows.noRecommended": {
       "en": "No recommended shows at this time. Please check back soon.",

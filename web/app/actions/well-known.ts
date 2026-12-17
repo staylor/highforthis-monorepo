@@ -27,7 +27,7 @@ const APP_PAGES = [
  * The pages under an app page's pattern that it has no screen for. It would take what follows
  * /shows/ for a show's ID, so their links stay in the browser.
  */
-const SITE_PAGES = ['/shows/calendar', '/shows/calendar/*'];
+const SITE_PAGES = ['/shows/calendar', '/shows/calendar/*', '/shows/map'];
 
 /** Apple Universal Links association document (`/.well-known/apple-app-site-association`). */
 export function appleAppSiteAssociation() {

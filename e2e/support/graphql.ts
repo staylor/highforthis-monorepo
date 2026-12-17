@@ -152,7 +152,15 @@ export class GraphQL {
     return createArtist;
   }
 
-  async createVenue(name: string, fields: { listingsUrl?: string; city?: string } = {}) {
+  async createVenue(
+    name: string,
+    fields: {
+      listingsUrl?: string;
+      city?: string;
+      state?: string;
+      coordinates?: { latitude: number; longitude: number };
+    } = {}
+  ) {
     const { createVenue } = await this.query<{ createVenue: Entity }>(
       `mutation ($input: CreateVenueInput!) { createVenue(input: $input) { id name } }`,
       { input: { name, ...fields } }

@@ -4,6 +4,7 @@ import { describe, it, type TestContext } from 'remix/test';
 import { fontHrefs, scriptEntry, stylesheetHrefs } from '#/assets.ts';
 import { testSecret, testSession } from '#/lib/admin/session.fixtures.ts';
 import { graphqlHost } from '#/lib/graphql.ts';
+import { mapLibrary, mapLibraryFiles } from '#/lib/maplibre-bundle.ts';
 import { openObserveBundleFiles, openObserveScripts } from '#/lib/openobserve-bundles.ts';
 import { router } from '#/router.ts';
 import { routes } from '#/routes.ts';
@@ -88,11 +89,13 @@ describe('root controller', () => {
     ]) {
       assert.ok(opensTheApp(path), `${path} opens the app`);
     }
-    // The calendar and one video's page, which the apps have no screen for, and what isn't a page
+    // The calendar, the map and one video's page, which the apps have no screen for, and what isn't a page
     for (const path of [
       '/shows/calendar',
       '/shows/calendar/2030/06',
       '/fr/shows/calendar/2030/06',
+      '/shows/map',
+      '/es/shows/map',
       '/video/live-set',
       '/es/video/live-set',
       '/admin',
@@ -377,6 +380,30 @@ describe('OpenObserve SDK bundles', () => {
       const response = await router.fetch(new URL(path, origin));
       assert.equal(response.status, 404, path);
     }
+  });
+});
+
+describe('the map library', () => {
+  it('serves MapLibre, its worker and its styles, for good', async () => {
+    assert.ok(mapLibraryFiles.has(mapLibrary.script));
+    assert.ok(mapLibraryFiles.has(mapLibrary.stylesheet));
+    // The library starts its worker from the file beside it
+    assert.ok(mapLibraryFiles.has(mapLibrary.script.replace(/\.mjs$/, '-worker.mjs')));
+    for (const path of mapLibraryFiles.keys()) {
+      const response = await router.fetch(new URL(path, origin));
+      assert.equal(response.status, 200, path);
+      assert.match(
+        response.headers.get('content-type') ?? '',
+        path.endsWith('.css') ? /^text\/css/ : /^text\/javascript/
+      );
+      assert.equal(response.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+    }
+  });
+
+  it('serves nothing else from its package', async (t) => {
+    stubGraphQL(t, { 'graphql:App': () => ({ data: {} }) });
+    const path = mapLibrary.script.replace('maplibre-gl.mjs', 'maplibre-gl-dev.mjs');
+    assert.equal((await router.fetch(new URL(path, origin))).status, 404);
   });
 });
 

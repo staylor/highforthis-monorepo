@@ -30,6 +30,7 @@
     "graphql": "16.15.0",
     "graphql-tag": "2.12.7",
     "lexical": "0.54.0",
+    "maplibre-gl": "6.22.0",
     "remix": "3.4.0",
     "sharp": "0.35.6"
   },

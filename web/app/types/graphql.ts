@@ -1048,6 +1048,14 @@ export type AttendedShowsQueryVariables = Exact<{
 
 export type AttendedShowsQuery = { shows: { count: number | null, edges: Array<{ cursor: string, node: { id: string, title: string | null, url: string | null, artists: Array<{ id: string, name: string, slug: string }>, schedule: { localDate: string, localTime: string | null }, venue: { id: string, city: string | null, name: string, slug: string, state: string | null } } }>, pageInfo: { hasNextPage: boolean | null } } | null };
 
+export type ShowsMapQueryVariables = Exact<{
+  after?: string | null | undefined;
+  first?: number | null | undefined;
+}>;
+
+
+export type ShowsMapQuery = { shows: { edges: Array<{ cursor: string, node: { id: string, title: string | null, url: string | null, artists: Array<{ id: string, name: string, slug: string }>, schedule: { localDate: string }, venue: { id: string, city: string | null, name: string, slug: string, state: string | null, coordinates: { latitude: number | null, longitude: number | null } | null } } }>, pageInfo: { hasNextPage: boolean | null } } | null };
+
 export type ShowStatsQueryVariables = Exact<{
   entity: Types.ShowEntityType;
   leaders: number;

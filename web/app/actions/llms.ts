@@ -77,6 +77,7 @@ export function llmsTemplate(
     `- [Home](${site}${routes.home.href()}): Recommended upcoming shows, latest live videos, and recent posts`,
     `- [Recommended Shows](${site}${routes.shows.index.href()}): Upcoming concerts in New York City`,
     `- [Show Calendar](${site}${routes.shows.calendar.href()}): The same concerts, a month at a time`,
+    `- [Show Map](${site}${routes.shows.map.href()}): The venues they're at, by area`,
     `- [Show History](${site}${routes.shows.history.href()}): Every show attended, newest first`,
     `- [Artist Stats](${site}${routes.shows.stats.href({ entity: 'artist' })}): Artists ranked by shows attended`,
     `- [Venue Stats](${site}${routes.shows.stats.href({ entity: 'venue' })}): Venues ranked by shows attended`,
