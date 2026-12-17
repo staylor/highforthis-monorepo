@@ -19,16 +19,6 @@ nonisolated struct StatsEntity: Hashable, Identifiable {
     let id: String
     let name: String
     let slug: String
-
-    /// The name's initials, which stand in for a picture where there's none, as on the website: Madison Square Garden
-    /// is MSG. Small words are left out, unless the name has nothing else.
-    var initials: String {
-        let words = name.split(whereSeparator: \.isWhitespace)
-        let kept = words.filter { !Self.smallWords.contains($0.lowercased()) }
-        return (kept.isEmpty ? words : kept).prefix(3).compactMap(\.first).map(String.init).joined().uppercased()
-    }
-
-    private static let smallWords: Set<String> = ["a", "and", "at", "of", "the", "&"]
 }
 
 /// One of the artists we've seen most or the venues we've been to most, with its place on the leaderboard, where a

@@ -10,6 +10,7 @@ The iPhone, iPad, Mac, Apple TV and Apple Watch app for [highforthis.com](https:
 | Posts   | Posts, laid out like the website                                                                                                      |
 | History | The shows we've been to, a year at a time, starting with the most recent                                                              |
 | Stats   | Who and where we've seen most, and how often, as on the website. On iPhone and narrow iPads, History links to them                    |
+| Search  | Finds artists, venues, shows, videos, posts and episodes as you type. On iPhone and iPad, a magnifying glass opens it                 |
 
 A menu in the bar of each tab's first screen has the app's settings: light or dark, and its language, each as the device has it until you choose. A Mac has them under View in its menu bar too, and Apple TV in a Settings tab.
 

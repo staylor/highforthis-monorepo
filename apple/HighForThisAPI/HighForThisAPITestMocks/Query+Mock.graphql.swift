@@ -18,6 +18,7 @@ nonisolated public final class Query: MockObject {
     @Field<PodcastConnection>("podcasts") public var podcasts
     @Field<Post>("post") public var post
     @Field<PostConnection>("posts") public var posts
+    @Field<SearchResults>("search") public var search
     @Field<Show>("show") public var show
     @Field<ShowTotals>("showTotals") public var showTotals
     @Field<ShowConnection>("shows") public var shows
@@ -38,6 +39,7 @@ public extension Mock where O == Query {
     podcasts: Mock<PodcastConnection>? = nil,
     post: Mock<Post>? = nil,
     posts: Mock<PostConnection>? = nil,
+    search: Mock<SearchResults> = Mock<SearchResults>(),
     show: Mock<Show>? = nil,
     showTotals: Mock<ShowTotals> = Mock<ShowTotals>(),
     shows: Mock<ShowConnection>? = nil,
@@ -55,6 +57,7 @@ public extension Mock where O == Query {
     _setEntity(podcasts, for: \.podcasts)
     _setEntity(post, for: \.post)
     _setEntity(posts, for: \.posts)
+    _setEntity(search, for: \.search)
     _setEntity(show, for: \.show)
     _setEntity(showTotals, for: \.showTotals)
     _setEntity(shows, for: \.shows)

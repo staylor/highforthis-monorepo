@@ -74,7 +74,7 @@ private nonisolated final class FixtureSession: ApolloURLSession {
         }
         let response: [String: Any]
         if (scenario == "failOnce" && attempt == 1 && operation == "Shows") || (scenario == "failRefresh" && attempt == 2)
-            || scenario == "graphqlError"
+            || scenario == "graphqlError" || (scenario == "failSearchOnce" && attempt == 1 && operation == "Search")
         {
             response = ["data": ["__typename": "Query", "shows": Self.null], "errors": [["message": "Temporary fixture failure"]]]
         } else {
@@ -120,9 +120,11 @@ private nonisolated final class FixtureSession: ApolloURLSession {
         ]
     }
 
-    private static func connection(_ type: String, items: [[String: Any]], after: String? = nil, years: [Int] = []) -> [String: Any] {
+    private static func connection(
+        _ type: String, items: [[String: Any]], after: String? = nil, years: [Int] = [], pageSize: Int = 2
+    ) -> [String: Any] {
         let offset = after.flatMap(Int.init) ?? 0
-        let page = Array(items.dropFirst(offset).prefix(2))
+        let page = Array(items.dropFirst(offset).prefix(pageSize))
         return [
             "__typename": "\(type)Connection", "count": items.count, "years": years,
             "edges": page.map { ["__typename": "\(type)Edge", "node": $0] },
@@ -154,13 +156,7 @@ private nonisolated final class FixtureSession: ApolloURLSession {
         case "Venue":
             result.merge(["venue": venue, "shows": showConnection, "attended": showConnection]) { _, new in new }
         case "Videos":
-            let videos = (0..<5).map { index in
-                [
-                    "__typename": "Video", "id": "video-\(index)", "dataId": "video\(index)",
-                    "title": "Sample Artist — A Long Song Title, Live at Sample Hall", "thumbnails": [],
-                ] as [String: Any]
-            }
-            result["videos"] = connection("Video", items: scenario == "empty" ? [] : videos, after: after, years: [2025, 2019])
+            result["videos"] = connection("Video", items: scenario == "empty" ? [] : (0..<5).map(video), after: after, years: [2025, 2019])
         case "Podcasts":
             result["podcasts"] = connection("Podcast", items: scenario == "empty" ? [] : (0..<4).map { podcast($0) }, after: after)
         case "Podcast":
@@ -183,9 +179,38 @@ private nonisolated final class FixtureSession: ApolloURLSession {
                     "firstLocalDate": artists.isEmpty ? null : "2019-11-05" as Any,
                 ],
             ]) { _, new in new }
+        case "Search": result["search"] = search(variables: variables, after: after)
         default: throw URLError(.badServerResponse)
         }
         return result
+    }
+
+    /// "nothing" finds nothing, and a misspelled "sampel" only the names most like it. Anything else finds everything:
+    /// six shows, more than the search screen has room for, and one or two of the rest.
+    private static func search(variables: [String: Any], after: String?) -> [String: Any] {
+        let query = variables["query"] as? String ?? ""
+        let isFuzzy = query.hasPrefix("sampel")
+        func results(_ type: String, _ kind: String, _ items: [[String: Any]]) -> [String: Any] {
+            let size = variables[kind] as? Int ?? 0
+            // A page here has at most two, as the lists' have, so View All has more to load.
+            return connection(type, items: query == "nothing" ? [] : items, after: after, pageSize: size > 4 ? 2 : size)
+        }
+        return [
+            "__typename": "SearchResults", "fuzzy": isFuzzy,
+            "artists": results("Artist", "artists", [artist]),
+            "venues": results("Venue", "venues", [venue]),
+            "shows": results("Show", "shows", isFuzzy ? [] : (0..<6).map { show($0) }),
+            "videos": results("Video", "videos", isFuzzy ? [] : [video(0)]),
+            "posts": results("Post", "posts", isFuzzy ? [] : (0..<2).map(post)),
+            "podcasts": results("Podcast", "podcasts", isFuzzy ? [] : [podcast(0)]),
+        ]
+    }
+
+    private static func video(_ index: Int) -> [String: Any] {
+        [
+            "__typename": "Video", "id": "video-\(index)", "dataId": "video\(index)",
+            "title": "Sample Artist — A Long Song Title, Live at Sample Hall", "thumbnails": [],
+        ]
     }
 
     private static func stat(_ entity: [String: Any], count: Int) -> [String: Any] {

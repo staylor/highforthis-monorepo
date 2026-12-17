@@ -131,7 +131,7 @@ struct StatsTests {
         ("Bob Weir & Wolf Bros", "BWW"),
     ])
     func `Initials leave out small words`(name: String, initials: String) {
-        #expect(StatsEntity(kind: .venue, id: "", name: name, slug: "").initials == initials)
+        #expect(name.initials == initials)
     }
 
     @Test func `The first show uses its venue's year`() async {

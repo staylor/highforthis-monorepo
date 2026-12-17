@@ -10,6 +10,10 @@ enum Route: Hashable {
     case post(slug: String, title: String)
     #if os(watchOS)
     case podcasts, posts, nowPlaying
+    #else
+    case search
+    /// All of one kind of thing a search found.
+    case searchResults(SearchFilter)
     #endif
     /// The stats, which open on the artists or on the venues.
     case stats(StatsSubject)
@@ -98,7 +102,7 @@ struct BrowseStack<Root: View>: View {
         NavigationStack(path: stackPath) {
             root
                 .modifier(PlayerInset(showPlayer: showPlayer))
-                .settingsInToolbar()
+                .tabToolbar()
                 .navigationDestination(for: PushedRoute.self) { pushed in
                     destination(pushed.route)
                         .modifier(PlayerInset(showPlayer: showPlayer))
@@ -174,6 +178,11 @@ struct BrowseStack<Root: View>: View {
         case .podcasts: PodcastList()
         case .posts: PostList()
         case .nowPlaying: NowPlayingView()
+        #else
+        case .search:
+            SearchScreen()
+        case .searchResults(let filter):
+            SearchResultList(filter: filter)
         #endif
         case .stats(let subject):
             #if os(watchOS)
@@ -194,13 +203,17 @@ extension View {
         navigationTitle(String(inAppLanguage: title))
     }
 
-    /// The settings menu in the bar of a tab's first screen. Apple TV has a Settings tab instead, and the watch
-    /// follows its phone.
-    @ViewBuilder fileprivate func settingsInToolbar() -> some View {
+    /// What every tab's first screen has in its bar: the settings menu, and on iPhone and iPad a button for the search,
+    /// which has a tab elsewhere. Apple TV has a Settings tab instead, and the watch follows its phone.
+    @ViewBuilder fileprivate func tabToolbar() -> some View {
         #if os(iOS)
         // Opposite the screen's own buttons, which a phone's bar has little room beside.
         toolbar {
-            ToolbarItem(placement: .topBarLeading) { SettingsMenu() }
+            ToolbarItemGroup(placement: .topBarLeading) {
+                SettingsMenu()
+                RouteLink(.search) { Label(.search, systemImage: "magnifyingglass") }
+                    .accessibilityIdentifier("open-search")
+            }
         }
         #elseif os(macOS)
         toolbar {
