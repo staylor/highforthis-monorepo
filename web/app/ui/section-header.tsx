@@ -11,7 +11,7 @@ export function SectionHeader(
   handle: Handle<{
     label: string;
     viewAllLink?: string;
-    viewAllText?: string;
+    viewAllText?: RemixNode;
     note?: RemixNode;
   }>
 ) {

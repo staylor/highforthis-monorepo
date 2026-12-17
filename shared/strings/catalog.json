@@ -1057,9 +1057,9 @@
       "fr": "Concerts par année"
     },
     "shows.calendar": {
-      "en": "Shows > Calendar",
-      "es": "Conciertos > Calendario",
-      "fr": "Concerts > Calendrier"
+      "en": "Show Calendar",
+      "es": "Calendario de conciertos",
+      "fr": "Calendrier des concerts"
     },
     "shows.calendarDescription": {
       "en": "The shows we recommend in New York City and beyond, on a calendar: who's playing, where, and when.",
@@ -1067,9 +1067,9 @@
       "fr": "Les concerts que nous recommandons à New York et au-delà, sur un calendrier : qui joue, où et quand."
     },
     "shows.calendarIn": {
-      "en": "Shows > {month}",
-      "es": "Conciertos > {month}",
-      "fr": "Concerts > {month}"
+      "en": "Show Calendar: {month}",
+      "es": "Calendario de conciertos: {month}",
+      "fr": "Calendrier des concerts : {month}"
     },
     "shows.columns.date": {
       "en": "Date",
@@ -1145,9 +1145,9 @@
       "fr": "Concerts de {year} > Historique"
     },
     "shows.map": {
-      "en": "Shows > Map",
-      "es": "Conciertos > Mapa",
-      "fr": "Concerts > Carte"
+      "en": "Show Map",
+      "es": "Mapa de conciertos",
+      "fr": "Carte des concerts"
     },
     "shows.mapDescription": {
       "en": "Where the shows we recommend are, in New York City and beyond: each venue on a map, with who's playing there.",

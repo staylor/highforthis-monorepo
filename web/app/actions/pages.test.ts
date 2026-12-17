@@ -85,6 +85,10 @@ function structured(html: string): Record<string, any> {
   return Object.fromEntries(things.map((thing) => [thing['@type'], thing]));
 }
 
+/** The way to a page from its section, as its structured data has it: each step's name and address */
+const trailOf = (html: string) =>
+  structured(html).BreadcrumbList?.itemListElement.map((item: any) => [item.name, item.item]);
+
 /** What a page's h1s say, without their markup. A page has one: its title. */
 const titles = (html: string) =>
   Array.from(html.matchAll(/<h1[^>]*>([\s\S]*?)<\/h1>/g), ([, title]) =>
@@ -403,7 +407,7 @@ describe('search', () => {
     const body = textOf(html);
     assert.match(body, /1,235 results for “wilco &amp; co”/);
     // A kind nothing was found of has no tab, and no section
-    assert.match(body, /All 1,235 Artists 1 Shows 1,234 Artists .*Wilco .*Shows View All/);
+    assert.match(body, /All 1,235 Artists 1 Shows 1,234 Artists .*Wilco .*Shows View All Shows/);
     assert.doesNotMatch(body, /Venues/);
     assert.match(link(html, '/artist/wilco') ?? '', /Wilco/);
     assert.match(link(html, '/shows/s2') ?? '', /Wilco \/ Spoon.*July 4, 2030 · Bowery Ballroom/);
@@ -720,13 +724,10 @@ describe('artists and venues', () => {
       image: 'https://art.example/600x600.jpg',
       sameAs: ['https://music.apple.com/wilco', 'https://wilcoworld.net'],
     });
-    assert.deepEqual(
-      structured(html).BreadcrumbList.itemListElement.map((item: any) => [item.name, item.item]),
-      [
-        ['Shows', 'https://highforthis.com/shows'],
-        ['Wilco', 'https://highforthis.com/artist/wilco'],
-      ]
-    );
+    assert.deepEqual(trailOf(html), [
+      ['Shows', 'https://highforthis.com/shows'],
+      ['Wilco', 'https://highforthis.com/artist/wilco'],
+    ]);
     assert.match(link(html, 'https://wilcoworld.net') ?? '', /Artist Website/);
     assert.match(
       html,
@@ -851,13 +852,10 @@ describe('artists and venues', () => {
       maximumAttendeeCapacity: 575,
       sameAs: 'https://boweryballroom.com',
     });
-    assert.deepEqual(
-      structured(html).BreadcrumbList.itemListElement.map((item: any) => [item.name, item.item]),
-      [
-        ['Shows', 'https://highforthis.com/shows'],
-        ['Bowery Ballroom', 'https://highforthis.com/venue/bowery-ballroom'],
-      ]
-    );
+    assert.deepEqual(trailOf(html), [
+      ['Shows', 'https://highforthis.com/shows'],
+      ['Bowery Ballroom', 'https://highforthis.com/venue/bowery-ballroom'],
+    ]);
     // Its shows are all here, so they don't each say where, or link to the page they're on. A
     // screen reader gets each month's year, which the dates leave out.
     assert.match(
@@ -1139,7 +1137,12 @@ describe('the calendar', () => {
     stubGraphQL(t, { App, Shows: { shows } });
     const { status, html } = await page(routes.shows.calendar.href());
     assert.equal(status, 200);
-    assert.match(html, /<title>Shows &gt; Calendar » High for This<\/title>/);
+    assert.match(html, /<title>Show Calendar » High for This<\/title>/);
+    assert.deepEqual(titles(html), ['Show Calendar']);
+    assert.deepEqual(trailOf(html), [
+      ['Shows', 'https://highforthis.com/shows'],
+      ['Calendar', 'https://highforthis.com/shows/calendar'],
+    ]);
     assert.match(meta(html, 'description') ?? '', /on a calendar/);
     assert.equal(meta(html, 'robots'), undefined);
     assert.equal(canonical(html), 'https://highforthis.com/shows/calendar');
@@ -1167,7 +1170,7 @@ describe('the calendar', () => {
     stubGraphQL(t, { App, Shows: { shows: { ...shows, edges } } });
     const july = await page(routes.shows.calendar.href({ year: '2030', month: '07' }));
     assert.equal(july.status, 200);
-    assert.match(july.html, /<title>Shows &gt; July 2030 » High for This<\/title>/);
+    assert.match(july.html, /<title>Show Calendar: July 2030 » High for This<\/title>/);
     assert.match(meta(july.html, 'robots') ?? '', /noindex/);
     // The month before is the calendar's own page
     assert.match(july.html, /<a href="\/shows\/calendar" rel="prev"[^>]*>← June<\/a>/);
@@ -1258,7 +1261,12 @@ describe('the map', () => {
     stubGraphQL(t, { App, ShowsMap });
     const { status, html } = await page(routes.shows.map.href());
     assert.equal(status, 200);
-    assert.match(html, /<title>Shows &gt; Map » High for This<\/title>/);
+    assert.match(html, /<title>Show Map » High for This<\/title>/);
+    assert.deepEqual(titles(html), ['Show Map']);
+    assert.deepEqual(trailOf(html), [
+      ['Shows', 'https://highforthis.com/shows'],
+      ['Map', 'https://highforthis.com/shows/map'],
+    ]);
     assert.equal(canonical(html), 'https://highforthis.com/shows/map');
     assert.match(html, /<a href="\/shows\/map" aria-current="page"[^>]*>Map<\/a>/);
     assert.match(
@@ -1358,6 +1366,11 @@ describe('shows', () => {
     assert.equal(status, 200);
     assert.match(textOf(html), /3 Shows attended in 2030 Show History ← View Full History/);
     assert.equal(meta(html, 'description'), 'The 3 shows we went to in 2030.');
+    assert.deepEqual(trailOf(html), [
+      ['Shows', 'https://highforthis.com/shows'],
+      ['History', 'https://highforthis.com/shows/history'],
+      ['2030', 'https://highforthis.com/shows/history/2030'],
+    ]);
     assert.equal(canonical(html), 'https://highforthis.com/shows/history/2030');
     assert.ok(link(html, '/shows/history') !== undefined);
     assert.match(html, /<a href="\/shows\/history" aria-current="page"[^>]*>History<\/a>/);
@@ -1565,6 +1578,10 @@ describe('shows', () => {
     const { status, html } = await page(routes.shows.stats.href({ entity: 'artist' }));
     assert.equal(status, 200);
     assert.match(html, /<title>Show Stats: Artists » High for This<\/title>/);
+    assert.deepEqual(trailOf(html)?.at(-1), [
+      'Show Stats: Artists',
+      'https://highforthis.com/shows/stats/artist',
+    ]);
     assert.equal(
       meta(html, 'description'),
       "The artists we've seen live, ranked by number of shows."
@@ -2182,6 +2199,18 @@ describe('what a search engine finds', () => {
               pageInfo: { hasNextPage: true },
             },
       }),
+      // One of one artist is on the artist's page, and one of two has a page of its own. The last
+      // is coming up too, and is listed once.
+      SitemapAttended: {
+        shows: {
+          edges: [
+            show('past-1', { localDate: '2029-01-01' }, [wilco]),
+            show('past-2', { localDate: '2029-01-02' }, [wilco, spoon]),
+            show('s2', { localDate: '2030-07-04' }, [wilco, spoon]),
+          ],
+          pageInfo: { hasNextPage: false },
+        },
+      },
       SitemapSeen: {
         // Wilco has a show coming up and shows we've been to, and is listed once
         artists: [{ entity: wilco }, { entity: low }],
@@ -2231,6 +2260,7 @@ describe('what a search engine finds', () => {
       '/podcast/e2',
       '/shows/s1',
       '/shows/s2',
+      '/shows/past-2',
       '/artist/low',
       '/artist/spoon',
       '/artist/wilco',
@@ -2264,6 +2294,7 @@ describe('what a search engine finds', () => {
       SitemapPosts: { posts: empty },
       SitemapVideos: { videos: empty },
       SitemapShows: { shows: empty },
+      SitemapAttended: { shows: empty },
       SitemapPodcasts: { podcasts: empty },
       SitemapSeen: { artists: [], venues: [], attended: { years: [] } },
     };
@@ -2603,6 +2634,7 @@ describe('sitemap crawl and hreflang reciprocity', () => {
       },
       SitemapVideos: { videos: singleVideoPage },
       SitemapShows: { shows: singleShowPage },
+      SitemapAttended: { shows: singleShowPage },
       ShowsMap: { shows: singleShowPage },
       SitemapPodcasts: {
         podcasts: {
