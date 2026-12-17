@@ -70,6 +70,9 @@ extension XCTestCase {
             app.tabBars.allElementsBoundByIndex.map(\.frame).filter { !$0.isEmpty }
             + app.navigationBars.allElementsBoundByIndex.map(\.frame).filter { !$0.isEmpty }
             .map { CGRect(x: $0.minX, y: app.frame.minY, width: $0.width, height: $0.maxY - app.frame.minY) }
+            // iPhone Duo's bars go down its side, over the ends of the rows, and only their buttons say where they are. Each
+            // has glass 5 points past it.
+            + app.toolbars.buttons.allElementsBoundByIndex.map(\.frame).filter { !$0.isEmpty }.map { $0.insetBy(dx: -5, dy: -5) }
         #if os(macOS) || targetEnvironment(macCatalyst)
         let auditTypes: XCUIAccessibilityAuditType = .all
         #else
