@@ -85,18 +85,28 @@ test('an exact video match only rules out spelling suggestions on devices that p
   });
 });
 
-test('keeps every word of The Who in prose, including alongside a stemmed word', async ({
+test('finds The Who in prose as a phrase, and not its two words anywhere', async ({
   graphql,
   prefix,
 }) => {
   const post = (title: string, summary: string) =>
     graphql.createPost({ title: `${prefix} ${title}`, summary, status: 'PUBLISH' });
   const match = await post('Encore', 'Recordings of The Who at Thornvale');
-  await post('Another night', 'Recordings at Thornvale');
-  expect((await graphql.search('the who')).posts).toContain(match.id);
-  expect(await graphql.search('the who thornvale recorded')).toMatchObject({
+  const other = await post('Another night', 'The whole crowd, and the band who played for them');
+  const { posts } = await graphql.search('the who');
+  expect(posts).toContain(match.id);
+  expect(posts).not.toContain(other.id);
+});
+
+test('finds a post without the filler words that were typed', async ({ graphql, prefix }) => {
+  const post = await graphql.createPost({
+    title: `${prefix} Encore`,
+    summary: 'Quillmoor album review',
+    status: 'PUBLISH',
+  });
+  expect(await graphql.search('a review of the quillmoor albums')).toMatchObject({
     fuzzy: false,
-    posts: [match.id],
+    posts: [post.id],
   });
 });
 

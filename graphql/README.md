@@ -118,7 +118,7 @@ The site's search is the `search` query, and it runs in Postgres ([`src/database
 
 - **There's no index** to build or keep up to date, so a saved change is found at once. Going through about 1,650 documents takes 12 ms. If there are ever enough that it's slow, save each record's `tsvector` in a column and add a GIN index to it.
 - **What's left out:** drafts, a show's notes, and the artists and venues marked to exclude from search, though not their shows. It's the same for an admin. The TV apps send `includeVideos: false` so a video alone can't rule out spelling suggestions.
-- **To search something new**, add it to `documents`, with its name in `name`, and where it is or who it's about in `place`. Text to read goes in `prose`, where a search also finds other forms of a word. The `site_prose` text search configuration stems English words and keeps even the common ones, so it can find “The Who”.
+- **To search something new**, add it to `documents`, with its name in `name`, and where it is or who it's about in `place`. Text to read goes in `prose`, where a search also finds other forms of a word. Filler like “of” and “the” doesn't have to be there, unless it's all that was typed, as in “The Who”. Then the whole phrase does, which takes the `site_prose` text search configuration: Postgres's `english` one without its list of words to leave out.
 - **Its tests** are in [`e2e/tests/search.spec.ts`](../e2e/tests/search.spec.ts), since only a database can say what the SQL finds.
 
 ## Scripts
