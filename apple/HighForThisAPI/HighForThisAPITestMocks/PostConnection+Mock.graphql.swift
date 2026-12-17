@@ -10,6 +10,7 @@ nonisolated public final class PostConnection: MockObject {
   public typealias MockValueCollectionType = Array<Mock<PostConnection>>
 
   public struct MockFields: Sendable {
+    @Field<Int>("count") public var count
     @Field<[PostEdge]>("edges") public var edges
     @Field<PageInfo>("pageInfo") public var pageInfo
   }
@@ -17,10 +18,12 @@ nonisolated public final class PostConnection: MockObject {
 
 public extension Mock where O == PostConnection {
   convenience init(
+    count: Int = 0,
     edges: [Mock<PostEdge>] = [],
     pageInfo: Mock<PageInfo> = Mock<PageInfo>()
   ) {
     self.init()
+    _setScalar(count, for: \.count)
     _setList(edges, for: \.edges)
     _setEntity(pageInfo, for: \.pageInfo)
   }

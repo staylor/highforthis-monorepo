@@ -7,7 +7,7 @@ const HEX_64 = /^[0-9A-F]{64}$/;
 /**
  * The pages the app has a screen for, as Apple's patterns: `*` is any run of characters and `?` any
  * one. A link to any other page stays in the browser, which can show it: one video's page, which
- * the app has only a list for, the admin, a feed, or an address the site doesn't have.
+ * the app has only a list for, a search, the admin, a feed, or an address the site doesn't have.
  */
 const APP_PAGES = [
   '/shows',

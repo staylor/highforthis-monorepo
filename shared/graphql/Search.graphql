@@ -1,0 +1,109 @@
+# Each kind has its own page size. The first 0 of one says how many there are, and loads none.
+query Search(
+  $after: String
+  $artists: Int!
+  $podcasts: Int!
+  $posts: Int!
+  $query: String!
+  $shows: Int!
+  $venues: Int!
+  $videos: Int!
+) {
+  search(query: $query) {
+    fuzzy
+    artists(after: $after, first: $artists) {
+      count
+      edges {
+        node {
+          id
+          name
+          slug
+          appleMusic {
+            artwork {
+              ...Artwork_artwork
+            }
+          }
+        }
+      }
+      pageInfo {
+        endCursor
+        hasNextPage
+      }
+    }
+    podcasts(after: $after, first: $podcasts) {
+      count
+      edges {
+        node {
+          id
+          date
+          description
+          title
+          audio {
+            id
+            duration
+          }
+        }
+      }
+      pageInfo {
+        endCursor
+        hasNextPage
+      }
+    }
+    posts(after: $after, first: $posts) {
+      count
+      edges {
+        node {
+          id
+          date
+          slug
+          summary
+          title
+        }
+      }
+      pageInfo {
+        endCursor
+        hasNextPage
+      }
+    }
+    shows(after: $after, first: $shows) {
+      count
+      edges {
+        node {
+          ...ShowList_show
+        }
+      }
+      pageInfo {
+        endCursor
+        hasNextPage
+      }
+    }
+    venues(after: $after, first: $venues) {
+      count
+      edges {
+        node {
+          id
+          city
+          name
+          slug
+          state
+        }
+      }
+      pageInfo {
+        endCursor
+        hasNextPage
+      }
+    }
+    videos(after: $after, first: $videos) {
+      count
+      edges {
+        node {
+          ...Video_video
+        }
+      }
+      pageInfo {
+        endCursor
+        hasNextPage
+      }
+    }
+  }
+}

@@ -88,11 +88,15 @@ struct ContentView: View {
     /// Playing from it.
     private func tabs(showPlayer: (() -> Void)? = nil) -> some View {
         TabView(selection: $selection) {
-            Tab(.shows, systemImage: "calendar", value: .shows) {
+            Tab(value: .shows) {
                 BrowseStack(showPlayer: showPlayer, deepLink: deepLinks[.shows]) { ShowList(kind: .upcoming) }
+            } label: {
+                TabLabel(title: .shows, systemImage: "calendar")
             }
-            Tab(.podcast, systemImage: "mic.circle", value: .podcast) {
+            Tab(value: .podcast) {
                 BrowseStack(showPlayer: showPlayer, deepLink: deepLinks[.podcast]) { PodcastList() }
+            } label: {
+                TabLabel(title: .podcast, systemImage: "mic.circle")
             }
             #if !os(tvOS)
             // tvOS can't open YouTube.
@@ -100,24 +104,41 @@ struct ContentView: View {
                 BrowseStack(showPlayer: showPlayer, deepLink: deepLinks[.videos]) { VideoList(deepLink: deepLinks[.videos]) }
             }
             #endif
-            Tab(.posts, systemImage: "note.text", value: .posts) {
+            Tab(value: .posts) {
                 BrowseStack(showPlayer: showPlayer, deepLink: deepLinks[.posts]) { PostList() }
+            } label: {
+                TabLabel(title: .posts, systemImage: "note.text")
             }
-            Tab(.showHistory, systemImage: "clock.arrow.circlepath", value: .history) {
+            Tab(value: .history) {
                 BrowseStack(showPlayer: showPlayer, deepLink: deepLinks[.history]) {
                     ShowList(kind: .history, deepLink: deepLinks[.history])
                 }
+            } label: {
+                TabLabel(title: .showHistory, systemImage: "clock.arrow.circlepath")
             }
             if statsHaveATab {
-                Tab(.stats, systemImage: "chart.bar.xaxis", value: .stats) {
+                Tab(value: .stats) {
                     BrowseStack(showPlayer: showPlayer, deepLink: deepLinks[.stats]) {
                         ShowStats(subject: deepLinks[.stats]?.statsSubject ?? .artists, deepLink: deepLinks[.stats])
                     }
+                } label: {
+                    TabLabel(title: .stats, systemImage: "chart.bar.xaxis")
                 }
             }
+            #if !os(iOS)
+            // An iPhone's tab bar is full, and an upright iPad's scrolls its tabs already, so there every tab's first
+            // screen has a button for the search instead.
+            Tab(value: .search, role: .search) {
+                BrowseStack(showPlayer: showPlayer) { SearchScreen() }
+            } label: {
+                #if os(tvOS)
+                Image(systemName: "magnifyingglass").accessibilityLabel(.search)
+                #else
+                Label(.search, systemImage: "magnifyingglass")
+                #endif
+            }
+            #endif
             #if os(tvOS)
-            // A gear without its name, as the system's own apps have a magnifying glass for Search: with a sixth
-            // name the bar is too wide for its tabs in Spanish and in French, and scrolls them.
             Tab(value: .settings) {
                 SettingsList()
             } label: {
@@ -126,8 +147,10 @@ struct ContentView: View {
             // While an episode is loaded, the player is a tab of its own. It comes last, because adding a tab
             // before the others resets their navigation.
             if player.episode != nil {
-                Tab(.nowPlaying, systemImage: "waveform", value: .nowPlaying) {
+                Tab(value: .nowPlaying) {
                     NowPlayingView()
+                } label: {
+                    TabLabel(title: .nowPlaying, systemImage: "waveform")
                 }
             }
             #endif
@@ -195,8 +218,23 @@ struct ContentView: View {
     }
 }
 
+/// A tab's symbol and name. On Apple TV it's the name alone, and Search and Settings are the symbol alone, as the system's
+/// own apps have them: with both, the bar is too wide for its tabs in Spanish and in French, and scrolls them.
+private struct TabLabel: View {
+    let title: LocalizedStringResource
+    let systemImage: String
+
+    var body: some View {
+        #if os(tvOS)
+        Text(title)
+        #else
+        Label(title, systemImage: systemImage)
+        #endif
+    }
+}
+
 private enum AppTab: Hashable {
-    case nowPlaying, shows, podcast, videos, posts, history, stats, settings
+    case nowPlaying, shows, podcast, videos, posts, history, stats, search, settings
 }
 
 #Preview {

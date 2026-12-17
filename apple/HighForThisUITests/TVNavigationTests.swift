@@ -63,6 +63,38 @@ final class TVNavigationTests: XCTestCase {
     }
 
     @MainActor
+    func testSearchFindsAnArtistAndEveryShow() {
+        let app = launch()
+        select("Search", in: app)
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        screenshot("Search Hint", app)
+        // Typing goes to the keyboard once one of its keys has focus.
+        let focusedKey = app.keys.matching(NSPredicate(format: "hasFocus == true")).firstMatch
+        for _ in 0..<3 where !focusedKey.exists {
+            remote.press(.down)
+            _ = focusedKey.waitForExistence(timeout: 2)
+        }
+        field.typeText("sample")
+        let artist = row("artist-sample-artist", in: app)
+        XCTAssertTrue(artist.waitForExistence(timeout: 10))
+        // Apple TV can't open YouTube, so it has no videos to find.
+        XCTAssertFalse(element("video-video-0", in: app).exists)
+        press(.down, untilFocusIsOn: artist, times: 4)
+        screenshot("Search", app)
+        remote.press(.select)
+        XCTAssertTrue(app.staticTexts["Recommended Shows"].waitForExistence(timeout: 10))
+        remote.press(.menu)
+        waitForFocus(on: artist)
+        press(.down, untilFocusIsOn: row("search-all-shows", in: app), times: 8)
+        screenshot("Search Scrolled", app)
+        remote.press(.select)
+        XCTAssertTrue(app.staticTexts["sample"].waitForExistence(timeout: 10))
+        press(.down, untilFocusIsOn: row("load-more", in: app), times: 6)
+        screenshot("Search Results", app)
+    }
+
+    @MainActor
     func testEmptyYearKeepsTheFilterAndCanReturnToTheMostRecentYear() {
         let app = launch(scenario: "emptyYear")
         select("History", in: app)
@@ -242,8 +274,10 @@ final class TVNavigationTests: XCTestCase {
         return app
     }
 
-    private static let tabs = ["Shows", "Podcast", "Posts", "History", "Stats", "Settings", "Now Playing"]
-    private static let spanishTabs = ["Conciertos", "Podcast", "Artículos", "Historial", "Estadísticas", "Configuración", "Reproduciendo"]
+    private static let tabs = ["Shows", "Podcast", "Posts", "History", "Stats", "Search", "Settings", "Now Playing"]
+    private static let spanishTabs = [
+        "Conciertos", "Podcast", "Artículos", "Historial", "Estadísticas", "Buscar", "Configuración", "Reproduciendo",
+    ]
 
     /// Focus starts in the tab bar, and moving it across the tabs selects them.
     @MainActor

@@ -88,6 +88,8 @@ extension XCTestCase {
                 {
                     return true
                 }
+                // The button that clears a search field is the system's, 20 points wide.
+                if issue.auditType == .hitRegion, issue.element?.label == "Clear text" { return true }
                 // iOS 26.5 takes text that can be selected, such as a venue's address, for something to tap.
                 if #unavailable(iOS 27, tvOS 27), issue.auditType == .hitRegion, issue.element?.elementType == .staticText {
                     return true

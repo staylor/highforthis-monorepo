@@ -30,6 +30,9 @@ typealias ShowFeed = CursorFeed<ShowFilter, ShowList_show>
 typealias VideoFeed = CursorFeed<VideoFilter, Video_video>
 typealias PostFeed = CursorFeed<Unfiltered, PostsQuery.Data.Posts.Edge.Node>
 typealias PodcastFeed = CursorFeed<Unfiltered, PodcastsQuery.Data.Podcasts.Edge.Node>
+#if !os(watchOS)
+typealias SearchFeed = CursorFeed<SearchFilter, SearchResult>
+#endif
 
 nonisolated extension ShowList_show: FeedItem {}
 nonisolated extension Video_video: FeedItem {}
@@ -110,4 +113,12 @@ enum Feeds {
                 hasNextPage: podcasts.pageInfo.hasNextPage ?? false)
         }
     }
+
+    #if !os(watchOS)
+    static func search(client: ApolloClient = .highForThis) -> SearchFeed {
+        SearchFeed { filter, cursor, policy in
+            try await client.data(for: SearchQuery(filter, after: cursor), cachePolicy: policy).search.page(of: filter.kind)
+        }
+    }
+    #endif
 }

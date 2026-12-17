@@ -181,11 +181,37 @@
       "es": "Asistimos",
       "fr": "Concerts vus"
     },
+    "search": {
+      "note": "The search tab, its screen's title and the button that opens it.",
+      "en": "Search",
+      "es": "Buscar",
+      "fr": "Rechercher",
+      "android": false
+    },
+    "searchClosest": {
+      "note": "Over results whose names are only spelled like what was typed.",
+      "en": "Nothing matches “{query}”. These are the closest names.",
+      "es": "Nada coincide con “{query}”. Estos son los nombres más parecidos.",
+      "fr": "Rien ne correspond à « {query} ». Voici les noms les plus proches.",
+      "android": false
+    },
+    "searchHint": {
+      "note": "On the search screen, before anything is typed.",
+      "en": "Find an artist, a venue, a city or a year.",
+      "es": "Encuentra un artista, un recinto, una ciudad o un año.",
+      "fr": "Trouvez un artiste, une salle, une ville ou une année.",
+      "android": false
+    },
+    "searchNothing": {
+      "en": "Nothing found for “{query}”. Try an artist, a venue, a city or a year.",
+      "es": "No se encontró nada para “{query}”. Prueba con un artista, un recinto, una ciudad o un año.",
+      "fr": "Aucun résultat pour « {query} ». Essayez un artiste, une salle, une ville ou une année.",
+      "android": false
+    },
     "viewAll": {
       "en": "View All",
       "es": "Ver todos",
-      "fr": "Tout voir",
-      "apple": false
+      "fr": "Tout voir"
     },
     "viewAllShows": {
       "en": "View All Shows",
@@ -728,9 +754,7 @@
       "sameAs": "podcast"
     },
     "nav.search": {
-      "en": "Search",
-      "es": "Buscar",
-      "fr": "Rechercher"
+      "sameAs": "search"
     },
     "nav.shows": {
       "sameAs": "shows"
@@ -835,14 +859,10 @@
       "sameAs": "artists"
     },
     "search.closest": {
-      "en": "Nothing matches “{query}”. These are the closest names.",
-      "es": "Nada coincide con “{query}”. Estos son los nombres más parecidos.",
-      "fr": "Rien ne correspond à « {query} ». Voici les noms les plus proches."
+      "sameAs": "searchClosest"
     },
     "search.heading": {
-      "en": "Search",
-      "es": "Buscar",
-      "fr": "Rechercher"
+      "sameAs": "search"
     },
     "search.hint": {
       "en": "Find artists, venues, shows, videos, posts and podcast episodes.",
@@ -860,9 +880,7 @@
       "fr": "Plus de résultats"
     },
     "search.nothing": {
-      "en": "Nothing found for “{query}”. Try an artist, a venue, a city or a year.",
-      "es": "No se encontró nada para “{query}”. Prueba con un artista, un recinto, una ciudad o un año.",
-      "fr": "Aucun résultat pour « {query} ». Essayez un artiste, une salle, une ville ou une année."
+      "sameAs": "searchNothing"
     },
     "search.podcasts": {
       "sameAs": "podcastEpisodes"

@@ -178,8 +178,8 @@ private struct StatsLeaderRow: View {
     }
 
     private var picture: some View {
-        StatsPicture(
-            entity: leader.entity,
+        NamePicture(
+            name: leader.entity.name,
             artwork: leader.artwork(maximumWidth: Int((pictureSize * displayScale).rounded(.up))),
             size: pictureSize
         )
@@ -222,35 +222,6 @@ private struct StatsBar: View {
                 }
             }
             .accessibilityHidden(true)
-    }
-}
-
-/// An artist's picture, or its initials when it has none, as a venue always does, as the website shows them.
-private struct StatsPicture: View {
-    let entity: StatsEntity
-    let artwork: Artwork?
-    let size: CGFloat
-
-    var body: some View {
-        Group {
-            if let artwork {
-                RemoteImage(url: artwork.url, contentMode: .fill, placeholder: "music.mic")
-            } else {
-                Circle()
-                    .fill(.fill.secondary)
-                    .overlay {
-                        Text(verbatim: entity.initials)
-                            .font(.system(size: size * 0.36, weight: .heavy))
-                            .foregroundStyle(.accentText)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.5)
-                            .padding(size * 0.14)
-                    }
-            }
-        }
-        .frame(width: size, height: size)
-        .clipShape(.circle)
-        .accessibilityHidden(true)
     }
 }
 

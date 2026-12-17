@@ -73,6 +73,77 @@ final class NavigationTests: XCTestCase {
     }
 
     @MainActor
+    func testSearchFindsEveryKindAndKeepsItsResults() {
+        let app = launch()
+        search(for: "sample", in: app)
+        let artist = element("artist-sample-artist", in: app)
+        XCTAssertTrue(artist.waitForExistence(timeout: 10))
+        screenshot("Search", app)
+        tap(artist)
+        XCTAssertTrue(app.staticTexts["Recommended Shows"].waitForExistence(timeout: 10))
+        back(app)
+        // What it found is still there, and so is what was typed.
+        XCTAssertTrue(element("venue-sample-hall", in: app).waitForExistence(timeout: 10))
+        XCTAssertEqual(searchField(in: app).value as? String, "sample")
+        // There are six shows, and room for four of them.
+        let viewAll = element("search-all-shows", in: app)
+        for _ in 0..<4 where !viewAll.isHittable { app.swipeUp(velocity: .slow) }
+        XCTAssertFalse(element("search-all-artists", in: app).exists)
+        screenshot("Search Scrolled", app)
+        tap(viewAll)
+        XCTAssertTrue(app.staticTexts["sample"].waitForExistence(timeout: 10))
+        tap(app.buttons["load-more"])
+        tap(app.buttons["load-more"])
+        XCTAssertTrue(element("show-show-2025-5", in: app).waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["load-more"].exists)
+        screenshot("Search Results", app)
+    }
+
+    @MainActor
+    func testSearchSaysWhenNothingMatches() {
+        let app = launch()
+        search(for: "sampel", in: app)
+        // A misspelling finds the names most like it, and says so.
+        XCTAssertTrue(element("search-closest", in: app).waitForExistence(timeout: 10))
+        XCTAssertTrue(element("artist-sample-artist", in: app).exists)
+        screenshot("Closest Names", app)
+        putAwayKeyboard(app)
+        auditAccessibility("Closest Names", in: app)
+        let field = searchField(in: app)
+        field.tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6))
+        XCTAssertTrue(app.staticTexts["Find an artist, a venue, a city or a year."].waitForExistence(timeout: 10))
+        field.typeText("nothing")
+        let message = "Nothing found for “nothing”. Try an artist, a venue, a city or a year."
+        XCTAssertTrue(app.staticTexts[message].waitForExistence(timeout: 10))
+        screenshot("Nothing Found", app)
+        putAwayKeyboard(app)
+        auditAccessibility("Nothing Found", in: app)
+    }
+
+    @MainActor
+    func testASearchThatFailsCanRetry() {
+        let app = launch(scenario: "failSearchOnce")
+        search(for: "sample", in: app)
+        tap(app.buttons["retry-load"])
+        XCTAssertTrue(element("artist-sample-artist", in: app).waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["retry-load"].exists)
+    }
+
+    @MainActor
+    func testSearchStaysUsableAtAccessibilityTextSizes() {
+        let app = launch(largeText: true, dark: true)
+        search(for: "sample", in: app)
+        let artist = element("artist-sample-artist", in: app)
+        XCTAssertTrue(artist.waitForExistence(timeout: 10))
+        putAwayKeyboard(app)
+        auditAccessibility("Dark Large Text Search", in: app)
+        screenshot("Large Text Search", app)
+        tap(artist)
+        XCTAssertTrue(app.staticTexts["Recommended Shows"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor
     func testHistoryCanLoadEveryPage() {
         let app = launch()
         select("History", in: app)
@@ -529,6 +600,29 @@ final class NavigationTests: XCTestCase {
             select("Stats", in: app)
         }
         XCTAssertTrue(element("stats-subject", in: app).waitForExistence(timeout: 10))
+    }
+
+    @MainActor
+    private func search(for text: String, in app: XCUIApplication) {
+        XCTAssertTrue(element("show-show-2025-0", in: app).waitForExistence(timeout: 10))
+        tap(app.buttons["open-search"])
+        let field = searchField(in: app)
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        // The button opens it ready to type in.
+        if !app.keyboards.firstMatch.waitForExistence(timeout: 3) { field.tap() }
+        field.typeText(text)
+    }
+
+    /// With the keyboard's Search key, which keeps the results. An audit would fail the keyboard's own suggestions.
+    @MainActor
+    private func putAwayKeyboard(_ app: XCUIApplication) {
+        searchField(in: app).typeText("\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10))
+    }
+
+    @MainActor
+    private func searchField(in app: XCUIApplication) -> XCUIElement {
+        app.searchFields.firstMatch
     }
 
     /// A list makes its rows as they come into view, so swipe until the element's is there.
