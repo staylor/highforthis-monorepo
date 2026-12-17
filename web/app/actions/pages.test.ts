@@ -395,6 +395,8 @@ describe('search', () => {
     });
     assert.match(html, /<title>Search: wilco &amp; co » High for This<\/title>/);
     assert.match(html, /<input type="search" name="q" value="wilco &amp; co"/);
+    // A name stays as it's typed
+    assert.match(html, /<input type="search"[^>]* autocorrect="off" spellcheck="false"/);
     const body = textOf(html);
     assert.match(body, /1,235 results for “wilco &amp; co”/);
     // A kind nothing was found of has no tab, and no section

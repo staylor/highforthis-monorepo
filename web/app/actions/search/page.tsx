@@ -392,6 +392,9 @@ function SearchForm(handle: Handle<{ query: string }>) {
           maxLength={MAX_LENGTH}
           aria-label={t('search.heading')}
           autocomplete="off"
+          // A band's name is rarely a word that the keyboard knows
+          autocorrect="off"
+          spellcheck="false"
           // Whoever comes to the page without a search has come to type one
           autofocus={!query}
           mix={css({
