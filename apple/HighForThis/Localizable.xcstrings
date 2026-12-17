@@ -1322,7 +1322,7 @@
       }
     },
     "search" : {
-      "comment" : "The search tab, its screen's title and the button that opens it.",
+      "comment" : "The search tab, its screen's title, its box and the button that opens it.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {

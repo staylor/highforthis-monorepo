@@ -65,7 +65,7 @@ import com.highforthis.ui.components.NotFoundView
 import com.highforthis.ui.components.PlaybackControls
 import com.highforthis.ui.components.RetryBanner
 import com.highforthis.ui.components.RowLabel
-import com.highforthis.ui.components.SettingsMenu
+import com.highforthis.ui.components.TabActions
 import com.highforthis.ui.components.withoutBottom
 import kotlinx.coroutines.launch
 
@@ -78,12 +78,12 @@ fun PodcastsScreen(
     modifier: Modifier = Modifier,
     retainedFeed: PodcastFeed? = null,
     selectedPodcastId: String? = null,
+    onSearch: (() -> Unit)? = null,
 ) {
     val feed = retainedFeed ?: retain(client) { Feeds.podcasts(client) }
     val snapshot by feed.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
-    val locale = LocalLocale.current.platformLocale
 
     LaunchedEffect(freshnessGeneration) {
         feed.load(Unfiltered, generation = freshnessGeneration)
@@ -94,7 +94,7 @@ fun PodcastsScreen(
         topBar = {
             TopAppBar(
                 title = { Text(text = stringResource(R.string.podcast_episodes)) },
-                actions = { SettingsMenu() },
+                actions = { TabActions(onSearch) },
             )
         },
     ) { innerPadding ->
@@ -138,35 +138,17 @@ fun PodcastsScreen(
                                 }
                             } else {
                                 items(items = snapshot.items, key = { it.id }) { podcast ->
-                                    val date = remember(podcast.date, locale) { ApiDates.postedDate(podcast.date, locale) }
-                                    val length =
-                                        remember(podcast.audio?.duration, locale) {
-                                            PodcastEpisode.formatDuration(podcast.audio?.duration, wide = false, locale = locale)
-                                        }
-                                    val eyebrow =
-                                        when {
-                                            date != null && length != null -> stringResource(R.string.date_and_duration, date, length)
-                                            date != null -> date
-                                            else -> length
-                                        }
-                                    val preview =
-                                        remember(podcast.description) {
-                                            PodcastEpisode.preview(podcast.description)
-                                        }
-                                    ClickableListRow(
+                                    PodcastListRow(
+                                        id = podcast.id,
+                                        title = podcast.title,
+                                        date = podcast.date,
+                                        durationSeconds = podcast.audio?.duration,
+                                        description = podcast.description,
                                         onClick = {
                                             onNavigate(Route.PodcastDetail(id = podcast.id, title = podcast.title))
                                         },
-                                        modifier = Modifier.testTag("podcast-${podcast.id}"),
                                         selected = podcast.id == selectedPodcastId,
-                                    ) {
-                                        RowLabel(
-                                            eyebrow = eyebrow,
-                                            title = podcast.title,
-                                            detail = preview,
-                                            detailMaxLines = 2,
-                                        )
-                                    }
+                                    )
                                 }
                             }
 
@@ -192,6 +174,43 @@ fun PodcastsScreen(
                 }
             }
         }
+    }
+}
+
+/** An episode's date and length over its title, and what it's about. */
+@Composable
+fun PodcastListRow(
+    id: String,
+    title: String,
+    date: Double?,
+    durationSeconds: Double?,
+    description: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+) {
+    val locale = LocalLocale.current.platformLocale
+    val day = remember(date, locale) { ApiDates.postedDate(date, locale) }
+    val length =
+        remember(durationSeconds, locale) {
+            PodcastEpisode.formatDuration(durationSeconds, wide = false, locale = locale)
+        }
+    ClickableListRow(
+        onClick = onClick,
+        modifier = modifier.testTag("podcast-$id"),
+        selected = selected,
+    ) {
+        RowLabel(
+            eyebrow =
+                when {
+                    day != null && length != null -> stringResource(R.string.date_and_duration, day, length)
+                    day != null -> day
+                    else -> length
+                },
+            title = title,
+            detail = remember(description) { PodcastEpisode.preview(description) },
+            detailMaxLines = 2,
+        )
     }
 }
 

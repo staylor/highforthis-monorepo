@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
@@ -58,6 +59,8 @@ import com.highforthis.ui.screens.PodcastDetailScreen
 import com.highforthis.ui.screens.PodcastsScreen
 import com.highforthis.ui.screens.PostDetailScreen
 import com.highforthis.ui.screens.PostsScreen
+import com.highforthis.ui.screens.SearchResultsScreen
+import com.highforthis.ui.screens.SearchScreen
 import com.highforthis.ui.screens.ShowDetailScreen
 import com.highforthis.ui.screens.ShowsScreen
 import com.highforthis.ui.screens.StatsScreen
@@ -83,6 +86,7 @@ internal data class TabScreen(
  */
 internal data class TabLayout(
     val tabsInRail: Boolean,
+    val searchHasTab: Boolean,
     val twoPanes: Boolean,
     val detailsAreWide: Boolean,
 )
@@ -91,7 +95,7 @@ internal data class TabLayout(
 private val TopTab.hasDetails: Boolean
     get() =
         when (this) {
-            TopTab.SHOWS, TopTab.PODCAST, TopTab.POSTS, TopTab.HISTORY -> true
+            TopTab.SHOWS, TopTab.PODCAST, TopTab.POSTS, TopTab.HISTORY, TopTab.SEARCH -> true
             TopTab.VIDEOS, TopTab.STATS -> false
         }
 
@@ -304,6 +308,7 @@ private fun TabScreenContent(
                 freshnessGeneration = freshnessGeneration,
                 wideLayout = layout.tabsInRail && !inPanes,
                 statsHasOwnTab = layout.tabsInRail,
+                onSearch = if (layout.searchHasTab) null else ({ navigate(Route.Search()) }),
                 opened = opened.takeIf { inPanes },
                 onNavigate = navigate,
                 modifier = if (inPanes) Modifier.listBesideDetails() else Modifier,
@@ -392,6 +397,28 @@ private fun TabScreenContent(
                 onBack = goBack,
             )
         }
+
+        is Route.Search -> {
+            SearchScreen(
+                client = client,
+                box = rememberTextFieldState(route.text),
+                freshnessGeneration = freshnessGeneration,
+                wideLayout = wideLayout,
+                onNavigate = navigate,
+                onBack = goBack,
+            )
+        }
+
+        is Route.SearchResults -> {
+            SearchResultsScreen(
+                client = client,
+                filter = route.filter,
+                freshnessGeneration = freshnessGeneration,
+                wideLayout = wideLayout,
+                onNavigate = navigate,
+                onBack = goBack,
+            )
+        }
     }
 }
 
@@ -417,6 +444,7 @@ private fun TabRootContent(
     freshnessGeneration: Int,
     wideLayout: Boolean,
     statsHasOwnTab: Boolean,
+    onSearch: (() -> Unit)?,
     opened: Route?,
     onNavigate: (Route) -> Unit,
     modifier: Modifier = Modifier,
@@ -430,6 +458,7 @@ private fun TabRootContent(
                 freshnessGeneration = freshnessGeneration,
                 statsHasOwnTab = statsHasOwnTab,
                 onNavigate = onNavigate,
+                onSearch = onSearch,
                 modifier = modifier,
                 selectedShowId = (opened as? Route.ShowDetail)?.id,
                 retainedFeed = tabRootStates.upcomingShows,
@@ -441,6 +470,7 @@ private fun TabRootContent(
                 client = client,
                 freshnessGeneration = freshnessGeneration,
                 onNavigate = onNavigate,
+                onSearch = onSearch,
                 modifier = modifier,
                 selectedPodcastId = (opened as? Route.PodcastDetail)?.id,
                 retainedFeed = tabRootStates.podcasts,
@@ -454,6 +484,7 @@ private fun TabRootContent(
                 onSelectYear = { selections.videoYear = it },
                 freshnessGeneration = freshnessGeneration,
                 wideLayout = wideLayout,
+                onSearch = onSearch,
                 modifier = modifier,
                 retainedFeed = tabRootStates.videos,
             )
@@ -465,6 +496,7 @@ private fun TabRootContent(
                 freshnessGeneration = freshnessGeneration,
                 wideLayout = wideLayout,
                 onNavigate = onNavigate,
+                onSearch = onSearch,
                 modifier = modifier,
                 selectedPostSlug = (opened as? Route.PostDetail)?.slug,
                 retainedFeed = tabRootStates.posts,
@@ -479,6 +511,7 @@ private fun TabRootContent(
                 freshnessGeneration = freshnessGeneration,
                 statsHasOwnTab = statsHasOwnTab,
                 onNavigate = onNavigate,
+                onSearch = onSearch,
                 modifier = modifier,
                 selectedShowId = (opened as? Route.ShowDetail)?.id,
                 retainedFeed = tabRootStates.historyShows,
@@ -493,7 +526,20 @@ private fun TabRootContent(
                 onSelectSubject = { selections.statsSubject = it },
                 onNavigate = onNavigate,
                 modifier = modifier,
+                onSearch = onSearch,
                 retainedQueryState = tabRootStates.stats,
+            )
+        }
+
+        TopTab.SEARCH -> {
+            SearchScreen(
+                client = client,
+                box = selections.searchBox,
+                freshnessGeneration = freshnessGeneration,
+                wideLayout = wideLayout,
+                onNavigate = onNavigate,
+                modifier = modifier,
+                opened = opened,
             )
         }
     }

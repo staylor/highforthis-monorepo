@@ -6,6 +6,8 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import com.highforthis.core.api.ShowFilter
 import com.highforthis.core.api.ShowKind
+import com.highforthis.core.model.SearchFilter
+import com.highforthis.core.model.SearchKind
 
 enum class TopTab {
     SHOWS,
@@ -14,6 +16,7 @@ enum class TopTab {
     POSTS,
     HISTORY,
     STATS,
+    SEARCH,
 }
 
 sealed interface Route {
@@ -48,6 +51,15 @@ sealed interface Route {
     ) : Route
 
     data object Stats : Route
+
+    /** The search, where it has no tab of its own. It opens on the results for [text]. */
+    data class Search(
+        val text: String = "",
+    ) : Route
+
+    data class SearchResults(
+        val filter: SearchFilter,
+    ) : Route
 }
 
 internal fun backStacksSaver(): Saver<Map<TopTab, SnapshotStateList<Route>>, Any> =
@@ -115,6 +127,14 @@ private fun encodeRoute(
         Route.Stats -> {
             arrayListOf(tab.name, "Stats")
         }
+
+        is Route.Search -> {
+            arrayListOf(tab.name, "Search", route.text)
+        }
+
+        is Route.SearchResults -> {
+            arrayListOf(tab.name, "SearchResults", route.filter.kind.name, route.filter.text)
+        }
     }
 
 private fun decodeRoute(fields: List<String>): Pair<TopTab, Route>? {
@@ -164,6 +184,17 @@ private fun decodeRoute(fields: List<String>): Pair<TopTab, Route>? {
 
             "Stats" -> {
                 Route.Stats
+            }
+
+            "Search" -> {
+                if (fields.size < 3) return null
+                Route.Search(text = fields[2])
+            }
+
+            "SearchResults" -> {
+                if (fields.size < 4) return null
+                val kind = SearchKind.entries.firstOrNull { it.name == fields[2] } ?: return null
+                Route.SearchResults(SearchFilter(text = fields[3], kind = kind))
             }
 
             else -> {

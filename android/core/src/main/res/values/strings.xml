@@ -33,6 +33,11 @@
     <string name="album">Album</string>
     <string name="video_label">Video</string>
     <string name="attended">Attended</string>
+    <string name="search">Search</string>
+    <string name="clear_search">Clear Search</string>
+    <string name="search_closest">Nothing matches “%1$s”. These are the closest names.</string>
+    <string name="search_hint">Find an artist, a venue, a city or a year.</string>
+    <string name="search_nothing">Nothing found for “%1$s”. Try an artist, a venue, a city or a year.</string>
     <string name="view_all">View All</string>
     <string name="view_all_shows">View All Shows</string>
     <string name="capacity">Capacity: %1$s</string>

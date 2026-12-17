@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Article
@@ -22,6 +24,7 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.OndemandVideo
 import androidx.compose.material.icons.filled.Podcasts
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarDefaults
@@ -34,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -46,11 +50,14 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.window.core.layout.WindowSizeClass.Companion.HEIGHT_DP_MEDIUM_LOWER_BOUND
 import com.highforthis.api.ShowStatsQuery
 import com.highforthis.core.R
 import com.highforthis.core.api.Feeds
@@ -87,27 +94,31 @@ internal class TabRootStates(
 }
 
 /**
- * What the tabs' lists are narrowed to, and whom the stats rank. It's kept here rather than in the
- * screens because a link can change it while one of them is showing.
+ * What the tabs' lists are narrowed to, whom the stats rank, and what's typed in the Search tab. It's kept here rather
+ * than in the screens because a link can change it while one of them is showing, and a narrower window has the search
+ * on another tab.
  */
 internal class TabSelections(
     historyYear: Int? = null,
     videoYear: Int? = null,
     statsSubject: StatsSubject = StatsSubject.ARTISTS,
+    searchText: String = "",
 ) {
     var historyYear by mutableStateOf(historyYear)
     var videoYear by mutableStateOf(videoYear)
     var statsSubject by mutableStateOf(statsSubject)
+    val searchBox = TextFieldState(searchText)
 
     companion object {
         val Saver =
             listSaver<TabSelections, Any?>(
-                save = { listOf(it.historyYear, it.videoYear, it.statsSubject.name) },
-                restore = { (historyYear, videoYear, subject) ->
+                save = { listOf(it.historyYear, it.videoYear, it.statsSubject.name, it.searchBox.text.toString()) },
+                restore = { (historyYear, videoYear, subject, searchText) ->
                     TabSelections(
                         historyYear = historyYear as Int?,
                         videoYear = videoYear as Int?,
                         statsSubject = StatsSubject.valueOf(subject as String),
+                        searchText = searchText as String,
                     )
                 },
             )
@@ -119,16 +130,26 @@ data class DeepLinkRequest(
     val destination: WebDeepLinkDestination,
 )
 
-private val bottomTabs = TopTab.entries - TopTab.STATS
+/** A bar at the bottom has room for five. History has a button for the stats, and every tab has one for the search. */
+private val bottomTabs = TopTab.entries - setOf(TopTab.STATS, TopTab.SEARCH)
 
-/** The tabs in a window of this [width], in order. */
-internal fun tabsIn(width: Dp): List<TopTab> = if (width >= WideLayoutMinWidth) TopTab.entries else bottomTabs
+/** The tabs in a window of this size, in order. One that's wide but short has room in its rail for all but the search. */
+internal fun tabsIn(
+    width: Dp,
+    height: Dp,
+): List<TopTab> =
+    when {
+        width < WideLayoutMinWidth -> bottomTabs
+        height < HEIGHT_DP_MEDIUM_LOWER_BOUND.dp -> TopTab.entries - TopTab.SEARCH
+        else -> TopTab.entries
+    }
 
 /** From this width the tabs are in a rail at the side. A narrower window has a bar at the bottom. */
 internal val WideLayoutMinWidth = 600.dp
 
 @Composable
 internal fun AppNavigationRail(
+    tabs: List<TopTab>,
     selectedTab: TopTab,
     onSelectTab: (TopTab) -> Unit,
     modifier: Modifier = Modifier,
@@ -139,7 +160,7 @@ internal fun AppNavigationRail(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            for (tab in TopTab.entries) {
+            for (tab in tabs) {
                 NavigationRailItem(
                     selected = selectedTab == tab,
                     onClick = { onSelectTab(tab) },
@@ -177,6 +198,7 @@ fun HighForThisRoot(
                 TopTab.POSTS to mutableStateListOf(),
                 TopTab.HISTORY to mutableStateListOf(),
                 TopTab.STATS to mutableStateListOf(),
+                TopTab.SEARCH to mutableStateListOf(),
             )
         }
 
@@ -189,11 +211,28 @@ fun HighForThisRoot(
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val wideLayout = maxWidth >= WideLayoutMinWidth
+        val tabs = tabsIn(maxWidth, maxHeight)
 
-        // Narrowing a window while on the Stats tab moves selection to History, matching Apple.
-        LaunchedEffect(wideLayout) {
-            if (!wideLayout && selectedTab == TopTab.STATS) {
-                selectedTab = TopTab.HISTORY
+        // A smaller window can take away the tab that's showing. The stats give way to History, which has a button for
+        // them, matching Apple. A search goes on over the shows, as folding a phone needn't end it.
+        LaunchedEffect(tabs) {
+            if (selectedTab in tabs) return@LaunchedEffect
+            when (selectedTab) {
+                TopTab.STATS -> {
+                    selectedTab = TopTab.HISTORY
+                }
+
+                TopTab.SEARCH -> {
+                    val opened = backStacks.getValue(TopTab.SEARCH)
+                    backStacks.getValue(TopTab.SHOWS).run {
+                        add(Route.Search(text = selections.searchBox.text.toString()))
+                        addAll(opened)
+                    }
+                    opened.clear()
+                    selectedTab = TopTab.SHOWS
+                }
+
+                else -> {}
             }
         }
 
@@ -290,6 +329,7 @@ fun HighForThisRoot(
                 layout =
                     TabLayout(
                         tabsInRail = wideLayout,
+                        searchHasTab = TopTab.SEARCH in tabs,
                         twoPanes = paneDirective.maxHorizontalPartitions > 1,
                         // The rail is about 80 dp wide.
                         detailsAreWide = maxWidth - 80.dp - ListPaneWidth >= WideLayoutMinWidth,
@@ -304,7 +344,7 @@ fun HighForThisRoot(
         Surface(modifier = Modifier.fillMaxSize()) {
             if (wideLayout) {
                 Row(modifier = Modifier.fillMaxSize()) {
-                    AppNavigationRail(selectedTab, onSelectTab)
+                    AppNavigationRail(tabs, selectedTab, onSelectTab)
                     // Only the start edge is behind the rail. The screen still meets both system bars.
                     Column(
                         modifier =
@@ -340,29 +380,36 @@ fun HighForThisRoot(
                 }
             } else {
                 Column(modifier = Modifier.fillMaxSize()) {
+                    var belowScreen by remember { mutableIntStateOf(0) }
                     Box(
                         modifier =
                             Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
-                                .consumeWindowInsets(NavigationBarDefaults.windowInsets.only(WindowInsetsSides.Bottom)),
+                                .consumeWindowInsets(NavigationBarDefaults.windowInsets.only(WindowInsetsSides.Bottom))
+                                // The keyboard opens over the player and the tabs, so a screen makes room for the rest of it.
+                                .consumeWindowInsets(
+                                    PaddingValues(bottom = with(LocalDensity.current) { belowScreen.toDp() }),
+                                ),
                     ) {
                         TabScreens(tabEntries.getValue(selectedTab), paneDirective, onBack = popCurrent)
                     }
-                    MiniPlayerBar(
-                        player = player,
-                        onOpenNowPlaying = { showNowPlaying = true },
-                        windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
-                    )
-                    NavigationBar(modifier = Modifier.testTag("bottom-nav")) {
-                        for (tab in bottomTabs) {
-                            NavigationBarItem(
-                                selected = selectedTab == tab,
-                                onClick = { onSelectTab(tab) },
-                                icon = { Icon(tab.icon(), contentDescription = null) },
-                                label = { Text(stringResource(tab.labelRes()), maxLines = 1) },
-                                modifier = Modifier.testTag("tab-${tab.name.lowercase()}"),
-                            )
+                    Column(modifier = Modifier.onSizeChanged { belowScreen = it.height }) {
+                        MiniPlayerBar(
+                            player = player,
+                            onOpenNowPlaying = { showNowPlaying = true },
+                            windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
+                        )
+                        NavigationBar(modifier = Modifier.testTag("bottom-nav")) {
+                            for (tab in tabs) {
+                                NavigationBarItem(
+                                    selected = selectedTab == tab,
+                                    onClick = { onSelectTab(tab) },
+                                    icon = { Icon(tab.icon(), contentDescription = null) },
+                                    label = { Text(stringResource(tab.labelRes()), maxLines = 1) },
+                                    modifier = Modifier.testTag("tab-${tab.name.lowercase()}"),
+                                )
+                            }
                         }
                     }
                 }
@@ -387,6 +434,7 @@ internal fun TopTab.labelRes(): Int =
         TopTab.POSTS -> R.string.posts
         TopTab.HISTORY -> R.string.show_history
         TopTab.STATS -> R.string.stats
+        TopTab.SEARCH -> R.string.search
     }
 
 internal fun TopTab.icon(): ImageVector =
@@ -397,4 +445,5 @@ internal fun TopTab.icon(): ImageVector =
         TopTab.POSTS -> Icons.AutoMirrored.Filled.Article
         TopTab.HISTORY -> Icons.Default.History
         TopTab.STATS -> Icons.Default.BarChart
+        TopTab.SEARCH -> Icons.Default.Search
     }

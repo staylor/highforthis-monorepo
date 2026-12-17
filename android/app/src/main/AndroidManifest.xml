@@ -39,7 +39,7 @@
                 <data android:scheme="https" />
                 <data android:host="highforthis.com" />
 
-                <!-- The pages the app has a screen for. Any other, such as one video's, stays in the browser. -->
+                <!-- The pages the app has a screen for. Any other, such as a search or one video's, stays in the browser. -->
                 <data android:path="/" />
                 <data android:path="/shows" />
                 <data android:pathPrefix="/shows/" />
