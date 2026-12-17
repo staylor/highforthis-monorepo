@@ -90,7 +90,7 @@ On simulators, the tests run on the simulator the job booted, with parallel test
 
 ## Releasing
 
-Every push to `main` that changes the app or its GraphQL operations uploads iOS, tvOS and macOS builds, in that order, from one job. It archives each with Xcode 27.2 and uploads it if the signed archive has no warnings. The tests don't run again on `main`. To upload without such a change, run the Apple workflow manually on `main`.
+Every push to `main` that changes the app or its GraphQL operations uploads iOS, tvOS and macOS builds, in that order, from one job. It archives each with Xcode 27.2 and uploads it if the signed archive has no warnings. Apple's servers sign the upload and sometimes fail to, so a failed one is tried once more. A push that changes only tests or documentation uploads nothing, and the tests don't run again on `main`. To upload without such a change, run the Apple workflow manually on `main`.
 
 - The `testflight` environment deploys only from `main`. It stores `ASC_KEY`, `ASC_KEY_ID` and `ASC_ISSUER_ID` for an App Store Connect team API key, plus `DEVELOPMENT_CERTIFICATE` (a base64 `.p12`) and `DEVELOPMENT_CERTIFICATE_PASSWORD`.
 - The development certificate expires on 2027-10-26. To renew it, export a new Apple Development identity as a password-protected `.p12` and replace both certificate secrets.
