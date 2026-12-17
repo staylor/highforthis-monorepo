@@ -118,6 +118,8 @@ export class GraphQL {
     title: string;
     date?: number;
     summary?: string;
+    /** Their names, as the admin's tags are */
+    artists?: string[];
     status?: 'DRAFT' | 'PUBLISH';
   }) {
     const { createPost } = await this.query<{ createPost: Pick<Post, 'id' | 'title'> }>(

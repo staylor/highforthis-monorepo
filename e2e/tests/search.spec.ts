@@ -75,6 +75,22 @@ test('finds a post by other forms of the words in it, and no drafts', async ({
   expect((await graphql.search('glimmerfolk recorded')).posts).toEqual([published.id]);
 });
 
+test('finds a post by its artists and its words together', async ({ graphql, prefix }) => {
+  const { name } = await graphql.createArtist(`${prefix} Ondelle`);
+  const post = await graphql.createPost({
+    title: `${prefix} Untitled`,
+    summary: 'Notes from the fernhollow sessions',
+    artists: [name],
+    status: 'PUBLISH',
+  });
+
+  // The artist is only a tag on it: neither the title nor the summary has the name
+  expect(await graphql.search('ondelle fernhollow')).toMatchObject({
+    fuzzy: false,
+    posts: [post.id],
+  });
+});
+
 test('leaves out an artist that’s excluded from search, but not their shows', async ({
   graphql,
   prefix,
