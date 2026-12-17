@@ -49,16 +49,25 @@ const words = (text: SqlStatement) => sql`
 
 /**
  * What was typed, as queries. Each word also finds the longer ones it starts (`:*`), and a document
- * needs them all (`&`): "frank oc" is `frank:* & oc:*`. The `simple` query has the words as they
- * are, for names. The site's English stemmer finds "albums" by "album" in prose and keeps every
- * word, even in "The Who". A search without words, such as "!!!", has nothing to compare.
+ * needs them all (`&`): "frank oc" is `frank:* & oc:*`. The `names` query has the words as they
+ * are. The `prose` one has their stems, so "albums" finds "album", and leaves out filler like "of"
+ * and "the", which a post needn't have to be what's looked for. A search that's all filler, as "The
+ * Who" is, has to be in the prose as a phrase: nearly every post has a "the" and a "who" somewhere.
+ * `config` is what the prose is read with, to go with the query. With no words to look for, as for
+ * "!!!", the queries are null and match nothing.
  */
 const asked = (text: string) => sql`
   asked as materialized (
-    select words, to_tsquery('simple', terms) as names, to_tsquery('site_prose', terms) as prose
+    select words, to_tsquery('simple', terms) as names,
+      case when filler then phraseto_tsquery('site_prose', words)
+        else to_tsquery('english', terms) end as prose,
+      (case when filler then 'site_prose' else 'english' end)::regconfig as config
     from (
-      select words, replace(words, ' ', ':* & ') || ':*' as terms
-      from (select nullif(${words(sql`${text}::text`)}, '') as words) typed
+      select words, terms, numnode(to_tsquery('english', terms)) = 0 as filler
+      from (
+        select words, replace(words, ' ', ':* & ') || ':*' as terms
+        from (select nullif(${words(sql`${text}::text`)}, '') as words) typed
+      ) terms
     ) terms
   )`;
 
@@ -135,7 +144,7 @@ const documents = (includeVideos: boolean) => sql`
 const ranked = (text: string, includeVideos: boolean) => sql`
   with ${asked(text)}, ${documents(includeVideos)}, vectors as materialized (
     select type, id, weight, name, to_tsvector('simple', name) as names,
-      to_tsvector('simple', place) as places, to_tsvector('site_prose', prose) as prose
+      to_tsvector('simple', place) as places, to_tsvector((select config from asked), prose) as prose
     from documents
   ), exact as materialized (
     select type, id, weight, name = words as whole, vectors.names @@ asked.names as named,
