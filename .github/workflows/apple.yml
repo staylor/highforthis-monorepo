@@ -62,9 +62,15 @@ jobs:
             # A pull request is checked out as its merge commit, whose first parent is the base branch.
             base=HEAD^1
           fi
-          # Whether the diff changes a file the pattern matches, other than documentation.
+          # Documentation isn't in the app. Neither are its tests, so a push, which only uploads the app, ignores them too.
+          ignored='\.md$'
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            ignored="$ignored|^apple/HighForThis(UI)?Tests/"
+          fi
+          # Whether the diff changes a file the pattern matches, other than the ignored ones. A file that moved counts in
+          # both places, because moving one from the app to the tests changes the app.
           changed() {
-            git diff --name-only "$base" HEAD | grep -v '\.md$' | grep -qE "$1"
+            git diff --name-only --no-renames "$base" HEAD | grep -vE "$ignored" | grep -qE "$1"
           }
           apple=false
           test=false
@@ -233,10 +239,19 @@ jobs:
             -authenticationKeyID "$ASC_KEY_ID"
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
           )
+          export_archive() {
+            rm -rf "$RUNNER_TEMP/export"
+            # Xcode's export runs rsync with arguments only the system rsync accepts, so keep Homebrew's off the PATH.
+            PATH="/usr/bin:$PATH" xcodebuild -exportArchive \
+              -archivePath "$archive" \
+              -exportOptionsPlist ExportOptions.plist \
+              -exportPath "$RUNNER_TEMP/export" \
+              "${key[@]}"
+          }
           # It runs as a condition, where set -e has no effect, so each step returns on failure.
           upload() {
             local warnings
-            rm -rf "$archive" "$results" "$RUNNER_TEMP/export"
+            rm -rf "$archive" "$results"
             sh scripts/archive-for-testflight.sh "generic/platform=$1" "${key[@]}" \
               | xcbeautify --renderer github-actions || return 1
             warnings=$(xcrun xcresulttool get build-results --path "$results" | jq .warningCount) || return 1
@@ -244,12 +259,12 @@ jobs:
               echo "::error::The signed $1 archive has $warnings warnings."
               return 1
             fi
-            # Xcode's export runs rsync with arguments only the system rsync accepts, so keep Homebrew's off the PATH.
-            PATH="/usr/bin:$PATH" xcodebuild -exportArchive \
-              -archivePath "$archive" \
-              -exportOptionsPlist ExportOptions.plist \
-              -exportPath "$RUNNER_TEMP/export" \
-              "${key[@]}"
+            # Apple's servers sign the export and sometimes fail to, so a failed export is tried once more.
+            if ! export_archive; then
+              echo "::warning::Exporting the $1 archive failed. Trying once more in a minute."
+              sleep 60
+              export_archive
+            fi
           }
           failed=''
           for platform in iOS tvOS macOS; do
