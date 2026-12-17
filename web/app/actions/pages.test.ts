@@ -2,6 +2,8 @@
 import * as assert from 'remix/assert';
 import { describe, it, type TestContext } from 'remix/test';
 
+import { calendarDate } from '@highforthis/shared/time';
+
 import {
   inLocale,
   LANGUAGE_NAMES,
@@ -1124,6 +1126,103 @@ describe('videos', () => {
   });
 });
 
+describe('the calendar', () => {
+  /** The calendar's days and what's on them, in the order the page has them */
+  const daysOf = (html: string) => {
+    const table = html.slice(html.indexOf('aria-labelledby="month"'));
+    const cells = table.slice(0, table.indexOf('</table>')).matchAll(/<td[^>]*>(.*?)<\/td>/gs);
+    return Array.from(cells, ([, cell]) => textOf(`<body>${cell}`).trim());
+  };
+
+  it('opens at the month of the next show, with each show on its day', async (t) => {
+    stubGraphQL(t, { App, Shows: { shows } });
+    const { status, html } = await page(routes.shows.calendar.href());
+    assert.equal(status, 200);
+    assert.match(html, /<title>Shows &gt; Calendar » High for This<\/title>/);
+    assert.match(meta(html, 'description') ?? '', /on a calendar/);
+    assert.equal(meta(html, 'robots'), undefined);
+    assert.equal(canonical(html), 'https://highforthis.com/shows/calendar');
+    assert.match(html, /<a href="\/shows\/calendar" aria-current="page"[^>]*>Calendar<\/a>/);
+    assert.match(html, /<a [^>]*href="\/shows"[^>]*aria-current="page"[^>]*>Shows<\/a>/);
+    assert.match(textOf(html), /June 2030 July → Sun Mon Tue Wed Thu Fri Sat /);
+
+    // June 1, 2030 is a Saturday, and 30 days fill six weeks
+    const days = daysOf(html);
+    assert.equal(days.length, 42);
+    assert.deepEqual(days.slice(0, 7), ['', '', '', '', '', '', '1']);
+    assert.match(days[19], /14 .*Wilco Bowery Ballroom$/);
+    assert.equal(days.filter((day) => day.includes('Wilco')).length, 1);
+
+    // On a phone the day leads to its shows, in the list under the calendar
+    assert.match(html, /<a href="#day-2030-06-14" aria-label="Fri, June 14, 2030: 1 show"[^>]*>/);
+    assert.equal(html.match(/<tr id="day-2030-06-14"/g)?.length, 1);
+    // July's are on July's page
+    assert.doesNotMatch(html, /Fourth of July Jam/);
+  });
+
+  it('has a page for each later month, up to the one with the last show', async (t) => {
+    const september = { localDate: '2030-09-02' };
+    const edges = [...shows.edges, show('s4', september, [spoon])];
+    stubGraphQL(t, { App, Shows: { shows: { ...shows, edges } } });
+    const july = await page(routes.shows.calendar.href({ year: '2030', month: '07' }));
+    assert.equal(july.status, 200);
+    assert.match(july.html, /<title>Shows &gt; July 2030 » High for This<\/title>/);
+    assert.match(meta(july.html, 'robots') ?? '', /noindex/);
+    // The month before is the calendar's own page
+    assert.match(july.html, /<a href="\/shows\/calendar" rel="prev"[^>]*>← June<\/a>/);
+    assert.match(july.html, /<a href="\/shows\/calendar\/2030\/08" rel="next"[^>]*>August →<\/a>/);
+    // Two shows at the same time are in their first artists' order, and the day has one place
+    assert.match(
+      daysOf(july.html).find((day) => day.startsWith('4')) ?? '',
+      /Fourth of July Jam Bowery Ballroom Wilco \/ Spoon Bowery Ballroom$/
+    );
+    assert.equal(july.html.match(/id="day-2030-07-04"/g)?.length, 1);
+
+    const empty = await page(routes.shows.calendar.href({ year: '2030', month: '08' }));
+    assert.match(textOf(empty.html), /No recommended shows this month\./);
+    const last = await page(routes.shows.calendar.href({ year: '2030', month: '09' }));
+    assert.doesNotMatch(last.html, /rel="next"/);
+  });
+
+  it('sends a month it has no page for to the calendar, and only a month', async (t) => {
+    stubGraphQL(t, { App, Shows: { shows } });
+    // The first month's own, one that's over, and one after the last show
+    for (const month of ['2030/06', '2024/01', '2030/08']) {
+      const response = await page(`/shows/calendar/${month}`);
+      assert.equal(response.status, 302, month);
+      assert.equal(response.headers.get('location'), '/shows/calendar');
+    }
+    const spanish = await page(routes.es.shows.calendar.href({ year: '2024', month: '01' }));
+    assert.equal(spanish.headers.get('location'), '/es/shows/calendar');
+    for (const month of ['2030', '2030/13', '2030/6', '2030-06', 'june/01']) {
+      assert.equal((await page(`/shows/calendar/${month}`)).status, 404, month);
+    }
+  });
+
+  it("starts the week on the language's own first day", async (t) => {
+    stubGraphQL(t, { App, Shows: { shows } });
+    const spanish = await page(routes.es.shows.calendar.href());
+    assert.match(textOf(spanish.html), /Junio de 2030 Julio → Dom Lun Mar Mié Jue Vie Sáb /);
+    const french = await page(routes.fr.shows.calendar.href());
+    assert.match(textOf(french.html), /Juin 2030 Juillet → Lun\. Mar\. .*Dim\. 1 2 3 /);
+    assert.equal(daysOf(french.html).length, 35);
+  });
+
+  it('marks today, and says so when there are no shows at all', async (t) => {
+    const today = calendarDate(Date.now()).toString();
+    const now = { edges: [show('s1', { localDate: today }, [wilco])], pageInfo: {} };
+    stubGraphQL(t, { App, Shows: { shows: now } });
+    const { html } = await page(routes.shows.calendar.href());
+    assert.equal(html.match(/<td[^>]* aria-current="date"/g)?.length, 1);
+
+    stubGraphQL(t, { App, Shows: { shows: { edges: [], pageInfo: {} } } });
+    const none = await page(routes.shows.calendar.href());
+    assert.equal(none.status, 200);
+    assert.match(textOf(none.html), /No recommended shows at this time/);
+    assert.doesNotMatch(none.html, /aria-labelledby="month"/);
+  });
+});
+
 describe('shows', () => {
   it('lists the recommended shows in date order, under their years and months', async (t) => {
     const operations = stubGraphQL(t, { App, Shows: { shows } });
@@ -1136,7 +1235,8 @@ describe('shows', () => {
     assert.match(body, /Today is \w+, \w+ \d+ Recommended Shows /);
     assert.match(body, /2030 .*June .*06\/14 .*Wilco .*July .*07\/04/);
     // The shows' other pages are a tab away: the history, and the stats
-    assert.match(html, /<a href="\/shows" aria-current="page"[^>]*>Calendar<\/a>/);
+    assert.match(html, /<a href="\/shows" aria-current="page"[^>]*>List<\/a>/);
+    assert.match(link(html, '/shows/calendar') ?? '', /Calendar/);
     assert.match(link(html, '/shows/history') ?? '', /History/);
     assert.match(link(html, '/shows/stats/artist') ?? '', /Stats/);
     assert.deepEqual(operations.find((op) => op.operationName === 'Shows')?.variables, {
@@ -1144,7 +1244,7 @@ describe('shows', () => {
     });
   });
 
-  it('sends the old list of the same shows to the calendar, for good', async () => {
+  it("sends the list's old address to the list, for good", async () => {
     const response = await router.fetch(new URL(routes.shows.list.href(), origin));
     assert.equal(response.status, 301);
     assert.equal(response.headers.get('Location'), '/shows');
@@ -2040,6 +2140,7 @@ describe('what a search engine finds', () => {
     assert.deepEqual(english, [
       '/',
       '/shows',
+      '/shows/calendar',
       '/shows/history',
       '/shows/history/2030',
       '/shows/history/2029',
@@ -2296,7 +2397,7 @@ describe('the pages in Spanish', () => {
     assert.match(html, /<html lang="es"/);
     assert.match(html, /<title>No encontrado » High for This<\/title>/);
     assert.deepEqual(titles(html), ['¡Uy! ¡No encontrado!']);
-    assert.match(textOf(html), /Ir al inicio → Calendario completo →/);
+    assert.match(textOf(html), /Ir al inicio → Todos los conciertos →/);
     assert.deepEqual(
       linksOut(html, 'es'),
       LOCALES.filter((locale) => locale !== 'es').map((locale) => inLocale('/no/such/page', locale))
@@ -2384,7 +2485,7 @@ describe('the pages in French', () => {
     assert.match(missing.html, /<title>Introuvable » High for This<\/title>/);
     assert.deepEqual(titles(missing.html), ['Aïe ! Introuvable !']);
     assert.ok(missing.html.includes(`Aïe${noBreak}! Introuvable${noBreak}!`));
-    assert.match(textOf(missing.html), /Retour à l’accueil → Calendrier complet →/);
+    assert.match(textOf(missing.html), /Retour à l’accueil → Tous les concerts →/);
   });
 });
 

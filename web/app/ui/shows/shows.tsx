@@ -104,7 +104,12 @@ interface TableProps {
   previousYear?: number;
   /** Without each show's venue: on the venue's own page, every show's is the same */
   hideVenue?: boolean;
+  /** With each day's first show a place on the page to link to, as the calendar's days do */
+  linkedDays?: boolean;
 }
+
+/** A day's place on the page, in a table with `linkedDays` */
+export const dayId = (day: string) => `day-${day}`;
 
 /** A language's table, with its venue under the artist on small screens. */
 export function Shows(handle: Handle<Pick<TableProps, 'shows' | 'hideVenue'>>) {
@@ -112,8 +117,8 @@ export function Shows(handle: Handle<Pick<TableProps, 'shows' | 'hideVenue'>>) {
   return () => <ShowsTable {...handle.props} t={t} locale={locale} />;
 }
 
-/** By date, and shows on the same date by their first artist */
-const byDate =
+/** By date, and shows on the same date by their time, then their first artist */
+export const byDate =
   (newestFirst: boolean) =>
   ({ node: a }: ShowEdge, { node: b }: ShowEdge) => {
     const day = a.schedule.localDate.localeCompare(b.schedule.localDate);
@@ -235,10 +240,11 @@ const laterYearCell = css({ ...yearStyles, paddingTop: '1.5rem' });
 export function ShowsTable(handle: Handle<TableProps>) {
   return () => {
     const { shows, t, showMonths = true, newestFirst = false, previousYear } = handle.props;
-    const { hideVenue, locale = DEFAULT_LOCALE } = handle.props;
+    const { hideVenue, linkedDays, locale = DEFAULT_LOCALE } = handle.props;
     if (!shows.edges.length) return null;
     let year = previousYear;
     let month: number | undefined;
+    let day: string | undefined;
     const sorted = shows.edges.toSorted(byDate(newestFirst));
     // The date, the show and, unless it's left out, the venue
     const names = [t('shows.columns.date'), t('shows.columns.show')];
@@ -269,8 +275,11 @@ export function ShowsTable(handle: Handle<TableProps>) {
       if (newMonth) rows.push(monthHeader(d.monthName, d.year, columns));
       year = d.year;
       month = d.month;
+      const { localDate } = node.schedule;
+      const id = linkedDays && day !== localDate ? dayId(localDate) : undefined;
+      day = localDate;
       rows.push(
-        <tr key={node.id} mix={rowStyle}>
+        <tr key={node.id} id={id} mix={rowStyle}>
           <td mix={dateCell}>{d.formatted}</td>
           <td mix={cellStyle}>
             <div mix={showCell}>

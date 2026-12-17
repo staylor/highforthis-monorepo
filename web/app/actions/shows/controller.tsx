@@ -3,6 +3,8 @@ import { css } from 'remix/component';
 import { createRedirectResponse } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
+import { calendarDate } from '@highforthis/shared/time';
+
 import {
   loadRootData,
   prefetchRootData,
@@ -10,6 +12,7 @@ import {
   renderPage,
   siteUrl,
 } from '#/actions/render-page.tsx';
+import { monthFrom } from '#/lib/month.ts';
 import { artworkImage, ogCardImage } from '#/lib/shared-images.ts';
 import { breadcrumbs, musicEvent } from '#/lib/structured-data.ts';
 import { isYear } from '#/lib/year.ts';
@@ -31,10 +34,12 @@ import {
   formatArtists,
   formatDay,
   formatClock,
+  formatMonth,
   formatShowDay,
   formatToday,
 } from '#/ui/shows/utils.ts';
 
+import { calendarMonths, CalendarPage } from './calendar.tsx';
 import {
   HISTORY_PAGE_SIZE,
   HistoryPage,
@@ -126,8 +131,46 @@ export default createController(routes.shows, {
       },
     },
 
-    // The calendar's shows, as a list, were the calendar's own page under another path. A link
-    // to it goes to the calendar for good.
+    calendar: {
+      middleware: prefetch,
+      async handler(context) {
+        const { t, locale, pages } = context;
+        const { year, month } = context.params;
+        const asked = year && month ? monthFrom(year, month) : undefined;
+        if (year && !asked) {
+          return renderNotFound(context);
+        }
+        const [upcoming, root] = await Promise.all([
+          everyUpcomingShow(context.gql),
+          loadRootData(context),
+        ]);
+        const shows = upcoming?.edges ?? [];
+        const today = calendarDate(Date.now()).toString();
+        const { first, last } = calendarMonths(shows, today);
+        // The first month is at the calendar's own address alone, and a link to one that's over, or
+        // after the last show, goes there too. Not for good: the first month is another in time.
+        if (asked && (asked <= first || asked > last)) {
+          return createRedirectResponse(pages.shows.calendar.href(), 302);
+        }
+        const title = asked
+          ? t('shows.calendarIn', { month: formatMonth({ localDate: `${asked}-01` }, locale) })
+          : t('shows.calendar');
+        return renderPage(
+          context,
+          <CalendarPage shows={shows} month={asked ?? first} today={today} />,
+          {
+            title,
+            description: t('shows.calendarDescription'),
+            image: ogCardImage(siteUrl(context, root), locale, 'shows', title),
+            // A month's page goes when the month does
+            noindex: asked !== undefined,
+          }
+        );
+      },
+    },
+
+    // The list had this path too, when the shows were also in a grid. A link to it goes to the list
+    // for good.
     list(context) {
       return createRedirectResponse(context.pages.shows.index.href(), 301);
     },

@@ -924,6 +924,11 @@
     "search.viewAll": {
       "sameAs": "viewAll"
     },
+    "shows.all": {
+      "en": "All Shows",
+      "es": "Todos los conciertos",
+      "fr": "Tous les concerts"
+    },
     "shows.at": {
       "en": "{name} at {venue}",
       "es": "{name} en {venue}",
@@ -1001,6 +1006,21 @@
       "es": "Conciertos por año",
       "fr": "Concerts par année"
     },
+    "shows.calendar": {
+      "en": "Shows > Calendar",
+      "es": "Conciertos > Calendario",
+      "fr": "Concerts > Calendrier"
+    },
+    "shows.calendarDescription": {
+      "en": "The shows we recommend in New York City and beyond, on a calendar: who's playing, where, and when.",
+      "es": "Los conciertos que recomendamos en Nueva York y más allá, en un calendario: quién toca, dónde y cuándo.",
+      "fr": "Les concerts que nous recommandons à New York et au-delà, sur un calendrier : qui joue, où et quand."
+    },
+    "shows.calendarIn": {
+      "en": "Shows > {month}",
+      "es": "Conciertos > {month}",
+      "fr": "Concerts > {month}"
+    },
     "shows.columns.date": {
       "en": "Date",
       "es": "Fecha",
@@ -1033,11 +1053,6 @@
       "en": "{show} on {date} at {time}.",
       "es": "{show}, el {date}, {time}",
       "fr": "{show}, le {date} à {time}."
-    },
-    "shows.fullCalendar": {
-      "en": "Full Calendar",
-      "es": "Calendario completo",
-      "fr": "Calendrier complet"
     },
     "shows.heading": {
       "sameAs": "shows"
@@ -1076,6 +1091,16 @@
       "es": "Conciertos de {year} > Historial",
       "fr": "Concerts de {year} > Historique"
     },
+    "shows.monthEmpty": {
+      "en": "No recommended shows this month.",
+      "es": "No hay conciertos recomendados este mes.",
+      "fr": "Aucun concert recommandé ce mois-ci."
+    },
+    "shows.months": {
+      "en": "Months",
+      "es": "Meses",
+      "fr": "Mois"
+    },
     "shows.more": {
       "en": "More Shows",
       "es": "Más conciertos",
@@ -1092,6 +1117,11 @@
     "shows.nav.label": {
       "sameAs": "shows"
     },
+    "shows.nav.list": {
+      "en": "List",
+      "es": "Lista",
+      "fr": "Liste"
+    },
     "shows.nav.stats": {
       "sameAs": "stats"
     },
@@ -1099,6 +1129,22 @@
       "en": "No recommended shows at this time. Please check back soon.",
       "es": "Por ahora no hay conciertos recomendados. Vuelve pronto.",
       "fr": "Aucun concert recommandé pour le moment. Revenez bientôt."
+    },
+    "shows.onDay": {
+      "en": {
+        "one": "{date}: {count} show",
+        "other": "{date}: {count} shows"
+      },
+      "es": {
+        "one": "{date}: {count} concierto",
+        "many": "{date}: {count} de conciertos",
+        "other": "{date}: {count} conciertos"
+      },
+      "fr": {
+        "one": "{date} : {count} concert",
+        "many": "{date} : {count} de concerts",
+        "other": "{date} : {count} concerts"
+      }
     },
     "shows.recommended": {
       "sameAs": "recommendedShows"

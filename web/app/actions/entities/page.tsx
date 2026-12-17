@@ -57,7 +57,7 @@ function Upcoming(handle: Handle<{ shows?: ShowsGrid_ShowsFragment | null; hideV
         <SectionHeader
           label={t('shows.recommended')}
           viewAllLink={pages.shows.index.href()}
-          viewAllText={t('shows.fullCalendar')}
+          viewAllText={t('shows.all')}
         />
         <Shows shows={shows} hideVenue={hideVenue} />
       </section>

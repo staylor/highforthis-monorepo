@@ -178,6 +178,7 @@ export async function sitemapEntries(gql: GraphQLClient): Promise<SitemapEntry[]
   return [
     { path: routes.home.href() },
     { path: routes.shows.index.href() },
+    { path: routes.shows.calendar.href() },
     { path: routes.shows.history.href() },
     ...years(seen.attended?.years).map((year) => ({
       path: routes.shows.history.href({ year: String(year) }),

@@ -109,6 +109,25 @@ export function formatMonth(schedule: { localDate: string }, locale: Locale) {
   return heading(format(locale, fields, utcDay(plainDate(schedule.localDate))), locale);
 }
 
+// Newer than TypeScript's own types
+interface WeekInfo {
+  getWeekInfo(): { firstDay: number };
+}
+
+/** The day a language's week starts on, from 1 for Monday to 7 for Sunday */
+export const firstDayOfWeek = (locale: Locale) =>
+  (new Intl.Locale(FORMATS[locale]) as Intl.Locale & WeekInfo).getWeekInfo().firstDay;
+
+/** The days of the week over a calendar's columns, from the day a language's week starts on */
+export function formatWeekdays(locale: Locale) {
+  return Array.from({ length: 7 }, (_, index) => {
+    // January 1, 2001 was a Monday
+    const value = utcDay({ year: 2001, month: 1, day: firstDayOfWeek(locale) + index });
+    const name = (weekday: 'short' | 'long') => heading(format(locale, { weekday }, value), locale);
+    return { short: name('short'), long: name('long') };
+  });
+}
+
 /** The day it is where the site's shows are, as a sentence has it: Friday, June 14 */
 export function formatToday(locale: Locale) {
   // The day's own date, read off New York's clocks

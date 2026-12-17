@@ -194,7 +194,7 @@ export function renderNotFound(context: AppContext) {
         {t('error.home')} →
       </Link>
       <Link href={pages.shows.index.href()} mix={secondary}>
-        {t('shows.fullCalendar')} →
+        {t('shows.all')} →
       </Link>
     </ErrorScreen>,
     { title: t('notFound.title'), status: 404 }

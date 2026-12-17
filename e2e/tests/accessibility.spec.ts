@@ -36,7 +36,7 @@ async function expectAccessible(page: Page, label: string) {
 /** Picks one seeded detail path of each kind from /sitemap.xml. */
 async function sampleDetailPaths(xml: string) {
   const prefixes = ['/post/', '/artist/', '/venue/', '/video/', '/podcast/', '/shows/'] as const;
-  const skip = ['/shows/history', '/shows/stats'];
+  const skip = ['/shows/calendar', '/shows/history', '/shows/stats'];
   const picked = new Map<string, string>();
 
   for (const [, loc] of xml.matchAll(/<loc>([^<]+)<\/loc>/g)) {
@@ -67,6 +67,7 @@ test.describe('public site accessibility', () => {
     const paths = [
       '/',
       '/shows',
+      '/shows/calendar',
       '/shows/history',
       '/shows/stats/artist',
       '/shows/stats/venue',
@@ -93,6 +94,7 @@ test.describe('public site accessibility', () => {
     for (const path of [
       '/',
       '/shows',
+      '/shows/calendar',
       '/shows/stats/artist',
       '/posts',
       '/videos',
@@ -129,6 +131,7 @@ test.describe('public site accessibility', () => {
     const englishPaths = [
       '/',
       '/shows',
+      '/shows/calendar',
       '/shows/history',
       '/shows/stats/artist',
       '/shows/stats/venue',
@@ -237,6 +240,7 @@ test.describe('public site accessibility', () => {
     for (const path of [
       '/',
       '/shows',
+      '/shows/calendar',
       '/shows/stats/artist',
       '/shows/stats/venue',
       '/posts',
