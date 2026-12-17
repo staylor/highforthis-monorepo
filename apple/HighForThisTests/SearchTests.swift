@@ -12,9 +12,9 @@ import Testing
 struct SearchTests {
     private struct Failure: Error {}
 
-    /// A search that found artists with these names, and the first of this many videos.
+    /// A search that found artists with these names, the first of this many posts, and one video if it's to have one.
     private nonisolated static func results(
-        artists: [String] = [], videoCount: Int = 0, fuzzy: Bool = false
+        artists: [String] = [], postCount: Int = 0, hasVideo: Bool = false, fuzzy: Bool = false
     ) async -> SearchQuery.Data.Search {
         await SearchQuery.Data.Search.from(
             Mock<SearchResults>(
@@ -22,15 +22,16 @@ struct SearchTests {
                     count: artists.count, edges: artists.map { Mock(node: Mock(id: $0, name: $0, slug: $0)) }, pageInfo: Mock()),
                 fuzzy: fuzzy,
                 podcasts: Mock(count: 0, edges: [], pageInfo: Mock()),
-                posts: Mock(count: 0, edges: [], pageInfo: Mock()),
+                posts: Mock(
+                    count: postCount,
+                    edges: (0..<min(postCount, 1)).map { _ in Mock(node: Mock(id: "post", slug: "wilco", title: "Wilco")) },
+                    pageInfo: Mock(endCursor: "0", hasNextPage: postCount > 1)),
                 shows: Mock(count: 0, edges: [], pageInfo: Mock()),
                 venues: Mock(count: 0, edges: [], pageInfo: Mock()),
                 videos: Mock(
-                    count: videoCount,
-                    edges: (0..<min(videoCount, 1)).map { _ in
-                        Mock(node: Mock(dataId: "v", id: "video", thumbnails: [], title: "Wilco"))
-                    },
-                    pageInfo: Mock(endCursor: "0", hasNextPage: videoCount > 1))))
+                    count: hasVideo ? 1 : 0,
+                    edges: hasVideo ? [Mock(node: Mock(dataId: "v", id: "video", thumbnails: [], title: "Wilco"))] : [],
+                    pageInfo: Mock())))
     }
 
     private static func matches(_ name: String, fuzzy: Bool = false) async -> SearchMatches {
@@ -43,10 +44,15 @@ struct SearchTests {
 
     // MARK: What it asks for
 
-    @Test func `A search asks for a few of every kind`() {
+    @Test func `A search asks for a few of every kind the device has a screen for`() {
         let query = SearchQuery(preview: "wilco")
         #expect(query.query == "wilco")
-        #expect([query.artists, query.venues, query.shows, query.videos, query.posts, query.podcasts].allSatisfy { $0 == 4 })
+        #expect([query.artists, query.venues, query.shows, query.posts, query.podcasts].allSatisfy { $0 == 4 })
+        #if os(tvOS)
+        #expect(query.videos == 0)
+        #else
+        #expect(query.videos == 4)
+        #endif
         #expect(query.after == .none)
     }
 
@@ -60,18 +66,28 @@ struct SearchTests {
     // MARK: What it found
 
     @Test func `Only the kinds that found something are listed, in the website's order`() async {
-        let matches = SearchMatches(await Self.results(artists: ["wilco"], videoCount: 7))
+        let matches = SearchMatches(await Self.results(artists: ["wilco"], postCount: 7))
 
-        #expect(matches.groups.map(\.kind) == [.artists, .videos])
+        #expect(matches.groups.map(\.kind) == [.artists, .posts])
         #expect(matches.groups.map(\.count) == [1, 7])
         // Only the kind that has more than it showed links to the rest.
         #expect(matches.groups.map(\.hasMore) == [false, true])
     }
 
-    @Test func `A page of one kind says where the next starts`() async {
-        let page = await Self.results(videoCount: 7).page(of: .videos)
+    @Test func `Videos are listed everywhere but on Apple TV, which can't open them`() async {
+        let matches = SearchMatches(await Self.results(artists: ["wilco"], hasVideo: true))
 
-        #expect(page.items.map(\.id) == ["video"])
+        #if os(tvOS)
+        #expect(matches.groups.map(\.kind) == [.artists])
+        #else
+        #expect(matches.groups.map(\.kind) == [.artists, .videos])
+        #endif
+    }
+
+    @Test func `A page of one kind says where the next starts`() async {
+        let page = await Self.results(postCount: 7).page(of: .posts)
+
+        #expect(page.items.map(\.id) == ["post"])
         #expect(page.endCursor == "0")
         #expect(page.hasNextPage)
     }
