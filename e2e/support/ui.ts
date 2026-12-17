@@ -57,3 +57,19 @@ export async function deleteRow(page: Page, row: Locator) {
 export async function hydrated(page: Page) {
   await expect(page.locator('html[data-hydrated]')).toHaveCount(1);
 }
+
+/** Stands in for the site the map of the shows comes from, with a map that has nothing on it. */
+export async function stubMap(page: Page) {
+  await page.route('https://tiles.openfreemap.org/**', (route) =>
+    new URL(route.request().url()).pathname.startsWith('/styles/')
+      ? route.fulfill({
+          json: {
+            version: 8,
+            glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+            sources: {},
+            layers: [],
+          },
+        })
+      : route.abort()
+  );
+}

@@ -40,9 +40,9 @@ import { TRANSLATED_LOCALES } from './lib/locales.ts';
 import { tracedMatcher } from './lib/tracing.ts';
 import {
   graphql,
-  openObserveBundles,
   proxies,
   translations,
+  vendorBundles,
   withoutTrailingSlash,
 } from './middleware/app.ts';
 import { errorPage } from './middleware/error-page.tsx';
@@ -56,7 +56,7 @@ const publicEntries = new Set(readdirSync('./public'));
 const inPublic = (path: string) => publicEntries.has(path.split('/', 1)[0]);
 
 // Add the security headers, time each request, reject WordPress probes, compress, serve public/
-// and the OpenObserve SDK bundles, forward API paths to GraphQL, send a path with a slash at its
+// and the prebuilt libraries, forward API paths to GraphQL, send a path with a slash at its
 // end to the path without, then render, with a policy for each page's scripts. HTTP logging stays
 // on the Node server in server.ts, because pino-http needs Node's req/res. The matcher names each
 // request's trace span after the route that matched it.
@@ -80,7 +80,7 @@ export const router = createRouter({
         filter: inPublic,
       })
     ),
-    timed('openObserveBundles', openObserveBundles()),
+    timed('vendorBundles', vendorBundles()),
     timed('proxies', proxies()),
     timed('trailingSlash', withoutTrailingSlash()),
     timed('graphql', graphql()),

@@ -8,15 +8,18 @@ import { adminToken } from '#/lib/admin/session.ts';
 import { createGraphQLClient, graphqlHost, type GraphQLClient } from '#/lib/graphql.ts';
 import { getT, type SiteTFunction } from '#/lib/i18n.ts';
 import { localeOf, type Locale } from '#/lib/locales.ts';
+import { mapLibraryFiles } from '#/lib/maplibre-bundle.ts';
 import { openObserveBundleFiles } from '#/lib/openobserve-bundles.ts';
 import { pagesIn, type Pages } from '#/routes.ts';
 
 import { sameOrigin } from './admin.ts';
 
-/** Serves the OpenObserve SDK bundles, and only those files, from their packages. */
-export function openObserveBundles(): Middleware {
+const vendorFiles = new Map([...openObserveBundleFiles, ...mapLibraryFiles]);
+
+/** Serves the OpenObserve SDK bundles and MapLibre, and only those files, from their packages. */
+export function vendorBundles(): Middleware {
   return (context, next) => {
-    const path = openObserveBundleFiles.get(context.url.pathname);
+    const path = vendorFiles.get(context.url.pathname);
     const { method } = context.request;
     if (!path || (method !== 'GET' && method !== 'HEAD')) {
       return next();

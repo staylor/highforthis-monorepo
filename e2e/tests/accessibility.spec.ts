@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 
 import { expect, test } from '../support/test.ts';
-import { hydrated } from '../support/ui.ts';
+import { hydrated, stubMap } from '../support/ui.ts';
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -36,7 +36,7 @@ async function expectAccessible(page: Page, label: string) {
 /** Picks one seeded detail path of each kind from /sitemap.xml. */
 async function sampleDetailPaths(xml: string) {
   const prefixes = ['/post/', '/artist/', '/venue/', '/video/', '/podcast/', '/shows/'] as const;
-  const skip = ['/shows/calendar', '/shows/history', '/shows/stats'];
+  const skip = ['/shows/calendar', '/shows/history', '/shows/map', '/shows/stats'];
   const picked = new Map<string, string>();
 
   for (const [, loc] of xml.matchAll(/<loc>([^<]+)<\/loc>/g)) {
@@ -54,6 +54,7 @@ async function sampleDetailPaths(xml: string) {
 test.describe('public site accessibility', () => {
   // Public pages and /login are audited as a signed-out visitor
   test.use({ storageState: { cookies: [], origins: [] } });
+  test.beforeEach(({ page }) => stubMap(page));
 
   test('meets WCAG 2.2 AA across public routes and seeded detail pages', async ({
     page,
@@ -68,6 +69,7 @@ test.describe('public site accessibility', () => {
       '/',
       '/shows',
       '/shows/calendar',
+      '/shows/map',
       '/shows/history',
       '/shows/stats/artist',
       '/shows/stats/venue',
@@ -95,6 +97,7 @@ test.describe('public site accessibility', () => {
       '/',
       '/shows',
       '/shows/calendar',
+      '/shows/map',
       '/shows/stats/artist',
       '/posts',
       '/videos',
@@ -118,6 +121,33 @@ test.describe('public site accessibility', () => {
     await expectAccessible(page, '/shows (mobile menu open)');
   });
 
+  test('meets WCAG 2.2 AA and reflows with shows on the calendar and the map', async ({
+    page,
+    upcoming,
+  }) => {
+    for (const { path, shown } of [
+      { path: '/shows', shown: page.getByText(upcoming.venues[0]) },
+      { path: '/shows/calendar', shown: page.getByText(upcoming.venues[0]) },
+      { path: '/shows/map', shown: page.getByRole('button', { name: 'Zoom in' }) },
+    ]) {
+      for (const width of [1280, 320]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto(path);
+        await expect(shown.filter({ visible: true }).first()).toBeVisible();
+        for (const look of ['light', 'dark', 'forced-colors']) {
+          await page.emulateMedia({ forcedColors: look === 'forced-colors' ? 'active' : 'none' });
+          await page.evaluate(
+            (dark) => document.documentElement.classList.toggle('dark', dark),
+            look === 'dark'
+          );
+          await expectAccessible(page, `${path} (${look}, ${width}px)`);
+        }
+        const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+        expect(scrollWidth, `${path} at ${width}px`).toBeLessThanOrEqual(width);
+      }
+    }
+  });
+
   test('reflows cleanly at 320px width (WCAG 1.4.10) across every public and detail route in en, es, and fr', async ({
     page,
     request,
@@ -132,6 +162,7 @@ test.describe('public site accessibility', () => {
       '/',
       '/shows',
       '/shows/calendar',
+      '/shows/map',
       '/shows/history',
       '/shows/stats/artist',
       '/shows/stats/venue',
@@ -241,6 +272,7 @@ test.describe('public site accessibility', () => {
       '/',
       '/shows',
       '/shows/calendar',
+      '/shows/map',
       '/shows/stats/artist',
       '/shows/stats/venue',
       '/posts',

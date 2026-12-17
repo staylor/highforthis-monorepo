@@ -11,6 +11,7 @@ import {
   TRANSLATED_LOCALES,
   type Locale,
 } from '#/lib/locales.ts';
+import { mapLibrary } from '#/lib/maplibre-bundle.ts';
 import { router } from '#/router.ts';
 import { routes } from '#/routes.ts';
 
@@ -1223,6 +1224,78 @@ describe('the calendar', () => {
   });
 });
 
+describe('the map', () => {
+  const sphere = {
+    id: 'v2',
+    name: 'Sphere',
+    slug: 'sphere',
+    city: 'Las Vegas',
+    state: 'NV',
+    coordinates: { latitude: 36.12, longitude: -115.16 },
+  };
+  const ballroom = {
+    ...bowery,
+    city: 'New York',
+    state: 'NY',
+    coordinates: { latitude: 40.72, longitude: -73.99 },
+  };
+  const at = (venue: object, ...args: Parameters<typeof show>) => {
+    const edge = show(...args);
+    return { ...edge, node: { ...edge.node, venue } };
+  };
+  const ShowsMap = {
+    shows: {
+      edges: [
+        at(sphere, 's1', { localDate: '2030-09-02' }, [spoon]),
+        at(ballroom, 's2', { localDate: '2030-07-04' }, [wilco]),
+        at(ballroom, 's3', { localDate: '2030-06-14' }, [spoon]),
+      ],
+      pageInfo: {},
+    },
+  };
+
+  it('lists the venues by area, each with its next show, under the map', async (t) => {
+    stubGraphQL(t, { App, ShowsMap });
+    const { status, html } = await page(routes.shows.map.href());
+    assert.equal(status, 200);
+    assert.match(html, /<title>Shows &gt; Map » High for This<\/title>/);
+    assert.equal(canonical(html), 'https://highforthis.com/shows/map');
+    assert.match(html, /<a href="\/shows\/map" aria-current="page"[^>]*>Map<\/a>/);
+    assert.match(
+      textOf(html),
+      /2 venues .*New York 2 shows Bowery Ballroom New York, NY 2 shows · Next: June 14, 2030 Las Vegas 1 show Sphere Las Vegas, NV 1 show · Next: September 2, 2030/
+    );
+    assert.match(link(html, '/venue/sphere') ?? '', /Sphere/);
+    // A button for each area, and what the browser draws the map with
+    assert.match(textOf(html), /New York \(2\) Las Vegas \(1\)/);
+    assert.ok(html.includes(mapLibrary.script));
+  });
+
+  it("is in the page's language", async (t) => {
+    stubGraphQL(t, { App, ShowsMap });
+    const { html } = await page(routes.fr.shows.map.href());
+    assert.match(textOf(html), /2 salles .*Prochain : 14 juin 2030/);
+    assert.ok(link(html, '/fr/venue/sphere'));
+  });
+
+  it("lists a venue that isn't on the map, and has no map without one that is", async (t) => {
+    const unplaced = { ...ballroom, coordinates: null };
+    const edges = [at(unplaced, 's1', { localDate: '2030-06-14' }, [wilco])];
+    stubGraphQL(t, { App, ShowsMap: { shows: { edges, pageInfo: {} } } });
+    const { html } = await page(routes.shows.map.href());
+    assert.match(textOf(html), /New York 1 show Bowery Ballroom/);
+    assert.ok(!html.includes(mapLibrary.script));
+  });
+
+  it('says so when there are no shows', async (t) => {
+    stubGraphQL(t, { App, ShowsMap: { shows: { edges: [], pageInfo: {} } } });
+    const { status, html } = await page(routes.shows.map.href());
+    assert.equal(status, 200);
+    assert.match(textOf(html), /0 venues .*No recommended shows/);
+    assert.ok(!html.includes(mapLibrary.script));
+  });
+});
+
 describe('shows', () => {
   it('lists the recommended shows in date order, under their years and months', async (t) => {
     const operations = stubGraphQL(t, { App, Shows: { shows } });
@@ -1237,6 +1310,7 @@ describe('shows', () => {
     // The shows' other pages are a tab away: the history, and the stats
     assert.match(html, /<a href="\/shows" aria-current="page"[^>]*>List<\/a>/);
     assert.match(link(html, '/shows/calendar') ?? '', /Calendar/);
+    assert.match(link(html, '/shows/map') ?? '', /Map/);
     assert.match(link(html, '/shows/history') ?? '', /History/);
     assert.match(link(html, '/shows/stats/artist') ?? '', /Stats/);
     assert.deepEqual(operations.find((op) => op.operationName === 'Shows')?.variables, {
@@ -2141,6 +2215,7 @@ describe('what a search engine finds', () => {
       '/',
       '/shows',
       '/shows/calendar',
+      '/shows/map',
       '/shows/history',
       '/shows/history/2030',
       '/shows/history/2029',
@@ -2528,6 +2603,7 @@ describe('sitemap crawl and hreflang reciprocity', () => {
       },
       SitemapVideos: { videos: singleVideoPage },
       SitemapShows: { shows: singleShowPage },
+      ShowsMap: { shows: singleShowPage },
       SitemapPodcasts: {
         podcasts: {
           edges: [{ cursor: 'cursor-e1', node: { id: 'e1' } }],

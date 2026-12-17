@@ -48,6 +48,7 @@ import {
   showsHistoryQuery,
 } from './history.tsx';
 import { everyUpcomingShow } from './lists.ts';
+import { MapPage, venuesWithShows } from './map.tsx';
 import { LEADERS, StatsPage, showStatsQuery } from './stats.tsx';
 
 const showQuery = gql`
@@ -166,6 +167,23 @@ export default createController(routes.shows, {
             noindex: asked !== undefined,
           }
         );
+      },
+    },
+
+    map: {
+      middleware: prefetch,
+      async handler(context) {
+        const { t } = context;
+        const [venues, root] = await Promise.all([
+          venuesWithShows(context.gql),
+          loadRootData(context),
+        ]);
+        const title = t('shows.map');
+        return renderPage(context, <MapPage venues={venues} />, {
+          title,
+          description: t('shows.mapDescription'),
+          image: ogCardImage(siteUrl(context, root), context.locale, 'shows', title),
+        });
       },
     },
 
