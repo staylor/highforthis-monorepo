@@ -71,6 +71,8 @@ const asked = (text: string) => sql`
  * with the most shows, and the newest of everything else.
  *
  * A show goes by who played, and has its venue, city and year, so "phoenix toronto 2025" finds one.
+ * Every word has to be in the name and place, or in the prose, so a post's prose has the artists it's
+ * tagged with too: a search can have one of them and a word of the post's.
  * Drafts aren't here, nor a show's notes, which only an admin sees, nor the artists and venues
  * marked to exclude from search. Their shows are.
  */
@@ -108,7 +110,8 @@ const documents = sql`
 
       union all
       select 'post', p.id, p.title, coalesce(string_agg(a.name, ' '), ''),
-        concat_ws(' ', p.title, p.summary, p."contentBody"), extract(epoch from p.date)
+        concat_ws(' ', p.title, string_agg(a.name, ' '), p.summary, p."contentBody"),
+        extract(epoch from p.date)
       from "Post" p
       left join "PostArtist" pa on pa."postId" = p.id
       left join "Artist" a on a.id = pa."artistId"
