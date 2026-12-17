@@ -68,9 +68,9 @@ class PendingLoads<Request, Value> {
         return published
     }
 
-    fun reset() {
+    /** Drops the answers to what's loading, and keeps the generation of what has loaded. */
+    fun abandon() {
         pending.clear()
         completed = null
-        settledGeneration = null
     }
 }

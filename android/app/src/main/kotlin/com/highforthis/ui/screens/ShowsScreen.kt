@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Mic
@@ -40,6 +41,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.highforthis.api.fragment.ShowList_show
 import com.highforthis.core.R
@@ -67,7 +69,7 @@ import com.highforthis.ui.components.LoadingStateView
 import com.highforthis.ui.components.RetryBanner
 import com.highforthis.ui.components.RowLabel
 import com.highforthis.ui.components.SectionHeading
-import com.highforthis.ui.components.SettingsMenu
+import com.highforthis.ui.components.TabActions
 import com.highforthis.ui.components.YearFilterButton
 import com.highforthis.ui.components.isLargeText
 import com.highforthis.ui.components.withoutBottom
@@ -87,6 +89,7 @@ fun ShowsScreen(
     retainedFeed: ShowFeed? = null,
     headerName: String? = null,
     selectedShowId: String? = null,
+    onSearch: (() -> Unit)? = null,
     onBack: (() -> Unit)? = null,
 ) {
     val feed =
@@ -128,7 +131,14 @@ fun ShowsScreen(
                 title = {
                     Column(modifier = Modifier.graphicsLayer { alpha = barTitleAlpha }) {
                         Text(
-                            text = headerName ?: listTitle,
+                            // With every button a phone's bar can have, only the tab's shorter name has room beside them.
+                            text = headerName ?: if (showStatsAction) stringResource(R.string.show_history) else listTitle,
+                            autoSize =
+                                if (showStatsAction) {
+                                    TextAutoSize.StepBased(minFontSize = 16.sp, maxFontSize = MaterialTheme.typography.titleLarge.fontSize)
+                                } else {
+                                    null
+                                },
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -169,7 +179,7 @@ fun ShowsScreen(
                         }
                     }
                     if (onBack == null) {
-                        SettingsMenu()
+                        TabActions(onSearch)
                     }
                 },
             )

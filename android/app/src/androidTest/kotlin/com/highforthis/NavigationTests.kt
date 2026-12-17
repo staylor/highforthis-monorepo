@@ -9,7 +9,9 @@ import android.content.res.Configuration
 import android.os.Build
 import android.os.LocaleList
 import android.os.Looper
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.util.DisplayMetrics
 import android.view.KeyEvent
 import android.view.KeyboardShortcutGroup
 import androidx.activity.compose.setContent
@@ -52,6 +54,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
@@ -300,13 +303,13 @@ class NavigationTests {
                 HighForThisTheme {
                     var selected by remember { mutableStateOf(TopTab.SHOWS) }
                     Box {
-                        AppNavigationRail(selected, { selected = it }, Modifier.height(320.dp))
+                        AppNavigationRail(TopTab.entries, selected, { selected = it }, Modifier.height(320.dp))
                     }
                 }
             }
         }
 
-        for (tab in listOf("tab-stats", "tab-shows")) {
+        for (tab in listOf("tab-search", "tab-shows")) {
             composeRule
                 .onNodeWithTag(tab)
                 .performScrollTo()
@@ -468,18 +471,10 @@ class NavigationTests {
     }
 
     /**
-     * Turns the device, if it isn't on its side already, and waits for the activity that starts for it. Compose's own
-     * waiting has no end if it begins on a window that is closing.
+     * Waits for the activity that takes the place of [before]. Compose's own waiting has no end if it begins on a window
+     * that is closing.
      */
-    private fun turnToLandscape() {
-        var turned: MainActivity? = null
-        scenario!!.onActivity {
-            if (it.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE) {
-                turned = it
-                it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-            }
-        }
-        val before = turned ?: return
+    private fun waitForRestart(before: MainActivity) {
         val deadline = SystemClock.uptimeMillis() + 10_000L
         var hasRestarted = false
         while (!hasRestarted) {
@@ -490,6 +485,18 @@ class NavigationTests {
                 hasRestarted = before.isDestroyed && resumed.any { it is MainActivity }
             }
         }
+    }
+
+    /** Turns the device, if it isn't on its side already, and waits for the activity that starts for it. */
+    private fun turnToLandscape() {
+        var turned: MainActivity? = null
+        scenario!!.onActivity {
+            if (it.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE) {
+                turned = it
+                it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            }
+        }
+        turned?.let(::waitForRestart)
     }
 
     /** On its side, a phone is wide enough for the tabs to move to a rail, and for the lists to be in another layout. */
@@ -568,8 +575,10 @@ class NavigationTests {
             val keys = groups.flatMap { it.items }.associate { it.keycode to it.label.toString() }
             assertEquals("Shows", keys[KeyEvent.KEYCODE_1])
             assertEquals("History", keys[KeyEvent.KEYCODE_5])
-            val hasStatsTab = activity.resources.configuration.screenWidthDp >= 600
+            val window = activity.resources.configuration
+            val hasStatsTab = window.screenWidthDp >= 600
             assertEquals(if (hasStatsTab) "Stats" else null, keys[KeyEvent.KEYCODE_6])
+            assertEquals(if (hasStatsTab && window.screenHeightDp >= 480) "Search" else null, keys[KeyEvent.KEYCODE_7])
             assertEquals("Refresh", keys[KeyEvent.KEYCODE_R])
             assertEquals("Refresh", keys[KeyEvent.KEYCODE_F5])
         }
@@ -651,6 +660,133 @@ class NavigationTests {
         composeRule.onNodeWithTag("year-filter").performClick()
         composeRule.onNodeWithText("2025").performClick()
         waitForTag("show-show-2025-0")
+    }
+
+    /** Search is a tab where the rail has room for it, and elsewhere a button on every tab's first screen. */
+    private fun openSearch() {
+        waitForTag("settings")
+        val hasSearchTab = composeRule.onAllNodesWithTag("tab-search").fetchSemanticsNodes().isNotEmpty()
+        composeRule.onNodeWithTag(if (hasSearchTab) "tab-search" else "open-search").performClick()
+        waitForText("Find an artist, a venue, a city or a year.")
+    }
+
+    private fun search(text: String) {
+        composeRule.onNodeWithTag("search-box").performTextReplacement(text)
+    }
+
+    private fun assertSearched(text: String) {
+        val box = composeRule.onNodeWithTag("search-box").fetchSemanticsNode()
+        assertEquals(text, box.config[SemanticsProperties.EditableText].text)
+    }
+
+    @Test
+    fun searchFindsEveryKindAndKeepsItsResults() {
+        launch()
+        openSearch()
+        search("sample")
+        waitForTag("artist-sample-artist")
+        val found =
+            listOf(
+                "venue-sample-hall",
+                "show-show-2025-3",
+                "video-video-0",
+                "post-post-1",
+                "podcast-podcast-0",
+            )
+        for (tag in found) {
+            topScreensList().performScrollToNode(hasTestTag(tag))
+        }
+
+        // There are six shows, and room here for four.
+        topScreensList().performScrollToNode(hasTestTag("search-all-shows"))
+        composeRule.onNodeWithTag("search-all-shows").performClick()
+        repeat(2) {
+            waitForTag("load-more")
+            topScreensList().performScrollToNode(hasTestTag("load-more"))
+            composeRule.onNodeWithTag("load-more").performClick()
+            composeRule.waitForIdle()
+        }
+        waitForTag("show-show-2025-5")
+
+        goBack()
+        waitForTag("search-all-shows")
+        assertSearched("sample")
+        topScreensList().performScrollToNode(hasTestTag("artist-sample-artist"))
+        composeRule.onNodeWithTag("artist-sample-artist").performClick()
+        waitForText("Artist Website")
+        goBack()
+        waitForTag("artist-sample-artist")
+        assertSearched("sample")
+    }
+
+    @Test
+    fun searchSaysWhenNothingMatches() {
+        launch()
+        openSearch()
+        search("sampel")
+        waitForText("Nothing matches “sampel”. These are the closest names.")
+        waitForTag("artist-sample-artist")
+        composeRule.onNodeWithTag("show-show-2025-0").assertDoesNotExist()
+
+        search("nothing")
+        waitForText("Nothing found for “nothing”. Try an artist, a venue, a city or a year.")
+        composeRule.onNodeWithTag("artist-sample-artist").assertDoesNotExist()
+
+        composeRule.onNodeWithTag("clear-search").performClick()
+        waitForText("Find an artist, a venue, a city or a year.")
+        assertSearched("")
+    }
+
+    @Test
+    fun aSearchThatFailsCanRetry() {
+        launch(fixtureScenario = UITestFixtures.SCENARIO_FAIL_SEARCH_ONCE)
+        openSearch()
+        search("sample")
+        waitForTag("retry-load")
+        composeRule.onNodeWithTag("retry-load").performClick()
+        waitForTag("artist-sample-artist")
+        composeRule.onNodeWithTag("retry-load").assertDoesNotExist()
+    }
+
+    /** Makes the shorter side of the screen [dp] wide, as a phone that folds has two widths. Null is the device's own. */
+    private fun resizeScreen(dp: Int?) {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val screen = instrumentation.targetContext.resources.displayMetrics
+        val density = dp?.let { "${minOf(screen.widthPixels, screen.heightPixels) * DisplayMetrics.DENSITY_DEFAULT / it}" }
+        val output = instrumentation.uiAutomation.executeShellCommand("wm density ${density ?: "reset"}")
+        // The command has finished at the end of its output.
+        val errors = ParcelFileDescriptor.AutoCloseInputStream(output).bufferedReader().use { it.readText() }
+        assertEquals("", errors)
+    }
+
+    /** A folded phone has no room for a Search tab, so the search goes on over the shows. */
+    @Test
+    fun aSearchOutlivesItsTab() {
+        resizeScreen(700)
+        try {
+            launch()
+            waitForTag("tab-search")
+            openSearch()
+            search("sample")
+            waitForTag("artist-sample-artist")
+            composeRule.onNodeWithTag("artist-sample-artist").performClick()
+            waitForText("Artist Website")
+
+            var unfolded: MainActivity? = null
+            checkNotNull(scenario).onActivity { unfolded = it }
+            resizeScreen(400)
+            waitForRestart(checkNotNull(unfolded))
+            waitForText("Artist Website")
+            composeRule.onNodeWithTag("tab-search").assertDoesNotExist()
+            composeRule.onNodeWithTag("tab-shows").assertIsSelected()
+            goBack()
+            waitForTag("artist-sample-artist")
+            assertSearched("sample")
+            goBack()
+            waitForText("Recommended Shows")
+        } finally {
+            resizeScreen(null)
+        }
     }
 
     @Test

@@ -58,6 +58,7 @@ object UITestFixtures {
     const val SCENARIO_EMPTY_YEAR = "emptyYear"
     const val SCENARIO_FAIL_ONCE = "failOnce"
     const val SCENARIO_FAIL_SHOW_ONCE = "failShowOnce"
+    const val SCENARIO_FAIL_SEARCH_ONCE = "failSearchOnce"
     const val SCENARIO_FAIL_NEXT_PAGE_ONCE = "failNextPageOnce"
     const val SCENARIO_GRAPHQL_ERROR = "graphqlError"
     const val SCENARIO_BROKEN_AUDIO = "brokenAudio"
@@ -183,6 +184,7 @@ private class FixtureInterceptor(
             when (scenario) {
                 UITestFixtures.SCENARIO_FAIL_ONCE -> operation == "Shows" && attempt == 1
                 UITestFixtures.SCENARIO_FAIL_SHOW_ONCE -> operation == "Show" && attempt == 1
+                UITestFixtures.SCENARIO_FAIL_SEARCH_ONCE -> operation == "Search" && attempt == 1
                 UITestFixtures.SCENARIO_FAIL_NEXT_PAGE_ONCE -> isNextPage && attempt == 1
                 UITestFixtures.SCENARIO_GRAPHQL_ERROR -> true
                 else -> false
@@ -327,10 +329,52 @@ private class FixtureInterceptor(
                     }
                 }
 
+                "Search" -> {
+                    put("search", searchJson(variables, after))
+                }
+
                 else -> {
                     error("Unknown fixture operation: $operation")
                 }
             }
+        }
+    }
+
+    /**
+     * "nothing" finds nothing, and a misspelled "sampel" only the names most like it. Anything else finds everything:
+     * six shows, more than the search screen has room for, and one or two of the rest.
+     */
+    private fun searchJson(
+        variables: JsonObject,
+        after: String?,
+    ): JsonObject {
+        val query = (variables["query"] as? JsonPrimitive)?.content.orEmpty()
+        val isFuzzy = query.startsWith("sampel", ignoreCase = true)
+
+        fun results(
+            type: String,
+            kind: String,
+            items: List<JsonElement>,
+        ): JsonObject {
+            val size = (variables[kind] as? JsonPrimitive)?.intOrNull ?: 0
+            // A page here has at most two, as the lists' have, so View All has more to load.
+            return connectionJson(
+                type,
+                if (query == "nothing") emptyList() else items,
+                after = after,
+                pageSize = if (size > 4) 2 else size,
+            )
+        }
+
+        return buildJsonObject {
+            put("__typename", "SearchResults")
+            put("fuzzy", isFuzzy)
+            put("artists", results("Artist", "artists", listOf(artistJson())))
+            put("venues", results("Venue", "venues", listOf(venueJson())))
+            put("shows", results("Show", "shows", if (isFuzzy) emptyList() else (0 until 6).map { showJson(it) }))
+            put("videos", results("Video", "videos", if (isFuzzy) emptyList() else listOf(videoJson(0))))
+            put("posts", results("Post", "posts", if (isFuzzy) emptyList() else (0 until 2).map { postJson(it) }))
+            put("podcasts", results("Podcast", "podcasts", if (isFuzzy) emptyList() else listOf(podcastJson(0))))
         }
     }
 
@@ -394,9 +438,10 @@ private class FixtureInterceptor(
         items: List<JsonElement>,
         after: String? = null,
         years: List<Int> = emptyList(),
+        pageSize: Int = 2,
     ): JsonObject {
         val offset = after?.toIntOrNull() ?: 0
-        val page = items.drop(offset).take(2)
+        val page = items.drop(offset).take(pageSize)
         return buildJsonObject {
             put("__typename", "${type}Connection")
             put("count", items.size)
@@ -678,6 +723,7 @@ private class FixtureInterceptor(
             put("id", "post-$index")
             put("slug", "post-$index")
             put("title", "Records Worth Hearing ${index + 1}")
+            put("summary", "The records we keep going back to, and why they reward a second listen.")
             put("date", 1_762_300_800_000.0)
             putJsonArray("featuredMedia") {}
             putJsonObject("editorState") {

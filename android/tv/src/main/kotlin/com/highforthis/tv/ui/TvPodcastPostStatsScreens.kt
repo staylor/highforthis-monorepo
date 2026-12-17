@@ -147,41 +147,18 @@ fun TvPodcastsScreen(
                             }
                         } else {
                             items(items = snapshot.items, key = { it.id }) { podcast ->
-                                val date = remember(podcast.date, locale) { ApiDates.postedDate(podcast.date, locale) }
-                                val length =
-                                    remember(podcast.audio?.duration, locale) {
-                                        PodcastEpisode.formatDuration(podcast.audio?.duration, wide = false, locale = locale)
-                                    }
-                                val eyebrow =
-                                    when {
-                                        date != null && length != null -> stringResource(R.string.date_and_duration, date, length)
-                                        date != null -> date
-                                        else -> length
-                                    }
-                                val preview = remember(podcast.description) { PodcastEpisode.preview(podcast.description) }
-                                TvPlatter(
+                                TvPodcastRow(
+                                    id = podcast.id,
+                                    title = podcast.title,
+                                    date = podcast.date,
+                                    durationSeconds = podcast.audio?.duration,
+                                    description = podcast.description,
                                     onClick = {
                                         focus.leaveFrom(podcast.id)
                                         onNavigate(TvRoute.PodcastDetail(podcast.id, podcast.title))
                                     },
-                                    modifier = Modifier.tvFocusRow(focus, podcast.id).testTag("podcast-${podcast.id}"),
-                                ) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        if (!eyebrow.isNullOrBlank()) {
-                                            TvEyebrow(text = eyebrow)
-                                        }
-                                        Text(text = podcast.title, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                                        if (!preview.isNullOrBlank()) {
-                                            Text(
-                                                text = preview,
-                                                fontSize = 15.sp,
-                                                color = TvColors.OnSurfaceVariant,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
-                                    }
-                                }
+                                    modifier = Modifier.tvFocusRow(focus, podcast.id),
+                                )
                             }
                         }
 
@@ -206,6 +183,37 @@ fun TvPodcastsScreen(
                 modifier = Modifier.padding(horizontal = 48.dp, vertical = 12.dp),
             )
         }
+    }
+}
+
+/** An episode's row, here and among what a search finds. */
+@Composable
+internal fun TvPodcastRow(
+    id: String,
+    title: String,
+    date: Double?,
+    durationSeconds: Double?,
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val locale = LocalLocale.current.platformLocale
+    val posted = remember(date, locale) { ApiDates.postedDate(date, locale) }
+    val length =
+        remember(durationSeconds, locale) {
+            PodcastEpisode.formatDuration(durationSeconds, wide = false, locale = locale)
+        }
+    TvPlatter(onClick = onClick, modifier = modifier.testTag("podcast-$id")) {
+        TvRowWords(
+            title = title,
+            eyebrow =
+                when {
+                    posted != null && length != null -> stringResource(R.string.date_and_duration, posted, length)
+                    posted != null -> posted
+                    else -> length
+                },
+            detail = remember(description) { PodcastEpisode.preview(description) },
+        )
     }
 }
 

@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.LocaleList
 import android.view.KeyEvent
+import android.view.inputmethod.InputMethodManager
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsNode
@@ -30,6 +31,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.requestFocus
 import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
@@ -97,7 +99,7 @@ class TvNavigationTests {
         composeRule.onNodeWithTag("language-system").assertIsSelected()
 
         focusAndSelect("language-es")
-        waitForText("Configuración")
+        waitForText("Conciertos")
         waitForTag("language-es")
         composeRule.onNodeWithTag("language-es").assertIsSelected()
         selectTab("shows")
@@ -105,7 +107,7 @@ class TvNavigationTests {
 
         selectTab("settings")
         focusAndSelect("language-system")
-        waitForText("Settings")
+        waitForText("Shows")
         composeRule.onNodeWithTag("language-system").assertIsSelected()
     }
 
@@ -400,6 +402,97 @@ class TvNavigationTests {
         waitForFocus("retry-load")
         device.pressDPadCenter()
         waitForFocusOnText("November 5, 2025")
+    }
+
+    /** Opens the Search tab and goes down to its box. The test types into that itself, with no keyboard on the screen. */
+    private fun search(text: String) {
+        moveTo("tv-tab-search") { pressDPadRight() }
+        waitForText("Find an artist, a venue, a city or a year.")
+        moveTo("search-box")
+        composeRule.onNodeWithTag("search-box").performTextReplacement(text)
+    }
+
+    @Test
+    fun searchFindsWhatTheAppHasScreensForAndBackReturnsFocusToAResult() {
+        launch()
+        search("sample")
+        waitForTag("artist-sample-artist")
+        open("venue-sample-hall")
+        waitForFocusOnText("123 Music Street")
+        goBack()
+        waitForFocus("venue-sample-hall")
+
+        // There are six shows, and room here for four.
+        open("search-all-shows")
+        waitForFocusOnText("sample")
+        open("load-more")
+        waitForFocus("show-show-2025-2")
+        open("load-more")
+        waitForFocus("show-show-2025-4")
+        device.pressDPadCenter()
+        waitForFocusOnText("November 5, 2025")
+        goBack()
+        waitForFocus("show-show-2025-4")
+        goBack()
+        waitForFocus("search-all-shows")
+
+        // There's no screen for a video, so the posts are next.
+        device.pressDPadDown()
+        waitForFocus("post-post-0")
+        open("podcast-podcast-0")
+        waitForFocus("episode-play-pause")
+        goBack()
+        waitForFocus("podcast-podcast-0")
+        assertTrue(composeRule.onAllNodesWithTag("video-video-0").fetchSemanticsNodes().isEmpty())
+
+        goBack()
+        waitForFocus("tv-tab-search")
+        device.pressDPadDown()
+        waitForFocus("search-box")
+    }
+
+    @Test
+    fun searchSaysWhenNothingMatches() {
+        launch()
+        search("sampel")
+        waitForText("Nothing matches “sampel”. These are the closest names.")
+        waitForTag("venue-sample-hall")
+
+        composeRule.onNodeWithTag("search-box").performTextReplacement("nothing")
+        waitForText("Nothing found for “nothing”. Try an artist, a venue, a city or a year.")
+        assertTrue(composeRule.onAllNodesWithTag("venue-sample-hall").fetchSemanticsNodes().isEmpty())
+        waitForFocus("search-box")
+    }
+
+    @Test
+    fun aSearchThatFailsCanRetry() {
+        launch(UITestFixtures.SCENARIO_FAIL_SEARCH_ONCE)
+        search("sample")
+        waitForTag("retry-load")
+        open("retry-load")
+        waitForTag("artist-sample-artist")
+        waitForFocus("search-box")
+    }
+
+    @Test
+    fun theKeyboardWaitsUntilTheSearchBoxIsSelected() {
+        val keyboard = ApplicationProvider.getApplicationContext<Context>().getSystemService(InputMethodManager::class.java)
+        launch()
+        // The cursor doesn't keep Down and Up from leaving the box.
+        search("sample")
+        waitForTag("artist-sample-artist")
+        device.pressDPadDown()
+        waitForFocus("artist-sample-artist")
+        device.pressDPadUp()
+        waitForFocus("search-box")
+        device.pressDPadUp()
+        waitForFocus("tv-tab-search")
+        device.pressDPadDown()
+        waitForFocus("search-box")
+        assertFalse(keyboard.isAcceptingText)
+
+        device.pressDPadCenter()
+        composeRule.waitUntil(10_000L) { keyboard.isAcceptingText }
     }
 
     @Test

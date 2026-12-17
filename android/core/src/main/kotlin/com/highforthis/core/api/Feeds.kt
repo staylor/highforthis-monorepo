@@ -10,6 +10,10 @@ import com.highforthis.api.fragment.Video_video
 import com.highforthis.api.type.EntityArg
 import com.highforthis.core.model.CursorFeed
 import com.highforthis.core.model.FeedPage
+import com.highforthis.core.model.SearchFilter
+import com.highforthis.core.model.SearchResult
+import com.highforthis.core.model.page
+import com.highforthis.core.model.searchPageQuery
 
 enum class ShowKind {
     UPCOMING,
@@ -40,6 +44,7 @@ typealias ShowFeed = CursorFeed<ShowFilter, ShowList_show>
 typealias VideoFeed = CursorFeed<VideoFilter, Video_video>
 typealias PostFeed = CursorFeed<Unfiltered, PostsQuery.Node>
 typealias PodcastFeed = CursorFeed<Unfiltered, PodcastsQuery.Node>
+typealias SearchFeed = CursorFeed<SearchFilter, SearchResult>
 
 fun buildShowsQuery(
     filter: ShowFilter,
@@ -129,5 +134,11 @@ object Feeds {
                 endCursor = podcasts.pageInfo.endCursor,
                 hasNextPage = podcasts.pageInfo.hasNextPage ?: false,
             )
+        }
+
+    /** Every result of the filter's kind, best match first. */
+    fun search(client: HighForThisClient = HighForThisClient.shared): SearchFeed =
+        CursorFeed(idOf = { it.id }) { filter, cursor, policy ->
+            client.data(searchPageQuery(filter, after = cursor), cachePolicy = policy).search.page(filter.kind)
         }
 }

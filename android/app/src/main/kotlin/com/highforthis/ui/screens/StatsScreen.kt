@@ -73,7 +73,7 @@ import com.highforthis.ui.components.LoadFailedView
 import com.highforthis.ui.components.LoadingStateView
 import com.highforthis.ui.components.RetryBanner
 import com.highforthis.ui.components.SectionHeading
-import com.highforthis.ui.components.SettingsMenu
+import com.highforthis.ui.components.TabActions
 import com.highforthis.ui.components.isLargeText
 import com.highforthis.ui.components.withoutBottom
 import com.highforthis.ui.theme.EditorialTypography
@@ -89,6 +89,7 @@ fun StatsScreen(
     onNavigate: (Route) -> Unit,
     modifier: Modifier = Modifier,
     retainedQueryState: QueryState<Int, ShowStatsQuery.Data>? = null,
+    onSearch: (() -> Unit)? = null,
     onBack: (() -> Unit)? = null,
 ) {
     val queryState =
@@ -132,7 +133,7 @@ fun StatsScreen(
                 },
                 actions = {
                     if (onBack == null) {
-                        SettingsMenu()
+                        TabActions(onSearch)
                     }
                 },
             )

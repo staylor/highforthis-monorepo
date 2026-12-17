@@ -26,7 +26,8 @@ private data class KeyboardShortcut(
 /** Ctrl and a number for each tab the window shows, in order, and Ctrl+R or F5 to load what's open again. */
 private fun shortcuts(context: Context): List<KeyboardShortcut> =
     buildList {
-        tabsIn(context.resources.configuration.screenWidthDp.dp).forEachIndexed { index, tab ->
+        val window = context.resources.configuration
+        tabsIn(window.screenWidthDp.dp, window.screenHeightDp.dp).forEachIndexed { index, tab ->
             add(
                 KeyboardShortcut(
                     command = KeyboardCommand.SelectTab(tab),

@@ -32,6 +32,11 @@
     <string name="album">Álbum</string>
     <string name="video_label">Video</string>
     <string name="attended">Asistimos</string>
+    <string name="search">Buscar</string>
+    <string name="clear_search">Borrar búsqueda</string>
+    <string name="search_closest">Nada coincide con “%1$s”. Estos son los nombres más parecidos.</string>
+    <string name="search_hint">Encuentra un artista, un recinto, una ciudad o un año.</string>
+    <string name="search_nothing">No se encontró nada para “%1$s”. Prueba con un artista, un recinto, una ciudad o un año.</string>
     <string name="view_all">Ver todos</string>
     <string name="view_all_shows">Ver todos los conciertos</string>
     <string name="capacity">Capacidad: %1$s</string>

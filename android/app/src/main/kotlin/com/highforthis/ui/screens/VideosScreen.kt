@@ -58,7 +58,7 @@ import com.highforthis.ui.components.LoadingStateView
 import com.highforthis.ui.components.PictureRow
 import com.highforthis.ui.components.RetryBanner
 import com.highforthis.ui.components.RowLabel
-import com.highforthis.ui.components.SettingsMenu
+import com.highforthis.ui.components.TabActions
 import com.highforthis.ui.components.YearFilterButton
 import com.highforthis.ui.components.withoutBottom
 import com.highforthis.ui.theme.HighForThisColors
@@ -74,13 +74,13 @@ fun VideosScreen(
     wideLayout: Boolean,
     modifier: Modifier = Modifier,
     retainedFeed: VideoFeed? = null,
+    onSearch: (() -> Unit)? = null,
 ) {
     val activeFilter = remember(selectedYear) { VideoFilter(year = selectedYear) }
     val feed = retainedFeed ?: retain(client) { Feeds.videos(client) }
     val snapshot by feed.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
-    val context = LocalContext.current
 
     LaunchedEffect(activeFilter, freshnessGeneration) {
         feed.load(activeFilter, generation = freshnessGeneration)
@@ -100,7 +100,7 @@ fun VideosScreen(
                             onSelectYear = onSelectYear,
                         )
                     }
-                    SettingsMenu()
+                    TabActions(onSearch)
                 },
             )
         },
@@ -130,7 +130,6 @@ fun VideosScreen(
                     }
 
                     else -> {
-                        val opensYouTube = stringResource(R.string.opens_youtube)
                         LazyColumn(
                             state = listState,
                             modifier = Modifier.fillMaxSize(),
@@ -146,34 +145,7 @@ fun VideosScreen(
                                 }
                             } else {
                                 items(items = snapshot.items, key = { it.id }) { video ->
-                                    val watchUrl = remember(video.dataId) { Videos.youtubeWatchUrl(video.dataId) }
-                                    ClickableListRow(
-                                        onClick = {
-                                            if (watchUrl != null) {
-                                                ExternalLinks.openWebUrl(context, watchUrl)
-                                            }
-                                        },
-                                        modifier =
-                                            Modifier
-                                                .testTag("video-${video.id}")
-                                                .semantics { stateDescription = opensYouTube },
-                                    ) {
-                                        PictureRow(
-                                            wideLayout = wideLayout,
-                                            phoneImageWidth = 120.dp,
-                                            regularImageWidth = 160.dp,
-                                            image = { imageMod ->
-                                                VideoThumbnailCard(
-                                                    video = video,
-                                                    showPlayBadge = true,
-                                                    modifier = imageMod,
-                                                )
-                                            },
-                                            content = {
-                                                RowLabel(title = video.title)
-                                            },
-                                        )
-                                    }
+                                    VideoListRow(video = video, wideLayout = wideLayout)
                                 }
                             }
 
@@ -199,6 +171,45 @@ fun VideosScreen(
                 }
             }
         }
+    }
+}
+
+/** A video, which opens in YouTube. */
+@Composable
+fun VideoListRow(
+    video: Video_video,
+    wideLayout: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val opensYouTube = stringResource(R.string.opens_youtube)
+    val watchUrl = remember(video.dataId) { Videos.youtubeWatchUrl(video.dataId) }
+    ClickableListRow(
+        onClick = {
+            if (watchUrl != null) {
+                ExternalLinks.openWebUrl(context, watchUrl)
+            }
+        },
+        modifier =
+            modifier
+                .testTag("video-${video.id}")
+                .semantics { stateDescription = opensYouTube },
+    ) {
+        PictureRow(
+            wideLayout = wideLayout,
+            phoneImageWidth = 120.dp,
+            regularImageWidth = 160.dp,
+            image = { imageMod ->
+                VideoThumbnailCard(
+                    video = video,
+                    showPlayBadge = true,
+                    modifier = imageMod,
+                )
+            },
+            content = {
+                RowLabel(title = video.title)
+            },
+        )
     }
 }
 

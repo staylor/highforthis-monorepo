@@ -90,7 +90,7 @@ import com.highforthis.ui.components.PostArtworkCollage
 import com.highforthis.ui.components.RetryBanner
 import com.highforthis.ui.components.RowLabel
 import com.highforthis.ui.components.RuledTitle
-import com.highforthis.ui.components.SettingsMenu
+import com.highforthis.ui.components.TabActions
 import com.highforthis.ui.components.WebsiteButton
 import com.highforthis.ui.components.buildLexicalAnnotatedString
 import com.highforthis.ui.components.isLargeText
@@ -108,6 +108,7 @@ fun PostsScreen(
     modifier: Modifier = Modifier,
     retainedFeed: PostFeed? = null,
     selectedPostSlug: String? = null,
+    onSearch: (() -> Unit)? = null,
 ) {
     val feed = retainedFeed ?: retain(client) { Feeds.posts(client) }
     val snapshot by feed.state.collectAsStateWithLifecycle()
@@ -126,7 +127,7 @@ fun PostsScreen(
         topBar = {
             TopAppBar(
                 title = { Text(text = stringResource(R.string.posts)) },
-                actions = { SettingsMenu() },
+                actions = { TabActions(onSearch) },
             )
         },
     ) { innerPadding ->

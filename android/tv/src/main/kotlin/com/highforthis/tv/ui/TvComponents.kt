@@ -264,6 +264,31 @@ fun TvSectionHeading(
     }
 }
 
+/** A row's words: its date as the [eyebrow], its [title], and what tells it from others like it. */
+@Composable
+fun TvRowWords(
+    title: String,
+    modifier: Modifier = Modifier,
+    eyebrow: String? = null,
+    detail: String? = null,
+) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (!eyebrow.isNullOrBlank()) {
+            TvEyebrow(text = eyebrow)
+        }
+        Text(text = title, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+        if (!detail.isNullOrBlank()) {
+            Text(
+                text = detail,
+                fontSize = 15.sp,
+                color = TvColors.OnSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
 @Composable
 fun TvRuledTitle(
     text: AnnotatedString,

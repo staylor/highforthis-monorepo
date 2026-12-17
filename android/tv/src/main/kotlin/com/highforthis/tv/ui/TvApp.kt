@@ -9,6 +9,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,12 +37,14 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.tv.material3.Icon
 import androidx.tv.material3.Tab
 import androidx.tv.material3.TabDefaults
 import androidx.tv.material3.TabRow
@@ -52,7 +58,10 @@ import com.highforthis.core.api.PostFeed
 import com.highforthis.core.api.ShowFeed
 import com.highforthis.core.api.ShowFilter
 import com.highforthis.core.api.ShowKind
+import com.highforthis.core.model.LiveSearch
 import com.highforthis.core.model.QueryState
+import com.highforthis.core.model.SearchFilter
+import com.highforthis.core.model.SearchKind
 import com.highforthis.core.playback.PodcastPlayer
 
 enum class TvTab {
@@ -61,6 +70,7 @@ enum class TvTab {
     POSTS,
     HISTORY,
     STATS,
+    SEARCH,
     SETTINGS,
     NOW_PLAYING,
 }
@@ -95,6 +105,10 @@ sealed interface TvRoute {
         val slug: String,
         val title: String,
     ) : TvRoute
+
+    data class SearchResults(
+        val filter: SearchFilter,
+    ) : TvRoute
 }
 
 /** What the tabs' first screens have loaded, which outlives the activity: a new language starts it again. */
@@ -109,6 +123,9 @@ private class TvTabRootStates(
         QueryState { leaders, policy ->
             client.data(ShowStatsQuery(leaders = leaders), cachePolicy = policy)
         }
+
+    // A TV has no screen for a video, so it doesn't look for any.
+    val search: LiveSearch = LiveSearch.of(client, kinds = SearchKind.entries - SearchKind.VIDEOS)
 }
 
 private fun tvRouteStateKey(
@@ -179,6 +196,7 @@ fun HighForThisTvRoot(
                 TvTab.POSTS to mutableStateListOf(),
                 TvTab.HISTORY to mutableStateListOf(),
                 TvTab.STATS to mutableStateListOf(),
+                TvTab.SEARCH to mutableStateListOf(),
                 TvTab.SETTINGS to mutableStateListOf(),
                 TvTab.NOW_PLAYING to mutableStateListOf(),
             )
@@ -208,6 +226,7 @@ fun HighForThisTvRoot(
                 add(TvTab.POSTS)
                 add(TvTab.HISTORY)
                 add(TvTab.STATS)
+                add(TvTab.SEARCH)
                 add(TvTab.SETTINGS)
                 if (hasEpisode) add(TvTab.NOW_PLAYING)
             }
@@ -227,7 +246,7 @@ fun HighForThisTvRoot(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 48.dp, vertical = 20.dp),
+                        .padding(horizontal = 40.dp, vertical = 20.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
             ) {
@@ -253,12 +272,22 @@ fun HighForThisTvRoot(
                                         .focusRequester(tabFocusRequesters.getValue(tab))
                                         .testTag("tv-tab-${tab.name.lowercase()}"),
                             ) {
-                                Text(
-                                    text = stringResource(tab.labelRes()),
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
-                                )
+                                val label = stringResource(tab.labelRes())
+                                val icon = tab.icon()
+                                if (icon != null) {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = label,
+                                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp).size(22.dp),
+                                    )
+                                } else {
+                                    Text(
+                                        text = label,
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
+                                    )
+                                }
                             }
                         }
                     }
@@ -366,6 +395,16 @@ private fun TvContentHost(
                             modifier = modifier,
                         )
                     }
+
+                    is TvRoute.SearchResults -> {
+                        TvSearchResultsScreen(
+                            client = client,
+                            filter = top.filter,
+                            freshnessGeneration = freshnessGeneration,
+                            onNavigate = push,
+                            modifier = modifier,
+                        )
+                    }
                 }
             }
         }
@@ -425,6 +464,15 @@ private fun TvContentHost(
                         onNavigate = push,
                         modifier = modifier,
                         retainedQueryState = tabRootStates.stats,
+                    )
+                }
+
+                TvTab.SEARCH -> {
+                    TvSearchScreen(
+                        search = tabRootStates.search,
+                        freshnessGeneration = freshnessGeneration,
+                        onNavigate = push,
+                        modifier = modifier,
                     )
                 }
 
@@ -503,6 +551,10 @@ private fun encodeTvRoute(
         is TvRoute.PostDetail -> {
             arrayListOf(tab.name, "PostDetail", route.slug, route.title)
         }
+
+        is TvRoute.SearchResults -> {
+            arrayListOf(tab.name, "SearchResults", route.filter.text, route.filter.kind.name)
+        }
     }
 
 private fun decodeTvRoute(fields: List<String>): Pair<TvTab, TvRoute>? {
@@ -550,12 +602,29 @@ private fun decodeTvRoute(fields: List<String>): Pair<TvTab, TvRoute>? {
                 TvRoute.PostDetail(slug = fields[2], title = fields[3])
             }
 
+            "SearchResults" -> {
+                if (fields.size < 4) return null
+                val kind = SearchKind.entries.firstOrNull { it.name == fields[3] } ?: return null
+                TvRoute.SearchResults(SearchFilter(text = fields[2], kind = kind))
+            }
+
             else -> {
                 return null
             }
         }
     return tab to route
 }
+
+/**
+ * The symbol that stands for a tab without its name. With every name, the tabs would be wider than the screen in Spanish
+ * and French, and Now Playing would be off it.
+ */
+private fun TvTab.icon(): ImageVector? =
+    when (this) {
+        TvTab.SEARCH -> Icons.Default.Search
+        TvTab.SETTINGS -> Icons.Default.Settings
+        else -> null
+    }
 
 private fun TvTab.labelRes(): Int =
     when (this) {
@@ -564,6 +633,7 @@ private fun TvTab.labelRes(): Int =
         TvTab.POSTS -> R.string.posts
         TvTab.HISTORY -> R.string.show_history
         TvTab.STATS -> R.string.stats
+        TvTab.SEARCH -> R.string.search
         TvTab.SETTINGS -> R.string.settings
         TvTab.NOW_PLAYING -> R.string.now_playing
     }
