@@ -55,11 +55,18 @@ describe('root controller', () => {
     const [detail] = aasa.applinks.details;
     assert.deepEqual(detail.appIDs, ['LQR2VDPY65.com.scottctaylor.HighForThis']);
     // As Apple matches a path: `*` is any run of characters and `?` any one
-    const patterns: RegExp[] = detail.components.map((component: { '/': string }) => {
-      const literal = component['/'].replace(/[.+^$(){}|[\]\\]/g, '\\$&');
-      return new RegExp(`^${literal.replaceAll('*', '.*').replaceAll('?', '.')}$`);
-    });
-    const opensTheApp = (path: string) => patterns.some((pattern) => pattern.test(path));
+    const patterns: { pattern: RegExp; exclude?: boolean }[] = detail.components.map(
+      (component: { '/': string; exclude?: boolean }) => {
+        const literal = component['/'].replace(/[.+^$(){}|[\]\\]/g, '\\$&');
+        const pattern = new RegExp(`^${literal.replaceAll('*', '.*').replaceAll('?', '.')}$`);
+        return { pattern, exclude: component.exclude };
+      }
+    );
+    // The first that matches decides
+    const opensTheApp = (path: string) => {
+      const match = patterns.find(({ pattern }) => pattern.test(path));
+      return match !== undefined && !match.exclude;
+    };
     // The pages the apps have a screen for, in every language
     for (const path of [
       '/',
@@ -81,8 +88,11 @@ describe('root controller', () => {
     ]) {
       assert.ok(opensTheApp(path), `${path} opens the app`);
     }
-    // One video's page, which the apps have no screen for, and what isn't a page
+    // The calendar and one video's page, which the apps have no screen for, and what isn't a page
     for (const path of [
+      '/shows/calendar',
+      '/shows/calendar/2030/06',
+      '/fr/shows/calendar/2030/06',
       '/video/live-set',
       '/es/video/live-set',
       '/admin',
@@ -265,7 +275,7 @@ describe('root controller', () => {
     // In the site's frame, so there's somewhere to go from it: the navigation, home, the shows
     assert.match(html, /<nav[^>]*>.*<a [^>]*href="\/videos"[^>]*>Videos<\/a>/s);
     assert.match(html, /<a [^>]*href="\/"[^>]*>Go Home →<\/a>/);
-    assert.match(html, /<a [^>]*href="\/shows"[^>]*>Full Calendar →<\/a>/);
+    assert.match(html, /<a [^>]*href="\/shows"[^>]*>All Shows →<\/a>/);
     assert.match(html, /<footer/);
   });
 

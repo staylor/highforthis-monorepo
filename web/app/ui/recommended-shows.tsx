@@ -71,7 +71,7 @@ export function RecommendedShows(handle: Handle<{ shows: Shows }>) {
         <SectionHeader
           label={t('shows.recommended')}
           viewAllLink={pages.shows.index.href()}
-          viewAllText={t('shows.fullCalendar')}
+          viewAllText={t('shows.all')}
         />
         {shows.edges.length === 0 && (
           <p mix={css({ ...text.sm, color: 'var(--muted)' })}>{t('shows.noRecommended')}</p>

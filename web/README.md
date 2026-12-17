@@ -72,7 +72,13 @@ Signing in is at `/login`, and the admin's pages are under `/admin`.
 - `data`: what the page is about in schema.org's terms, built by `app/lib/structured-data.ts` and carried as one JSON-LD script. A show is a `MusicEvent`, a post a `BlogPosting`, a video a `VideoObject`.
 - `noindex` keeps a page out of search results, as a list's later pages and a year with nothing in it are.
 
-`/robots.txt` keeps crawlers out of the admin and the API and names `/sitemap.xml`, which lists every page there is to find, in each language (`app/actions/sitemap.ts`): a new kind of page needs adding there. A path with a slash at its end redirects to the path without it, and `/shows/list`, the calendar's shows as a list, to `/shows`.
+`/robots.txt` keeps crawlers out of the admin and the API and names `/sitemap.xml`, which lists every page there is to find, in each language (`app/actions/sitemap.ts`): a new kind of page needs adding there. A path with a slash at its end redirects to the path without it, and `/shows/list`, an old address of the list, to `/shows`.
+
+### The shows coming up
+
+`/shows` lists them, and `/shows/calendar` (`app/actions/shows/calendar.tsx`) has them a month at a time, from the month of the next show to the month of the last: `/shows/calendar/2030/06`. The first of those months is `/shows/calendar` alone, and an address for a month outside them goes there too. On a wide screen each show is on its day. On a narrow one a day leads to its shows in a list under the calendar, so both are in the page and each width hides one. The week starts on the day it does in the page's language.
+
+The apps open links to `/shows/…`, and take what follows for a show's ID. A page under it that they have no screen for goes in `SITE_PAGES` (`app/actions/well-known.ts`), which keeps its links in the browser on Apple's devices.
 
 ### The site's own search
 

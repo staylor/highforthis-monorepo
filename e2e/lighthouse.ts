@@ -22,6 +22,7 @@ const REPORT_DIR = path.join(root, 'e2e/lighthouse-report');
 const CORE_PATHS = [
   '/',
   '/shows',
+  '/shows/calendar',
   '/shows/history',
   '/shows/stats/artist',
   '/posts',

@@ -63,7 +63,7 @@ test('fits Spanish tabs on a narrow phone and reaches French in landscape', asyn
   await page.goto('/es/shows');
   await hydrated(page);
   const tabs = page.getByRole('navigation', { name: 'Conciertos', exact: true });
-  await expect(tabs.getByRole('link')).toHaveCount(3);
+  await expect(tabs.getByRole('link')).toHaveCount(4);
   await expect(tabs.getByRole('link').last()).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 

@@ -17,6 +17,8 @@ const pages = {
   }),
   shows: route('/shows', {
     index: get('/'),
+    // The shows coming up, a month at a time: /shows/calendar/2030/06
+    calendar: get('/calendar(/:year/:month)'),
     history: get('/history(/:year)'),
     // The history's next page, which a lazy frame at the end of each page loads as it nears the
     // screen, appending another table of shows
