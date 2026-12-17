@@ -805,6 +805,7 @@ export type QueryPostsArgs = {
 };
 
 export type QuerySearchArgs = {
+  includeVideos?: Scalars['Boolean']['input'];
   query: Scalars['String']['input'];
 };
 
@@ -2294,7 +2295,7 @@ export type QueryResolvers<
     ResolversTypes['SearchResults'],
     ParentType,
     ContextType,
-    RequireFields<QuerySearchArgs, 'query'>
+    RequireFields<QuerySearchArgs, 'includeVideos' | 'query'>
   >;
   show?: Resolver<Maybe<ResolversTypes['Show']>, ParentType, ContextType, Partial<QueryShowArgs>>;
   showStats?: Resolver<

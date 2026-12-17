@@ -137,8 +137,12 @@ object Feeds {
         }
 
     /** Every result of the filter's kind, best match first. */
-    fun search(client: HighForThisClient = HighForThisClient.shared): SearchFeed =
+    fun search(
+        client: HighForThisClient = HighForThisClient.shared,
+        includeVideos: Boolean = true,
+    ): SearchFeed =
         CursorFeed(idOf = { it.id }) { filter, cursor, policy ->
-            client.data(searchPageQuery(filter, after = cursor), cachePolicy = policy).search.page(filter.kind)
+            val query = searchPageQuery(filter, after = cursor, includeVideos = includeVideos)
+            client.data(query, cachePolicy = policy).search.page(filter.kind)
         }
 }

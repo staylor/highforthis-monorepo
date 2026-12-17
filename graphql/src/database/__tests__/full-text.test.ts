@@ -32,25 +32,21 @@ describe('searchSite', () => {
     expect(db.exec).toHaveBeenCalledTimes(1);
   });
 
-  it('looks for names spelled alike only when nothing has the words', async () => {
-    db.exec
-      .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [{ type: 'artist', id: 'a1' }] });
+  it('finds the closest names in the same request', async () => {
+    db.exec.mockResolvedValueOnce({ rows: [{ type: 'artist', id: 'a1', fuzzy: true }] });
 
     await expect(searchSite('wiclo')).resolves.toEqual({
       fuzzy: true,
       ids: { ...none, artist: ['a1'] },
     });
-    expect(db.exec.mock.calls.map(([statement]) => statement.text)).toEqual([
-      expect.stringContaining('ts_rank'),
-      expect.stringContaining('word_similarity'),
-    ]);
+    expect(db.exec).toHaveBeenCalledTimes(1);
   });
 
   it('has no close matches to speak of when nothing is alike either', async () => {
     db.exec.mockResolvedValue({ rows: [] });
 
     await expect(searchSite('xyzzy')).resolves.toEqual({ fuzzy: false, ids: none });
+    expect(db.exec).toHaveBeenCalledTimes(1);
   });
 
   it('asks the database nothing for a blank search', async () => {
@@ -65,6 +61,6 @@ describe('searchSite', () => {
 
     const [{ text, values }] = db.exec.mock.calls[0];
     expect(text).not.toContain('drop table');
-    expect(values).toEqual([`'; drop table "Artist" ${'x'.repeat(200)}`.slice(0, 100)]);
+    expect(values[0]).toBe(`'; drop table "Artist" ${'x'.repeat(200)}`.slice(0, 100));
   });
 });

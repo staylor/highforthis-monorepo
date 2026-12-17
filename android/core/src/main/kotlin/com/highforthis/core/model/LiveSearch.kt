@@ -126,13 +126,13 @@ class LiveSearch(
         /** How long after the last letter it asks. */
         val TYPING_PAUSE = 300.milliseconds
 
-        /** A search for the first few of each of [kinds]: the ones the device has a screen for. */
+        /** A search for the first few of each kind the device can open. */
         fun of(
             client: HighForThisClient,
-            kinds: Collection<SearchKind> = SearchKind.entries,
+            includeVideos: Boolean = true,
         ): LiveSearch =
             LiveSearch { text, policy ->
-                SearchMatches.from(client.data(searchPreviewQuery(text, kinds), cachePolicy = policy).search)
+                SearchMatches.from(client.data(searchPreviewQuery(text, includeVideos), cachePolicy = policy).search)
             }
     }
 }

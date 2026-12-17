@@ -1,5 +1,6 @@
-import type { TableRow } from 'remix/data-table';
+import { inList, type TableRow } from 'remix/data-table';
 
+import { batchBy } from '#/database/batch.ts';
 import db from '#/database/db.ts';
 import { anyContaining } from '#/database/search.ts';
 import type { Loaded } from '#/database/tables.ts';
@@ -12,6 +13,11 @@ import { podcastSchema } from './validations.ts';
 
 type PodcastMedia = typeof podcastMedia;
 
+// The apps ask for audio durations in search results. The website needs no media there.
+const loadMedia = batchBy('id', (ids: string[]) =>
+  db.findMany(mediaUploads, { where: inList('id', ids) })
+);
+
 /** A podcast, with its audio and image when its query loaded them */
 export type PodcastSource = TableRow<typeof podcasts> & {
   [TName in keyof PodcastMedia]?: Loaded<PodcastMedia[TName]>;
@@ -22,12 +28,12 @@ const resolvers = {
     audio(podcast) {
       if (podcast.audio !== undefined) return podcast.audio;
       if (!podcast.audioId) return null;
-      return db.find(mediaUploads, podcast.audioId);
+      return loadMedia(podcast.audioId);
     },
     image(podcast) {
       if (podcast.image !== undefined) return podcast.image;
       if (!podcast.imageId) return null;
-      return db.find(mediaUploads, podcast.imageId);
+      return loadMedia(podcast.imageId);
     },
     // When the episode was added. Editing one doesn't publish it again.
     date: timestampResolver('createdAt'),

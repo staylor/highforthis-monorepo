@@ -50,8 +50,10 @@ struct SearchTests {
         #expect([query.artists, query.venues, query.shows, query.posts, query.podcasts].allSatisfy { $0 == 4 })
         #if os(tvOS)
         #expect(query.videos == 0)
+        #expect(!query.includeVideos)
         #else
         #expect(query.videos == 4)
+        #expect(query.includeVideos)
         #endif
         #expect(query.after == .none)
     }
@@ -59,6 +61,7 @@ struct SearchTests {
     @Test func `View All asks for a page of one kind and none of the others`() {
         let query = SearchQuery(SearchFilter(text: "wilco", kind: .shows), after: "cursor")
         #expect(query.shows == 20)
+        #expect(query.includeVideos == SearchQuery(preview: "wilco").includeVideos)
         #expect([query.artists, query.venues, query.videos, query.posts, query.podcasts].allSatisfy { $0 == 0 })
         #expect(query.after == .some("cursor"))
     }

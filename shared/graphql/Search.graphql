@@ -2,6 +2,7 @@
 query Search(
   $after: String
   $artists: Int!
+  $includeVideos: Boolean!
   $podcasts: Int!
   $posts: Int!
   $query: String!
@@ -9,7 +10,7 @@ query Search(
   $venues: Int!
   $videos: Int!
 ) {
-  search(query: $query) {
+  search(includeVideos: $includeVideos, query: $query) {
     fuzzy
     artists(after: $after, first: $artists) {
       count

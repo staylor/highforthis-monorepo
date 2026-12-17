@@ -325,7 +325,7 @@ fun TvSearchResultsScreen(
     onNavigate: (TvRoute) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val feed = retain(client, filter) { Feeds.search(client) }
+    val feed = retain(client, filter) { Feeds.search(client, includeVideos = false) }
     val snapshot by feed.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()

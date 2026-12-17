@@ -8,12 +8,13 @@ nonisolated public struct SearchQuery: GraphQLQuery {
   public static let operationName: String = "Search"
   public static let operationDocument: ApolloAPI.OperationDocument = .init(
     definition: .init(
-      #"query Search($after: String, $artists: Int!, $podcasts: Int!, $posts: Int!, $query: String!, $shows: Int!, $venues: Int!, $videos: Int!) { search(query: $query) { __typename fuzzy artists(after: $after, first: $artists) { __typename count edges { __typename node { __typename id name slug appleMusic { __typename artwork { __typename ...Artwork_artwork } } } } pageInfo { __typename endCursor hasNextPage } } podcasts(after: $after, first: $podcasts) { __typename count edges { __typename node { __typename id date description title audio { __typename id duration } } } pageInfo { __typename endCursor hasNextPage } } posts(after: $after, first: $posts) { __typename count edges { __typename node { __typename id date slug summary title } } pageInfo { __typename endCursor hasNextPage } } shows(after: $after, first: $shows) { __typename count edges { __typename node { __typename ...ShowList_show } } pageInfo { __typename endCursor hasNextPage } } venues(after: $after, first: $venues) { __typename count edges { __typename node { __typename id city name slug state } } pageInfo { __typename endCursor hasNextPage } } videos(after: $after, first: $videos) { __typename count edges { __typename node { __typename ...Video_video } } pageInfo { __typename endCursor hasNextPage } } } }"#,
+      #"query Search($after: String, $artists: Int!, $includeVideos: Boolean!, $podcasts: Int!, $posts: Int!, $query: String!, $shows: Int!, $venues: Int!, $videos: Int!) { search(includeVideos: $includeVideos, query: $query) { __typename fuzzy artists(after: $after, first: $artists) { __typename count edges { __typename node { __typename id name slug appleMusic { __typename artwork { __typename ...Artwork_artwork } } } } pageInfo { __typename endCursor hasNextPage } } podcasts(after: $after, first: $podcasts) { __typename count edges { __typename node { __typename id date description title audio { __typename id duration } } } pageInfo { __typename endCursor hasNextPage } } posts(after: $after, first: $posts) { __typename count edges { __typename node { __typename id date slug summary title } } pageInfo { __typename endCursor hasNextPage } } shows(after: $after, first: $shows) { __typename count edges { __typename node { __typename ...ShowList_show } } pageInfo { __typename endCursor hasNextPage } } venues(after: $after, first: $venues) { __typename count edges { __typename node { __typename id city name slug state } } pageInfo { __typename endCursor hasNextPage } } videos(after: $after, first: $videos) { __typename count edges { __typename node { __typename ...Video_video } } pageInfo { __typename endCursor hasNextPage } } } }"#,
       fragments: [Artwork_artwork.self, ShowList_show.self, Video_video.self]
     ))
 
   public var after: GraphQLNullable<String>
   public var artists: Int32
+  public var includeVideos: Bool
   public var podcasts: Int32
   public var posts: Int32
   public var query: String
@@ -24,6 +25,7 @@ nonisolated public struct SearchQuery: GraphQLQuery {
   public init(
     after: GraphQLNullable<String>,
     artists: Int32,
+    includeVideos: Bool,
     podcasts: Int32,
     posts: Int32,
     query: String,
@@ -33,6 +35,7 @@ nonisolated public struct SearchQuery: GraphQLQuery {
   ) {
     self.after = after
     self.artists = artists
+    self.includeVideos = includeVideos
     self.podcasts = podcasts
     self.posts = posts
     self.query = query
@@ -44,6 +47,7 @@ nonisolated public struct SearchQuery: GraphQLQuery {
   @_spi(Unsafe) public var __variables: Variables? { [
     "after": after,
     "artists": artists,
+    "includeVideos": includeVideos,
     "podcasts": podcasts,
     "posts": posts,
     "query": query,
@@ -58,7 +62,10 @@ nonisolated public struct SearchQuery: GraphQLQuery {
 
     @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Objects.Query }
     @_spi(Execution) public static var __selections: [ApolloAPI.Selection] { [
-      .field("search", Search.self, arguments: ["query": .variable("query")]),
+      .field("search", Search.self, arguments: [
+        "includeVideos": .variable("includeVideos"),
+        "query": .variable("query")
+      ]),
     ] }
     @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
       SearchQuery.Data.self

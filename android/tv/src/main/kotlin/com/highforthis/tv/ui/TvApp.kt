@@ -125,7 +125,7 @@ private class TvTabRootStates(
         }
 
     // A TV has no screen for a video, so it doesn't look for any.
-    val search: LiveSearch = LiveSearch.of(client, kinds = SearchKind.entries - SearchKind.VIDEOS)
+    val search: LiveSearch = LiveSearch.of(client, includeVideos = false)
 }
 
 private fun tvRouteStateKey(

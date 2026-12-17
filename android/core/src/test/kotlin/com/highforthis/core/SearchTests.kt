@@ -48,17 +48,22 @@ class SearchTests {
 
     @Test
     fun aSearchAsksForAFewOfTheKindsTheDeviceShows() {
-        val query = searchPreviewQuery("wilco", SearchKind.entries - SearchKind.VIDEOS)
+        val query = searchPreviewQuery("wilco", includeVideos = false)
 
         assertEquals("wilco", query.query)
         assertEquals(setOf(4), setOf(query.artists, query.venues, query.shows, query.posts, query.podcasts))
+        assertFalse(query.includeVideos)
         assertEquals(0, query.videos)
         assertEquals(Optional.Absent, query.after)
     }
 
     @Test
     fun viewAllAsksForAPageOfOneKindAndNoneOfTheOthers() {
-        val query = searchPageQuery(SearchFilter("wilco", SearchKind.SHOWS), after = "cursor")
+        val filter = SearchFilter("wilco", SearchKind.SHOWS)
+        val query = searchPageQuery(filter, after = "cursor", includeVideos = true)
+
+        assertTrue(query.includeVideos)
+        assertFalse(searchPageQuery(filter, after = "cursor", includeVideos = false).includeVideos)
 
         assertEquals(20, query.shows)
         assertEquals(setOf(0), setOf(query.artists, query.venues, query.videos, query.posts, query.podcasts))
@@ -88,7 +93,7 @@ class SearchTests {
     @Test
     fun onlyTheKindsThatFoundSomethingAreListed() =
         runTest {
-            val search = LiveSearch.of(UITestFixtures.client(UITestFixtures.SCENARIO_NORMAL), SearchKind.entries - SearchKind.VIDEOS)
+            val search = LiveSearch.of(UITestFixtures.client(UITestFixtures.SCENARIO_NORMAL), includeVideos = false)
 
             search.type("sampel")
             val closest = checkNotNull(search.state.value.matches)
