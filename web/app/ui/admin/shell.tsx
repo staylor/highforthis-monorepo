@@ -12,7 +12,7 @@ import {
 } from '#/ui/public/styles.ts';
 
 import { getAdmin } from './context.tsx';
-import { adminNav, isSectionActive, type NavSection } from './nav.ts';
+import { adminNav, isPageCurrent, isSectionActive, type NavSection } from './nav.ts';
 import { Icon } from './public/icon.tsx';
 import { NavCollapse } from './public/nav-collapse.tsx';
 
@@ -199,7 +199,7 @@ function SectionLink(handle: Handle<{ section: NavSection; anchor?: string }>) {
               {t(section.label)}
             </li>
             {section.pages.map((page) => {
-              const current = url.pathname === page.href;
+              const current = isPageCurrent(page, url);
               return (
                 <li>
                   <a href={page.href} aria-current={current ? 'page' : undefined} mix={pageLink}>
