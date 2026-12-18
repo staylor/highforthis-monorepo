@@ -1,7 +1,7 @@
 import * as assert from 'remix/assert';
 import { describe, it } from 'remix/test';
 
-import { adminNav, isSectionActive } from './nav.ts';
+import { adminNav, isPageCurrent, isSectionActive } from './nav.ts';
 
 const sections = adminNav.flat();
 const section = (label: string) => {
@@ -23,5 +23,30 @@ describe('isSectionActive', () => {
     assert.equal(isSectionActive(section('settings.label'), '/admin/settings/media'), true);
     assert.equal(isSectionActive(section('shows.heading'), '/admin/show/listings/v1'), true);
     assert.equal(isSectionActive(section('admin.viewSite'), '/admin'), false);
+  });
+});
+
+describe('isPageCurrent', () => {
+  const pages = sections.flatMap((item) => item.pages ?? []);
+  const current = (path: string) =>
+    pages
+      .filter((page) => isPageCurrent(page, new URL(path, 'http://localhost')))
+      .map((page) => page.label);
+
+  it("matches only a page's own link, whatever the query", () => {
+    for (const page of pages) {
+      assert.deepEqual(current(page.href), [page.label]);
+      assert.deepEqual(current(`${page.href}?page=2`), [page.label]);
+    }
+  });
+
+  it("matches a page's other addresses", () => {
+    assert.deepEqual(current('/admin/show/listings/v1'), ['shows.listings.nav']);
+    assert.deepEqual(current('/admin/settings'), ['settings.site.label']);
+  });
+
+  it('matches nothing on an edit page, which has no link', () => {
+    assert.deepEqual(current('/admin/show/s1'), []);
+    assert.deepEqual(current('/admin/media/m1'), []);
   });
 });

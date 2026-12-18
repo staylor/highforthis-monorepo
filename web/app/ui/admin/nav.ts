@@ -1,13 +1,20 @@
+import type { RoutePattern } from 'remix/route-pattern';
+import { createMatcher, type Matcher } from 'remix/route-pattern/match';
+
 import { routes } from '#/routes.ts';
 
 import type { IconName } from './public/icon.tsx';
 
-interface NavPage {
+interface NavItem {
   href: string;
   label: string;
 }
 
-export interface NavSection extends NavPage {
+interface NavPage extends NavItem {
+  matcher: Matcher;
+}
+
+export interface NavSection extends NavItem {
   icon: IconName;
   /** Opens the public site in a new tab, so it has no href of its own. */
   site?: boolean;
@@ -18,15 +25,23 @@ export interface NavSection extends NavPage {
 
 const admin = routes.admin;
 
+interface PageRoute {
+  href(): string;
+  pattern: RoutePattern;
+}
+
+const navPage = (route: PageRoute, label: string): NavPage => ({
+  href: route.href(),
+  label,
+  matcher: createMatcher(route.pattern),
+});
+
 /** A section's list and its add page. */
 const listAndAdd = (
-  section: { list: { index: { href(): string } }; add: { index: { href(): string } } },
+  section: { list: { index: PageRoute }; add: { index: PageRoute } },
   all: string,
   add = 'nav.addNew'
-): NavPage[] => [
-  { href: section.list.index.href(), label: all },
-  { href: section.add.index.href(), label: add },
-];
+): NavPage[] => [navPage(section.list.index, all), navPage(section.add.index, add)];
 
 export const adminNav: NavSection[][] = [
   [
@@ -46,9 +61,9 @@ export const adminNav: NavSection[][] = [
       label: 'media.heading',
       icon: 'media',
       pages: [
-        { href: admin.media.list.index.href(), label: 'media.all' },
-        { href: admin.media.upload.href(), label: 'media.upload' },
-        { href: admin.media.albumCovers.index.href(), label: 'media.albumCovers.heading' },
+        navPage(admin.media.list.index, 'media.all'),
+        navPage(admin.media.upload, 'media.upload'),
+        navPage(admin.media.albumCovers.index, 'media.albumCovers.heading'),
       ],
     },
   ],
@@ -60,8 +75,8 @@ export const adminNav: NavSection[][] = [
       icon: 'calendar',
       pages: [
         ...listAndAdd(admin.shows, 'shows.all'),
-        { href: admin.shows.bulk.index.href(), label: 'shows.bulk.nav' },
-        { href: admin.shows.listings.index.href(), label: 'shows.listings.nav' },
+        navPage(admin.shows.bulk.index, 'shows.bulk.nav'),
+        navPage(admin.shows.listings.index, 'shows.listings.nav'),
       ],
     },
     {
@@ -98,9 +113,9 @@ export const adminNav: NavSection[][] = [
       label: 'settings.label',
       icon: 'settings',
       pages: [
-        { href: admin.settings.site.index.href(), label: 'settings.site.label' },
-        { href: admin.settings.media.index.href(), label: 'settings.media.label' },
-        { href: admin.settings.podcast.index.href(), label: 'settings.podcast.label' },
+        navPage(admin.settings.site.index, 'settings.site.label'),
+        navPage(admin.settings.media.index, 'settings.media.label'),
+        navPage(admin.settings.podcast.index, 'settings.podcast.label'),
       ],
     },
   ],
@@ -115,4 +130,9 @@ export function isSectionActive(section: NavSection, pathname: string): boolean 
     return false;
   }
   return area(section.href) === area(pathname);
+}
+
+/** Whether a URL is one of a page's: its route can have more than its link's, such as a venue's listings. */
+export function isPageCurrent(page: NavPage, url: URL): boolean {
+  return page.matcher.match(url) !== null;
 }
