@@ -85,6 +85,23 @@ async function resolveStyleForZoom(
   return trimmed;
 }
 
+// The renderer discovers label ranges only after decoding the tiles. Start the common
+// Latin street labels with the style so the first preview avoids a second round trip.
+function previewFetch(template?: string): FetchFunction {
+  if (!template) return timedFetch;
+  const latin = template.replace('{fontstack}', 'Noto Sans Regular').replace('{range}', '0-255');
+  const bytes = timedFetch(latin)
+    .then((response) => (response.ok ? response.arrayBuffer() : null))
+    .catch(() => null);
+  return async (url, init) => {
+    if (url === latin) {
+      const glyphs = await bytes;
+      if (glyphs) return new Response(glyphs);
+    }
+    return timedFetch(url, init);
+  };
+}
+
 function getRenderer(theme: MapTheme): Promise<SVGMapRenderer> {
   let pending = renderers.get(theme);
   if (!pending) {
@@ -104,7 +121,7 @@ function getRenderer(theme: MapTheme): Promise<SVGMapRenderer> {
         tileCacheSize: TILE_CACHE_BYTES,
         strict: true,
         onWarning: () => {},
-        fetch: timedFetch,
+        fetch: previewFetch(style.glyphs),
       });
     })();
     pending.catch(() => renderers.delete(theme));

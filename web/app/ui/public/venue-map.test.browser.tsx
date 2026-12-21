@@ -158,6 +158,14 @@ describe('VenueMap', () => {
     assert.equal(callsTo(drawn, 'addLayer').length, 2);
   });
 
+  it('tries the other theme after a preview fails', async (t) => {
+    const view = renderMap(t);
+    await view.act(() => view.$('img')?.dispatchEvent(new Event('error')));
+    assert.equal(view.$('img'), null);
+    document.documentElement.classList.add('dark');
+    await until(() => view.$('img')?.getAttribute('src') === darkPreview);
+  });
+
   it('goes dark with the page, and keeps its pin', async (t) => {
     const { drawn, act } = await wakeAndReady(t);
     document.documentElement.classList.add('dark');
@@ -168,10 +176,12 @@ describe('VenueMap', () => {
   });
 
   it('redraws when the language or venue changes, and removes the previous map', async (t) => {
-    const { drawn, root, act } = await wakeAndReady(t);
+    const { drawn, root, act, $ } = await wakeAndReady(t);
     await act(() => root.render(venueMap({ label: 'Mapa de Bowery Ballroom' })));
     await until(() => window.fakeVenueMaps.length === 2);
     assert.equal(drawn.removed, true);
+    await act(() => drawn.fire('idle'));
+    assert.ok($('img'));
     assert.equal(window.fakeVenueMaps[1].options.locale['Map.Title'], 'Mapa de Bowery Ballroom');
 
     await act(() => root.render(venueMap({ latitude: 36.12, longitude: -115.16 })));

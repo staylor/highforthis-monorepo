@@ -190,13 +190,13 @@ export const VenueMap = clientEntry(
       });
       // Reveal MapLibre once its first frame is painted so the static preview swaps seamlessly
       const reveal = () => {
-        if (state === 'loading') become('ready');
+        if (!signal.aborted && state === 'loading') become('ready');
       };
       drawn.on('load', reveal);
       drawn.on('idle', reveal);
       // A tile that doesn't come leaves a gap. Without the style, stay on the static preview.
       drawn.on('error', ({ error }) => {
-        if (state === 'loading') {
+        if (!signal.aborted && state === 'loading') {
           console.error(error);
           become('failed');
         }
@@ -213,6 +213,7 @@ export const VenueMap = clientEntry(
         const updated = isDark();
         if (dark !== updated) {
           dark = updated;
+          previewFailed = false;
           handle.update();
         }
       });
@@ -272,7 +273,7 @@ export const VenueMap = clientEntry(
                     alt={words.map}
                     fetchPriority={priority ? 'high' : undefined}
                     loading={priority ? undefined : 'lazy'}
-                    decoding="async"
+                    decoding={priority ? 'sync' : 'async'}
                     mix={[
                       previewImage,
                       on('error', () => {
