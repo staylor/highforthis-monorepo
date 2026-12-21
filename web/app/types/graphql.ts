@@ -882,7 +882,7 @@ export type VenueQueryVariables = Exact<{
 }>;
 
 
-export type VenueQuery = { attended: { count: number | null, edges: Array<{ cursor: string, node: { id: string, title: string | null, url: string | null, artists: Array<{ id: string, name: string, slug: string }>, schedule: { localDate: string, localTime: string | null }, venue: { id: string, city: string | null, name: string, slug: string, state: string | null } } }>, pageInfo: { hasNextPage: boolean | null } } | null, shows: { edges: Array<{ cursor: string, node: { id: string, title: string | null, url: string | null, artists: Array<{ id: string, name: string, slug: string, appleMusic: { id: string | null, artwork: { url: string | null } | null } | null }>, schedule: { localDate: string, localTime: string | null }, venue: { id: string, name: string, slug: string } } }>, pageInfo: { hasNextPage: boolean | null } } | null, venue: { id: string, address: string | null, capacity: string | null, city: string | null, name: string, permanentlyClosed: boolean | null, postalCode: string | null, slug: string, state: string | null, streetAddress: string | null, website: string | null, coordinates: { latitude: number | null, longitude: number | null } | null, featuredMedia: Array<
+export type VenueQuery = { attended: { count: number | null, edges: Array<{ cursor: string, node: { id: string, title: string | null, url: string | null, artists: Array<{ id: string, name: string, slug: string }>, schedule: { localDate: string, localTime: string | null }, venue: { id: string, city: string | null, name: string, slug: string, state: string | null } } }>, pageInfo: { hasNextPage: boolean | null } } | null, shows: { edges: Array<{ cursor: string, node: { id: string, title: string | null, url: string | null, artists: Array<{ id: string, name: string, slug: string, appleMusic: { id: string | null, artwork: { url: string | null } | null } | null }>, schedule: { localDate: string, localTime: string | null }, venue: { id: string, name: string, slug: string } } }>, pageInfo: { hasNextPage: boolean | null } } | null, venue: { id: string, address: string | null, capacity: string | null, city: string | null, mapPreviewPath: string | null, name: string, permanentlyClosed: boolean | null, postalCode: string | null, slug: string, state: string | null, streetAddress: string | null, website: string | null, coordinates: { latitude: number | null, longitude: number | null } | null, featuredMedia: Array<
       | { id: string, destination: string, fileName: string, type: string }
       | { altText: string | null, id: string, destination: string, fileName: string, type: string, crops: Array<{ fileName: string, height: number, width: number }> }
     > | null } | null };
@@ -1126,7 +1126,7 @@ export type VenueMapQueryVariables = Exact<{
 }>;
 
 
-export type VenueMapQuery = { venue: { coordinates: { latitude: number | null, longitude: number | null } | null } | null };
+export type VenueMapQuery = { venue: { mapPreviewPath: string | null, coordinates: { latitude: number | null, longitude: number | null } | null } | null };
 
 export type VideosQueryVariables = Exact<{
   after?: string | null | undefined;

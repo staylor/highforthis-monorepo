@@ -265,7 +265,7 @@ export default createController(routes, {
         }
         const point = pointOf(data.venue);
         const mapTheme = readerMapTheme(context.request);
-        if (point) {
+        if (point && !data.venue.mapPreviewPath) {
           warmVenueMap(point.latitude, point.longitude, mapTheme);
         }
         const [every, root] = await Promise.all([
@@ -291,7 +291,9 @@ export default createController(routes, {
         const image = uploadImage(venue.featuredMedia?.[0], name, site);
         const hasPhoto = Boolean(venue.featuredMedia?.some((media) => 'crops' in media));
         const preloadMap =
-          !hasPhoto && point ? venueMapUrl(venue.slug, mapTheme, point) : undefined;
+          !hasPhoto && point
+            ? venueMapUrl(venue.slug, mapTheme, point, venue.mapPreviewPath)
+            : undefined;
         return renderPage(context, <VenuePage data={every} dark={mapTheme === 'dark'} />, {
           title: name,
           description: description.filter(Boolean).join(' '),
@@ -494,6 +496,12 @@ export default createController(routes, {
         const point = data.venue ? pointOf(data.venue) : null;
         if (!point) {
           return new Response('Not Found', { status: 404 });
+        }
+        // A page opened during the backfill may still have the local fallback URL.
+        if (data.venue?.mapPreviewPath) {
+          return createRedirectResponse(
+            venueMapUrl(context.params.slug, theme, point, data.venue.mapPreviewPath)
+          );
         }
         lasting = namesVenueMap(search, point);
         preview = renderVenueMapImage(point.latitude, point.longitude, theme);

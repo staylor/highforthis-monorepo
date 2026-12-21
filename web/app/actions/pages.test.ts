@@ -823,7 +823,11 @@ describe('artists and venues', () => {
       html,
       /<img [^>]*src="\/maps\/venue\/bowery-ballroom\/light\.webp\?at=40\.72000%2C-73\.99000&amp;v=1"[^>]*width="300" height="300" alt="Map of Bowery Ballroom"/
     );
-    assert.match(html, /© OpenStreetMap contributors/);
+    assert.equal(link(html, 'https://openmaptiles.org/'), '© OpenMapTiles');
+    assert.equal(
+      link(html, 'https://www.openstreetmap.org/copyright'),
+      '© OpenStreetMap contributors'
+    );
     assert.match(
       html,
       /href="https:\/\/maps\.apple\.com\/\?q=Bowery\+Ballroom&amp;ll=40\.72%2C-73\.99&amp;z=18"[^>]*>Open in Maps →</
@@ -955,6 +959,27 @@ describe('artists and venues', () => {
     assert.deepEqual(sent(await dark.text()), ['link: dark', 'img: dark']);
   });
 
+  it('preloads and shows a stored preview directly and redirects the old fallback URL', async (t) => {
+    const coordinates = { latitude: 40.75, longitude: -73.99 };
+    const venue = { ...bowery, coordinates, mapPreviewPath: 'maps/venue/v1/40.75000,-73.99000' };
+    stubGraphQL(t, { App, Venue: { venue, shows: null, attended: null }, VenueMap: { venue } });
+    const path = routes.venue.href({ slug: venue.slug });
+    const base = `${storage}/maps/venue/v1/40.75000%2C-73.99000`;
+    for (const theme of ['light', 'dark']) {
+      const headers = { cookie: theme === 'dark' ? 'darkMode=1' : '' };
+      const response = await router.fetch(new Request(new URL(path, origin), { headers }));
+      const html = await response.text();
+      const url = `${base}/${theme}.webp`;
+      assert.ok(html.includes(`rel="preload" as="image" href="${url}"`));
+      assert.ok(html.includes(`<img src="${url}"`));
+      assert.ok(!html.includes('/maps/venue/bowery-ballroom/'));
+    }
+    const fallback = new URL(venueMapUrl(venue.slug, 'light', coordinates), origin);
+    const redirect = await router.fetch(fallback);
+    assert.equal(redirect.status, 302);
+    assert.equal(redirect.headers.get('location'), `${base}/light.webp`);
+  });
+
   it('serves a 600x600 WebP venue map preview and rejects unknown themes or unplaced venues', async (t) => {
     const emptyStyle = {
       version: 8,
@@ -1012,7 +1037,7 @@ describe('artists and venues', () => {
     // That URL is this map's alone, so the browser and the CDN keep it, through a deploy too
     const lasting = 'public, max-age=31536000, immutable';
     assert.equal(kept.headers.get('cache-control'), lasting);
-    // As they do one this server hasn't drawn yet, which is every map after a deploy
+    // As they do one this server hasn't drawn yet
     const fresh = await router.fetch(
       new URL(venueMapUrl('bowery-ballroom', 'dark', drawn), origin)
     );

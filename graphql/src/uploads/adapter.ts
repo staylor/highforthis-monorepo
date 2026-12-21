@@ -19,7 +19,7 @@ function hasStorageCredentials() {
 let bucketPromise: Promise<Bucket> | undefined;
 
 // Imported on first use: the client adds about 5 MB of heap to every idle process.
-function getBucket(): Promise<Bucket> {
+export function getBucket(): Promise<Bucket> {
   const { GCS_BUCKET, GCS_CLIENT_EMAIL, GCS_PRIVATE_KEY } = env;
   if (!GCS_BUCKET || !GCS_CLIENT_EMAIL || !GCS_PRIVATE_KEY) {
     return Promise.reject(

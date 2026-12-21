@@ -107,6 +107,7 @@ export const venueQuery = gql`
       address
       capacity
       city
+      mapPreviewPath
       name
       permanentlyClosed
       postalCode
@@ -248,8 +249,8 @@ export function VenuePage(
               latitude={point.latitude}
               longitude={point.longitude}
               preview={{
-                light: venueMapUrl(venue.slug, 'light', point),
-                dark: venueMapUrl(venue.slug, 'dark', point),
+                light: venueMapUrl(venue.slug, 'light', point, venue.mapPreviewPath),
+                dark: venueMapUrl(venue.slug, 'dark', point, venue.mapPreviewPath),
               }}
               dark={handle.props.dark}
               priority={firstImage}
@@ -261,6 +262,7 @@ export function VenuePage(
               words={{
                 ...mapWords(t, t('venues.map', { name: venue.name })),
                 attribution: t('map.attribution'),
+                openMapTiles: t('map.openMapTiles'),
                 openInMaps: t('venues.openInMaps'),
               }}
             />

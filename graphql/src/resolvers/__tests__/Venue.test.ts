@@ -2,6 +2,7 @@ import { inList, type TableRow } from 'remix/data-table';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { shows, type venues } from '#/database/tables.ts';
+import { prepareVenueMaps } from '#/jobs/venue-maps.ts';
 
 import resolvers from '../Venue.ts';
 
@@ -28,6 +29,7 @@ vi.mock('#/geocode.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#/geocode.ts')>()),
   geocodeVenue,
 }));
+vi.mock('#/jobs/venue-maps.ts', () => ({ prepareVenueMaps: vi.fn(), mapPreviewPath: vi.fn() }));
 
 function venue(fields: Partial<Venue>) {
   return {
@@ -86,6 +88,7 @@ describe('updateVenue', () => {
     const result = await resolvers.Mutation.updateVenue({}, { id: 'venue-1', input: saved });
 
     expect(result).toMatchObject({ latitude: 40.7193, longitude: -73.9389 });
+    expect(prepareVenueMaps).toHaveBeenCalledWith(result);
   });
 
   it('keeps the coordinates a venue has', async () => {

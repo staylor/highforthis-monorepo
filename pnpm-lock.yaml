@@ -221,12 +221,18 @@ importers:
       '@opentelemetry/semantic-conventions':
         specifier: 1.45.0
         version: 1.45.0
+      '@versatiles/svg-renderer':
+        specifier: 2.10.0
+        version: 2.10.0
       pino:
         specifier: 10.4.0
         version: 10.4.0
       pino-http:
         specifier: 11.0.0
         version: 11.0.0
+      sharp:
+        specifier: 0.35.6
+        version: 0.35.6(@types/node@26.6.11)
 
   web:
     dependencies:
@@ -278,9 +284,6 @@ importers:
       '@simplewebauthn/browser':
         specifier: 14.0.0
         version: 14.0.0
-      '@versatiles/svg-renderer':
-        specifier: 2.10.0
-        version: 2.10.0
       graphql:
         specifier: 16.15.0
         version: 16.15.0

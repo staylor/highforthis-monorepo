@@ -14,7 +14,6 @@ const { assets } = await import('./app/assets.ts');
 const { router } = await import('./app/router.ts');
 const { rememberClientAddress } = await import('./app/lib/client.ts');
 const { logger } = await import('./app/lib/logger.ts');
-const { warmVenueMapRenderer } = await import('./app/actions/venue-map.ts');
 
 const httpLogger = createHttpLogger(logger);
 
@@ -73,7 +72,6 @@ server.listen(port, () => {
       .then((nodeHmr) => nodeHmr.emitServerReady())
       .catch((error) => logger.error({ err: error }, 'HMR runtime failed to load'));
   }
-  warmVenueMapRenderer();
   logger.info({ port: hmrProxyPort ?? port }, 'Web server ready');
 });
 

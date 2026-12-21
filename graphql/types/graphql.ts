@@ -1158,6 +1158,7 @@ export type Venue = {
   featuredMedia?: Maybe<Array<MediaUpload>>;
   id: Scalars['String']['output'];
   listingsUrl?: Maybe<Scalars['String']['output']>;
+  mapPreviewPath?: Maybe<Scalars['String']['output']>;
   name: Scalars['String']['output'];
   permanentlyClosed?: Maybe<Scalars['Boolean']['output']>;
   postalCode?: Maybe<Scalars['String']['output']>;
@@ -2532,6 +2533,7 @@ export type VenueResolvers<
   featuredMedia?: Resolver<Maybe<Array<ResolversTypes['MediaUpload']>>, ParentType, ContextType>;
   id?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   listingsUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  mapPreviewPath?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   permanentlyClosed?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType>;
   postalCode?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;

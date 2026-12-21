@@ -5,6 +5,7 @@ import { SITE_TIME_ZONE } from '@highforthis/shared/time';
 import logger from '#/logger.ts';
 
 import showsData from './shows.ts';
+import { backfillVenueMaps, pendingVenueMaps } from './venue-maps.ts';
 import youtubeData from './youtube.ts';
 
 function schedule(name: string, cronTime: string, run: () => Promise<void>) {
@@ -26,8 +27,14 @@ function jobs(): () => Promise<void> {
     schedule('youtube', '0 */4 * * *', youtubeData),
     schedule('shows', '0 0 * * *', showsData),
   ];
+  // A local copy of the production database mustn't publish previews to the live bucket.
+  if (process.env.NODE_ENV !== 'development' && process.env.NODE_ENV !== 'test') {
+    void backfillVenueMaps();
+    scheduled.push(schedule('venue-maps', '15 3 * * *', backfillVenueMaps));
+  }
   return async () => {
     await Promise.all(scheduled.map((job) => job.stop()));
+    await pendingVenueMaps();
   };
 }
 

@@ -12,6 +12,7 @@
     "src/probes.ts",
     "src/rate-limit.ts",
     "src/strings.ts",
-    "src/time.ts"
+    "src/time.ts",
+    "src/venue-map.ts"
   ]
 }

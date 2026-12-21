@@ -3,6 +3,11 @@ import { hydrated, stubMap } from '../support/ui.ts';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
+const previewImage = {
+  contentType: 'image/svg+xml',
+  body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"/>',
+};
+
 test('draws the map of the shows, in the language the reader changes to', async ({
   page,
   upcoming,
@@ -41,6 +46,7 @@ test('upgrades a venue page map to interactive MapLibre for a reader who goes to
 }) => {
   const venue = upcoming.venues[0];
   await stubMap(page);
+  await page.route('**/maps/venue/**', (route) => route.fulfill(previewImage));
   await page.goto('/shows/map');
   await page.getByRole('main').getByRole('link', { name: venue }).click();
   // The map is drawn for a reader who goes to use it: here, one whose mouse is over it
@@ -58,13 +64,6 @@ test('upgrades a venue page map to interactive MapLibre for a reader who goes to
   const venueUrl = page.url();
   await page.unroute('https://tiles.openfreemap.org/**');
   await page.route('https://tiles.openfreemap.org/**', (route) => route.abort());
-  // The preview normally comes from a separate server-side OpenFreeMap request.
-  await page.route('**/maps/venue/**', (route) =>
-    route.fulfill({
-      contentType: 'image/svg+xml',
-      body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"/>',
-    })
-  );
   const failedStyle = page.waitForEvent('requestfailed', (request) =>
     request.url().startsWith('https://tiles.openfreemap.org/styles/')
   );
@@ -99,6 +98,46 @@ test('upgrades a venue page map to interactive MapLibre for a reader who goes to
   await expect(preview).toHaveCount(0);
 });
 
+test('keeps the preview when the style loads but its vector source fails, then retries', async ({
+  page,
+  upcoming,
+}) => {
+  const venue = upcoming.venues[0];
+  await stubMap(page);
+  await page.goto('/shows/map');
+  const href = await page.getByRole('main').getByRole('link', { name: venue }).getAttribute('href');
+  await page.route('**/maps/venue/**', (route) => route.fulfill(previewImage));
+  await page.goto(href!);
+  await hydrated(page);
+
+  const source = 'https://tiles.openfreemap.org/planet';
+  await page.route('https://tiles.openfreemap.org/styles/*', (route) =>
+    route.fulfill({
+      json: {
+        version: 8,
+        sources: { openmaptiles: { type: 'vector', url: source } },
+        layers: [
+          { id: 'roads', type: 'line', source: 'openmaptiles', 'source-layer': 'transportation' },
+        ],
+      },
+    })
+  );
+  // stubMap aborts the TileJSON request. MapLibre can still signal load with no streets.
+  const failed = page.waitForEvent('requestfailed', (request) => request.url() === source);
+  const preview = page.getByRole('img', { name: `Map of ${venue}` });
+  await preview.hover();
+  await failed;
+  await expect(page.locator('.maplibregl-map')).toHaveCount(0);
+  await expect(preview).toBeVisible();
+  await expect(page.getByRole('link', { name: '© OpenMapTiles' })).toBeVisible();
+  await expect(page.getByRole('link', { name: '© OpenStreetMap contributors' })).toBeVisible();
+
+  await page.unroute('https://tiles.openfreemap.org/styles/*');
+  await preview.click();
+  await expect(page.getByRole('region', { name: `Map of ${venue}` })).toBeVisible();
+  await expect(preview).toHaveCount(0);
+});
+
 test("leaves out a venue's map when its preview failed before the page's scripts ran", async ({
   page,
   upcoming,
@@ -123,6 +162,7 @@ test("leaves out a venue's map when its preview failed before the page's scripts
   scripts.resolve();
   await hydrated(page);
   await expect(preview).toHaveCount(0);
+  await expect(page.getByRole('link', { name: '© OpenMapTiles' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: '© OpenStreetMap contributors' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: /Open in Maps/ })).toBeVisible();
 });
@@ -133,10 +173,7 @@ test("sends a reader in the dark only a venue's dark map", async ({ page, upcomi
   // The preview normally comes from a separate server-side OpenFreeMap request.
   await page.route('**/maps/venue/**', (route) => {
     asked.push(new URL(route.request().url()).pathname.split('/').at(-1)!);
-    return route.fulfill({
-      contentType: 'image/svg+xml',
-      body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"/>',
-    });
+    return route.fulfill(previewImage);
   });
   await stubMap(page);
   await page.goto('/shows/map');
