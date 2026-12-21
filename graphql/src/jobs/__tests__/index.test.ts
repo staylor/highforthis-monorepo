@@ -23,13 +23,18 @@ describe('scheduled jobs', () => {
     vi.mocked(backfillVenueMaps).mockResolvedValue();
     const stop = jobs();
     expect(backfillVenueMaps).toHaveBeenCalledOnce();
+    const signal = vi.mocked(backfillVenueMaps).mock.calls[0][0];
+    expect(signal).toBeInstanceOf(AbortSignal);
+    expect(signal?.aborted).toBe(false);
     await vi.advanceTimersByTimeAsync(1_000);
     expect(backfillVenueMaps).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(backfillVenueMaps).mock.calls[1][0]).toBe(signal);
 
     const running = Promise.withResolvers<void>();
     vi.mocked(pendingVenueMaps).mockReturnValue(running.promise);
     const drained = vi.fn();
     const stopping = stop().then(drained);
+    expect(signal?.aborted).toBeTruthy();
     await vi.advanceTimersByTimeAsync(1_000);
     expect(drained).not.toHaveBeenCalled();
     running.resolve();

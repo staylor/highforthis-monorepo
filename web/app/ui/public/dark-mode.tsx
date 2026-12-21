@@ -22,7 +22,8 @@ const chosen = () => Boolean(storage((store) => store.getItem(STORAGE_KEY)));
 function tellServer(dark: boolean) {
   const told = document.cookie.split('; ').includes(`${STORAGE_KEY}=1`);
   if (told !== dark) {
-    document.cookie = `${STORAGE_KEY}=1; Path=/; SameSite=Lax; Max-Age=${dark ? 31_536_000 : 0}`;
+    const secure = location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = `${STORAGE_KEY}=1; Path=/; SameSite=Lax${secure}; Max-Age=${dark ? 31_536_000 : 0}`;
   }
 }
 

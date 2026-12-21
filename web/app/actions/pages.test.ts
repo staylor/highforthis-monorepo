@@ -952,6 +952,10 @@ describe('artists and venues', () => {
         ([, element, theme]) => `${element.split(' ')[0]}: ${theme}`
       );
     assert.deepEqual(sent((await page(path)).html), ['link: light', 'img: light']);
+    for (const cookie of ['darkMode=0', 'darkMode=']) {
+      const light = await router.fetch(new Request(new URL(path, origin), { headers: { cookie } }));
+      assert.deepEqual(sent(await light.text()), ['link: light', 'img: light']);
+    }
     // The dark mode switch leaves the cookie, so the light map is never asked for
     const dark = await router.fetch(
       new Request(new URL(path, origin), { headers: { cookie: 'a=b; darkMode=1' } })
@@ -1061,6 +1065,9 @@ describe('artists and venues', () => {
     assert.equal(lookups, 6);
     const nowhere = await router.fetch(new URL(venueMapUrl('nope', 'light', elsewhere), origin));
     assert.equal(nowhere.status, 404);
+    // An unknown slug naming another venue's cached coordinates is still rejected
+    const spoofed = await router.fetch(new URL(venueMapUrl('nope', 'light', drawn), origin));
+    assert.equal(spoofed.status, 404);
   });
 
   it("renders the 404 page for an artist or a venue that doesn't exist", async (t) => {

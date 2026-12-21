@@ -81,14 +81,29 @@ function withVenuePin(svg: string, theme: MapTheme): string {
   return svg.replace('</svg>', `${pin}</svg>`);
 }
 
-/** Reuse styles and tiles for one batch. The caches can go with it once the batch is done. */
-export function venueMapRenderer() {
-  const renderers = new Map<MapTheme, Promise<SVGMapRenderer>>();
+/** Reuse styles and tiles for a batch, or expire and release them on long-lived servers. */
+export function venueMapRenderer(options?: {
+  /** Re-fetch style and TileJSON after this long so weekly OpenFreeMap snapshots stay valid. */
+  maxAgeMs?: number;
+  /** Release cached renderers and tile/glyph memory after this long without an active draw. */
+  idleMs?: number;
+}) {
+  const renderers = new Map<MapTheme, { promise: Promise<SVGMapRenderer>; createdAt: number }>();
+  let active = 0;
+  let idleTimer: ReturnType<typeof setTimeout> | undefined;
 
-  function getRenderer(theme: MapTheme): Promise<SVGMapRenderer> {
-    let pending = renderers.get(theme);
-    if (!pending) {
-      pending = (async () => {
+  function getRenderer(theme: MapTheme) {
+    let entry = renderers.get(theme);
+    if (
+      entry &&
+      options?.maxAgeMs !== undefined &&
+      Date.now() - entry.createdAt >= options.maxAgeMs
+    ) {
+      renderers.delete(theme);
+      entry = undefined;
+    }
+    if (!entry) {
+      const promise = (async () => {
         const styleUrl = `${STYLES}/${theme === 'dark' ? 'dark' : 'positron'}`;
         const response = await timedFetch(styleUrl);
         if (!response.ok) {
@@ -107,25 +122,53 @@ export function venueMapRenderer() {
           fetch: previewFetch(style.glyphs),
         });
       })();
-      pending.catch(() => renderers.delete(theme));
-      renderers.set(theme, pending);
+      entry = { promise, createdAt: Date.now() };
+      const current = entry;
+      promise.catch(() => {
+        if (renderers.get(theme) === current) renderers.delete(theme);
+      });
+      renderers.set(theme, entry);
     }
-    return pending;
+    return entry;
   }
 
   /** A 600×600 WebP at twice the displayed size, with the venue's pin. */
   return async function drawVenueMap(latitude: number, longitude: number, theme: MapTheme) {
-    const renderer = await getRenderer(theme);
-    const svg = await renderer.renderSVG({
-      lon: longitude,
-      lat: latitude,
-      zoom: ZOOM,
-      width: SIZE,
-      height: SIZE,
-    });
-    const { default: sharp } = await import('sharp');
-    return sharp(Buffer.from(withVenuePin(svg, theme)), { density: 144 })
-      .webp({ quality: 82, effort: 2 })
-      .toBuffer();
+    if (idleTimer) {
+      clearTimeout(idleTimer);
+      idleTimer = undefined;
+    }
+    active++;
+    try {
+      const entry = getRenderer(theme);
+      const renderer = await entry.promise;
+      let svg: string;
+      try {
+        svg = await renderer.renderSVG({
+          lon: longitude,
+          lat: latitude,
+          zoom: ZOOM,
+          width: SIZE,
+          height: SIZE,
+        });
+      } catch (error) {
+        // Drop a renderer whose inlined TileJSON snapshot went stale so the next draw re-fetches.
+        if (renderers.get(theme) === entry) renderers.delete(theme);
+        throw error;
+      }
+      const { default: sharp } = await import('sharp');
+      return await sharp(Buffer.from(withVenuePin(svg, theme)), { density: 144 })
+        .webp({ quality: 82, effort: 2 })
+        .toBuffer();
+    } finally {
+      active--;
+      if (active === 0 && options?.idleMs !== undefined && renderers.size > 0) {
+        idleTimer = setTimeout(() => {
+          idleTimer = undefined;
+          renderers.clear();
+        }, options.idleMs);
+        idleTimer.unref?.();
+      }
+    }
   };
 }

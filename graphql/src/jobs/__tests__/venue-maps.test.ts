@@ -98,4 +98,52 @@ describe('venue map previews', () => {
     expect(draw).not.toHaveBeenCalled();
     expect(mapPreviewPath(place)).toBe(path);
   });
+
+  it('stops between images when aborted during a backfill', async () => {
+    const first = { latitude: 40.71, longitude: -73.99 };
+    const second = { latitude: 40.76, longitude: -73.98 };
+    all.mockResolvedValue([first, second]);
+    const stop = new AbortController();
+    draw.mockImplementationOnce(async () => {
+      stop.abort();
+      return bytes;
+    });
+    await backfillVenueMaps(stop.signal);
+    expect(draw).toHaveBeenCalledTimes(1);
+    expect(draw).toHaveBeenCalledWith(40.71, -73.99, 'light');
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries after a startup bucket listing failure and cancels retries on abort', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.resetModules();
+      const fresh = await import('../venue-maps.ts');
+      const stop = new AbortController();
+      getFiles
+        .mockRejectedValueOnce(new Error('Transient GCS failure'))
+        .mockResolvedValueOnce([[{ name: light }, { name: dark }]]);
+
+      await fresh.backfillVenueMaps(stop.signal);
+      expect(fresh.mapPreviewPath(place)).toBeNull();
+      expect(getFiles).toHaveBeenCalledTimes(1);
+
+      await vi.advanceTimersByTimeAsync(30_000);
+      await fresh.pendingVenueMaps();
+      expect(getFiles).toHaveBeenCalledTimes(2);
+      expect(fresh.mapPreviewPath(place)).toBe(path);
+
+      // A failure that is aborted before its backoff expires does not retry again
+      vi.resetModules();
+      const aborted = await import('../venue-maps.ts');
+      const cancel = new AbortController();
+      getFiles.mockRejectedValueOnce(new Error('Still down'));
+      await aborted.backfillVenueMaps(cancel.signal);
+      cancel.abort();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(getFiles).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
