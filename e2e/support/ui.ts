@@ -58,6 +58,17 @@ export async function hydrated(page: Page) {
   await expect(page.locator('html[data-hydrated]')).toHaveCount(1);
 }
 
+/** Match the two server preview sizes without depending on a live tile service. */
+export async function stubShowsPreview(page: Page) {
+  await page.route('**/maps/shows/**', (route) => {
+    const mobile = route.request().url().includes('/mobile/');
+    return route.fulfill({
+      contentType: 'image/svg+xml',
+      body: `<svg xmlns="http://www.w3.org/2000/svg" width="${mobile ? 380 : 960}" height="${mobile ? 500 : 540}"/>`,
+    });
+  });
+}
+
 /** Stands in for the site the map of the shows comes from, with a map that has nothing on it. */
 export async function stubMap(page: Page) {
   await page.route('https://tiles.openfreemap.org/**', (route) =>

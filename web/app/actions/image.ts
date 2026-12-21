@@ -9,17 +9,20 @@ import {
 } from '#/ui/public/media.ts';
 
 // Optimized WebP proxy for the site's own remote image origins (YouTube thumbnails, Apple Music
-// artwork, and uploaded GCS media). Serves same-origin with 1-year immutable caching so LCP images
+// artwork, and uploaded GCS media). Serving the images from the same origin lets LCP images
 // avoid cross-origin TLS handshakes, short upstream TTLs, and oversized/legacy JPEG/PNG payloads.
 
 const MAX_CACHE_BYTES = 16 * 1024 * 1024;
 const MAX_UPSTREAM_BYTES = 10 * 1024 * 1024;
 const FETCH_TIMEOUT_MS = 10_000;
+// A channel can replace a video's thumbnail without changing the video ID or file name.
+const THUMBNAIL_TTL_SECONDS = 24 * 60 * 60;
 const optimizing = turns(4);
 
 interface CacheEntry {
   bytes: Uint8Array;
   size: number;
+  expiresAt: number;
 }
 
 const cache = new Map<string, CacheEntry>();
@@ -50,12 +53,22 @@ function hasControlChar(value: string): boolean {
 }
 
 function isSafeRelativePath(raw: string): boolean {
-  if (!raw || raw.length > 400 || raw.includes('\\') || raw.includes('://')) return false;
-  const segments = raw.split('/');
-  return segments.every(
-    (segment) =>
-      segment.length > 0 && segment !== '.' && segment !== '..' && !hasControlChar(segment)
-  );
+  if (!raw || raw.length > 400 || raw.includes('?') || raw.includes('#')) return false;
+  try {
+    return raw.split('/').every((part) => {
+      const segment = decodeURIComponent(part);
+      return (
+        segment.length > 0 &&
+        segment !== '.' &&
+        segment !== '..' &&
+        !segment.includes('/') &&
+        !segment.includes('\\') &&
+        !hasControlChar(segment)
+      );
+    });
+  } catch {
+    return false;
+  }
 }
 
 /** Parses and validates a `/img/...` pathname into a strictly allowlisted upstream target. */
@@ -83,7 +96,7 @@ export function parseImagePath(pathname: string): ImageTarget | null {
     const host = rest.slice(0, first);
     const width = parseWidth(rest.slice(first + 1, second));
     const path = rest.slice(second + 1);
-    if (!AM_HOST.test(host) || !width || !AM_PATH.test(path) || path.includes('..')) {
+    if (!AM_HOST.test(host) || !width || !AM_PATH.test(path) || !isSafeRelativePath(path)) {
       return null;
     }
     return { kind: 'am', host, width, path };
@@ -118,7 +131,13 @@ function cacheKey(target: ImageTarget): string {
   return createHash('sha256').update(JSON.stringify(target)).digest('base64url');
 }
 
-function remember(key: string, bytes: Uint8Array) {
+export function imageCacheControl(target: ImageTarget) {
+  return target.kind === 'yt'
+    ? `public, max-age=${THUMBNAIL_TTL_SECONDS}`
+    : 'public, max-age=31536000, immutable';
+}
+
+function remember(key: string, bytes: Uint8Array, target: ImageTarget) {
   const existing = cache.get(key);
   if (existing) {
     cachedBytes -= existing.size;
@@ -131,7 +150,8 @@ function remember(key: string, bytes: Uint8Array) {
     cachedBytes -= cache.get(oldest)!.size;
     cache.delete(oldest);
   }
-  cache.set(key, { bytes, size: bytes.byteLength });
+  const expiresAt = target.kind === 'yt' ? Date.now() + THUMBNAIL_TTL_SECONDS * 1000 : Infinity;
+  cache.set(key, { bytes, size: bytes.byteLength, expiresAt });
   cachedBytes += bytes.byteLength;
 }
 
@@ -139,8 +159,18 @@ function getCached(key: string): Uint8Array | undefined {
   const entry = cache.get(key);
   if (!entry) return undefined;
   cache.delete(key);
+  if (entry.expiresAt <= Date.now()) {
+    cachedBytes -= entry.size;
+    return undefined;
+  }
   cache.set(key, entry);
   return entry.bytes;
+}
+
+export class ImageTooLarge extends Error {
+  constructor(readonly url: string) {
+    super(`Upstream image ${url} exceeded size limit`);
+  }
 }
 
 async function fetchImageBytes(url: string): Promise<Uint8Array | null> {
@@ -148,23 +178,29 @@ async function fetchImageBytes(url: string): Promise<Uint8Array | null> {
     redirect: 'error',
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   });
-  if (response.status === 404) return null;
   if (!response.ok) {
+    await response.body?.cancel();
+    if (response.status === 404) return null;
     throw new Error(`Upstream image ${url} returned ${response.status}`);
   }
   const contentType = response.headers.get('content-type') ?? '';
-  if (!contentType.startsWith('image/')) {
+  if (!contentType.startsWith('image/') || !response.body) {
+    await response.body?.cancel();
     throw new Error(`Upstream image ${url} returned non-image content-type: ${contentType}`);
   }
-  const contentLength = Number(response.headers.get('content-length'));
-  if (Number.isFinite(contentLength) && contentLength > MAX_UPSTREAM_BYTES) {
-    throw new Error(`Upstream image ${url} exceeded size limit`);
+  if (Number(response.headers.get('content-length')) > MAX_UPSTREAM_BYTES) {
+    await response.body.cancel();
+    throw new ImageTooLarge(url);
   }
-  const buffer = new Uint8Array(await response.arrayBuffer());
-  if (buffer.byteLength > MAX_UPSTREAM_BYTES) {
-    throw new Error(`Upstream image ${url} exceeded size limit`);
+  // Content-Length can be missing or smaller than the decoded body.
+  let size = 0;
+  const chunks: Uint8Array[] = [];
+  for await (const chunk of response.body) {
+    size += chunk.byteLength;
+    if (size > MAX_UPSTREAM_BYTES) throw new ImageTooLarge(url);
+    chunks.push(chunk);
   }
-  return buffer;
+  return Buffer.concat(chunks, size);
 }
 
 async function optimizeTarget(target: ImageTarget): Promise<Uint8Array | null> {
@@ -179,8 +215,9 @@ async function optimizeTarget(target: ImageTarget): Promise<Uint8Array | null> {
   if (!source) return null;
 
   const { default: sharp } = await import('sharp');
-  const encoded = await sharp(source)
-    .rotate()
+  // Uploaded originals and their WebP crops can both be animated.
+  const encoded = await sharp(source, { animated: target.kind === 'u' })
+    .autoOrient()
     .resize({ width: target.width, withoutEnlargement: true })
     .webp({ quality: 75, effort: 4 })
     .toBuffer();
@@ -198,7 +235,7 @@ export async function renderOptimizedImage(target: ImageTarget): Promise<Uint8Ar
     const run = async () => {
       try {
         const bytes = await optimizing.take(() => optimizeTarget(target));
-        if (bytes) remember(key, bytes);
+        if (bytes) remember(key, bytes, target);
         return bytes;
       } finally {
         if (pending.get(key) === current) pending.delete(key);

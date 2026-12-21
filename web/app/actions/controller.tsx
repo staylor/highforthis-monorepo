@@ -51,7 +51,13 @@ import { VIDEOS_PER_PAGE } from '#/ui/videos.tsx';
 import { HeadHints } from './document-parts.tsx';
 import { ArtistPage, artistQuery, VenuePage, venueQuery } from './entities/page.tsx';
 import { HomePage, homeQuery } from './home/page.tsx';
-import { parseImagePath, renderOptimizedImage, warmOptimizedImage } from './image.ts';
+import {
+  imageCacheControl,
+  ImageTooLarge,
+  parseImagePath,
+  renderOptimizedImage,
+  warmOptimizedImage,
+} from './image.ts';
 import { llmsQuery, llmsTemplate } from './llms.ts';
 import { parseOgParams, renderOgCard } from './og.ts';
 import { ALL_EPISODES, feedQuery, feedTemplate } from './podcast/feed.ts';
@@ -70,7 +76,7 @@ import {
   parseShowsMapSize,
   rememberShowsMap,
   renderShowsMapImage,
-  showsMapHash,
+  requestedShowsMapHash,
 } from './shows-map.ts';
 import { withEveryShow } from './shows/lists.ts';
 import { showsMapPins, venuesWithShows } from './shows/map.tsx';
@@ -572,9 +578,7 @@ export default createController(routes, {
           const pins = showsMapPins(venues);
           const hash = rememberShowsMap(bounds, pins);
           snapshot = { bounds, pins };
-          lasting = search.get('h') === hash;
-        } else {
-          lasting = search.get('h') === showsMapHash(snapshot.bounds, snapshot.pins);
+          lasting = requestedShowsMapHash(search) === hash;
         }
         preview = renderShowsMapImage(snapshot.bounds, snapshot.pins, theme, size);
       }
@@ -661,11 +665,15 @@ export default createController(routes, {
         }
         return new Response(Buffer.from(webp), {
           headers: {
-            'Cache-Control': 'public, max-age=31536000, immutable',
+            'Cache-Control': imageCacheControl(target),
             'Content-Type': 'image/webp',
           },
         });
       } catch (error) {
+        // The media library accepts originals larger than the optimizer's memory budget.
+        if (target.kind === 'u' && error instanceof ImageTooLarge) {
+          return createRedirectResponse(error.url);
+        }
         logger.warn({ err: error, path: context.url.pathname }, 'Could not optimize image');
         return new Response('Image unavailable', {
           status: 502,

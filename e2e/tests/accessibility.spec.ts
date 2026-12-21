@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 
 import { expect, test } from '../support/test.ts';
-import { hydrated, stubMap } from '../support/ui.ts';
+import { hydrated, stubMap, stubShowsPreview } from '../support/ui.ts';
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -54,7 +54,10 @@ async function sampleDetailPaths(xml: string) {
 test.describe('public site accessibility', () => {
   // Public pages and /login are audited as a signed-out visitor
   test.use({ storageState: { cookies: [], origins: [] } });
-  test.beforeEach(({ page }) => stubMap(page));
+  test.beforeEach(async ({ page }) => {
+    await stubMap(page);
+    await stubShowsPreview(page);
+  });
 
   test('meets WCAG 2.2 AA across public routes and seeded detail pages', async ({
     page,
@@ -125,6 +128,19 @@ test.describe('public site accessibility', () => {
     page,
     upcoming,
   }) => {
+    async function checkLooks(label: string, width: number) {
+      for (const look of ['light', 'dark', 'forced-colors']) {
+        await page.emulateMedia({ forcedColors: look === 'forced-colors' ? 'active' : 'none' });
+        await page.evaluate(
+          (dark) => document.documentElement.classList.toggle('dark', dark),
+          look === 'dark'
+        );
+        await expectAccessible(page, `${label} (${look}, ${width}px)`);
+      }
+      const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+      expect(scrollWidth, `${label} at ${width}px`).toBeLessThanOrEqual(width);
+    }
+
     for (const { path, shown } of [
       { path: '/shows', shown: page.getByText(upcoming.venues[0]) },
       { path: '/shows/calendar', shown: page.getByText(upcoming.venues[0]) },
@@ -134,16 +150,14 @@ test.describe('public site accessibility', () => {
         await page.setViewportSize({ width, height: 800 });
         await page.goto(path);
         await expect(shown.filter({ visible: true }).first()).toBeVisible();
-        for (const look of ['light', 'dark', 'forced-colors']) {
-          await page.emulateMedia({ forcedColors: look === 'forced-colors' ? 'active' : 'none' });
-          await page.evaluate(
-            (dark) => document.documentElement.classList.toggle('dark', dark),
-            look === 'dark'
-          );
-          await expectAccessible(page, `${path} (${look}, ${width}px)`);
+        await checkLooks(path, width);
+        // Keep the interactive map in the audit as well as the new static preview.
+        if (path === '/shows/map') {
+          await hydrated(page);
+          await page.getByRole('button', { name: /^New York \(\d+\)$/ }).click();
+          await expect(page.getByRole('button', { name: 'Zoom in' })).toBeVisible();
+          await checkLooks(`${path} interactive`, width);
         }
-        const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
-        expect(scrollWidth, `${path} at ${width}px`).toBeLessThanOrEqual(width);
       }
     }
   });

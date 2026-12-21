@@ -152,11 +152,15 @@ const bar = css({
 });
 const areaButton = css(merge(quietButton, { '&:disabled': { cursor: 'default', opacity: 0.6 } }));
 
+// The preload, picture and map frame must agree on which fitted view the reader sees.
+export const showsMapMedia = { mobile: '(width < 36rem)', desktop: '(width >= 36rem)' } as const;
+
 const box = css({
   position: 'relative',
   overflow: 'hidden',
   width: '100%',
-  height: 'clamp(20rem, 60vh, 36rem)',
+  aspectRatio: '960 / 540',
+  [`@media ${showsMapMedia.mobile}` as const]: { aspectRatio: '380 / 500' },
   border: '1px solid var(--card-border)',
   borderRadius: '0.75rem',
   backgroundColor: 'light-dark(var(--neutral-100), var(--surface-dark-card))',
@@ -174,7 +178,7 @@ const previewImage = css({
   display: 'block',
   width: '100%',
   height: '100%',
-  objectFit: 'cover',
+  objectFit: 'contain',
 });
 
 const attribution = css({
@@ -267,7 +271,8 @@ export const ShowsMap = clientEntry(
     function activate(again = false, bounds?: [number, number, number, number]) {
       if (bounds) {
         targetBounds = bounds;
-        if (state === 'ready' && map) {
+        // Once constructed, the map can move even while its tiles are loading.
+        if (map && (state === 'ready' || state === 'loading')) {
           map.fitBounds(bounds, FIT);
           return;
         }
@@ -284,11 +289,10 @@ export const ShowsMap = clientEntry(
       if (signal.aborted) return;
 
       const currentDark = isDark();
-      const initialBounds = targetBounds ?? areas[0].bounds;
       const drawn = new maplibre.Map({
         container,
         style: styleFor(currentDark),
-        bounds: initialBounds,
+        bounds: targetBounds ?? areas[0].bounds,
         fitBoundsOptions: FIT,
         // The page still scrolls with the pointer over the map, or with one finger on it
         cooperativeGestures: true,
@@ -317,8 +321,6 @@ export const ShowsMap = clientEntry(
       drawn.on('style.load', () => {
         styled = true;
         addPins(drawn, venues, isDark());
-        // Fit any area the reader clicked while MapLibre was still booting
-        if (targetBounds && targetBounds !== initialBounds) drawn.fitBounds(targetBounds, FIT);
       });
       drawn.on('load', reveal);
       drawn.on('idle', reveal);
@@ -380,6 +382,13 @@ export const ShowsMap = clientEntry(
       signal.addEventListener('abort', () => theme.disconnect(), { once: true });
     });
 
+    function previewError() {
+      // The server can fail to draw a preview even when the browser can load the tiles.
+      previewFailed = true;
+      if (!activated) activate();
+      else handle.update();
+    }
+
     const checkPreview = ref((node) => {
       const picture = node as HTMLImageElement;
       const expected = isDark()
@@ -390,8 +399,7 @@ export const ShowsMap = clientEntry(
         picture.complete &&
         picture.naturalWidth === 0
       ) {
-        previewFailed = true;
-        handle.update();
+        previewError();
       }
     });
 
@@ -411,7 +419,7 @@ export const ShowsMap = clientEntry(
       const mapVisible = state === 'ready';
       const failed = state === 'failed';
       const current = dark ? preview.dark : preview.light;
-      const hideBox = previewFailed && (!activated || failed);
+      const hideBox = previewFailed && failed;
 
       return (
         <>
@@ -454,7 +462,7 @@ export const ShowsMap = clientEntry(
               <>
                 {!previewFailed && (
                   <picture mix={previewPicture}>
-                    <source media="(max-width: 47.99rem)" srcset={current.mobile} />
+                    <source media={showsMapMedia.mobile} srcset={current.mobile} />
                     <img
                       src={current.desktop}
                       width={960}
@@ -462,14 +470,7 @@ export const ShowsMap = clientEntry(
                       alt={words.map}
                       fetchPriority="high"
                       decoding="sync"
-                      mix={[
-                        previewImage,
-                        checkPreview,
-                        on('error', () => {
-                          previewFailed = true;
-                          handle.update();
-                        }),
-                      ]}
+                      mix={[previewImage, checkPreview, on('error', previewError)]}
                     />
                   </picture>
                 )}

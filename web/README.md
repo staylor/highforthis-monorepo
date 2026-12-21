@@ -74,11 +74,19 @@ Signing in is at `/login`, and the admin's pages are under `/admin`.
 
 `/robots.txt` keeps crawlers out of the admin and the API and names `/sitemap.xml`, which lists every page there is to find, in each language (`app/actions/sitemap.ts`): a new kind of page needs adding there. A path with a slash at its end redirects to the path without it, and `/shows/list`, an old address of the list, to `/shows`.
 
+### Pictures
+
+The `/img/` routes in `app/actions/image.ts` resize uploads, Apple Music artwork and YouTube thumbnails to WebP. Uploads keep their animation. The server stops reading at 10 MiB and directs the browser to the original upload if it exceeds that limit. Uploads and artwork use immutable URLs. YouTube thumbnails can change under the same video ID, so the server and browser each cache them for a day.
+
+For post images, the preload and the image use the same set of widths. A square thumbnail and a landscape crop of the same upload have different framing, so they never appear together in a resolution `srcset`.
+
 ### The shows coming up
 
 `/shows` lists them, and `/shows/calendar` (`app/actions/shows/calendar.tsx`) has them a month at a time, from the month of the next show to the month of the last: `/shows/calendar/2030/06`. The first of those months is `/shows/calendar` alone, and an address for a month outside them goes there too. On a wide screen each show is on its day. On a narrow one a day leads to its shows in a list under the calendar, so both are in the page and each width hides one. The week starts on the day it does in the page's language.
 
 `/shows/map` (`app/actions/shows/map.tsx`) has their venues on a map, each a pin with its number of shows, and lists the same venues under it by area (`app/lib/areas.ts`). The pins are drawn on a canvas, which a keyboard or a screen reader can't get at, and the list is also what's there when the map can't load. [MapLibre](https://maplibre.org) draws it and each venue page's interactive map (`app/ui/public/venue-map.tsx`) in the browser, from its prebuilt files at `/vendor/maplibre-gl@<version>/` (`app/lib/maplibre-bundle.ts`), which only pages with a map load. The map itself comes from [OpenFreeMap](https://openfreemap.org), which needs no key. The reader's browser asks `tiles.openfreemap.org` for it.
+
+The shows map starts with a WebP preview of the first area. Its URL includes a hash of the bounds and pins and the drawing version. The preload, picture and frame share a breakpoint so the complete view fits on phones and wider screens. Choosing an area opens the interactive map there. If the preview fails, the browser tries MapLibre automatically.
 
 Each venue page starts with a 600×600 WebP preview drawn at twice its display size. [GraphQL prepares both themes](../graphql/README.md#venue-map-previews) in the uploads bucket. The dark mode switch leaves a `darkMode` cookie alongside its choice in `localStorage` so the server can send the right image first. The browser loads MapLibre when the reader moves a mouse over the preview, taps it, puts a second finger on it or focuses it with the keyboard. If the style or its vector source fails, the preview stays in place and a click tries again.
 

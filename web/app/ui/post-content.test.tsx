@@ -4,7 +4,7 @@ import { describe, it } from 'remix/test';
 
 import { ListType, type EditorState } from '#/types/graphql.ts';
 
-import { PostContent } from './post-content.tsx';
+import { PostContent, postMediaHints } from './post-content.tsx';
 
 const text = (value: string, format = 0) => ({
   format,
@@ -191,6 +191,7 @@ describe('PostContent', () => {
     assert.equal(images.length, 2);
     const [first = '', second = ''] = images;
     assert.match(first, /src="[^"]*\/2024\/05\/first-640\.jpg"/);
+    assert.match(first, /srcset="[^"]*first-300\.jpg 300w, [^"]*first-640\.jpg 640w"/);
     assert.match(first, /alt="The band on stage"/);
     assert.match(first, /width="640"/);
     assert.match(first, /height="427"/);
@@ -199,6 +200,32 @@ describe('PostContent', () => {
     assert.match(second, /alt=""/);
     assert.match(second, /loading="lazy"/);
     assert.match(second, /decoding="async"/);
+  });
+
+  it('offers only distinct widths of the body crop in the image and its preload', async () => {
+    const image = {
+      type: 'image',
+      image: {
+        id: 'stage',
+        destination: '2024/05',
+        crops: [
+          { fileName: 'square.webp', width: 300, height: 300 },
+          { fileName: 'stage.webp', width: 640, height: 360 },
+        ],
+      },
+    };
+    const hints = () => postMediaHints({ root: { children: [image] } } as EditorState);
+    assert.doesNotMatch(await render(image), /square|srcset=|sizes=/);
+    assert.equal(hints().preload?.srcset, undefined);
+
+    image.image.crops.push(
+      { fileName: 'small.webp', width: 320, height: 180 },
+      { fileName: 'duplicate.webp', width: 320, height: 180 }
+    );
+    const html = await render(image);
+    assert.doesNotMatch(html, /square|duplicate/);
+    assert.match(html, /srcset="[^"]*small\.webp 320w, [^"]*stage\.webp 640w"/);
+    assert.equal(html.match(/srcset="([^"]+)"/)?.[1], hints().preload?.srcset);
   });
 
   it('leaves out an image or a video that is gone', async () => {
