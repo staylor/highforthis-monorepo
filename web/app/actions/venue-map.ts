@@ -6,6 +6,7 @@ import type {
 import { gql } from 'graphql-tag';
 import { Cookie } from 'remix/headers';
 
+import { turns } from '#/lib/turns.ts';
 import { routes } from '#/routes.ts';
 
 export type MapTheme = 'light' | 'dark';
@@ -25,9 +26,16 @@ const STYLES = 'https://tiles.openfreemap.org/styles';
 const PINK = '#c20070';
 const SIZE = 300;
 const ZOOM = 15;
-const MAX_CACHED = 200;
+// Both themes of a couple of hundred venues, at 10 to 25 KB each
+const MAX_CACHED = 400;
 const TILE_CACHE_BYTES = 32 * 1024 * 1024;
 const FETCH_TIMEOUT_MS = 10_000;
+// In every preview's URL, which the browser and the CDN keep for a year. Previews drawn another
+// way need another number here to be seen.
+const DRAWING = '1';
+// Drawing a map takes a tile or two, tens of megabytes and the server's attention, and anyone
+// can ask for every venue's at once, as a crawler does. So they're drawn in turn.
+const drawing = turns(2);
 
 const renderers = new Map<MapTheme, Promise<SVGMapRenderer>>();
 const renderedMaps = new Map<string, Promise<Uint8Array>>();
@@ -52,7 +60,11 @@ export function readerMapTheme(request: Request): MapTheme {
 const placeOf = (latitude: number, longitude: number) =>
   `${latitude.toFixed(5)},${longitude.toFixed(5)}`;
 
-/** URL for a venue's server-rendered WebP map preview, cache-busted by its coordinates. */
+/**
+ * URL for a venue's server-rendered WebP map preview. It names where the map is and how previews
+ * are drawn, so what it answers with can be kept: a venue that moves, or previews drawn another
+ * way, have another URL.
+ */
 export function venueMapUrl(
   slug: string,
   theme: MapTheme,
@@ -60,8 +72,22 @@ export function venueMapUrl(
 ) {
   return routes.venueMap.href(
     { slug, theme },
-    { searchParams: { at: placeOf(point.latitude, point.longitude) } }
+    { searchParams: { at: placeOf(point.latitude, point.longitude), v: DRAWING } }
   );
+}
+
+/** The coordinates a preview's URL names, when it's for previews as they're drawn now. */
+const named = (search: URLSearchParams) => (search.get('v') === DRAWING ? search.get('at') : null);
+
+/**
+ * Whether a preview's URL is the one the venue's page has now. That one is kept for a year by the
+ * browser and by the CDN, whose copy outlasts this server: every deploy starts with nothing drawn.
+ */
+export function namesVenueMap(
+  search: URLSearchParams,
+  point: { latitude: number; longitude: number }
+) {
+  return named(search) === placeOf(point.latitude, point.longitude);
 }
 
 /** A kept preview, which becomes the one used last. */
@@ -75,10 +101,11 @@ function kept(key: string) {
 }
 
 /**
- * The preview drawn, or being drawn, for the coordinates in a preview's URL. Only a venue's own
+ * The preview drawn, or being drawn, for the coordinates a preview's URL names. Only a venue's own
  * coordinates are ever drawn, so one that's kept needs no look at the venue.
  */
-export function keptVenueMap(theme: MapTheme, at: string | null) {
+export function keptVenueMap(theme: MapTheme, search: URLSearchParams) {
+  const at = named(search);
   return at ? kept(`${theme}:${at}`) : undefined;
 }
 
@@ -185,7 +212,7 @@ export async function renderVenueMapImage(
     return pending;
   }
 
-  pending = (async () => {
+  pending = drawing.take(async () => {
     const renderer = await getRenderer(theme);
     const svg = await renderer.renderSVG({
       lon: longitude,
@@ -199,7 +226,7 @@ export async function renderVenueMapImage(
       .webp({ quality: 82, effort: 2 })
       .toBuffer();
     return new Uint8Array(webp);
-  })();
+  });
 
   pending.catch(() => renderedMaps.delete(key));
   if (renderedMaps.size >= MAX_CACHED) {
@@ -216,8 +243,12 @@ export function warmVenueMapRenderer() {
   void Promise.allSettled([import('sharp'), getRenderer('light')]);
 }
 
-/** Starts rendering a venue's preview during page SSR so the browser's image request joins it. */
+/**
+ * Starts rendering a venue's preview during page SSR so the browser's image request joins it. It's
+ * a head start and no more, so it's only taken when a map can be drawn now: what waits its turn
+ * is then a map that a browser has asked for, not one for every page a crawler has read.
+ */
 export function warmVenueMap(latitude: number, longitude: number, theme: MapTheme) {
-  if (process.env.NODE_ENV === 'test') return;
+  if (process.env.NODE_ENV === 'test' || !drawing.free) return;
   void renderVenueMapImage(latitude, longitude, theme).catch(() => {});
 }
