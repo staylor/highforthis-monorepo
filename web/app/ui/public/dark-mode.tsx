@@ -12,6 +12,20 @@ function storage(action: (store: Storage) => string | null | void) {
   }
 }
 
+/** Whether dark mode is the choice the next page will start with. */
+const chosen = () => Boolean(storage((store) => store.getItem(STORAGE_KEY)));
+
+/**
+ * The choice is kept where only the browser sees it, so a cookie tells the server as well, for
+ * what it draws by theme: a venue page starts with the map the reader will see.
+ */
+function tellServer(dark: boolean) {
+  const told = document.cookie.split('; ').includes(`${STORAGE_KEY}=1`);
+  if (told !== dark) {
+    document.cookie = `${STORAGE_KEY}=1; Path=/; SameSite=Lax; Max-Age=${dark ? 31_536_000 : 0}`;
+  }
+}
+
 function syncThemeColor(dark: boolean) {
   document
     .querySelector('meta[name="theme-color"]')
@@ -50,8 +64,9 @@ export const DarkMode = clientEntry(
         return;
       }
       const root = document.documentElement;
-      checked =
-        Boolean(storage((store) => store.getItem(STORAGE_KEY))) || root.classList.contains('dark');
+      checked = chosen() || root.classList.contains('dark');
+      // A choice from before the cookie went with it, or one whose cookie the browser has dropped
+      tellServer(chosen());
       root.classList.toggle('dark', checked);
       syncThemeColor(checked);
       const observer = new MutationObserver(() => {
@@ -91,6 +106,7 @@ export const DarkMode = clientEntry(
                 } else {
                   storage((store) => store.removeItem(STORAGE_KEY));
                 }
+                tellServer(chosen());
                 document.documentElement.classList.toggle('dark', checked);
                 syncThemeColor(checked);
                 handle.update();

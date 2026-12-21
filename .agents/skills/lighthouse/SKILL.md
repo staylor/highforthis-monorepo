@@ -13,7 +13,7 @@ description: >-
 
 ## 1. Automated Local Production Audit (Recommended)
 
-Spins up an ephemeral seeded PostgreSQL database, starts `graphql` and `web` (`NODE_ENV=production`), discovers seeded detail pages from `/sitemap.xml`, audits core public routes, enforces score & Core Web Vitals budgets, writes `.json` + `.html` reports to `e2e/lighthouse-report/`, and drops the temporary database on exit:
+Spins up an ephemeral seeded PostgreSQL database, starts `graphql` and `web` (`NODE_ENV=production`), discovers seeded detail pages from `/sitemap.xml`, loads each page once so the audit is of a cold browser on a warm server (a venue's map preview is drawn on its first request), audits core public routes, enforces score & Core Web Vitals budgets, writes `.json` + `.html` reports to `e2e/lighthouse-report/`, and drops the temporary database on exit:
 
 ```bash
 pnpm test:lighthouse
@@ -66,6 +66,7 @@ pnpm --filter @highforthis/e2e lighthouse:url --inspect posts
   - `Performance`: **>= 90** error (**>= 95** target/warn, accounting for shared CI runner CPU variance)
   - `CLS`: **<= 0.05** · `TBT`: **<= 200 ms**
 - **Real-User Field Metrics (RUM):** Production 7-day p75 Core Web Vitals (`LCP`, `INP`, `CLS`, `TTFB`) from `@openobserve/browser-rum` are queried in [`web/app/actions/admin/dashboard/performance.ts`](../../../web/app/actions/admin/dashboard/performance.ts) and shown on `/admin`.
+- **How an image's LCP is scored:** Lighthouse loads the page unthrottled and simulates a slow connection afterwards. An LCP image painted in the same frame as first paint is timed by its own request (`/venue/…`'s map preview: ~1.2 s). One painted later is timed by every request that finished before it, on localhost's six HTTP/1.1 connections (2–3 s), so a same-origin LCP image has to be answered from memory, and remote ones (YouTube thumbnails, Apple Music artwork, uploads) swing a page between 94 and 99 with the network.
 - **Where key web optimizations live:**
   - **Self-hosted fonts:** `.woff2` subsets in `web/app/styles/public/fonts/`, declared in `web/app/styles/public/base.css`, served immutably via `files.extensions` in `web/app/assets.ts`, and preloaded in `web/app/actions/document-parts.tsx`.
   - **LCP & lazy loading:** Set `fetchPriority="high"` (and omit `loading="lazy"`) on the single above-the-fold hero/first image of a route (`PostContent`, `PostsPage`, `Videos`, `ArtistPage`, `VenuePage`, `StatsPage`); keep off-screen grids `loading="lazy"`.

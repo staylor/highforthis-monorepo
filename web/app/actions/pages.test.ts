@@ -4,6 +4,7 @@ import { describe, it, type TestContext } from 'remix/test';
 
 import { calendarDate } from '@highforthis/shared/time';
 
+import { venueMapUrl } from '#/actions/venue-map.ts';
 import {
   inLocale,
   LANGUAGE_NAMES,
@@ -937,12 +938,30 @@ describe('artists and venues', () => {
     }
   });
 
+  it("starts a venue's map in the dark for a reader whose last page was", async (t) => {
+    const venue = { ...bowery, coordinates: { latitude: 40.72, longitude: -73.99 } };
+    stubGraphQL(t, { App, Venue: { venue, shows: null, attended: null } });
+    const path = routes.venue.href({ slug: bowery.slug });
+    // What the browser is sent for: the map that opens a page without a picture, and its preload
+    const sent = (html: string) =>
+      [...html.matchAll(/(link rel="preload" as="image" href|img src)="[^"]+\/(\w+)\.webp\?/g)].map(
+        ([, element, theme]) => `${element.split(' ')[0]}: ${theme}`
+      );
+    assert.deepEqual(sent((await page(path)).html), ['link: light', 'img: light']);
+    // The dark mode switch leaves the cookie, so the light map is never asked for
+    const dark = await router.fetch(
+      new Request(new URL(path, origin), { headers: { cookie: 'a=b; darkMode=1' } })
+    );
+    assert.deepEqual(sent(await dark.text()), ['link: dark', 'img: dark']);
+  });
+
   it('serves a 600x600 WebP venue map preview and rejects unknown themes or unplaced venues', async (t) => {
     const emptyStyle = {
       version: 8,
       sources: {},
       layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#f5f5f5' } }],
     };
+    let lookups = 0;
     t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url.startsWith('https://tiles.openfreemap.org/styles/')) {
@@ -950,6 +969,7 @@ describe('artists and venues', () => {
       }
       const operation: Operation = JSON.parse(String(init?.body));
       if (operation.operationName === 'VenueMap') {
+        lookups++;
         const slug = operation.variables.slug;
         if (slug === 'bowery-ballroom') {
           return Response.json({
@@ -978,6 +998,26 @@ describe('artists and venues', () => {
     // WebP files begin with "RIFF" ... "WEBP"
     assert.equal(new TextDecoder().decode(bytes.subarray(0, 4)), 'RIFF');
     assert.equal(new TextDecoder().decode(bytes.subarray(8, 12)), 'WEBP');
+
+    // The page's URL has the coordinates the preview was drawn for, so the one that's kept is
+    // served without looking the venue up again
+    assert.equal(lookups, 3);
+    const drawn = { latitude: 40.72, longitude: -73.99 };
+    const kept = await router.fetch(
+      new URL(venueMapUrl('bowery-ballroom', 'light', drawn), origin)
+    );
+    assert.equal(kept.status, 200);
+    assert.deepEqual(new Uint8Array(await kept.arrayBuffer()), bytes);
+    assert.equal(lookups, 3);
+    // Coordinates that no venue has are never drawn: the venue's own are looked up
+    const elsewhere = { latitude: 51.5, longitude: -0.12 };
+    const moved = await router.fetch(
+      new URL(venueMapUrl('bowery-ballroom', 'light', elsewhere), origin)
+    );
+    assert.deepEqual(new Uint8Array(await moved.arrayBuffer()), bytes);
+    assert.equal(lookups, 4);
+    const nowhere = await router.fetch(new URL(venueMapUrl('nope', 'light', elsewhere), origin));
+    assert.equal(nowhere.status, 404);
   });
 
   it("renders the 404 page for an artist or a venue that doesn't exist", async (t) => {
