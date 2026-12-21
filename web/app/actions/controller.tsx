@@ -54,7 +54,13 @@ import {
 import { parseSearch, SearchPage, searchQuery, searchVariables } from './search/page.tsx';
 import { withEveryShow } from './shows/lists.ts';
 import { robotsTemplate, sitemapEntries, sitemapTemplate } from './sitemap.ts';
-import { parseVenueMapTheme, renderVenueMapImage, venueMapQuery } from './venue-map.ts';
+import {
+  parseVenueMapTheme,
+  renderVenueMapImage,
+  venueMapQuery,
+  venueMapUrl,
+  warmVenueMap,
+} from './venue-map.ts';
 import { VideoPage, VideosPage, videoQuery, videosQuery } from './videos/page.tsx';
 import { androidAssetLinks, appleAppSiteAssociation } from './well-known.ts';
 
@@ -254,6 +260,10 @@ export default createController(routes, {
         if (!data.venue) {
           return renderNotFound(context);
         }
+        const point = pointOf(data.venue);
+        if (point) {
+          warmVenueMap(point.latitude, point.longitude);
+        }
         const [every, root] = await Promise.all([
           withEveryShow(context.gql, data, { venue: { slug } }),
           loadRootData(context),
@@ -275,10 +285,15 @@ export default createController(routes, {
         ];
         const site = siteUrl(context, root);
         const image = uploadImage(venue.featuredMedia?.[0], name, site);
+        const hasPhoto = Boolean(venue.featuredMedia?.some((media) => 'crops' in media));
+        const preloadMap = !hasPhoto && point ? venueMapUrl(venue.slug, 'light', point) : undefined;
         return renderPage(context, <VenuePage data={every} />, {
           title: name,
           description: description.filter(Boolean).join(' '),
           image,
+          head: preloadMap ? (
+            <link rel="preload" as="image" href={preloadMap} fetchPriority="high" />
+          ) : undefined,
           data: [
             musicVenue(site, context.pages, venue, image?.url),
             breadcrumbs(site, [
