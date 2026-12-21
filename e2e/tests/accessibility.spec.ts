@@ -128,7 +128,7 @@ test.describe('public site accessibility', () => {
     for (const { path, shown } of [
       { path: '/shows', shown: page.getByText(upcoming.venues[0]) },
       { path: '/shows/calendar', shown: page.getByText(upcoming.venues[0]) },
-      { path: '/shows/map', shown: page.getByRole('button', { name: 'Zoom in' }) },
+      { path: '/shows/map', shown: page.getByRole('img', { name: 'Map of the shows' }) },
     ]) {
       for (const width of [1280, 320]) {
         await page.setViewportSize({ width, height: 800 });

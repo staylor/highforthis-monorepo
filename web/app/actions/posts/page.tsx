@@ -6,7 +6,7 @@ import type { PostQuery, PostsQuery } from '#/types/graphql.ts';
 import { getApp } from '#/ui/app-context.tsx';
 import { Link } from '#/ui/link.tsx';
 import { PageHeader } from '#/ui/page-header.tsx';
-import { hasPostArtwork, PostArtwork, postArtworkFragment } from '#/ui/post-artwork.tsx';
+import { PostArtwork, postArtworkFragment, postsHeroTarget } from '#/ui/post-artwork.tsx';
 import { PostContent } from '#/ui/post-content.tsx';
 import { card, cardGrid, cardSummary, cardTitle, merge, text } from '#/ui/public/styles.ts';
 import { videoFragment } from '#/ui/videos.tsx';
@@ -43,7 +43,7 @@ export function PostsPage(
 
   return () => {
     const { posts, artworkSeed } = handle.props;
-    const firstArtwork = posts.edges.findIndex(({ node }) => hasPostArtwork(node));
+    const { postIndices: heroPosts } = postsHeroTarget(posts.edges, artworkSeed);
     return (
       <article>
         <PageHeader
@@ -68,8 +68,8 @@ export function PostsPage(
                   post={node}
                   seed={`${artworkSeed}:${node.id}`}
                   variant="collage"
-                  priority={index === firstArtwork}
-                  lazy={index >= 3}
+                  priority={heroPosts.has(index)}
+                  lazy={index >= 2}
                 />
               </div>
               <div lang={english} mix={css({ padding: '1rem' })}>

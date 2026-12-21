@@ -11,7 +11,7 @@ import { getApp } from '#/ui/app-context.tsx';
 import { ArtistLinks, Billing } from '#/ui/artist.tsx';
 import { lines } from '#/ui/lines.tsx';
 import { PageHeader } from '#/ui/page-header.tsx';
-import { cropFor, externalUrl, uploadUrl } from '#/ui/public/media.ts';
+import { cropFor, externalUrl, uploadImageUrl } from '#/ui/public/media.ts';
 import { md, pinkButton, text } from '#/ui/public/styles.ts';
 import { VenueMap } from '#/ui/public/venue-map.tsx';
 import { SectionHeader } from '#/ui/section-header.tsx';
@@ -173,7 +173,8 @@ export function VenuePage(
               height={crop.height ?? undefined}
               fetchPriority={priority ? 'high' : undefined}
               loading={priority ? undefined : 'lazy'}
-              src={uploadUrl(media.destination, crop.fileName)}
+              decoding={priority ? 'sync' : 'async'}
+              src={uploadImageUrl(media.destination, crop.fileName, 640)}
             />
           );
         })}

@@ -194,10 +194,11 @@ describe('PostContent', () => {
     assert.match(first, /alt="The band on stage"/);
     assert.match(first, /width="640"/);
     assert.match(first, /height="427"/);
-    assert.match(first, /decoding="async"/);
+    assert.match(first, /decoding="sync"/);
     assert.doesNotMatch(first, /loading=/);
     assert.match(second, /alt=""/);
     assert.match(second, /loading="lazy"/);
+    assert.match(second, /decoding="async"/);
   });
 
   it('leaves out an image or a video that is gone', async () => {

@@ -7,7 +7,13 @@ import type { Video_VideoFragment, Videos_VideosFragment } from '#/types/graphql
 
 import { getApp } from './app-context.tsx';
 import { Link } from './link.tsx';
-import { isUpright, playerRatio, videoPicture } from './public/media.ts';
+import {
+  isUpright,
+  playerRatio,
+  videoPageSizes,
+  videoPicture,
+  videoTileSizes,
+} from './public/media.ts';
 import {
   cardGrid,
   lg,
@@ -90,7 +96,7 @@ export function Video(
         {...videoPicture(
           video.thumbnails,
           !embed,
-          embed ? '(min-width: 43rem) 40rem, calc(100vw - 3rem)' : undefined
+          embed ? '(min-width: 43rem) 40rem, calc(100vw - 3rem)' : videoPageSizes(video.aspectRatio)
         )}
       />
     );
@@ -126,22 +132,6 @@ const POSTERS = {
   lg: { columns: 6, wide: 3 },
 };
 const columns = (count: number) => `repeat(${count}, minmax(0, 1fr))`;
-
-/**
- * How wide an upright poster's picture is drawn, for `sizes`. YouTube's pictures are all wide
- * frames with an upright video in their middle, and a poster shows that middle at its own height,
- * so the picture is wider than the poster by the frame's shape over the video's. The frame is
- * taken as 4:3, the shape of the sizes between the narrowest and the widest.
- */
-function uprightSizes(aspectRatio: number) {
-  const scale = (4 / 3 / aspectRatio).toFixed(2);
-  return [
-    `(min-width: 64rem) calc(13rem * ${scale})`,
-    `(min-width: 48rem) calc(23vw * ${scale})`,
-    `(min-width: 40rem) calc(31vw * ${scale})`,
-    `calc((100vw - 3.75rem) / 2 * ${scale})`,
-  ].join(', ');
-}
 
 /**
  * How many videos a page asks for: two rows of posters at their six across, which is whole rows
@@ -295,13 +285,7 @@ export function Videos(
                 heading={posters ? Title : undefined}
                 priority={aboveFold && index === 0}
                 lazy={index >= firstRow}
-                {...videoPicture(
-                  node.thumbnails,
-                  false,
-                  posters && isUpright(node.aspectRatio)
-                    ? uprightSizes(playerRatio(node.aspectRatio))
-                    : '(min-width: 64rem) 25rem, (min-width: 48rem) 46vw, calc(100vw - 3rem)'
-                )}
+                {...videoPicture(node.thumbnails, false, videoTileSizes(node.aspectRatio, posters))}
               />
             );
             if (!posters) {

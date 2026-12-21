@@ -3,7 +3,7 @@ import { css, type Handle } from 'remix/component';
 
 import type { PostArtwork_PostFragment } from '#/types/graphql.ts';
 
-import { artworkUrl, cropFor, uploadUrl } from './public/media.ts';
+import { artworkUrl, cropFor, uploadImageUrl } from './public/media.ts';
 import { linkHover, merge, type Styles } from './public/styles.ts';
 
 export const postArtworkFragment = gql`
@@ -140,7 +140,8 @@ const stackSize = {
 function imageSource(image: ArtworkImage): ImageSource {
   return {
     id: image.id,
-    src: (targetWidth) => uploadUrl(image.destination, cropFor(image, targetWidth).fileName),
+    src: (targetWidth) =>
+      uploadImageUrl(image.destination, cropFor(image, targetWidth).fileName, targetWidth),
   };
 }
 
@@ -181,11 +182,17 @@ function postImageSources(post: PostArtwork_PostFragment, seed: string) {
 
 function Collage(sources: ImageSource[], options: { lazy: boolean; priority: boolean }) {
   const visible = sources.slice(0, 5);
-  // A single picture fills the card, and the first of three fills its tall half; the smaller cells
-  // fit the 300-wide crop.
+  // A single picture fills the card, and the first of three fills its tall half; a priority
+  // five-tile lead renders ~424px tall on mobile (440w WebP), and smaller cells fit 220w WebP.
   const visibleImages: DisplayImage[] = visible.map(({ id, src }, index) => ({
     id,
-    src: src(visible.length === 1 || (visible.length === 3 && index === 0) ? 640 : 300),
+    src: src(
+      visible.length === 1 || (visible.length === 3 && index === 0)
+        ? 640
+        : options.priority && index === 0
+          ? 440
+          : 220
+    ),
   }));
 
   return (
@@ -213,6 +220,7 @@ function Collage(sources: ImageSource[], options: { lazy: boolean; priority: boo
               mix={collageImage}
               fetchPriority={highPriority ? 'high' : undefined}
               loading={lazy ? 'lazy' : undefined}
+              decoding={highPriority ? 'sync' : 'async'}
               src={src}
             />
           </div>
@@ -278,8 +286,40 @@ function Stack(images: DisplayImage[]) {
   );
 }
 
-export function hasPostArtwork(post: PostArtwork_PostFragment) {
-  return postImageSources(post, '').length > 0;
+/** Fraction of a collage card covered by its lead (first) image, by tile count. */
+const leadCellShare: Record<number, number> = { 1: 1, 2: 0.5, 3: 0.5, 4: 0.25, 5: 1 / 3 };
+
+/**
+ * Finds the post card whose lead image will be the largest painted above-the-fold candidate on
+ * `/posts` (checking the first two cards, which both appear in a mobile viewport), together with
+ * that image's URL and all external image origins used in the first row.
+ */
+export function postsHeroTarget(
+  posts: readonly { node: PostArtwork_PostFragment }[],
+  artworkSeed: string
+): { postIndices: Set<number>; srcs: string[]; origins: string[] } {
+  let bestShare = 0;
+  const candidates: { index: number; share: number; src: string }[] = [];
+  const origins: string[] = [];
+
+  for (const [index, { node }] of posts.slice(0, 2).entries()) {
+    const sources = postImageSources(node, `${artworkSeed}:${node.id}`).slice(0, 5);
+    if (sources.length === 0) continue;
+    const share = leadCellShare[sources.length] ?? 0;
+    if (share > bestShare) bestShare = share;
+    const leadWidth = sources.length === 1 || sources.length === 3 ? 640 : 440;
+    candidates.push({ index, share, src: sources[0].src(leadWidth) });
+    for (const [tileIndex, source] of sources.entries()) {
+      origins.push(source.src(tileIndex === 0 ? leadWidth : 220));
+    }
+  }
+
+  const winners = candidates.filter(({ share }) => share === bestShare);
+  return {
+    postIndices: new Set(winners.map(({ index }) => index)),
+    srcs: winners.map(({ src }) => src),
+    origins,
+  };
 }
 
 export function PostArtwork(
@@ -301,6 +341,6 @@ export function PostArtwork(
     }
     return variant === 'collage'
       ? Collage(sources, { lazy, priority })
-      : Stack(sources.map(({ id, src }) => ({ id, src: src(300) })));
+      : Stack(sources.map(({ id, src }) => ({ id, src: src(220) })));
   };
 }

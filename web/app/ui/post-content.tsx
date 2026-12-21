@@ -20,7 +20,7 @@ import type {
 import { ListType } from '#/types/graphql.ts';
 
 import { headingLooks, PostHeading, type HeadingLook } from './heading.tsx';
-import { uploadUrl } from './public/media.ts';
+import { albumCoverPicture, uploadImageUrl, videoPicture } from './public/media.ts';
 import { Video } from './videos.tsx';
 
 // The bits of Lexical's text format that the editor's toolbar sets, each with the element that
@@ -254,6 +254,70 @@ export function postPicture(
   return undefined;
 }
 
+function postImagePicture(image: ImageUpload) {
+  const crop = image.crops.find(({ width }) => width === 640) ?? image.crops[0] ?? image;
+  const src = uploadImageUrl(image.destination, crop.fileName, 640);
+  const candidates = image.crops
+    .filter((c) => c.width > 0 && c.width <= 1280)
+    .toSorted((a, b) => a.width - b.width);
+  const srcset =
+    candidates.length > 1
+      ? candidates
+          .map((c) => `${uploadImageUrl(image.destination, c.fileName, c.width)} ${c.width}w`)
+          .join(', ')
+      : undefined;
+  return {
+    src,
+    srcset,
+    sizes: srcset ? '(min-width: 43rem) 40rem, calc(100vw - 3rem)' : undefined,
+    width: crop.width ?? undefined,
+    height: crop.height ?? undefined,
+  };
+}
+
+/**
+ * The first image rendered in a post (for `<link rel="preload">` in `<head>`) and all external
+ * media origins referenced in the post body (for `<link rel="preconnect">`).
+ */
+export function postMediaHints(editorState?: Partial<EditorState> | null): {
+  preload?: { src?: string; srcset?: string; sizes?: string };
+  origins: string[];
+} {
+  const blocks = editorState?.root?.children ?? [];
+  let preload: { src?: string; srcset?: string; sizes?: string } | undefined;
+  const origins: string[] = [];
+
+  for (const block of blocks) {
+    if (block?.type === 'album') {
+      const cover = (block as AlbumNode).album?.cover;
+      if (cover) {
+        const pic = albumCoverPicture(cover);
+        origins.push(pic.src);
+        if (!preload) preload = pic;
+      }
+    } else if (block?.type === 'image') {
+      const image = (block as ImageNode).image as ImageUpload | null | undefined;
+      if (image) {
+        const pic = postImagePicture(image);
+        origins.push(pic.src);
+        if (!preload) preload = { src: pic.src, srcset: pic.srcset, sizes: pic.sizes };
+      }
+    } else if (block?.type === 'video') {
+      const video = (block as VideoNode).video as Video_VideoFragment | null | undefined;
+      if (video) {
+        const pic = videoPicture(
+          video.thumbnails,
+          false,
+          '(min-width: 43rem) 40rem, calc(100vw - 3rem)'
+        );
+        if (pic.src) origins.push(pic.src);
+      }
+    }
+  }
+
+  return { preload, origins };
+}
+
 /** Renders a post's Lexical JSON from GraphQL, without Lexical. */
 export function PostContent(
   handle: Handle<{
@@ -302,13 +366,13 @@ export function PostContent(
               {album?.cover && (
                 <img
                   mix={contentImage}
-                  src={album.cover}
+                  {...albumCoverPicture(album.cover)}
                   alt=""
                   width={640}
                   height={640}
                   fetchPriority={idx === firstImage ? 'high' : undefined}
                   loading={idx === firstImage ? undefined : 'lazy'}
-                  decoding="async"
+                  decoding={idx === firstImage ? 'sync' : 'async'}
                 />
               )}
             </a>
@@ -335,7 +399,7 @@ export function PostContent(
           if (!image) {
             return null;
           }
-          const crop = image.crops.find(({ width }) => width === 640) ?? image.crops[0] ?? image;
+          const pic = postImagePicture(image);
           // Its size holds its place, so the text below doesn't jump down once it loads. The rest
           // load as they near the screen, rather than all at once.
           return (
@@ -344,12 +408,10 @@ export function PostContent(
               lang={image.altText ? english : undefined}
               mix={contentImage}
               alt={image.altText ?? ''}
-              src={uploadUrl(image.destination, crop.fileName)}
-              width={crop.width ?? undefined}
-              height={crop.height ?? undefined}
+              {...pic}
               fetchPriority={idx === firstImage ? 'high' : undefined}
               loading={idx === firstImage ? undefined : 'lazy'}
-              decoding="async"
+              decoding={idx === firstImage ? 'sync' : 'async'}
             />
           );
         }

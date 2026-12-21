@@ -1,6 +1,9 @@
 import { gql } from 'graphql-tag';
 import { css, type Handle } from 'remix/component';
 
+import type { ShowsMapPin } from '@highforthis/shared/shows-map';
+
+import { showsMapPreviewUrls } from '#/actions/shows-map.ts';
 import { areasOf, pointOf } from '#/lib/areas.ts';
 import type { GraphQLClient } from '#/lib/graphql.ts';
 import { mapLibrary, mapWords } from '#/lib/maplibre-bundle.ts';
@@ -71,6 +74,15 @@ export async function venuesWithShows(gql: GraphQLClient) {
 
 type VenueWithShows = Awaited<ReturnType<typeof venuesWithShows>>[number];
 
+/** Compact pin data used for rendering the static server-side shows-map preview. */
+export function showsMapPins(venues: readonly VenueWithShows[]): ShowsMapPin[] {
+  return venues.flatMap((venue) => {
+    const point = pointOf(venue);
+    if (!point) return [];
+    return [{ ...point, shows: venue.shows.length, name: venue.name }];
+  });
+}
+
 const placeOf = ({ city, state }: Show['venue']) => [city, state].filter(Boolean).join(', ');
 
 const area = css({ marginTop: '3rem' });
@@ -79,7 +91,7 @@ const venueName = css({ ...textLink, fontWeight: 600 });
 const detail = css({ ...text.sm, color: 'var(--muted)' });
 
 /** Where the shows coming up are: a map of their venues, and under it the venues by area. */
-export function MapPage(handle: Handle<{ venues: VenueWithShows[] }>) {
+export function MapPage(handle: Handle<{ venues: VenueWithShows[]; dark?: boolean }>) {
   const { t, locale, pages } = getApp(handle);
 
   return () => {
@@ -104,6 +116,10 @@ export function MapPage(handle: Handle<{ venues: VenueWithShows[] }>) {
         },
       ];
     });
+    const preview =
+      onTheMap.length > 0
+        ? showsMapPreviewUrls(onTheMap[0].bounds, showsMapPins(handle.props.venues))
+        : undefined;
 
     return (
       <article>
@@ -114,14 +130,18 @@ export function MapPage(handle: Handle<{ venues: VenueWithShows[] }>) {
           nav={<ShowsNav />}
         />
         {areas.length === 0 && <p mix={detail}>{t('shows.noRecommended')}</p>}
-        {onTheMap.length > 0 && (
+        {onTheMap.length > 0 && preview && (
           <ShowsMap
             library={mapLibrary}
             venues={pins}
             areas={onTheMap}
+            preview={{ light: preview.light, dark: preview.dark }}
+            dark={handle.props.dark}
             words={{
               ...mapWords(t, t('map.label')),
               areas: t('map.areas'),
+              attribution: t('map.attribution'),
+              openMapTiles: t('map.openMapTiles'),
               failed: t('map.failed'),
               close: t('map.close'),
             }}

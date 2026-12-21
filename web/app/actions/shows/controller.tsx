@@ -5,6 +5,8 @@ import { createController } from 'remix/router';
 
 import { calendarDate } from '@highforthis/shared/time';
 
+import { HeadHints } from '#/actions/document-parts.tsx';
+import { warmOptimizedImage } from '#/actions/image.ts';
 import {
   loadRootData,
   prefetchRootData,
@@ -12,6 +14,9 @@ import {
   renderPage,
   siteUrl,
 } from '#/actions/render-page.tsx';
+import { showsMapPreviewUrls, warmShowsMap } from '#/actions/shows-map.ts';
+import { readerMapTheme } from '#/actions/venue-map.ts';
+import { areasOf } from '#/lib/areas.ts';
 import type { SiteTFunction } from '#/lib/i18n.ts';
 import { monthFrom } from '#/lib/month.ts';
 import { artworkImage, ogCardImage } from '#/lib/shared-images.ts';
@@ -27,7 +32,7 @@ import type {
 import { Billing } from '#/ui/artist.tsx';
 import { Link } from '#/ui/link.tsx';
 import { PageHeader } from '#/ui/page-header.tsx';
-import { externalUrl } from '#/ui/public/media.ts';
+import { artistArtworkPicture, artworkUrl, externalUrl } from '#/ui/public/media.ts';
 import { colorTransition, pinkButton, text } from '#/ui/public/styles.ts';
 import { ShowsNav } from '#/ui/shows/nav.tsx';
 import { Shows } from '#/ui/shows/shows.tsx';
@@ -49,7 +54,7 @@ import {
   showsHistoryQuery,
 } from './history.tsx';
 import { everyUpcomingShow } from './lists.ts';
-import { MapPage, venuesWithShows } from './map.tsx';
+import { MapPage, showsMapPins, venuesWithShows } from './map.tsx';
 import { LEADERS, StatsPage, showStatsQuery } from './stats.tsx';
 
 const showQuery = gql`
@@ -116,6 +121,9 @@ export default createController(routes.shows, {
           loadRootData(context),
         ]);
         const title = t('shows.heading');
+        const showArtwork = shows?.edges
+          .map(({ node }) => node.artists[0]?.appleMusic?.artwork?.url)
+          .find(Boolean);
         return renderPage(
           context,
           <article>
@@ -135,6 +143,7 @@ export default createController(routes.shows, {
             title,
             description: t('shows.description'),
             image: ogCardImage(siteUrl(context, root), context.locale, 'shows', title),
+            head: showArtwork ? <HeadHints origins={[artworkUrl(showArtwork, 64)]} /> : undefined,
           }
         );
       },
@@ -195,10 +204,33 @@ export default createController(routes.shows, {
         ]);
         const site = siteUrl(context, root);
         const title = t('shows.map');
-        return renderPage(context, <MapPage venues={venues} />, {
+        const mapTheme = readerMapTheme(context.request);
+        const bounds = areasOf(venues).find((area) => area.bounds)?.bounds;
+        const pins = showsMapPins(venues);
+        const preview = bounds ? showsMapPreviewUrls(bounds, pins)[mapTheme] : undefined;
+        if (bounds) warmShowsMap(bounds, pins, mapTheme);
+        return renderPage(context, <MapPage venues={venues} dark={mapTheme === 'dark'} />, {
           title,
           description: t('shows.mapDescription'),
           image: ogCardImage(site, locale, 'shows', title),
+          head: preview ? (
+            <>
+              <link
+                rel="preload"
+                as="image"
+                href={preview.mobile}
+                media="(max-width: 47.99rem)"
+                fetchPriority="high"
+              />
+              <link
+                rel="preload"
+                as="image"
+                href={preview.desktop}
+                media="(min-width: 48rem)"
+                fetchPriority="high"
+              />
+            </>
+          ) : undefined,
           data: [trail(context, site, { name: t('shows.nav.map'), path: pages.shows.map.href() })],
         });
       },
@@ -243,10 +275,14 @@ export default createController(routes.shows, {
         };
         const site = siteUrl(context, root);
         const title = year ? t('shows.historyIn', { year }) : t('shows.history');
+        const showArtwork = shows?.edges
+          .map(({ node }) => node.artists[0]?.appleMusic?.artwork?.url)
+          .find(Boolean);
         return renderPage(context, shows ? <HistoryPage shows={shows} year={year} /> : null, {
           title,
           description: described(),
           image: ogCardImage(site, context.locale, 'history', title),
+          head: showArtwork ? <HeadHints origins={[artworkUrl(showArtwork, 64)]} /> : undefined,
           data: [
             trail(
               context,
@@ -323,6 +359,14 @@ export default createController(routes.shows, {
         ]);
         const site = siteUrl(context, root);
         const title = context.t(entity === 'artist' ? 'entity.stats.artist' : 'entity.stats.venue');
+        const leaderArtwork =
+          entity === 'artist'
+            ? data.leaders
+                .map(({ entity: item }) =>
+                  'appleMusic' in item ? item.appleMusic?.artwork?.url : null
+                )
+                .find(Boolean)
+            : undefined;
         return renderPage(context, <StatsPage entity={entity} data={data} />, {
           title,
           description: context.t(
@@ -336,6 +380,9 @@ export default createController(routes.shows, {
             entity === 'artist' ? 'stats-artist' : 'stats-venue',
             title
           ),
+          head: leaderArtwork ? (
+            <HeadHints origins={[artworkUrl(leaderArtwork, 440)]} />
+          ) : undefined,
           data: [
             trail(context, site, {
               name: title,
@@ -401,6 +448,13 @@ export default createController(routes.shows, {
           ? t('shows.describedAt', { ...described, time })
           : t('shows.described', described);
         const image = artworkImage(artist?.appleMusic?.artwork, artist?.name ?? name);
+        const preload = artist?.appleMusic?.artwork?.url
+          ? artistArtworkPicture(artist.appleMusic.artwork.url)
+          : undefined;
+        warmOptimizedImage(preload?.src);
+        if (artist?.appleMusic?.artwork?.url) {
+          warmOptimizedImage(artworkUrl(artist.appleMusic.artwork.url, 525));
+        }
         const ticketUrl = externalUrl(show.url);
 
         return renderPage(
@@ -434,6 +488,7 @@ export default createController(routes.shows, {
             title: t('shows.titled', { show: billed, date: described.date }),
             description,
             image,
+            head: preload ? <HeadHints preload={preload} /> : undefined,
             data: [
               musicEvent(site, pages, show, { name, description, image: image?.url }),
               breadcrumbs(site, [

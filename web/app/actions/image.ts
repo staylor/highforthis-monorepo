@@ -1,0 +1,223 @@
+import { createHash } from 'node:crypto';
+
+import { turns } from '#/lib/turns.ts';
+import {
+  ALLOWED_IMAGE_WIDTHS,
+  ALLOWED_YT_VARIANTS,
+  uploadsBase,
+  type YouTubeVariant,
+} from '#/ui/public/media.ts';
+
+// Optimized WebP proxy for the site's own remote image origins (YouTube thumbnails, Apple Music
+// artwork, and uploaded GCS media). Serves same-origin with 1-year immutable caching so LCP images
+// avoid cross-origin TLS handshakes, short upstream TTLs, and oversized/legacy JPEG/PNG payloads.
+
+const MAX_CACHE_BYTES = 16 * 1024 * 1024;
+const MAX_UPSTREAM_BYTES = 10 * 1024 * 1024;
+const FETCH_TIMEOUT_MS = 10_000;
+const optimizing = turns(4);
+
+interface CacheEntry {
+  bytes: Uint8Array;
+  size: number;
+}
+
+const cache = new Map<string, CacheEntry>();
+const pending = new Map<string, Promise<Uint8Array | null>>();
+let cachedBytes = 0;
+
+const YT_ID = /^[A-Za-z0-9_-]{11}$/;
+const AM_HOST = /^is[1-5]-ssl$/;
+const AM_PATH = /^image\/thumb\/[A-Za-z0-9/_.,%-]+\.webp$/;
+
+export type ImageTarget =
+  | { kind: 'yt'; id: string; variant: YouTubeVariant; width: number }
+  | { kind: 'am'; host: string; width: number; path: string }
+  | { kind: 'u'; width: number; path: string };
+
+function parseWidth(raw: string): number | null {
+  if (!/^\d+$/.test(raw)) return null;
+  const width = Number(raw);
+  return ALLOWED_IMAGE_WIDTHS.has(width) ? width : null;
+}
+
+function hasControlChar(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code < 0x20 || code === 0x7f) return true;
+  }
+  return false;
+}
+
+function isSafeRelativePath(raw: string): boolean {
+  if (!raw || raw.length > 400 || raw.includes('\\') || raw.includes('://')) return false;
+  const segments = raw.split('/');
+  return segments.every(
+    (segment) =>
+      segment.length > 0 && segment !== '.' && segment !== '..' && !hasControlChar(segment)
+  );
+}
+
+/** Parses and validates a `/img/...` pathname into a strictly allowlisted upstream target. */
+export function parseImagePath(pathname: string): ImageTarget | null {
+  const match = /^\/img\/(yt|am|u)\/(.+)$/.exec(pathname);
+  if (!match) return null;
+  const [, kind, rest] = match;
+
+  if (kind === 'yt') {
+    const parts = rest.split('/');
+    if (parts.length !== 3) return null;
+    const [id, variant, file] = parts;
+    if (!YT_ID.test(id)) return null;
+    if (!ALLOWED_YT_VARIANTS.has(variant as YouTubeVariant)) return null;
+    if (!file.endsWith('.webp')) return null;
+    const width = parseWidth(file.slice(0, -5));
+    if (!width) return null;
+    return { kind: 'yt', id, variant: variant as YouTubeVariant, width };
+  }
+
+  if (kind === 'am') {
+    const first = rest.indexOf('/');
+    const second = first > 0 ? rest.indexOf('/', first + 1) : -1;
+    if (first <= 0 || second <= first + 1) return null;
+    const host = rest.slice(0, first);
+    const width = parseWidth(rest.slice(first + 1, second));
+    const path = rest.slice(second + 1);
+    if (!AM_HOST.test(host) || !width || !AM_PATH.test(path) || path.includes('..')) {
+      return null;
+    }
+    return { kind: 'am', host, width, path };
+  }
+
+  const slash = rest.indexOf('/');
+  if (slash <= 0) return null;
+  const width = parseWidth(rest.slice(0, slash));
+  const path = rest.slice(slash + 1);
+  if (!width || !isSafeRelativePath(path)) return null;
+  return { kind: 'u', width, path };
+}
+
+function upstreamUrls(target: ImageTarget): string[] {
+  if (target.kind === 'yt') {
+    return [
+      `https://i.ytimg.com/vi_webp/${target.id}/${target.variant}.webp`,
+      `https://i.ytimg.com/vi/${target.id}/${target.variant}.jpg`,
+    ];
+  }
+  if (target.kind === 'am') {
+    return [`https://${target.host}.mzstatic.com/${target.path}`];
+  }
+  const base = uploadsBase().replace(/\/+$/, '');
+  if (!URL.canParse(base)) return [];
+  const { protocol } = new URL(base);
+  if (protocol !== 'https:' && protocol !== 'http:') return [];
+  return [`${base}/${target.path}`];
+}
+
+function cacheKey(target: ImageTarget): string {
+  return createHash('sha256').update(JSON.stringify(target)).digest('base64url');
+}
+
+function remember(key: string, bytes: Uint8Array) {
+  const existing = cache.get(key);
+  if (existing) {
+    cachedBytes -= existing.size;
+    cache.delete(key);
+  }
+  if (bytes.byteLength > MAX_CACHE_BYTES) return;
+  while (cachedBytes + bytes.byteLength > MAX_CACHE_BYTES && cache.size > 0) {
+    const oldest = cache.keys().next().value;
+    if (oldest === undefined) break;
+    cachedBytes -= cache.get(oldest)!.size;
+    cache.delete(oldest);
+  }
+  cache.set(key, { bytes, size: bytes.byteLength });
+  cachedBytes += bytes.byteLength;
+}
+
+function getCached(key: string): Uint8Array | undefined {
+  const entry = cache.get(key);
+  if (!entry) return undefined;
+  cache.delete(key);
+  cache.set(key, entry);
+  return entry.bytes;
+}
+
+async function fetchImageBytes(url: string): Promise<Uint8Array | null> {
+  const response = await fetch(url, {
+    redirect: 'error',
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) {
+    throw new Error(`Upstream image ${url} returned ${response.status}`);
+  }
+  const contentType = response.headers.get('content-type') ?? '';
+  if (!contentType.startsWith('image/')) {
+    throw new Error(`Upstream image ${url} returned non-image content-type: ${contentType}`);
+  }
+  const contentLength = Number(response.headers.get('content-length'));
+  if (Number.isFinite(contentLength) && contentLength > MAX_UPSTREAM_BYTES) {
+    throw new Error(`Upstream image ${url} exceeded size limit`);
+  }
+  const buffer = new Uint8Array(await response.arrayBuffer());
+  if (buffer.byteLength > MAX_UPSTREAM_BYTES) {
+    throw new Error(`Upstream image ${url} exceeded size limit`);
+  }
+  return buffer;
+}
+
+async function optimizeTarget(target: ImageTarget): Promise<Uint8Array | null> {
+  const urls = upstreamUrls(target);
+  if (urls.length === 0) return null;
+
+  let source: Uint8Array | null = null;
+  for (const url of urls) {
+    source = await fetchImageBytes(url);
+    if (source) break;
+  }
+  if (!source) return null;
+
+  const { default: sharp } = await import('sharp');
+  const encoded = await sharp(source)
+    .rotate()
+    .resize({ width: target.width, withoutEnlargement: true })
+    .webp({ quality: 75, effort: 4 })
+    .toBuffer();
+  return new Uint8Array(encoded);
+}
+
+/** Fetches, resizes and encodes an allowlisted image as WebP, deduplicating concurrent requests. */
+export async function renderOptimizedImage(target: ImageTarget): Promise<Uint8Array | null> {
+  const key = cacheKey(target);
+  const hit = getCached(key);
+  if (hit) return hit;
+
+  let inflight = pending.get(key);
+  if (!inflight) {
+    const run = async () => {
+      try {
+        const bytes = await optimizing.take(() => optimizeTarget(target));
+        if (bytes) remember(key, bytes);
+        return bytes;
+      } finally {
+        if (pending.get(key) === current) pending.delete(key);
+      }
+    };
+    const current = run();
+    inflight = current;
+    pending.set(key, current);
+  }
+  return inflight;
+}
+
+/**
+ * Starts optimizing an LCP image during SSR when a worker slot is free, so the browser's
+ * immediate image request joins it or hits memory straight away.
+ */
+export function warmOptimizedImage(href?: string | null) {
+  if (!href || process.env.NODE_ENV === 'test' || !optimizing.free) return;
+  const target = parseImagePath(href);
+  if (!target) return;
+  void renderOptimizedImage(target).catch(() => {});
+}

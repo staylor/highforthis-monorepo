@@ -234,7 +234,7 @@ export const VideoTile = clientEntry(
                 alt=""
                 fetchPriority={priority ? 'high' : undefined}
                 loading={lazy ? 'lazy' : undefined}
-                decoding="async"
+                decoding={priority ? 'sync' : 'async'}
               />
             )}
             {Title && <span class="shade" />}
