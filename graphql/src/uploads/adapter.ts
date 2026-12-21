@@ -36,7 +36,10 @@ export function getBucket(): Promise<Bucket> {
           key: GCS_PRIVATE_KEY,
           scopes: ['https://www.googleapis.com/auth/devstorage.read_write'],
         });
-        return new Storage({ authClient }).bucket(GCS_BUCKET);
+        // The client needs the project's ID for most requests, and outside Google Cloud it has
+        // nowhere to find one. The account's address has it: name@project.iam.gserviceaccount.com
+        const projectId = GCS_CLIENT_EMAIL.split('@')[1]?.split('.')[0];
+        return new Storage({ authClient, projectId }).bucket(GCS_BUCKET);
       })
       .catch((error: unknown) => {
         if (bucketPromise === bucket) {
