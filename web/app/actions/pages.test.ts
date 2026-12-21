@@ -293,7 +293,7 @@ describe('the home page', () => {
       first: 12,
     });
     const app = operations.find(({ operationName }) => operationName === 'App')!;
-    assert.doesNotMatch(app.query, /shows|apiKeys/);
+    assert.doesNotMatch(app.query, /shows/);
   });
 
   it('says so when there are no shows', async (t) => {
@@ -329,7 +329,7 @@ describe('the frame around every page', () => {
       Shows: { shows },
       ShowsHistory: { shows: { ...shows, count: 3, years: [2030] } },
       ShowStats: nobody,
-      Venue: { apiKeys: null, venue: bowery, shows: null, attended: null },
+      Venue: { venue: bowery, shows: null, attended: null },
       Podcasts: { podcasts: { edges: [] } },
     });
     const pages = {
@@ -807,7 +807,7 @@ describe('artists and venues', () => {
         },
       ],
     };
-    const data = { apiKeys: { googleMaps: 'maps-key' }, venue, shows, attended };
+    const data = { venue, shows, attended };
     stubGraphQL(t, { App, Venue: data });
     const { status, html } = await page(routes.venue.href({ slug: bowery.slug }));
     assert.equal(status, 200);
@@ -816,11 +816,12 @@ describe('artists and venues', () => {
     assert.match(body, /Capacity: 575/);
     assert.match(html, /<strong>Capacity:<\/strong> <span[^>]*>575<\/span>/);
     assert.match(body, /Permanently Closed\./);
+    assert.ok(html.includes(mapLibrary.script));
+    assert.doesNotMatch(html, /maps\.googleapis\.com/);
     assert.match(
       html,
-      /src="https:\/\/maps\.googleapis\.com\/maps\/api\/staticmap\?[^"]*key=maps-key/
+      /href="https:\/\/maps\.apple\.com\/\?q=Bowery\+Ballroom&amp;ll=40\.72%2C-73\.99&amp;z=18"[^>]*>Open in Maps →</
     );
-    assert.match(html, /href="https:\/\/maps\.apple\.com\/\?q=Bowery\+Ballroom/);
     assert.match(link(html, 'https://boweryballroom.com') ?? '', /Venue Website/);
     assert.match(body, /1 Show we have attended at this venue/);
     assert.match(link(html, '/shows/stats/venue') ?? '', /Show Stats/);
@@ -865,11 +866,16 @@ describe('artists and venues', () => {
     assert.equal(link(html, '/venue/bowery-ballroom'), undefined);
   });
 
-  it('formats the whole capacity line in French', async (t) => {
-    const venue = { ...bowery, capacity: '1,800' };
-    stubGraphQL(t, { App, Venue: { apiKeys: {}, venue, shows, attended } });
+  it('formats the whole capacity line and Maps link in French', async (t) => {
+    const venue = {
+      ...bowery,
+      capacity: '1,800',
+      coordinates: { latitude: 40.72, longitude: -73.99 },
+    };
+    stubGraphQL(t, { App, Venue: { venue, shows, attended } });
     const { html } = await page(routes.fr.venue.href({ slug: venue.slug }));
     assert.match(html, /<strong>Capacité\u00a0:<\/strong> <span[^>]*>1\u202f800<\/span>/);
+    assert.match(html, /Voir sur la carte →/);
   });
 
   it('shows a venue’s picture at 640 wide, or the size nearest that, or as it was uploaded', async (t) => {
@@ -893,7 +899,6 @@ describe('artists and venues', () => {
     stubGraphQL(t, {
       App,
       Venue: ({ slug }: { slug: string }) => ({
-        apiKeys: null,
         shows: null,
         attended: null,
         venue: {
@@ -915,43 +920,15 @@ describe('artists and venues', () => {
     assert.equal(await picture('uncropped'), 'room.jpg');
   });
 
-  // A pin shows one letter or digit, and the markers' | would split a name into places to pin
-  it('labels the map’s pin with the venue’s initial, when a pin can show it', async (t) => {
-    const names: Record<string, string> = {
-      poisson: '(le) Poisson Rouge | Bar',
-      cafe: 'Élysée Montmartre',
-      brat: 'Брат',
-    };
-    stubGraphQL(t, {
-      App,
-      Venue: ({ slug }: { slug: string }) => ({
-        apiKeys: { googleMaps: 'maps-key' },
-        shows: null,
-        attended: null,
-        venue: {
-          ...bowery,
-          slug,
-          name: names[slug],
-          coordinates: { latitude: 40.72, longitude: -73.99 },
-        },
-      }),
-    });
-    const pin = async (slug: string) => {
-      const { html } = await page(routes.venue.href({ slug }));
-      const src = html.match(/src="(https:\/\/maps\.googleapis\.com\/[^"]+)"/)?.[1] ?? '';
-      return new URL(src.replaceAll('&amp;', '&')).searchParams.get('markers');
-    };
-    assert.equal(await pin('poisson'), 'size:normal|color:0xe50082|label:L|40.72,-73.99');
-    assert.equal(await pin('cafe'), 'size:normal|color:0xe50082|label:E|40.72,-73.99');
-    assert.equal(await pin('brat'), 'size:normal|color:0xe50082|40.72,-73.99');
-  });
-
-  it('leaves the map out without a key for it', async (t) => {
-    const venue = { ...bowery, coordinates: { latitude: 40.72, longitude: -73.99 } };
-    stubGraphQL(t, { App, Venue: { apiKeys: null, venue, shows: null, attended: null } });
-    const { status, html } = await page(routes.venue.href({ slug: bowery.slug }));
-    assert.equal(status, 200);
-    assert.doesNotMatch(html, /maps\.googleapis\.com/);
+  it('leaves the map out when a venue has no coordinates', async (t) => {
+    for (const coordinates of [null, { latitude: 40.72, longitude: null }]) {
+      const venue = { ...bowery, coordinates };
+      stubGraphQL(t, { App, Venue: { venue, shows: null, attended: null } });
+      const { status, html } = await page(routes.venue.href({ slug: bowery.slug }));
+      assert.equal(status, 200);
+      assert.ok(!html.includes(mapLibrary.script));
+      assert.doesNotMatch(html, /maps\.apple\.com/);
+    }
   });
 
   it("renders the 404 page for an artist or a venue that doesn't exist", async (t) => {
@@ -2671,7 +2648,7 @@ describe('sitemap crawl and hreflang reciprocity', () => {
         shows: emptyPage,
         attended: emptyPage,
       },
-      Venue: { apiKeys: null, venue: bowery, shows: emptyPage, attended: emptyPage },
+      Venue: { venue: bowery, shows: emptyPage, attended: emptyPage },
     });
 
     const sitemap = await page(routes.sitemap.href());

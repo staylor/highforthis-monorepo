@@ -26,22 +26,3 @@ resource "google_apikeys_key" "geocoding" {
     }
   }
 }
-
-# GOOGLE_MAPS_BROWSER_API_KEY: public, in every venue page's map image, so it
-# only works for the Maps Static API from this site's pages.
-resource "google_apikeys_key" "maps_static_browser" {
-  name         = "3324e802-94dd-4c1b-ab4f-cfa2eb449b0a"
-  display_name = "Venue maps (browser)"
-
-  restrictions {
-    api_targets {
-      service = "static-maps-backend.googleapis.com"
-    }
-    browser_key_restrictions {
-      allowed_referrers = [
-        "https://highforthis.com/*",
-        "https://www.highforthis.com/*",
-      ]
-    }
-  }
-}

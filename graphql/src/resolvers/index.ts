@@ -1,5 +1,4 @@
 import { type AnyResolver, requireAdmin } from '#/authorization.ts';
-import APIKeys from '#/resolvers/APIKeys.ts';
 import AppleMusic from '#/resolvers/AppleMusic.ts';
 import Artist from '#/resolvers/Artist.ts';
 import EditorState from '#/resolvers/EditorState.ts';
@@ -17,7 +16,6 @@ import Video from '#/resolvers/Video.ts';
 import type { MutationResolvers, QueryResolvers, Resolvers } from '#types/graphql.ts';
 
 const modules: Resolvers[] = [
-  APIKeys,
   AppleMusic,
   Artist,
   EditorState,

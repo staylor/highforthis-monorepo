@@ -749,6 +749,9 @@
       "es": "Mapa de los conciertos",
       "fr": "Carte des concerts"
     },
+    "map.loading": {
+      "sameAs": "loading"
+    },
     "map.scroll": {
       "en": "Use Ctrl + scroll to zoom the map",
       "es": "Usa Ctrl + desplazamiento para acercar o alejar el mapa",
@@ -1303,6 +1306,19 @@
       "en": "Map of {name}",
       "es": "Mapa de {name}",
       "fr": "Carte : {name}"
+    },
+    "venues.mapFailed": {
+      "en": "The map couldn't load.",
+      "es": "No se pudo cargar el mapa.",
+      "fr": "Impossible de charger la carte."
+    },
+    "venues.openInMaps": {
+      "sameAs": "openInMaps"
+    },
+    "venues.viewMap": {
+      "en": "View Map",
+      "es": "Ver mapa",
+      "fr": "Voir la carte"
     },
     "venues.permanentlyClosed": {
       "en": "Permanently Closed",

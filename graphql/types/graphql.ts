@@ -38,11 +38,6 @@ export type Scalars = {
   Float: { input: number; output: number };
 };
 
-export type ApiKeys = {
-  __typename?: 'APIKeys';
-  googleMaps?: Maybe<Scalars['String']['output']>;
-};
-
 export type AlbumNode = LexicalNode & {
   __typename?: 'AlbumNode';
   album?: Maybe<AppleMusicAlbum>;
@@ -735,7 +730,6 @@ export enum PostStatus {
 
 export type Query = {
   __typename?: 'Query';
-  apiKeys?: Maybe<ApiKeys>;
   appleMusicAlbums: AppleMusicAlbumResults;
   artist?: Maybe<Artist>;
   artists?: Maybe<ArtistConnection>;
@@ -1351,7 +1345,6 @@ export type DirectiveResolverFn<
 
 /** Mapping between all available schema types and the resolvers types */
 export type ResolversTypes = {
-  APIKeys: ResolverTypeWrapper<ApiKeys>;
   AlbumNode: ResolverTypeWrapper<EditorNodeData>;
   AppleMusicAlbum: ResolverTypeWrapper<Album>;
   AppleMusicAlbumResults: ResolverTypeWrapper<
@@ -1472,7 +1465,6 @@ export type ResolversTypes = {
 
 /** Mapping between all available schema types and the resolvers parents */
 export type ResolversParentTypes = {
-  APIKeys: ApiKeys;
   AlbumNode: EditorNodeData;
   AppleMusicAlbum: Album;
   AppleMusicAlbumResults: Omit<AppleMusicAlbumResults, 'albums'> & {
@@ -1576,13 +1568,6 @@ export type ResolversParentTypes = {
   VideoNode: EditorNodeData;
   VideoThumbnail: VideoThumbnail;
   VideoUpload: MediaUploadSource;
-};
-
-export type ApiKeysResolvers<
-  ContextType = AppContext,
-  ParentType extends ResolversParentTypes['APIKeys'] = ResolversParentTypes['APIKeys'],
-> = {
-  googleMaps?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
 };
 
 export type AlbumNodeResolvers<
@@ -2245,7 +2230,6 @@ export type QueryResolvers<
   ContextType = AppContext,
   ParentType extends ResolversParentTypes['Query'] = ResolversParentTypes['Query'],
 > = {
-  apiKeys?: Resolver<Maybe<ResolversTypes['APIKeys']>, ParentType, ContextType>;
   appleMusicAlbums?: Resolver<
     ResolversTypes['AppleMusicAlbumResults'],
     ParentType,
@@ -2671,7 +2655,6 @@ export type VideoUploadResolvers<
 };
 
 export type Resolvers<ContextType = AppContext> = {
-  APIKeys?: ApiKeysResolvers<ContextType>;
   AlbumNode?: AlbumNodeResolvers<ContextType>;
   AppleMusicAlbum?: AppleMusicAlbumResolvers<ContextType>;
   AppleMusicAlbumResults?: AppleMusicAlbumResultsResolvers<ContextType>;

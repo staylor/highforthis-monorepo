@@ -3,7 +3,7 @@ import { css, type Handle } from 'remix/component';
 
 import { areasOf, pointOf } from '#/lib/areas.ts';
 import type { GraphQLClient } from '#/lib/graphql.ts';
-import { mapLibrary } from '#/lib/maplibre-bundle.ts';
+import { mapLibrary, mapWords } from '#/lib/maplibre-bundle.ts';
 import { everyPage } from '#/lib/paging.ts';
 import type { ShowsMapQuery } from '#/types/graphql.ts';
 import { getApp } from '#/ui/app-context.tsx';
@@ -120,16 +120,10 @@ export function MapPage(handle: Handle<{ venues: VenueWithShows[] }>) {
             venues={pins}
             areas={onTheMap}
             words={{
-              map: t('map.label'),
+              ...mapWords(t, t('map.label')),
               areas: t('map.areas'),
               failed: t('map.failed'),
-              zoomIn: t('map.zoomIn'),
-              zoomOut: t('map.zoomOut'),
               close: t('map.close'),
-              credits: t('map.credits'),
-              scroll: t('map.scroll'),
-              scrollOnMac: t('map.scrollOnMac'),
-              twoFingers: t('map.twoFingers'),
             }}
           />
         )}

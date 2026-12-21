@@ -1,7 +1,9 @@
 import { gql } from 'graphql-tag';
 import { css, type Handle } from 'remix/component';
 
+import { pointOf } from '#/lib/areas.ts';
 import { FORMATS } from '#/lib/locales.ts';
+import { mapLibrary, mapWords } from '#/lib/maplibre-bundle.ts';
 import { venueCapacity } from '#/lib/structured-data.ts';
 import type { ArtistQuery, ShowsGrid_ShowsFragment, VenueQuery } from '#/types/graphql.ts';
 import { getApp } from '#/ui/app-context.tsx';
@@ -10,6 +12,7 @@ import { lines } from '#/ui/lines.tsx';
 import { PageHeader } from '#/ui/page-header.tsx';
 import { cropFor, externalUrl, uploadUrl } from '#/ui/public/media.ts';
 import { md, pinkButton, text } from '#/ui/public/styles.ts';
+import { VenueMap } from '#/ui/public/venue-map.tsx';
 import { SectionHeader } from '#/ui/section-header.tsx';
 import { Attended, attendedFragment, Shows, showsGridFragment } from '#/ui/shows/shows.tsx';
 import { trans } from '#/ui/trans.tsx';
@@ -92,9 +95,6 @@ export function ArtistPage(handle: Handle<{ data: ArtistQuery }>) {
 
 export const venueQuery = gql`
   query Venue($first: Int, $slug: String!) {
-    apiKeys {
-      googleMaps
-    }
     attended: shows(attended: true, first: $first, venue: { slug: $slug }) {
       ...Attended_shows
     }
@@ -137,88 +137,16 @@ export const venueQuery = gql`
   ${showsGridFragment}
 `;
 
-type Venue = NonNullable<VenueQuery['venue']>;
-
-/**
- * A map pin's label: the name's first letter or digit, when it's one of the A–Z and 0–9 Google can
- * show on a pin.
- */
-function pinLabel(name: string) {
-  const initial = name
-    .normalize('NFD')
-    .replace(/[^\p{L}\p{N}]/gu, '')
-    .toUpperCase()
-    .charAt(0);
-  return /^[A-Z0-9]$/.test(initial) ? `label:${initial}|` : '';
-}
-
-/** A static Google map linking to Apple Maps. */
-function VenueMap(
-  handle: Handle<{
-    name: string;
-    /** What the map is, for its link: the picture is all the link holds. */
-    label: string;
-    coordinates: NonNullable<Venue['coordinates']>;
-    /** Google Maps' key, without which there's no map. */
-    mapsKey?: string | null;
-    /** Without a venue picture above it, the map opens the page. */
-    priority?: boolean;
-  }>
-) {
-  const size = 300;
-
-  return () => {
-    const { name, coordinates, mapsKey: key, priority } = handle.props;
-    if (!key) {
-      return null;
-    }
-    const center = `${coordinates.latitude},${coordinates.longitude}`;
-    const params = new URLSearchParams([
-      ['zoom', '15'],
-      ['center', center],
-      ['size', `${size}x${size}`],
-      ['scale', '2'],
-      ['key', key],
-      ['style', 'feature:all|element:all|saturation:-100'],
-      ['markers', `size:normal|color:0xe50082|${pinLabel(name)}${center}`],
-      ['style', 'feature:poi|visibility:off'],
-    ]);
-    const src = `https://maps.googleapis.com/maps/api/staticmap?${params}`;
-    return (
-      <a
-        mix={css({
-          display: 'block',
-          flexShrink: 0,
-          overflow: 'hidden',
-          width: size,
-          maxWidth: '100%',
-          borderRadius: '0.75rem',
-          boxShadow: 'var(--shadow-lg)',
-        })}
-        href={`https://maps.apple.com/?${new URLSearchParams({ q: name, ll: center, z: '18' })}`}
-      >
-        <img
-          width={size}
-          height={size}
-          src={src}
-          fetchPriority={priority ? 'high' : undefined}
-          loading={priority ? undefined : 'lazy'}
-          alt={handle.props.label}
-        />
-      </a>
-    );
-  };
-}
-
 export function VenuePage(handle: Handle<{ data: VenueQuery }>) {
   const { t, locale } = getApp(handle);
 
   return () => {
-    const { venue, shows, attended, apiKeys } = handle.props.data;
+    const { venue, shows, attended } = handle.props.data;
     if (!venue) {
       return null;
     }
     const website = externalUrl(venue.website);
+    const point = pointOf(venue);
     let firstImage = true;
     return (
       <>
@@ -307,13 +235,23 @@ export function VenuePage(handle: Handle<{ data: VenueQuery }>) {
               </a>
             )}
           </div>
-          {venue.coordinates && (
+          {point && (
             <VenueMap
-              name={venue.name}
-              label={t('venues.map', { name: venue.name })}
-              coordinates={venue.coordinates}
-              mapsKey={apiKeys?.googleMaps}
-              priority={firstImage}
+              library={mapLibrary}
+              latitude={point.latitude}
+              longitude={point.longitude}
+              mapsUrl={`https://maps.apple.com/?${new URLSearchParams({
+                q: venue.name,
+                ll: `${point.latitude},${point.longitude}`,
+                z: '18',
+              })}`}
+              words={{
+                ...mapWords(t, t('venues.map', { name: venue.name })),
+                viewMap: t('venues.viewMap'),
+                loading: t('map.loading'),
+                failed: t('venues.mapFailed'),
+                openInMaps: t('venues.openInMaps'),
+              }}
             />
           )}
         </div>

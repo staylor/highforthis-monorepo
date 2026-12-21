@@ -4,7 +4,6 @@ locals {
   services = [
     "apikeys.googleapis.com",
     "geocoding-backend.googleapis.com",
-    "static-maps-backend.googleapis.com",
     "storage-api.googleapis.com",
     "youtube.googleapis.com",
   ]
