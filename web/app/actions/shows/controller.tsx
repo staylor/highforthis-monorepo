@@ -122,9 +122,6 @@ export default createController(routes.shows, {
           loadRootData(context),
         ]);
         const title = t('shows.heading');
-        const showArtwork = shows?.edges
-          .map(({ node }) => node.artists[0]?.appleMusic?.artwork?.url)
-          .find(Boolean);
         return renderPage(
           context,
           <article>
@@ -144,7 +141,6 @@ export default createController(routes.shows, {
             title,
             description: t('shows.description'),
             image: ogCardImage(siteUrl(context, root), context.locale, 'shows', title),
-            head: showArtwork ? <HeadHints origins={[artworkUrl(showArtwork, 64)]} /> : undefined,
           }
         );
       },
@@ -276,14 +272,10 @@ export default createController(routes.shows, {
         };
         const site = siteUrl(context, root);
         const title = year ? t('shows.historyIn', { year }) : t('shows.history');
-        const showArtwork = shows?.edges
-          .map(({ node }) => node.artists[0]?.appleMusic?.artwork?.url)
-          .find(Boolean);
         return renderPage(context, shows ? <HistoryPage shows={shows} year={year} /> : null, {
           title,
           description: described(),
           image: ogCardImage(site, context.locale, 'history', title),
-          head: showArtwork ? <HeadHints origins={[artworkUrl(showArtwork, 64)]} /> : undefined,
           data: [
             trail(
               context,
@@ -360,14 +352,6 @@ export default createController(routes.shows, {
         ]);
         const site = siteUrl(context, root);
         const title = context.t(entity === 'artist' ? 'entity.stats.artist' : 'entity.stats.venue');
-        const leaderArtwork =
-          entity === 'artist'
-            ? data.leaders
-                .map(({ entity: item }) =>
-                  'appleMusic' in item ? item.appleMusic?.artwork?.url : null
-                )
-                .find(Boolean)
-            : undefined;
         return renderPage(context, <StatsPage entity={entity} data={data} />, {
           title,
           description: context.t(
@@ -381,9 +365,6 @@ export default createController(routes.shows, {
             entity === 'artist' ? 'stats-artist' : 'stats-venue',
             title
           ),
-          head: leaderArtwork ? (
-            <HeadHints origins={[artworkUrl(leaderArtwork, 440)]} />
-          ) : undefined,
           data: [
             trail(context, site, {
               name: title,

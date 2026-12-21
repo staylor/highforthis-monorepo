@@ -34,7 +34,7 @@ import type {
   VideosQuery,
 } from '#/types/graphql.ts';
 import { postsHeroTarget } from '#/ui/post-artwork.tsx';
-import { postExcerpt, postMediaHints, postPicture } from '#/ui/post-content.tsx';
+import { postExcerpt, postMediaPreload, postPicture } from '#/ui/post-content.tsx';
 import {
   artistArtworkPicture,
   artworkUrl,
@@ -166,9 +166,6 @@ export default createController(routes, {
         const site = siteUrl(context, root);
         const name = siteName(context, root);
         const description = context.t('description');
-        const showArtwork = data.shows?.edges
-          .map(({ node }) => node.artists[0]?.appleMusic?.artwork?.url)
-          .find(Boolean);
         const videoEdges = data.videos?.edges ?? [];
         const videosAboveFold = (data.shows?.edges.length ?? 0) < 4 && videoEdges.length > 0;
         const posters = videoEdges.some(({ node }) => isUpright(node.aspectRatio));
@@ -182,12 +179,7 @@ export default createController(routes, {
         warmOptimizedImage(videoPreload?.src);
         return renderPage(context, <HomePage data={data} artworkSeed={dailyArtworkSeed()} />, {
           description,
-          head: (
-            <HeadHints
-              origins={[showArtwork ? artworkUrl(showArtwork, 96) : undefined]}
-              preload={videoPreload}
-            />
-          ),
+          head: videoPreload ? <HeadHints preload={videoPreload} /> : undefined,
           data: [
             website(site, {
               name,
@@ -222,7 +214,7 @@ export default createController(routes, {
           title,
           description: context.t('posts.description'),
           image: ogCardImage(site, context.locale, 'posts', title),
-          head: <HeadHints origins={hero.origins} preloads={hero.srcs.map((src) => ({ src }))} />,
+          head: <HeadHints preloads={hero.srcs.map((src) => ({ src }))} />,
         });
       },
     },
@@ -243,13 +235,13 @@ export default createController(routes, {
         const image =
           uploadImage(post.featuredMedia?.[0], post.title, site) ??
           postPicture(post.editorState, site);
-        const hints = postMediaHints(post.editorState);
-        warmOptimizedImage(hints.preload?.src);
+        const preload = postMediaPreload(post.editorState);
+        warmOptimizedImage(preload?.src);
         return renderPage(context, <PostPage post={post} />, {
           title: post.title,
           description,
           image,
-          head: <HeadHints origins={hints.origins} preload={hints.preload} />,
+          head: preload ? <HeadHints preload={preload} /> : undefined,
           type: 'article',
           data: [
             blogPosting(site, context.pages, post, {

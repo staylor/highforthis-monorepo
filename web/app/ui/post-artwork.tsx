@@ -292,15 +292,14 @@ const leadCellShare: Record<number, number> = { 1: 1, 2: 0.5, 3: 0.5, 4: 0.25, 5
 /**
  * Finds the post card whose lead image will be the largest painted above-the-fold candidate on
  * `/posts` (checking the first two cards, which both appear in a mobile viewport), together with
- * that image's URL and all external image origins used in the first row.
+ * that image's URL.
  */
 export function postsHeroTarget(
   posts: readonly { node: PostArtwork_PostFragment }[],
   artworkSeed: string
-): { postIndices: Set<number>; srcs: string[]; origins: string[] } {
+): { postIndices: Set<number>; srcs: string[] } {
   let bestShare = 0;
   const candidates: { index: number; share: number; src: string }[] = [];
-  const origins: string[] = [];
 
   for (const [index, { node }] of posts.slice(0, 2).entries()) {
     const sources = postImageSources(node, `${artworkSeed}:${node.id}`).slice(0, 5);
@@ -309,16 +308,12 @@ export function postsHeroTarget(
     if (share > bestShare) bestShare = share;
     const leadWidth = sources.length === 1 || sources.length === 3 ? 640 : 440;
     candidates.push({ index, share, src: sources[0].src(leadWidth) });
-    for (const [tileIndex, source] of sources.entries()) {
-      origins.push(source.src(tileIndex === 0 ? leadWidth : 220));
-    }
   }
 
   const winners = candidates.filter(({ share }) => share === bestShare);
   return {
     postIndices: new Set(winners.map(({ index }) => index)),
     srcs: winners.map(({ src }) => src),
-    origins,
   };
 }
 
