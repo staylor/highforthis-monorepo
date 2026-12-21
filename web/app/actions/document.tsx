@@ -141,6 +141,7 @@ export function Document(handle: Handle<DocumentProps>) {
             />
           )}
           {URL.canParse(mediaBase) && <link rel="preconnect" href={new URL(mediaBase).origin} />}
+          {head}
           <Fonts title />
           {stylesheetHrefs.site.map((stylesheetHref) => (
             <link key={stylesheetHref} rel="stylesheet" href={stylesheetHref} />
@@ -153,7 +154,6 @@ export function Document(handle: Handle<DocumentProps>) {
               title={podcastSettings.title}
             />
           )}
-          {head}
           <Scripts nonce={nonce} />
         </head>
         <body>

@@ -1,5 +1,5 @@
 import { expect, test } from '../support/test.ts';
-import { stubMap } from '../support/ui.ts';
+import { hydrated, stubMap } from '../support/ui.ts';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -57,9 +57,22 @@ test('upgrades a venue page map to interactive MapLibre and falls back to the pr
   const venueUrl = page.url();
   await page.unroute('https://tiles.openfreemap.org/**');
   await page.route('https://tiles.openfreemap.org/**', (route) => route.abort());
+  // The preview normally comes from a separate server-side OpenFreeMap request.
+  await page.route('**/maps/venue/**', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"/>',
+    })
+  );
+  const failedStyle = page.waitForEvent('requestfailed', (request) =>
+    request.url().startsWith('https://tiles.openfreemap.org/styles/')
+  );
   await page.goto(venueUrl);
+  await hydrated(page);
   await expect(page.getByRole('img', { name: `Mapa de ${venue}` })).toBeVisible();
   await page.mouse.move(10, 10);
+  await failedStyle;
+  await expect(page.locator('.maplibregl-map')).toHaveCount(0);
   await expect(page.getByRole('img', { name: `Mapa de ${venue}` })).toBeVisible();
   await expect(page.getByRole('link', { name: /Abrir en Mapas/ })).toBeVisible();
 });
