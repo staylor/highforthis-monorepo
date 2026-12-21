@@ -25,27 +25,40 @@ export function mapPreviewPath({ latitude, longitude }: Location) {
 
 // One drawing at a time, including when a save comes in during the initial backfill.
 let pending = Promise.resolve();
+let retryTimer: ReturnType<typeof setTimeout> | undefined;
+let retryAttempt = 0;
+
+function clearRetry() {
+  if (retryTimer) {
+    clearTimeout(retryTimer);
+    retryTimer = undefined;
+  }
+}
 
 /** Include startup and venue saves in the work the server waits for on shutdown. */
 export function pendingVenueMaps() {
   return pending;
 }
 
-function enqueue(work: () => Promise<void>) {
+function enqueue(work: () => Promise<void>, onError?: () => void) {
   pending = pending.then(work).catch((error: unknown) => {
     logger.warn({ err: error }, 'Could not prepare venue maps');
+    onError?.();
   });
   return pending;
 }
 
-async function drawMissing(locations: Location[]) {
-  if (!stored) return;
+async function drawMissing(locations: Location[], signal?: AbortSignal) {
+  if (!stored || signal?.aborted) return;
   const bucket = await getBucket();
+  if (signal?.aborted) return;
   const draw = venueMapRenderer();
   for (const { latitude, longitude } of locations) {
+    if (signal?.aborted) return;
     if (latitude === null || longitude === null) continue;
     const path = directory(latitude, longitude);
     for (const theme of themes) {
+      if (signal?.aborted) return;
       const name = `${path}/${theme}.webp`;
       if (stored.has(name)) continue;
       try {
@@ -70,15 +83,39 @@ async function drawMissing(locations: Location[]) {
   }
 }
 
+function scheduleStartupRetry(signal?: AbortSignal) {
+  if (stored || signal?.aborted || retryTimer) return;
+  const delay = Math.min(30_000 * 2 ** retryAttempt, 5 * 60_000);
+  retryAttempt++;
+  const onAbort = () => clearRetry();
+  signal?.addEventListener('abort', onAbort, { once: true });
+  retryTimer = setTimeout(() => {
+    retryTimer = undefined;
+    signal?.removeEventListener('abort', onAbort);
+    if (!stored && !signal?.aborted) {
+      void backfillVenueMaps(signal);
+    }
+  }, delay);
+  retryTimer.unref?.();
+}
+
 /** At startup and daily to pick up missed saves and retry any failed draws. */
-export function backfillVenueMaps() {
-  return enqueue(async () => {
-    const bucket = await getBucket();
-    const [files] = await bucket.getFiles({ prefix, fields: 'items(name),nextPageToken' });
-    stored = new Set(files.map((file) => file.name));
-    const locations = await db.query(venues).select('latitude', 'longitude').all();
-    await drawMissing(locations);
-  });
+export function backfillVenueMaps(signal?: AbortSignal) {
+  clearRetry();
+  return enqueue(
+    async () => {
+      if (signal?.aborted) return;
+      const bucket = await getBucket();
+      if (signal?.aborted) return;
+      const [files] = await bucket.getFiles({ prefix, fields: 'items(name),nextPageToken' });
+      stored = new Set(files.map((file) => file.name));
+      retryAttempt = 0;
+      if (signal?.aborted) return;
+      const locations = await db.query(venues).select('latitude', 'longitude').all();
+      await drawMissing(locations, signal);
+    },
+    () => scheduleStartupRetry(signal)
+  );
 }
 
 /** A save needn't wait for the new location's previews. */

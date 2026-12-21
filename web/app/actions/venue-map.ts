@@ -26,12 +26,17 @@ export const venueMapQuery = gql`
 
 // Both themes of a couple of hundred venues, at 10 to 25 KB each
 const MAX_CACHED = 400;
+const RENDERER_MAX_AGE_MS = 60 * 60_000;
+const RENDERER_IDLE_MS = 5 * 60_000;
 // Drawing a map takes a tile or two, tens of megabytes and the server's attention, and anyone
 // can ask for every venue's at once, as a crawler does. So they're drawn in turn.
 const drawing = turns(2);
-const drawVenueMap = venueMapRenderer();
+const drawVenueMap = venueMapRenderer({ maxAgeMs: RENDERER_MAX_AGE_MS, idleMs: RENDERER_IDLE_MS });
 
 const renderedMaps = new Map<string, Promise<Uint8Array>>();
+// Last known coordinates per slug while using local fallback previews, so cached-image hits
+// stay bound to the venue that owns those coordinates.
+const venuePlaces = new Map<string, string>();
 
 export function parseVenueMapTheme(theme: string): MapTheme | null {
   return theme === 'light' || theme === 'dark' ? theme : null;
@@ -43,7 +48,7 @@ export function parseVenueMapTheme(theme: string): MapTheme | null {
  * (ui/public/dark-mode.tsx).
  */
 export function readerMapTheme(request: Request): MapTheme {
-  return Cookie.from(request.headers.get('cookie')).has('darkMode') ? 'dark' : 'light';
+  return Cookie.from(request.headers.get('cookie')).get('darkMode') === '1' ? 'dark' : 'light';
 }
 
 /**
@@ -78,6 +83,22 @@ export function namesVenueMap(
   return named(search) === placeOf(point.latitude, point.longitude);
 }
 
+/** Records a venue slug's current fallback coordinates so its preview request can skip GraphQL. */
+export function rememberVenuePlace(slug: string, point: { latitude: number; longitude: number }) {
+  const place = placeOf(point.latitude, point.longitude);
+  venuePlaces.delete(slug);
+  if (venuePlaces.size >= MAX_CACHED) {
+    const oldest = venuePlaces.keys().next().value;
+    if (oldest !== undefined) venuePlaces.delete(oldest);
+  }
+  venuePlaces.set(slug, place);
+}
+
+/** Clears a venue slug's remembered fallback coordinates once it has stored previews or moves away. */
+export function forgetVenuePlace(slug: string) {
+  venuePlaces.delete(slug);
+}
+
 /** A kept preview, which becomes the one used last. */
 function kept(key: string) {
   const pending = renderedMaps.get(key);
@@ -89,12 +110,15 @@ function kept(key: string) {
 }
 
 /**
- * The preview drawn, or being drawn, for the coordinates a preview's URL names. Only a venue's own
- * coordinates are ever drawn, so one that's kept needs no look at the venue.
+ * The preview drawn, or being drawn, for a venue whose slug is already known to sit at the
+ * coordinates its URL names, skipping a redundant GraphQL lookup.
  */
-export function keptVenueMap(theme: MapTheme, search: URLSearchParams) {
+export function keptVenueMap(slug: string, theme: MapTheme, search: URLSearchParams) {
   const at = named(search);
-  return at ? kept(`${theme}:${at}`) : undefined;
+  if (!at || venuePlaces.get(slug) !== at) return undefined;
+  venuePlaces.delete(slug);
+  venuePlaces.set(slug, at);
+  return kept(`${theme}:${at}`);
 }
 
 /** The local fallback while a pair is being prepared or when there is no bucket. */
@@ -111,7 +135,10 @@ export async function renderVenueMapImage(
 
   pending = drawing.take(() => drawVenueMap(latitude, longitude, theme));
 
-  pending.catch(() => renderedMaps.delete(key));
+  const current = pending;
+  pending.catch(() => {
+    if (renderedMaps.get(key) === current) renderedMaps.delete(key);
+  });
   if (renderedMaps.size >= MAX_CACHED) {
     const oldest = renderedMaps.keys().next().value;
     if (oldest !== undefined) renderedMaps.delete(oldest);
@@ -125,7 +152,8 @@ export async function renderVenueMapImage(
  * a head start and no more, so it's only taken when a map can be drawn now: what waits its turn
  * is then a map that a browser has asked for, not one for every page a crawler has read.
  */
-export function warmVenueMap(latitude: number, longitude: number, theme: MapTheme) {
+export function warmVenueMap(slug: string, latitude: number, longitude: number, theme: MapTheme) {
+  rememberVenuePlace(slug, { latitude, longitude });
   if (process.env.NODE_ENV === 'test' || !drawing.free) return;
   void renderVenueMapImage(latitude, longitude, theme).catch(() => {});
 }

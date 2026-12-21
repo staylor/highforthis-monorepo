@@ -55,10 +55,12 @@ import { parseSearch, SearchPage, searchQuery, searchVariables } from './search/
 import { withEveryShow } from './shows/lists.ts';
 import { robotsTemplate, sitemapEntries, sitemapTemplate } from './sitemap.ts';
 import {
+  forgetVenuePlace,
   keptVenueMap,
   namesVenueMap,
   parseVenueMapTheme,
   readerMapTheme,
+  rememberVenuePlace,
   renderVenueMapImage,
   venueMapQuery,
   venueMapUrl,
@@ -266,7 +268,9 @@ export default createController(routes, {
         const point = pointOf(data.venue);
         const mapTheme = readerMapTheme(context.request);
         if (point && !data.venue.mapPreviewPath) {
-          warmVenueMap(point.latitude, point.longitude, mapTheme);
+          warmVenueMap(slug, point.latitude, point.longitude, mapTheme);
+        } else {
+          forgetVenuePlace(slug);
         }
         const [every, root] = await Promise.all([
           withEveryShow(context.gql, data, { venue: { slug } }),
@@ -487,7 +491,7 @@ export default createController(routes, {
       }
       const search = context.url.searchParams;
       // The page's own preview is already drawn, or being drawn, by the time the browser asks
-      let preview = keptVenueMap(theme, search);
+      let preview = keptVenueMap(context.params.slug, theme, search);
       let lasting = Boolean(preview);
       if (!preview) {
         const data = await context.gql.query<VenueMapQuery>(venueMapQuery, {
@@ -495,14 +499,17 @@ export default createController(routes, {
         });
         const point = data.venue ? pointOf(data.venue) : null;
         if (!point) {
+          forgetVenuePlace(context.params.slug);
           return new Response('Not Found', { status: 404 });
         }
         // A page opened during the backfill may still have the local fallback URL.
         if (data.venue?.mapPreviewPath) {
+          forgetVenuePlace(context.params.slug);
           return createRedirectResponse(
             venueMapUrl(context.params.slug, theme, point, data.venue.mapPreviewPath)
           );
         }
+        rememberVenuePlace(context.params.slug, point);
         lasting = namesVenueMap(search, point);
         preview = renderVenueMapImage(point.latitude, point.longitude, theme);
       }

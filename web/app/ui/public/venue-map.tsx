@@ -219,6 +219,7 @@ export const VenueMap = clientEntry(
       const nextDark = isDark();
       if (dark !== nextDark) {
         dark = nextDark;
+        previewFailed = false;
         handle.update();
       }
       const theme = new MutationObserver(() => {
@@ -236,7 +237,13 @@ export const VenueMap = clientEntry(
     // The server's picture can fail before the page's scripts are here to hear of it
     const checkPreview = ref((node) => {
       const picture = node as HTMLImageElement;
-      if (picture.complete && picture.naturalWidth === 0) {
+      const expected = isDark() ? handle.props.preview.dark : handle.props.preview.light;
+      // If the page's theme disagrees with the server's guess, watchPage swaps the preview instead
+      if (
+        picture.getAttribute('src') === expected &&
+        picture.complete &&
+        picture.naturalWidth === 0
+      ) {
         previewFailed = true;
         handle.update();
       }
@@ -282,7 +289,10 @@ export const VenueMap = clientEntry(
                 if (!event.isPrimary) activate();
               }),
               on('focusin', () => activate()),
-              on('click', () => activate(true)),
+              on('click', (event) => {
+                if (event.target instanceof Element && event.target.closest('a')) return;
+                activate(true);
+              }),
             ]}
           >
             {!mapVisible && (

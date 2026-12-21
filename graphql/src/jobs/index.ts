@@ -27,12 +27,14 @@ function jobs(): () => Promise<void> {
     schedule('youtube', '0 */4 * * *', youtubeData),
     schedule('shows', '0 0 * * *', showsData),
   ];
+  const venueMaps = new AbortController();
   // A local copy of the production database mustn't publish previews to the live bucket.
   if (process.env.NODE_ENV !== 'development' && process.env.NODE_ENV !== 'test') {
-    void backfillVenueMaps();
-    scheduled.push(schedule('venue-maps', '15 3 * * *', backfillVenueMaps));
+    void backfillVenueMaps(venueMaps.signal);
+    scheduled.push(schedule('venue-maps', '15 3 * * *', () => backfillVenueMaps(venueMaps.signal)));
   }
   return async () => {
+    venueMaps.abort();
     await Promise.all(scheduled.map((job) => job.stop()));
     await pendingVenueMaps();
   };

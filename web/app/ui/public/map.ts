@@ -41,24 +41,29 @@ export function mapLocale(words: MapWords & { close?: string }) {
   };
 }
 
+let stylesPromise: Promise<void> | undefined;
+
 /**
  * MapLibre's own styles, once, in the layer the site's plain stylesheets are in, so that css()
  * wins over them.
  */
 function loadStyles(href: string) {
   const id = 'map-styles';
-  if (document.getElementById(id)) return Promise.resolve();
-  return new Promise<void>((resolve, reject) => {
+  const existing = document.getElementById(id);
+  if (existing) return stylesPromise ?? Promise.resolve();
+  stylesPromise = new Promise<void>((resolve, reject) => {
     const style = document.createElement('style');
     style.id = id;
     style.textContent = `@import url("${href}") layer(base);`;
     style.onload = () => resolve();
     style.onerror = () => {
       style.remove();
+      stylesPromise = undefined;
       reject(new Error(`Could not load ${href}`));
     };
     document.head.append(style);
   });
+  return stylesPromise;
 }
 
 /** Loads MapLibre and its stylesheet together. */
