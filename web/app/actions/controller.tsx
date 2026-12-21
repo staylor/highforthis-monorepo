@@ -73,7 +73,7 @@ import {
 import { parseSearch, SearchPage, searchQuery, searchVariables } from './search/page.tsx';
 import {
   keptShowsMap,
-  parseShowsMapSize,
+  parseShowsMapFrame,
   rememberShowsMap,
   renderShowsMapImage,
   requestedShowsMapHash,
@@ -552,13 +552,13 @@ export default createController(routes, {
     },
 
     async showsMap(context) {
-      const size = parseShowsMapSize(context.params.size);
+      const frame = parseShowsMapFrame(context.params.frame);
       const theme = parseVenueMapTheme(context.params.theme);
-      if (!size || !theme) {
+      if (!frame || !theme) {
         return new Response('Not Found', { status: 404 });
       }
       const search = context.url.searchParams;
-      let { preview, snapshot, lasting } = keptShowsMap(size, theme, search);
+      let { preview, snapshot, lasting } = keptShowsMap(frame, theme, search);
       if (!preview) {
         if (!snapshot) {
           const venues = await venuesWithShows(context.gql);
@@ -572,20 +572,20 @@ export default createController(routes, {
           snapshot = { bounds, pins };
           lasting = requestedShowsMapHash(search) === hash;
         }
-        preview = renderShowsMapImage(snapshot.bounds, snapshot.pins, theme, size);
+        preview = renderShowsMapImage(snapshot.bounds, snapshot.pins, theme, frame);
       }
       try {
-        const webp = await preview;
-        return new Response(Buffer.from(webp), {
+        const avif = await preview;
+        return new Response(Buffer.from(avif), {
           headers: {
             'Cache-Control': lasting
               ? 'public, max-age=31536000, immutable'
               : 'public, max-age=300',
-            'Content-Type': 'image/webp',
+            'Content-Type': 'image/avif',
           },
         });
       } catch (error) {
-        logger.warn({ err: error, size, theme }, 'Could not render shows map');
+        logger.warn({ err: error, frame, theme }, 'Could not render shows map');
         return new Response('Map unavailable', {
           status: 503,
           headers: { 'Cache-Control': 'no-store' },

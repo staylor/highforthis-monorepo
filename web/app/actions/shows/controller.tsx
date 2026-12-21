@@ -33,7 +33,7 @@ import { Billing } from '#/ui/artist.tsx';
 import { Link } from '#/ui/link.tsx';
 import { PageHeader } from '#/ui/page-header.tsx';
 import { artistArtworkPicture, artworkUrl, externalUrl } from '#/ui/public/media.ts';
-import { showsMapMedia } from '#/ui/public/shows-map.tsx';
+import { SHOWS_MAP_FRAMES, showsMapFrames } from '#/ui/public/shows-map-pins.ts';
 import { colorTransition, pinkButton, text } from '#/ui/public/styles.ts';
 import { ShowsNav } from '#/ui/shows/nav.tsx';
 import { Shows } from '#/ui/shows/shows.tsx';
@@ -205,27 +205,23 @@ export default createController(routes.shows, {
         const bounds = areasOf(venues).find((area) => area.bounds)?.bounds;
         const pins = showsMapPins(venues);
         const preview = bounds ? showsMapPreviewUrls(bounds, pins)[mapTheme] : undefined;
-        if (bounds) warmShowsMap(bounds, pins, mapTheme);
+        if (bounds) warmShowsMap(bounds, pins, mapTheme, context.request);
         return renderPage(context, <MapPage venues={venues} dark={mapTheme === 'dark'} />, {
           title,
           description: t('shows.mapDescription'),
           image: ogCardImage(site, locale, 'shows', title),
           head: preview ? (
             <>
-              <link
-                rel="preload"
-                as="image"
-                href={preview.mobile}
-                media={showsMapMedia.mobile}
-                fetchPriority="high"
-              />
-              <link
-                rel="preload"
-                as="image"
-                href={preview.desktop}
-                media={showsMapMedia.desktop}
-                fetchPriority="high"
-              />
+              {SHOWS_MAP_FRAMES.map((frame) => (
+                <link
+                  key={frame}
+                  rel="preload"
+                  as="image"
+                  href={preview[frame]}
+                  media={showsMapFrames[frame].media}
+                  fetchPriority="high"
+                />
+              ))}
             </>
           ) : undefined,
           data: [trail(context, site, { name: t('shows.nav.map'), path: pages.shows.map.href() })],

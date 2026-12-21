@@ -1,17 +1,22 @@
 import { gql } from 'graphql-tag';
 import { css, type Handle } from 'remix/component';
 
-import type { ShowsMapPin } from '@highforthis/shared/shows-map';
-
 import { showsMapPreviewUrls } from '#/actions/shows-map.ts';
 import { areasOf, pointOf } from '#/lib/areas.ts';
 import type { GraphQLClient } from '#/lib/graphql.ts';
 import { mapLibrary, mapWords } from '#/lib/maplibre-bundle.ts';
 import { everyPage } from '#/lib/paging.ts';
+import { viewOf } from '#/lib/shows-map-drawing.ts';
 import type { ShowsMapQuery } from '#/types/graphql.ts';
 import { getApp } from '#/ui/app-context.tsx';
 import { Link } from '#/ui/link.tsx';
 import { PageHeader } from '#/ui/page-header.tsx';
+import {
+  SHOWS_MAP_FRAMES,
+  type MapView,
+  type ShowsMapFrame,
+  type ShowsMapPin,
+} from '#/ui/public/shows-map-pins.ts';
 import { ShowsMap, type MapVenue } from '#/ui/public/shows-map.tsx';
 import { cardGrid, text, textLink } from '#/ui/public/styles.ts';
 import { SectionHeader } from '#/ui/section-header.tsx';
@@ -74,7 +79,7 @@ export async function venuesWithShows(gql: GraphQLClient) {
 
 type VenueWithShows = Awaited<ReturnType<typeof venuesWithShows>>[number];
 
-/** Compact pin data used for rendering the static server-side shows-map preview. */
+/** The pins of the venues that are on the map, for the preview */
 export function showsMapPins(venues: readonly VenueWithShows[]): ShowsMapPin[] {
   return venues.flatMap((venue) => {
     const point = pointOf(venue);
@@ -82,6 +87,13 @@ export function showsMapPins(venues: readonly VenueWithShows[]): ShowsMapPin[] {
     return [{ ...point, shows: venue.shows.length, name: venue.name }];
   });
 }
+
+/** Where the map looks from to have an area in it, in each of its frames */
+const viewsOf = (bounds: [number, number, number, number]) =>
+  Object.fromEntries(SHOWS_MAP_FRAMES.map((frame) => [frame, viewOf(bounds, frame)])) as Record<
+    ShowsMapFrame,
+    MapView
+  >;
 
 const placeOf = ({ city, state }: Show['venue']) => [city, state].filter(Boolean).join(', ');
 
@@ -134,8 +146,8 @@ export function MapPage(handle: Handle<{ venues: VenueWithShows[]; dark?: boolea
           <ShowsMap
             library={mapLibrary}
             venues={pins}
-            areas={onTheMap}
-            preview={{ light: preview.light, dark: preview.dark }}
+            areas={onTheMap.map(({ label, bounds }) => ({ label, views: viewsOf(bounds) }))}
+            preview={preview}
             dark={handle.props.dark}
             words={{
               ...mapWords(t, t('map.label')),

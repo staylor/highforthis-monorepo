@@ -5,10 +5,17 @@ import * as assert from 'remix/assert';
 import { render } from 'remix/component/test';
 import { describe, it, type TestContext } from 'remix/test';
 
+import {
+  pinLayers,
+  SHOWS_MAP_FRAMES,
+  showsMapFrames,
+  type MapView,
+  type ShowsMapFrame,
+} from './shows-map-pins.ts';
 import { ShowsMap } from './shows-map.tsx';
 
 interface FakeMap {
-  options: { style: string; bounds: number[]; locale: Record<string, string> };
+  options: MapView & { style: string; locale: Record<string, string> };
   calls: [name: string, ...args: any[]][];
   removed: boolean;
   fire(type: string, event?: object): void;
@@ -39,7 +46,8 @@ const fakeLibrary = `
     addSource(...args) { this.calls.push(['addSource', ...args]); }
     addLayer(...args) { this.calls.push(['addLayer', ...args]); }
     setStyle(...args) { this.calls.push(['setStyle', ...args]); }
-    fitBounds(...args) { this.calls.push(['fitBounds', ...args]); }
+    flyTo(...args) { this.calls.push(['flyTo', ...args]); }
+    jumpTo(...args) { this.calls.push(['jumpTo', ...args]); }
     easeTo(...args) { this.calls.push(['easeTo', ...args]); }
   }
   export class NavigationControl {}
@@ -60,13 +68,22 @@ const fakeLibrary = `
 `;
 const script = URL.createObjectURL(new Blob([fakeLibrary], { type: 'text/javascript' }));
 const stylesheet = 'data:text/css,';
-const svg = (fill: string) =>
-  'data:image/svg+xml,' +
-  encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg"><rect fill="${fill}"/></svg>`);
-const preview = {
-  light: { mobile: svg('#eee'), desktop: svg('#fff') },
-  dark: { mobile: svg('#111'), desktop: svg('#000') },
-};
+const inEachFrame = <T,>(of: (frame: ShowsMapFrame) => T) =>
+  Object.fromEntries(SHOWS_MAP_FRAMES.map((frame) => [frame, of(frame)])) as Record<
+    ShowsMapFrame,
+    T
+  >;
+/** A picture as the server draws it: at twice its frame's size */
+const picture = (theme: string) =>
+  inEachFrame((frame) => {
+    const { width, height } = showsMapFrames[frame];
+    const size = `width="${width * 2}" height="${height * 2}"`;
+    return (
+      'data:image/svg+xml,' +
+      encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" ${size} id="${theme}"/>`)
+    );
+  });
+const preview = { light: picture('light'), dark: picture('dark') };
 
 const words = {
   map: 'Map of the shows',
@@ -82,8 +99,15 @@ const words = {
   scrollOnMac: 'Use ⌘ + scroll',
   twoFingers: 'Use two fingers',
 };
-const newYork: [number, number, number, number] = [-74, 40.6, -73.9, 40.8];
-const vegas: [number, number, number, number] = [-115.2, 36.1, -115.1, 36.2];
+const viewsOf = (longitude: number, latitude: number) =>
+  inEachFrame((frame): MapView => ({
+    center: [longitude, latitude],
+    zoom: 9 + SHOWS_MAP_FRAMES.indexOf(frame) / 2,
+  }));
+const newYork = viewsOf(-73.95, 40.7);
+const vegas = viewsOf(-115.15, 36.15);
+/** The frame at the width of the page the tests are in */
+const frame = SHOWS_MAP_FRAMES.find((name) => matchMedia(showsMapFrames[name].media).matches)!;
 
 const map = (props: { script?: string; label?: string; dark?: boolean } = {}) => (
   <ShowsMap
@@ -101,8 +125,8 @@ const map = (props: { script?: string; label?: string; dark?: boolean } = {}) =>
       },
     ]}
     areas={[
-      { label: 'New York (2)', bounds: newYork },
-      { label: 'Las Vegas (1)', bounds: vegas },
+      { label: 'New York (2)', views: newYork },
+      { label: 'Las Vegas (1)', views: vegas },
     ]}
     words={{ ...words, map: props.label ?? words.map }}
   />
@@ -139,6 +163,13 @@ const pointer = (view: View, type: string, init: PointerEventInit = {}) =>
   );
 
 const asked = (view: View) => view.$('[inert]') !== null;
+const sources = (view: View) =>
+  Array.from(view.$$('source'), (source) => [
+    source.getAttribute('media'),
+    source.getAttribute('srcset'),
+  ]);
+const eachFrames = (pictures: Record<ShowsMapFrame, string>) =>
+  SHOWS_MAP_FRAMES.map((name) => [showsMapFrames[name].media, `${pictures[name]} 2x`]);
 
 async function renderReady(t: TestContext) {
   const view = renderMap(t);
@@ -147,7 +178,7 @@ async function renderReady(t: TestContext) {
   const [drawn] = window.fakeMaps;
   await view.act(() => {
     drawn.fire('style.load');
-    drawn.fire('load');
+    drawn.fire('idle');
   });
   return { ...view, drawn };
 }
@@ -162,15 +193,15 @@ describe('ShowsMap', () => {
     const view = renderMap(t);
     assert.equal(asked(view), false);
     assert.equal(view.$('img')?.getAttribute('src'), preview.light.desktop);
-    assert.equal(view.$('source')?.getAttribute('srcset'), preview.light.mobile);
+    assert.deepEqual(sources(view), eachFrames(preview.light));
     assert.equal(view.$('img')?.getAttribute('alt'), words.map);
     assert.ok(view.$('a[href="https://www.openstreetmap.org/copyright"]'));
     assert.equal(view.$('a[href="https://openmaptiles.org/"]')?.textContent, words.openMapTiles);
 
-    // Toggling dark mode swaps both the mobile and desktop previews
+    // Toggling dark mode swaps the preview of every frame
     document.documentElement.classList.add('dark');
     await until(() => view.$('img')?.getAttribute('src') === preview.dark.desktop);
-    assert.equal(view.$('source')?.getAttribute('srcset'), preview.dark.mobile);
+    assert.deepEqual(sources(view), eachFrames(preview.dark));
     document.documentElement.classList.remove('dark');
     await until(() => view.$('img')?.getAttribute('src') === preview.light.desktop);
 
@@ -189,15 +220,35 @@ describe('ShowsMap', () => {
     await until(() => window.fakeMaps.length === 1);
     assert.ok(view.$('img'));
     const [drawn] = window.fakeMaps;
-    assert.deepEqual(drawn.options.bounds, newYork);
+    // It's where the preview was drawn from, with the same pins on it, and takes its place once it's
+    // still: until then its words fade in
+    assert.deepEqual(drawn.options.center, newYork[frame].center);
+    assert.equal(drawn.options.zoom, newYork[frame].zoom);
     assert.match(drawn.options.style, /\/positron$/);
     await view.act(() => {
       drawn.fire('style.load');
       drawn.fire('load');
     });
+    assert.deepEqual(
+      callsTo(drawn, 'addLayer').map(([, layer]) => layer),
+      pinLayers('venues', false)
+    );
+    assert.ok(view.$('img'));
+    await view.act(() => drawn.fire('idle'));
     assert.equal(view.$('img'), null);
     await view.act(() => view.button(1).click());
-    assert.deepEqual(callsTo(drawn, 'fitBounds')[0][1], vegas);
+    assert.deepEqual(callsTo(drawn, 'flyTo')[0][1], vegas[frame]);
+  });
+
+  it("opens MapLibre where each frame's picture was drawn from", async (t) => {
+    for (const name of SHOWS_MAP_FRAMES) {
+      t.mock.method(window, 'matchMedia', (query: string) => ({
+        matches: query === showsMapFrames[name].media,
+      }));
+      const { drawn } = await renderReady(t);
+      assert.deepEqual(drawn.options.center, newYork[name].center);
+      assert.equal(drawn.options.zoom, newYork[name].zoom);
+    }
   });
 
   it('opens MapLibre directly at an area when its button is clicked on the preview', async (t) => {
@@ -206,14 +257,14 @@ describe('ShowsMap', () => {
     assert.equal(asked(view), true);
     await until(() => window.fakeMaps.length === 1);
     const [drawn] = window.fakeMaps;
-    assert.deepEqual(drawn.options.bounds, vegas);
+    assert.deepEqual(drawn.options.center, vegas[frame].center);
     await view.act(() => {
       drawn.fire('style.load');
-      drawn.fire('load');
+      drawn.fire('idle');
     });
     assert.equal(view.$('img'), null);
     await view.act(() => view.button(0).click());
-    assert.deepEqual(callsTo(drawn, 'fitBounds')[0][1], newYork);
+    assert.deepEqual(callsTo(drawn, 'flyTo')[0][1], newYork[frame]);
   });
 
   it('honors an area picked after the style arrives without recentering on a theme change', async (t) => {
@@ -223,15 +274,30 @@ describe('ShowsMap', () => {
     const [drawn] = window.fakeMaps;
     await view.act(() => drawn.fire('style.load'));
     await view.act(() => view.button(1).click());
-    await view.act(() => drawn.fire('load'));
+    await view.act(() => drawn.fire('idle'));
     assert.deepEqual(
-      callsTo(drawn, 'fitBounds').map((call) => call[1]),
-      [vegas]
+      callsTo(drawn, 'jumpTo').map((call) => call[1]),
+      [vegas[frame]]
     );
     document.documentElement.classList.add('dark');
     await until(() => callsTo(drawn, 'setStyle').length === 1);
     await view.act(() => drawn.fire('style.load'));
-    assert.equal(callsTo(drawn, 'fitBounds').length, 1);
+    assert.equal(callsTo(drawn, 'jumpTo').length, 1);
+    assert.equal(callsTo(drawn, 'flyTo').length, 0);
+  });
+
+  it("has the middle of the picture in the middle of its frame, at the picture's own size", async (t) => {
+    const view = renderMap(t);
+    const image = view.$('img') as HTMLImageElement;
+    await image.decode();
+    const { width, height } = showsMapFrames[frame];
+    assert.deepEqual([image.naturalWidth, image.naturalHeight], [width, height]);
+    const shown = image.getBoundingClientRect();
+    const around = image.closest('picture')!.getBoundingClientRect();
+    assert.deepEqual([shown.width, shown.height], [width, height]);
+    assert.ok(around.width <= width);
+    assert.ok(Math.abs(shown.left + shown.right - around.left - around.right) < 1);
+    assert.ok(Math.abs(shown.top + shown.bottom - around.top - around.bottom) < 1);
   });
 
   it("opens a venue's card from its pin, with links to it and its shows", async (t) => {
@@ -312,7 +378,7 @@ describe('ShowsMap', () => {
     const [, retried] = window.fakeMaps;
     await view.act(() => {
       retried.fire('style.load');
-      retried.fire('load');
+      retried.fire('idle');
     });
     assert.equal(view.$('img'), null);
 

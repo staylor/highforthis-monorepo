@@ -58,13 +58,22 @@ export async function hydrated(page: Page) {
   await expect(page.locator('html[data-hydrated]')).toHaveCount(1);
 }
 
-/** Match the two server preview sizes without depending on a live tile service. */
+/** The shows map's frame, in pixels, at each width of the page (web/app/ui/public/shows-map-pins.ts) */
+export const showsMapFrames = {
+  small: { width: 312, height: 448 },
+  phone: { width: 432, height: 448 },
+  tablet: { width: 720, height: 500 },
+  desktop: { width: 1232, height: 540 },
+};
+
+/** Blank previews of the shows map, at the sizes the server draws, without needing the map's site */
 export async function stubShowsPreview(page: Page) {
-  await page.route('**/maps/shows/**', (route) => {
-    const mobile = route.request().url().includes('/mobile/');
+  await page.route('**/maps/shows/*/*', (route) => {
+    const frame = new URL(route.request().url()).pathname.split('/').at(-2);
+    const { width, height } = showsMapFrames[frame as keyof typeof showsMapFrames];
     return route.fulfill({
       contentType: 'image/svg+xml',
-      body: `<svg xmlns="http://www.w3.org/2000/svg" width="${mobile ? 380 : 960}" height="${mobile ? 500 : 540}"/>`,
+      body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width * 2}" height="${height * 2}"/>`,
     });
   });
 }
