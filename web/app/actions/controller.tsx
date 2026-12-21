@@ -2,7 +2,7 @@ import { createRedirectResponse } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
 import { assets } from '#/assets.ts';
-import { areasOf, pointOf } from '#/lib/areas.ts';
+import { pointOf } from '#/lib/areas.ts';
 import type { Variables } from '#/lib/graphql.ts';
 import { DEFAULT_LOCALE } from '#/lib/locales.ts';
 import { logger } from '#/lib/logger.ts';
@@ -79,7 +79,7 @@ import {
   requestedShowsMapHash,
 } from './shows-map.ts';
 import { withEveryShow } from './shows/lists.ts';
-import { showsMapPins, venuesWithShows } from './shows/map.tsx';
+import { showsMapSnapshot, venuesWithShows } from './shows/map.tsx';
 import { robotsTemplate, sitemapEntries, sitemapTemplate } from './sitemap.ts';
 import {
   forgetVenuePlace,
@@ -561,15 +561,11 @@ export default createController(routes, {
       let { preview, snapshot, lasting } = keptShowsMap(frame, theme, search);
       if (!preview) {
         if (!snapshot) {
-          const venues = await venuesWithShows(context.gql);
-          const areas = areasOf(venues);
-          const bounds = areas.find((area) => area.bounds)?.bounds;
-          if (!bounds) {
+          snapshot = showsMapSnapshot(await venuesWithShows(context.gql));
+          if (!snapshot) {
             return new Response('Not Found', { status: 404 });
           }
-          const pins = showsMapPins(venues);
-          const hash = rememberShowsMap(bounds, pins);
-          snapshot = { bounds, pins };
+          const hash = rememberShowsMap(snapshot.bounds, snapshot.pins);
           lasting = requestedShowsMapHash(search) === hash;
         }
         preview = renderShowsMapImage(snapshot.bounds, snapshot.pins, theme, frame);

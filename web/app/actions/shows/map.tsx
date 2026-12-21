@@ -80,12 +80,18 @@ export async function venuesWithShows(gql: GraphQLClient) {
 type VenueWithShows = Awaited<ReturnType<typeof venuesWithShows>>[number];
 
 /** The pins of the venues that are on the map, for the preview */
-export function showsMapPins(venues: readonly VenueWithShows[]): ShowsMapPin[] {
+function showsMapPins(venues: readonly VenueWithShows[]): ShowsMapPin[] {
   return venues.flatMap((venue) => {
     const point = pointOf(venue);
     if (!point) return [];
     return [{ ...point, shows: venue.shows.length, name: venue.name }];
   });
+}
+
+/** What the preview is drawn from: its area, and the pins. There's none without a venue on the map. */
+export function showsMapSnapshot(venues: readonly VenueWithShows[]) {
+  const bounds = areasOf(venues).find((area) => area.bounds)?.bounds;
+  return bounds ? { bounds, pins: showsMapPins(venues) } : undefined;
 }
 
 /** Where the map looks from to have an area in it, in each of its frames */

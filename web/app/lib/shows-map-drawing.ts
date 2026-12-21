@@ -135,8 +135,9 @@ export async function drawShowsMap(
     '$1 stroke-opacity=$2'
   );
   // An SVG's own size is 72 dots to the inch. An AVIF of a map is a little over half the size of a
-  // WebP as good, and 4:4:4 keeps the edges of the pins and their numbers sharp.
+  // WebP as good, and 4:4:4 keeps the edges of the pins and their numbers sharp. The usual effort, 4,
+  // takes over three times as long for a file a twentieth smaller that looks the same.
   return sharp(Buffer.from(strokes), { density: 144 })
-    .avif({ quality: 50, chromaSubsampling: '4:4:4' })
+    .avif({ quality: 50, chromaSubsampling: '4:4:4', effort: 3 })
     .toBuffer();
 }
