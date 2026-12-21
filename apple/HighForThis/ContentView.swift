@@ -30,6 +30,10 @@ struct ContentView: View {
             }
             .onOpenURL(perform: open)
             #if os(macOS)
+        // On macOS, Universal Links arrive as browsing user activities rather than through `onOpenURL`.
+        .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+            if let url = activity.webpageURL { open(url) }
+        }
         // A Mac opens each link in a new window, unless one that's open takes it.
         .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
             #endif

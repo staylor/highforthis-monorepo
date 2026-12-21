@@ -3,6 +3,10 @@ import Testing
 
 @testable import HighForThis
 
+#if os(macOS)
+import AppKit
+#endif
+
 struct WebDeepLinkTests {
     @Test(
         arguments: [
@@ -65,4 +69,20 @@ struct WebDeepLinkTests {
         let url = try #require(URL(string: raw))
         #expect(WebDeepLink(url: url) == nil)
     }
+
+    #if os(macOS)
+    @Test
+    func `Continues a Universal Link browsing activity in the open Mac window`() throws {
+        let delegate = try #require(NSApp.delegate)
+        let windowsBefore = NSApp.windows.count
+        for raw in ["https://highforthis.com/venue/irving-plaza", "https://highforthis.com/post/best-of-2024"] {
+            let url = try #require(URL(string: raw))
+            let activity = NSUserActivity(activityType: NSUserActivityTypeBrowsingWeb)
+            activity.webpageURL = url
+            let handled = delegate.application?(NSApp, continue: activity, restorationHandler: { _ in }) ?? false
+            #expect(handled)
+            #expect(NSApp.windows.count <= max(windowsBefore, 1))
+        }
+    }
+    #endif
 }
