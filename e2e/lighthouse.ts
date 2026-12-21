@@ -18,6 +18,7 @@ import lighthouse, { desktopConfig, type Flags, type Result } from 'lighthouse';
 import { credentials, databaseUrl, root } from './support/env.ts';
 
 const REPORT_DIR = path.join(root, 'e2e/lighthouse-report');
+const DETAIL_PREFIXES = ['/post/', '/artist/', '/venue/', '/video/', '/podcast/', '/shows/'];
 
 const CORE_PATHS = [
   '/',
@@ -166,17 +167,19 @@ async function seedUpcomingShows(graphqlOrigin: string) {
     );
     createdIds.push(createShow.id);
   };
-  await create(firstVenue.id, '[lighthouse] Upcoming Showcase');
-  if (secondVenue) {
-    await create(secondVenue.id);
-  }
-
-  return async () => {
+  const remove = async () => {
     if (createdIds.length === 0) return;
-    await gql(`mutation ($ids: [String!]!) { removeShow(ids: $ids) }`, { ids: createdIds }).catch(
-      () => {}
-    );
+    await gql(`mutation ($ids: [String!]!) { removeShow(ids: $ids) }`, { ids: createdIds });
   };
+  try {
+    await create(firstVenue.id, '[lighthouse] Upcoming Showcase');
+    if (secondVenue) await create(secondVenue.id);
+    return remove;
+  } catch (error) {
+    // An explicitly configured E2E database survives this run, even on partial setup.
+    await remove();
+    throw error;
+  }
 }
 
 async function startLocalServers() {
@@ -193,24 +196,27 @@ async function startLocalServers() {
   let cleanupSeed: (() => Promise<void>) | undefined;
 
   const stop = async () => {
-    await cleanupSeed?.();
-    cleanupSeed = undefined;
-    await Promise.all(
-      children.map(
-        (child) =>
-          new Promise<void>((resolve) => {
-            if (child.exitCode !== null || child.killed) {
-              resolve();
-              return;
-            }
-            child.once('exit', () => resolve());
-            child.kill('SIGTERM');
-            setTimeout(() => {
-              if (child.exitCode === null) child.kill('SIGKILL');
-            }, 3_000).unref();
-          })
-      )
-    );
+    try {
+      await cleanupSeed?.();
+    } finally {
+      cleanupSeed = undefined;
+      await Promise.all(
+        children.map(
+          (child) =>
+            new Promise<void>((resolve) => {
+              if (child.exitCode !== null || child.killed) {
+                resolve();
+                return;
+              }
+              child.once('exit', () => resolve());
+              child.kill('SIGTERM');
+              setTimeout(() => {
+                if (child.exitCode === null) child.kill('SIGKILL');
+              }, 3_000).unref();
+            })
+        )
+      );
+    }
   };
 
   try {
@@ -265,14 +271,15 @@ async function discoverDetailPaths(origin: string) {
     });
     if (!response.ok) return [];
     const xml = await response.text();
-    const prefixes = ['/post/', '/artist/', '/venue/', '/video/', '/podcast/', '/shows/'] as const;
     const skip = ['/shows/calendar', '/shows/history', '/shows/map', '/shows/stats'];
     const picked = new Map<string, string>();
     for (const [, loc] of xml.matchAll(/<loc>([^<]+)<\/loc>/g)) {
       if (!URL.canParse(loc)) continue;
       const { pathname } = new URL(loc);
       if (skip.some((excluded) => pathname.startsWith(excluded))) continue;
-      const match = prefixes.find((prefix) => pathname.startsWith(prefix) && pathname !== prefix);
+      const match = DETAIL_PREFIXES.find(
+        (prefix) => pathname.startsWith(prefix) && pathname !== prefix
+      );
       if (match && !picked.has(match)) {
         picked.set(match, pathname);
       }
@@ -301,6 +308,10 @@ function evaluateResult(
   const failures: string[] = [];
   const warnings: string[] = [];
   const diagnostics: PageSummary['diagnostics'] = [];
+
+  for (const id of Object.keys(CATEGORY_THRESHOLDS)) {
+    if (!lhr.categories[id]) failures.push(`Missing Lighthouse category ${id}`);
+  }
 
   for (const [id, category] of Object.entries(lhr.categories)) {
     const raw = category.score ?? 0;
@@ -465,6 +476,15 @@ async function main() {
         stopServers = local.stop;
       }
       const details = await discoverDetailPaths(origin);
+      // The seeded audit must cover every detail template even if sitemap discovery failed.
+      if (!values.origin && !values['no-assert']) {
+        const missing = DETAIL_PREFIXES.filter(
+          (prefix) => !details.some((path) => path.startsWith(prefix))
+        );
+        if (missing.length) {
+          throw new Error(`Missing detail pages in the local sitemap for ${missing.join(', ')}`);
+        }
+      }
       urls = [...CORE_PATHS, ...details].map((pathname) => new URL(pathname, origin).href);
     }
 

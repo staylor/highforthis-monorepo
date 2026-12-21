@@ -257,13 +257,22 @@ export function postPicture(
 function postImagePicture(image: ImageUpload) {
   const crop = image.crops.find(({ width }) => width === 640) ?? image.crops[0] ?? image;
   const src = uploadImageUrl(image.destination, crop.fileName, 640);
-  const candidates = image.crops
-    .filter((c) => c.width > 0 && c.width <= 1280)
-    .toSorted((a, b) => a.width - b.width);
+  // Uploads can have independent crops, including square thumbnails. Only offer the
+  // same framing at each resolution, allowing a pixel of rounding when scaling.
+  const candidates = new Map<number, string>();
+  if (crop.width && crop.height) {
+    for (const { width, height, fileName } of image.crops) {
+      if (width <= 0 || width > 1280 || candidates.has(width)) continue;
+      if (Math.abs(height * crop.width - crop.height * width) <= Math.max(width, crop.width)) {
+        candidates.set(width, fileName);
+      }
+    }
+  }
   const srcset =
-    candidates.length > 1
-      ? candidates
-          .map((c) => `${uploadImageUrl(image.destination, c.fileName, c.width)} ${c.width}w`)
+    candidates.size > 1
+      ? [...candidates]
+          .sort(([a], [b]) => a - b)
+          .map(([width, file]) => `${uploadImageUrl(image.destination, file, width)} ${width}w`)
           .join(', ')
       : undefined;
   return {

@@ -479,6 +479,47 @@ describe('search', () => {
   });
 });
 
+describe('the image optimizer', () => {
+  it('refreshes YouTube thumbnails even when the video ID stays the same', async (t) => {
+    const { default: sharp } = await import('sharp');
+    const image = await sharp({
+      create: { width: 320, height: 180, channels: 3, background: '#123456' },
+    })
+      .webp()
+      .toBuffer();
+    let now = Date.now();
+    t.mock.method(Date, 'now', () => now);
+    let requests = 0;
+    t.mock.method(globalThis, 'fetch', async () => {
+      requests++;
+      return new Response(new Uint8Array(image), { headers: { 'content-type': 'image/webp' } });
+    });
+    const url = new URL('/img/yt/nfwphs2wlBQ/mqdefault/320.webp', origin);
+    const first = await router.fetch(url);
+    assert.equal(first.status, 200);
+    assert.equal(first.headers.get('cache-control'), 'public, max-age=86400');
+    await router.fetch(url);
+    assert.equal(requests, 1);
+    now += 86_400_000;
+    await router.fetch(url);
+    assert.equal(requests, 2);
+  });
+
+  it('sends the browser to the original upload when it exceeds the optimizer limit', async (t) => {
+    t.mock.method(
+      globalThis,
+      'fetch',
+      async () =>
+        new Response('image', {
+          headers: { 'content-type': 'image/gif', 'content-length': String(11 * 1024 * 1024) },
+        })
+    );
+    const response = await router.fetch(new URL('/img/u/640/2026/12/large.gif', origin));
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get('location'), `${storage}/2026/12/large.gif`);
+  });
+});
+
 describe('posts', () => {
   it('lists the published posts', async (t) => {
     const operations = stubGraphQL(t, { App, Posts: { posts } });
@@ -1394,7 +1435,7 @@ describe('the map', () => {
     assert.match(html, /<img [^>]*src="\/maps\/shows\/desktop\/light\.webp\?h=[^"&]+&amp;v=1"/);
     assert.match(
       html,
-      /<source media="\(max-width: 47\.99rem\)" srcset="\/maps\/shows\/mobile\/light\.webp\?h=[^"&]+&amp;v=1"/
+      /<source media="\(width &lt; 36rem\)" srcset="\/maps\/shows\/mobile\/light\.webp\?h=[^"&]+&amp;v=1"/
     );
     assert.equal(link(html, 'https://openmaptiles.org/'), '© OpenMapTiles');
     assert.equal(
@@ -1469,6 +1510,13 @@ describe('the map', () => {
     assert.equal(unhashed.status, 200);
     assert.equal(unhashed.headers.get('cache-control'), 'public, max-age=300');
     assert.equal(lookups, lookupsAfterPage + 1);
+
+    // A new drawing of the same pins cannot be cached for a year under an older version.
+    const previous = new URL(previewPath, origin);
+    previous.searchParams.set('v', '0');
+    const outdated = await router.fetch(previous);
+    assert.equal(outdated.status, 200);
+    assert.equal(outdated.headers.get('cache-control'), 'public, max-age=300');
   });
 
   it("is in the page's language", async (t) => {

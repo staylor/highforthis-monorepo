@@ -32,7 +32,7 @@ export function parseShowsMapSize(size: string): ShowsMapPreviewSize | null {
 }
 
 /** Deterministic content hash for a shows-map preview's bounds and venue pins. */
-export function showsMapHash(bounds: ShowsMapBounds, pins: readonly ShowsMapPin[]): string {
+function showsMapHash(bounds: ShowsMapBounds, pins: readonly ShowsMapPin[]): string {
   const payload = {
     b: bounds.map((n) => Number(n.toFixed(4))),
     p: pins.map((pin) => [
@@ -78,13 +78,18 @@ function kept(key: string) {
   return pending;
 }
 
+/** Only URLs for this rendering version may be served as immutable. */
+export function requestedShowsMapHash(search: URLSearchParams) {
+  return search.get('v') === DRAWING ? search.get('h') : null;
+}
+
 /** Returns the snapshot and/or already-rendered preview matching `search` when warm. */
 export function keptShowsMap(
   size: ShowsMapPreviewSize,
   theme: MapTheme,
   search: URLSearchParams
 ): { preview?: Promise<Uint8Array>; snapshot?: ShowsMapSnapshot; lasting: boolean } {
-  const hash = search.get('v') === DRAWING ? search.get('h') : null;
+  const hash = requestedShowsMapHash(search);
   if (!hash) return { lasting: false };
   const snapshot = snapshots.get(hash);
   const preview = kept(`${size}:${theme}:${hash}`);

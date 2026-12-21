@@ -33,6 +33,7 @@ import { Billing } from '#/ui/artist.tsx';
 import { Link } from '#/ui/link.tsx';
 import { PageHeader } from '#/ui/page-header.tsx';
 import { artistArtworkPicture, artworkUrl, externalUrl } from '#/ui/public/media.ts';
+import { showsMapMedia } from '#/ui/public/shows-map.tsx';
 import { colorTransition, pinkButton, text } from '#/ui/public/styles.ts';
 import { ShowsNav } from '#/ui/shows/nav.tsx';
 import { Shows } from '#/ui/shows/shows.tsx';
@@ -219,14 +220,14 @@ export default createController(routes.shows, {
                 rel="preload"
                 as="image"
                 href={preview.mobile}
-                media="(max-width: 47.99rem)"
+                media={showsMapMedia.mobile}
                 fetchPriority="high"
               />
               <link
                 rel="preload"
                 as="image"
                 href={preview.desktop}
-                media="(min-width: 48rem)"
+                media={showsMapMedia.desktop}
                 fetchPriority="high"
               />
             </>

@@ -2,7 +2,7 @@ import * as assert from 'remix/assert';
 import { describe, it } from 'remix/test';
 import sharp from 'sharp';
 
-import { parseImagePath, renderOptimizedImage } from './image.ts';
+import { ImageTooLarge, parseImagePath, renderOptimizedImage } from './image.ts';
 
 describe('parseImagePath', () => {
   it('accepts allowlisted YouTube, Apple Music, and upload image paths', () => {
@@ -38,6 +38,10 @@ describe('parseImagePath', () => {
       '/img/am/is1-ssl/600/other/path.webp',
       '/img/am/is1-ssl/777/image/thumb/a.webp',
       '/img/u/640/../etc/passwd',
+      '/img/u/640/2024/%2E%2E/cover.jpg',
+      '/img/u/640/2024/03%2Fother/cover.jpg',
+      '/img/u/640/2024/03/%00cover.jpg',
+      '/img/u/640/2024/03/%zz.jpg',
       '/img/u/640/https://evil.example/a.jpg',
       '/img/u/777/2024/03/cover.jpg',
       '/img/other/640/foo.webp',
@@ -48,6 +52,38 @@ describe('parseImagePath', () => {
 });
 
 describe('renderOptimizedImage', () => {
+  it('preserves the frames and timing of animated uploads and their WebP crops', async (t) => {
+    const frames = await Promise.all(
+      ['#f00', '#0f0', '#00f'].map((background) =>
+        sharp({ create: { width: 440, height: 300, channels: 3, background } })
+          .png()
+          .toBuffer()
+      )
+    );
+    const delay = [100, 200, 300];
+    const animated = sharp(frames, { join: { animated: true } });
+    const gif = await animated.clone().gif({ delay }).toBuffer();
+    const webp = await animated.webp({ delay }).toBuffer();
+    t.mock.method(globalThis, 'fetch', async (url: string) => {
+      const original = url.endsWith('.gif');
+      return new Response(new Uint8Array(original ? gif : webp), {
+        headers: { 'content-type': original ? 'image/gif' : 'image/webp' },
+      });
+    });
+
+    for (const file of ['dance.gif', 'dance-440x300.webp']) {
+      const target = parseImagePath(`/img/u/220/2026/12/${file}`)!;
+      const result = await renderOptimizedImage(target);
+      assert.ok(result);
+      const meta = await sharp(result).metadata();
+      assert.equal(meta.format, 'webp');
+      assert.equal(meta.width, 220);
+      assert.equal(meta.height, 150);
+      assert.equal(meta.pages, 3);
+      assert.deepEqual(meta.delay, delay);
+    }
+  });
+
   it('fetches, resizes to WebP, and caches identical requests', async (t) => {
     const png = await sharp({
       create: { width: 800, height: 600, channels: 3, background: { r: 229, g: 0, b: 130 } },
@@ -72,6 +108,29 @@ describe('renderOptimizedImage', () => {
     const second = await renderOptimizedImage(target);
     assert.deepEqual(second, first);
     assert.equal(fetches, 1);
+  });
+
+  it('stops reading an oversized stream without a Content-Length header', async (t) => {
+    let cancelled = false;
+    let sent = 0;
+    const chunk = new Uint8Array(1024 * 1024);
+    const body = new ReadableStream({
+      pull(controller) {
+        if (++sent <= 14) controller.enqueue(chunk);
+        else controller.close();
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    t.mock.method(
+      globalThis,
+      'fetch',
+      async () => new Response(body, { headers: { 'content-type': 'image/png' } })
+    );
+    const target = parseImagePath('/img/u/640/2026/12/oversized.png')!;
+    await assert.rejects(renderOptimizedImage(target), ImageTooLarge);
+    assert.equal(cancelled, true);
   });
 
   it('returns null on 404 and rejects non-image upstream responses', async (t) => {

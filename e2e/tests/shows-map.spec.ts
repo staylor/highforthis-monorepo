@@ -1,19 +1,58 @@
 import { expect, test } from '../support/test.ts';
-import { hydrated, stubMap } from '../support/ui.ts';
+import { hydrated, stubMap, stubShowsPreview } from '../support/ui.ts';
 
 test.use({ storageState: { cookies: [], origins: [] } });
+
+test.beforeEach(({ page }) => stubShowsPreview(page));
 
 const previewImage = {
   contentType: 'image/svg+xml',
   body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"/>',
 };
 
+test('fits the whole shows preview in the map frame across screen sizes', async ({
+  page,
+  upcoming,
+}) => {
+  await stubMap(page);
+  expect(upcoming.venues.length).toBeGreaterThan(0);
+  for (const width of [390, 740, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/shows/map');
+    await hydrated(page);
+    const preview = page.getByRole('img', { name: 'Map of the shows' });
+    await expect(preview).toBeVisible();
+    const { naturalWidth, naturalHeight, frameWidth, frameHeight, fit } = await preview.evaluate(
+      (img: HTMLImageElement) => ({
+        naturalWidth: img.naturalWidth,
+        naturalHeight: img.naturalHeight,
+        frameWidth: img.clientWidth,
+        frameHeight: img.clientHeight,
+        fit: getComputedStyle(img).objectFit,
+      })
+    );
+    expect(naturalWidth).toBe(width === 390 ? 380 : 960);
+    expect(fit).toBe('contain');
+    expect(Math.abs(frameHeight - (frameWidth * naturalHeight) / naturalWidth)).toBeLessThan(2);
+  }
+});
+
+test('loads the interactive shows map when only its preview fails', async ({ page, upcoming }) => {
+  await stubMap(page);
+  await page.route('**/maps/shows/**', (route) => route.fulfill({ status: 503 }));
+  await page.goto('/shows/map');
+  await expect(page.getByRole('region', { name: 'Map of the shows' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Zoom in' })).toBeVisible();
+  await expect(
+    page.getByRole('main').getByRole('link', { name: upcoming.venues[0] })
+  ).toBeVisible();
+});
+
 test('shows the server-rendered preview first, upgrades to MapLibre on interaction, and switches language', async ({
   page,
   upcoming,
 }) => {
   await stubMap(page);
-  await page.route('**/maps/shows/**', (route) => route.fulfill(previewImage));
   const library: string[] = [];
   page.on('request', (request) => {
     if (request.url().includes('/vendor/maplibre-gl')) library.push(request.url());
@@ -53,7 +92,6 @@ test('keeps the preview when MapLibre fails, and lists the venues when the previ
   page,
   upcoming,
 }) => {
-  await page.route('**/maps/shows/**', (route) => route.fulfill(previewImage));
   await page.route('https://tiles.openfreemap.org/**', (route) => route.abort());
   const failedStyle = page.waitForEvent('requestfailed', (request) =>
     request.url().startsWith('https://tiles.openfreemap.org/styles/')
@@ -84,7 +122,6 @@ test('upgrades a venue page map to interactive MapLibre for a reader who goes to
 }) => {
   const venue = upcoming.venues[0];
   await stubMap(page);
-  await page.route('**/maps/shows/**', (route) => route.fulfill(previewImage));
   await page.route('**/maps/venue/**', (route) => route.fulfill(previewImage));
   await page.goto('/shows/map');
   await hydrated(page);
@@ -146,7 +183,6 @@ test('keeps the preview when the style loads but its vector source fails, then r
 }) => {
   const venue = upcoming.venues[0];
   await stubMap(page);
-  await page.route('**/maps/shows/**', (route) => route.fulfill(previewImage));
   await page.goto('/shows/map');
   const href = await page.getByRole('main').getByRole('link', { name: venue }).getAttribute('href');
   await page.route('**/maps/venue/**', (route) => route.fulfill(previewImage));
@@ -186,7 +222,6 @@ test("leaves out a venue's map when its preview failed before the page's scripts
   upcoming,
 }) => {
   const venue = upcoming.venues[0];
-  await page.route('**/maps/shows/**', (route) => route.fulfill(previewImage));
   await page.goto('/shows/map');
   const href = await page.getByRole('main').getByRole('link', { name: venue }).getAttribute('href');
 
@@ -220,7 +255,6 @@ test("sends a reader in the dark only a venue's dark map", async ({ page, upcomi
     return route.fulfill(previewImage);
   });
   await stubMap(page);
-  await page.route('**/maps/shows/**', (route) => route.fulfill(previewImage));
   await page.goto('/shows/map');
   const href = await page.getByRole('main').getByRole('link', { name: venue }).getAttribute('href');
   const preview = page.getByRole('img', { name: `Map of ${venue}` });

@@ -216,6 +216,24 @@ describe('ShowsMap', () => {
     assert.deepEqual(callsTo(drawn, 'fitBounds')[0][1], newYork);
   });
 
+  it('honors an area picked after the style arrives without recentering on a theme change', async (t) => {
+    const view = renderMap(t);
+    await pointer(view, 'pointermove');
+    await until(() => window.fakeMaps.length === 1);
+    const [drawn] = window.fakeMaps;
+    await view.act(() => drawn.fire('style.load'));
+    await view.act(() => view.button(1).click());
+    await view.act(() => drawn.fire('load'));
+    assert.deepEqual(
+      callsTo(drawn, 'fitBounds').map((call) => call[1]),
+      [vegas]
+    );
+    document.documentElement.classList.add('dark');
+    await until(() => callsTo(drawn, 'setStyle').length === 1);
+    await view.act(() => drawn.fire('style.load'));
+    assert.equal(callsTo(drawn, 'fitBounds').length, 1);
+  });
+
   it("opens a venue's card from its pin, with links to it and its shows", async (t) => {
     const { drawn } = await renderReady(t);
     const [[, , source]] = callsTo(drawn, 'addSource');
@@ -298,9 +316,12 @@ describe('ShowsMap', () => {
     });
     assert.equal(view.$('img'), null);
 
-    // When the preview itself fails, the error message replaces the map
+    // A missing preview still gives MapLibre a chance to show the map.
     const unavailable = renderMap(t);
     await unavailable.act(() => unavailable.$('img')?.dispatchEvent(new Event('error')));
+    await until(() => window.fakeMaps.length === 1);
+    assert.equal(unavailable.$('[role="status"]'), null);
+    await unavailable.act(() => window.fakeMaps[0].fire('error', { error: new Error('No style') }));
     assert.equal(unavailable.$('[role="status"]')?.textContent, words.failed);
     assert.equal(unavailable.$$('button').length, 0);
   });
