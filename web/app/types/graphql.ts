@@ -1121,6 +1121,13 @@ export type SitemapSeenQueryVariables = Exact<{ [key: string]: never; }>;
 
 export type SitemapSeenQuery = { artists: Array<{ entity: { id: string, slug: string } }>, attended: { years: Array<number> | null } | null, venues: Array<{ entity: { id: string, slug: string } }> };
 
+export type VenueMapQueryVariables = Exact<{
+  slug: string;
+}>;
+
+
+export type VenueMapQuery = { venue: { coordinates: { latitude: number | null, longitude: number | null } | null } | null };
+
 export type VideosQueryVariables = Exact<{
   after?: string | null | undefined;
   before?: string | null | undefined;

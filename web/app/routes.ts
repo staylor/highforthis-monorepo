@@ -53,6 +53,7 @@ export const routes = route({
   fr: route('/fr', pages),
   podcastFeed: get('/podcast.xml'),
   og: get('/og/:locale/:card.png'),
+  venueMap: get('/maps/venue/:slug/:theme.webp'),
   // For search engines and AI agents: what not to crawl, every page there is, and a Markdown overview
   robots: get('/robots.txt'),
   sitemap: get('/sitemap.xml'),

@@ -2,8 +2,10 @@ import { createRedirectResponse } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
 import { assets } from '#/assets.ts';
+import { pointOf } from '#/lib/areas.ts';
 import type { Variables } from '#/lib/graphql.ts';
 import { DEFAULT_LOCALE } from '#/lib/locales.ts';
+import { logger } from '#/lib/logger.ts';
 import { everyPage } from '#/lib/paging.ts';
 import { artworkImage, ogCardImage, uploadImage, videoImage } from '#/lib/shared-images.ts';
 import {
@@ -26,6 +28,7 @@ import type {
   PostQuery,
   PostsQuery,
   SearchQuery,
+  VenueMapQuery,
   VenueQuery,
   VideoQuery,
   VideosQuery,
@@ -51,6 +54,7 @@ import {
 import { parseSearch, SearchPage, searchQuery, searchVariables } from './search/page.tsx';
 import { withEveryShow } from './shows/lists.ts';
 import { robotsTemplate, sitemapEntries, sitemapTemplate } from './sitemap.ts';
+import { parseVenueMapTheme, renderVenueMapImage, venueMapQuery } from './venue-map.ts';
 import { VideoPage, VideosPage, videoQuery, videosQuery } from './videos/page.tsx';
 import { androidAssetLinks, appleAppSiteAssociation } from './well-known.ts';
 
@@ -452,6 +456,35 @@ export default createController(routes, {
           'Content-Type': 'image/png',
         },
       });
+    },
+
+    async venueMap(context) {
+      const theme = parseVenueMapTheme(context.params.theme);
+      if (!theme) {
+        return new Response('Not Found', { status: 404 });
+      }
+      const data = await context.gql.query<VenueMapQuery>(venueMapQuery, {
+        slug: context.params.slug,
+      });
+      const point = data.venue ? pointOf(data.venue) : null;
+      if (!point) {
+        return new Response('Not Found', { status: 404 });
+      }
+      try {
+        const webp = await renderVenueMapImage(point.latitude, point.longitude, theme);
+        return new Response(Buffer.from(webp), {
+          headers: {
+            'Cache-Control': 'public, max-age=86400',
+            'Content-Type': 'image/webp',
+          },
+        });
+      } catch (error) {
+        logger.warn({ err: error, slug: context.params.slug, theme }, 'Could not render venue map');
+        return new Response('Map unavailable', {
+          status: 503,
+          headers: { 'Cache-Control': 'no-store' },
+        });
+      }
     },
 
     appleAppSiteAssociation() {
