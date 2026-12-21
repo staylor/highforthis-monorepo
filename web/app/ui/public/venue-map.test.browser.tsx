@@ -57,6 +57,7 @@ const darkPreview =
 const words = {
   map: 'Map of Bowery Ballroom',
   attribution: '© OpenStreetMap contributors',
+  openMapTiles: '© OpenMapTiles',
   openInMaps: 'Open in Maps',
   zoomIn: 'Zoom in',
   zoomOut: 'Zoom out',
@@ -144,6 +145,7 @@ describe('VenueMap', () => {
     assert.equal(img.getAttribute('src'), blankPreview);
     assert.equal(img.getAttribute('alt'), words.map);
     assert.ok(view.$('a[href="https://www.openstreetmap.org/copyright"]'));
+    assert.equal(view.$('a[href="https://openmaptiles.org/"]')?.textContent, words.openMapTiles);
     assert.equal(view.$(`a[href="${mapsUrl}"]`)?.textContent, 'Open in Maps →');
 
     // Toggling dark mode before MapLibre loads swaps the preview image
@@ -312,7 +314,7 @@ describe('VenueMap', () => {
     const [drawn] = window.fakeVenueMaps;
     await view.act(() => {
       drawn.fire('style.load');
-      drawn.fire('error', { error: new Error('No tile') });
+      drawn.fire('error', { error: new Error('No tile'), sourceId: 'planet', tile: {} });
     });
     assert.equal(asked(view), true);
     await view.act(() => drawn.fire('load'));

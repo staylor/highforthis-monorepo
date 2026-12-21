@@ -13,6 +13,9 @@ export const newFields = `{
   search(query: "") @skip(if: true) {
     fuzzy
   }
+  venue(slug: "") @skip(if: true) {
+    mapPreviewPath
+  }
 }`;
 
 interface Answer {

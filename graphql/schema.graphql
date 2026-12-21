@@ -787,6 +787,7 @@ type Venue {
   featuredMedia: [MediaUpload!]
   id: String!
   listingsUrl: String
+  mapPreviewPath: String
   name: String!
   permanentlyClosed: Boolean
   postalCode: String

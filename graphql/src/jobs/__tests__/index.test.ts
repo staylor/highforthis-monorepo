@@ -2,14 +2,48 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import jobs from '../index.ts';
 import shows from '../shows.ts';
+import { backfillVenueMaps, pendingVenueMaps } from '../venue-maps.ts';
 import youtube from '../youtube.ts';
 
 vi.mock('../shows.ts', () => ({ default: vi.fn() }));
+vi.mock('../venue-maps.ts', () => ({ backfillVenueMaps: vi.fn(), pendingVenueMaps: vi.fn() }));
 vi.mock('../youtube.ts', () => ({ default: vi.fn() }));
 
 describe('scheduled jobs', () => {
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllEnvs();
+    vi.resetAllMocks();
+  });
+
+  it('starts the preview backfill on production startup and retries at 3:15 in New York', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T08:14:59Z'));
+    vi.mocked(backfillVenueMaps).mockResolvedValue();
+    const stop = jobs();
+    expect(backfillVenueMaps).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(backfillVenueMaps).toHaveBeenCalledTimes(2);
+
+    const running = Promise.withResolvers<void>();
+    vi.mocked(pendingVenueMaps).mockReturnValue(running.promise);
+    const drained = vi.fn();
+    const stopping = stop().then(drained);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(drained).not.toHaveBeenCalled();
+    running.resolve();
+    await stopping;
+    expect(drained).toHaveBeenCalledOnce();
+  });
+
+  it('never writes previews for a development database', async () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    vi.useFakeTimers();
+    const stop = jobs();
+    await vi.advanceTimersByTimeAsync(24 * 60 * 60 * 1_000);
+    expect(backfillVenueMaps).not.toHaveBeenCalled();
+    await stop();
   });
 
   it('stops scheduling and waits for both active jobs before shutdown completes', async () => {

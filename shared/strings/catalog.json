@@ -752,6 +752,10 @@
       "es": "Mapa de los conciertos",
       "fr": "Carte des concerts"
     },
+    "map.openMapTiles": {
+      "en": "© OpenMapTiles",
+      "translate": false
+    },
     "map.scroll": {
       "en": "Use Ctrl + scroll to zoom the map",
       "es": "Usa Ctrl + desplazamiento para acercar o alejar el mapa",

@@ -29,6 +29,10 @@
     "./time": {
       "types": "./dist/time.d.ts",
       "import": "./dist/time.js"
+    },
+    "./venue-map": {
+      "types": "./dist/venue-map.d.ts",
+      "import": "./dist/venue-map.js"
     }
   },
   "files": [
@@ -59,7 +63,9 @@
     "@opentelemetry/sdk-metrics": "3.1.2",
     "@opentelemetry/sdk-trace": "3.1.2",
     "@opentelemetry/semantic-conventions": "1.45.0",
+    "@versatiles/svg-renderer": "2.10.0",
     "pino": "10.4.0",
-    "pino-http": "11.0.0"
+    "pino-http": "11.0.0",
+    "sharp": "0.35.6"
   }
 }

@@ -111,6 +111,14 @@ pnpm start
 
 The server keeps 10 connections to Postgres open between requests and opens up to 20 (`src/database/db.ts`), so a request seldom waits for one to open or come free. The tools that run a job (`apple-music.ts`, `youtube.ts`, `shows.ts`, `listings-urls.ts`) use the server's pool. `db:check`, `db:e2e-admin` and `db:reset-admin-password` use `pg`'s own, which closes a connection after 10 idle seconds.
 
+## Venue map previews
+
+After the production server starts listening, `src/jobs/venue-maps.ts` lists the previews in the uploads bucket and checks the venues' coordinates. It draws only the missing images, one at a time. Saving a venue checks its location too. The job runs again at 3:15 a.m. site time to retry failures and pick up changes made outside the admin. Development and tests skip the job.
+
+Each location has a `light.webp` and a `dark.webp` under `maps/venue/v<version>/<latitude>,<longitude>/`. Coordinates are rounded to five decimal places, so venues at the same location share previews. Images are immutable. Bump `VENUE_MAP_VERSION` in `shared/src/venue-map.ts` when changing how they're drawn.
+
+The server keeps the file names in memory so `Venue.mapPreviewPath` can return the directory without a storage request. Until both files are ready it returns null and [web](../web/README.md) can render a preview locally.
+
 ## Search
 
 The site's search is the `search` query, and it runs in Postgres ([`src/database/full-text.ts`](src/database/full-text.ts)). Each search makes a short document of every public record from the tables as they are, and finds the ones with every word that was typed. When there are none, the same SQL statement reuses those documents to find the names spelled most like it. `unaccent` and `pg_trgm`, which the migrations turn on, take the accents off and compare the spellings.

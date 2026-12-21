@@ -1174,6 +1174,7 @@ export type Venue = {
   featuredMedia?: Maybe<Array<MediaUpload>>;
   id: Scalars['String']['output'];
   listingsUrl?: Maybe<Scalars['String']['output']>;
+  mapPreviewPath?: Maybe<Scalars['String']['output']>;
   name: Scalars['String']['output'];
   permanentlyClosed?: Maybe<Scalars['Boolean']['output']>;
   postalCode?: Maybe<Scalars['String']['output']>;

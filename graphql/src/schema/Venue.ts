@@ -16,6 +16,8 @@ const Venue = `#graphql
     state: String
     postalCode: String
     coordinates: VenueCoordinates
+    # Upload directory containing light.webp and dark.webp once both previews are ready.
+    mapPreviewPath: String
     featuredMedia: [MediaUpload!]
     website: String
     listingsUrl: String

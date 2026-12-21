@@ -15,6 +15,7 @@ import {
   venues,
 } from '#/database/tables.ts';
 import { ADDRESS_FIELDS, geocodeVenue } from '#/geocode.ts';
+import { mapPreviewPath, prepareVenueMaps } from '#/jobs/venue-maps.ts';
 import type { Resolvers } from '#types/graphql.ts';
 
 import { parseConnection } from './utils/collection.ts';
@@ -62,6 +63,7 @@ const resolvers = {
       if (venue.latitude === null && venue.longitude === null) return null;
       return { latitude: venue.latitude, longitude: venue.longitude };
     },
+    mapPreviewPath,
     excludeFromSearch: requireAdmin((venue) => venue.excludeFromSearch),
     featuredMedia(venue) {
       return resolveJoin(venue.featuredMedia, 'media', () => loadVenueMedia(venue.id));
@@ -110,7 +112,9 @@ const resolvers = {
         await tx.create(venues, { ...data, ...location, id, slug });
         await addList(tx, venueFeaturedMedia, { venueId: id }, 'mediaId', featuredMedia ?? []);
       });
-      return db.find(venues, id, withMedia);
+      const venue = await db.find(venues, id, withMedia);
+      if (venue) void prepareVenueMaps(venue);
+      return venue;
     },
 
     async updateVenue(_, { id, input }) {
@@ -139,11 +143,11 @@ const resolvers = {
       // Saving an address for a venue without coordinates looks it up, which also fills in any
       // empty part of its address
       const addressSaved = ADDRESS_FIELDS.some((field) => data[field] !== undefined);
-      if (!addressSaved || (venue.latitude !== null && venue.longitude !== null)) {
-        return venue;
-      }
-      const location = await geocodeVenue(venue);
-      return location ? db.update(venues, id, location, withMedia) : venue;
+      const needsLocation = venue.latitude === null || venue.longitude === null;
+      const location = addressSaved && needsLocation ? await geocodeVenue(venue) : null;
+      const saved = location ? await db.update(venues, id, location, withMedia) : venue;
+      void prepareVenueMaps(saved);
+      return saved;
     },
 
     async removeVenue(_, { ids }) {

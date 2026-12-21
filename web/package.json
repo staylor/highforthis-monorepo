@@ -27,7 +27,6 @@
     "@openobserve/browser-rum": "0.4.3",
     "@preact/signals-core": "1.14.5",
     "@simplewebauthn/browser": "14.0.0",
-    "@versatiles/svg-renderer": "2.10.0",
     "graphql": "16.15.0",
     "graphql-tag": "2.12.7",
     "lexical": "0.54.0",

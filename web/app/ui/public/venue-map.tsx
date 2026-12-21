@@ -31,6 +31,7 @@ interface VenueMapProps {
   mapsUrl: string;
   words: MapWords & {
     attribution: string;
+    openMapTiles: string;
     openInMaps: string;
   };
 }
@@ -103,15 +104,18 @@ const attribution = css({
   position: 'absolute',
   right: 0,
   bottom: 0,
-  display: 'inline-flex',
-  alignItems: 'center',
-  minHeight: '1.5rem',
+  display: 'flex',
+  flexWrap: 'wrap',
+  justifyContent: 'flex-end',
+  columnGap: '0.5rem',
+  maxWidth: '100%',
   padding: '0 0.5rem',
   borderTopLeftRadius: '0.375rem',
   backgroundColor: 'light-dark(rgb(255 255 255 / 0.92), rgb(23 23 23 / 0.92))',
   color: 'light-dark(var(--neutral-900), #fff)',
   ...text.xs,
-  '&:hover': { textDecoration: 'underline' },
+  '& a': { display: 'flex', alignItems: 'center', minHeight: '1.5rem', color: 'inherit' },
+  '& a:hover': { textDecoration: 'underline' },
 });
 
 const frame = css(
@@ -192,7 +196,7 @@ export const VenueMap = clientEntry(
       // Reveal MapLibre once its first frame is painted so the static preview swaps seamlessly
       const reveal = async () => {
         if (signal.aborted || state !== 'loading') return;
-        // The preview's credit goes with it. A keyboard that was on it is put on the map.
+        // The credits go with the preview. A keyboard on either link is put on the map.
         const focused = container.parentElement?.contains(document.activeElement);
         state = 'ready';
         await handle.update();
@@ -200,11 +204,12 @@ export const VenueMap = clientEntry(
       };
       drawn.on('load', reveal);
       drawn.on('idle', reveal);
-      // A tile or a font that doesn't come leaves a gap. Without the style there's no map: stay on
-      // the static preview, where a click tries again.
-      drawn.on('error', ({ error }) => {
-        if (!signal.aborted && state === 'loading' && !styled) {
-          console.error(error);
+      // MapLibre can finish loading even when the source's TileJSON failed. That leaves
+      // just the pin. Errors for individual tiles carry a tile and only leave a gap.
+      drawn.on('error', (event) => {
+        const sourceFailed = 'sourceId' in event && !('tile' in event);
+        if (!signal.aborted && state === 'loading' && (!styled || sourceFailed)) {
+          console.error(event.error);
           become('failed');
         }
       });
@@ -301,14 +306,18 @@ export const VenueMap = clientEntry(
                     ]}
                   />
                 )}
-                <a
-                  href="https://www.openstreetmap.org/copyright"
-                  target="_blank"
-                  rel="noreferrer"
-                  mix={attribution}
-                >
-                  {words.attribution}
-                </a>
+                <div mix={attribution}>
+                  <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">
+                    {words.openMapTiles}
+                  </a>
+                  <a
+                    href="https://www.openstreetmap.org/copyright"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {words.attribution}
+                  </a>
+                </div>
               </>
             )}
             {activated && state !== 'failed' && (
