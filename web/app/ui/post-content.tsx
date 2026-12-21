@@ -20,7 +20,7 @@ import type {
 import { ListType } from '#/types/graphql.ts';
 
 import { headingLooks, PostHeading, type HeadingLook } from './heading.tsx';
-import { albumCoverPicture, uploadImageUrl, videoPicture } from './public/media.ts';
+import { albumCoverPicture, uploadImageUrl } from './public/media.ts';
 import { Video } from './videos.tsx';
 
 // The bits of Lexical's text format that the editor's toolbar sets, each with the element that
@@ -284,47 +284,23 @@ function postImagePicture(image: ImageUpload) {
   };
 }
 
-/**
- * The first image rendered in a post (for `<link rel="preload">` in `<head>`) and all external
- * media origins referenced in the post body (for `<link rel="preconnect">`).
- */
-export function postMediaHints(editorState?: Partial<EditorState> | null): {
-  preload?: { src?: string; srcset?: string; sizes?: string };
-  origins: string[];
-} {
-  const blocks = editorState?.root?.children ?? [];
-  let preload: { src?: string; srcset?: string; sizes?: string } | undefined;
-  const origins: string[] = [];
-
-  for (const block of blocks) {
+/** The first image rendered in a post, for `<link rel="preload">` in `<head>`. */
+export function postMediaPreload(
+  editorState?: Partial<EditorState> | null
+): { src?: string; srcset?: string; sizes?: string } | undefined {
+  for (const block of editorState?.root?.children ?? []) {
     if (block?.type === 'album') {
       const cover = (block as AlbumNode).album?.cover;
-      if (cover) {
-        const pic = albumCoverPicture(cover);
-        origins.push(pic.src);
-        if (!preload) preload = pic;
-      }
+      if (cover) return albumCoverPicture(cover);
     } else if (block?.type === 'image') {
       const image = (block as ImageNode).image as ImageUpload | null | undefined;
       if (image) {
-        const pic = postImagePicture(image);
-        origins.push(pic.src);
-        if (!preload) preload = { src: pic.src, srcset: pic.srcset, sizes: pic.sizes };
-      }
-    } else if (block?.type === 'video') {
-      const video = (block as VideoNode).video as Video_VideoFragment | null | undefined;
-      if (video) {
-        const pic = videoPicture(
-          video.thumbnails,
-          false,
-          '(min-width: 43rem) 40rem, calc(100vw - 3rem)'
-        );
-        if (pic.src) origins.push(pic.src);
+        const { src, srcset, sizes } = postImagePicture(image);
+        return { src, srcset, sizes };
       }
     }
   }
-
-  return { preload, origins };
+  return undefined;
 }
 
 /** Renders a post's Lexical JSON from GraphQL, without Lexical. */

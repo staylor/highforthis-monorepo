@@ -8,7 +8,7 @@ import { ANNOUNCER_ID } from './public/announce.ts';
 
 // What the site's document and the admin's both have.
 
-/** Preconnects external image origins and preloads the single above-the-fold LCP image. */
+/** An image above the fold, for `HeadHints` to preload. */
 export interface ImagePreload {
   src?: string;
   srcset?: string;
@@ -22,22 +22,26 @@ function originOf(url?: string | null) {
   return protocol === 'https:' || protocol === 'http:' ? origin : undefined;
 }
 
+/**
+ * Preloads a page's images above the fold, and preconnects to the origin of each one that's on
+ * another site. The pictures the site resizes itself, under `/img/`, come from the page's own
+ * origin, which the browser is already connected to.
+ */
 export function HeadHints(
   handle: Handle<{
-    origins?: (string | null | undefined)[];
     preload?: ImagePreload | null;
     preloads?: ImagePreload[];
   }>
 ) {
   return () => {
-    const { origins = [], preload, preloads = [] } = handle.props;
+    const { preload, preloads = [] } = handle.props;
     const allPreloads = [...(preload ? [preload] : []), ...preloads].filter(
       (item) => item.src || item.srcset
     );
     const preconnects = [
       ...new Set(
-        [...origins, ...allPreloads.map((item) => item.src)]
-          .map(originOf)
+        allPreloads
+          .map((item) => originOf(item.src))
           .filter((origin): origin is string => Boolean(origin))
       ),
     ];

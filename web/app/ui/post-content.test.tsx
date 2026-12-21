@@ -4,7 +4,7 @@ import { describe, it } from 'remix/test';
 
 import { ListType, type EditorState } from '#/types/graphql.ts';
 
-import { PostContent, postMediaHints } from './post-content.tsx';
+import { PostContent, postMediaPreload } from './post-content.tsx';
 
 const text = (value: string, format = 0) => ({
   format,
@@ -214,9 +214,9 @@ describe('PostContent', () => {
         ],
       },
     };
-    const hints = () => postMediaHints({ root: { children: [image] } } as EditorState);
+    const preload = () => postMediaPreload({ root: { children: [image] } } as EditorState);
     assert.doesNotMatch(await render(image), /square|srcset=|sizes=/);
-    assert.equal(hints().preload?.srcset, undefined);
+    assert.equal(preload()?.srcset, undefined);
 
     image.image.crops.push(
       { fileName: 'small.webp', width: 320, height: 180 },
@@ -225,7 +225,7 @@ describe('PostContent', () => {
     const html = await render(image);
     assert.doesNotMatch(html, /square|duplicate/);
     assert.match(html, /srcset="[^"]*small\.webp 320w, [^"]*stage\.webp 640w"/);
-    assert.equal(html.match(/srcset="([^"]+)"/)?.[1], hints().preload?.srcset);
+    assert.equal(html.match(/srcset="([^"]+)"/)?.[1], preload()?.srcset);
   });
 
   it('leaves out an image or a video that is gone', async () => {
