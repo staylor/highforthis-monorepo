@@ -54,7 +54,6 @@ In development (`pnpm dev`), only `DATABASE_URL` is needed. Everything else is o
 | `APPLE_MUSIC_TEAM_ID`             |                        | Apple Developer team ID                                            |
 | `APPLE_MUSIC_PRIVATE_KEY`         |                        | MusicKit private key (the .p8 file's contents)                     |
 | `GOOGLE_MAPS_GEOLOCATION_API_KEY` |                        | Google key for geocoding addresses (server only)                   |
-| `GOOGLE_MAPS_BROWSER_API_KEY`     |                        | Public key for venue maps: Maps Static API only                    |
 | `TICKETMASTER_API_KEY`            |                        | Ticketmaster Discovery API key for venue listings                  |
 
 A private key can be written on one line, with its line breaks as `\n`, or on several in quotes. The [root README](../README.md#passkey-authentication) has production's passkey settings.

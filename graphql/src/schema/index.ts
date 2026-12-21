@@ -1,4 +1,3 @@
-import APIKeys from '#/schema/APIKeys.ts';
 import AppleMusic from '#/schema/AppleMusic.ts';
 import Artist from '#/schema/Artist.ts';
 import EditorState from '#/schema/EditorState.ts';
@@ -15,7 +14,6 @@ import Venue from '#/schema/Venue.ts';
 import Video from '#/schema/Video.ts';
 
 const modules = [
-  APIKeys,
   AppleMusic,
   Artist,
   EditorState,

@@ -9,11 +9,6 @@ export type Scalars = {
   Float: { input: number; output: number; }
 };
 
-export type ApiKeys = {
-  __typename?: 'APIKeys';
-  googleMaps?: Maybe<Scalars['String']['output']>;
-};
-
 export type AlbumNode = LexicalNode & {
   __typename?: 'AlbumNode';
   album?: Maybe<AppleMusicAlbum>;
@@ -723,7 +718,6 @@ export const PostStatus = {
 export type PostStatus = typeof PostStatus[keyof typeof PostStatus];
 export type Query = {
   __typename?: 'Query';
-  apiKeys?: Maybe<ApiKeys>;
   appleMusicAlbums: AppleMusicAlbumResults;
   artist?: Maybe<Artist>;
   artists?: Maybe<ArtistConnection>;

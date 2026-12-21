@@ -3,10 +3,6 @@ schema {
   mutation: Mutation
 }
 
-type APIKeys {
-  googleMaps: String
-}
-
 type AlbumNode implements LexicalNode {
   album: AppleMusicAlbum
   albumId: String
@@ -520,7 +516,6 @@ enum PostStatus {
 }
 
 type Query {
-  apiKeys: APIKeys
   appleMusicAlbums(term: String!): AppleMusicAlbumResults!
   artist(id: String, slug: String): Artist
   artists(after: String, filtered: Boolean, first: Int, search: String): ArtistConnection

@@ -6,7 +6,7 @@ Terraform for what the site uses in Google Cloud:
 |---|---|
 | `storage.tf` | The `wonderboymusic` media bucket |
 | `iam.tf` | The `highforthis-storage` service account and every binding on the bucket |
-| `apikeys.tf` | The YouTube, geocoding and Maps Static API keys |
+| `apikeys.tf` | The YouTube and geocoding API keys |
 | `services.tf` | The APIs those need |
 | `state.tf` | The `wonderboymusic-tfstate` bucket that holds this config's state |
 
@@ -56,7 +56,6 @@ it means the bucket has to exist before `terraform init` can work, so it has
 | `GCS_PRIVATE_KEY` | A key for that service account (see below) |
 | `YOUTUBE_API_KEY` | `google_apikeys_key.youtube_import` |
 | `GOOGLE_MAPS_GEOLOCATION_API_KEY` | `google_apikeys_key.geocoding` |
-| `GOOGLE_MAPS_BROWSER_API_KEY` | `google_apikeys_key.maps_static_browser` |
 
 To read an API key's value, use
 `gcloud services api-keys get-key-string KEY_ID`.
