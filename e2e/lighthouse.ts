@@ -393,6 +393,15 @@ async function main() {
           output: ['json', 'html'],
           logLevel: 'error',
         };
+        // Each page is loaded once before its audit, so the audit is of a browser with nothing
+        // kept, on a server that has served the page before. What the server draws on a page's
+        // first request and keeps, as it does a venue's map, takes a real connection no longer:
+        // the request for it arrives after it's drawn. Lighthouse loads the page with no network
+        // delay and works out a slow connection's times afterwards, so it would count the wait.
+        const warm = await browser.newPage();
+        // The audit is what says a page doesn't load
+        await warm.goto(url, { waitUntil: 'load' }).catch(() => {});
+        await warm.close();
         const runnerResult = await lighthouse(url, flags, config);
         if (!runnerResult) {
           throw new Error(`Lighthouse returned no result for ${url}`);

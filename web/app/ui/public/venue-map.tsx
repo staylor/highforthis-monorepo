@@ -20,6 +20,11 @@ interface VenueMapProps {
   longitude: number;
   /** Server-rendered OpenFreeMap previews shown until MapLibre draws its first frame. */
   preview: { light: string; dark: string };
+  /**
+   * Whether the reader's last page was in the dark, as the dark mode switch's cookie tells the
+   * server. The page starts with that preview, so a reader in the dark isn't sent the light one.
+   */
+  dark?: boolean;
   /** Without a venue picture above it, the map opens the page. */
   priority?: boolean;
   /** Link to open the venue in Apple Maps. */
@@ -145,7 +150,8 @@ export const VenueMap = clientEntry(
   import.meta.url,
   function VenueMap(handle: Handle<VenueMapProps>) {
     let place = `${handle.props.latitude},${handle.props.longitude}`;
-    let dark = false;
+    // Where the server took the page to start. The page itself is followed from then on.
+    let dark = handle.props.dark ?? false;
     let activated = false;
     let state: 'idle' | 'loading' | 'ready' | 'failed' = 'idle';
     let previewFailed = false;

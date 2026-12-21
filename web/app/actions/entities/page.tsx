@@ -138,7 +138,13 @@ export const venueQuery = gql`
   ${showsGridFragment}
 `;
 
-export function VenuePage(handle: Handle<{ data: VenueQuery }>) {
+export function VenuePage(
+  handle: Handle<{
+    data: VenueQuery;
+    /** Whether the reader's last page was in the dark, which is the map this one starts with. */
+    dark?: boolean;
+  }>
+) {
   const { t, locale } = getApp(handle);
 
   return () => {
@@ -245,6 +251,7 @@ export function VenuePage(handle: Handle<{ data: VenueQuery }>) {
                 light: venueMapUrl(venue.slug, 'light', point),
                 dark: venueMapUrl(venue.slug, 'dark', point),
               }}
+              dark={handle.props.dark}
               priority={firstImage}
               mapsUrl={`https://maps.apple.com/?${new URLSearchParams({
                 q: venue.name,

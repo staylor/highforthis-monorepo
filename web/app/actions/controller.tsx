@@ -55,7 +55,9 @@ import { parseSearch, SearchPage, searchQuery, searchVariables } from './search/
 import { withEveryShow } from './shows/lists.ts';
 import { robotsTemplate, sitemapEntries, sitemapTemplate } from './sitemap.ts';
 import {
+  keptVenueMap,
   parseVenueMapTheme,
+  readerMapTheme,
   renderVenueMapImage,
   venueMapQuery,
   venueMapUrl,
@@ -261,8 +263,9 @@ export default createController(routes, {
           return renderNotFound(context);
         }
         const point = pointOf(data.venue);
+        const mapTheme = readerMapTheme(context.request);
         if (point) {
-          warmVenueMap(point.latitude, point.longitude);
+          warmVenueMap(point.latitude, point.longitude, mapTheme);
         }
         const [every, root] = await Promise.all([
           withEveryShow(context.gql, data, { venue: { slug } }),
@@ -286,8 +289,9 @@ export default createController(routes, {
         const site = siteUrl(context, root);
         const image = uploadImage(venue.featuredMedia?.[0], name, site);
         const hasPhoto = Boolean(venue.featuredMedia?.some((media) => 'crops' in media));
-        const preloadMap = !hasPhoto && point ? venueMapUrl(venue.slug, 'light', point) : undefined;
-        return renderPage(context, <VenuePage data={every} />, {
+        const preloadMap =
+          !hasPhoto && point ? venueMapUrl(venue.slug, mapTheme, point) : undefined;
+        return renderPage(context, <VenuePage data={every} dark={mapTheme === 'dark'} />, {
           title: name,
           description: description.filter(Boolean).join(' '),
           image,
@@ -478,15 +482,20 @@ export default createController(routes, {
       if (!theme) {
         return new Response('Not Found', { status: 404 });
       }
-      const data = await context.gql.query<VenueMapQuery>(venueMapQuery, {
-        slug: context.params.slug,
-      });
-      const point = data.venue ? pointOf(data.venue) : null;
-      if (!point) {
-        return new Response('Not Found', { status: 404 });
+      // The page's own preview is already drawn, or being drawn, by the time the browser asks
+      let preview = keptVenueMap(theme, context.url.searchParams.get('at'));
+      if (!preview) {
+        const data = await context.gql.query<VenueMapQuery>(venueMapQuery, {
+          slug: context.params.slug,
+        });
+        const point = data.venue ? pointOf(data.venue) : null;
+        if (!point) {
+          return new Response('Not Found', { status: 404 });
+        }
+        preview = renderVenueMapImage(point.latitude, point.longitude, theme);
       }
       try {
-        const webp = await renderVenueMapImage(point.latitude, point.longitude, theme);
+        const webp = await preview;
         return new Response(Buffer.from(webp), {
           headers: {
             'Cache-Control': 'public, max-age=86400',

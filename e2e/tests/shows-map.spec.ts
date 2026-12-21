@@ -76,3 +76,37 @@ test('upgrades a venue page map to interactive MapLibre and falls back to the pr
   await expect(page.getByRole('img', { name: `Mapa de ${venue}` })).toBeVisible();
   await expect(page.getByRole('link', { name: /Abrir en Mapas/ })).toBeVisible();
 });
+
+test("sends a reader in the dark only a venue's dark map", async ({ page, upcoming }) => {
+  const venue = upcoming.venues[0];
+  const asked: string[] = [];
+  // The preview normally comes from a separate server-side OpenFreeMap request.
+  await page.route('**/maps/venue/**', (route) => {
+    asked.push(new URL(route.request().url()).pathname.split('/').at(-1)!);
+    return route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"/>',
+    });
+  });
+  await stubMap(page);
+  await page.goto('/shows/map');
+  const href = await page.getByRole('main').getByRole('link', { name: venue }).getAttribute('href');
+  const preview = page.getByRole('img', { name: `Map of ${venue}` });
+
+  await page.goto(href!);
+  await hydrated(page);
+  await expect(preview).toHaveJSProperty('complete', true);
+  expect(asked).toEqual(['light.webp']);
+
+  // The switch keeps its choice in the browser, and tells the server with a cookie, so the next
+  // page starts with the dark map: the light one, which the page would be told to fetch before
+  // any script could say otherwise, isn't in it
+  await page.locator('label[for="dark-mode"]').click();
+  await expect(page.locator('html')).toHaveClass(/dark/);
+  asked.length = 0;
+  await page.reload();
+  await hydrated(page);
+  await expect(preview).toHaveAttribute('src', /\/dark\.webp/);
+  await expect(preview).toHaveJSProperty('complete', true);
+  expect(asked).toEqual(['dark.webp']);
+});

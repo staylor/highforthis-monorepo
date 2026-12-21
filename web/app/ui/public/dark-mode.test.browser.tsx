@@ -6,14 +6,20 @@ import { describe, it, type TestContext } from 'remix/test';
 
 import { DarkMode } from './dark-mode.tsx';
 
-function renderSwitch(t: TestContext) {
+/** Whether the server is told the reader is in the dark, by the cookie that goes with requests. */
+const serverTold = () => document.cookie.split('; ').includes('darkMode=1');
+const forget = () => {
   localStorage.removeItem('darkMode');
+  document.cookie = 'darkMode=1; Path=/; Max-Age=0';
   document.documentElement.classList.remove('dark');
+};
+
+function renderSwitch(t: TestContext) {
+  forget();
   const result = render(<DarkMode id="dark-mode" label="Enable Dark Mode!" />);
   t.after(() => {
     result.cleanup();
-    localStorage.removeItem('darkMode');
-    document.documentElement.classList.remove('dark');
+    forget();
   });
   return { ...result, input: result.$('input[type="checkbox"]') as HTMLInputElement };
 }
@@ -34,27 +40,44 @@ describe('DarkMode', () => {
     assert.ok(document.documentElement.classList.contains('dark'));
     assert.equal(localStorage.getItem('darkMode'), '1');
     assert.equal(input.checked, true);
+    // The server draws a venue's map for the theme, and can only be told with a cookie
+    assert.equal(serverTold(), true);
 
     await act(() => input.click());
     assert.ok(!document.documentElement.classList.contains('dark'));
     assert.equal(localStorage.getItem('darkMode'), null);
+    assert.equal(serverTold(), false);
   });
 
   it('starts switched on when dark mode was chosen before', async (t) => {
+    forget();
     localStorage.setItem('darkMode', '1');
     const result = render(<DarkMode id="dark-mode" label="Enable Dark Mode!" />);
     t.after(() => {
       result.cleanup();
-      localStorage.removeItem('darkMode');
-      document.documentElement.classList.remove('dark');
+      forget();
     });
     await result.act(() => {});
     assert.equal((result.$('input[type="checkbox"]') as HTMLInputElement).checked, true);
+    // A choice made before the cookie went with it tells the server from the next page on
+    assert.equal(serverTold(), true);
+  });
+
+  it("stops telling the server once the choice isn't kept", async (t) => {
+    forget();
+    document.cookie = 'darkMode=1; Path=/';
+    const result = render(<DarkMode id="dark-mode" label="Enable Dark Mode!" />);
+    t.after(() => {
+      result.cleanup();
+      forget();
+    });
+    await result.act(() => {});
+    assert.equal((result.$('input[type="checkbox"]') as HTMLInputElement).checked, false);
+    assert.equal(serverTold(), false);
   });
 
   it('keeps desktop and mobile switches in sync when one is flipped', async (t) => {
-    localStorage.removeItem('darkMode');
-    document.documentElement.classList.remove('dark');
+    forget();
     const view = render(
       <>
         <DarkMode id="dark-mode" label="Desktop" />
@@ -63,8 +86,7 @@ describe('DarkMode', () => {
     );
     t.after(() => {
       view.cleanup();
-      localStorage.removeItem('darkMode');
-      document.documentElement.classList.remove('dark');
+      forget();
     });
     const desktop = view.$('#dark-mode') as HTMLInputElement;
     const mobile = view.$('#dark-mode-mobile') as HTMLInputElement;

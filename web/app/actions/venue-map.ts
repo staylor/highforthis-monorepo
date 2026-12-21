@@ -4,6 +4,7 @@ import type {
   SVGMapRendererOptions,
 } from '@versatiles/svg-renderer';
 import { gql } from 'graphql-tag';
+import { Cookie } from 'remix/headers';
 
 import { routes } from '#/routes.ts';
 
@@ -38,6 +39,19 @@ export function parseVenueMapTheme(theme: string): MapTheme | null {
   return theme === 'light' || theme === 'dark' ? theme : null;
 }
 
+/**
+ * The theme the reader's last page was in, which their next one starts its map in. The dark mode
+ * switch keeps its choice where only the browser sees it, and tells the server with this cookie
+ * (ui/public/dark-mode.tsx).
+ */
+export function readerMapTheme(request: Request): MapTheme {
+  return Cookie.from(request.headers.get('cookie')).has('darkMode') ? 'dark' : 'light';
+}
+
+/** The coordinates as a preview's URL and the kept previews have them. */
+const placeOf = (latitude: number, longitude: number) =>
+  `${latitude.toFixed(5)},${longitude.toFixed(5)}`;
+
 /** URL for a venue's server-rendered WebP map preview, cache-busted by its coordinates. */
 export function venueMapUrl(
   slug: string,
@@ -46,8 +60,26 @@ export function venueMapUrl(
 ) {
   return routes.venueMap.href(
     { slug, theme },
-    { searchParams: { at: `${point.latitude.toFixed(5)},${point.longitude.toFixed(5)}` } }
+    { searchParams: { at: placeOf(point.latitude, point.longitude) } }
   );
+}
+
+/** A kept preview, which becomes the one used last. */
+function kept(key: string) {
+  const pending = renderedMaps.get(key);
+  if (pending) {
+    renderedMaps.delete(key);
+    renderedMaps.set(key, pending);
+  }
+  return pending;
+}
+
+/**
+ * The preview drawn, or being drawn, for the coordinates in a preview's URL. Only a venue's own
+ * coordinates are ever drawn, so one that's kept needs no look at the venue.
+ */
+export function keptVenueMap(theme: MapTheme, at: string | null) {
+  return at ? kept(`${theme}:${at}`) : undefined;
 }
 
 async function resolveStyleForZoom(
@@ -147,12 +179,9 @@ export async function renderVenueMapImage(
   longitude: number,
   theme: MapTheme
 ): Promise<Uint8Array> {
-  const key = `${theme}:${latitude.toFixed(5)},${longitude.toFixed(5)}`;
-  let pending = renderedMaps.get(key);
+  const key = `${theme}:${placeOf(latitude, longitude)}`;
+  let pending = kept(key);
   if (pending) {
-    // Refresh recency in LRU order
-    renderedMaps.delete(key);
-    renderedMaps.set(key, pending);
     return pending;
   }
 
@@ -188,7 +217,7 @@ export function warmVenueMapRenderer() {
 }
 
 /** Starts rendering a venue's preview during page SSR so the browser's image request joins it. */
-export function warmVenueMap(latitude: number, longitude: number) {
+export function warmVenueMap(latitude: number, longitude: number, theme: MapTheme) {
   if (process.env.NODE_ENV === 'test') return;
-  void renderVenueMapImage(latitude, longitude, 'light').catch(() => {});
+  void renderVenueMapImage(latitude, longitude, theme).catch(() => {});
 }

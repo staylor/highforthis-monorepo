@@ -68,6 +68,7 @@ const venueMap = (
     latitude?: number;
     longitude?: number;
     preview?: { light: string; dark: string };
+    dark?: boolean;
   } = {}
 ) => (
   <VenueMap
@@ -75,6 +76,7 @@ const venueMap = (
     latitude={props.latitude ?? 40.72}
     longitude={props.longitude ?? -73.99}
     preview={props.preview ?? { light: blankPreview, dark: darkPreview }}
+    dark={props.dark}
     mapsUrl={mapsUrl}
     words={{ ...words, map: props.label ?? words.map }}
   />
@@ -87,9 +89,9 @@ async function until(done: () => unknown) {
   }
 }
 
-function renderMap(t: TestContext, node = venueMap()) {
+function renderMap(t: TestContext, node = venueMap(), dark = false) {
   window.fakeVenueMaps = [];
-  document.documentElement.classList.remove('dark');
+  document.documentElement.classList.toggle('dark', dark);
   // Simulate a fresh cold page load with no prior user activation
   const originalActivation = Object.getOwnPropertyDescriptor(Navigator.prototype, 'userActivation');
   Object.defineProperty(navigator, 'userActivation', {
@@ -156,6 +158,22 @@ describe('VenueMap', () => {
     const [[, , source]] = callsTo(drawn, 'addSource');
     assert.deepEqual(source.data.geometry.coordinates, [-73.99, 40.72]);
     assert.equal(callsTo(drawn, 'addLayer').length, 2);
+  });
+
+  it('starts on the preview of the theme the server was told, and follows the page from there', async (t) => {
+    // The page is in the dark, as the server knew: the light preview is never asked for
+    const view = renderMap(t, venueMap({ dark: true }), true);
+    const sources: (string | null)[] = [];
+    const watching = new MutationObserver(() => sources.push(view.$('img')!.getAttribute('src')));
+    watching.observe(view.$('img')!, { attributes: true, attributeFilter: ['src'] });
+    t.after(() => watching.disconnect());
+    assert.equal(view.$('img')?.getAttribute('src'), darkPreview);
+    await view.act(() => {});
+    assert.deepEqual(sources, []);
+
+    // The server was told wrong, as when the cookie has gone: the page is right
+    const stale = renderMap(t, venueMap({ dark: true }));
+    await until(() => stale.$('img')?.getAttribute('src') === blankPreview);
   });
 
   it('tries the other theme after a preview fails', async (t) => {
