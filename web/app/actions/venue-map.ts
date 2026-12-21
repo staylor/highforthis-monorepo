@@ -5,6 +5,8 @@ import type {
 } from '@versatiles/svg-renderer';
 import { gql } from 'graphql-tag';
 
+import { routes } from '#/routes.ts';
+
 export type MapTheme = 'light' | 'dark';
 
 export const venueMapQuery = gql`
@@ -36,6 +38,53 @@ export function parseVenueMapTheme(theme: string): MapTheme | null {
   return theme === 'light' || theme === 'dark' ? theme : null;
 }
 
+/** URL for a venue's server-rendered WebP map preview, cache-busted by its coordinates. */
+export function venueMapUrl(
+  slug: string,
+  theme: MapTheme,
+  point: { latitude: number; longitude: number }
+) {
+  return routes.venueMap.href(
+    { slug, theme },
+    { searchParams: { at: `${point.latitude.toFixed(5)},${point.longitude.toFixed(5)}` } }
+  );
+}
+
+async function resolveStyleForZoom(
+  style: SVGMapRendererOptions['style']
+): Promise<SVGMapRendererOptions['style']> {
+  const sources = { ...style.sources };
+  for (const [id, source] of Object.entries(sources)) {
+    if (source.type === 'vector' && source.url) {
+      const response = await timedFetch(source.url);
+      if (response.ok) {
+        const tileJson = (await response.json()) as {
+          tiles?: string[];
+          minzoom?: number;
+          maxzoom?: number;
+        };
+        if (tileJson.tiles?.length) {
+          const inlined = { ...source, tiles: tileJson.tiles };
+          delete inlined.url;
+          if (tileJson.minzoom !== undefined) inlined.minzoom = tileJson.minzoom;
+          if (tileJson.maxzoom !== undefined) inlined.maxzoom = tileJson.maxzoom;
+          sources[id] = inlined;
+        }
+      }
+    }
+  }
+  const layers = style.layers.filter((layer) => {
+    if (layer.maxzoom !== undefined && layer.maxzoom <= ZOOM) return false;
+    if (layer.minzoom !== undefined && layer.minzoom > ZOOM) return false;
+    // Skip highway shields (warn on null refs) and dense building/footpath layers to keep static
+    // WebP previews small (~12 KB) and fast to rasterize.
+    return !layer.id.includes('shield') && layer.id !== 'building' && layer.id !== 'highway_path';
+  });
+  const trimmed = { ...style, sources, layers };
+  delete trimmed.sprite;
+  return trimmed;
+}
+
 function getRenderer(theme: MapTheme): Promise<SVGMapRenderer> {
   let pending = renderers.get(theme);
   if (!pending) {
@@ -45,7 +94,9 @@ function getRenderer(theme: MapTheme): Promise<SVGMapRenderer> {
       if (!response.ok) {
         throw new Error(`OpenFreeMap style ${theme} returned ${response.status}`);
       }
-      const style = (await response.json()) as SVGMapRendererOptions['style'];
+      const style = await resolveStyleForZoom(
+        (await response.json()) as SVGMapRendererOptions['style']
+      );
       const { SVGMapRenderer: Renderer } = await import('@versatiles/svg-renderer');
       return new Renderer({
         style,
@@ -99,7 +150,7 @@ export async function renderVenueMapImage(
     });
     const { default: sharp } = await import('sharp');
     const webp = await sharp(Buffer.from(withVenuePin(svg, theme)), { density: 144 })
-      .webp({ quality: 85 })
+      .webp({ quality: 82, effort: 2 })
       .toBuffer();
     return new Uint8Array(webp);
   })();
@@ -111,4 +162,16 @@ export async function renderVenueMapImage(
   }
   renderedMaps.set(key, pending);
   return pending;
+}
+
+/** Pre-loads sharp and the default OpenFreeMap style on server start so the first venue is fast. */
+export function warmVenueMapRenderer() {
+  if (process.env.NODE_ENV === 'test') return;
+  void Promise.allSettled([import('sharp'), getRenderer('light')]);
+}
+
+/** Starts rendering a venue's preview during page SSR so the browser's image request joins it. */
+export function warmVenueMap(latitude: number, longitude: number) {
+  if (process.env.NODE_ENV === 'test') return;
+  void renderVenueMapImage(latitude, longitude, 'light').catch(() => {});
 }
