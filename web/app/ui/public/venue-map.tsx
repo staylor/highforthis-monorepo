@@ -18,17 +18,27 @@ interface VenueMapProps {
   library: MapLibrary;
   latitude: number;
   longitude: number;
+  /** Server-rendered OpenFreeMap previews shown until MapLibre draws its first frame. */
+  preview: { light: string; dark: string };
+  /** Without a venue picture above it, the map opens the page. */
+  priority?: boolean;
   /** Link to open the venue in Apple Maps. */
   mapsUrl: string;
   words: MapWords & {
-    viewMap: string;
-    loading: string;
-    failed: string;
+    attribution: string;
     openInMaps: string;
   };
 }
 
 const SOURCE = 'venue';
+const INTERACTION_EVENTS = [
+  'pointermove',
+  'pointerdown',
+  'touchstart',
+  'wheel',
+  'scroll',
+  'keydown',
+] as const;
 
 /** Puts the venue's pin on the map. A style brings its own layers, so it's done again after each. */
 function addPin(map: MapLibreMap, longitude: number, latitude: number, dark: boolean) {
@@ -74,82 +84,49 @@ const wrapper = css({
 
 const box = css({
   position: 'relative',
+  overflow: 'hidden',
   width: '100%',
   aspectRatio: '1',
-  '@media (scripting: none)': { display: 'none' },
-  '&[hidden]': { display: 'none' },
-});
-
-const frame = css(
-  merge(mapFrame, {
-    width: '100%',
-    height: '100%',
-    contain: 'layout style paint',
-    boxShadow: 'var(--shadow-lg)',
-  })
-);
-
-const preview = css({
-  position: 'relative',
-  display: 'grid',
-  placeItems: 'center',
-  width: '100%',
-  height: '100%',
-  overflow: 'hidden',
-  cursor: 'pointer',
   border: '1px solid var(--card-border)',
   borderRadius: '0.75rem',
   backgroundColor: 'light-dark(var(--neutral-100), var(--surface-dark-card))',
   boxShadow: 'var(--shadow-lg)',
+  contain: 'layout style paint',
+  '&[hidden]': { display: 'none' },
+});
+
+const previewImage = css({
+  display: 'block',
+  width: '100%',
+  height: '100%',
+  objectFit: 'cover',
+});
+
+const attribution = css({
+  position: 'absolute',
+  right: 0,
+  bottom: 0,
+  display: 'inline-flex',
+  alignItems: 'center',
+  minHeight: '1.5rem',
+  padding: '0 0.5rem',
+  borderTopLeftRadius: '0.375rem',
+  backgroundColor: 'light-dark(rgb(255 255 255 / 0.92), rgb(23 23 23 / 0.92))',
   color: 'light-dark(var(--neutral-900), #fff)',
-  transition: 'border-color 150ms var(--ease), box-shadow 150ms var(--ease)',
-  '&:hover': {
-    borderColor: 'rgb(229 0 130 / 0.45)',
-  },
-  '& svg': {
+  ...text.xs,
+  '&:hover': { textDecoration: 'underline' },
+});
+
+const frame = css(
+  merge(mapFrame, {
     position: 'absolute',
     inset: 0,
     width: '100%',
     height: '100%',
-    pointerEvents: 'none',
-  },
-});
-
-const badge = css({
-  position: 'absolute',
-  bottom: '0.875rem',
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  minHeight: '2rem',
-  padding: '0.375rem 0.875rem',
-  borderRadius: '9999px',
-  border: '1px solid var(--card-border)',
-  backgroundColor: 'light-dark(#fff, var(--surface-dark-elevated))',
-  color: 'light-dark(var(--neutral-900), #fff)',
-  boxShadow: 'var(--shadow-sm)',
-  ...text.sm,
-  fontWeight: 500,
-});
-
-const loadingBadge = css({
-  position: 'absolute',
-  inset: 0,
-  display: 'grid',
-  placeItems: 'center',
-  pointerEvents: 'none',
-  '& span': {
-    padding: '0.375rem 0.875rem',
-    borderRadius: '9999px',
-    border: '1px solid var(--card-border)',
-    backgroundColor: 'light-dark(#fff, var(--surface-dark-elevated))',
-    color: 'var(--muted)',
-    ...text.sm,
-    fontWeight: 500,
-  },
-});
-
-const failure = css({ ...text.sm, color: 'var(--muted)' });
+    border: 'none',
+    borderRadius: 0,
+  })
+);
 
 const openLink = css({
   ...textLink,
@@ -159,52 +136,29 @@ const openLink = css({
   paddingBlock: '0.25rem',
 });
 
-/** Stylized street grid and pink pin shown until the reader asks to load MapLibre. */
-function MapPreviewArt() {
-  return () => (
-    <svg viewBox="0 0 300 300" aria-hidden="true">
-      <g
-        fill="none"
-        stroke="currentColor"
-        strokeOpacity="0.1"
-        strokeWidth="1.25"
-        strokeLinecap="round"
-      >
-        <path d="M-20 70 L320 40" />
-        <path d="M-20 135 L320 105" />
-        <path d="M-20 205 L320 175" />
-        <path d="M-20 265 L320 235" />
-        <path d="M55 -20 L85 320" />
-        <path d="M130 -20 L160 320" />
-        <path d="M210 -20 L240 320" />
-        <path d="M-10 20 L310 290" strokeOpacity="0.16" strokeWidth="2.5" />
-      </g>
-      <circle cx="150" cy="150" r="18" fill={PINK} fillOpacity="0.22" />
-      <circle
-        cx="150"
-        cy="150"
-        r="9"
-        fill={PINK}
-        stroke="light-dark(#ffffff, #0a0a0a)"
-        strokeWidth="2.5"
-      />
-    </svg>
-  );
-}
-
 /**
- * A venue's location: a lightweight preview card that loads an interactive MapLibre map on click,
- * with an "Open in Maps" link under it. Keeping MapLibre off the initial load avoids blocking the
- * main thread on mobile. Without a script, the card hides and the link remains.
+ * A venue's location: renders a crisp server-drawn OpenFreeMap preview immediately (with zero JS
+ * on initial load), then seamlessly upgrades in place to an interactive MapLibre map once the
+ * reader is active on the page. Always includes an "Open in Maps" link under the map.
  */
 export const VenueMap = clientEntry(
   import.meta.url,
   function VenueMap(handle: Handle<VenueMapProps>) {
     let place = `${handle.props.latitude},${handle.props.longitude}`;
+    let dark = false;
+    let activated = false;
     let state: 'idle' | 'loading' | 'ready' | 'failed' = 'idle';
+    let previewFailed = false;
 
     function become(next: typeof state) {
       state = next;
+      handle.update();
+    }
+
+    function activate() {
+      if (activated) return;
+      activated = true;
+      state = 'loading';
       handle.update();
     }
 
@@ -213,10 +167,10 @@ export const VenueMap = clientEntry(
       const maplibre = await loadMapLibre(library);
       if (signal.aborted) return;
 
-      const dark = isDark();
+      const currentDark = isDark();
       const drawn = new maplibre.Map({
         container,
-        style: styleFor(dark),
+        style: styleFor(currentDark),
         center: [longitude, latitude],
         zoom: 15,
         // The page still scrolls with the pointer over the map, or with one finger on it
@@ -229,18 +183,18 @@ export const VenueMap = clientEntry(
       drawn.addControl(new maplibre.NavigationControl({ showCompass: false }), 'top-right');
 
       // The site's switch changes the map with the page
-      followTheme(drawn, signal, dark);
+      followTheme(drawn, signal, currentDark);
 
       drawn.on('style.load', () => {
         addPin(drawn, longitude, latitude, isDark());
-        if (state === 'loading') {
-          become('ready');
-          if (document.activeElement === document.body) {
-            drawn.getCanvas().focus({ preventScroll: true });
-          }
-        }
       });
-      // A tile that doesn't come leaves a gap. Without the style there's nothing to see at all.
+      // Reveal MapLibre once its first frame is painted so the static preview swaps seamlessly
+      const reveal = () => {
+        if (state === 'loading') become('ready');
+      };
+      drawn.on('load', reveal);
+      drawn.on('idle', reveal);
+      // A tile that doesn't come leaves a gap. Without the style, stay on the static preview.
       drawn.on('error', ({ error }) => {
         if (state === 'loading') {
           console.error(error);
@@ -249,8 +203,41 @@ export const VenueMap = clientEntry(
       });
     }
 
+    const watchPage = ref((_node, signal) => {
+      const nextDark = isDark();
+      if (dark !== nextDark) {
+        dark = nextDark;
+        handle.update();
+      }
+      const theme = new MutationObserver(() => {
+        const updated = isDark();
+        if (dark !== updated) {
+          dark = updated;
+          handle.update();
+        }
+      });
+      theme.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+      signal.addEventListener('abort', () => theme.disconnect(), { once: true });
+
+      // Load MapLibre right away after in-site navigation; on a cold page load, wait until the
+      // reader moves, scrolls, touches, or presses a key so initial load stays off the main thread.
+      if (navigator.userActivation?.hasBeenActive) {
+        activate();
+        return;
+      }
+      const wake = new AbortController();
+      const trigger = () => {
+        wake.abort();
+        activate();
+      };
+      signal.addEventListener('abort', () => wake.abort(), { once: true });
+      for (const type of INTERACTION_EVENTS) {
+        window.addEventListener(type, trigger, { once: true, passive: true, signal: wake.signal });
+      }
+    });
+
     const mount = ref((node, signal) => {
-      // Another language's map takes the place of the one before
+      // Another venue's or another language's map takes the place of the one before
       if (state !== 'loading') become('loading');
       draw(node as HTMLElement, signal).catch((error: unknown) => {
         if (!signal.aborted) {
@@ -261,46 +248,60 @@ export const VenueMap = clientEntry(
     });
 
     return () => {
-      const { latitude, longitude, mapsUrl, words } = handle.props;
+      const { latitude, longitude, preview, priority, mapsUrl, words } = handle.props;
       const current = `${latitude},${longitude}`;
       if (current !== place) {
         place = current;
-        state = 'idle';
+        previewFailed = false;
+        state = activated ? 'loading' : 'idle';
       }
+
+      const mapVisible = state === 'ready';
+      const hideBox = previewFailed && (!activated || state === 'failed');
 
       return (
         <div mix={wrapper}>
-          <div hidden={state === 'failed'} mix={box}>
-            {state === 'idle' ? (
-              <button
-                type="button"
-                mix={[
-                  preview,
-                  on('click', () => {
-                    become('loading');
-                  }),
-                ]}
-              >
-                <MapPreviewArt />
-                <span mix={badge}>{words.viewMap}</span>
-              </button>
-            ) : (
+          <div hidden={hideBox} mix={[box, watchPage, on('click', activate)]}>
+            {!mapVisible && (
               <>
-                {/* The map keeps the words it was made with, so another language has one of its own */}
-                <div key={`${current},${words.map}`} mix={[frame, mount]} />
-                {state === 'loading' && (
-                  <div mix={loadingBadge} aria-hidden="true">
-                    <span>{words.loading}</span>
-                  </div>
+                {!previewFailed && (
+                  <img
+                    src={dark ? preview.dark : preview.light}
+                    width={300}
+                    height={300}
+                    alt={words.map}
+                    fetchPriority={priority ? 'high' : undefined}
+                    loading={priority ? undefined : 'lazy'}
+                    decoding="async"
+                    mix={[
+                      previewImage,
+                      on('error', () => {
+                        previewFailed = true;
+                        handle.update();
+                      }),
+                    ]}
+                  />
                 )}
+                <a
+                  href="https://www.openstreetmap.org/copyright"
+                  target="_blank"
+                  rel="noreferrer"
+                  mix={attribution}
+                >
+                  {words.attribution}
+                </a>
               </>
             )}
+            {activated && state !== 'failed' && (
+              /* The map keeps its coordinates and language, so switching either draws a fresh one */
+              <div
+                key={`${current},${words.map}`}
+                inert={!mapVisible || undefined}
+                style={mapVisible ? undefined : { opacity: 0, pointerEvents: 'none' }}
+                mix={[frame, mount]}
+              />
+            )}
           </div>
-          {state === 'failed' && (
-            <p role="status" mix={failure}>
-              {words.failed}
-            </p>
-          )}
           <a href={mapsUrl} mix={openLink}>
             {words.openInMaps} →
           </a>

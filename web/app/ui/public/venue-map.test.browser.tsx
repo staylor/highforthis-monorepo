@@ -1,5 +1,5 @@
 // A venue's map, with a stand-in for MapLibre that notes what it's asked to do. It runs in a
-// browser (`pnpm test:browser`), since the library and its styles load once the reader asks for it.
+// browser (`pnpm test:browser`), verifying the static preview and the deferred MapLibre upgrade.
 import * as assert from 'remix/assert';
 import { render } from 'remix/component/test';
 import { describe, it, type TestContext } from 'remix/test';
@@ -25,20 +25,13 @@ declare global {
 }
 
 const fakeLibrary = `
-  const canvas = document.createElement('canvas');
-  canvas.tabIndex = 0;
   export class Map {
     calls = []; handlers = {}; removed = false;
     touchZoomRotate = { disableRotation() {} };
-    constructor(options) {
-      this.options = options;
-      options.container.append(canvas);
-      window.fakeVenueMaps.push(this);
-    }
+    constructor(options) { this.options = options; window.fakeVenueMaps.push(this); }
     on(type, ...rest) { this.handlers[type] = rest.at(-1); }
-    fire(type, event = {}) { this.handlers[type](event); }
-    remove() { this.removed = true; canvas.remove(); }
-    getCanvas() { return canvas; }
+    fire(type, event = {}) { this.handlers[type]?.(event); }
+    remove() { this.removed = true; }
     addControl() {}
     addSource(...args) { this.calls.push(['addSource', ...args]); }
     addLayer(...args) { this.calls.push(['addLayer', ...args]); }
@@ -48,12 +41,15 @@ const fakeLibrary = `
 `;
 const script = URL.createObjectURL(new Blob([fakeLibrary], { type: 'text/javascript' }));
 const stylesheet = 'data:text/css,';
+const blankPreview =
+  'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg"/>');
+const darkPreview =
+  'data:image/svg+xml,' +
+  encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg"><rect fill="#000"/></svg>');
 
 const words = {
   map: 'Map of Bowery Ballroom',
-  viewMap: 'View Map',
-  loading: 'Loading…',
-  failed: "The map couldn't load.",
+  attribution: '© OpenStreetMap contributors',
   openInMaps: 'Open in Maps',
   zoomIn: 'Zoom in',
   zoomOut: 'Zoom out',
@@ -66,12 +62,19 @@ const words = {
 const mapsUrl = 'https://maps.apple.com/?q=Bowery+Ballroom&ll=40.72%2C-73.99&z=18';
 
 const venueMap = (
-  props: { script?: string; label?: string; latitude?: number; longitude?: number } = {}
+  props: {
+    script?: string;
+    label?: string;
+    latitude?: number;
+    longitude?: number;
+    preview?: { light: string; dark: string };
+  } = {}
 ) => (
   <VenueMap
     library={{ script: props.script ?? script, stylesheet }}
     latitude={props.latitude ?? 40.72}
     longitude={props.longitude ?? -73.99}
+    preview={props.preview ?? { light: blankPreview, dark: darkPreview }}
     mapsUrl={mapsUrl}
     words={{ ...words, map: props.label ?? words.map }}
   />
@@ -87,51 +90,76 @@ async function until(done: () => unknown) {
 function renderMap(t: TestContext, node = venueMap()) {
   window.fakeVenueMaps = [];
   document.documentElement.classList.remove('dark');
+  // Simulate a fresh cold page load with no prior user activation
+  const originalActivation = Object.getOwnPropertyDescriptor(Navigator.prototype, 'userActivation');
+  Object.defineProperty(navigator, 'userActivation', {
+    configurable: true,
+    value: { hasBeenActive: false, isActive: false },
+  });
   const view = render(node);
   t.after(() => {
     view.cleanup();
     document.documentElement.classList.remove('dark');
+    if (originalActivation) {
+      Object.defineProperty(Navigator.prototype, 'userActivation', originalActivation);
+    }
+    delete (navigator as { userActivation?: unknown }).userActivation;
   });
   return view;
 }
 
-async function openAndReady(t: TestContext) {
+async function wakeAndReady(t: TestContext) {
   const view = renderMap(t);
-  await view.act(() => (view.$('button') as HTMLButtonElement).click());
+  await view.act(() => window.dispatchEvent(new Event('pointermove')));
   await until(() => window.fakeVenueMaps.length === 1);
   const [drawn] = window.fakeVenueMaps;
-  await view.act(() => drawn.fire('style.load'));
+  await view.act(() => {
+    drawn.fire('style.load');
+    drawn.fire('load');
+  });
   return { ...view, drawn };
 }
 
 const callsTo = (drawn: FakeMap, name: string) => drawn.calls.filter(([call]) => call === name);
 
 describe('VenueMap', () => {
-  it('waits to load MapLibre until View Map is clicked, keeping the link to Maps', async (t) => {
+  it('shows the server-rendered preview until interaction, then seamlessly upgrades to MapLibre', async (t) => {
     const view = renderMap(t);
     assert.equal(window.fakeVenueMaps.length, 0);
-    assert.equal(view.$('button')?.textContent, 'View Map');
-    const link = view.$('a') as HTMLAnchorElement;
-    assert.equal(link.getAttribute('href'), mapsUrl);
-    assert.equal(link.textContent, 'Open in Maps →');
+    const img = view.$('img') as HTMLImageElement;
+    assert.equal(img.getAttribute('src'), blankPreview);
+    assert.equal(img.getAttribute('alt'), words.map);
+    assert.ok(view.$('a[href="https://www.openstreetmap.org/copyright"]'));
+    assert.equal(view.$(`a[href="${mapsUrl}"]`)?.textContent, 'Open in Maps →');
 
-    await view.act(() => (view.$('button') as HTMLButtonElement).click());
+    // Toggling dark mode before MapLibre loads swaps the preview image
+    document.documentElement.classList.add('dark');
+    await until(() => view.$('img')?.getAttribute('src') === darkPreview);
+    document.documentElement.classList.remove('dark');
+    await until(() => view.$('img')?.getAttribute('src') === blankPreview);
+
+    // First interaction starts MapLibre while keeping the preview visible until the first frame
+    await view.act(() => window.dispatchEvent(new Event('pointermove')));
     await until(() => window.fakeVenueMaps.length === 1);
+    assert.ok(view.$('img'));
     const [drawn] = window.fakeVenueMaps;
     assert.deepEqual(drawn.options.center, [-73.99, 40.72]);
     assert.equal(drawn.options.zoom, 15);
     assert.match(drawn.options.style, /\/positron$/);
     assert.equal(drawn.options.locale['Map.Title'], words.map);
 
-    await view.act(() => drawn.fire('style.load'));
+    await view.act(() => {
+      drawn.fire('style.load');
+      drawn.fire('load');
+    });
+    assert.equal(view.$('img'), null);
     const [[, , source]] = callsTo(drawn, 'addSource');
     assert.deepEqual(source.data.geometry.coordinates, [-73.99, 40.72]);
     assert.equal(callsTo(drawn, 'addLayer').length, 2);
-    assert.equal(document.activeElement?.tagName, 'CANVAS');
   });
 
   it('goes dark with the page, and keeps its pin', async (t) => {
-    const { drawn, act } = await openAndReady(t);
+    const { drawn, act } = await wakeAndReady(t);
     document.documentElement.classList.add('dark');
     await until(() => callsTo(drawn, 'setStyle').length === 1);
     assert.match(callsTo(drawn, 'setStyle')[0][1], /\/dark$/);
@@ -139,37 +167,38 @@ describe('VenueMap', () => {
     assert.equal(callsTo(drawn, 'addSource').length, 2);
   });
 
-  it('redraws when the language changes, and resets to the preview for another venue', async (t) => {
-    const { drawn, root, $, act } = await openAndReady(t);
+  it('redraws when the language or venue changes, and removes the previous map', async (t) => {
+    const { drawn, root, act } = await wakeAndReady(t);
     await act(() => root.render(venueMap({ label: 'Mapa de Bowery Ballroom' })));
     await until(() => window.fakeVenueMaps.length === 2);
     assert.equal(drawn.removed, true);
     assert.equal(window.fakeVenueMaps[1].options.locale['Map.Title'], 'Mapa de Bowery Ballroom');
 
     await act(() => root.render(venueMap({ latitude: 36.12, longitude: -115.16 })));
+    await until(() => window.fakeVenueMaps.length === 3);
     assert.equal(window.fakeVenueMaps[1].removed, true);
-    assert.equal($('button')?.textContent, 'View Map');
+    assert.deepEqual(window.fakeVenueMaps[2].options.center, [-115.16, 36.12]);
   });
 
-  it("says so and keeps the Maps link when the library or style can't load", async (t) => {
+  it("stays on the static preview when MapLibre or the style can't load", async (t) => {
     t.mock.method(console, 'error', () => {});
     const missing = renderMap(t, venueMap({ script: '/no-such-library.mjs' }));
-    await missing.act(() => (missing.$('button') as HTMLButtonElement).click());
-    await until(() => missing.$('[role="status"]'));
-    assert.equal(missing.$('[role="status"]')?.textContent, words.failed);
-    assert.equal(missing.$('a')?.getAttribute('href'), mapsUrl);
+    await missing.act(() => window.dispatchEvent(new Event('scroll')));
+    await until(() => missing.$('img') !== null);
+    assert.equal(missing.$('img')?.getAttribute('src'), blankPreview);
+    assert.ok(missing.$(`a[href="${mapsUrl}"]`));
 
     const view = renderMap(t);
-    await view.act(() => (view.$('button') as HTMLButtonElement).click());
+    await view.act(() => window.dispatchEvent(new Event('keydown')));
     await until(() => window.fakeVenueMaps.length === 1);
     await view.act(() => window.fakeVenueMaps[0].fire('error', { error: new Error('No style') }));
-    assert.equal(view.$('[role="status"]')?.textContent, words.failed);
-    assert.equal(view.$('a')?.getAttribute('href'), mapsUrl);
+    assert.ok(view.$('img'));
+    assert.ok(view.$(`a[href="${mapsUrl}"]`));
   });
 
-  it('leaves the map up when only a tile fails after the style has loaded', async (t) => {
-    const { drawn, $, act } = await openAndReady(t);
+  it('leaves the interactive map up when only a tile fails after loading', async (t) => {
+    const { drawn, $, act } = await wakeAndReady(t);
     await act(() => drawn.fire('error', { error: new Error('No tile') }));
-    assert.equal($('[role="status"]'), null);
+    assert.equal($('img'), null);
   });
 });

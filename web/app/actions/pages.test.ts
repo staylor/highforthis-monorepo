@@ -820,6 +820,11 @@ describe('artists and venues', () => {
     assert.doesNotMatch(html, /maps\.googleapis\.com/);
     assert.match(
       html,
+      /<img [^>]*src="\/maps\/venue\/bowery-ballroom\/light\.webp\?at=40\.72000%2C-73\.99000"[^>]*width="300" height="300" alt="Map of Bowery Ballroom"/
+    );
+    assert.match(html, /© OpenStreetMap contributors/);
+    assert.match(
+      html,
       /href="https:\/\/maps\.apple\.com\/\?q=Bowery\+Ballroom&amp;ll=40\.72%2C-73\.99&amp;z=18"[^>]*>Open in Maps →</
     );
     assert.match(link(html, 'https://boweryballroom.com') ?? '', /Venue Website/);
@@ -927,8 +932,52 @@ describe('artists and venues', () => {
       const { status, html } = await page(routes.venue.href({ slug: bowery.slug }));
       assert.equal(status, 200);
       assert.ok(!html.includes(mapLibrary.script));
+      assert.doesNotMatch(html, /\/maps\/venue\//);
       assert.doesNotMatch(html, /maps\.apple\.com/);
     }
+  });
+
+  it('serves a 600x600 WebP venue map preview and rejects unknown themes or unplaced venues', async (t) => {
+    const emptyStyle = {
+      version: 8,
+      sources: {},
+      layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#f5f5f5' } }],
+    };
+    t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.startsWith('https://tiles.openfreemap.org/styles/')) {
+        return Response.json(emptyStyle);
+      }
+      const operation: Operation = JSON.parse(String(init?.body));
+      if (operation.operationName === 'VenueMap') {
+        const slug = operation.variables.slug;
+        if (slug === 'bowery-ballroom') {
+          return Response.json({
+            data: { venue: { coordinates: { latitude: 40.72, longitude: -73.99 } } },
+          });
+        }
+        return Response.json({
+          data: { venue: slug === 'unplaced' ? { coordinates: null } : null },
+        });
+      }
+      return Response.json({ data: {} });
+    });
+
+    const badTheme = await router.fetch(new URL('/maps/venue/bowery-ballroom/sepia.webp', origin));
+    assert.equal(badTheme.status, 404);
+    const missing = await router.fetch(new URL('/maps/venue/nope/light.webp', origin));
+    assert.equal(missing.status, 404);
+    const unplaced = await router.fetch(new URL('/maps/venue/unplaced/light.webp', origin));
+    assert.equal(unplaced.status, 404);
+
+    const response = await router.fetch(new URL('/maps/venue/bowery-ballroom/light.webp', origin));
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-type'), 'image/webp');
+    assert.equal(response.headers.get('cache-control'), 'public, max-age=86400');
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    // WebP files begin with "RIFF" ... "WEBP"
+    assert.equal(new TextDecoder().decode(bytes.subarray(0, 4)), 'RIFF');
+    assert.equal(new TextDecoder().decode(bytes.subarray(8, 12)), 'WEBP');
   });
 
   it("renders the 404 page for an artist or a venue that doesn't exist", async (t) => {

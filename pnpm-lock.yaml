@@ -278,6 +278,9 @@ importers:
       '@simplewebauthn/browser':
         specifier: 14.0.0
         version: 14.0.0
+      '@versatiles/svg-renderer':
+        specifier: 2.10.0
+        version: 2.10.0
       graphql:
         specifier: 16.15.0
         version: 16.15.0
@@ -3463,6 +3466,10 @@ packages:
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [win32]
+
+  '@versatiles/svg-renderer@2.10.0':
+    resolution: {integrity: sha512-oNnAlU7tZx2J4Ej5OAOQDWwz+NoRSfP9z3QI0oeIW1P+fC2aW0VGuff2YhxRxlww6hs+QKdzAnt5UxIvx/fcvA==}
+    engines: {node: '>= 22'}
 
   '@vitest/mocker@5.1.2':
     resolution: {integrity: sha512-UGc97wUIy0Ji2+9GxzHEJiOhiwkaukgE7VYcUNnjpX3sWnwQ8XogmNXX4WyOukxYgKb8Nh2XFa7KId0ZjpmVhQ==}
@@ -8632,6 +8639,10 @@ snapshots:
 
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
+
+  '@versatiles/svg-renderer@2.10.0':
+    dependencies:
+      '@types/geojson': 7946.0.16
 
   '@vitest/mocker@5.1.2(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))':
     dependencies:

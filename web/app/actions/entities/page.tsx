@@ -5,6 +5,7 @@ import { pointOf } from '#/lib/areas.ts';
 import { FORMATS } from '#/lib/locales.ts';
 import { mapLibrary, mapWords } from '#/lib/maplibre-bundle.ts';
 import { venueCapacity } from '#/lib/structured-data.ts';
+import { routes } from '#/routes.ts';
 import type { ArtistQuery, ShowsGrid_ShowsFragment, VenueQuery } from '#/types/graphql.ts';
 import { getApp } from '#/ui/app-context.tsx';
 import { ArtistLinks, Billing } from '#/ui/artist.tsx';
@@ -240,6 +241,25 @@ export function VenuePage(handle: Handle<{ data: VenueQuery }>) {
               library={mapLibrary}
               latitude={point.latitude}
               longitude={point.longitude}
+              preview={{
+                light: routes.venueMap.href(
+                  { slug: venue.slug, theme: 'light' },
+                  {
+                    searchParams: {
+                      at: `${point.latitude.toFixed(5)},${point.longitude.toFixed(5)}`,
+                    },
+                  }
+                ),
+                dark: routes.venueMap.href(
+                  { slug: venue.slug, theme: 'dark' },
+                  {
+                    searchParams: {
+                      at: `${point.latitude.toFixed(5)},${point.longitude.toFixed(5)}`,
+                    },
+                  }
+                ),
+              }}
+              priority={firstImage}
               mapsUrl={`https://maps.apple.com/?${new URLSearchParams({
                 q: venue.name,
                 ll: `${point.latitude},${point.longitude}`,
@@ -247,9 +267,7 @@ export function VenuePage(handle: Handle<{ data: VenueQuery }>) {
               })}`}
               words={{
                 ...mapWords(t, t('venues.map', { name: venue.name })),
-                viewMap: t('venues.viewMap'),
-                loading: t('map.loading'),
-                failed: t('venues.mapFailed'),
+                attribution: t('map.attribution'),
                 openInMaps: t('venues.openInMaps'),
               }}
             />
