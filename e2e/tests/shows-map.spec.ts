@@ -35,7 +35,7 @@ test('lists the venues when the map has nowhere to come from', async ({ page, up
   }
 });
 
-test('upgrades a venue page map to interactive MapLibre and falls back to the preview if tiles fail', async ({
+test('upgrades a venue page map to interactive MapLibre for a reader who goes to it, and falls back to the preview if the style fails', async ({
   page,
   upcoming,
 }) => {
@@ -43,7 +43,8 @@ test('upgrades a venue page map to interactive MapLibre and falls back to the pr
   await stubMap(page);
   await page.goto('/shows/map');
   await page.getByRole('main').getByRole('link', { name: venue }).click();
-  // Navigating from within the site activates MapLibre automatically
+  // The map is drawn for a reader who goes to use it: here, one whose mouse is over it
+  await page.getByRole('img', { name: `Map of ${venue}` }).hover();
   await expect(page.getByRole('region', { name: `Map of ${venue}` })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Zoom in' })).toBeVisible();
   await expect(page.getByRole('link', { name: /Open in Maps/ })).toBeVisible();
@@ -53,7 +54,7 @@ test('upgrades a venue page map to interactive MapLibre and falls back to the pr
   await expect(page.getByRole('region', { name: `Mapa de ${venue}` })).toBeVisible();
   await expect(page.getByRole('link', { name: /Abrir en Mapas/ })).toBeVisible();
 
-  // On a cold load where client tiles fail, the static preview and Open in Maps stay visible
+  // On a cold load where the map's style fails, the static preview and Open in Maps stay visible
   const venueUrl = page.url();
   await page.unroute('https://tiles.openfreemap.org/**');
   await page.route('https://tiles.openfreemap.org/**', (route) => route.abort());
@@ -67,14 +68,63 @@ test('upgrades a venue page map to interactive MapLibre and falls back to the pr
   const failedStyle = page.waitForEvent('requestfailed', (request) =>
     request.url().startsWith('https://tiles.openfreemap.org/styles/')
   );
+  const library: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/vendor/maplibre-gl')) library.push(request.url());
+  });
   await page.goto(venueUrl);
   await hydrated(page);
-  await expect(page.getByRole('img', { name: `Mapa de ${venue}` })).toBeVisible();
+  const preview = page.getByRole('img', { name: `Mapa de ${venue}` });
+  await expect(preview).toBeVisible();
+  // A reader who moves the mouse, scrolls and tabs through the rest of the page isn't sent MapLibre
   await page.mouse.move(10, 10);
+  await page.mouse.wheel(0, 300);
+  await page.keyboard.press('Tab');
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  );
+  expect(library).toEqual([]);
+  await preview.hover();
   await failedStyle;
+  expect(library).not.toEqual([]);
   await expect(page.locator('.maplibregl-map')).toHaveCount(0);
-  await expect(page.getByRole('img', { name: `Mapa de ${venue}` })).toBeVisible();
+  await expect(preview).toBeVisible();
   await expect(page.getByRole('link', { name: /Abrir en Mapas/ })).toBeVisible();
+
+  // A click on the preview tries again, once the style can come
+  await page.unroute('https://tiles.openfreemap.org/**');
+  await stubMap(page);
+  await preview.click();
+  await expect(page.getByRole('region', { name: `Mapa de ${venue}` })).toBeVisible();
+  await expect(preview).toHaveCount(0);
+});
+
+test("leaves out a venue's map when its preview failed before the page's scripts ran", async ({
+  page,
+  upcoming,
+}) => {
+  const venue = upcoming.venues[0];
+  await page.goto('/shows/map');
+  const href = await page.getByRole('main').getByRole('link', { name: venue }).getAttribute('href');
+
+  await page.route('**/maps/venue/**', (route) =>
+    route.fulfill({ status: 503, body: 'Map unavailable' })
+  );
+  // The page's scripts are held back until the picture has failed, so no script hears it fail
+  const scripts = Promise.withResolvers<void>();
+  await page.route('**/assets/**', async (route) => {
+    if (route.request().resourceType() === 'script') await scripts.promise;
+    await route.continue();
+  });
+  await page.goto(href!, { waitUntil: 'commit' });
+  const preview = page.locator(`img[alt="Map of ${venue}"]`);
+  await expect(preview).toHaveJSProperty('complete', true);
+  await expect(preview).toHaveJSProperty('naturalWidth', 0);
+  scripts.resolve();
+  await hydrated(page);
+  await expect(preview).toHaveCount(0);
+  await expect(page.getByRole('link', { name: '© OpenStreetMap contributors' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /Open in Maps/ })).toBeVisible();
 });
 
 test("sends a reader in the dark only a venue's dark map", async ({ page, upcoming }) => {

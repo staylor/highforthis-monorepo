@@ -36,14 +36,6 @@ interface VenueMapProps {
 }
 
 const SOURCE = 'venue';
-const INTERACTION_EVENTS = [
-  'pointermove',
-  'pointerdown',
-  'touchstart',
-  'wheel',
-  'scroll',
-  'keydown',
-] as const;
 
 /** Puts the venue's pin on the map. A style brings its own layers, so it's done again after each. */
 function addPin(map: MapLibreMap, longitude: number, latitude: number, dark: boolean) {
@@ -144,7 +136,7 @@ const openLink = css({
 /**
  * A venue's location: renders a crisp server-drawn OpenFreeMap preview immediately (with zero JS
  * on initial load), then seamlessly upgrades in place to an interactive MapLibre map once the
- * reader is active on the page. Always includes an "Open in Maps" link under the map.
+ * reader goes to use it. Always includes an "Open in Maps" link under the map.
  */
 export const VenueMap = clientEntry(
   import.meta.url,
@@ -161,8 +153,9 @@ export const VenueMap = clientEntry(
       handle.update();
     }
 
-    function activate() {
-      if (activated) return;
+    /** Draws the interactive map. A map that failed is only drawn again when it's asked for. */
+    function activate(again = false) {
+      if (activated && !(again && state === 'failed')) return;
       activated = true;
       state = 'loading';
       handle.update();
@@ -191,18 +184,26 @@ export const VenueMap = clientEntry(
       // The site's switch changes the map with the page
       followTheme(drawn, signal, currentDark);
 
+      let styled = false;
       drawn.on('style.load', () => {
+        styled = true;
         addPin(drawn, longitude, latitude, isDark());
       });
       // Reveal MapLibre once its first frame is painted so the static preview swaps seamlessly
-      const reveal = () => {
-        if (!signal.aborted && state === 'loading') become('ready');
+      const reveal = async () => {
+        if (signal.aborted || state !== 'loading') return;
+        // The preview's credit goes with it. A keyboard that was on it is put on the map.
+        const focused = container.parentElement?.contains(document.activeElement);
+        state = 'ready';
+        await handle.update();
+        if (focused && !signal.aborted) drawn.getCanvas().focus({ preventScroll: true });
       };
       drawn.on('load', reveal);
       drawn.on('idle', reveal);
-      // A tile that doesn't come leaves a gap. Without the style, stay on the static preview.
+      // A tile or a font that doesn't come leaves a gap. Without the style there's no map: stay on
+      // the static preview, where a click tries again.
       drawn.on('error', ({ error }) => {
-        if (!signal.aborted && state === 'loading') {
+        if (!signal.aborted && state === 'loading' && !styled) {
           console.error(error);
           become('failed');
         }
@@ -225,21 +226,14 @@ export const VenueMap = clientEntry(
       });
       theme.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
       signal.addEventListener('abort', () => theme.disconnect(), { once: true });
+    });
 
-      // Load MapLibre right away after in-site navigation; on a cold page load, wait until the
-      // reader moves, scrolls, touches, or presses a key so initial load stays off the main thread.
-      if (navigator.userActivation?.hasBeenActive) {
-        activate();
-        return;
-      }
-      const wake = new AbortController();
-      const trigger = () => {
-        wake.abort();
-        activate();
-      };
-      signal.addEventListener('abort', () => wake.abort(), { once: true });
-      for (const type of INTERACTION_EVENTS) {
-        window.addEventListener(type, trigger, { once: true, passive: true, signal: wake.signal });
+    // The server's picture can fail before the page's scripts are here to hear of it
+    const checkPreview = ref((node) => {
+      const picture = node as HTMLImageElement;
+      if (picture.complete && picture.naturalWidth === 0) {
+        previewFailed = true;
+        handle.update();
       }
     });
 
@@ -268,7 +262,24 @@ export const VenueMap = clientEntry(
 
       return (
         <div mix={wrapper}>
-          <div hidden={hideBox} mix={[box, watchPage, on('click', activate)]}>
+          <div
+            hidden={hideBox}
+            mix={[
+              box,
+              watchPage,
+              // MapLibre and the map's tiles are about half a megabyte to download, so they're for
+              // a reader who goes to use the map: a mouse moved over it, a tap, a second finger, or
+              // the keyboard's focus. A finger that lands on it on the way down the page isn't that.
+              on('pointermove', (event) => {
+                if (event.pointerType !== 'touch') activate();
+              }),
+              on('pointerdown', (event) => {
+                if (!event.isPrimary) activate();
+              }),
+              on('focusin', () => activate()),
+              on('click', () => activate(true)),
+            ]}
+          >
             {!mapVisible && (
               <>
                 {!previewFailed && (
@@ -282,6 +293,7 @@ export const VenueMap = clientEntry(
                     decoding={priority ? 'sync' : 'async'}
                     mix={[
                       previewImage,
+                      checkPreview,
                       on('error', () => {
                         previewFailed = true;
                         handle.update();

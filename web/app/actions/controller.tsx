@@ -56,6 +56,7 @@ import { withEveryShow } from './shows/lists.ts';
 import { robotsTemplate, sitemapEntries, sitemapTemplate } from './sitemap.ts';
 import {
   keptVenueMap,
+  namesVenueMap,
   parseVenueMapTheme,
   readerMapTheme,
   renderVenueMapImage,
@@ -482,8 +483,10 @@ export default createController(routes, {
       if (!theme) {
         return new Response('Not Found', { status: 404 });
       }
+      const search = context.url.searchParams;
       // The page's own preview is already drawn, or being drawn, by the time the browser asks
-      let preview = keptVenueMap(theme, context.url.searchParams.get('at'));
+      let preview = keptVenueMap(theme, search);
+      let lasting = Boolean(preview);
       if (!preview) {
         const data = await context.gql.query<VenueMapQuery>(venueMapQuery, {
           slug: context.params.slug,
@@ -492,13 +495,17 @@ export default createController(routes, {
         if (!point) {
           return new Response('Not Found', { status: 404 });
         }
+        lasting = namesVenueMap(search, point);
         preview = renderVenueMapImage(point.latitude, point.longitude, theme);
       }
       try {
         const webp = await preview;
         return new Response(Buffer.from(webp), {
           headers: {
-            'Cache-Control': 'public, max-age=86400',
+            // Another URL for the venue, as one from before it moved, has today's map for a day
+            'Cache-Control': lasting
+              ? 'public, max-age=31536000, immutable'
+              : 'public, max-age=86400',
             'Content-Type': 'image/webp',
           },
         });

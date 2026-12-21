@@ -821,7 +821,7 @@ describe('artists and venues', () => {
     assert.doesNotMatch(html, /maps\.googleapis\.com/);
     assert.match(
       html,
-      /<img [^>]*src="\/maps\/venue\/bowery-ballroom\/light\.webp\?at=40\.72000%2C-73\.99000"[^>]*width="300" height="300" alt="Map of Bowery Ballroom"/
+      /<img [^>]*src="\/maps\/venue\/bowery-ballroom\/light\.webp\?at=40\.72000%2C-73\.99000&amp;v=1"[^>]*width="300" height="300" alt="Map of Bowery Ballroom"/
     );
     assert.match(html, /© OpenStreetMap contributors/);
     assert.match(
@@ -1009,13 +1009,31 @@ describe('artists and venues', () => {
     assert.equal(kept.status, 200);
     assert.deepEqual(new Uint8Array(await kept.arrayBuffer()), bytes);
     assert.equal(lookups, 3);
-    // Coordinates that no venue has are never drawn: the venue's own are looked up
+    // That URL is this map's alone, so the browser and the CDN keep it, through a deploy too
+    const lasting = 'public, max-age=31536000, immutable';
+    assert.equal(kept.headers.get('cache-control'), lasting);
+    // As they do one this server hasn't drawn yet, which is every map after a deploy
+    const fresh = await router.fetch(
+      new URL(venueMapUrl('bowery-ballroom', 'dark', drawn), origin)
+    );
+    assert.equal(fresh.status, 200);
+    assert.equal(fresh.headers.get('cache-control'), lasting);
+    assert.equal(lookups, 4);
+    // Coordinates that no venue has are never drawn: the venue's own are looked up, and that URL
+    // has their map for a day
     const elsewhere = { latitude: 51.5, longitude: -0.12 };
     const moved = await router.fetch(
       new URL(venueMapUrl('bowery-ballroom', 'light', elsewhere), origin)
     );
     assert.deepEqual(new Uint8Array(await moved.arrayBuffer()), bytes);
-    assert.equal(lookups, 4);
+    assert.equal(moved.headers.get('cache-control'), 'public, max-age=86400');
+    assert.equal(lookups, 5);
+    // So does a URL from before previews were drawn as they are now
+    const before = new URL(venueMapUrl('bowery-ballroom', 'light', drawn), origin);
+    before.searchParams.set('v', '0');
+    const old = await router.fetch(before);
+    assert.equal(old.headers.get('cache-control'), 'public, max-age=86400');
+    assert.equal(lookups, 6);
     const nowhere = await router.fetch(new URL(venueMapUrl('nope', 'light', elsewhere), origin));
     assert.equal(nowhere.status, 404);
   });
