@@ -16,7 +16,6 @@ import {
 } from '#/actions/render-page.tsx';
 import { showsMapPreviewUrls, warmShowsMap } from '#/actions/shows-map.ts';
 import { readerMapTheme } from '#/actions/venue-map.ts';
-import { areasOf } from '#/lib/areas.ts';
 import type { SiteTFunction } from '#/lib/i18n.ts';
 import { monthFrom } from '#/lib/month.ts';
 import { artworkImage, ogCardImage } from '#/lib/shared-images.ts';
@@ -55,7 +54,7 @@ import {
   showsHistoryQuery,
 } from './history.tsx';
 import { everyUpcomingShow } from './lists.ts';
-import { MapPage, showsMapPins, venuesWithShows } from './map.tsx';
+import { MapPage, showsMapSnapshot, venuesWithShows } from './map.tsx';
 import { LEADERS, StatsPage, showStatsQuery } from './stats.tsx';
 
 const showQuery = gql`
@@ -202,10 +201,9 @@ export default createController(routes.shows, {
         const site = siteUrl(context, root);
         const title = t('shows.map');
         const mapTheme = readerMapTheme(context.request);
-        const bounds = areasOf(venues).find((area) => area.bounds)?.bounds;
-        const pins = showsMapPins(venues);
-        const preview = bounds ? showsMapPreviewUrls(bounds, pins)[mapTheme] : undefined;
-        if (bounds) warmShowsMap(bounds, pins, mapTheme, context.request);
+        const snapshot = showsMapSnapshot(venues);
+        const preview = snapshot && showsMapPreviewUrls(snapshot.bounds, snapshot.pins)[mapTheme];
+        if (snapshot) warmShowsMap(snapshot.bounds, snapshot.pins, mapTheme, context.request);
         return renderPage(context, <MapPage venues={venues} dark={mapTheme === 'dark'} />, {
           title,
           description: t('shows.mapDescription'),

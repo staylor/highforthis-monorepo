@@ -14,6 +14,7 @@ const { assets } = await import('./app/assets.ts');
 const { router } = await import('./app/router.ts');
 const { rememberClientAddress } = await import('./app/lib/client.ts');
 const { logger } = await import('./app/lib/logger.ts');
+const { keepShowsMapDrawn } = await import('./app/actions/shows/map-ahead.ts');
 
 const httpLogger = createHttpLogger(logger);
 
@@ -73,6 +74,9 @@ server.listen(port, () => {
       .catch((error) => logger.error({ err: error }, 'HMR runtime failed to load'));
   }
   logger.info({ port: hmrProxyPort ?? port }, 'Web server ready');
+  // Only on the live site: elsewhere, such as in the end-to-end tests, a preview is drawn when it's
+  // asked for
+  if (behindRailway) void keepShowsMapDrawn();
 });
 
 let shuttingDown = false;
