@@ -12,6 +12,8 @@ import type { MapTheme } from '@highforthis/shared/venue-map';
 import { turns } from '#/lib/turns.ts';
 import { routes } from '#/routes.ts';
 
+import { selectBundledFonts } from './fonts.ts';
+
 // Light and dark × mobile and desktop for a few recent snapshots of the upcoming shows
 const MAX_CACHED = 24;
 const RENDERER_MAX_AGE_MS = 60 * 60_000;
@@ -107,6 +109,8 @@ export function renderShowsMapImage(
   theme: MapTheme,
   size: ShowsMapPreviewSize
 ): Promise<Uint8Array> {
+  // Its pins have words on them: the shows' counts and the venues' names
+  selectBundledFonts();
   const hash = showsMapHash(bounds, pins);
   const key = `${size}:${theme}:${hash}`;
   let pending = kept(key);

@@ -1519,6 +1519,33 @@ describe('the map', () => {
     assert.equal(outdated.headers.get('cache-control'), 'public, max-age=300');
   });
 
+  // fontconfig reads its fonts once, when the process first draws words. A preview drawn before
+  // any share card without the cards' font would leave both with empty boxes for letters, on a
+  // server that has no fonts of its own.
+  it("draws the shows map's words in the font the share cards bring", async (t) => {
+    const keys = ['FONTCONFIG_FILE', 'PANGOCAIRO_BACKEND'] as const;
+    const saved = keys.map((key) => [key, process.env[key]] as const);
+    t.after(() => {
+      for (const [key, value] of saved) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    });
+    for (const key of keys) delete process.env[key];
+    t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).startsWith('https://tiles.openfreemap.org/styles/')) {
+        return Response.json({ version: 8, sources: {}, layers: [] });
+      }
+      const operation: Operation = JSON.parse(String(init?.body));
+      return Response.json({ data: operation.operationName === 'ShowsMap' ? ShowsMap : {} });
+    });
+
+    const response = await router.fetch(new URL('/maps/shows/mobile/light.webp', origin));
+    assert.equal(response.status, 200);
+    assert.match(process.env.FONTCONFIG_FILE ?? '', /\/og-fonts\/fonts\.conf$/);
+    assert.equal(process.env.PANGOCAIRO_BACKEND, 'fontconfig');
+  });
+
   it("is in the page's language", async (t) => {
     stubGraphQL(t, { App, ShowsMap });
     const { html } = await page(routes.fr.shows.map.href());
