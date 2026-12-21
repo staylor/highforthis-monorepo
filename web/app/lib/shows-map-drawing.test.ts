@@ -1,0 +1,196 @@
+import * as assert from 'remix/assert';
+import { describe, it, type TestContext } from 'remix/test';
+import sharp from 'sharp';
+
+import { renderShowsMapImage } from '#/actions/shows-map.ts';
+import {
+  pinLayers,
+  SHOWS_MAP_FRAMES,
+  showsMapFrames,
+  type ShowsMapPin,
+} from '#/ui/public/shows-map-pins.ts';
+
+import { clustersAt, drawShowsMap, viewOf } from './shows-map-drawing.ts';
+
+const bowery = { name: 'Bowery Ballroom', latitude: 40.7204, longitude: -73.9934, shows: 3 };
+const mercury = { name: 'Mercury Lounge', latitude: 40.7222, longitude: -73.9867, shows: 2 };
+const kings = { name: 'Kings Theatre', latitude: 40.6461, longitude: -73.9574, shows: 4 };
+const metLife = { name: 'MetLife Stadium', latitude: 40.8135, longitude: -74.0745, shows: 8 };
+const bounds = [-74.0745, 40.6461, -73.9574, 40.8135] as const;
+
+/** Where a place is in a frame that's looking from `view`, in pixels from its middle */
+function placeIn(view: ReturnType<typeof viewOf>, { longitude, latitude }: ShowsMapPin) {
+  const world = 512 * 2 ** view.zoom;
+  const y = (degrees: number) =>
+    Math.log(Math.tan(Math.PI / 4 + (degrees * Math.PI) / 360)) / (2 * Math.PI);
+  return {
+    x: ((longitude - view.center[0]) / 360) * world,
+    y: (y(view.center[1]) - y(latitude)) * world,
+  };
+}
+
+/** The radius `circle-radius` has for a pin with this many shows */
+const radiusOf = (shows: number) => 13 + (15 * (Math.sqrt(shows) - 1)) / 9;
+
+/** A map with nothing on it but the pins, whose letters are all blank */
+function stubMap(t: TestContext, glyphs = () => new Response(new Uint8Array())) {
+  t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL) =>
+    String(input).startsWith('https://tiles.openfreemap.org/styles/')
+      ? Response.json({
+          version: 8,
+          glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+          sources: {},
+          layers: [
+            { id: 'background', type: 'background', paint: { 'background-color': '#f5f5f5' } },
+          ],
+        })
+      : glyphs()
+  );
+}
+
+describe('viewOf', () => {
+  it('has every pin in every frame, with room around it, at the narrowest the page makes it', () => {
+    for (const name of SHOWS_MAP_FRAMES) {
+      const { narrowest, height } = showsMapFrames[name];
+      const view = viewOf(bounds, name);
+      for (const pin of [kings, metLife]) {
+        const { x, y } = placeIn(view, pin);
+        // Half of a name of 7 ems, and its halo
+        assert.ok(Math.abs(x) <= narrowest / 2 - 43.5, `${pin.name} is ${x} across in ${name}`);
+        assert.ok(y >= 39 - height / 2, `${pin.name} is ${y} down in ${name}`);
+        // Its name goes under it, and the map's credits under that
+        assert.ok(y <= height / 2 - 71, `${pin.name} is ${y} down in ${name}`);
+      }
+    }
+  });
+
+  it("doesn't go nearer to a single venue than the streets around it", () => {
+    const { longitude, latitude } = bowery;
+    const view = viewOf([longitude, latitude, longitude, latitude], 'phone');
+    assert.equal(view.zoom, 13);
+    const { x, y } = placeIn(view, bowery);
+    assert.equal(x, 0);
+    assert.ok(Math.abs(y) < 20, `It's ${y} down`);
+  });
+});
+
+describe('clustersAt', () => {
+  const shows = (zoom: number) =>
+    clustersAt([bowery, mercury, kings], zoom)
+      .map(({ properties }) => [properties?.shows, properties?.name])
+      .sort();
+
+  it('makes one pin of venues that are on top of each other, with all their shows', () => {
+    assert.deepEqual(shows(10.4), [
+      [4, 'Kings Theatre'],
+      [5, undefined],
+    ]);
+  });
+
+  it('takes them apart nearer to, at the zoom MapLibre does', () => {
+    assert.equal(shows(11.9).length, 2);
+    assert.equal(shows(12).length, 3);
+    assert.deepEqual(shows(14), [
+      [2, 'Mercury Lounge'],
+      [3, 'Bowery Ballroom'],
+      [4, 'Kings Theatre'],
+    ]);
+  });
+});
+
+describe('pinLayers', () => {
+  it('gives the numbers their place first, then the names, and neither what is under a pin', () => {
+    const layers = pinLayers('venues', false);
+    // A map places its words from the last layer to the first
+    assert.deepEqual(
+      layers.map(({ id }) => id),
+      ['venue-pins', 'venue-room', 'venue-names', 'venue-counts']
+    );
+    const layouts = new Map(layers.map(({ id, layout }) => [id, JSON.stringify(layout)]));
+    assert.doesNotMatch(layouts.get('venue-names')!, /overlap|ignore-placement/);
+    for (const id of ['venue-room', 'venue-counts']) {
+      assert.doesNotMatch(layouts.get(id)!, /ignore-placement/);
+    }
+  });
+});
+
+describe('drawShowsMap', () => {
+  it("draws the pins at twice the frame's size, each where it is and as big as MapLibre has it", async (t) => {
+    stubMap(t);
+    for (const name of SHOWS_MAP_FRAMES) {
+      const frame = showsMapFrames[name];
+      const view = viewOf(bounds, name);
+      const avif = await drawShowsMap([kings, metLife], view, name, 'light');
+      const { data, info } = await sharp(avif)
+        .removeAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      assert.deepEqual([info.width, info.height], [frame.width * 2, frame.height * 2]);
+
+      const isPink = (x: number, y: number) => {
+        const [red, green] = data.subarray((y * info.width + x) * 3);
+        return red > 150 && green < 60;
+      };
+      for (const pin of [kings, metLife]) {
+        const { x, y } = placeIn(view, pin);
+        const row = Math.round(info.height / 2 + y * 2);
+        const middle = Math.round(info.width / 2 + x * 2);
+        const radius = radiusOf(pin.shows) * 2;
+        for (const [away, pink] of [
+          [0, true],
+          [radius - 3, true],
+          [radius + 3, false],
+        ] as const) {
+          for (const side of [-1, 1]) {
+            const column = Math.round(middle + away * side);
+            assert.equal(isPink(column, row), pink, `${pin.name} at ${away * side} in ${name}`);
+          }
+        }
+      }
+    }
+  });
+
+  it('draws one pin for venues that are on top of each other', async (t) => {
+    stubMap(t);
+    const view = viewOf(bounds, 'desktop');
+    const avif = await drawShowsMap([bowery, mercury], view, 'desktop', 'light');
+    const data = await sharp(avif).removeAlpha().raw().toBuffer();
+    let pink = 0;
+    for (let at = 0; at < data.length; at += 3) {
+      if (data[at] > 150 && data[at + 1] < 60) pink++;
+    }
+    const area = Math.PI * (radiusOf(bowery.shows + mercury.shows) * 2) ** 2;
+    assert.ok(Math.abs(pink / area - 1) < 0.05, `${pink} pixels of a pin of ${area}`);
+  });
+
+  it('is drawn for each frame from its own view', async (t) => {
+    stubMap(t);
+    for (const name of SHOWS_MAP_FRAMES) {
+      const asked = await renderShowsMapImage(bounds, [kings, metLife], 'light', name);
+      const drawn = await drawShowsMap([kings, metLife], viewOf(bounds, name), name, 'light');
+      assert.ok(drawn.equals(asked), name);
+    }
+  });
+
+  it('is in the dark for a reader who is', async (t) => {
+    stubMap(t);
+    const styles: string[] = [];
+    const stubbed = globalThis.fetch;
+    t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL) => {
+      if (String(input).includes('/styles/')) styles.push(String(input));
+      return stubbed(input);
+    });
+    await drawShowsMap([bowery], viewOf(bounds, 'small'), 'small', 'dark');
+    assert.deepEqual(styles, ['https://tiles.openfreemap.org/styles/dark']);
+  });
+
+  // The server may have no fonts of its own, which leaves boxes for the letters of any words that
+  // aren't drawn from the map's
+  it("fails without the map's font, or its style", async (t) => {
+    const draw = () => drawShowsMap([bowery], viewOf(bounds, 'small'), 'small', 'light');
+    stubMap(t, () => new Response('', { status: 404 }));
+    await assert.rejects(draw, /glyphs/);
+    t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 503 }));
+    await assert.rejects(draw, /503/);
+  });
+});

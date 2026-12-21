@@ -13,8 +13,10 @@ import {
   type Locale,
 } from '#/lib/locales.ts';
 import { mapLibrary } from '#/lib/maplibre-bundle.ts';
+import { viewOf } from '#/lib/shows-map-drawing.ts';
 import { router } from '#/router.ts';
 import { routes } from '#/routes.ts';
+import { SHOWS_MAP_FRAMES, showsMapFrames } from '#/ui/public/shows-map-pins.ts';
 
 const origin = 'http://localhost';
 const storage = 'https://storage.googleapis.com/wonderboymusic';
@@ -1432,10 +1434,16 @@ describe('the map', () => {
     assert.match(link(html, '/venue/sphere') ?? '', /Sphere/);
     // A button for each area, the static preview picture, and what the browser draws the map with
     assert.match(textOf(html), /New York \(2\) Las Vegas \(1\)/);
-    assert.match(html, /<img [^>]*src="\/maps\/shows\/desktop\/light\.webp\?h=[^"&]+&amp;v=1"/);
-    assert.match(
-      html,
-      /<source media="\(width &lt; 36rem\)" srcset="\/maps\/shows\/mobile\/light\.webp\?h=[^"&]+&amp;v=1"/
+    assert.match(html, /<img [^>]*src="\/maps\/shows\/desktop\/light\.avif\?h=[^"&]+&amp;v=2"/);
+    const sources = html.matchAll(
+      /<source media="([^"]+)" srcset="\/maps\/shows\/(\w+)\/light\.avif\?h=[^"&]+&amp;v=2 2x"/g
+    );
+    assert.deepEqual(
+      Array.from(sources, ([, media, frame]) => [
+        frame,
+        media.replaceAll('&lt;', '<').replaceAll('&gt;', '>'),
+      ]),
+      Object.entries(showsMapFrames).map(([frame, { media }]) => [frame, media])
     );
     assert.equal(link(html, 'https://openmaptiles.org/'), '© OpenMapTiles');
     assert.equal(
@@ -1445,24 +1453,45 @@ describe('the map', () => {
     assert.ok(html.includes(mapLibrary.script));
   });
 
+  it('has where to look from for each frame, which is where its preview is drawn from', async (t) => {
+    const kings = {
+      ...ballroom,
+      id: 'v3',
+      name: 'Kings Theatre',
+      slug: 'kings-theatre',
+      coordinates: { latitude: 40.65, longitude: -73.96 },
+    };
+    const edges = [
+      at(ballroom, 's1', { localDate: '2030-06-14' }, [wilco]),
+      at(kings, 's2', { localDate: '2030-06-15' }, [spoon]),
+    ];
+    stubGraphQL(t, { App, ShowsMap: { shows: { edges, pageInfo: {} } } });
+    const { html } = await page(routes.shows.map.href());
+    for (const frame of SHOWS_MAP_FRAMES) {
+      const view = viewOf([-73.99, 40.65, -73.96, 40.72], frame);
+      assert.ok(html.includes(`"${frame}":${JSON.stringify(view)}`), frame);
+    }
+  });
+
   it('starts the shows map preview in the dark for a reader whose last page was', async (t) => {
     stubGraphQL(t, { App, ShowsMap });
     const path = routes.shows.map.href();
     const light = (await page(path)).html;
-    assert.match(light, /rel="preload" as="image" href="\/maps\/shows\/mobile\/light\.webp\?/);
-    assert.match(light, /<img [^>]*src="\/maps\/shows\/desktop\/light\.webp\?/);
+    assert.match(light, /rel="preload" as="image" href="\/maps\/shows\/phone\/light\.avif\?/);
+    assert.match(light, /<img [^>]*src="\/maps\/shows\/desktop\/light\.avif\?/);
 
     const dark = await router.fetch(
       new Request(new URL(path, origin), { headers: { cookie: 'darkMode=1' } })
     );
     const darkHtml = await dark.text();
-    assert.match(darkHtml, /rel="preload" as="image" href="\/maps\/shows\/mobile\/dark\.webp\?/);
-    assert.match(darkHtml, /<img [^>]*src="\/maps\/shows\/desktop\/dark\.webp\?/);
+    assert.match(darkHtml, /rel="preload" as="image" href="\/maps\/shows\/phone\/dark\.avif\?/);
+    assert.match(darkHtml, /<img [^>]*src="\/maps\/shows\/desktop\/dark\.avif\?/);
   });
 
-  it('serves WebP shows map previews and rejects unknown sizes, themes, or empty maps', async (t) => {
+  it('serves AVIF shows map previews and rejects unknown frames, themes, or empty maps', async (t) => {
     const emptyStyle = {
       version: 8,
+      glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
       sources: {},
       layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#f5f5f5' } }],
     };
@@ -1471,6 +1500,9 @@ describe('the map', () => {
       const url = String(input);
       if (url.startsWith('https://tiles.openfreemap.org/styles/')) {
         return Response.json(emptyStyle);
+      }
+      if (url.startsWith('https://tiles.openfreemap.org/fonts/')) {
+        return new Response(new Uint8Array());
       }
       const operation: Operation = JSON.parse(String(init?.body));
       if (operation.operationName === 'ShowsMap') {
@@ -1483,37 +1515,33 @@ describe('the map', () => {
       return Response.json({ data: {} });
     });
 
-    assert.equal((await router.fetch(new URL('/maps/shows/huge/light.webp', origin))).status, 404);
-    assert.equal(
-      (await router.fetch(new URL('/maps/shows/mobile/sepia.webp', origin))).status,
-      404
-    );
+    assert.equal((await router.fetch(new URL('/maps/shows/huge/light.avif', origin))).status, 404);
+    assert.equal((await router.fetch(new URL('/maps/shows/phone/sepia.avif', origin))).status, 404);
 
     // Rendering /shows/map remembers the current snapshot hash so the preview request skips GraphQL
     const { html } = await page(routes.shows.map.href());
-    const match = html.match(/src="(\/maps\/shows\/desktop\/light\.webp\?h=[^"&]+&amp;v=1)"/);
+    const match = html.match(/src="(\/maps\/shows\/desktop\/light\.avif\?h=[^"&]+&amp;v=2)"/);
     assert.ok(match);
     const previewPath = match[1].replaceAll('&amp;', '&');
     const lookupsAfterPage = lookups;
 
     const cached = await router.fetch(new URL(previewPath, origin));
     assert.equal(cached.status, 200);
-    assert.equal(cached.headers.get('content-type'), 'image/webp');
+    assert.equal(cached.headers.get('content-type'), 'image/avif');
     assert.equal(cached.headers.get('cache-control'), 'public, max-age=31536000, immutable');
     assert.equal(lookups, lookupsAfterPage);
     const bytes = new Uint8Array(await cached.arrayBuffer());
-    assert.equal(new TextDecoder().decode(bytes.subarray(0, 4)), 'RIFF');
-    assert.equal(new TextDecoder().decode(bytes.subarray(8, 12)), 'WEBP');
+    assert.equal(new TextDecoder().decode(bytes.subarray(4, 12)), 'ftypavif');
 
     // A request without a hash looks up current shows and caches briefly
-    const unhashed = await router.fetch(new URL('/maps/shows/mobile/dark.webp', origin));
+    const unhashed = await router.fetch(new URL('/maps/shows/phone/dark.avif', origin));
     assert.equal(unhashed.status, 200);
     assert.equal(unhashed.headers.get('cache-control'), 'public, max-age=300');
     assert.equal(lookups, lookupsAfterPage + 1);
 
     // A new drawing of the same pins cannot be cached for a year under an older version.
     const previous = new URL(previewPath, origin);
-    previous.searchParams.set('v', '0');
+    previous.searchParams.set('v', '1');
     const outdated = await router.fetch(previous);
     assert.equal(outdated.status, 200);
     assert.equal(outdated.headers.get('cache-control'), 'public, max-age=300');
@@ -1540,7 +1568,7 @@ describe('the map', () => {
       return Response.json({ data: operation.operationName === 'ShowsMap' ? ShowsMap : {} });
     });
 
-    const response = await router.fetch(new URL('/maps/shows/mobile/light.webp', origin));
+    const response = await router.fetch(new URL('/maps/shows/phone/light.avif', origin));
     assert.equal(response.status, 200);
     assert.match(process.env.FONTCONFIG_FILE ?? '', /\/og-fonts\/fonts\.conf$/);
     assert.equal(process.env.PANGOCAIRO_BACKEND, 'fontconfig');

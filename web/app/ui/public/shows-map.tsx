@@ -7,12 +7,21 @@ import {
   loadMapLibre,
   mapFrame,
   mapLocale,
-  PINK,
   styleFor,
   type MapLibrary,
   type MapWords,
 } from './map.ts';
-import { merge, quietButton, text } from './styles.ts';
+import {
+  pinClusters,
+  pinFeatures,
+  pinLayers,
+  PINS,
+  SHOWS_MAP_FRAMES,
+  showsMapFrames,
+  type MapView,
+  type ShowsMapFrame,
+} from './shows-map-pins.ts';
+import { merge, quietButton, text, type Styles } from './styles.ts';
 
 /** A venue's pin, and what it opens */
 export interface MapVenue {
@@ -24,18 +33,13 @@ export interface MapVenue {
   shows: { date: string; name: string; href: string }[];
 }
 
-interface ShowsMapPreview {
-  light: { mobile: string; desktop: string };
-  dark: { mobile: string; desktop: string };
-}
-
 interface ShowsMapProps {
   library: MapLibrary;
   venues: MapVenue[];
-  /** The parts of the country to go between. The map opens at the first. */
-  areas: { label: string; bounds: [number, number, number, number] }[];
-  /** Server-rendered OpenFreeMap previews shown until MapLibre draws its first frame. */
-  preview: ShowsMapPreview;
+  /** The parts of the country to go between, and where from. The map opens at the first. */
+  areas: { label: string; views: Record<ShowsMapFrame, MapView> }[];
+  /** The server's pictures of the first area, which the page has until MapLibre has drawn it */
+  preview: Record<'light' | 'dark', Record<ShowsMapFrame, string>>;
   /** Whether the reader's last page was in dark mode, matching the darkMode cookie. */
   dark?: boolean;
   words: MapWords & {
@@ -48,8 +52,10 @@ interface ShowsMapProps {
 }
 
 const SOURCE = 'venues';
-const PINS = 'venue-pins';
-const FIT = { padding: 56, maxZoom: 13 };
+
+/** The frame the page has the map in at its width now */
+const currentFrame = () =>
+  SHOWS_MAP_FRAMES.find((frame) => matchMedia(showsMapFrames[frame].media).matches) ?? 'desktop';
 
 function link(href: string, words: string) {
   const anchor = document.createElement('a');
@@ -77,69 +83,17 @@ function venueCard({ name, href, place, shows }: MapVenue) {
   return card;
 }
 
-const pins = (venues: MapVenue[]) => ({
-  type: 'FeatureCollection' as const,
-  features: venues.map(({ name, latitude, longitude, shows }, index) => ({
-    type: 'Feature' as const,
-    properties: { index, name, shows: shows.length },
-    geometry: { type: 'Point' as const, coordinates: [longitude, latitude] },
-  })),
-});
-
 /** Puts the venues on the map. A style brings its own layers, so it's done again after each. */
 function addPins(map: MapLibreMap, venues: MapVenue[], dark: boolean) {
   map.addSource(SOURCE, {
     type: 'geojson',
-    data: pins(venues),
-    // Pins that would be on top of each other are one, with all their shows
+    data: pinFeatures(venues.map((venue) => ({ ...venue, shows: venue.shows.length }))),
     cluster: true,
-    clusterRadius: 40,
-    clusterMaxZoom: 16,
+    clusterRadius: pinClusters.radius,
+    clusterMaxZoom: pinClusters.maxZoom,
     clusterProperties: { shows: ['+', ['get', 'shows']] },
   });
-  map.addLayer({
-    id: PINS,
-    type: 'circle',
-    source: SOURCE,
-    paint: {
-      'circle-color': PINK,
-      'circle-radius': ['interpolate', ['linear'], ['sqrt', ['get', 'shows']], 1, 13, 10, 28],
-      'circle-stroke-color': dark ? '#0a0a0a' : '#fff',
-      'circle-stroke-width': 2,
-    },
-  });
-  map.addLayer({
-    id: 'venue-counts',
-    type: 'symbol',
-    source: SOURCE,
-    layout: {
-      'text-field': ['to-string', ['get', 'shows']],
-      'text-font': ['Noto Sans Bold'],
-      'text-size': 13,
-      'text-allow-overlap': true,
-      'text-ignore-placement': true,
-    },
-    paint: { 'text-color': '#fff' },
-  });
-  map.addLayer({
-    id: 'venue-names',
-    type: 'symbol',
-    source: SOURCE,
-    filter: ['!', ['has', 'point_count']],
-    layout: {
-      'text-field': ['get', 'name'],
-      'text-font': ['Noto Sans Bold'],
-      'text-size': 12,
-      'text-anchor': 'top',
-      'text-offset': [0, 1.5],
-      'text-max-width': 9,
-    },
-    paint: {
-      'text-color': dark ? '#fff' : '#171717',
-      'text-halo-color': dark ? '#0a0a0a' : '#fff',
-      'text-halo-width': 1.5,
-    },
-  });
+  for (const layer of pinLayers(SOURCE, dark)) map.addLayer(layer);
 }
 
 const bar = css({
@@ -152,15 +106,18 @@ const bar = css({
 });
 const areaButton = css(merge(quietButton, { '&:disabled': { cursor: 'default', opacity: 0.6 } }));
 
-// The preload, picture and map frame must agree on which fitted view the reader sees.
-export const showsMapMedia = { mobile: '(width < 36rem)', desktop: '(width >= 36rem)' } as const;
+/** Styles for each of the map's frames, at the widths of the page that have it */
+const inEachFrame = (styles: (frame: { width: number; height: number }) => Styles) =>
+  Object.fromEntries(
+    Object.values(showsMapFrames).map((frame) => [`@media ${frame.media}`, styles(frame)])
+  ) as Styles;
 
 const box = css({
   position: 'relative',
   overflow: 'hidden',
   width: '100%',
-  aspectRatio: '960 / 540',
-  [`@media ${showsMapMedia.mobile}` as const]: { aspectRatio: '380 / 500' },
+  // As wide as its picture at most, with the border
+  ...inEachFrame(({ width, height }) => ({ height: `${height}px`, maxWidth: `${width + 2}px` })),
   border: '1px solid var(--card-border)',
   borderRadius: '0.75rem',
   backgroundColor: 'light-dark(var(--neutral-100), var(--surface-dark-card))',
@@ -168,17 +125,22 @@ const box = css({
   '&[hidden]': { display: 'none' },
 });
 
+// The middle of the picture is the middle of the frame, which cuts off what there's no room for
 const previewPicture = css({
-  display: 'block',
-  width: '100%',
-  height: '100%',
+  position: 'absolute',
+  inset: 0,
+  display: 'grid',
+  gridTemplate: '100% / 100%',
+  placeItems: 'center',
 });
 
 const previewImage = css({
-  display: 'block',
-  width: '100%',
-  height: '100%',
-  objectFit: 'contain',
+  // The picture's sources are in the grid too, and would otherwise have this cell
+  gridArea: '1 / 1',
+  maxWidth: 'none',
+  ...inEachFrame(({ width, height }) => ({ width: `${width}px`, height: `${height}px` })),
+  // It keeps its size too when the page goes to another frame, until that one's picture is there
+  objectFit: 'none',
 });
 
 const attribution = css({
@@ -246,9 +208,10 @@ const frame = css(
 const failure = css({ ...text.sm, color: 'var(--muted)' });
 
 /**
- * The venues with shows coming up, each a pin with how many it has. Renders a crisp server-drawn
- * OpenFreeMap preview immediately (with zero MapLibre JS on initial load), then seamlessly upgrades
- * in place to an interactive MapLibre map once the reader interacts with the map or picks an area.
+ * The venues with shows coming up, each a pin with how many it has. It starts as a picture the
+ * server drew, without any of MapLibre, which takes its place once the reader goes to use the map or
+ * picks an area. MapLibre draws the same pins (shows-map-pins.ts) from the same place, so nothing
+ * moves when it does.
  * The pins are drawn on a canvas, which a keyboard or screen reader can't get at, so the page lists
  * the same venues under it.
  */
@@ -260,7 +223,7 @@ export const ShowsMap = clientEntry(
     let activated = false;
     let state: 'idle' | 'loading' | 'ready' | 'failed' = 'idle';
     let previewFailed = false;
-    let targetBounds: [number, number, number, number] | undefined;
+    let target: ShowsMapProps['areas'][number] | undefined;
 
     function become(next: typeof state) {
       state = next;
@@ -268,12 +231,17 @@ export const ShowsMap = clientEntry(
     }
 
     /** Activates interactive MapLibre; retries after a failure only when explicitly requested. */
-    function activate(again = false, bounds?: [number, number, number, number]) {
-      if (bounds) {
-        targetBounds = bounds;
-        // Once constructed, the map can move even while its tiles are loading.
-        if (map && (state === 'ready' || state === 'loading')) {
-          map.fitBounds(bounds, FIT);
+    function activate(again = false, area?: ShowsMapProps['areas'][number]) {
+      if (area) {
+        target = area;
+        // Once constructed, the map can move even while its tiles are loading. The preview is over
+        // it until then, so there's no journey to show.
+        if (map && state === 'ready') {
+          map.flyTo(area.views[currentFrame()]);
+          return;
+        }
+        if (map && state === 'loading') {
+          map.jumpTo(area.views[currentFrame()]);
           return;
         }
       }
@@ -292,8 +260,7 @@ export const ShowsMap = clientEntry(
       const drawn = new maplibre.Map({
         container,
         style: styleFor(currentDark),
-        bounds: targetBounds ?? areas[0].bounds,
-        fitBoundsOptions: FIT,
+        ...(target ?? areas[0]).views[currentFrame()],
         // The page still scrolls with the pointer over the map, or with one finger on it
         cooperativeGestures: true,
         dragRotate: false,
@@ -322,7 +289,7 @@ export const ShowsMap = clientEntry(
         styled = true;
         addPins(drawn, venues, isDark());
       });
-      drawn.on('load', reveal);
+      // Once it's still, with its words faded in: they'd blink if it took the picture's place before
       drawn.on('idle', reveal);
       // A tile that doesn't come leaves a gap. Without the style or source there's nothing to see.
       drawn.on('error', (event) => {
@@ -425,17 +392,17 @@ export const ShowsMap = clientEntry(
         <>
           {areas.length > 1 && !hideBox && (
             <div role="group" aria-label={words.areas} mix={bar}>
-              {areas.map(({ label, bounds }) => (
+              {areas.map((area) => (
                 <button
                   type="button"
                   mix={[
                     areaButton,
                     on('click', () => {
-                      activate(true, bounds);
+                      activate(true, area);
                     }),
                   ]}
                 >
-                  {label}
+                  {area.label}
                 </button>
               ))}
             </div>
@@ -462,11 +429,15 @@ export const ShowsMap = clientEntry(
               <>
                 {!previewFailed && (
                   <picture mix={previewPicture}>
-                    <source media={showsMapMedia.mobile} srcset={current.mobile} />
+                    {SHOWS_MAP_FRAMES.map((frame) => (
+                      <source
+                        key={frame}
+                        media={showsMapFrames[frame].media}
+                        srcset={`${current[frame]} 2x`}
+                      />
+                    ))}
                     <img
                       src={current.desktop}
-                      width={960}
-                      height={540}
                       alt={words.map}
                       fetchPriority="high"
                       decoding="sync"

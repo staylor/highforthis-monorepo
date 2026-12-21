@@ -21,10 +21,6 @@
       "types": "./dist/rate-limit.d.ts",
       "import": "./dist/rate-limit.js"
     },
-    "./shows-map": {
-      "types": "./dist/shows-map.d.ts",
-      "import": "./dist/shows-map.js"
-    },
     "./strings": {
       "types": "./dist/strings.d.ts",
       "import": "./dist/strings.js"

@@ -1,5 +1,5 @@
 import { expect, test } from '../support/test.ts';
-import { hydrated, stubMap, stubShowsPreview } from '../support/ui.ts';
+import { hydrated, showsMapFrames, stubMap, stubShowsPreview } from '../support/ui.ts';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -10,30 +10,46 @@ const previewImage = {
   body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"/>',
 };
 
-test('fits the whole shows preview in the map frame across screen sizes', async ({
+test('has the preview for the width of the page, unscaled and in the middle of its frame', async ({
   page,
   upcoming,
 }) => {
   await stubMap(page);
   expect(upcoming.venues.length).toBeGreaterThan(0);
-  for (const width of [390, 740, 1280]) {
+  for (const [width, frame, text] of [
+    [320, 'small'],
+    [390, 'phone'],
+    [740, 'tablet'],
+    [1024, 'desktop'],
+    [1280, 'desktop'],
+    // The page is as wide as its text is large
+    [1920, 'desktop', '24px'],
+  ] as const) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/shows/map');
     await hydrated(page);
+    if (text) {
+      await page.evaluate((size) => (document.documentElement.style.fontSize = size), text);
+    }
     const preview = page.getByRole('img', { name: 'Map of the shows' });
     await expect(preview).toBeVisible();
-    const { naturalWidth, naturalHeight, frameWidth, frameHeight, fit } = await preview.evaluate(
-      (img: HTMLImageElement) => ({
-        naturalWidth: img.naturalWidth,
-        naturalHeight: img.naturalHeight,
-        frameWidth: img.clientWidth,
-        frameHeight: img.clientHeight,
-        fit: getComputedStyle(img).objectFit,
-      })
-    );
-    expect(naturalWidth).toBe(width === 390 ? 380 : 960);
-    expect(fit).toBe('contain');
-    expect(Math.abs(frameHeight - (frameWidth * naturalHeight) / naturalWidth)).toBeLessThan(2);
+    const { picture, shown, room, offset } = await preview.evaluate((img: HTMLImageElement) => {
+      const box = img.getBoundingClientRect();
+      const around = img.closest('picture')!.getBoundingClientRect();
+      return {
+        picture: { width: img.naturalWidth, height: img.naturalHeight },
+        shown: { width: box.width, height: box.height },
+        room: around.width - box.width,
+        offset: Math.max(
+          Math.abs(box.left + box.right - around.left - around.right) / 2,
+          Math.abs(box.top + box.bottom - around.top - around.bottom) / 2
+        ),
+      };
+    });
+    expect(picture).toEqual(showsMapFrames[frame]);
+    expect(shown).toEqual(picture);
+    expect(room).toBeLessThanOrEqual(0);
+    expect(offset).toBeLessThan(1);
   }
 });
 
@@ -105,7 +121,7 @@ test('keeps the preview when MapLibre fails, and lists the venues when the previ
   await expect(page.locator('.maplibregl-map')).toHaveCount(0);
   await expect(preview).toBeVisible();
 
-  await page.unroute('**/maps/shows/**');
+  await page.unroute('**/maps/shows/*/*');
   await page.route('**/maps/shows/**', (route) =>
     route.fulfill({ status: 503, body: 'Map unavailable' })
   );
