@@ -22,8 +22,9 @@ pnpm test:lighthouse
 Pass flags through to `e2e/lighthouse.ts` when needed:
 
 ```bash
-# Desktop throttling preset instead of mobile
+# Desktop throttling preset instead of mobile, or both (what CI runs)
 pnpm --filter @highforthis/e2e lighthouse --preset desktop
+pnpm --filter @highforthis/e2e lighthouse --preset all
 ```
 
 ## 2. Audit Live Production or a Running Dev Server (No Postgres Needed)
@@ -62,12 +63,14 @@ pnpm --filter @highforthis/e2e lighthouse:url --inspect posts
 ## 5. Budgets & Project Architecture Notes
 
 - **CI Budgets (`e2e/lighthouse.ts`):**
-  - `Accessibility`: **100** · `Best Practices`: **100** · `SEO`: **100** · `Agentic Browsing`: **100**
-  - `Performance`: **>= 90** error (**>= 95** target/warn, accounting for shared CI runner CPU variance)
+  - `Performance`: **100** · `Accessibility`: **100** · `Best Practices`: **100** · `SEO`: **100** · `Agentic Browsing`: **100** (enforced on both mobile and desktop in CI via `--preset all`)
   - `CLS`: **<= 0.05** · `TBT`: **<= 200 ms**
 - **Real-User Field Metrics (RUM):** Production 7-day p75 Core Web Vitals (`LCP`, `INP`, `CLS`, `TTFB`) from `@openobserve/browser-rum` are queried in [`web/app/actions/admin/dashboard/performance.ts`](../../../web/app/actions/admin/dashboard/performance.ts) and shown on `/admin`.
-- **How an image's LCP is scored:** Lighthouse loads the page unthrottled and simulates a slow connection afterwards. An LCP image painted in the same frame as first paint is timed by its own request (`/venue/…`'s map preview: ~1.2 s). One painted later is timed by every request that finished before it, on localhost's six HTTP/1.1 connections (2–3 s), so a same-origin LCP image has to be answered from memory, and remote ones (YouTube thumbnails, Apple Music artwork, uploads) swing a page between 94 and 99 with the network.
+- **How an image's LCP is scored:** Lighthouse loads the page unthrottled and simulates a slow connection afterwards. An LCP image painted in the same frame as first paint is timed by its own request (~1.0–1.5 s). One painted later is timed by every request that finished before it, on localhost's six HTTP/1.1 connections (2–3 s), so critical public CSS is inlined in production and hero images are served from memory via same-origin WebP routes (`/img/*path`, `/maps/venue/*`, `/maps/shows/*`) with `<link rel="preload" as="image" fetchPriority="high">` and `decoding="sync"`.
 - **Where key web optimizations live:**
+  - **Inlined critical CSS:** `web/app/assets.ts` (`inlineSiteCss`) pre-reads compiled `base.css` + `site.css` in production/test and `web/app/actions/document.tsx` inlines `<style>` so public routes have zero render-blocking stylesheet requests.
+  - **Same-origin WebP image optimizer:** `web/app/actions/image.ts` serves allowlisted YouTube thumbnails (`/img/yt/...`), Apple Music artwork (`/img/am/...`), and GCS uploads (`/img/u/...`) as immutable resized WebP with SSR pre-warming (`warmOptimizedImage`).
+  - **Server-rendered map previews:** `shared/src/venue-map.ts` and `shared/src/shows-map.ts` render crisp OpenFreeMap WebP previews (`VenueMap`, `ShowsMap`) so MapLibre GL JS (~500 KB) only loads on user interaction.
   - **Self-hosted fonts:** `.woff2` subsets in `web/app/styles/public/fonts/`, declared in `web/app/styles/public/base.css`, served immutably via `files.extensions` in `web/app/assets.ts`, and preloaded in `web/app/actions/document-parts.tsx`.
-  - **LCP & lazy loading:** Set `fetchPriority="high"` (and omit `loading="lazy"`) on the single above-the-fold hero/first image of a route (`PostContent`, `PostsPage`, `Videos`, `ArtistPage`, `VenuePage`, `StatsPage`); keep off-screen grids `loading="lazy"`.
+  - **LCP & lazy loading:** Set `fetchPriority="high"` + `decoding="sync"` (and omit `loading="lazy"`) on the above-the-fold hero/first image of a route (`PostContent`, `PostsPage`, `Videos`, `ArtistPage`, `VenuePage`, `StatsPage`, `ShowsMap`); keep off-screen grids `loading="lazy"`.
   - **GCS upload caching:** `graphql/src/uploads/adapter.ts` sets `Cache-Control: public, max-age=31536000, immutable` on write-once random upload filenames.

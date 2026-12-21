@@ -1,6 +1,6 @@
 // The map of the shows, with a stand-in for MapLibre that notes what it's asked to do: the real one
 // draws with the computer's graphics and a map from another site. It runs in a browser
-// (`pnpm test:browser`), since the library and its styles load once the page is there.
+// (`pnpm test:browser`), verifying the static preview and the MapLibre upgrade a reader gets.
 import * as assert from 'remix/assert';
 import { render } from 'remix/component/test';
 import { describe, it, type TestContext } from 'remix/test';
@@ -21,16 +21,19 @@ declare global {
 }
 
 const fakeLibrary = `
-  const canvas = document.createElement('canvas');
-  canvas.tabIndex = 0;
   export class Map {
     calls = []; handlers = {}; removed = false;
     touchZoomRotate = { disableRotation() {} };
-    constructor(options) { this.options = options; window.fakeMaps.push(this); }
+    constructor(options) {
+      this.options = options;
+      this.canvas = options.container.appendChild(document.createElement('canvas'));
+      this.canvas.tabIndex = 0;
+      window.fakeMaps.push(this);
+    }
     on(type, ...rest) { this.handlers[type] = rest.at(-1); }
-    fire(type, event = {}) { this.handlers[type](event); }
+    fire(type, event = {}) { this.handlers[type]?.(event); }
     remove() { this.removed = true; }
-    getCanvas() { return canvas; }
+    getCanvas() { return this.canvas; }
     getSource() { return { getClusterExpansionZoom: async () => 11 }; }
     addControl() {}
     addSource(...args) { this.calls.push(['addSource', ...args]); }
@@ -47,7 +50,7 @@ const fakeLibrary = `
       map.calls.push(['card', this.card]);
       this.element = document.createElement('div');
       this.element.append(this.card);
-      document.body.append(canvas, this.element);
+      document.body.append(this.element);
       return this;
     }
     getElement() { return this.element; }
@@ -57,10 +60,19 @@ const fakeLibrary = `
 `;
 const script = URL.createObjectURL(new Blob([fakeLibrary], { type: 'text/javascript' }));
 const stylesheet = 'data:text/css,';
+const svg = (fill: string) =>
+  'data:image/svg+xml,' +
+  encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg"><rect fill="${fill}"/></svg>`);
+const preview = {
+  light: { mobile: svg('#eee'), desktop: svg('#fff') },
+  dark: { mobile: svg('#111'), desktop: svg('#000') },
+};
 
 const words = {
   map: 'Map of the shows',
   areas: 'Areas',
+  attribution: '© OpenStreetMap contributors',
+  openMapTiles: '© OpenMapTiles',
   failed: "The map couldn't load.",
   zoomIn: 'Zoom in',
   zoomOut: 'Zoom out',
@@ -73,9 +85,11 @@ const words = {
 const newYork: [number, number, number, number] = [-74, 40.6, -73.9, 40.8];
 const vegas: [number, number, number, number] = [-115.2, 36.1, -115.1, 36.2];
 
-const map = (props: { script?: string; label?: string } = {}) => (
+const map = (props: { script?: string; label?: string; dark?: boolean } = {}) => (
   <ShowsMap
     library={{ script: props.script ?? script, stylesheet }}
+    preview={preview}
+    dark={props.dark}
     venues={[
       {
         name: 'Sphere',
@@ -101,9 +115,9 @@ async function until(done: () => unknown) {
   }
 }
 
-function renderMap(t: TestContext, node = map()) {
+function renderMap(t: TestContext, node = map(), dark = false) {
   window.fakeMaps = [];
-  document.documentElement.classList.remove('dark');
+  document.documentElement.classList.toggle('dark', dark);
   const view = render(node);
   t.after(() => {
     view.cleanup();
@@ -113,11 +127,28 @@ function renderMap(t: TestContext, node = map()) {
   return { ...view, button };
 }
 
+type View = ReturnType<typeof renderMap>;
+
+const pointer = (view: View, type: string, init: PointerEventInit = {}) =>
+  view.act(() =>
+    view
+      .$('img')!
+      .dispatchEvent(
+        new PointerEvent(type, { bubbles: true, pointerType: 'mouse', isPrimary: true, ...init })
+      )
+  );
+
+const asked = (view: View) => view.$('[inert]') !== null;
+
 async function renderReady(t: TestContext) {
   const view = renderMap(t);
+  await pointer(view, 'pointermove');
   await until(() => window.fakeMaps.length === 1);
   const [drawn] = window.fakeMaps;
-  await view.act(() => drawn.fire('style.load'));
+  await view.act(() => {
+    drawn.fire('style.load');
+    drawn.fire('load');
+  });
   return { ...view, drawn };
 }
 
@@ -127,17 +158,62 @@ const pin = (properties: object) => ({
 const callsTo = (drawn: FakeMap, name: string) => drawn.calls.filter(([call]) => call === name);
 
 describe('ShowsMap', () => {
-  it('opens at the first area, and goes to another once the map is there', async (t) => {
-    const { button, act } = renderMap(t);
-    assert.equal(button(1).disabled, true);
+  it('shows the server-rendered preview until interacted with, then upgrades to MapLibre', async (t) => {
+    const view = renderMap(t);
+    assert.equal(asked(view), false);
+    assert.equal(view.$('img')?.getAttribute('src'), preview.light.desktop);
+    assert.equal(view.$('source')?.getAttribute('srcset'), preview.light.mobile);
+    assert.equal(view.$('img')?.getAttribute('alt'), words.map);
+    assert.ok(view.$('a[href="https://www.openstreetmap.org/copyright"]'));
+    assert.equal(view.$('a[href="https://openmaptiles.org/"]')?.textContent, words.openMapTiles);
+
+    // Toggling dark mode swaps both the mobile and desktop previews
+    document.documentElement.classList.add('dark');
+    await until(() => view.$('img')?.getAttribute('src') === preview.dark.desktop);
+    assert.equal(view.$('source')?.getAttribute('srcset'), preview.dark.mobile);
+    document.documentElement.classList.remove('dark');
+    await until(() => view.$('img')?.getAttribute('src') === preview.light.desktop);
+
+    // Touch-scrolling over the preview doesn't start MapLibre, nor does clicking attribution links
+    await pointer(view, 'pointerdown', { pointerType: 'touch' });
+    await pointer(view, 'pointermove', { pointerType: 'touch' });
+    const credit = view.$('a[href="https://openmaptiles.org/"]') as HTMLElement;
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    credit.addEventListener('click', (event) => event.preventDefault(), { once: true });
+    await view.act(() => credit.dispatchEvent(click));
+    assert.equal(asked(view), false);
+
+    // A pointer moving over the map upgrades it, keeping the preview until load
+    await pointer(view, 'pointermove');
+    assert.equal(asked(view), true);
     await until(() => window.fakeMaps.length === 1);
+    assert.ok(view.$('img'));
     const [drawn] = window.fakeMaps;
     assert.deepEqual(drawn.options.bounds, newYork);
     assert.match(drawn.options.style, /\/positron$/);
-    await act(() => drawn.fire('style.load'));
-    assert.equal(button(1).disabled, false);
-    await act(() => button(1).click());
+    await view.act(() => {
+      drawn.fire('style.load');
+      drawn.fire('load');
+    });
+    assert.equal(view.$('img'), null);
+    await view.act(() => view.button(1).click());
     assert.deepEqual(callsTo(drawn, 'fitBounds')[0][1], vegas);
+  });
+
+  it('opens MapLibre directly at an area when its button is clicked on the preview', async (t) => {
+    const view = renderMap(t);
+    await view.act(() => view.button(1).click());
+    assert.equal(asked(view), true);
+    await until(() => window.fakeMaps.length === 1);
+    const [drawn] = window.fakeMaps;
+    assert.deepEqual(drawn.options.bounds, vegas);
+    await view.act(() => {
+      drawn.fire('style.load');
+      drawn.fire('load');
+    });
+    assert.equal(view.$('img'), null);
+    await view.act(() => view.button(0).click());
+    assert.deepEqual(callsTo(drawn, 'fitBounds')[0][1], newYork);
   });
 
   it("opens a venue's card from its pin, with links to it and its shows", async (t) => {
@@ -188,29 +264,51 @@ describe('ShowsMap', () => {
   });
 
   it('draws another map when the language changes, and takes the first away', async (t) => {
-    const { drawn, root } = await renderReady(t);
-    root.render(map({ label: 'Mapa de los conciertos' }));
+    const { drawn, root, act } = await renderReady(t);
+    await act(() => root.render(map({ label: 'Mapa de los conciertos' })));
     await until(() => window.fakeMaps.length === 2);
     assert.equal(drawn.removed, true);
     assert.equal(window.fakeMaps[1].options.locale['Map.Title'], 'Mapa de los conciertos');
   });
 
-  it("says so when the library or the map can't load", async (t) => {
+  it('keeps the static preview when MapLibre fails, retries on click, and shows an error when the preview fails too', async (t) => {
     t.mock.method(console, 'error', () => {});
     const missing = renderMap(t, map({ script: '/no-such-library.mjs' }));
-    await until(() => missing.$('[role="status"]'));
-    assert.equal(missing.$('[role="status"]')?.textContent, words.failed);
-    assert.equal(missing.$$('button').length, 0);
+    await pointer(missing, 'pointermove');
+    await until(() => !asked(missing));
+    assert.equal(missing.$('img')?.getAttribute('src'), preview.light.desktop);
+    assert.equal(missing.$('[role="status"]'), null);
 
-    const { $, act } = renderMap(t);
+    const view = renderMap(t);
+    await pointer(view, 'pointermove');
     await until(() => window.fakeMaps.length === 1);
-    await act(() => window.fakeMaps[0].fire('error', { error: new Error('No style') }));
-    assert.equal($('[role="status"]')?.textContent, words.failed);
+    const [failed] = window.fakeMaps;
+    await view.act(() => failed.fire('error', { error: new Error('No style') }));
+    assert.ok(view.$('img'));
+    assert.equal(asked(view), false);
+    assert.equal(failed.removed, true);
+
+    // Clicking the preview retries MapLibre
+    await view.act(() => view.$('img')!.click());
+    await until(() => window.fakeMaps.length === 2);
+    const [, retried] = window.fakeMaps;
+    await view.act(() => {
+      retried.fire('style.load');
+      retried.fire('load');
+    });
+    assert.equal(view.$('img'), null);
+
+    // When the preview itself fails, the error message replaces the map
+    const unavailable = renderMap(t);
+    await unavailable.act(() => unavailable.$('img')?.dispatchEvent(new Event('error')));
+    assert.equal(unavailable.$('[role="status"]')?.textContent, words.failed);
+    assert.equal(unavailable.$$('button').length, 0);
   });
 
   it('leaves the map up when only a piece of it is missing', async (t) => {
     const { drawn, $, act } = await renderReady(t);
     await act(() => drawn.fire('error', { error: new Error('No tile') }));
     assert.equal($('[role="status"]'), null);
+    assert.equal($('img'), null);
   });
 });

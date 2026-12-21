@@ -92,6 +92,19 @@ export const stylesheetHrefs = {
   admin: [baseStylesheet, await assets.getHref('app/styles/public/admin.css')],
 };
 
+// Public pages inline base.css + site.css (~2.5 KiB brotli) when not watching disk so first paint
+// never waits on render-blocking stylesheet requests.
+export const inlineSiteCss = isDevelopment
+  ? undefined
+  : (
+      await Promise.all(
+        stylesheetHrefs.site.map(async (href) => {
+          const response = await assets.fetch(new Request(`http://localhost${href}`));
+          return response ? (await response.text()).replace(/<\/style/gi, '<\\/style') : '';
+        })
+      )
+    ).join('\n');
+
 export const fontHrefs = {
   body: await assets.getHref('app/styles/public/fonts/inter-latin.woff2'),
   title: await assets.getHref('app/styles/public/fonts/bungee-shade-latin.woff2'),

@@ -152,7 +152,7 @@ export default createController(routes.podcast, {
         >
           {audio && (
             <figure mix={css({ '& audio': { width: '100%' } })}>
-              <audio src={uploadUrl(audio.destination, audio.fileName)} controls />
+              <audio src={uploadUrl(audio.destination, audio.fileName)} controls preload="none" />
             </figure>
           )}
         </Podcast>,

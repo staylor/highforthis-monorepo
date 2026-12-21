@@ -34,9 +34,7 @@ if [ -z "$configured" ]; then
   fi
   pnpm db:setup
 fi
-if [ "$mode" != lighthouse ]; then
-  pnpm db:e2e-admin
-fi
+pnpm db:e2e-admin
 if [ "$mode" != admin ]; then
   cd ../e2e
   pnpm exec playwright install chromium

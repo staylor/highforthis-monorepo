@@ -137,8 +137,8 @@ jobs:
       - run: pnpm test:browser
       # Creates the test admin, builds web and starts the servers; CI turns on retries
       - run: pnpm test:e2e
-      # Audits public routes and seeded detail pages in production mode with Lighthouse
-      - run: pnpm test:lighthouse
+      # Audits public routes and seeded detail pages in production mode with Lighthouse (mobile & desktop)
+      - run: pnpm --filter @highforthis/e2e lighthouse --preset all
       - if: failure()
         uses: actions/upload-artifact@v7
         with:

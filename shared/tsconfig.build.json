@@ -11,6 +11,7 @@
     "src/observability.ts",
     "src/probes.ts",
     "src/rate-limit.ts",
+    "src/shows-map.ts",
     "src/strings.ts",
     "src/time.ts",
     "src/venue-map.ts"

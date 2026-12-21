@@ -8,21 +8,39 @@ const previewImage = {
   body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"/>',
 };
 
-test('draws the map of the shows, in the language the reader changes to', async ({
+test('shows the server-rendered preview first, upgrades to MapLibre on interaction, and switches language', async ({
   page,
   upcoming,
 }) => {
   await stubMap(page);
+  await page.route('**/maps/shows/**', (route) => route.fulfill(previewImage));
+  const library: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/vendor/maplibre-gl')) library.push(request.url());
+  });
   await page.goto('/shows/map');
-  // The library, its worker and its styles load under the site's own policy for scripts
-  await expect(page.getByRole('region', { name: 'Map of the shows' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Zoom in' })).toBeVisible();
+  await hydrated(page);
+  const preview = page.getByRole('img', { name: 'Map of the shows' });
+  await expect(preview).toBeVisible();
+  await expect(page.getByRole('link', { name: '© OpenMapTiles' })).toBeVisible();
+  await expect(page.getByRole('link', { name: '© OpenStreetMap contributors' })).toBeVisible();
   const areas = page.getByRole('group', { name: 'Areas' });
   await expect(areas.getByRole('button', { name: /^New York \(\d+\)$/ })).toBeEnabled();
   await expect(areas.getByRole('button', { name: /^Las Vegas \(\d+\)$/ })).toBeEnabled();
   for (const venue of upcoming.venues) {
     await expect(page.getByRole('main').getByRole('link', { name: venue })).toBeVisible();
   }
+  // MapLibre stays unloaded until the reader interacts with the map or picks an area
+  await page.mouse.move(10, 10);
+  await page.mouse.wheel(0, 300);
+  expect(library).toEqual([]);
+
+  // The library, its worker and its styles load under the site's own policy for scripts
+  await areas.getByRole('button', { name: /^Las Vegas \(\d+\)$/ }).click();
+  expect(library).not.toEqual([]);
+  await expect(page.getByRole('region', { name: 'Map of the shows' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Zoom in' })).toBeVisible();
+  await expect(preview).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Language' }).click();
   await page.getByRole('link', { name: 'Español' }).click();
@@ -31,8 +49,28 @@ test('draws the map of the shows, in the language the reader changes to', async 
   await expect(page.getByRole('button', { name: 'Acercar' })).toBeVisible();
 });
 
-test('lists the venues when the map has nowhere to come from', async ({ page, upcoming }) => {
+test('keeps the preview when MapLibre fails, and lists the venues when the preview fails too', async ({
+  page,
+  upcoming,
+}) => {
+  await page.route('**/maps/shows/**', (route) => route.fulfill(previewImage));
   await page.route('https://tiles.openfreemap.org/**', (route) => route.abort());
+  const failedStyle = page.waitForEvent('requestfailed', (request) =>
+    request.url().startsWith('https://tiles.openfreemap.org/styles/')
+  );
+  await page.goto('/shows/map');
+  await hydrated(page);
+  const preview = page.getByRole('img', { name: 'Map of the shows' });
+  await expect(preview).toBeVisible();
+  await preview.hover();
+  await failedStyle;
+  await expect(page.locator('.maplibregl-map')).toHaveCount(0);
+  await expect(preview).toBeVisible();
+
+  await page.unroute('**/maps/shows/**');
+  await page.route('**/maps/shows/**', (route) =>
+    route.fulfill({ status: 503, body: 'Map unavailable' })
+  );
   await page.goto('/shows/map');
   await expect(page.getByRole('status').filter({ hasText: "The map couldn't load" })).toBeVisible();
   for (const venue of upcoming.venues) {
@@ -46,9 +84,13 @@ test('upgrades a venue page map to interactive MapLibre for a reader who goes to
 }) => {
   const venue = upcoming.venues[0];
   await stubMap(page);
+  await page.route('**/maps/shows/**', (route) => route.fulfill(previewImage));
   await page.route('**/maps/venue/**', (route) => route.fulfill(previewImage));
   await page.goto('/shows/map');
+  await hydrated(page);
   await page.getByRole('main').getByRole('link', { name: venue }).click();
+  await expect(page).toHaveURL(/\/venue\//);
+  await hydrated(page);
   // The map is drawn for a reader who goes to use it: here, one whose mouse is over it
   await page.getByRole('img', { name: `Map of ${venue}` }).hover();
   await expect(page.getByRole('region', { name: `Map of ${venue}` })).toBeVisible();
@@ -104,6 +146,7 @@ test('keeps the preview when the style loads but its vector source fails, then r
 }) => {
   const venue = upcoming.venues[0];
   await stubMap(page);
+  await page.route('**/maps/shows/**', (route) => route.fulfill(previewImage));
   await page.goto('/shows/map');
   const href = await page.getByRole('main').getByRole('link', { name: venue }).getAttribute('href');
   await page.route('**/maps/venue/**', (route) => route.fulfill(previewImage));
@@ -143,6 +186,7 @@ test("leaves out a venue's map when its preview failed before the page's scripts
   upcoming,
 }) => {
   const venue = upcoming.venues[0];
+  await page.route('**/maps/shows/**', (route) => route.fulfill(previewImage));
   await page.goto('/shows/map');
   const href = await page.getByRole('main').getByRole('link', { name: venue }).getAttribute('href');
 
@@ -176,6 +220,7 @@ test("sends a reader in the dark only a venue's dark map", async ({ page, upcomi
     return route.fulfill(previewImage);
   });
   await stubMap(page);
+  await page.route('**/maps/shows/**', (route) => route.fulfill(previewImage));
   await page.goto('/shows/map');
   const href = await page.getByRole('main').getByRole('link', { name: venue }).getAttribute('href');
   const preview = page.getByRole('img', { name: `Map of ${venue}` });

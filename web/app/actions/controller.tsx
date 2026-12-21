@@ -2,7 +2,7 @@ import { createRedirectResponse } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
 import { assets } from '#/assets.ts';
-import { pointOf } from '#/lib/areas.ts';
+import { areasOf, pointOf } from '#/lib/areas.ts';
 import type { Variables } from '#/lib/graphql.ts';
 import { DEFAULT_LOCALE } from '#/lib/locales.ts';
 import { logger } from '#/lib/logger.ts';
@@ -33,12 +33,25 @@ import type {
   VideoQuery,
   VideosQuery,
 } from '#/types/graphql.ts';
-import { postExcerpt, postPicture } from '#/ui/post-content.tsx';
+import { postsHeroTarget } from '#/ui/post-artwork.tsx';
+import { postExcerpt, postMediaHints, postPicture } from '#/ui/post-content.tsx';
+import {
+  artistArtworkPicture,
+  artworkUrl,
+  cropFor,
+  isUpright,
+  uploadImageUrl,
+  videoPageSizes,
+  videoPicture,
+  videoTileSizes,
+} from '#/ui/public/media.ts';
 import { formatArtists, formatDay } from '#/ui/shows/utils.ts';
 import { VIDEOS_PER_PAGE } from '#/ui/videos.tsx';
 
+import { HeadHints } from './document-parts.tsx';
 import { ArtistPage, artistQuery, VenuePage, venueQuery } from './entities/page.tsx';
 import { HomePage, homeQuery } from './home/page.tsx';
+import { parseImagePath, renderOptimizedImage, warmOptimizedImage } from './image.ts';
 import { llmsQuery, llmsTemplate } from './llms.ts';
 import { parseOgParams, renderOgCard } from './og.ts';
 import { ALL_EPISODES, feedQuery, feedTemplate } from './podcast/feed.ts';
@@ -52,7 +65,15 @@ import {
   siteUrl,
 } from './render-page.tsx';
 import { parseSearch, SearchPage, searchQuery, searchVariables } from './search/page.tsx';
+import {
+  keptShowsMap,
+  parseShowsMapSize,
+  rememberShowsMap,
+  renderShowsMapImage,
+  showsMapHash,
+} from './shows-map.ts';
 import { withEveryShow } from './shows/lists.ts';
+import { showsMapPins, venuesWithShows } from './shows/map.tsx';
 import { robotsTemplate, sitemapEntries, sitemapTemplate } from './sitemap.ts';
 import {
   forgetVenuePlace,
@@ -77,8 +98,8 @@ const prefetch = [prefetchRootData()];
 const crawlerCacheControl = (root: { siteSettings?: { siteUrl?: string | null } | null }) =>
   root.siteSettings?.siteUrl ? 'public, max-age=3600' : 'no-store';
 
-// Pages that show YouTube thumbnails above the fold warm the connection in <head>.
-const youtubePreconnect = <link rel="preconnect" href="https://i.ytimg.com" />;
+/** Rotates post collage selection daily so browser, CDN, and server caches stay warm across visits. */
+const dailyArtworkSeed = () => new Date().toISOString().slice(0, 10);
 
 export default createController(routes, {
   actions: {
@@ -139,9 +160,28 @@ export default createController(routes, {
         const site = siteUrl(context, root);
         const name = siteName(context, root);
         const description = context.t('description');
-        return renderPage(context, <HomePage data={data} artworkSeed={crypto.randomUUID()} />, {
+        const showArtwork = data.shows?.edges
+          .map(({ node }) => node.artists[0]?.appleMusic?.artwork?.url)
+          .find(Boolean);
+        const videoEdges = data.videos?.edges ?? [];
+        const videosAboveFold = (data.shows?.edges.length ?? 0) < 4 && videoEdges.length > 0;
+        const posters = videoEdges.some(({ node }) => isUpright(node.aspectRatio));
+        const videoPreload = videosAboveFold
+          ? videoPicture(
+              videoEdges[0].node.thumbnails,
+              false,
+              videoTileSizes(videoEdges[0].node.aspectRatio, posters)
+            )
+          : undefined;
+        warmOptimizedImage(videoPreload?.src);
+        return renderPage(context, <HomePage data={data} artworkSeed={dailyArtworkSeed()} />, {
           description,
-          head: youtubePreconnect,
+          head: (
+            <HeadHints
+              origins={[showArtwork ? artworkUrl(showArtwork, 96) : undefined]}
+              preload={videoPreload}
+            />
+          ),
           data: [
             website(site, {
               name,
@@ -169,10 +209,14 @@ export default createController(routes, {
         }
         const root = await loadRootData(context);
         const site = siteUrl(context, root);
-        return renderPage(context, <PostsPage posts={posts} artworkSeed={crypto.randomUUID()} />, {
+        const artworkSeed = dailyArtworkSeed();
+        const hero = postsHeroTarget(posts.edges, artworkSeed);
+        for (const src of hero.srcs) warmOptimizedImage(src);
+        return renderPage(context, <PostsPage posts={posts} artworkSeed={artworkSeed} />, {
           title,
           description: context.t('posts.description'),
           image: ogCardImage(site, context.locale, 'posts', title),
+          head: <HeadHints origins={hero.origins} preloads={hero.srcs.map((src) => ({ src }))} />,
         });
       },
     },
@@ -193,10 +237,13 @@ export default createController(routes, {
         const image =
           uploadImage(post.featuredMedia?.[0], post.title, site) ??
           postPicture(post.editorState, site);
+        const hints = postMediaHints(post.editorState);
+        warmOptimizedImage(hints.preload?.src);
         return renderPage(context, <PostPage post={post} />, {
           title: post.title,
           description,
           image,
+          head: <HeadHints origins={hints.origins} preload={hints.preload} />,
           type: 'article',
           data: [
             blogPosting(site, context.pages, post, {
@@ -242,10 +289,18 @@ export default createController(routes, {
         ];
         const site = siteUrl(context, root);
         const image = artworkImage(artist.appleMusic?.artwork, name);
+        const preload = artist.appleMusic?.artwork?.url
+          ? artistArtworkPicture(artist.appleMusic.artwork.url)
+          : undefined;
+        warmOptimizedImage(preload?.src);
+        if (artist.appleMusic?.artwork?.url) {
+          warmOptimizedImage(artworkUrl(artist.appleMusic.artwork.url, 525));
+        }
         return renderPage(context, <ArtistPage data={every} />, {
           title: name,
           description: description.filter(Boolean).join(' '),
           image,
+          head: preload ? <HeadHints preload={preload} /> : undefined,
           data: [
             musicGroup(site, context.pages, artist, image?.url),
             breadcrumbs(site, [
@@ -293,18 +348,18 @@ export default createController(routes, {
         ];
         const site = siteUrl(context, root);
         const image = uploadImage(venue.featuredMedia?.[0], name, site);
-        const hasPhoto = Boolean(venue.featuredMedia?.some((media) => 'crops' in media));
-        const preloadMap =
-          !hasPhoto && point
+        const photo = venue.featuredMedia?.find((media) => 'crops' in media);
+        const preloadSrc = photo
+          ? uploadImageUrl(photo.destination, cropFor(photo, 640).fileName, 640)
+          : point
             ? venueMapUrl(venue.slug, mapTheme, point, venue.mapPreviewPath)
             : undefined;
+        if (photo) warmOptimizedImage(preloadSrc);
         return renderPage(context, <VenuePage data={every} dark={mapTheme === 'dark'} />, {
           title: name,
           description: description.filter(Boolean).join(' '),
           image,
-          head: preloadMap ? (
-            <link rel="preload" as="image" href={preloadMap} fetchPriority="high" />
-          ) : undefined,
+          head: preloadSrc ? <HeadHints preload={{ src: preloadSrc }} /> : undefined,
           data: [
             musicVenue(site, context.pages, venue, image?.url),
             breadcrumbs(site, [
@@ -349,14 +404,24 @@ export default createController(routes, {
         const description = year
           ? context.t('videos.descriptionIn', { count, year })
           : context.t('videos.description', { count });
+        const posters = videos.edges.some(({ node }) => isUpright(node.aspectRatio));
+        const firstVideo = videos.edges[0]?.node;
+        const videoPreload = firstVideo
+          ? videoPicture(
+              firstVideo.thumbnails,
+              false,
+              videoTileSizes(firstVideo.aspectRatio, posters)
+            )
+          : undefined;
+        warmOptimizedImage(videoPreload?.src);
         return renderPage(
           context,
           <VideosPage videos={videos} year={year} search={context.url.searchParams} />,
           {
             title,
             description: empty ? undefined : description,
-            image: videoImage(videos.edges[0]?.node),
-            head: empty ? undefined : youtubePreconnect,
+            image: videoImage(firstVideo),
+            head: empty ? undefined : <HeadHints preload={videoPreload} />,
             // A later page is the first page's videos moved along, under an address that lasts
             // only until the next video is added
             noindex: Boolean(after || before) || empty,
@@ -376,11 +441,15 @@ export default createController(routes, {
         }
         const site = siteUrl(context, await loadRootData(context));
         const description = context.t('videos.watch', { title: video.title });
+        const preload = videoPicture(video.thumbnails, true, videoPageSizes(video.aspectRatio));
+        warmOptimizedImage(preload.src);
+        const mobileThumb = videoPicture(video.thumbnails, false).src;
+        if (mobileThumb && mobileThumb !== preload.src) warmOptimizedImage(mobileThumb);
         return renderPage(context, <VideoPage video={video} />, {
           title: video.title,
           description,
           image: videoImage(video),
-          head: youtubePreconnect,
+          head: <HeadHints preload={preload} />,
           type: 'video.other',
           data: [
             videoObject(site, context.pages, video, description),
@@ -484,6 +553,50 @@ export default createController(routes, {
       });
     },
 
+    async showsMap(context) {
+      const size = parseShowsMapSize(context.params.size);
+      const theme = parseVenueMapTheme(context.params.theme);
+      if (!size || !theme) {
+        return new Response('Not Found', { status: 404 });
+      }
+      const search = context.url.searchParams;
+      let { preview, snapshot, lasting } = keptShowsMap(size, theme, search);
+      if (!preview) {
+        if (!snapshot) {
+          const venues = await venuesWithShows(context.gql);
+          const areas = areasOf(venues);
+          const bounds = areas.find((area) => area.bounds)?.bounds;
+          if (!bounds) {
+            return new Response('Not Found', { status: 404 });
+          }
+          const pins = showsMapPins(venues);
+          const hash = rememberShowsMap(bounds, pins);
+          snapshot = { bounds, pins };
+          lasting = search.get('h') === hash;
+        } else {
+          lasting = search.get('h') === showsMapHash(snapshot.bounds, snapshot.pins);
+        }
+        preview = renderShowsMapImage(snapshot.bounds, snapshot.pins, theme, size);
+      }
+      try {
+        const webp = await preview;
+        return new Response(Buffer.from(webp), {
+          headers: {
+            'Cache-Control': lasting
+              ? 'public, max-age=31536000, immutable'
+              : 'public, max-age=300',
+            'Content-Type': 'image/webp',
+          },
+        });
+      } catch (error) {
+        logger.warn({ err: error, size, theme }, 'Could not render shows map');
+        return new Response('Map unavailable', {
+          status: 503,
+          headers: { 'Cache-Control': 'no-store' },
+        });
+      }
+    },
+
     async venueMap(context) {
       const theme = parseVenueMapTheme(context.params.theme);
       if (!theme) {
@@ -528,6 +641,34 @@ export default createController(routes, {
         logger.warn({ err: error, slug: context.params.slug, theme }, 'Could not render venue map');
         return new Response('Map unavailable', {
           status: 503,
+          headers: { 'Cache-Control': 'no-store' },
+        });
+      }
+    },
+
+    async image(context) {
+      const target = parseImagePath(context.url.pathname);
+      if (!target) {
+        return new Response('Not Found', { status: 404 });
+      }
+      try {
+        const webp = await renderOptimizedImage(target);
+        if (!webp) {
+          return new Response('Not Found', {
+            status: 404,
+            headers: { 'Cache-Control': 'no-store' },
+          });
+        }
+        return new Response(Buffer.from(webp), {
+          headers: {
+            'Cache-Control': 'public, max-age=31536000, immutable',
+            'Content-Type': 'image/webp',
+          },
+        });
+      } catch (error) {
+        logger.warn({ err: error, path: context.url.pathname }, 'Could not optimize image');
+        return new Response('Image unavailable', {
+          status: 502,
           headers: { 'Cache-Control': 'no-store' },
         });
       }

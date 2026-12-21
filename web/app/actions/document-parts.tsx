@@ -8,6 +8,67 @@ import { ANNOUNCER_ID } from './public/announce.ts';
 
 // What the site's document and the admin's both have.
 
+/** Preconnects external image origins and preloads the single above-the-fold LCP image. */
+export interface ImagePreload {
+  src?: string;
+  srcset?: string;
+  sizes?: string;
+}
+
+/** Extracts an HTTP(S) origin from a URL string, or undefined for relative/invalid URLs. */
+function originOf(url?: string | null) {
+  if (!url || !URL.canParse(url)) return undefined;
+  const { protocol, origin } = new URL(url);
+  return protocol === 'https:' || protocol === 'http:' ? origin : undefined;
+}
+
+export function HeadHints(
+  handle: Handle<{
+    origins?: (string | null | undefined)[];
+    preload?: ImagePreload | null;
+    preloads?: ImagePreload[];
+  }>
+) {
+  return () => {
+    const { origins = [], preload, preloads = [] } = handle.props;
+    const allPreloads = [...(preload ? [preload] : []), ...preloads].filter(
+      (item) => item.src || item.srcset
+    );
+    const preconnects = [
+      ...new Set(
+        [...origins, ...allPreloads.map((item) => item.src)]
+          .map(originOf)
+          .filter((origin): origin is string => Boolean(origin))
+      ),
+    ];
+
+    return (
+      <>
+        {preconnects.map((origin) => (
+          <link key={origin} rel="preconnect" href={origin} />
+        ))}
+        {allPreloads.map((item) => {
+          const preloadAttrs = item.srcset
+            ? ({
+                imageSrcSet: item.srcset,
+                ...(item.sizes ? { imagesizes: item.sizes } : {}),
+              } as Record<string, string>)
+            : { href: item.src };
+          return (
+            <link
+              key={item.srcset ?? item.src}
+              rel="preload"
+              as="image"
+              {...preloadAttrs}
+              fetchPriority="high"
+            />
+          );
+        })}
+      </>
+    );
+  };
+}
+
 /** Preloads the Latin fonts shown above the fold, and links the favicon. */
 export function Fonts(handle: Handle<{ title?: boolean }>) {
   return () => (

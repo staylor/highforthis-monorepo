@@ -24,13 +24,24 @@ export interface MapVenue {
   shows: { date: string; name: string; href: string }[];
 }
 
+interface ShowsMapPreview {
+  light: { mobile: string; desktop: string };
+  dark: { mobile: string; desktop: string };
+}
+
 interface ShowsMapProps {
   library: MapLibrary;
   venues: MapVenue[];
   /** The parts of the country to go between. The map opens at the first. */
   areas: { label: string; bounds: [number, number, number, number] }[];
+  /** Server-rendered OpenFreeMap previews shown until MapLibre draws its first frame. */
+  preview: ShowsMapPreview;
+  /** Whether the reader's last page was in dark mode, matching the darkMode cookie. */
+  dark?: boolean;
   words: MapWords & {
     areas: string;
+    attribution: string;
+    openMapTiles: string;
     failed: string;
     close: string;
   };
@@ -141,9 +152,57 @@ const bar = css({
 });
 const areaButton = css(merge(quietButton, { '&:disabled': { cursor: 'default', opacity: 0.6 } }));
 
+const box = css({
+  position: 'relative',
+  overflow: 'hidden',
+  width: '100%',
+  height: 'clamp(20rem, 60vh, 36rem)',
+  border: '1px solid var(--card-border)',
+  borderRadius: '0.75rem',
+  backgroundColor: 'light-dark(var(--neutral-100), var(--surface-dark-card))',
+  contain: 'layout style paint',
+  '&[hidden]': { display: 'none' },
+});
+
+const previewPicture = css({
+  display: 'block',
+  width: '100%',
+  height: '100%',
+});
+
+const previewImage = css({
+  display: 'block',
+  width: '100%',
+  height: '100%',
+  objectFit: 'cover',
+});
+
+const attribution = css({
+  position: 'absolute',
+  right: 0,
+  bottom: 0,
+  display: 'flex',
+  flexWrap: 'wrap',
+  justifyContent: 'flex-end',
+  columnGap: '0.5rem',
+  maxWidth: '100%',
+  padding: '0 0.5rem',
+  borderTopLeftRadius: '0.375rem',
+  backgroundColor: 'light-dark(rgb(255 255 255 / 0.92), rgb(23 23 23 / 0.92))',
+  color: 'light-dark(var(--neutral-900), #fff)',
+  ...text.xs,
+  '& a': { display: 'flex', alignItems: 'center', minHeight: '1.5rem', color: 'inherit' },
+  '& a:hover': { textDecoration: 'underline' },
+});
+
 const frame = css(
   merge(mapFrame, {
-    height: 'clamp(20rem, 60vh, 36rem)',
+    position: 'absolute',
+    inset: 0,
+    width: '100%',
+    height: '100%',
+    border: 'none',
+    borderRadius: 0,
     // A card is measured against the map it's on
     containerType: 'size',
     // What a pin opens
@@ -183,18 +242,39 @@ const frame = css(
 const failure = css({ ...text.sm, color: 'var(--muted)' });
 
 /**
- * The venues with shows coming up, each a pin with how many it has. The pins are drawn on a canvas,
- * which a keyboard or a screen reader can't get at, so the page lists the same venues under it.
- * That's also what's there without a script, or when the map can't load.
+ * The venues with shows coming up, each a pin with how many it has. Renders a crisp server-drawn
+ * OpenFreeMap preview immediately (with zero MapLibre JS on initial load), then seamlessly upgrades
+ * in place to an interactive MapLibre map once the reader interacts with the map or picks an area.
+ * The pins are drawn on a canvas, which a keyboard or screen reader can't get at, so the page lists
+ * the same venues under it.
  */
 export const ShowsMap = clientEntry(
   import.meta.url,
   function ShowsMap(handle: Handle<ShowsMapProps>) {
     let map: MapLibreMap | undefined;
-    let state: 'loading' | 'ready' | 'failed' = 'loading';
+    let dark = handle.props.dark ?? false;
+    let activated = false;
+    let state: 'idle' | 'loading' | 'ready' | 'failed' = 'idle';
+    let previewFailed = false;
+    let targetBounds: [number, number, number, number] | undefined;
 
     function become(next: typeof state) {
       state = next;
+      handle.update();
+    }
+
+    /** Activates interactive MapLibre; retries after a failure only when explicitly requested. */
+    function activate(again = false, bounds?: [number, number, number, number]) {
+      if (bounds) {
+        targetBounds = bounds;
+        if (state === 'ready' && map) {
+          map.fitBounds(bounds, FIT);
+          return;
+        }
+      }
+      if (activated && !(again && state === 'failed')) return;
+      activated = true;
+      state = 'loading';
       handle.update();
     }
 
@@ -203,11 +283,12 @@ export const ShowsMap = clientEntry(
       const maplibre = await loadMapLibre(library);
       if (signal.aborted) return;
 
-      const dark = isDark();
+      const currentDark = isDark();
+      const initialBounds = targetBounds ?? areas[0].bounds;
       const drawn = new maplibre.Map({
         container,
-        style: styleFor(dark),
-        bounds: areas[0].bounds,
+        style: styleFor(currentDark),
+        bounds: initialBounds,
         fitBoundsOptions: FIT,
         // The page still scrolls with the pointer over the map, or with one finger on it
         cooperativeGestures: true,
@@ -220,18 +301,32 @@ export const ShowsMap = clientEntry(
       drawn.addControl(new maplibre.NavigationControl({ showCompass: false }), 'top-right');
 
       // The site's switch changes the map with the page
-      followTheme(drawn, signal, dark, () => {
+      followTheme(drawn, signal, currentDark, () => {
         if (map === drawn) map = undefined;
       });
 
+      let styled = false;
+      const reveal = async () => {
+        if (signal.aborted || state !== 'loading') return;
+        const focused = container.parentElement?.contains(document.activeElement);
+        state = 'ready';
+        await handle.update();
+        if (focused && !signal.aborted) drawn.getCanvas().focus({ preventScroll: true });
+      };
+
       drawn.on('style.load', () => {
+        styled = true;
         addPins(drawn, venues, isDark());
-        if (state === 'loading') become('ready');
+        // Fit any area the reader clicked while MapLibre was still booting
+        if (targetBounds && targetBounds !== initialBounds) drawn.fitBounds(targetBounds, FIT);
       });
-      // A tile that doesn't come leaves a gap. Without the style there's nothing to see at all.
-      drawn.on('error', ({ error }) => {
-        if (state === 'loading') {
-          console.error(error);
+      drawn.on('load', reveal);
+      drawn.on('idle', reveal);
+      // A tile that doesn't come leaves a gap. Without the style or source there's nothing to see.
+      drawn.on('error', (event) => {
+        const sourceFailed = 'sourceId' in event && !('tile' in event);
+        if (!signal.aborted && state === 'loading' && (!styled || sourceFailed)) {
+          console.error(event.error);
           become('failed');
         }
       });
@@ -266,6 +361,40 @@ export const ShowsMap = clientEntry(
       });
     }
 
+    const watchPage = ref((_node, signal) => {
+      const nextDark = isDark();
+      if (dark !== nextDark) {
+        dark = nextDark;
+        previewFailed = false;
+        handle.update();
+      }
+      const theme = new MutationObserver(() => {
+        const updated = isDark();
+        if (dark !== updated) {
+          dark = updated;
+          previewFailed = false;
+          handle.update();
+        }
+      });
+      theme.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+      signal.addEventListener('abort', () => theme.disconnect(), { once: true });
+    });
+
+    const checkPreview = ref((node) => {
+      const picture = node as HTMLImageElement;
+      const expected = isDark()
+        ? handle.props.preview.dark.desktop
+        : handle.props.preview.light.desktop;
+      if (
+        picture.getAttribute('src') === expected &&
+        picture.complete &&
+        picture.naturalWidth === 0
+      ) {
+        previewFailed = true;
+        handle.update();
+      }
+    });
+
     const mount = ref((node, signal) => {
       // Another language's map takes the place of the one before
       if (state !== 'loading') become('loading');
@@ -278,19 +407,23 @@ export const ShowsMap = clientEntry(
     });
 
     return () => {
-      const { areas, words } = handle.props;
+      const { areas, preview, words } = handle.props;
+      const mapVisible = state === 'ready';
+      const failed = state === 'failed';
+      const current = dark ? preview.dark : preview.light;
+      const hideBox = previewFailed && (!activated || failed);
+
       return (
         <>
-          {areas.length > 1 && state !== 'failed' && (
+          {areas.length > 1 && !hideBox && (
             <div role="group" aria-label={words.areas} mix={bar}>
               {areas.map(({ label, bounds }) => (
                 <button
                   type="button"
-                  disabled={state !== 'ready'}
                   mix={[
                     areaButton,
                     on('click', () => {
-                      map?.fitBounds(bounds, FIT);
+                      activate(true, bounds);
                     }),
                   ]}
                 >
@@ -299,9 +432,72 @@ export const ShowsMap = clientEntry(
               ))}
             </div>
           )}
-          {/* The map keeps the words it was made with, so another language has one of its own */}
-          <div key={words.map} hidden={state === 'failed'} mix={[frame, mount]} />
-          {state === 'failed' && (
+          <div
+            hidden={hideBox}
+            mix={[
+              box,
+              watchPage,
+              on('pointermove', (event) => {
+                if (event.pointerType !== 'touch') activate();
+              }),
+              on('pointerdown', (event) => {
+                if (!event.isPrimary) activate();
+              }),
+              on('focusin', () => activate()),
+              on('click', (event) => {
+                if (event.target instanceof Element && event.target.closest('a')) return;
+                activate(true);
+              }),
+            ]}
+          >
+            {!mapVisible && (
+              <>
+                {!previewFailed && (
+                  <picture mix={previewPicture}>
+                    <source media="(max-width: 47.99rem)" srcset={current.mobile} />
+                    <img
+                      src={current.desktop}
+                      width={960}
+                      height={540}
+                      alt={words.map}
+                      fetchPriority="high"
+                      decoding="sync"
+                      mix={[
+                        previewImage,
+                        checkPreview,
+                        on('error', () => {
+                          previewFailed = true;
+                          handle.update();
+                        }),
+                      ]}
+                    />
+                  </picture>
+                )}
+                <div mix={attribution}>
+                  <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">
+                    {words.openMapTiles}
+                  </a>
+                  <a
+                    href="https://www.openstreetmap.org/copyright"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {words.attribution}
+                  </a>
+                </div>
+              </>
+            )}
+            {activated && !failed && (
+              /* The map keeps the words it was made with, so another language has one of its own */
+              <div
+                key={words.map}
+                inert={!mapVisible || undefined}
+                style={mapVisible ? undefined : { opacity: 0, pointerEvents: 'none' }}
+                mix={[frame, mount]}
+              />
+            )}
+          </div>
+          {hideBox && (
             <p role="status" mix={failure}>
               {words.failed}
             </p>

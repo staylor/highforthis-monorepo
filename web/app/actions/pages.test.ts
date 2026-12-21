@@ -268,8 +268,7 @@ describe('the home page', () => {
     assert.match(link(html, '/shows/s3') ?? '', /Fourth of July Jam/);
 
     // Each show has its main artist's picture, the first artist's, or their initials without one
-    const picture =
-      /<img [^>]*src="https:\/\/is1-ssl\.mzstatic\.com\/image\/thumb\/wilco\/96x96bb\.jpg"/;
+    const picture = /<img [^>]*src="\/img\/am\/is1-ssl\/96\/image\/thumb\/wilco\/96x96bb\.webp"/;
     assert.match(link(html, '/artist/wilco') ?? '', picture);
     assert.match(link(html, '/shows/s2') ?? '', picture);
     assert.match(link(html, '/shows/s3') ?? '', /<span [^>]*aria-hidden="true"[^>]*>S<\/span>/);
@@ -285,7 +284,7 @@ describe('the home page', () => {
       /Latest Posts .*Featured .*Best of 2024 .*The year in records .*Second Post/
     );
     assert.ok(link(html, '/post/best-of-2024'));
-    assert.ok(html.includes(`${storage}/2024/05/cover-640.jpg`));
+    assert.ok(html.includes('/img/u/640/2024/05/cover-640.jpg'));
 
     // The shows are the home page's own, not something every page asks for
     assert.deepEqual(operations.map(({ operationName }) => operationName).sort(), ['App', 'Home']);
@@ -518,7 +517,7 @@ describe('posts', () => {
     assert.match(html, /<h2[^>]*>Records<\/h2>/);
     assert.match(html, /<p[^>]*>Start with <strong>this one<\/strong>\.<\/p>/);
     assert.match(html, /<li>One more<\/li>/);
-    assert.ok(html.includes(`<img alt="" src="${storage}/2024/05/cover-640.jpg"`));
+    assert.ok(html.includes('<img alt="" src="/img/u/640/2024/05/cover-640.jpg"'));
     // The video is in the post: its picture plays it, over its title, which links to its page
     assert.match(html, /<a href="\/video\/video-9" aria-label="Play Video 9"/);
     assert.match(html, /<h3[^>]*><a [^>]*href="\/video\/video-9"[^>]*>Video 9<\/a><\/h3>/);
@@ -844,7 +843,7 @@ describe('artists and venues', () => {
     assert.equal(meta(html, 'og:image'), `${storage}/2024/02/room.jpg`);
     assert.match(
       html,
-      /<img [^>]*width="640" height="427" fetchpriority="high" src="https:\/\/storage\.googleapis\.com\/wonderboymusic\/2024\/02\/room\.jpg"/
+      /<img [^>]*width="640" height="427" fetchpriority="high" decoding="sync" src="\/img\/u\/640\/2024\/02\/room\.jpg"/
     );
     assert.equal(meta(html, 'twitter:card'), 'summary_large_image');
     assert.deepEqual(structured(html).MusicVenue, {
@@ -1192,7 +1191,7 @@ describe('videos', () => {
       Videos: { videos: { ...videos, edges: [{ cursor: 'cursor-1', node: sharp }] } },
     });
     const widest = await page(routes.video.href({ slug: 'video-1' }));
-    assert.ok(widest.html.includes(`src="${wide.url}"`));
+    assert.ok(widest.html.includes('src="https://i.ytimg.com/vi/1/maxres.jpg"'));
     // Which is the picture it's shared with, shown large, and the first a search engine is given
     assert.equal(meta(widest.html, 'og:image'), wide.url);
     assert.equal(meta(widest.html, 'twitter:card'), 'summary_large_image');
@@ -1390,9 +1389,86 @@ describe('the map', () => {
       /2 venues .*New York 2 shows Bowery Ballroom New York, NY 2 shows · Next: June 14, 2030 Las Vegas 1 show Sphere Las Vegas, NV 1 show · Next: September 2, 2030/
     );
     assert.match(link(html, '/venue/sphere') ?? '', /Sphere/);
-    // A button for each area, and what the browser draws the map with
+    // A button for each area, the static preview picture, and what the browser draws the map with
     assert.match(textOf(html), /New York \(2\) Las Vegas \(1\)/);
+    assert.match(html, /<img [^>]*src="\/maps\/shows\/desktop\/light\.webp\?h=[^"&]+&amp;v=1"/);
+    assert.match(
+      html,
+      /<source media="\(max-width: 47\.99rem\)" srcset="\/maps\/shows\/mobile\/light\.webp\?h=[^"&]+&amp;v=1"/
+    );
+    assert.equal(link(html, 'https://openmaptiles.org/'), '© OpenMapTiles');
+    assert.equal(
+      link(html, 'https://www.openstreetmap.org/copyright'),
+      '© OpenStreetMap contributors'
+    );
     assert.ok(html.includes(mapLibrary.script));
+  });
+
+  it('starts the shows map preview in the dark for a reader whose last page was', async (t) => {
+    stubGraphQL(t, { App, ShowsMap });
+    const path = routes.shows.map.href();
+    const light = (await page(path)).html;
+    assert.match(light, /rel="preload" as="image" href="\/maps\/shows\/mobile\/light\.webp\?/);
+    assert.match(light, /<img [^>]*src="\/maps\/shows\/desktop\/light\.webp\?/);
+
+    const dark = await router.fetch(
+      new Request(new URL(path, origin), { headers: { cookie: 'darkMode=1' } })
+    );
+    const darkHtml = await dark.text();
+    assert.match(darkHtml, /rel="preload" as="image" href="\/maps\/shows\/mobile\/dark\.webp\?/);
+    assert.match(darkHtml, /<img [^>]*src="\/maps\/shows\/desktop\/dark\.webp\?/);
+  });
+
+  it('serves WebP shows map previews and rejects unknown sizes, themes, or empty maps', async (t) => {
+    const emptyStyle = {
+      version: 8,
+      sources: {},
+      layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#f5f5f5' } }],
+    };
+    let lookups = 0;
+    t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.startsWith('https://tiles.openfreemap.org/styles/')) {
+        return Response.json(emptyStyle);
+      }
+      const operation: Operation = JSON.parse(String(init?.body));
+      if (operation.operationName === 'ShowsMap') {
+        lookups++;
+        return Response.json({ data: ShowsMap });
+      }
+      if (operation.operationName === 'App') {
+        return Response.json({ data: App });
+      }
+      return Response.json({ data: {} });
+    });
+
+    assert.equal((await router.fetch(new URL('/maps/shows/huge/light.webp', origin))).status, 404);
+    assert.equal(
+      (await router.fetch(new URL('/maps/shows/mobile/sepia.webp', origin))).status,
+      404
+    );
+
+    // Rendering /shows/map remembers the current snapshot hash so the preview request skips GraphQL
+    const { html } = await page(routes.shows.map.href());
+    const match = html.match(/src="(\/maps\/shows\/desktop\/light\.webp\?h=[^"&]+&amp;v=1)"/);
+    assert.ok(match);
+    const previewPath = match[1].replaceAll('&amp;', '&');
+    const lookupsAfterPage = lookups;
+
+    const cached = await router.fetch(new URL(previewPath, origin));
+    assert.equal(cached.status, 200);
+    assert.equal(cached.headers.get('content-type'), 'image/webp');
+    assert.equal(cached.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+    assert.equal(lookups, lookupsAfterPage);
+    const bytes = new Uint8Array(await cached.arrayBuffer());
+    assert.equal(new TextDecoder().decode(bytes.subarray(0, 4)), 'RIFF');
+    assert.equal(new TextDecoder().decode(bytes.subarray(8, 12)), 'WEBP');
+
+    // A request without a hash looks up current shows and caches briefly
+    const unhashed = await router.fetch(new URL('/maps/shows/mobile/dark.webp', origin));
+    assert.equal(unhashed.status, 200);
+    assert.equal(unhashed.headers.get('cache-control'), 'public, max-age=300');
+    assert.equal(lookups, lookupsAfterPage + 1);
   });
 
   it("is in the page's language", async (t) => {
@@ -1706,7 +1782,7 @@ describe('shows', () => {
     assert.match(body, /Show Stats .*Shows 458 Artists 249 Venues 65 Since 2005/);
     // The winner wears its artwork's colors, in front of its rank
     assert.match(html, /style="--bg: #1c160c; --fg: #eae9ed; --fg2: #cdcdcf;/);
-    assert.ok(html.includes('src="https://is1-ssl.mzstatic.com/image/thumb/440x440bb.jpg"'));
+    assert.ok(html.includes('src="/img/am/is1-ssl/440/image/thumb/440x440bb.webp"'));
     assert.match(body, /Number 1 Wilco 12 shows 2009–2025 .*Number 2 Low 9 shows/);
     // Spoon ties Low, and the leaderboard's ties share a rank too. Without artwork, a place has
     // initials.

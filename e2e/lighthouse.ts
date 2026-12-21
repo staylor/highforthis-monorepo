@@ -15,7 +15,7 @@ import { parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
 import lighthouse, { desktopConfig, type Flags, type Result } from 'lighthouse';
 
-import { databaseUrl, root } from './support/env.ts';
+import { credentials, databaseUrl, root } from './support/env.ts';
 
 const REPORT_DIR = path.join(root, 'e2e/lighthouse-report');
 
@@ -23,8 +23,10 @@ const CORE_PATHS = [
   '/',
   '/shows',
   '/shows/calendar',
+  '/shows/map',
   '/shows/history',
   '/shows/stats/artist',
+  '/shows/stats/venue',
   '/posts',
   '/videos',
   '/podcast',
@@ -32,7 +34,7 @@ const CORE_PATHS = [
 ];
 
 const CATEGORY_THRESHOLDS: Record<string, { min: number; warn?: number }> = {
-  performance: { min: 0.9, warn: 0.95 },
+  performance: { min: 1 },
   accessibility: { min: 1 },
   'best-practices': { min: 1 },
   seo: { min: 1 },
@@ -89,6 +91,94 @@ async function waitForHealth(url: string, proc: ChildProcess, name: string, time
   throw new Error(`Timed out waiting for ${name} at ${url}.`);
 }
 
+async function seedUpcomingShows(graphqlOrigin: string) {
+  const auth = await fetch(`${graphqlOrigin}/auth`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(credentials()),
+  });
+  const { token, error } = (await auth.json()) as { token?: string; error?: string };
+  if (!auth.ok || !token) {
+    throw new Error(`Could not sign the test admin into GraphQL: ${error ?? auth.status}.`);
+  }
+  const gql = async <T>(query: string, variables?: Record<string, unknown>): Promise<T> => {
+    const response = await fetch(`${graphqlOrigin}/graphql`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: JSON.stringify({ query, variables }),
+    });
+    const body = (await response.json()) as { data: T; errors?: { message: string }[] };
+    if (body.errors?.length) {
+      throw new Error(body.errors.map((e) => e.message).join('\n'));
+    }
+    return body.data;
+  };
+
+  // Skip seeding if the database already has upcoming shows
+  const existing = await gql<{ shows: { edges: { node: { id: string } }[] } }>(
+    `{ shows(first: 1, latest: true) { edges { node { id } } } }`
+  );
+  if (existing.shows.edges.length > 0) {
+    return async () => {};
+  }
+
+  // Pick a seeded artist with Apple Music artwork and two placed venues in distinct cities
+  // so /, /shows, /shows/calendar, /shows/map, and /shows/:id are audited with realistic content
+  const seeded = await gql<{
+    artists: { edges: { node: { id: string; appleMusic: { artwork: { url: string } } | null } }[] };
+    venues: {
+      edges: {
+        node: {
+          id: string;
+          city: string | null;
+          state: string | null;
+          coordinates: { latitude: number | null; longitude: number | null } | null;
+        };
+      }[];
+    };
+  }>(`{
+    artists(first: 50) { edges { node { id appleMusic { artwork { url } } } } }
+    venues(first: 100) { edges { node { id city state coordinates { latitude longitude } } } }
+  }`);
+  const artist =
+    seeded.artists.edges.find(({ node }) => Boolean(node.appleMusic?.artwork.url))?.node ??
+    seeded.artists.edges[0]?.node;
+  const placed = seeded.venues.edges
+    .map(({ node }) => node)
+    .filter(
+      (v) =>
+        typeof v.coordinates?.latitude === 'number' && typeof v.coordinates?.longitude === 'number'
+    );
+  const firstVenue = placed.find((v) => v.state === 'NY') ?? placed[0];
+  const secondVenue =
+    placed.find((v) => v.id !== firstVenue?.id && v.state && v.state !== firstVenue?.state) ??
+    placed.find((v) => v.id !== firstVenue?.id);
+  if (!artist || !firstVenue) {
+    return async () => {};
+  }
+
+  const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const createdIds: string[] = [];
+  const create = async (venue: string, title?: string) => {
+    const { createShow } = await gql<{ createShow: { id: string } }>(
+      `mutation ($input: CreateShowInput!) { createShow(input: $input) { id } }`,
+      { input: { artists: [artist.id], venue, title, schedule: { localDate: tomorrow } } }
+    );
+    createdIds.push(createShow.id);
+  };
+  await create(firstVenue.id, '[lighthouse] Upcoming Showcase');
+  if (secondVenue) {
+    await create(secondVenue.id);
+  }
+
+  return async () => {
+    if (createdIds.length === 0) return;
+    await gql(`mutation ($ids: [String!]!) { removeShow(ids: $ids) }`, { ids: createdIds }).catch(
+      () => {}
+    );
+  };
+}
+
 async function startLocalServers() {
   const database = databaseUrl();
   if (!database) {
@@ -100,8 +190,11 @@ async function startLocalServers() {
   const graphqlOrigin = `http://localhost:${graphqlPort}`;
   const webOrigin = `http://localhost:${webPort}`;
   const children: ChildProcess[] = [];
+  let cleanupSeed: (() => Promise<void>) | undefined;
 
   const stop = async () => {
+    await cleanupSeed?.();
+    cleanupSeed = undefined;
     await Promise.all(
       children.map(
         (child) =>
@@ -138,6 +231,7 @@ async function startLocalServers() {
     });
     children.push(gqlProc);
     await waitForHealth(`${graphqlOrigin}/health`, gqlProc, 'graphql');
+    cleanupSeed = await seedUpcomingShows(graphqlOrigin);
 
     const webProc = spawn('node', ['--import', tsxLoader, 'server.ts'], {
       cwd: path.join(root, 'web'),
@@ -171,11 +265,13 @@ async function discoverDetailPaths(origin: string) {
     });
     if (!response.ok) return [];
     const xml = await response.text();
-    const prefixes = ['/post/', '/artist/', '/venue/', '/video/'] as const;
+    const prefixes = ['/post/', '/artist/', '/venue/', '/video/', '/podcast/', '/shows/'] as const;
+    const skip = ['/shows/calendar', '/shows/history', '/shows/map', '/shows/stats'];
     const picked = new Map<string, string>();
     for (const [, loc] of xml.matchAll(/<loc>([^<]+)<\/loc>/g)) {
       if (!URL.canParse(loc)) continue;
       const { pathname } = new URL(loc);
+      if (skip.some((excluded) => pathname.startsWith(excluded))) continue;
       const match = prefixes.find((prefix) => pathname.startsWith(prefix) && pathname !== prefix);
       if (match && !picked.has(match)) {
         picked.set(match, pathname);
@@ -351,7 +447,10 @@ async function main() {
     return;
   }
 
-  const preset = values.preset === 'desktop' ? 'desktop' : 'mobile';
+  const presets: ('mobile' | 'desktop')[] =
+    values.preset === 'all'
+      ? ['mobile', 'desktop']
+      : [values.preset === 'desktop' ? 'desktop' : 'mobile'];
   let stopServers: (() => Promise<void>) | undefined;
   let urls: string[];
 
@@ -382,77 +481,114 @@ async function main() {
       ],
     });
 
-    const summaries: PageSummary[] = [];
+    const results: { preset: 'mobile' | 'desktop'; summaries: PageSummary[] }[] = [];
+    const maxPerfAttempts = process.env.CI ? 2 : 1;
     try {
-      const config = preset === 'desktop' ? desktopConfig : undefined;
-      for (const [index, url] of urls.entries()) {
-        const slug = slugFor(url, index);
-        const flags: Flags = {
-          port: chromePort,
-          hostname: '127.0.0.1',
-          output: ['json', 'html'],
-          logLevel: 'error',
-        };
-        // Each page is loaded once before its audit, so the audit is of a browser with nothing
-        // kept, on a server that has served the page before. What the server draws on a page's
-        // first request and keeps, as it does a venue's map, takes a real connection no longer:
-        // the request for it arrives after it's drawn. Lighthouse loads the page with no network
-        // delay and works out a slow connection's times afterwards, so it would count the wait.
-        const warm = await browser.newPage();
-        // The audit is what says a page doesn't load
-        await warm.goto(url, { waitUntil: 'load' }).catch(() => {});
-        await warm.close();
-        const runnerResult = await lighthouse(url, flags, config);
-        if (!runnerResult) {
-          throw new Error(`Lighthouse returned no result for ${url}`);
+      for (const preset of presets) {
+        const summaries: PageSummary[] = [];
+        const config = preset === 'desktop' ? desktopConfig : undefined;
+        for (const [index, url] of urls.entries()) {
+          const baseSlug = slugFor(url, index);
+          const slug = presets.length > 1 ? `${preset}-${baseSlug}` : baseSlug;
+          const flags: Flags = {
+            port: chromePort,
+            hostname: '127.0.0.1',
+            output: ['json', 'html'],
+            logLevel: 'error',
+          };
+          // Each page is loaded once before its audit, so the audit is of a browser with nothing
+          // kept, on a server that has served the page before. What the server draws or optimizes
+          // on a page's first request and keeps takes a real connection no longer: the request for
+          // it arrives after it's ready. Match the audited form factor so responsive srcset choices
+          // are warmed too.
+          const warm = await browser.newPage(
+            preset === 'desktop'
+              ? { viewport: { width: 1350, height: 940 }, deviceScaleFactor: 1 }
+              : { viewport: { width: 412, height: 823 }, deviceScaleFactor: 1.75 }
+          );
+          // The audit is what says a page doesn't load
+          await warm.goto(url, { waitUntil: 'load' }).catch(() => {});
+          await warm.close();
+
+          const isLocal = ['localhost', '127.0.0.1'].includes(new URL(url).hostname);
+          let summary!: PageSummary;
+          for (let attempt = 1; attempt <= maxPerfAttempts; attempt++) {
+            const runnerResult = await lighthouse(url, flags, config);
+            if (!runnerResult) {
+              throw new Error(`Lighthouse returned no result for ${url}`);
+            }
+            const [jsonReport, htmlReport] = Array.isArray(runnerResult.report)
+              ? runnerResult.report
+              : [runnerResult.report, ''];
+            writeFileSync(path.join(REPORT_DIR, `${slug}.json`), jsonReport);
+            if (htmlReport) {
+              writeFileSync(path.join(REPORT_DIR, `${slug}.html`), htmlReport);
+            }
+            summary = evaluateResult(url, runnerResult.lhr, slug, isLocal);
+            // Retry once in CI only when a performance blip is the sole failure, matching
+            // Playwright's CI retry policy without masking deterministic regressions.
+            const nonPerfFailed = Object.entries(summary.scores).some(
+              ([id, score]) => id !== 'performance' && score < 100
+            );
+            if (summary.failures.length === 0 || nonPerfFailed || attempt === maxPerfAttempts) {
+              break;
+            }
+            console.warn(
+              `  RETRY ${summary.label} (${preset}): ${summary.failures.join('; ')} (attempt ${attempt}/${maxPerfAttempts})`
+            );
+          }
+          summaries.push(summary);
         }
-        const [jsonReport, htmlReport] = Array.isArray(runnerResult.report)
-          ? runnerResult.report
-          : [runnerResult.report, ''];
-        writeFileSync(path.join(REPORT_DIR, `${slug}.json`), jsonReport);
-        if (htmlReport) {
-          writeFileSync(path.join(REPORT_DIR, `${slug}.html`), htmlReport);
-        }
-        const isLocal = ['localhost', '127.0.0.1'].includes(new URL(url).hostname);
-        summaries.push(evaluateResult(url, runnerResult.lhr, slug, isLocal));
+        results.push({ preset, summaries });
       }
     } finally {
       await browser.close();
     }
 
-    const markdown = renderMarkdown(summaries, preset);
     if (process.env.GITHUB_STEP_SUMMARY) {
-      appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${markdown}\n`);
+      for (const { preset, summaries } of results) {
+        appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${renderMarkdown(summaries, preset)}\n\n`);
+      }
     }
 
     if (values.json) {
-      process.stdout.write(
-        `${JSON.stringify({ preset, reportDir: REPORT_DIR, pages: summaries }, null, 2)}\n`
-      );
+      const payload =
+        results.length === 1
+          ? { preset: results[0].preset, reportDir: REPORT_DIR, pages: results[0].summaries }
+          : {
+              preset: 'all',
+              reportDir: REPORT_DIR,
+              presets: results.map(({ preset, summaries }) => ({ preset, pages: summaries })),
+            };
+      process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
     } else {
-      console.log(markdown);
-      for (const page of summaries) {
-        for (const warning of page.warnings) {
-          console.warn(`  WARN  ${page.label}: ${warning}`);
-        }
-        for (const failure of page.failures) {
-          console.error(`  FAIL  ${page.label}: ${failure}`);
-          if (process.env.GITHUB_ACTIONS) {
-            console.error(`::error title=Lighthouse (${page.label})::${failure}`);
+      for (const { preset, summaries } of results) {
+        console.log(renderMarkdown(summaries, preset));
+        for (const page of summaries) {
+          for (const warning of page.warnings) {
+            console.warn(`  WARN  ${page.label} (${preset}): ${warning}`);
           }
-        }
-        if (page.failures.length > 0 || page.warnings.length > 0) {
-          for (const diag of page.diagnostics) {
-            console.log(
-              `        [${diag.category}] ${diag.id}: ${diag.title}${diag.detail ? ` (${diag.detail})` : ''}`
-            );
+          for (const failure of page.failures) {
+            console.error(`  FAIL  ${page.label} (${preset}): ${failure}`);
+            if (process.env.GITHUB_ACTIONS) {
+              console.error(`::error title=Lighthouse (${preset} ${page.label})::${failure}`);
+            }
+          }
+          if (page.failures.length > 0 || page.warnings.length > 0) {
+            for (const diag of page.diagnostics) {
+              console.log(
+                `        [${diag.category}] ${diag.id}: ${diag.title}${diag.detail ? ` (${diag.detail})` : ''}`
+              );
+            }
           }
         }
       }
       console.log(`\nReports written to ${REPORT_DIR}`);
     }
 
-    const failed = summaries.some((page) => page.failures.length > 0);
+    const failed = results.some(({ summaries }) =>
+      summaries.some((page) => page.failures.length > 0)
+    );
     if (failed && !values['no-assert']) {
       process.exitCode = 1;
     }

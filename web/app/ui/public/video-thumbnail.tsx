@@ -132,7 +132,7 @@ export const VideoThumbnail = clientEntry(
                   alt=""
                   fetchPriority={priority ? 'high' : undefined}
                   loading={priority ? undefined : 'lazy'}
-                  decoding="async"
+                  decoding={priority ? 'sync' : 'async'}
                 />
               )}
               <PlayButton />

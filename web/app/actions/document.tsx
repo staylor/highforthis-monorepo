@@ -1,13 +1,13 @@
 import { unsafeHTML, type Handle, type RemixNode } from 'remix/component';
 
-import { stylesheetHrefs } from '#/assets.ts';
+import { inlineSiteCss, stylesheetHrefs } from '#/assets.ts';
 import { DEFAULT_LOCALE, type Locale } from '#/lib/locales.ts';
 import { rumConfig } from '#/lib/rum.ts';
 import type { SharedImage } from '#/lib/shared-images.ts';
 import type { Thing } from '#/lib/structured-data.ts';
 import { AppProvider, type AppValue } from '#/ui/app-context.tsx';
 import { Layout, Wrapper } from '#/ui/layout.tsx';
-import { externalUrl, uploadsBase } from '#/ui/public/media.ts';
+import { externalUrl } from '#/ui/public/media.ts';
 import { TWITTER_USERNAME } from '#/ui/social-icons.tsx';
 
 import { Announcer, Fonts, Scripts } from './document-parts.tsx';
@@ -115,7 +115,6 @@ export function Document(handle: Handle<DocumentProps>) {
   return () => {
     const { app, title, meta, head, layout = 'app', nonce, children } = handle.props;
     const { podcastSettings, siteSettings } = app.root;
-    const mediaBase = uploadsBase();
     const feedHref = externalUrl(podcastSettings?.feedLink);
 
     return (
@@ -140,12 +139,15 @@ export function Document(handle: Handle<DocumentProps>) {
               )}
             />
           )}
-          {URL.canParse(mediaBase) && <link rel="preconnect" href={new URL(mediaBase).origin} />}
           {head}
           <Fonts title />
-          {stylesheetHrefs.site.map((stylesheetHref) => (
-            <link key={stylesheetHref} rel="stylesheet" href={stylesheetHref} />
-          ))}
+          {inlineSiteCss ? (
+            <style innerHTML={unsafeHTML(inlineSiteCss)} />
+          ) : (
+            stylesheetHrefs.site.map((stylesheetHref) => (
+              <link key={stylesheetHref} rel="stylesheet" href={stylesheetHref} />
+            ))
+          )}
           {layout === 'app' && feedHref && podcastSettings?.title && (
             <link
               rel="alternate"

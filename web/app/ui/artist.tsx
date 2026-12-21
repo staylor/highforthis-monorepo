@@ -3,7 +3,7 @@ import { css, type Handle, type RemixNode } from 'remix/component';
 import type { AppleMusicData } from '#/types/graphql.ts';
 
 import { getApp } from './app-context.tsx';
-import { artworkUrl, externalUrl } from './public/media.ts';
+import { artistArtworkPicture, externalUrl } from './public/media.ts';
 import { md, pinkButton } from './public/styles.ts';
 
 // The picture is this wide, in a frame that's narrower on a screen that is
@@ -38,14 +38,12 @@ function Artwork(handle: Handle<{ name: string; data: AppleMusic }>) {
     const image = (
       <img
         mix={picture}
-        // Twice the size in pixels, for screens with two pixels to a point
-        src={artworkUrl(data.artwork.url, IMAGE_SIZE * 2)}
-        srcset={`${artworkUrl(data.artwork.url, IMAGE_SIZE)} ${IMAGE_SIZE}w, ${artworkUrl(data.artwork.url, IMAGE_SIZE * 2)} ${IMAGE_SIZE * 2}w`}
-        sizes={`(max-width: ${IMAGE_SIZE + 48}px) calc(100vw - 3rem), ${IMAGE_SIZE}px`}
+        {...artistArtworkPicture(data.artwork.url, IMAGE_SIZE)}
         alt={name}
         width={IMAGE_SIZE}
         height={IMAGE_SIZE}
         fetchPriority="high"
+        decoding="sync"
       />
     );
     const href = externalUrl(data.url);

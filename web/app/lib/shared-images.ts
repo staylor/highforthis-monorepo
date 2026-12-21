@@ -93,7 +93,7 @@ export const artworkImage = (
   artwork: { url?: string | null } | null | undefined,
   alt: string
 ): SharedImage | undefined =>
-  artwork?.url ? { url: artworkUrl(artwork.url, ARTWORK_SIZE), alt } : undefined;
+  artwork?.url ? { url: artworkUrl(artwork.url, ARTWORK_SIZE, 'original'), alt } : undefined;
 
 interface Video {
   title: string;
