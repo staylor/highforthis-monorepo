@@ -73,25 +73,19 @@ import {
 import { parseSearch, SearchPage, searchQuery, searchVariables } from './search/page.tsx';
 import {
   keptShowsMap,
+  namesShowsMap,
   parseShowsMapFrame,
-  rememberShowsMap,
   renderShowsMapImage,
-  requestedShowsMapHash,
 } from './shows-map.ts';
 import { withEveryShow } from './shows/lists.ts';
 import { showsMapSnapshot, venuesWithShows } from './shows/map.tsx';
 import { robotsTemplate, sitemapEntries, sitemapTemplate } from './sitemap.ts';
 import {
-  forgetVenuePlace,
-  keptVenueMap,
-  namesVenueMap,
   parseVenueMapTheme,
   readerMapTheme,
-  rememberVenuePlace,
   renderVenueMapImage,
   venueMapQuery,
   venueMapUrl,
-  warmVenueMap,
 } from './venue-map.ts';
 import { VideoPage, VideosPage, videoQuery, videosQuery } from './videos/page.tsx';
 import { androidAssetLinks, appleAppSiteAssociation } from './well-known.ts';
@@ -320,11 +314,6 @@ export default createController(routes, {
         }
         const point = pointOf(data.venue);
         const mapTheme = readerMapTheme(context.request);
-        if (point && !data.venue.mapPreviewPath) {
-          warmVenueMap(slug, point.latitude, point.longitude, mapTheme);
-        } else {
-          forgetVenuePlace(slug);
-        }
         const [every, root] = await Promise.all([
           withEveryShow(context.gql, data, { venue: { slug } }),
           loadRootData(context),
@@ -350,7 +339,7 @@ export default createController(routes, {
         const preloadSrc = photo
           ? uploadImageUrl(photo.destination, cropFor(photo, 640).fileName, 640)
           : point
-            ? venueMapUrl(venue.slug, mapTheme, point, venue.mapPreviewPath)
+            ? venueMapUrl(venue.slug, mapTheme, venue.mapPreviewPath)
             : undefined;
         if (photo) warmOptimizedImage(preloadSrc);
         return renderPage(context, <VenuePage data={every} dark={mapTheme === 'dark'} />, {
@@ -558,17 +547,15 @@ export default createController(routes, {
         return new Response('Not Found', { status: 404 });
       }
       const search = context.url.searchParams;
-      let { preview, snapshot, lasting } = keptShowsMap(frame, theme, search);
+      let preview = keptShowsMap(frame, theme, search);
+      let lasting = Boolean(preview);
       if (!preview) {
+        const snapshot = showsMapSnapshot(await venuesWithShows(context.gql));
         if (!snapshot) {
-          snapshot = showsMapSnapshot(await venuesWithShows(context.gql));
-          if (!snapshot) {
-            return new Response('Not Found', { status: 404 });
-          }
-          const hash = rememberShowsMap(snapshot.bounds, snapshot.pins);
-          lasting = requestedShowsMapHash(search) === hash;
+          return new Response('Not Found', { status: 404 });
         }
-        preview = renderShowsMapImage(snapshot.bounds, snapshot.pins, theme, frame);
+        lasting = namesShowsMap(search, snapshot);
+        preview = renderShowsMapImage(snapshot, theme, frame);
       }
       try {
         const avif = await preview;
@@ -594,43 +581,24 @@ export default createController(routes, {
       if (!theme) {
         return new Response('Not Found', { status: 404 });
       }
-      const search = context.url.searchParams;
-      // The page's own preview is already drawn, or being drawn, by the time the browser asks
-      let preview = keptVenueMap(context.params.slug, theme, search);
-      let lasting = Boolean(preview);
-      if (!preview) {
-        const data = await context.gql.query<VenueMapQuery>(venueMapQuery, {
-          slug: context.params.slug,
-        });
-        const point = data.venue ? pointOf(data.venue) : null;
-        if (!point) {
-          forgetVenuePlace(context.params.slug);
-          return new Response('Not Found', { status: 404 });
-        }
-        // A page opened during the backfill may still have the local fallback URL.
-        if (data.venue?.mapPreviewPath) {
-          forgetVenuePlace(context.params.slug);
-          return createRedirectResponse(
-            venueMapUrl(context.params.slug, theme, point, data.venue.mapPreviewPath)
-          );
-        }
-        rememberVenuePlace(context.params.slug, point);
-        lasting = namesVenueMap(search, point);
-        preview = renderVenueMapImage(point.latitude, point.longitude, theme);
+      const { slug } = context.params;
+      const { venue } = await context.gql.query<VenueMapQuery>(venueMapQuery, { slug });
+      const point = venue && pointOf(venue);
+      if (!point) {
+        return new Response('Not Found', { status: 404 });
+      }
+      // A page opened before the preview was stored still has this URL
+      if (venue.mapPreviewPath) {
+        return createRedirectResponse(venueMapUrl(slug, theme, venue.mapPreviewPath));
       }
       try {
-        const webp = await preview;
+        const webp = await renderVenueMapImage(point.latitude, point.longitude, theme);
         return new Response(Buffer.from(webp), {
-          headers: {
-            // Another URL for the venue, as one from before it moved, has today's map for a day
-            'Cache-Control': lasting
-              ? 'public, max-age=31536000, immutable'
-              : 'public, max-age=86400',
-            'Content-Type': 'image/webp',
-          },
+          // Not for long: the stored preview takes its place, and the venue can move
+          headers: { 'Cache-Control': 'public, max-age=300', 'Content-Type': 'image/webp' },
         });
       } catch (error) {
-        logger.warn({ err: error, slug: context.params.slug, theme }, 'Could not render venue map');
+        logger.warn({ err: error, slug, theme }, 'Could not render venue map');
         return new Response('Map unavailable', {
           status: 503,
           headers: { 'Cache-Control': 'no-store' },

@@ -882,7 +882,7 @@ describe('artists and venues', () => {
     assert.doesNotMatch(html, /maps\.googleapis\.com/);
     assert.match(
       html,
-      /<img [^>]*src="\/maps\/venue\/bowery-ballroom\/light\.webp\?at=40\.72000%2C-73\.99000&amp;v=1"[^>]*width="300" height="300" alt="Map of Bowery Ballroom"/
+      /<img [^>]*src="\/maps\/venue\/bowery-ballroom\/light\.webp"[^>]*width="300" height="300" alt="Map of Bowery Ballroom"/
     );
     assert.equal(link(html, 'https://openmaptiles.org/'), '© OpenMapTiles');
     assert.equal(
@@ -1009,7 +1009,7 @@ describe('artists and venues', () => {
     const path = routes.venue.href({ slug: bowery.slug });
     // What the browser is sent for: the map that opens a page without a picture, and its preload
     const sent = (html: string) =>
-      [...html.matchAll(/(link rel="preload" as="image" href|img src)="[^"]+\/(\w+)\.webp\?/g)].map(
+      [...html.matchAll(/(link rel="preload" as="image" href|img src)="[^"]+\/(\w+)\.webp"/g)].map(
         ([, element, theme]) => `${element.split(' ')[0]}: ${theme}`
       );
     assert.deepEqual(sent((await page(path)).html), ['link: light', 'img: light']);
@@ -1039,7 +1039,7 @@ describe('artists and venues', () => {
       assert.ok(html.includes(`<img src="${url}"`));
       assert.ok(!html.includes('/maps/venue/bowery-ballroom/'));
     }
-    const fallback = new URL(venueMapUrl(venue.slug, 'light', coordinates), origin);
+    const fallback = new URL(venueMapUrl(venue.slug, 'light'), origin);
     const redirect = await router.fetch(fallback);
     assert.equal(redirect.status, 302);
     assert.equal(redirect.headers.get('location'), `${base}/light.webp`);
@@ -1051,15 +1051,15 @@ describe('artists and venues', () => {
       sources: {},
       layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#f5f5f5' } }],
     };
-    let lookups = 0;
+    let draws = 0;
     t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url.startsWith('https://tiles.openfreemap.org/styles/')) {
+        draws++;
         return Response.json(emptyStyle);
       }
       const operation: Operation = JSON.parse(String(init?.body));
       if (operation.operationName === 'VenueMap') {
-        lookups++;
         const slug = operation.variables.slug;
         if (slug === 'bowery-ballroom') {
           return Response.json({
@@ -1080,55 +1080,18 @@ describe('artists and venues', () => {
     const unplaced = await router.fetch(new URL('/maps/venue/unplaced/light.webp', origin));
     assert.equal(unplaced.status, 404);
 
-    const response = await router.fetch(new URL('/maps/venue/bowery-ballroom/light.webp', origin));
+    const draw = () => router.fetch(new URL('/maps/venue/bowery-ballroom/light.webp', origin));
+    const response = await draw();
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('content-type'), 'image/webp');
-    assert.equal(response.headers.get('cache-control'), 'public, max-age=86400');
+    assert.equal(response.headers.get('cache-control'), 'public, max-age=300');
     const bytes = new Uint8Array(await response.arrayBuffer());
     // WebP files begin with "RIFF" ... "WEBP"
     assert.equal(new TextDecoder().decode(bytes.subarray(0, 4)), 'RIFF');
     assert.equal(new TextDecoder().decode(bytes.subarray(8, 12)), 'WEBP');
-
-    // The page's URL has the coordinates the preview was drawn for, so the one that's kept is
-    // served without looking the venue up again
-    assert.equal(lookups, 3);
-    const drawn = { latitude: 40.72, longitude: -73.99 };
-    const kept = await router.fetch(
-      new URL(venueMapUrl('bowery-ballroom', 'light', drawn), origin)
-    );
-    assert.equal(kept.status, 200);
-    assert.deepEqual(new Uint8Array(await kept.arrayBuffer()), bytes);
-    assert.equal(lookups, 3);
-    // That URL is this map's alone, so the browser and the CDN keep it, through a deploy too
-    const lasting = 'public, max-age=31536000, immutable';
-    assert.equal(kept.headers.get('cache-control'), lasting);
-    // As they do one this server hasn't drawn yet
-    const fresh = await router.fetch(
-      new URL(venueMapUrl('bowery-ballroom', 'dark', drawn), origin)
-    );
-    assert.equal(fresh.status, 200);
-    assert.equal(fresh.headers.get('cache-control'), lasting);
-    assert.equal(lookups, 4);
-    // Coordinates that no venue has are never drawn: the venue's own are looked up, and that URL
-    // has their map for a day
-    const elsewhere = { latitude: 51.5, longitude: -0.12 };
-    const moved = await router.fetch(
-      new URL(venueMapUrl('bowery-ballroom', 'light', elsewhere), origin)
-    );
-    assert.deepEqual(new Uint8Array(await moved.arrayBuffer()), bytes);
-    assert.equal(moved.headers.get('cache-control'), 'public, max-age=86400');
-    assert.equal(lookups, 5);
-    // So does a URL from before previews were drawn as they are now
-    const before = new URL(venueMapUrl('bowery-ballroom', 'light', drawn), origin);
-    before.searchParams.set('v', '0');
-    const old = await router.fetch(before);
-    assert.equal(old.headers.get('cache-control'), 'public, max-age=86400');
-    assert.equal(lookups, 6);
-    const nowhere = await router.fetch(new URL(venueMapUrl('nope', 'light', elsewhere), origin));
-    assert.equal(nowhere.status, 404);
-    // An unknown slug naming another venue's cached coordinates is still rejected
-    const spoofed = await router.fetch(new URL(venueMapUrl('nope', 'light', drawn), origin));
-    assert.equal(spoofed.status, 404);
+    // It's kept for the next one who asks
+    assert.deepEqual(new Uint8Array(await (await draw()).arrayBuffer()), bytes);
+    assert.equal(draws, 1);
   });
 
   it("renders the 404 page for an artist or a venue that doesn't exist", async (t) => {
@@ -1537,18 +1500,19 @@ describe('the map', () => {
     assert.equal((await router.fetch(new URL('/maps/shows/huge/light.avif', origin))).status, 404);
     assert.equal((await router.fetch(new URL('/maps/shows/phone/sepia.avif', origin))).status, 404);
 
-    // Rendering /shows/map remembers the current snapshot hash so the preview request skips GraphQL
     const { html } = await page(routes.shows.map.href());
     const match = html.match(/src="(\/maps\/shows\/desktop\/light\.avif\?h=[^"&]+&amp;v=2)"/);
     assert.ok(match);
     const previewPath = match[1].replaceAll('&amp;', '&');
-    const lookupsAfterPage = lookups;
 
+    // The first draws it, and the next has the one that's kept without looking the shows up
+    await router.fetch(new URL(previewPath, origin));
+    const lookupsAfterDrawing = lookups;
     const cached = await router.fetch(new URL(previewPath, origin));
     assert.equal(cached.status, 200);
     assert.equal(cached.headers.get('content-type'), 'image/avif');
     assert.equal(cached.headers.get('cache-control'), 'public, max-age=31536000, immutable');
-    assert.equal(lookups, lookupsAfterPage);
+    assert.equal(lookups, lookupsAfterDrawing);
     const bytes = new Uint8Array(await cached.arrayBuffer());
     assert.equal(new TextDecoder().decode(bytes.subarray(4, 12)), 'ftypavif');
 
@@ -1556,7 +1520,7 @@ describe('the map', () => {
     const unhashed = await router.fetch(new URL('/maps/shows/phone/dark.avif', origin));
     assert.equal(unhashed.status, 200);
     assert.equal(unhashed.headers.get('cache-control'), 'public, max-age=300');
-    assert.equal(lookups, lookupsAfterPage + 1);
+    assert.equal(lookups, lookupsAfterDrawing + 1);
 
     // A new drawing of the same pins cannot be cached for a year under an older version.
     const previous = new URL(previewPath, origin);

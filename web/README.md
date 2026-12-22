@@ -92,7 +92,7 @@ Drawing a preview takes seconds, so on the live site the server draws all eight 
 
 Each venue page starts with a 600×600 WebP preview drawn at twice its display size. [GraphQL prepares both themes](../graphql/README.md#venue-map-previews) in the uploads bucket. The dark mode switch leaves a `darkMode` cookie alongside its choice in `localStorage` so the server can send the right image first. The browser loads MapLibre when the reader moves a mouse over the preview, taps it, puts a second finger on it or focuses it with the keyboard. If the style or its vector source fails, the preview stays in place and a click tries again.
 
-In development or while the pair is being prepared, `/maps/venue/:slug/:theme.webp` (`app/actions/venue-map.ts`) draws the same preview on demand. The web server draws up to two at a time and keeps recent images in memory. The URL includes the coordinates and drawing version so browsers and the CDN can keep the image for a year.
+In development or while the pair is being prepared, `/maps/venue/:slug/:theme.webp` (`app/actions/venue-map.ts`) draws the same preview on demand. The web server draws up to two at a time and keeps recent images in memory. Browsers and the CDN keep the image for five minutes, since the stored one takes its place.
 
 The apps open links to `/shows/…`, and take what follows for a show's ID. A page under it that they have no screen for goes in `SITE_PAGES` (`app/actions/well-known.ts`), which keeps its links in the browser on Apple's devices.
 
