@@ -5,15 +5,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.recalculateWindowInsets
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Article
@@ -25,7 +27,6 @@ import androidx.compose.material.icons.filled.Podcasts
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
@@ -35,14 +36,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -88,20 +87,17 @@ internal class TabRootStates(
 }
 
 /**
- * What the tabs' lists are narrowed to, whom the stats rank, and what's typed in the search. It's kept here rather than
- * in the screens because a link can change it while one of them is showing, and a window that changes size can move the
- * search to another tab.
+ * What the tabs' lists are narrowed to, and whom the stats rank. It's kept here rather than in the
+ * screens because a link can change it while one of them is showing.
  */
 internal class TabSelections(
     historyYear: Int? = null,
     videoYear: Int? = null,
     statsSubject: StatsSubject = StatsSubject.ARTISTS,
-    searchText: String = "",
 ) {
     var historyYear by mutableStateOf(historyYear)
     var videoYear by mutableStateOf(videoYear)
     var statsSubject by mutableStateOf(statsSubject)
-    val searchBox = TextFieldState(searchText)
 
     /** Whether Ctrl+F has asked for the cursor, which the box takes once it's on the screen. */
     var searchWantsFocus by mutableStateOf(false)
@@ -109,13 +105,12 @@ internal class TabSelections(
     companion object {
         val Saver =
             listSaver<TabSelections, Any?>(
-                save = { listOf(it.historyYear, it.videoYear, it.statsSubject.name, it.searchBox.text.toString()) },
-                restore = { (historyYear, videoYear, subject, searchText) ->
+                save = { listOf(it.historyYear, it.videoYear, it.statsSubject.name) },
+                restore = { (historyYear, videoYear, subject) ->
                     TabSelections(
                         historyYear = historyYear as Int?,
                         videoYear = videoYear as Int?,
                         statsSubject = StatsSubject.valueOf(subject as String),
-                        searchText = searchText as String,
                     )
                 },
             )
@@ -140,15 +135,6 @@ internal fun tabsIn(
         height < HEIGHT_DP_MEDIUM_LOWER_BOUND.dp -> TopTab.entries - TopTab.SEARCH
         else -> TopTab.entries
     }
-
-/** Takes [route] off the stack with whatever it had opened, and returns that, or null if the route isn't there. */
-private fun SnapshotStateList<Route>.takeFrom(route: Route): List<Route>? {
-    val index = indexOf(route)
-    if (index < 0) return null
-    val opened = drop(index + 1)
-    removeRange(index, size)
-    return opened
-}
 
 /** From this width the tabs are in a rail at the side. A narrower window has a bar at the bottom. */
 internal val WideLayoutMinWidth = 600.dp
@@ -195,18 +181,7 @@ internal fun HighForThisRoot(
     val tabRootStates = retain(client) { TabRootStates(client) }
     val selections = rememberSaveable(saver = TabSelections.Saver) { TabSelections() }
 
-    val backStacks =
-        rememberSaveable(saver = backStacksSaver()) {
-            mapOf<TopTab, SnapshotStateList<Route>>(
-                TopTab.SHOWS to mutableStateListOf(),
-                TopTab.PODCAST to mutableStateListOf(),
-                TopTab.VIDEOS to mutableStateListOf(),
-                TopTab.POSTS to mutableStateListOf(),
-                TopTab.HISTORY to mutableStateListOf(),
-                TopTab.STATS to mutableStateListOf(),
-                TopTab.SEARCH to mutableStateListOf(),
-            )
-        }
+    val backStacks = rememberSaveable(saver = TabBackStacks.Saver) { TabBackStacks() }
 
     val episode = player.episodeChanges.collectAsStateWithLifecycle(initialValue = player.currentEpisode).value
     LaunchedEffect(episode) {
@@ -229,22 +204,15 @@ internal fun HighForThisRoot(
                     Triple(TopTab.SEARCH, Route.Search, TopTab.SHOWS),
                 )
             for ((tab, route, smallWindowTab) in moves) {
-                val own = backStacks.getValue(tab)
                 if (selectedTab == tab && tab !in tabs) {
-                    backStacks.getValue(smallWindowTab).run {
-                        takeFrom(route)
-                        add(route)
-                        addAll(own)
-                    }
-                    own.clear()
+                    backStacks.moveTabToStack(tab = tab, route = route, smallWindowTab = smallWindowTab)
                     selectedTab = smallWindowTab
                 } else if (TopTab.SEARCH in tabs) {
                     // Several tabs can have a search, and the selected one's comes last, to be the one that's kept.
-                    for ((other, stack) in backStacks.entries.sortedBy { it.key == selectedTab }) {
-                        val opened = stack.takeFrom(route) ?: continue
-                        own.clear()
-                        own.addAll(opened)
-                        if (other == selectedTab) selectedTab = tab
+                    for (other in TopTab.entries.sortedBy { it == selectedTab }) {
+                        if (backStacks.moveStackToTab(fromTab = other, route = route, toTab = tab) && other == selectedTab) {
+                            selectedTab = tab
+                        }
                     }
                 }
             }
@@ -259,10 +227,9 @@ internal fun HighForThisRoot(
                 tab: TopTab,
                 route: Route? = null,
             ) {
-                val stack = backStacks.getValue(tab)
-                stack.clear()
+                backStacks.clear(tab)
                 if (route != null) {
-                    stack.add(route)
+                    backStacks.push(tab, route)
                 }
                 selectedTab = tab
                 showNowPlaying = false
@@ -325,7 +292,7 @@ internal fun HighForThisRoot(
 
         val onSelectTab: (TopTab) -> Unit = { tab ->
             if (tab == selectedTab) {
-                backStacks.getValue(tab).clear()
+                backStacks.clear(tab)
             } else {
                 selectedTab = tab
             }
@@ -350,11 +317,12 @@ internal fun HighForThisRoot(
                 freshnessGeneration = freshnessGeneration,
                 layout = layout,
             )
-        val popCurrent: () -> Unit = { backStacks.getValue(selectedTab).removeLastOrNull() }
+        val popCurrent: () -> Unit = { backStacks.pop(selectedTab) }
 
         val currentLayout by rememberUpdatedState(layout)
         LaunchedEffect(keyboardNavigation) {
             keyboardNavigation.collect { command ->
+                showNowPlaying = false
                 when (command) {
                     is KeyboardCommand.SelectTab -> {
                         selectedTab = command.tab
@@ -363,13 +331,11 @@ internal fun HighForThisRoot(
                     KeyboardCommand.Search -> {
                         if (currentLayout.searchHasTab) {
                             // What was opened from the search covers it, unless there's room for both.
-                            if (!currentLayout.twoPanes) backStacks.getValue(TopTab.SEARCH).clear()
+                            if (!currentLayout.twoPanes) backStacks.clear(TopTab.SEARCH)
                             selectedTab = TopTab.SEARCH
                         } else {
                             // One that's already open comes back to the top.
-                            val stack = backStacks.getValue(selectedTab)
-                            stack.takeFrom(Route.Search) ?: selections.searchBox.clearText()
-                            stack.add(Route.Search)
+                            backStacks.revealOrPush(selectedTab, Route.Search)
                         }
                         selections.searchWantsFocus = true
                     }
@@ -378,6 +344,7 @@ internal fun HighForThisRoot(
         }
 
         // The keyboard opens over the bars, so the screen's insets are worked out from where it is in the window.
+        val barsInsets = WindowInsets.safeDrawing.exclude(WindowInsets.ime)
         Surface(modifier = Modifier.fillMaxSize()) {
             if (wideLayout) {
                 Row(modifier = Modifier.fillMaxSize()) {
@@ -389,8 +356,7 @@ internal fun HighForThisRoot(
                         MiniPlayerBar(
                             player = player,
                             onOpenNowPlaying = { showNowPlaying = true },
-                            windowInsets =
-                                NavigationBarDefaults.windowInsets.only(WindowInsetsSides.Bottom + WindowInsetsSides.End),
+                            windowInsets = barsInsets.only(WindowInsetsSides.Bottom + WindowInsetsSides.End),
                         )
                     }
                 }
@@ -402,7 +368,7 @@ internal fun HighForThisRoot(
                     MiniPlayerBar(
                         player = player,
                         onOpenNowPlaying = { showNowPlaying = true },
-                        windowInsets = NavigationBarDefaults.windowInsets.only(WindowInsetsSides.Horizontal),
+                        windowInsets = barsInsets.only(WindowInsetsSides.Horizontal),
                     )
                     NavigationBar(modifier = Modifier.testTag("bottom-nav")) {
                         for (tab in tabs) {

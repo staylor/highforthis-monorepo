@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
@@ -26,14 +25,12 @@ import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.retain.retainRetainedValuesStoreRegistry
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -68,16 +65,17 @@ import com.highforthis.ui.screens.VenueDetailScreen
 import com.highforthis.ui.screens.VideosScreen
 
 /**
- * A screen in a tab's back stack. The tab's own screen is first and has no [route]. [index] tells apart
- * two visits to the same artist.
+ * A screen in a tab's back stack. The tab's own screen is first and has no [route]. [entryId] stays
+ * with the screen even if it moves between tabs, so its saved and retained state stays with it.
  */
 internal data class TabScreen(
     val tab: TopTab,
     val index: Int,
+    val entryId: Long,
     val route: Route?,
 ) {
     /** What the screen's state is kept under, so it has to fit in a `Bundle`. */
-    val contentKey: String = "${tab.name}:$index:$route"
+    val contentKey: String = "entry:$entryId"
 }
 
 /**
@@ -139,13 +137,10 @@ private fun <T : Any> rememberRetainedValuesNavEntryDecorator(): NavEntryDecorat
     }
 }
 
-private val Scene<TabScreen>.tab: String
-    get() =
-        entries
-            .last()
-            .contentKey
-            .toString()
-            .substringBefore(':')
+private const val TAB_METADATA_KEY = "highforthis:tab"
+
+private val Scene<TabScreen>.tab: TopTab?
+    get() = entries.last().metadata[TAB_METADATA_KEY] as? TopTab
 
 /** A screen slides in over the one that opened it. Tabs are side by side rather than in order, so they only fade. */
 private fun AnimatedContentTransitionScope<Scene<TabScreen>>.transition(direction: SlideDirection): ContentTransform {
@@ -157,12 +152,12 @@ private fun AnimatedContentTransitionScope<Scene<TabScreen>>.transition(directio
 private const val SLIDE_FRACTION = 8
 
 /**
- * Every tab's back stack as entries for [TabScreens]. They hold what the screens have loaded and their
- * places, so they are remembered above the choice between the wide layout and the narrow one.
+ * Every tab's back stack as entries for [TabScreens]. All tabs share one set of decorators so an
+ * entry that moves between tabs keeps what it has loaded and its scroll place without being popped.
  */
 @Composable
 internal fun rememberTabEntries(
-    backStacks: Map<TopTab, SnapshotStateList<Route>>,
+    backStacks: TabBackStacks,
     tabRootStates: TabRootStates,
     selections: TabSelections,
     client: HighForThisClient,
@@ -174,64 +169,70 @@ internal fun rememberTabEntries(
     val currentFreshnessGeneration by rememberUpdatedState(freshnessGeneration)
     val currentLayout by rememberUpdatedState(layout)
 
-    return TopTab.entries.associateWith { tab ->
-        key(tab) {
-            val stack = backStacks.getValue(tab)
-            rememberDecoratedNavEntries(
-                backStack =
-                    buildList {
-                        add(TabScreen(tab, index = 0, route = null))
-                        stack.forEachIndexed { index, route -> add(TabScreen(tab, index + 1, route)) }
-                    },
-                entryDecorators =
-                    listOf(
-                        rememberSaveableStateHolderNavEntryDecorator(),
-                        rememberRetainedValuesNavEntryDecorator(),
-                    ),
-            ) { screen ->
-                NavEntry(key = screen, contentKey = screen.contentKey, metadata = screen.paneMetadata()) {
-                    TabScreenContent(
-                        screen = screen,
-                        tabRootStates = tabRootStates,
-                        selections = selections,
-                        client = client,
-                        player = player,
-                        freshnessGeneration = currentFreshnessGeneration,
-                        layout = currentLayout,
-                        opened = stack.firstOrNull(),
-                        onNavigate = { route ->
-                            // What a tab's own list opens takes the place of what was beside it.
-                            if (screen.route == null) stack.clear()
-                            // The History tab's button opens the stats on the artists, whatever they last showed, and
-                            // the button for the search opens an empty one.
-                            if (route == Route.Stats) selections.statsSubject = StatsSubject.ARTISTS
-                            if (route == Route.Search) selections.searchBox.clearText()
-                            stack.add(route)
-                        },
-                        onBack = { stack.removeLastOrNull() },
-                    )
+    val allScreens =
+        buildList {
+            for (tab in TopTab.entries) {
+                add(TabScreen(tab = tab, index = 0, entryId = backStacks.rootId(tab), route = null))
+                backStacks[tab].forEachIndexed { index, entry ->
+                    add(TabScreen(tab = tab, index = index + 1, entryId = entry.id, route = entry.route))
                 }
             }
         }
+
+    val decorated =
+        rememberDecoratedNavEntries(
+            backStack = allScreens,
+            entryDecorators =
+                listOf(
+                    rememberSaveableStateHolderNavEntryDecorator(),
+                    rememberRetainedValuesNavEntryDecorator(),
+                ),
+        ) { screen ->
+            NavEntry(key = screen, contentKey = screen.contentKey, metadata = screen.paneMetadata()) {
+                val stack = backStacks[screen.tab]
+                TabScreenContent(
+                    screen = screen,
+                    tabRootStates = tabRootStates,
+                    selections = selections,
+                    client = client,
+                    player = player,
+                    freshnessGeneration = currentFreshnessGeneration,
+                    layout = currentLayout,
+                    opened = stack.firstOrNull()?.route,
+                    onNavigate = { route ->
+                        // What a tab's own list opens takes the place of what was beside it.
+                        if (screen.route == null) backStacks.clear(screen.tab)
+                        // The History tab's button opens the stats on the artists, whatever they last showed.
+                        if (route == Route.Stats) selections.statsSubject = StatsSubject.ARTISTS
+                        backStacks.push(screen.tab, route)
+                    },
+                    onBack = { backStacks.pop(screen.tab) },
+                )
+            }
+        }
+
+    return TopTab.entries.associateWith { tab ->
+        decorated.filter { it.metadata[TAB_METADATA_KEY] == tab }
     }
 }
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 private fun TabScreen.paneMetadata(): Map<String, Any> =
-    when {
-        !tab.hasDetails -> {
-            emptyMap()
-        }
+    mapOf(TAB_METADATA_KEY to tab) +
+        when {
+            !tab.hasDetails -> {
+                emptyMap()
+            }
 
-        route == null -> {
-            ListDetailSceneStrategy.listPane(sceneKey = tab) { NothingOpened(tab) } +
-                ListDetailSceneStrategy.preferredPaneSize(width = ListPaneWidth)
-        }
+            route == null -> {
+                ListDetailSceneStrategy.listPane(sceneKey = tab) { NothingOpened(tab) } +
+                    ListDetailSceneStrategy.preferredPaneSize(width = ListPaneWidth)
+            }
 
-        else -> {
-            ListDetailSceneStrategy.detailPane(sceneKey = tab)
+            else -> {
+                ListDetailSceneStrategy.detailPane(sceneKey = tab)
+            }
         }
-    }
 
 /** Beside a list that nothing has been opened from yet. */
 @Composable
@@ -300,7 +301,18 @@ private fun TabScreenContent(
             { if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) onBack() }
         }
 
-    when (val route = screen.route) {
+    // Stats and Search keep the same call site whether they are a tab's root or pushed on another tab,
+    // so their saved and retained state stays keyed identically when a window resize moves them.
+    val isTabRoot = screen.route == null
+    val effectiveRoute =
+        screen.route
+            ?: when (screen.tab) {
+                TopTab.STATS -> Route.Stats
+                TopTab.SEARCH -> Route.Search
+                else -> null
+            }
+
+    when (val route = effectiveRoute) {
         null -> {
             TabRootContent(
                 tab = screen.tab,
@@ -395,21 +407,23 @@ private fun TabScreenContent(
                 subject = selections.statsSubject,
                 onSelectSubject = { selections.statsSubject = it },
                 onNavigate = navigate,
+                onSearch = if (isTabRoot && !layout.searchHasTab) ({ navigate(Route.Search) }) else null,
                 retainedQueryState = tabRootStates.stats,
-                onBack = goBack,
+                onBack = if (isTabRoot) null else goBack,
             )
         }
 
         Route.Search -> {
             SearchScreen(
                 client = client,
-                box = selections.searchBox,
                 wantsFocus = selections.searchWantsFocus,
                 onFocused = { selections.searchWantsFocus = false },
                 freshnessGeneration = freshnessGeneration,
-                wideLayout = wideLayout,
+                wideLayout = if (isTabRoot) layout.tabsInRail && !inPanes else wideLayout,
                 onNavigate = navigate,
-                onBack = goBack,
+                modifier = if (isTabRoot && inPanes) Modifier.listBesideDetails() else Modifier,
+                opened = opened.takeIf { isTabRoot && inPanes },
+                onBack = if (isTabRoot) null else goBack,
             )
         }
 
@@ -522,31 +536,8 @@ private fun TabRootContent(
             )
         }
 
-        TopTab.STATS -> {
-            StatsScreen(
-                client = client,
-                freshnessGeneration = freshnessGeneration,
-                subject = selections.statsSubject,
-                onSelectSubject = { selections.statsSubject = it },
-                onNavigate = onNavigate,
-                modifier = modifier,
-                onSearch = onSearch,
-                retainedQueryState = tabRootStates.stats,
-            )
-        }
-
-        TopTab.SEARCH -> {
-            SearchScreen(
-                client = client,
-                box = selections.searchBox,
-                wantsFocus = selections.searchWantsFocus,
-                onFocused = { selections.searchWantsFocus = false },
-                freshnessGeneration = freshnessGeneration,
-                wideLayout = wideLayout,
-                onNavigate = onNavigate,
-                modifier = modifier,
-                opened = opened,
-            )
+        TopTab.STATS, TopTab.SEARCH -> {
+            error("Handled directly in TabScreenContent: $tab")
         }
     }
 }

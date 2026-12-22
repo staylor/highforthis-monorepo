@@ -1,13 +1,16 @@
 package com.highforthis.ui
 
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import com.highforthis.core.api.ShowFilter
 import com.highforthis.core.api.ShowKind
 import com.highforthis.core.model.SearchFilter
 import com.highforthis.core.model.SearchKind
+import kotlin.math.max
 
 enum class TopTab {
     SHOWS,
@@ -60,41 +63,175 @@ sealed interface Route {
     ) : Route
 }
 
-internal fun backStacksSaver(): Saver<Map<TopTab, SnapshotStateList<Route>>, Any> =
-    listSaver(
-        save = { stacks ->
-            buildList {
-                for (tab in TopTab.entries) {
-                    val stack = stacks[tab].orEmpty()
-                    for (route in stack) {
-                        add(encodeRoute(tab, route))
-                    }
-                }
-            }
-        },
-        restore = { saved ->
-            val restored =
-                TopTab.entries.associateWith { mutableStateListOf<Route>() }
-            for (fields in saved) {
-                val (tab, route) = decodeRoute(fields) ?: continue
-                restored.getValue(tab).add(route)
-            }
-            restored
-        },
-    )
+/** A pushed screen with an identity that stays with it even when it moves between tabs. */
+internal data class StackEntry(
+    val id: Long,
+    val route: Route,
+)
 
-private fun encodeRoute(
+/**
+ * Every tab's back stack and root-screen identity. Moving stats or a search between its own tab and
+ * another tab carries the entry IDs along, so each screen's saved and retained state moves with it.
+ */
+internal class TabBackStacks(
+    private val stacks: Map<TopTab, SnapshotStateList<StackEntry>> =
+        TopTab.entries.associateWith { mutableStateListOf() },
+    private val rootIds: SnapshotStateMap<TopTab, Long> =
+        mutableStateMapOf<TopTab, Long>().apply {
+            for (tab in TopTab.entries) {
+                put(tab, tab.ordinal.toLong() + 1L)
+            }
+        },
+    private var nextId: Long = TopTab.entries.size.toLong() + 1L,
+) {
+    operator fun get(tab: TopTab): List<StackEntry> = stacks.getValue(tab)
+
+    fun rootId(tab: TopTab): Long = rootIds.getValue(tab)
+
+    fun push(
+        tab: TopTab,
+        route: Route,
+    ) {
+        stacks.getValue(tab).add(StackEntry(nextId++, route))
+    }
+
+    fun clear(tab: TopTab) {
+        stacks.getValue(tab).clear()
+    }
+
+    fun pop(tab: TopTab) {
+        stacks.getValue(tab).removeLastOrNull()
+    }
+
+    /** Brings an existing [route] back to the top of [tab], or pushes a fresh one. */
+    fun revealOrPush(
+        tab: TopTab,
+        route: Route,
+    ) {
+        val stack = stacks.getValue(tab)
+        val index = stack.indexOfFirst { it.route == route }
+        if (index >= 0) {
+            stack.removeRange(index + 1, stack.size)
+        } else {
+            stack.add(StackEntry(nextId++, route))
+        }
+    }
+
+    /** Moves [tab]'s root and stack onto [smallWindowTab] as [route] + what it had opened. */
+    fun moveTabToStack(
+        tab: TopTab,
+        route: Route,
+        smallWindowTab: TopTab,
+    ) {
+        val own = stacks.getValue(tab)
+        val movedRootId = rootIds.getValue(tab)
+        // Give the hidden tab root an unused ID so every active entry keeps a unique contentKey.
+        rootIds[tab] = nextId++
+        val target = stacks.getValue(smallWindowTab)
+        takeFrom(target, route)
+        target.add(StackEntry(movedRootId, route))
+        target.addAll(own)
+        own.clear()
+    }
+
+    /** Moves [route] and whatever it opened off [fromTab] into [toTab], returning true if found. */
+    fun moveStackToTab(
+        fromTab: TopTab,
+        route: Route,
+        toTab: TopTab,
+    ): Boolean {
+        if (fromTab == toTab) return false
+        val (movedRoot, opened) = takeFrom(stacks.getValue(fromTab), route) ?: return false
+        val own = stacks.getValue(toTab)
+        rootIds[toTab] = movedRoot.id
+        own.clear()
+        own.addAll(opened)
+        return true
+    }
+
+    private fun takeFrom(
+        stack: SnapshotStateList<StackEntry>,
+        route: Route,
+    ): Pair<StackEntry, List<StackEntry>>? {
+        val index = stack.indexOfFirst { it.route == route }
+        if (index < 0) return null
+        val root = stack[index]
+        val opened = stack.drop(index + 1)
+        stack.removeRange(index, stack.size)
+        return root to opened
+    }
+
+    companion object {
+        val Saver: Saver<TabBackStacks, Any> =
+            listSaver(
+                save = { state ->
+                    buildList {
+                        add(arrayListOf("NEXT", state.nextId.toString()))
+                        for (tab in TopTab.entries) {
+                            add(arrayListOf("ROOT", tab.name, state.rootIds.getValue(tab).toString()))
+                        }
+                        for (tab in TopTab.entries) {
+                            for (entry in state.stacks.getValue(tab)) {
+                                add(encodeEntry(tab, entry))
+                            }
+                        }
+                    }
+                },
+                restore = { saved ->
+                    val stacks = TopTab.entries.associateWith { mutableStateListOf<StackEntry>() }
+                    val rootIds =
+                        mutableStateMapOf<TopTab, Long>().apply {
+                            for (tab in TopTab.entries) {
+                                put(tab, tab.ordinal.toLong() + 1L)
+                            }
+                        }
+                    var nextId = TopTab.entries.size.toLong() + 1L
+                    for (fields in saved) {
+                        when (fields.firstOrNull()) {
+                            "NEXT" -> {
+                                fields.getOrNull(1)?.toLongOrNull()?.let { nextId = max(nextId, it) }
+                            }
+
+                            "ROOT" -> {
+                                val tab = fields.getOrNull(1)?.let { name -> TopTab.entries.firstOrNull { it.name == name } }
+                                val id = fields.getOrNull(2)?.toLongOrNull()
+                                if (tab != null && id != null) {
+                                    rootIds[tab] = id
+                                    nextId = max(nextId, id + 1L)
+                                }
+                            }
+
+                            else -> {
+                                val (tab, entry) = decodeEntry(fields) ?: continue
+                                stacks.getValue(tab).add(entry)
+                                nextId = max(nextId, entry.id + 1L)
+                            }
+                        }
+                    }
+                    TabBackStacks(stacks = stacks, rootIds = rootIds, nextId = nextId)
+                },
+            )
+    }
+}
+
+private fun encodeEntry(
     tab: TopTab,
-    route: Route,
+    entry: StackEntry,
 ): ArrayList<String> =
+    arrayListOf<String>().apply {
+        add(tab.name)
+        add(entry.id.toString())
+        addAll(encodeRoute(entry.route))
+    }
+
+private fun encodeRoute(route: Route): List<String> =
     when (route) {
         is Route.ShowDetail -> {
-            arrayListOf(tab.name, "ShowDetail", route.id, route.title)
+            listOf("ShowDetail", route.id, route.title)
         }
 
         is Route.ShowsFiltered -> {
-            arrayListOf(
-                tab.name,
+            listOf(
                 "ShowsFiltered",
                 route.filter.kind.name,
                 route.filter.artist.orEmpty(),
@@ -107,96 +244,99 @@ private fun encodeRoute(
         }
 
         is Route.ArtistDetail -> {
-            arrayListOf(tab.name, "ArtistDetail", route.slug, route.name)
+            listOf("ArtistDetail", route.slug, route.name)
         }
 
         is Route.VenueDetail -> {
-            arrayListOf(tab.name, "VenueDetail", route.slug, route.name)
+            listOf("VenueDetail", route.slug, route.name)
         }
 
         is Route.PodcastDetail -> {
-            arrayListOf(tab.name, "PodcastDetail", route.id, route.title)
+            listOf("PodcastDetail", route.id, route.title)
         }
 
         is Route.PostDetail -> {
-            arrayListOf(tab.name, "PostDetail", route.slug, route.title)
+            listOf("PostDetail", route.slug, route.title)
         }
 
         Route.Stats -> {
-            arrayListOf(tab.name, "Stats")
+            listOf("Stats")
         }
 
         Route.Search -> {
-            arrayListOf(tab.name, "Search")
+            listOf("Search")
         }
 
         is Route.SearchResults -> {
-            arrayListOf(tab.name, "SearchResults", route.filter.kind.name, route.filter.text)
+            listOf("SearchResults", route.filter.kind.name, route.filter.text)
         }
     }
 
-private fun decodeRoute(fields: List<String>): Pair<TopTab, Route>? {
-    if (fields.size < 2) return null
+private fun decodeEntry(fields: List<String>): Pair<TopTab, StackEntry>? {
+    if (fields.size < 3) return null
     val tab = TopTab.entries.firstOrNull { it.name == fields[0] } ?: return null
-    val route =
-        when (fields[1]) {
-            "ShowDetail" -> {
-                if (fields.size < 4) return null
-                Route.ShowDetail(id = fields[2], title = fields[3])
-            }
-
-            "ShowsFiltered" -> {
-                if (fields.size < 7) return null
-                val kind = ShowKind.entries.firstOrNull { it.name == fields[2] } ?: return null
-                Route.ShowsFiltered(
-                    filter =
-                        ShowFilter(
-                            kind = kind,
-                            artist = fields[3].takeIf { it.isNotEmpty() },
-                            venue = fields[4].takeIf { it.isNotEmpty() },
-                            year = fields[5].toIntOrNull(),
-                        ),
-                    headerName = fields[6],
-                )
-            }
-
-            "ArtistDetail" -> {
-                if (fields.size < 4) return null
-                Route.ArtistDetail(slug = fields[2], name = fields[3])
-            }
-
-            "VenueDetail" -> {
-                if (fields.size < 4) return null
-                Route.VenueDetail(slug = fields[2], name = fields[3])
-            }
-
-            "PodcastDetail" -> {
-                if (fields.size < 4) return null
-                Route.PodcastDetail(id = fields[2], title = fields[3])
-            }
-
-            "PostDetail" -> {
-                if (fields.size < 4) return null
-                Route.PostDetail(slug = fields[2], title = fields[3])
-            }
-
-            "Stats" -> {
-                Route.Stats
-            }
-
-            "Search" -> {
-                Route.Search
-            }
-
-            "SearchResults" -> {
-                if (fields.size < 4) return null
-                val kind = SearchKind.entries.firstOrNull { it.name == fields[2] } ?: return null
-                Route.SearchResults(SearchFilter(text = fields[3], kind = kind))
-            }
-
-            else -> {
-                return null
-            }
-        }
-    return tab to route
+    val id = fields[1].toLongOrNull() ?: return null
+    val route = decodeRoute(fields.subList(2, fields.size)) ?: return null
+    return tab to StackEntry(id = id, route = route)
 }
+
+private fun decodeRoute(fields: List<String>): Route? =
+    when (fields.firstOrNull()) {
+        "ShowDetail" -> {
+            if (fields.size < 3) return null
+            Route.ShowDetail(id = fields[1], title = fields[2])
+        }
+
+        "ShowsFiltered" -> {
+            if (fields.size < 6) return null
+            val kind = ShowKind.entries.firstOrNull { it.name == fields[1] } ?: return null
+            Route.ShowsFiltered(
+                filter =
+                    ShowFilter(
+                        kind = kind,
+                        artist = fields[2].takeIf { it.isNotEmpty() },
+                        venue = fields[3].takeIf { it.isNotEmpty() },
+                        year = fields[4].toIntOrNull(),
+                    ),
+                headerName = fields[5],
+            )
+        }
+
+        "ArtistDetail" -> {
+            if (fields.size < 3) return null
+            Route.ArtistDetail(slug = fields[1], name = fields[2])
+        }
+
+        "VenueDetail" -> {
+            if (fields.size < 3) return null
+            Route.VenueDetail(slug = fields[1], name = fields[2])
+        }
+
+        "PodcastDetail" -> {
+            if (fields.size < 3) return null
+            Route.PodcastDetail(id = fields[1], title = fields[2])
+        }
+
+        "PostDetail" -> {
+            if (fields.size < 3) return null
+            Route.PostDetail(slug = fields[1], title = fields[2])
+        }
+
+        "Stats" -> {
+            Route.Stats
+        }
+
+        "Search" -> {
+            Route.Search
+        }
+
+        "SearchResults" -> {
+            if (fields.size < 3) return null
+            val kind = SearchKind.entries.firstOrNull { it.name == fields[1] } ?: return null
+            Route.SearchResults(SearchFilter(text = fields[2], kind = kind))
+        }
+
+        else -> {
+            null
+        }
+    }
