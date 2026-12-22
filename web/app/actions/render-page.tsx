@@ -13,7 +13,8 @@ import { ErrorScreen } from '#/ui/error-screen.tsx';
 import { Link } from '#/ui/link.tsx';
 import { pinkButton, quietButton } from '#/ui/public/styles.ts';
 
-import { Document, type PageMeta } from './document.tsx';
+import { Document, type ImagePreload, type PageMeta } from './document.tsx';
+import { warmOptimizedImage } from './image.ts';
 
 const SITE_TITLE = 'High for This';
 const SITE_TAGLINE = 'Music as it happens.';
@@ -112,7 +113,8 @@ interface PageOptions {
   noindex?: boolean;
   /** What the page is about, in schema.org's terms. */
   data?: Thing[];
-  head?: RemixNode;
+  /** Its pictures above the fold: preloaded, once the server has started on the ones it makes. */
+  preloads?: (ImagePreload | undefined)[];
   layout?: 'app' | 'bare';
   status?: number;
 }
@@ -154,6 +156,8 @@ function pageMeta(context: AppContext, root: RootData, options: PageOptions): Pa
 const reusable = { 'Cache-Control': 'private, max-age=30', Vary: 'Cookie' };
 
 export async function renderPage(context: AppContext, page: RemixNode, options: PageOptions = {}) {
+  const preloads = options.preloads?.flatMap((image) => (image?.src ? [image] : [])) ?? [];
+  for (const { src } of preloads) warmOptimizedImage(src);
   const root = await loadRootData(context);
   const { t, locale, pages } = context;
   const app = {
@@ -172,7 +176,7 @@ export async function renderPage(context: AppContext, page: RemixNode, options: 
       title={titleTemplate(options.title, root.siteSettings)}
       // A page that isn't there, or that failed, is nothing to find or to share
       meta={status === 200 ? pageMeta(context, root, options) : undefined}
-      head={options.head}
+      preloads={preloads}
       layout={options.layout}
       nonce={context.nonce}
     >

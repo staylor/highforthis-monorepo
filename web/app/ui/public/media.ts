@@ -16,12 +16,12 @@ export const uploadsBase = () =>
   process.env.UPLOADS_URL ||
   `https://storage.googleapis.com/${process.env.GCS_BUCKET || 'wonderboymusic'}`;
 
+const uploadPath = (destination: string, fileName: string) =>
+  [...destination.split('/').filter(Boolean), fileName].map(encodeURIComponent).join('/');
+
 /** RSS and sharing need absolute URLs even when uploads are served from a path on this site. */
 export function uploadUrl(destination: string, fileName: string, site?: string) {
-  const path = [...destination.split('/').filter(Boolean), fileName]
-    .map(encodeURIComponent)
-    .join('/');
-  const url = `${uploadsBase().replace(/\/+$/, '')}/${path}`;
+  const url = `${uploadsBase().replace(/\/+$/, '')}/${uploadPath(destination, fileName)}`;
   return site ? new URL(url, site).href : url;
 }
 
@@ -29,16 +29,10 @@ export function uploadUrl(destination: string, fileName: string, site?: string) 
  * Same-origin WebP-optimized URL for an uploaded image when uploads live on an external origin
  * (such as GCS). Falls back to `uploadUrl` for relative mounts or unallowlisted widths.
  */
-export function uploadImageUrl(destination: string, fileName: string, width: number) {
-  const base = uploadsBase();
-  if (!ALLOWED_IMAGE_WIDTHS.has(width) || !/^https?:\/\//.test(base)) {
-    return uploadUrl(destination, fileName);
-  }
-  const path = [...destination.split('/').filter(Boolean), fileName]
-    .map(encodeURIComponent)
-    .join('/');
-  return `/img/u/${width}/${path}`;
-}
+export const uploadImageUrl = (destination: string, fileName: string, width: number) =>
+  ALLOWED_IMAGE_WIDTHS.has(width) && /^https?:\/\//.test(uploadsBase())
+    ? `/img/u/${width}/${uploadPath(destination, fileName)}`
+    : uploadUrl(destination, fileName);
 
 const youtubeThumbnail = /^https:\/\/i\.ytimg\.com\/vi\/([A-Za-z0-9_-]{11})\/(\w+)\.jpg$/;
 
@@ -71,14 +65,9 @@ export function videoPicture<T extends { url: string; width: number }>(
   large = false,
   sizes?: string
 ): { src?: string; srcset?: string; sizes?: string } {
-  const widest = findThumbnail(thumbnails, true);
-  const picture = large ? widest : findThumbnail(thumbnails);
+  const picture = findThumbnail(thumbnails, large);
   if (!picture) {
     return {};
-  }
-  const src = youtubeOptimizedUrl(picture.url);
-  if (large && !sizes) {
-    return { src };
   }
   const candidates = [320, 480, 640, 1280]
     .map((width) => thumbnails.find((t) => t.width === width))
@@ -88,7 +77,7 @@ export function videoPicture<T extends { url: string; width: number }>(
       ? candidates.map((t) => `${youtubeOptimizedUrl(t.url)} ${t.width}w`).join(', ')
       : undefined;
   return {
-    src,
+    src: youtubeOptimizedUrl(picture.url),
     srcset,
     sizes: srcset ? sizes : undefined,
   };
@@ -166,46 +155,26 @@ export function artworkUrl(url: string, size: number, format: 'webp' | 'original
 }
 
 /** Responsive WebP srcset/src for an artist's 300px square billing artwork. */
-export function artistArtworkPicture(url: string, size = 300) {
-  const mid = Math.round(size * 1.75);
-  const full = size * 2;
-  return {
-    src: artworkUrl(url, full),
-    srcset: `${artworkUrl(url, size)} ${size}w, ${artworkUrl(url, mid)} ${mid}w, ${artworkUrl(url, full)} ${full}w`,
-    sizes: `(max-width: ${size + 48}px) calc(100vw - 3rem), ${size}px`,
-  };
-}
+export const artistArtworkPicture = (url: string) => ({
+  src: artworkUrl(url, 600),
+  srcset: [300, 525, 600].map((width) => `${artworkUrl(url, width)} ${width}w`).join(', '),
+  sizes: '(max-width: 348px) calc(100vw - 3rem), 300px',
+});
 
-/** Rewrites a pre-sized Apple Music cover URL to a same-origin WebP image at `size`. */
-function mzstaticCoverAt(url: string, size: number) {
-  if (!ALLOWED_IMAGE_WIDTHS.has(size)) return undefined;
-  const match = mzstaticThumb.exec(url);
-  if (!match) return undefined;
-  const [, host, path] = match;
-  const resized = path.replace(
-    /\/(?:\{w\}|\d+)x(?:\{h\}|\d+)([^/.]*)\.(?:jpe?g|png|webp)$/i,
-    `/${size}x${size}$1.webp`
-  );
-  return resized !== path && resized.endsWith('.webp')
-    ? `/img/am/${host}/${size}/${resized}`
-    : undefined;
-}
-
-/** Responsive WebP picture props for a 640px album cover inside a post. */
+/** Responsive WebP picture props for a 640px album cover inside a post, which comes at one size. */
 export function albumCoverPicture(cover: string): {
   src: string;
   srcset?: string;
   sizes?: string;
 } {
-  const full = mzstaticCoverAt(cover, 640);
-  const mid = mzstaticCoverAt(cover, 480);
-  const small = mzstaticCoverAt(cover, 320);
-  if (!full || !mid || !small) {
+  const url = cover.replace(/\/\d+x\d+([^/.]*\.\w+)$/, '/{w}x{h}$1');
+  const src = artworkUrl(url, 640);
+  if (url === cover || !src.startsWith('/img/')) {
     return { src: cover };
   }
   return {
-    src: full,
-    srcset: `${small} 320w, ${mid} 480w, ${full} 640w`,
+    src,
+    srcset: [320, 480, 640].map((width) => `${artworkUrl(url, width)} ${width}w`).join(', '),
     sizes: '(min-width: 43rem) 40rem, calc(100vw - 3rem)',
   };
 }

@@ -1417,15 +1417,24 @@ describe('the map', () => {
     // A button for each area, the static preview picture, and what the browser draws the map with
     assert.match(textOf(html), /New York \(2\) Las Vegas \(1\)/);
     assert.match(html, /<img [^>]*src="\/maps\/shows\/desktop\/light\.avif\?h=[^"&]+&amp;v=2"/);
+    // Each screen has its own frame's picture, and is sent no other ahead
+    const frames = Object.entries(showsMapFrames).map(([frame, { media }]) => [
+      frame,
+      media.replaceAll('<', '&lt;').replaceAll('>', '&gt;'),
+    ]);
     const sources = html.matchAll(
       /<source media="([^"]+)" srcset="\/maps\/shows\/(\w+)\/light\.avif\?h=[^"&]+&amp;v=2 2x"/g
     );
     assert.deepEqual(
-      Array.from(sources, ([, media, frame]) => [
-        frame,
-        media.replaceAll('&lt;', '<').replaceAll('&gt;', '>'),
-      ]),
-      Object.entries(showsMapFrames).map(([frame, { media }]) => [frame, media])
+      Array.from(sources, ([, media, frame]) => [frame, media]),
+      frames
+    );
+    const preloads = html.matchAll(
+      /<link rel="preload" as="image" href="\/maps\/shows\/(\w+)\/light\.avif[^>]* media="([^"]+)"/g
+    );
+    assert.deepEqual(
+      Array.from(preloads, ([, frame, media]) => [frame, media]),
+      frames
     );
     assert.equal(link(html, 'https://openmaptiles.org/'), '© OpenMapTiles');
     assert.equal(

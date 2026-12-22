@@ -180,19 +180,16 @@ function postImageSources(post: PostArtwork_PostFragment, seed: string) {
   return randomizeImages(preferredImages, seed);
 }
 
+/** A single picture fills the card, and the first of three fills its tall half. */
+const leadWidth = (tiles: number) => (tiles === 1 || tiles === 3 ? 640 : 440);
+
 function Collage(sources: ImageSource[], options: { lazy: boolean; priority: boolean }) {
   const visible = sources.slice(0, 5);
-  // A single picture fills the card, and the first of three fills its tall half; a priority
-  // five-tile lead renders ~424px tall on mobile (440w WebP), and smaller cells fit 220w WebP.
+  // A priority five-tile lead renders ~424px tall on mobile (440w WebP), and smaller cells fit 220w
+  const lead = leadWidth(visible.length);
   const visibleImages: DisplayImage[] = visible.map(({ id, src }, index) => ({
     id,
-    src: src(
-      visible.length === 1 || (visible.length === 3 && index === 0)
-        ? 640
-        : options.priority && index === 0
-          ? 440
-          : 220
-    ),
+    src: src(index === 0 && (options.priority || lead === 640) ? lead : 220),
   }));
 
   return (
@@ -298,19 +295,13 @@ export function postsHeroTarget(
   posts: readonly { node: PostArtwork_PostFragment }[],
   artworkSeed: string
 ): { postIndices: Set<number>; srcs: string[] } {
-  let bestShare = 0;
-  const candidates: { index: number; share: number; src: string }[] = [];
-
-  for (const [index, { node }] of posts.slice(0, 2).entries()) {
+  const leads = posts.slice(0, 2).flatMap(({ node }, index) => {
     const sources = postImageSources(node, `${artworkSeed}:${node.id}`).slice(0, 5);
-    if (sources.length === 0) continue;
-    const share = leadCellShare[sources.length] ?? 0;
-    if (share > bestShare) bestShare = share;
-    const leadWidth = sources.length === 1 || sources.length === 3 ? 640 : 440;
-    candidates.push({ index, share, src: sources[0].src(leadWidth) });
-  }
-
-  const winners = candidates.filter(({ share }) => share === bestShare);
+    const src = sources[0]?.src(leadWidth(sources.length));
+    return src ? [{ index, share: leadCellShare[sources.length], src }] : [];
+  });
+  const bestShare = Math.max(...leads.map(({ share }) => share));
+  const winners = leads.filter(({ share }) => share === bestShare);
   return {
     postIndices: new Set(winners.map(({ index }) => index)),
     srcs: winners.map(({ src }) => src),
