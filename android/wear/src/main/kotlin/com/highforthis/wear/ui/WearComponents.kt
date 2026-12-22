@@ -72,6 +72,7 @@ import androidx.wear.compose.material3.TitleCard
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import com.highforthis.core.R
+import com.highforthis.core.model.CursorFeedSnapshot
 import com.highforthis.core.model.PlayableEpisode
 import com.highforthis.core.model.PodcastEpisode
 import com.highforthis.core.model.TextRun
@@ -578,21 +579,17 @@ fun WearNotFoundView(modifier: Modifier = Modifier) {
     }
 }
 
+/** Loads the next page. If that fails it says why, and asks for the page again. */
 @Composable
 fun TransformingLazyColumnItemScope.WearLoadMoreButton(
-    isLoading: Boolean,
-    enabled: Boolean,
+    snapshot: CursorFeedSnapshot<*, *>,
     onLoadMore: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val transformationSpec = rememberTransformationSpec()
     FilledTonalButton(
-        onClick = {
-            if (!isLoading && enabled) {
-                onLoadMore()
-            }
-        },
-        enabled = enabled && !isLoading,
+        onClick = onLoadMore,
+        enabled = !snapshot.isLoading && (snapshot.error == null || snapshot.nextPageFailed),
         modifier =
             modifier
                 .fillMaxWidth()
@@ -601,15 +598,23 @@ fun TransformingLazyColumnItemScope.WearLoadMoreButton(
                 .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
         transformation = SurfaceTransformation(transformationSpec),
     ) {
-        Row(
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (isLoading) {
+            val error = snapshot.error.takeIf { snapshot.nextPageFailed }
+            if (snapshot.isLoadingMore) {
                 CircularProgressIndicator(modifier = Modifier.size(16.dp))
             } else {
-                Text(text = stringResource(R.string.load_more))
+                Text(text = stringResource(if (error != null) R.string.try_again else R.string.load_more))
+            }
+            if (error != null) {
+                Text(
+                    text = error.userMessage(LocalResources.current) ?: stringResource(R.string.could_not_load),
+                    fontSize = 12.sp,
+                    color = WearColors.OnSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
             }
         }
     }

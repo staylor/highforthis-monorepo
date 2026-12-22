@@ -211,10 +211,17 @@ class CursorFeedTests {
             assertTrue(feed.error is PaginationException)
             assertTrue(feed.state.value.nextPageFailed)
 
-            respond = { FeedPage(items = listOf(Item("2", "two"))) }
+            respond = { FeedPage(items = listOf(Item("2", "two")), endCursor = "c2", hasNextPage = true) }
             feed.retry()
             assertEquals(listOf("1", "2"), feed.items.map { it.id })
             assertFalse(feed.state.value.nextPageFailed)
+
+            // Asking for more asks again for a page that failed.
+            respond = { throw IllegalStateException("offline") }
+            feed.loadMore()
+            respond = { FeedPage(items = listOf(Item("3", "three"))) }
+            feed.loadMore()
+            assertEquals(listOf("1", "2", "3"), feed.items.map { it.id })
         }
 
     @Test
