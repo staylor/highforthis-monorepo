@@ -34,7 +34,7 @@ function thing<Type extends Exclude<SchemaThing, string>['@type']>(
   return { '@type': type, ...Object.fromEntries(known) };
 }
 
-/** The site's icon, which is also its logo. */
+/** The site's icon, which is also its logo: Google asks for one of at least 112 by 112. */
 const SITE_ICON = '/favicon.png';
 
 const organizationId = (site: string) => `${site}/#organization`;
