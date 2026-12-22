@@ -1,34 +1,36 @@
 package com.highforthis.wear.nextshow
 
+import android.content.ComponentName
 import androidx.wear.protolayout.ActionBuilders
-import androidx.wear.protolayout.LayoutElementBuilders
-import androidx.wear.protolayout.ResourceBuilders
-import androidx.wear.protolayout.TimelineBuilders
+import androidx.wear.protolayout.LayoutElementBuilders.LayoutElement
+import androidx.wear.protolayout.layout.column
 import androidx.wear.protolayout.material3.ColorScheme
+import androidx.wear.protolayout.material3.MaterialScope
 import androidx.wear.protolayout.material3.Typography
 import androidx.wear.protolayout.material3.card
-import androidx.wear.protolayout.material3.materialScope
 import androidx.wear.protolayout.material3.primaryLayout
 import androidx.wear.protolayout.material3.text
 import androidx.wear.protolayout.material3.textEdgeButton
 import androidx.wear.protolayout.modifiers.clickable
 import androidx.wear.protolayout.types.LayoutColor
 import androidx.wear.protolayout.types.layoutString
-import androidx.wear.tiles.RequestBuilders
-import androidx.wear.tiles.TileBuilders
-import androidx.wear.tiles.TileService
-import com.google.common.util.concurrent.ListenableFuture
+import androidx.wear.tiles.Material3TileService
+import androidx.wear.tiles.RequestBuilders.TileRequest
+import androidx.wear.tiles.TileBuilders.Tile
+import androidx.wear.tiles.tile
+import androidx.wear.tiles.timeInterval
+import androidx.wear.tiles.timeline
+import androidx.wear.tiles.timelineEntry
 import com.highforthis.core.R
 import com.highforthis.core.model.NextShowSnapshot
 import com.highforthis.core.model.WatchShowLink
 import com.highforthis.wear.WearMainActivity
 import java.time.Duration
 import java.time.Instant
-import kotlinx.coroutines.CoroutineScope
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.guava.future
+import kotlinx.coroutines.withContext
 
 private val TileColorScheme =
     ColorScheme(
@@ -56,196 +58,102 @@ private val TileColorScheme =
  * Wear OS Tile displaying the next recommended show with deep-link navigation to Show Detail
  * stacked above Upcoming Shows.
  */
-class NextShowTileService : TileService() {
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-
-    override fun onTileRequest(requestParams: RequestBuilders.TileRequest): ListenableFuture<TileBuilders.Tile> =
-        serviceScope.future {
-            val outcome = NextShowRepository.load(applicationContext)
-            val now = Instant.now()
-            val refreshMillis =
+class NextShowTileService :
+    Material3TileService(
+        allowDynamicTheme = false,
+        defaultColorScheme = TileColorScheme,
+    ) {
+    override suspend fun MaterialScope.tileResponse(requestParams: TileRequest): Tile {
+        val outcome = withContext(Dispatchers.IO) { NextShowRepository.load(applicationContext) }
+        val now = Instant.now()
+        val expiresAt = outcome.show?.expiresAt?.takeIf { it.isAfter(now) }
+        val show = outcome.show.takeIf { expiresAt != null }
+        val layout = nextShowLayout(show, unavailable = !outcome.loadedFromServer)
+        val entries =
+            if (expiresAt == null) {
+                arrayOf(timelineEntry(layout))
+            } else {
+                val midnight = expiresAt.toEpochMilli().milliseconds
+                arrayOf(
+                    timelineEntry(layout, timeInterval(now.toEpochMilli().milliseconds, midnight)),
+                    timelineEntry(nextShowLayout(show = null, unavailable = true), timeInterval(midnight, Long.MAX_VALUE.milliseconds)),
+                )
+            }
+        return tile(
+            timeline = timeline(*entries),
+            freshness =
                 Duration
                     .between(now, outcome.nextRefreshAt)
                     .toMillis()
-                    .coerceAtLeast(MIN_REFRESH_MILLIS)
-
-            val expiresAt = outcome.show?.expiresAt
-            val show = outcome.show?.takeIf { expiresAt != null && expiresAt.isAfter(now) }
-            val layout =
-                buildLayout(
-                    requestParams = requestParams,
-                    show = show,
-                    unavailable = !outcome.loadedFromServer,
-                )
-
-            val timelineBuilder = TimelineBuilders.Timeline.Builder()
-            if (show != null && expiresAt != null) {
-                val nowMillis = now.toEpochMilli()
-                val midnightMillis = expiresAt.toEpochMilli()
-                timelineBuilder
-                    .addTimelineEntry(
-                        TimelineBuilders.TimelineEntry
-                            .Builder()
-                            .setValidity(
-                                TimelineBuilders.TimeInterval
-                                    .Builder()
-                                    .setStartMillis(nowMillis)
-                                    .setEndMillis(midnightMillis)
-                                    .build(),
-                            ).setLayout(
-                                LayoutElementBuilders.Layout
-                                    .Builder()
-                                    .setRoot(layout)
-                                    .build(),
-                            ).build(),
-                    ).addTimelineEntry(
-                        TimelineBuilders.TimelineEntry
-                            .Builder()
-                            .setValidity(
-                                TimelineBuilders.TimeInterval
-                                    .Builder()
-                                    .setStartMillis(midnightMillis)
-                                    .setEndMillis(Long.MAX_VALUE)
-                                    .build(),
-                            ).setLayout(
-                                LayoutElementBuilders.Layout
-                                    .Builder()
-                                    .setRoot(
-                                        buildLayout(
-                                            requestParams = requestParams,
-                                            show = null,
-                                            unavailable = true,
-                                        ),
-                                    ).build(),
-                            ).build(),
-                    )
-            } else {
-                timelineBuilder.addTimelineEntry(
-                    TimelineBuilders.TimelineEntry
-                        .Builder()
-                        .setLayout(
-                            LayoutElementBuilders.Layout
-                                .Builder()
-                                .setRoot(layout)
-                                .build(),
-                        ).build(),
-                )
-            }
-
-            TileBuilders.Tile
-                .Builder()
-                .setResourcesVersion(RESOURCES_VERSION)
-                .setFreshnessIntervalMillis(refreshMillis)
-                .setTileTimeline(timelineBuilder.build())
-                .build()
-        }
-
-    override fun onTileResourcesRequest(requestParams: RequestBuilders.ResourcesRequest): ListenableFuture<ResourceBuilders.Resources> =
-        serviceScope.future {
-            ResourceBuilders.Resources
-                .Builder()
-                .setVersion(RESOURCES_VERSION)
-                .build()
-        }
-
-    override fun onDestroy() {
-        serviceScope.cancel()
-        super.onDestroy()
+                    .milliseconds
+                    .coerceAtLeast(1.minutes),
+        )
     }
 
-    private fun buildLayout(
-        requestParams: RequestBuilders.TileRequest,
+    private fun MaterialScope.nextShowLayout(
         show: NextShowSnapshot?,
         unavailable: Boolean,
-    ): LayoutElementBuilders.LayoutElement {
-        val showUri = WatchShowLink.buildUri(id = show?.id, title = show?.title)
-        val showsUri = WatchShowLink.buildUri()
-        val day = show?.venueDay
-
-        return materialScope(
-            context = this,
-            deviceConfiguration = requestParams.deviceConfiguration,
-            allowDynamicTheme = false,
-            defaultColorScheme = TileColorScheme,
-        ) {
-            primaryLayout(
-                titleSlot = {
-                    text(
-                        text = getString(R.string.next_show).layoutString,
-                        typography = Typography.LABEL_SMALL,
-                        color = colorScheme.primary,
-                    )
-                },
-                mainSlot = {
-                    card(
-                        onClick = clickable(action = launchDeepLinkAction(showUri), id = "open-next-show"),
-                    ) {
-                        if (show != null) {
-                            LayoutElementBuilders.Column
-                                .Builder()
-                                .addContent(
-                                    text(
-                                        text = (day?.dayWithoutYear() ?: show.localDate).layoutString,
-                                        typography = Typography.LABEL_SMALL,
-                                        color = colorScheme.primary,
-                                        maxLines = 1,
-                                    ),
-                                ).addContent(
-                                    text(
-                                        text = show.title.layoutString,
-                                        typography = Typography.TITLE_SMALL,
-                                        color = colorScheme.onSurface,
-                                        maxLines = 2,
-                                    ),
-                                ).addContent(
-                                    text(
-                                        text = show.venue.layoutString,
-                                        typography = Typography.BODY_SMALL,
-                                        color = colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                    ),
-                                ).build()
-                        } else {
+    ): LayoutElement =
+        primaryLayout(
+            titleSlot = {
+                text(
+                    text = getString(R.string.next_show).layoutString,
+                    typography = Typography.LABEL_SMALL,
+                    color = colorScheme.primary,
+                )
+            },
+            mainSlot = {
+                card(
+                    onClick = open("open-next-show", WatchShowLink.buildUri(id = show?.id, title = show?.title)),
+                ) {
+                    if (show != null) {
+                        column(
                             text(
-                                text =
-                                    getString(
-                                        if (unavailable) R.string.open_shows else R.string.no_recommended_shows,
-                                    ).layoutString,
-                                typography = Typography.BODY_MEDIUM,
+                                text = (show.venueDay?.dayWithoutYear() ?: show.localDate).layoutString,
+                                typography = Typography.LABEL_SMALL,
+                                color = colorScheme.primary,
+                                maxLines = 1,
+                            ),
+                            text(
+                                text = show.title.layoutString,
+                                typography = Typography.TITLE_SMALL,
                                 color = colorScheme.onSurface,
                                 maxLines = 2,
-                            )
-                        }
+                            ),
+                            text(
+                                text = show.venue.layoutString,
+                                typography = Typography.BODY_SMALL,
+                                color = colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                            ),
+                        )
+                    } else {
+                        text(
+                            text = getString(if (unavailable) R.string.open_shows else R.string.no_recommended_shows).layoutString,
+                            typography = Typography.BODY_MEDIUM,
+                            color = colorScheme.onSurface,
+                            maxLines = 2,
+                        )
                     }
-                },
-                bottomSlot = {
-                    textEdgeButton(
-                        onClick = clickable(action = launchDeepLinkAction(showsUri), id = "open-shows"),
-                        labelContent = {
-                            text(text = getString(R.string.shows).layoutString)
-                        },
-                    )
-                },
-            )
-        }
-    }
+                }
+            },
+            bottomSlot = {
+                textEdgeButton(
+                    onClick = open("open-shows", WatchShowLink.buildUri()),
+                    labelContent = { text(text = getString(R.string.shows).layoutString) },
+                )
+            },
+        )
 
-    private fun launchDeepLinkAction(uriString: String): ActionBuilders.LaunchAction =
-        ActionBuilders.LaunchAction
-            .Builder()
-            .setAndroidActivity(
-                ActionBuilders.AndroidActivity
-                    .Builder()
-                    .setPackageName(packageName)
-                    .setClassName(WearMainActivity::class.java.name)
-                    .addKeyToExtraMapping(
-                        WearMainActivity.EXTRA_DEEP_LINK_URI,
-                        ActionBuilders.stringExtra(uriString),
-                    ).build(),
-            ).build()
-
-    companion object {
-        private const val RESOURCES_VERSION = "1"
-        private const val MIN_REFRESH_MILLIS = 60L * 1000L
-    }
+    private fun open(
+        id: String,
+        uri: String,
+    ) = clickable(
+        action =
+            ActionBuilders.launchAction(
+                ComponentName(this, WearMainActivity::class.java),
+                mapOf(WearMainActivity.EXTRA_DEEP_LINK_URI to ActionBuilders.stringExtra(uri)),
+            ),
+        id = id,
+    )
 }
