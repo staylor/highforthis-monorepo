@@ -69,7 +69,7 @@ nonisolated enum PostBlock: Equatable {
             let title = albumTitle(artist: album?.artistName ?? reference.artistName, name: album?.name ?? reference.name)
             let fallback = URL(string: "https://music.apple.com/us/album")?.appending(component: id, directoryHint: .notDirectory)
             let url = [album?.url, reference.url].lazy.compactMap { $0.flatMap(URL.webURL) }.first ?? fallback
-            return .album(title: title, cover: album.flatMap { URL.webURL($0.cover) }, url: url)
+            return .album(title: title, cover: album.flatMap { URL.appleMusicPicture($0.cover) }, url: url)
         }
         // Images and videos are element nodes too, without text, so they come first.
         if let image = node.asImageNode?.image {

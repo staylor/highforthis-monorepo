@@ -36,7 +36,7 @@ struct ShowsTests {
 
         let artwork = try #require(show.headlinerArtwork(maximumWidth: 132))
 
-        #expect(artwork.url.absoluteString == "https://example.com/wilco/132x132bb.jpg")
+        #expect(artwork.url.absoluteString == "https://example.com/wilco/132x132bb.webp")
     }
 
     @Test func `Another artist's artwork does not stand in for the main artist's`() async {

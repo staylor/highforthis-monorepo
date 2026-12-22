@@ -89,6 +89,7 @@ struct PostContentTests {
     @Test func `Album references keep their place above editorial text`() async {
         let link = "https://music.apple.com/us/album/example/123"
         let cover = "https://example.com/cover.jpg"
+        let webP = URL(string: "https://example.com/cover.webp")
         let editor = await PostQuery.Data.Post.EditorState.from(
             Mock<EditorState>(
                 root: Mock<ElementNode>(children: [
@@ -100,7 +101,7 @@ struct PostContentTests {
         )
         #expect(
             PostBlock.blocks(in: editor) == [
-                .album(title: Self.albumTitle("Artist", "Title"), cover: URL(string: cover), url: URL(string: link)),
+                .album(title: Self.albumTitle("Artist", "Title"), cover: webP, url: URL(string: link)),
                 .paragraph(AttributedString("My pick")),
                 .album(title: nil, cover: nil, url: URL(string: "https://music.apple.com/us/album/456")),
             ])
@@ -110,6 +111,7 @@ struct PostContentTests {
         let saved = "https://music.apple.com/us/album/saved/123"
         let live = "https://music.apple.com/us/album/live/123"
         let cover = "https://example.com/cover.jpg"
+        let webP = URL(string: "https://example.com/cover.webp")
         let editor = await PostQuery.Data.Post.EditorState.from(
             Mock<EditorState>(
                 root: Mock<ElementNode>(children: [
@@ -124,7 +126,7 @@ struct PostContentTests {
         #expect(
             PostBlock.blocks(in: editor) == [
                 .album(title: Self.albumTitle("Artist", "Saved"), cover: nil, url: URL(string: saved)),
-                .album(title: Self.albumTitle("Artist", "Live"), cover: URL(string: cover), url: URL(string: live)),
+                .album(title: Self.albumTitle("Artist", "Live"), cover: webP, url: URL(string: live)),
                 .album(title: nil, cover: nil, url: URL(string: "https://music.apple.com/us/album/456")),
             ])
     }

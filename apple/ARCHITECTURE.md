@@ -52,7 +52,7 @@ Results aren't in order of date, so a show's row has its whole date, where the s
 
 Post rows show the album covers and pictures in each post, as the website's post cards do: each once, a picture without crops as it was uploaded, or the featured images when a post has none, up to five tiled in the site's collage layouts. A seed made once per list shuffles them with the website's hash, so the list shows a different few each time it opens and keeps them while it's open.
 
-Uploads use the CMS's Cloud Storage bucket (`UPLOADS_URL`) at `destination/fileName`. Every query asks for Apple Music artwork through one fragment (`Artwork_artwork`), whose `ArtworkTemplate` replaces `{w}` and `{h}` in its URL template at the size the picture is drawn at, bounding both dimensions to 1500 pixels. Images use `AsyncImage`; the shared URL cache has a 32 MB memory and 256 MB disk budget. Frames hold their aspect ratio, or their collage tile, while loading or showing a failure placeholder.
+Uploads use the CMS's Cloud Storage bucket (`UPLOADS_URL`) at `destination/fileName`. Every query asks for Apple Music artwork through one fragment (`Artwork_artwork`), whose `ArtworkTemplate` replaces `{w}` and `{h}` in its URL template at the size the picture is drawn at, bounding both dimensions to 1500 pixels, and asks for WebP rather than JPEG, except on the watch, which can't decode it. Images use `AsyncImage`; the shared URL cache has a 32 MB memory and 256 MB disk budget. Frames hold their aspect ratio, or their collage tile, while loading or showing a failure placeholder.
 
 ## Playback
 

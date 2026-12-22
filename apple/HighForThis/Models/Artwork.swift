@@ -19,9 +19,21 @@ nonisolated struct Artwork: Hashable {
             template
             .replacingOccurrences(of: "{w}", with: String(scaledWidth))
             .replacingOccurrences(of: "{h}", with: String(scaledHeight))
-        guard let url = URL.webURL(urlString) else { return nil }
+        guard let url = URL.appleMusicPicture(urlString) else { return nil }
         self.url = url
         self.aspectRatio = Double(width) / Double(height)
+    }
+}
+
+nonisolated extension URL {
+    /// A picture on Apple Music's servers as WebP, which is about a third the size of the JPEG its address names. A
+    /// watch can't decode WebP, so it has the JPEG.
+    static func appleMusicPicture(_ string: String) -> URL? {
+        #if os(watchOS)
+        webURL(string)
+        #else
+        webURL(string.replacingOccurrences(of: ".jpg", with: ".webp", options: [.anchored, .backwards]))
+        #endif
     }
 }
 

@@ -119,7 +119,7 @@ struct StatsTests {
 
         #expect(leader.place == nil)
         #expect(leader.isOnThePodium == false)
-        #expect(leader.artwork(maximumWidth: 88)?.url.absoluteString == "https://example.com/88x88bb.jpg")
+        #expect(leader.artwork(maximumWidth: 88)?.url.absoluteString == "https://example.com/88x88bb.webp")
     }
 
     @Test(arguments: [
