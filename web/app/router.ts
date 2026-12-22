@@ -6,7 +6,7 @@ import { render } from 'remix/middleware/render';
 import { staticFiles } from 'remix/middleware/static';
 import { createRouter, type RouterContext } from 'remix/router';
 
-import { rejectWordPress } from '@highforthis/shared/probes';
+import { rejectProbes } from '@highforthis/shared/probes';
 
 import { artistsAdd, artistsEdit, artistsList } from './actions/admin/artists/controller.tsx';
 import { dashboard } from './actions/admin/dashboard/controller.tsx';
@@ -55,7 +55,7 @@ import { routes } from './routes.ts';
 const publicEntries = new Set(readdirSync('./public'));
 const inPublic = (path: string) => publicEntries.has(path.split('/', 1)[0]);
 
-// Add the security headers, time each request, reject WordPress probes, compress, serve public/
+// Add the security headers, time each request, reject scanners' probes, compress, serve public/
 // and the prebuilt libraries, forward API paths to GraphQL, send a path with a slash at its
 // end to the path without, then render, with a policy for each page's scripts. HTTP logging stays
 // on the Node server in server.ts, because pino-http needs Node's req/res. The matcher names each
@@ -65,7 +65,7 @@ export const router = createRouter({
   middleware: [
     securityHeaders(),
     serverTiming(),
-    timed('rejectWordPress', rejectWordPress()),
+    timed('rejectProbes', rejectProbes()),
     // Brotli's default quality, 11, takes 30-70ms a page. 5 takes under half a millisecond, and
     // its output is about 10% larger.
     timed(

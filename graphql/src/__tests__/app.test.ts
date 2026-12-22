@@ -101,7 +101,7 @@ describe('createApp', () => {
   afterAll(() => server.stop());
 
   describe('every request', () => {
-    it('rejects WordPress probes', async () => {
+    it("rejects scanners' probes", async () => {
       expect((await request('/wp-login.php')).status).toBe(403);
       expect((await request('/xmlrpc.php', { method: 'POST' })).status).toBe(403);
     });

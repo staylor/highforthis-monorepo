@@ -4,7 +4,7 @@ import { cors } from 'remix/middleware/cors';
 import { createRouter } from 'remix/router';
 import { del, get, post, route } from 'remix/routes';
 
-import { rejectWordPress } from '@highforthis/shared/probes';
+import { rejectProbes } from '@highforthis/shared/probes';
 
 import { authHandler, jwt, sessionHandler, signOutHandler } from './authentication.ts';
 import { adminOnly } from './authorization.ts';
@@ -100,7 +100,7 @@ function graphqlHandler(server: ApolloServer<AppContext>) {
 /** The routes GraphQL serves over HTTP, with Apollo Server answering `/graphql`. */
 export function createApp(server: ApolloServer<AppContext>) {
   // Uploads are served from the bucket, never from here: this host shares a site with the admin
-  const router = createRouter({ middleware: [rejectWordPress(), compression()] });
+  const router = createRouter({ middleware: [rejectProbes(), compression()] });
 
   router.map(routes.favicon, () => new Response(null, { status: 204 }));
   router.map(routes.health, () => Response.json({ status: 'ok' }));
