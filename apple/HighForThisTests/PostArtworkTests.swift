@@ -56,9 +56,9 @@ struct PostArtworkTests {
 
         #expect(
             Dictionary(uniqueKeysWithValues: artwork.map { ($0.id, $0.url.absoluteString) }) == [
-                "album-square": "https://art.example/square/300x300.jpg",
-                "album-wide": "https://art.example/wide/300x150.jpg",
-                "album-small": "https://art.example/small/200x200.jpg",
+                "album-square": "https://art.example/square/300x300.webp",
+                "album-wide": "https://art.example/wide/300x150.webp",
+                "album-small": "https://art.example/small/200x200.webp",
             ])
     }
 
