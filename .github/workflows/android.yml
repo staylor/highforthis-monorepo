@@ -117,6 +117,11 @@ jobs:
           cache-cleanup: on-success
       - name: Assemble Release APKs
         run: ./gradlew :app:assembleRelease :tv:assembleRelease :wear:assembleRelease
+      # The UI test jobs start from this job's cache, since a pull request can't save one. Without their
+      # libraries in it, they ask Maven Central for them each time and are sometimes refused (429).
+      - name: Save the UI tests' libraries
+        if: github.ref == 'refs/heads/main'
+        run: ./gradlew :app:assembleDebugAndroidTest :tv:assembleDebugAndroidTest :wear:assembleDebugAndroidTest downloadTestRunner
 
   test-emulator:
     name: UI Tests (${{ matrix.name }})
@@ -159,8 +164,11 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
+        env:
+          # Restores the build job's cache. Otherwise it's the newest one on main, whichever job saved it.
+          GRADLE_BUILD_ACTION_CACHE_KEY_JOB: build
         with:
-          cache-cleanup: on-success
+          cache-read-only: true
       - name: Ensure emulator host libraries and KVM permissions
         run: |
           if ! ldconfig -p | grep -q 'libpulse\.so\.0'; then
