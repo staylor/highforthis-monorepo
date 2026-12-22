@@ -37,7 +37,7 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     private var nextDeepLinkId = 1L
     private val deepLinkState = mutableStateOf<DeepLinkRequest?>(null)
-    private val tabRequests = MutableSharedFlow<TopTab>(extraBufferCapacity = 1)
+    private val keyboardNavigation = MutableSharedFlow<KeyboardCommand.Navigation>(extraBufferCapacity = 1)
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLanguage.attach(newBase))
@@ -103,7 +103,7 @@ class MainActivity : ComponentActivity() {
                             deepLinkState.value = null
                         }
                     },
-                    tabRequests = tabRequests,
+                    keyboardNavigation = keyboardNavigation,
                 )
             }
         }
@@ -119,8 +119,8 @@ class MainActivity : ComponentActivity() {
         event: KeyEvent,
     ): Boolean {
         when (val command = keyboardCommand(this, event)) {
-            is KeyboardCommand.SelectTab -> {
-                tabRequests.tryEmit(command.tab)
+            is KeyboardCommand.Navigation -> {
+                keyboardNavigation.tryEmit(command)
             }
 
             KeyboardCommand.Refresh -> {

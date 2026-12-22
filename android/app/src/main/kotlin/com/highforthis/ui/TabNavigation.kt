@@ -404,6 +404,8 @@ private fun TabScreenContent(
             SearchScreen(
                 client = client,
                 box = selections.searchBox,
+                wantsFocus = selections.searchWantsFocus,
+                onFocused = { selections.searchWantsFocus = false },
                 freshnessGeneration = freshnessGeneration,
                 wideLayout = wideLayout,
                 onNavigate = navigate,
@@ -537,6 +539,8 @@ private fun TabRootContent(
             SearchScreen(
                 client = client,
                 box = selections.searchBox,
+                wantsFocus = selections.searchWantsFocus,
+                onFocused = { selections.searchWantsFocus = false },
                 freshnessGeneration = freshnessGeneration,
                 wideLayout = wideLayout,
                 onNavigate = onNavigate,

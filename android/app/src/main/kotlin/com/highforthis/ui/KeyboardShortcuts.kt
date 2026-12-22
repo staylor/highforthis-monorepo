@@ -9,9 +9,13 @@ import com.highforthis.core.R
 
 /** What a keyboard can do from anywhere in the app. */
 internal sealed interface KeyboardCommand {
+    sealed interface Navigation : KeyboardCommand
+
     data class SelectTab(
         val tab: TopTab,
-    ) : KeyboardCommand
+    ) : Navigation
+
+    data object Search : Navigation
 
     data object Refresh : KeyboardCommand
 }
@@ -23,7 +27,10 @@ private data class KeyboardShortcut(
     val modifiers: Int,
 )
 
-/** Ctrl and a number for each tab the window shows, in order, and Ctrl+R or F5 to load what's open again. */
+/**
+ * Ctrl and a number for each tab the window shows, in order, Ctrl+F for the search in any window, and Ctrl+R or F5 to
+ * load what's open again.
+ */
 private fun shortcuts(context: Context): List<KeyboardShortcut> =
     buildList {
         val window = context.resources.configuration
@@ -37,6 +44,7 @@ private fun shortcuts(context: Context): List<KeyboardShortcut> =
                 ),
             )
         }
+        add(KeyboardShortcut(KeyboardCommand.Search, R.string.search, KeyEvent.KEYCODE_F, KeyEvent.META_CTRL_ON))
         add(KeyboardShortcut(KeyboardCommand.Refresh, R.string.refresh, KeyEvent.KEYCODE_R, KeyEvent.META_CTRL_ON))
         add(KeyboardShortcut(KeyboardCommand.Refresh, R.string.refresh, KeyEvent.KEYCODE_F5, modifiers = 0))
     }
