@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { SVGMapRenderer } from '@versatiles/svg-renderer';
+
 import { venueMapRenderer } from './venue-map.ts';
 
 const backgroundStyle = {
@@ -17,6 +19,26 @@ describe('venueMapRenderer', () => {
     assert.equal(new TextDecoder().decode(first.subarray(0, 4)), 'RIFF');
     await draw(40.73, -73.98, 'light');
     assert.equal(fetched.mock.callCount(), 1);
+  });
+
+  it('keeps a replacement renderer when another draw on the old one fails late', async (t) => {
+    const fetched = t.mock.method(globalThis, 'fetch', async () => Response.json(backgroundStyle));
+    const late = Promise.withResolvers<string>();
+    let calls = 0;
+    t.mock.method(SVGMapRenderer.prototype, 'renderSVG', async () => {
+      if (++calls === 1) return late.promise;
+      if (calls === 2) throw new Error('No tile');
+      return '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"></svg>';
+    });
+
+    const draw = venueMapRenderer();
+    const pending = draw(40.72, -73.99, 'light');
+    await assert.rejects(draw(40.73, -73.98, 'light'), /No tile/);
+    await draw(40.74, -73.97, 'light');
+    late.reject(new Error('Timeout'));
+    await assert.rejects(pending, /Timeout/);
+    await draw(40.75, -73.96, 'light');
+    assert.equal(fetched.mock.callCount(), 2);
   });
 
   it("starts over after a failed draw, as the tiles' address changes", async (t) => {

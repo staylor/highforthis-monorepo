@@ -82,7 +82,9 @@ export function renderShowsMapImage(
   if (!preview) {
     const { bounds, pins } = snapshot;
     preview = drawing.take(() => drawShowsMap(pins, viewOf(bounds, frame), frame, theme));
-    preview.catch(() => renderedMaps.delete(key));
+    preview.catch(() => {
+      if (renderedMaps.get(key) === preview) renderedMaps.delete(key);
+    });
     const [oldest] = renderedMaps.keys();
     if (renderedMaps.size >= MAX_CACHED) renderedMaps.delete(oldest);
     renderedMaps.set(key, preview);

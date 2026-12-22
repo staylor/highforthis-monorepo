@@ -63,7 +63,7 @@ export function venueMapRenderer() {
       ).renderSVG({ lon: longitude, lat: latitude, zoom: ZOOM, width: SIZE, height: SIZE });
     } catch (error) {
       // The next draw starts over: the style may come then, and the tiles' address changes weekly
-      renderers.delete(theme);
+      if (renderers.get(theme) === renderer) renderers.delete(theme);
       throw error;
     }
     const { default: sharp } = await import('sharp');
