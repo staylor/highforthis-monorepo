@@ -42,6 +42,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import com.highforthis.core.fixtures.UITestFixtures
 import com.highforthis.core.playback.PodcastPlayerRegistry
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -673,6 +674,34 @@ class TvNavigationTests {
 
         device.pressDPadCenter()
         waitForFocus("show-show-2025-2")
+    }
+
+    /** What the app does when it comes back after a while. */
+    private fun refresh() = runBlocking { ApplicationProvider.getApplicationContext<TvApplication>().freshnessPolicy.refresh() }
+
+    @Test
+    fun aRefreshThatFailsIsTriedAgainFromAboveTheRows() {
+        launch(UITestFixtures.SCENARIO_FAIL_REFRESH_ONCE)
+        waitForTag("show-show-2025-1")
+        moveTo("show-show-2025-1")
+        refresh()
+        waitForTag("retry-load")
+        goBack()
+        waitForFocus("tv-tab-shows")
+        device.pressDPadDown()
+        waitForFocus("retry-load")
+        device.pressDPadCenter()
+        waitForFocus("show-show-2025-1")
+        assertTrue(composeRule.onAllNodesWithTag("retry-load").fetchSemanticsNodes().isEmpty())
+
+        device.pressDPadCenter()
+        waitForFocusOnText("November 5, 2025")
+        refresh()
+        waitForTag("retry-load")
+        device.pressDPadUp()
+        waitForFocus("retry-load")
+        device.pressDPadCenter()
+        waitForFocusOnText("November 5, 2025")
     }
 
     @Test

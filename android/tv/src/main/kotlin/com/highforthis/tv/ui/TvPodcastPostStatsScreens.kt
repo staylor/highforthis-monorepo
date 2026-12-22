@@ -62,7 +62,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -116,71 +115,52 @@ fun TvPodcastsScreen(
         feed.load(Unfiltered, generation = freshnessGeneration)
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            when {
-                !snapshot.hasLoaded && snapshot.error != null -> {
-                    TvLoadFailedView(
-                        error = snapshot.error!!,
-                        onRetry = { scope.launch { feed.retry() } },
-                        modifier = Modifier.align(Alignment.Center),
-                    )
-                }
-
-                !snapshot.hasLoaded -> {
-                    TvLoadingView(Modifier.align(Alignment.Center))
-                }
-
-                else -> {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.fillMaxSize().tvFocusList(focus).focusRestorer(),
-                        contentPadding = PaddingValues(horizontal = 48.dp, vertical = 20.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        if (snapshot.items.isEmpty()) {
-                            item(key = "empty") {
-                                TvFocusableReadingBlock {
-                                    TvEmptyView(Icons.Default.Podcasts, stringResource(R.string.no_podcast_episodes))
-                                }
-                            }
-                        } else {
-                            items(items = snapshot.items, key = { it.id }) { podcast ->
-                                TvPodcastRow(
-                                    id = podcast.id,
-                                    title = podcast.title,
-                                    date = podcast.date,
-                                    durationSeconds = podcast.audio?.duration,
-                                    description = podcast.description,
-                                    onClick = {
-                                        focus.leaveFrom(podcast.id)
-                                        onNavigate(TvRoute.PodcastDetail(podcast.id, podcast.title))
-                                    },
-                                    modifier = Modifier.tvFocusRow(focus, podcast.id),
-                                )
-                            }
-                        }
-
-                        if (snapshot.hasNextPage) {
-                            item(key = "load-more") {
-                                TvLoadMorePlatter(
-                                    snapshot = snapshot,
-                                    focus = focus,
-                                    onLoadMore = { scope.launch { focus.loadMore(feed) { it.id } } },
-                                )
-                            }
-                        }
+    TvLoadedScreen(
+        value = snapshot.takeIf { it.hasLoaded },
+        isLoaded = snapshot.hasLoaded,
+        isLoading = snapshot.isLoading,
+        error = snapshot.error.takeUnless { snapshot.nextPageFailed },
+        onRetry = feed::retry,
+        modifier = modifier,
+    ) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize().tvFocusList(focus).focusRestorer(),
+            contentPadding = PaddingValues(horizontal = 48.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (snapshot.items.isEmpty()) {
+                item(key = "empty") {
+                    TvFocusableReadingBlock {
+                        TvEmptyView(Icons.Default.Podcasts, stringResource(R.string.no_podcast_episodes))
                     }
                 }
+            } else {
+                items(items = snapshot.items, key = { it.id }) { podcast ->
+                    TvPodcastRow(
+                        id = podcast.id,
+                        title = podcast.title,
+                        date = podcast.date,
+                        durationSeconds = podcast.audio?.duration,
+                        description = podcast.description,
+                        onClick = {
+                            focus.leaveFrom(podcast.id)
+                            onNavigate(TvRoute.PodcastDetail(podcast.id, podcast.title))
+                        },
+                        modifier = Modifier.tvFocusRow(focus, podcast.id),
+                    )
+                }
             }
-        }
 
-        if (snapshot.hasLoaded && snapshot.error != null && !snapshot.nextPageFailed) {
-            TvRetryBanner(
-                error = snapshot.error!!,
-                onRetry = { scope.launch { feed.retry() } },
-                modifier = Modifier.padding(horizontal = 48.dp, vertical = 12.dp),
-            )
+            if (snapshot.hasNextPage) {
+                item(key = "load-more") {
+                    TvLoadMorePlatter(
+                        snapshot = snapshot,
+                        focus = focus,
+                        onLoadMore = { scope.launch { focus.loadMore(feed) { it.id } } },
+                    )
+                }
+            }
         }
     }
 }
@@ -231,7 +211,6 @@ fun TvPodcastDetailScreen(
             }
         }
     val snapshot by queryState.state.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val locale = LocalLocale.current.platformLocale
 
@@ -242,122 +221,98 @@ fun TvPodcastDetailScreen(
         queryState.load(podcastId, generation = freshnessGeneration)
     }
 
-    val podcast = snapshot.data?.podcast
-    Column(modifier = modifier.fillMaxSize()) {
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+    TvLoadedScreen(
+        value = snapshot.data?.podcast,
+        isLoaded = snapshot.data != null,
+        isLoading = snapshot.isLoading,
+        error = snapshot.error,
+        onRetry = { queryState.load(podcastId, refresh = true) },
+        modifier = modifier,
+        takesFocus = true,
+    ) { podcast ->
+        val date = remember(podcast.date, locale) { ApiDates.postedDay(podcast.date, locale) }
+        val length =
+            remember(podcast.audio?.duration, locale) {
+                PodcastEpisode.formatDuration(podcast.audio?.duration, wide = true, locale = locale)
+            }
+        val eyebrow =
             when {
-                snapshot.data == null && snapshot.visibleError != null -> {
-                    TvLoadFailedView(
-                        error = snapshot.visibleError!!,
-                        onRetry = { scope.launch { queryState.load(podcastId, refresh = true) } },
-                        modifier = Modifier.align(Alignment.Center),
-                        takesFocus = true,
+                date != null && length != null -> stringResource(R.string.date_and_duration, date, length)
+                date != null -> date
+                length != null -> length
+                else -> stringResource(R.string.podcast)
+            }
+        val playable = remember(podcast) { PodcastEpisode.playable(podcast) }
+        val paragraphs =
+            remember(podcast.description) {
+                podcast.description
+                    .trim()
+                    .split(Regex("""\n\s*\n"""))
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+            }
+
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize().tvFocusList(focus),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            contentPadding = PaddingValues(horizontal = 48.dp, vertical = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            item(key = "header") {
+                TvFocusableReadingBlock(
+                    modifier =
+                        Modifier
+                            .then(if (playable == null) Modifier.tvFocusRow(focus, "start") else Modifier)
+                            .widthIn(max = 960.dp),
+                ) {
+                    TvDetailHeader(
+                        eyebrow = eyebrow,
+                        title = podcast.title,
                     )
                 }
+            }
 
-                snapshot.data == null -> {
-                    TvLoadingView(Modifier.align(Alignment.Center))
-                }
-
-                snapshot.data != null && podcast == null -> {
-                    TvNotFoundView(Modifier.align(Alignment.Center))
-                }
-
-                podcast != null -> {
-                    val date = remember(podcast.date, locale) { ApiDates.postedDay(podcast.date, locale) }
-                    val length =
-                        remember(podcast.audio?.duration, locale) {
-                            PodcastEpisode.formatDuration(podcast.audio?.duration, wide = true, locale = locale)
-                        }
-                    val eyebrow =
-                        when {
-                            date != null && length != null -> stringResource(R.string.date_and_duration, date, length)
-                            date != null -> date
-                            length != null -> length
-                            else -> stringResource(R.string.podcast)
-                        }
-                    val playable = remember(podcast) { PodcastEpisode.playable(podcast) }
-                    val paragraphs =
-                        remember(podcast.description) {
-                            podcast.description
-                                .trim()
-                                .split(Regex("""\n\s*\n"""))
-                                .map { it.trim() }
-                                .filter { it.isNotEmpty() }
-                        }
-
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.fillMaxSize().tvFocusList(focus),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        contentPadding = PaddingValues(horizontal = 48.dp, vertical = 24.dp),
-                        verticalArrangement = Arrangement.spacedBy(20.dp),
-                    ) {
-                        item(key = "header") {
-                            TvFocusableReadingBlock(
-                                modifier =
-                                    Modifier
-                                        .then(if (playable == null) Modifier.tvFocusRow(focus, "start") else Modifier)
-                                        .widthIn(max = 960.dp),
+            item(key = "controls") {
+                Box(modifier = Modifier.widthIn(max = 960.dp).fillMaxWidth()) {
+                    if (playable != null) {
+                        TvPlaybackControls(
+                            episode = playable,
+                            player = player,
+                            playModifier = Modifier.tvFocusRow(focus, "start"),
+                        )
+                    } else {
+                        TvFocusableReadingBlock {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                TvDetailHeader(
-                                    eyebrow = eyebrow,
-                                    title = podcast.title,
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.VolumeOff,
+                                    contentDescription = null,
+                                    tint = TvColors.OnSurfaceVariant,
                                 )
-                            }
-                        }
-
-                        item(key = "controls") {
-                            Box(modifier = Modifier.widthIn(max = 960.dp).fillMaxWidth()) {
-                                if (playable != null) {
-                                    TvPlaybackControls(
-                                        episode = playable,
-                                        player = player,
-                                        playModifier = Modifier.tvFocusRow(focus, "start"),
-                                    )
-                                } else {
-                                    TvFocusableReadingBlock {
-                                        Row(
-                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.AutoMirrored.Filled.VolumeOff,
-                                                contentDescription = null,
-                                                tint = TvColors.OnSurfaceVariant,
-                                            )
-                                            Text(
-                                                text = stringResource(R.string.audio_unavailable),
-                                                fontSize = 18.sp,
-                                                color = TvColors.OnSurfaceVariant,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        itemsIndexed(items = paragraphs, key = { idx, _ -> "description-$idx" }) { _, paragraph ->
-                            TvFocusableReadingBlock(modifier = Modifier.widthIn(max = 960.dp)) {
                                 Text(
-                                    text = paragraph,
-                                    fontSize = 20.sp,
-                                    lineHeight = 30.sp,
-                                    color = TvColors.OnSurface,
+                                    text = stringResource(R.string.audio_unavailable),
+                                    fontSize = 18.sp,
+                                    color = TvColors.OnSurfaceVariant,
                                 )
                             }
                         }
                     }
                 }
             }
-        }
 
-        if (snapshot.data != null && snapshot.visibleError != null) {
-            TvRetryBanner(
-                error = snapshot.visibleError!!,
-                onRetry = { scope.launch { queryState.load(podcastId, refresh = true) } },
-                modifier = Modifier.padding(horizontal = 48.dp, vertical = 12.dp),
-            )
+            itemsIndexed(items = paragraphs, key = { idx, _ -> "description-$idx" }) { _, paragraph ->
+                TvFocusableReadingBlock(modifier = Modifier.widthIn(max = 960.dp)) {
+                    Text(
+                        text = paragraph,
+                        fontSize = 20.sp,
+                        lineHeight = 30.sp,
+                        color = TvColors.OnSurface,
+                    )
+                }
+            }
         }
     }
 }
@@ -444,90 +399,71 @@ fun TvPostsScreen(
         feed.load(Unfiltered, generation = freshnessGeneration)
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            when {
-                !snapshot.hasLoaded && snapshot.error != null -> {
-                    TvLoadFailedView(
-                        error = snapshot.error!!,
-                        onRetry = { scope.launch { feed.retry() } },
-                        modifier = Modifier.align(Alignment.Center),
-                    )
+    TvLoadedScreen(
+        value = snapshot.takeIf { it.hasLoaded },
+        isLoaded = snapshot.hasLoaded,
+        isLoading = snapshot.isLoading,
+        error = snapshot.error.takeUnless { snapshot.nextPageFailed },
+        onRetry = feed::retry,
+        modifier = modifier,
+    ) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize().tvFocusList(focus).focusRestorer(),
+            contentPadding = PaddingValues(horizontal = 48.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (snapshot.items.isEmpty()) {
+                item(key = "empty") {
+                    TvFocusableReadingBlock {
+                        TvEmptyView(Icons.AutoMirrored.Filled.Article, stringResource(R.string.no_posts))
+                    }
                 }
-
-                !snapshot.hasLoaded -> {
-                    TvLoadingView(Modifier.align(Alignment.Center))
-                }
-
-                else -> {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.fillMaxSize().tvFocusList(focus).focusRestorer(),
-                        contentPadding = PaddingValues(horizontal = 48.dp, vertical = 20.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        if (snapshot.items.isEmpty()) {
-                            item(key = "empty") {
-                                TvFocusableReadingBlock {
-                                    TvEmptyView(Icons.AutoMirrored.Filled.Article, stringResource(R.string.no_posts))
-                                }
-                            }
-                        } else {
-                            items(items = snapshot.items, key = { it.id }) { post ->
-                                val date = remember(post.date, locale) { ApiDates.postedDate(post.date, locale) }
-                                val collage =
-                                    remember(post, artworkSeed) {
-                                        PostArtwork.select(post, width = PostArtwork.DEFAULT_WIDTH, seed = artworkSeed)
-                                    }
-                                TvPlatter(
-                                    onClick = {
-                                        focus.leaveFrom(post.id)
-                                        onNavigate(TvRoute.PostDetail(post.slug, post.title))
-                                    },
-                                    modifier = Modifier.tvFocusRow(focus, post.id).testTag("post-${post.slug}"),
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(20.dp),
-                                    ) {
-                                        if (collage.isNotEmpty()) {
-                                            TvPostArtworkCollage(
-                                                images = collage,
-                                                modifier = Modifier.width(160.dp),
-                                            )
-                                        }
-                                        Column(
-                                            modifier = Modifier.weight(1f),
-                                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                                        ) {
-                                            if (date != null) TvEyebrow(text = date)
-                                            Text(text = post.title, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                                        }
-                                    }
-                                }
-                            }
+            } else {
+                items(items = snapshot.items, key = { it.id }) { post ->
+                    val date = remember(post.date, locale) { ApiDates.postedDate(post.date, locale) }
+                    val collage =
+                        remember(post, artworkSeed) {
+                            PostArtwork.select(post, width = PostArtwork.DEFAULT_WIDTH, seed = artworkSeed)
                         }
-
-                        if (snapshot.hasNextPage) {
-                            item(key = "load-more") {
-                                TvLoadMorePlatter(
-                                    snapshot = snapshot,
-                                    focus = focus,
-                                    onLoadMore = { scope.launch { focus.loadMore(feed) { it.id } } },
+                    TvPlatter(
+                        onClick = {
+                            focus.leaveFrom(post.id)
+                            onNavigate(TvRoute.PostDetail(post.slug, post.title))
+                        },
+                        modifier = Modifier.tvFocusRow(focus, post.id).testTag("post-${post.slug}"),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(20.dp),
+                        ) {
+                            if (collage.isNotEmpty()) {
+                                TvPostArtworkCollage(
+                                    images = collage,
+                                    modifier = Modifier.width(160.dp),
                                 )
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                if (date != null) TvEyebrow(text = date)
+                                Text(text = post.title, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
                 }
             }
-        }
 
-        if (snapshot.hasLoaded && snapshot.error != null && !snapshot.nextPageFailed) {
-            TvRetryBanner(
-                error = snapshot.error!!,
-                onRetry = { scope.launch { feed.retry() } },
-                modifier = Modifier.padding(horizontal = 48.dp, vertical = 12.dp),
-            )
+            if (snapshot.hasNextPage) {
+                item(key = "load-more") {
+                    TvLoadMorePlatter(
+                        snapshot = snapshot,
+                        focus = focus,
+                        onLoadMore = { scope.launch { focus.loadMore(feed) { it.id } } },
+                    )
+                }
+            }
         }
     }
 }
@@ -546,7 +482,6 @@ fun TvPostDetailScreen(
             }
         }
     val snapshot by queryState.state.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val focus = rememberTvScreenFocus(start = "post-header")
     val locale = LocalLocale.current.platformLocale
@@ -555,69 +490,45 @@ fun TvPostDetailScreen(
         queryState.load(slug, generation = freshnessGeneration)
     }
 
-    val post = snapshot.data?.post
-    val blocks = remember(post) { post?.let { PostContent.blocks(it) }.orEmpty() }
-    Column(modifier = modifier.fillMaxSize()) {
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            when {
-                snapshot.data == null && snapshot.visibleError != null -> {
-                    TvLoadFailedView(
-                        error = snapshot.visibleError!!,
-                        onRetry = { scope.launch { queryState.load(slug, refresh = true) } },
-                        modifier = Modifier.align(Alignment.Center),
-                        takesFocus = true,
+    TvLoadedScreen(
+        value = snapshot.data?.post,
+        isLoaded = snapshot.data != null,
+        isLoading = snapshot.isLoading,
+        error = snapshot.error,
+        onRetry = { queryState.load(slug, refresh = true) },
+        modifier = modifier,
+        takesFocus = true,
+    ) { post ->
+        val date = remember(post.date, locale) { ApiDates.postedDay(post.date, locale) }
+        val blocks = remember(post) { PostContent.blocks(post) }
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize().tvFocusList(focus),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            contentPadding = PaddingValues(horizontal = 48.dp, vertical = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            item(key = "post-header") {
+                TvFocusableReadingBlock(
+                    modifier = Modifier.tvFocusRow(focus, "post-header").widthIn(max = 1040.dp),
+                ) {
+                    TvDetailHeader(
+                        eyebrow = date ?: stringResource(R.string.posts),
+                        title = post.title,
                     )
                 }
+            }
 
-                snapshot.data == null -> {
-                    TvLoadingView(Modifier.align(Alignment.Center))
-                }
-
-                snapshot.data != null && post == null -> {
-                    TvNotFoundView(Modifier.align(Alignment.Center))
-                }
-
-                post != null -> {
-                    val date = remember(post.date, locale) { ApiDates.postedDay(post.date, locale) }
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.fillMaxSize().tvFocusList(focus),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        contentPadding = PaddingValues(horizontal = 48.dp, vertical = 24.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        item(key = "post-header") {
-                            TvFocusableReadingBlock(
-                                modifier = Modifier.tvFocusRow(focus, "post-header").widthIn(max = 1040.dp),
-                            ) {
-                                TvDetailHeader(
-                                    eyebrow = date ?: stringResource(R.string.posts),
-                                    title = post.title,
-                                )
-                            }
-                        }
-
-                        itemsIndexed(items = blocks, key = { idx, _ -> "post-block-$idx" }) { index, block ->
-                            Column(modifier = Modifier.widthIn(max = 1040.dp).fillMaxWidth()) {
-                                if (block.extraTopSpacingDp > 0) {
-                                    Spacer(modifier = Modifier.height(block.extraTopSpacingDp.dp))
-                                }
-                                TvFocusableReadingBlock(modifier = Modifier.testTag("post-block-$index")) {
-                                    TvPostBlockContent(block = block)
-                                }
-                            }
-                        }
+            itemsIndexed(items = blocks, key = { idx, _ -> "post-block-$idx" }) { index, block ->
+                Column(modifier = Modifier.widthIn(max = 1040.dp).fillMaxWidth()) {
+                    if (block.extraTopSpacingDp > 0) {
+                        Spacer(modifier = Modifier.height(block.extraTopSpacingDp.dp))
+                    }
+                    TvFocusableReadingBlock(modifier = Modifier.testTag("post-block-$index")) {
+                        TvPostBlockContent(block = block)
                     }
                 }
             }
-        }
-
-        if (snapshot.data != null && snapshot.visibleError != null) {
-            TvRetryBanner(
-                error = snapshot.visibleError!!,
-                onRetry = { scope.launch { queryState.load(slug, refresh = true) } },
-                modifier = Modifier.padding(horizontal = 48.dp, vertical = 12.dp),
-            )
         }
     }
 }
@@ -833,7 +744,6 @@ fun TvStatsScreen(
                 }
             }
     val snapshot by queryState.state.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val focus = rememberTvScreenFocus()
     var subject by rememberSaveable { mutableStateOf(StatsSubject.ARTISTS) }
@@ -842,301 +752,281 @@ fun TvStatsScreen(
         queryState.load(StatsBoard.DEFAULT_LEADER_LIMIT, generation = freshnessGeneration)
     }
 
-    val data = snapshot.data
-    Column(modifier = modifier.fillMaxSize()) {
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            when {
-                data == null && snapshot.visibleError != null -> {
-                    TvLoadFailedView(
-                        error = snapshot.visibleError!!,
-                        onRetry = { scope.launch { queryState.load(StatsBoard.DEFAULT_LEADER_LIMIT, refresh = true) } },
-                        modifier = Modifier.align(Alignment.Center),
+    TvLoadedScreen(
+        value = snapshot.data,
+        isLoaded = snapshot.data != null,
+        isLoading = snapshot.isLoading,
+        error = snapshot.error,
+        onRetry = { queryState.load(StatsBoard.DEFAULT_LEADER_LIMIT, refresh = true) },
+        modifier = modifier,
+    ) { data ->
+        val totals = remember(data.showTotals) { StatsTotals.from(data.showTotals) }
+        val board = remember(data, subject) { StatsBoard.build(data, subject) }
+        val locale = LocalLocale.current.platformLocale
+        val numberFormat = remember(locale) { LocaleFormats.integerFormat(locale) }
+
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize().tvFocusList(focus).focusRestorer(),
+            contentPadding = PaddingValues(horizontal = 48.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(key = "header") {
+                TvFocusableReadingBlock {
+                    TvDetailHeader(
+                        eyebrow = stringResource(R.string.stats_eyebrow),
+                        title = stringResource(R.string.show_stats_title),
                     )
                 }
-
-                data == null -> {
-                    TvLoadingView(Modifier.align(Alignment.Center))
-                }
-
-                else -> {
-                    val totals = remember(data.showTotals) { StatsTotals.from(data.showTotals) }
-                    val board = remember(data, subject) { StatsBoard.build(data, subject) }
-                    val locale = LocalLocale.current.platformLocale
-                    val numberFormat = remember(locale) { LocaleFormats.integerFormat(locale) }
-
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.fillMaxSize().tvFocusList(focus).focusRestorer(),
-                        contentPadding = PaddingValues(horizontal = 48.dp, vertical = 20.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+            }
+            item(key = "subject-picker") {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.testTag("stats-subject"),
+                ) {
+                    Button(
+                        onClick = { subject = StatsSubject.ARTISTS },
+                        colors =
+                            ButtonDefaults.colors(
+                                containerColor = if (subject == StatsSubject.ARTISTS) TvColors.Accent else TvColors.Surface,
+                                contentColor = if (subject == StatsSubject.ARTISTS) Color.Black else TvColors.OnSurface,
+                                focusedContainerColor = Color.White,
+                                focusedContentColor = Color.Black,
+                            ),
+                        modifier = Modifier.testTag("stats-artists-btn"),
                     ) {
-                        item(key = "header") {
-                            TvFocusableReadingBlock {
-                                TvDetailHeader(
-                                    eyebrow = stringResource(R.string.stats_eyebrow),
-                                    title = stringResource(R.string.show_stats_title),
-                                )
-                            }
-                        }
-                        item(key = "subject-picker") {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                                modifier = Modifier.testTag("stats-subject"),
+                        Text(text = stringResource(R.string.artists), fontWeight = FontWeight.Bold)
+                    }
+                    Button(
+                        onClick = { subject = StatsSubject.VENUES },
+                        colors =
+                            ButtonDefaults.colors(
+                                containerColor = if (subject == StatsSubject.VENUES) TvColors.Accent else TvColors.Surface,
+                                contentColor = if (subject == StatsSubject.VENUES) Color.Black else TvColors.OnSurface,
+                                focusedContainerColor = Color.White,
+                                focusedContentColor = Color.Black,
+                            ),
+                        modifier = Modifier.testTag("stats-venues-btn"),
+                    ) {
+                        Text(text = stringResource(R.string.venues), fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
+            item(key = "totals") {
+                val tiles =
+                    buildList {
+                        add(stringResource(R.string.shows) to numberFormat.format(totals.shows))
+                        add(stringResource(R.string.artists) to numberFormat.format(totals.artists))
+                        add(stringResource(R.string.venues) to numberFormat.format(totals.venues))
+                        totals.firstYear?.let { add(stringResource(R.string.since) to it.toString()) }
+                    }
+                TvFocusableReadingBlock {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        for ((label, value) in tiles) {
+                            Column(
+                                modifier =
+                                    Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(TvColors.Surface)
+                                        .padding(20.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                Button(
-                                    onClick = { subject = StatsSubject.ARTISTS },
-                                    colors =
-                                        ButtonDefaults.colors(
-                                            containerColor = if (subject == StatsSubject.ARTISTS) TvColors.Accent else TvColors.Surface,
-                                            contentColor = if (subject == StatsSubject.ARTISTS) Color.Black else TvColors.OnSurface,
-                                            focusedContainerColor = Color.White,
-                                            focusedContentColor = Color.Black,
-                                        ),
-                                    modifier = Modifier.testTag("stats-artists-btn"),
-                                ) {
-                                    Text(text = stringResource(R.string.artists), fontWeight = FontWeight.Bold)
-                                }
-                                Button(
-                                    onClick = { subject = StatsSubject.VENUES },
-                                    colors =
-                                        ButtonDefaults.colors(
-                                            containerColor = if (subject == StatsSubject.VENUES) TvColors.Accent else TvColors.Surface,
-                                            contentColor = if (subject == StatsSubject.VENUES) Color.Black else TvColors.OnSurface,
-                                            focusedContainerColor = Color.White,
-                                            focusedContentColor = Color.Black,
-                                        ),
-                                    modifier = Modifier.testTag("stats-venues-btn"),
-                                ) {
-                                    Text(text = stringResource(R.string.venues), fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
-
-                        item(key = "totals") {
-                            val tiles =
-                                buildList {
-                                    add(stringResource(R.string.shows) to numberFormat.format(totals.shows))
-                                    add(stringResource(R.string.artists) to numberFormat.format(totals.artists))
-                                    add(stringResource(R.string.venues) to numberFormat.format(totals.venues))
-                                    totals.firstYear?.let { add(stringResource(R.string.since) to it.toString()) }
-                                }
-                            TvFocusableReadingBlock {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                ) {
-                                    for ((label, value) in tiles) {
-                                        Column(
-                                            modifier =
-                                                Modifier
-                                                    .weight(1f)
-                                                    .clip(RoundedCornerShape(16.dp))
-                                                    .background(TvColors.Surface)
-                                                    .padding(20.dp),
-                                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                                        ) {
-                                            Text(
-                                                text = label.uppercase(locale),
-                                                style = TvTypography.Eyebrow,
-                                                color = TvColors.OnSurfaceVariant,
-                                            )
-                                            Text(
-                                                text = value,
-                                                fontSize = 32.sp,
-                                                fontWeight = FontWeight.Black,
-                                                fontFamily = FontFamily.Monospace,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        if (board.leaders.isNotEmpty()) {
-                            item(key = "leaders-heading") {
-                                TvSectionHeading(
-                                    title =
-                                        stringResource(
-                                            if (subject == StatsSubject.ARTISTS) R.string.most_seen else R.string.most_visited,
-                                        ),
+                                Text(
+                                    text = label.uppercase(locale),
+                                    style = TvTypography.Eyebrow,
+                                    color = TvColors.OnSurfaceVariant,
+                                )
+                                Text(
+                                    text = value,
+                                    fontSize = 32.sp,
+                                    fontWeight = FontWeight.Black,
+                                    fontFamily = FontFamily.Monospace,
                                 )
                             }
-                            items(items = board.leaders, key = { "leader-${it.entity.slug}" }) { leader ->
-                                val rankDescription = stringResource(R.string.rank, leader.rank)
-                                val countDescription = pluralStringResource(R.plurals.show_count, leader.count, leader.count)
-                                val detailText =
-                                    if (leader.place != null && leader.yearsText != null) {
-                                        stringResource(R.string.place_and_years, leader.place!!, leader.yearsText!!)
-                                    } else {
-                                        leader.place ?: leader.yearsText
-                                    }
-                                val fraction =
-                                    if (board.maxCount > 0) {
-                                        (leader.count.toFloat() / board.maxCount.toFloat()).coerceIn(0.05f, 1f)
-                                    } else {
-                                        0f
-                                    }
-                                TvPlatter(
-                                    onClick = {
-                                        focus.leaveFrom(leader.entity.slug)
-                                        onNavigate(leader.entity.toTvRoute())
-                                    },
-                                    modifier =
-                                        Modifier
-                                            .tvFocusRow(focus, leader.entity.slug)
-                                            .testTag("stats-${leader.entity.slug}"),
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                    ) {
-                                        Text(
-                                            text = leader.rank.toString(),
-                                            fontSize = 22.sp,
-                                            fontWeight = FontWeight.Black,
-                                            fontFamily = FontFamily.Monospace,
-                                            color = if (leader.isPodium) TvColors.Accent else TvColors.OnSurfaceVariant,
-                                            modifier =
-                                                Modifier
-                                                    .width(36.dp)
-                                                    .semantics { contentDescription = rankDescription },
-                                        )
-                                        TvArtistAvatar(
-                                            artwork = leader.artworkTemplate,
-                                            size = if (leader.isPodium) 60.dp else 44.dp,
-                                            fallbackText = if (subject == StatsSubject.VENUES) leader.entity.initials else null,
-                                        )
-                                        Column(
-                                            modifier = Modifier.weight(1f),
-                                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                                        ) {
-                                            Text(
-                                                text = leader.entity.name,
-                                                fontSize = 20.sp,
-                                                fontWeight = FontWeight.Bold,
-                                            )
-                                            detailText?.let { detail ->
-                                                Text(text = detail, fontSize = 14.sp, color = TvColors.OnSurfaceVariant)
-                                            }
-                                            Box(
-                                                modifier =
-                                                    Modifier
-                                                        .fillMaxWidth()
-                                                        .height(6.dp)
-                                                        .clip(RoundedCornerShape(999.dp))
-                                                        .background(TvColors.Accent.copy(alpha = 0.2f)),
-                                            ) {
-                                                Box(
-                                                    modifier =
-                                                        Modifier
-                                                            .fillMaxWidth(fraction)
-                                                            .height(6.dp)
-                                                            .clip(RoundedCornerShape(999.dp))
-                                                            .background(TvColors.Accent),
-                                                )
-                                            }
-                                        }
-                                        Text(
-                                            text = numberFormat.format(leader.count),
-                                            fontSize = 24.sp,
-                                            fontWeight = FontWeight.Black,
-                                            fontFamily = FontFamily.Monospace,
-                                            modifier = Modifier.semantics { contentDescription = countDescription },
-                                        )
-                                    }
-                                }
-                            }
                         }
+                    }
+                }
+            }
 
-                        if (board.tiers.isNotEmpty()) {
-                            item(key = "tiers-heading") {
-                                TvSectionHeading(
-                                    title =
-                                        stringResource(
-                                            if (subject == StatsSubject.ARTISTS) {
-                                                R.string.also_on_the_bill
-                                            } else {
-                                                R.string.everywhere_else
-                                            },
-                                        ),
+            if (board.leaders.isNotEmpty()) {
+                item(key = "leaders-heading") {
+                    TvSectionHeading(
+                        title =
+                            stringResource(
+                                if (subject == StatsSubject.ARTISTS) R.string.most_seen else R.string.most_visited,
+                            ),
+                    )
+                }
+                items(items = board.leaders, key = { "leader-${it.entity.slug}" }) { leader ->
+                    val rankDescription = stringResource(R.string.rank, leader.rank)
+                    val countDescription = pluralStringResource(R.plurals.show_count, leader.count, leader.count)
+                    val detailText =
+                        if (leader.place != null && leader.yearsText != null) {
+                            stringResource(R.string.place_and_years, leader.place!!, leader.yearsText!!)
+                        } else {
+                            leader.place ?: leader.yearsText
+                        }
+                    val fraction =
+                        if (board.maxCount > 0) {
+                            (leader.count.toFloat() / board.maxCount.toFloat()).coerceIn(0.05f, 1f)
+                        } else {
+                            0f
+                        }
+                    TvPlatter(
+                        onClick = {
+                            focus.leaveFrom(leader.entity.slug)
+                            onNavigate(leader.entity.toTvRoute())
+                        },
+                        modifier =
+                            Modifier
+                                .tvFocusRow(focus, leader.entity.slug)
+                                .testTag("stats-${leader.entity.slug}"),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            Text(
+                                text = leader.rank.toString(),
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Black,
+                                fontFamily = FontFamily.Monospace,
+                                color = if (leader.isPodium) TvColors.Accent else TvColors.OnSurfaceVariant,
+                                modifier =
+                                    Modifier
+                                        .width(36.dp)
+                                        .semantics { contentDescription = rankDescription },
+                            )
+                            TvArtistAvatar(
+                                artwork = leader.artworkTemplate,
+                                size = if (leader.isPodium) 60.dp else 44.dp,
+                                fallbackText = if (subject == StatsSubject.VENUES) leader.entity.initials else null,
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    text = leader.entity.name,
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.Bold,
                                 )
-                            }
-                            items(items = board.tiers, key = { "tier-${it.count}" }) { tier ->
-                                val tierLabel =
-                                    when (tier.count) {
-                                        1 -> stringResource(R.string.once)
-                                        2 -> stringResource(R.string.twice)
-                                        else -> pluralStringResource(R.plurals.times_count, tier.count, tier.count)
-                                    }
-                                val tierFontSize =
-                                    when {
-                                        tier.count >= 4 -> 22.sp
-                                        tier.count == 3 -> 19.sp
-                                        tier.count == 2 -> 17.sp
-                                        else -> 15.sp
-                                    }
-                                Column(
+                                detailText?.let { detail ->
+                                    Text(text = detail, fontSize = 14.sp, color = TvColors.OnSurfaceVariant)
+                                }
+                                Box(
                                     modifier =
                                         Modifier
                                             .fillMaxWidth()
-                                            .clip(RoundedCornerShape(20.dp))
-                                            .background(TvColors.Surface)
-                                            .padding(20.dp),
-                                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                            .height(6.dp)
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(TvColors.Accent.copy(alpha = 0.2f)),
                                 ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    ) {
-                                        HorizontalDivider(modifier = Modifier.weight(1f), color = TvColors.SurfaceFocused)
-                                        Text(
-                                            text = tierLabel.uppercase(locale),
-                                            style = TvTypography.StatsTier,
-                                            color = TvColors.Accent,
-                                        )
-                                        HorizontalDivider(modifier = Modifier.weight(1f), color = TvColors.SurfaceFocused)
-                                    }
-                                    FlowRow(
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-                                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                                    ) {
-                                        for (entry in tier.entries) {
-                                            Button(
-                                                onClick = {
-                                                    focus.leaveFrom(entry.entity.slug)
-                                                    onNavigate(entry.entity.toTvRoute())
-                                                },
-                                                modifier =
-                                                    Modifier
-                                                        .tvFocusRow(focus, entry.entity.slug)
-                                                        .testTag("stats-${entry.entity.slug}")
-                                                        .semantics { contentDescription = entry.entity.name },
-                                            ) {
-                                                Text(
-                                                    text = entry.entity.name.uppercase(locale),
-                                                    fontSize = tierFontSize,
-                                                    fontWeight = FontWeight.Black,
-                                                )
-                                            }
-                                        }
-                                    }
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth(fraction)
+                                                .height(6.dp)
+                                                .clip(RoundedCornerShape(999.dp))
+                                                .background(TvColors.Accent),
+                                    )
+                                }
+                            }
+                            Text(
+                                text = numberFormat.format(leader.count),
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.Black,
+                                fontFamily = FontFamily.Monospace,
+                                modifier = Modifier.semantics { contentDescription = countDescription },
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (board.tiers.isNotEmpty()) {
+                item(key = "tiers-heading") {
+                    TvSectionHeading(
+                        title =
+                            stringResource(
+                                if (subject == StatsSubject.ARTISTS) {
+                                    R.string.also_on_the_bill
+                                } else {
+                                    R.string.everywhere_else
+                                },
+                            ),
+                    )
+                }
+                items(items = board.tiers, key = { "tier-${it.count}" }) { tier ->
+                    val tierLabel =
+                        when (tier.count) {
+                            1 -> stringResource(R.string.once)
+                            2 -> stringResource(R.string.twice)
+                            else -> pluralStringResource(R.plurals.times_count, tier.count, tier.count)
+                        }
+                    val tierFontSize =
+                        when {
+                            tier.count >= 4 -> 22.sp
+                            tier.count == 3 -> 19.sp
+                            tier.count == 2 -> 17.sp
+                            else -> 15.sp
+                        }
+                    Column(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(TvColors.Surface)
+                                .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            HorizontalDivider(modifier = Modifier.weight(1f), color = TvColors.SurfaceFocused)
+                            Text(
+                                text = tierLabel.uppercase(locale),
+                                style = TvTypography.StatsTier,
+                                color = TvColors.Accent,
+                            )
+                            HorizontalDivider(modifier = Modifier.weight(1f), color = TvColors.SurfaceFocused)
+                        }
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            for (entry in tier.entries) {
+                                Button(
+                                    onClick = {
+                                        focus.leaveFrom(entry.entity.slug)
+                                        onNavigate(entry.entity.toTvRoute())
+                                    },
+                                    modifier =
+                                        Modifier
+                                            .tvFocusRow(focus, entry.entity.slug)
+                                            .testTag("stats-${entry.entity.slug}")
+                                            .semantics { contentDescription = entry.entity.name },
+                                ) {
+                                    Text(
+                                        text = entry.entity.name.uppercase(locale),
+                                        fontSize = tierFontSize,
+                                        fontWeight = FontWeight.Black,
+                                    )
                                 }
                             }
                         }
                     }
                 }
             }
-        }
-
-        if (data != null && snapshot.visibleError != null) {
-            TvRetryBanner(
-                error = snapshot.visibleError!!,
-                onRetry = { scope.launch { queryState.load(StatsBoard.DEFAULT_LEADER_LIMIT, refresh = true) } },
-                modifier = Modifier.padding(horizontal = 48.dp, vertical = 12.dp),
-            )
         }
     }
 }
