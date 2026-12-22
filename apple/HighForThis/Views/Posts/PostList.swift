@@ -12,7 +12,11 @@ struct PostList: View {
             ForEach(posts, id: \.id) { post in
                 RouteLink(.post(slug: post.slug, title: post.title)) {
                     PictureRow(pictureWidth: 100, regularPictureWidth: 140) {
-                        let artwork = post.artwork(seed: artworkSeed, width: dynamicTypeSize.isAccessibilitySize ? 640 : 300)
+                        // At accessibility sizes the collage fills the row, so its small tiles are big too.
+                        let artwork =
+                            dynamicTypeSize.isAccessibilitySize
+                            ? post.artwork(seed: artworkSeed, width: 640)
+                            : post.artwork(seed: artworkSeed, width: 300, smallWidth: Int(CGFloat.readable(150)))
                         if !artwork.isEmpty {
                             PostArtworkCollage(images: artwork)
                                 .aspectRatio(4 / 3, contentMode: .fit)

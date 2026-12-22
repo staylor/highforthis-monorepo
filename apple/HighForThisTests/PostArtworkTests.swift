@@ -47,19 +47,20 @@ struct PostArtworkTests {
         #expect(post.artwork(seed: "seed", width: 300).map(\.id).sorted() == ["cover-a", "cover-b"])
     }
 
-    @Test func `Apple Music covers are no larger than the row needs`() async {
-        let post = await Self.post(albums: [
-            Self.album("square"), Self.album("wide", width: 3000, height: 1500), Self.album("small", width: 200, height: 200),
-        ])
+    @Test(arguments: [(3000, 3000, "300x300"), (3000, 1500, "300x150"), (200, 200, "200x200")])
+    func `An Apple Music cover is no larger than the row needs`(width: Int, height: Int, size: String) async {
+        let post = await Self.post(albums: [Self.album("a", width: width, height: height)])
 
-        let artwork = post.artwork(seed: "seed", width: 300)
+        #expect(post.artwork(seed: "seed", width: 300).map(\.url.absoluteString) == ["https://art.example/a/\(size).webp"])
+    }
 
-        #expect(
-            Dictionary(uniqueKeysWithValues: artwork.map { ($0.id, $0.url.absoluteString) }) == [
-                "album-square": "https://art.example/square/300x300.webp",
-                "album-wide": "https://art.example/wide/300x150.webp",
-                "album-small": "https://art.example/small/200x200.webp",
-            ])
+    @Test(arguments: [[300], [300, 300], [300, 150, 150], [150, 150, 150, 150], [300, 150, 150, 150, 150]])
+    func `A collage's small tiles have a width of their own`(widths: [Int]) async {
+        let post = await Self.post(covers: widths.indices.map { "cover-\($0)" })
+
+        let artwork = post.artwork(seed: "seed", width: 300, smallWidth: 150)
+
+        #expect(artwork.map(\.url.lastPathComponent) == zip(artwork, widths).map { "\($0.id)-\($1).jpg" })
     }
 
     @Test func `An album in the post twice shows once`() async {
