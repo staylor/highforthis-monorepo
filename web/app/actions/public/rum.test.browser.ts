@@ -4,7 +4,7 @@ import type {
   RumEvent,
   RumEventDomainContext,
   RumInitConfiguration,
-} from '@openobserve/browser-rum';
+} from '@openobserve/browser-rum-slim';
 import * as assert from 'remix/assert';
 import { describe, it, type TestContext } from 'remix/test';
 
@@ -28,7 +28,6 @@ const config: OpenObserveRumConfig = {
   version: '1',
   insecureHTTP: false,
   sessionSampleRate: 100,
-  sessionReplaySampleRate: 0,
   traceSampleRate: 0,
 };
 
@@ -38,7 +37,6 @@ function standInSdk(t: TestContext, init: (options: RumInitConfiguration) => voi
   window.O2_RUM = {
     init,
     startView: ({ name }: { name: string }) => views.push(name),
-    startSessionReplayRecording() {},
   } as unknown as Window['O2_RUM'];
   t.after(() => {
     delete window.O2_RUM;

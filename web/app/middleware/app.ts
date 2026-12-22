@@ -14,12 +14,12 @@ import { createGraphQLClient, graphqlHost, type GraphQLClient } from '#/lib/grap
 import { getT, type SiteTFunction } from '#/lib/i18n.ts';
 import { localeOf, type Locale } from '#/lib/locales.ts';
 import { mapLibraryFiles } from '#/lib/maplibre-bundle.ts';
-import { openObserveBundleFiles } from '#/lib/openobserve-bundle.ts';
+import { openObserveFile, openObserveScript } from '#/lib/openobserve-bundle.ts';
 import { pagesIn, type Pages } from '#/routes.ts';
 
 import { sameOrigin } from './admin.ts';
 
-const vendorFiles = new Map([...openObserveBundleFiles, ...mapLibraryFiles]);
+const vendorFiles = new Map([[openObserveScript, openObserveFile], ...mapLibraryFiles]);
 const compressedFiles = new Map<string, File>();
 let compressing: Promise<void> | undefined;
 

@@ -15,7 +15,6 @@ export interface OpenObserveRumConfig {
   version: string;
   insecureHTTP: boolean;
   sessionSampleRate: number;
-  sessionReplaySampleRate: number;
   traceSampleRate: number;
 }
 
@@ -93,11 +92,6 @@ export function getOpenObserveRumConfig(
       environment.OPENOBSERVE_RUM_SESSION_SAMPLE_RATE,
       100,
       'OPENOBSERVE_RUM_SESSION_SAMPLE_RATE'
-    ),
-    sessionReplaySampleRate: sampleRate(
-      environment.OPENOBSERVE_RUM_REPLAY_SAMPLE_RATE,
-      20,
-      'OPENOBSERVE_RUM_REPLAY_SAMPLE_RATE'
     ),
     traceSampleRate: sampleRate(
       environment.OPENOBSERVE_RUM_TRACE_SAMPLE_RATE,

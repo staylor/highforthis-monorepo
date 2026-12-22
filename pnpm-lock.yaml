@@ -275,7 +275,7 @@ importers:
       '@maplibre/geojson-vt':
         specifier: 7.1.1
         version: 7.1.1
-      '@openobserve/browser-rum':
+      '@openobserve/browser-rum-slim':
         specifier: 0.4.3
         version: 0.4.3
       '@preact/signals-core':
@@ -1592,8 +1592,8 @@ packages:
   '@openobserve/browser-rum-core@0.4.3':
     resolution: {integrity: sha512-nLeG/1VWZrqWNw3DVTg1TnH8Q/8R8rWaK5jghzl8/H9q+l+k0eH99DUoDNRWqEj6vkkrbnuQsobn+VWWzyNEwg==}
 
-  '@openobserve/browser-rum@0.4.3':
-    resolution: {integrity: sha512-aRhI0SWJ0VFLduHaRQG0WSjOpXfxm2QatIx20MlRgefykds+s1jhMr0jbNyHmhSofiNgoml/DZ0nep8e6l8Ntw==}
+  '@openobserve/browser-rum-slim@0.4.3':
+    resolution: {integrity: sha512-0oeAoVfvmeR8+4aveT9C0/mxT8YonJdX1WbUZ8A4KJI2jbchrasF5zPbMbhkw8KYmGXtkBohNui9i3mTNtI6ZQ==}
     peerDependencies:
       '@openobserve/browser-logs': 0.4.3
     peerDependenciesMeta:
@@ -7190,11 +7190,10 @@ snapshots:
       '@openobserve/browser-core': 0.4.3
       '@openobserve/js-core': 0.4.3
 
-  '@openobserve/browser-rum@0.4.3':
+  '@openobserve/browser-rum-slim@0.4.3':
     dependencies:
       '@openobserve/browser-core': 0.4.3
       '@openobserve/browser-rum-core': 0.4.3
-      '@openobserve/js-core': 0.4.3
 
   '@openobserve/js-core@0.4.3': {}
 
