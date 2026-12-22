@@ -1,5 +1,6 @@
 [build]
-watchPatterns = ["graphql/**", "shared/**", "pnpm-lock.yaml", "pnpm-workspace.yaml"]
+# Not shared/strings or shared/graphql, which GraphQL doesn't read
+watchPatterns = ["graphql/**", "shared/src/**", "shared/*.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"]
 installCommand = "corepack enable && pnpm install --frozen-lockfile"
 buildCommand = "pnpm --filter @highforthis/graphql build"
 
