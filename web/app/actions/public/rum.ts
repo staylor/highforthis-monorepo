@@ -1,4 +1,4 @@
-import type { openobserveRum } from '@openobserve/browser-rum';
+import type { openobserveRum } from '@openobserve/browser-rum-slim';
 
 import type { OpenObserveRumConfig } from '#/lib/rum.ts';
 
@@ -44,7 +44,6 @@ export async function startRum(config: OpenObserveRumConfig, views: ReturnType<t
     insecureHTTP: config.insecureHTTP,
     applicationId: config.applicationId,
     sessionSampleRate: config.sessionSampleRate,
-    sessionReplaySampleRate: config.sessionReplaySampleRate,
     traceSampleRate: config.traceSampleRate,
     allowedTracingUrls: [window.location.origin],
     trackResources: true,
@@ -56,10 +55,6 @@ export async function startRum(config: OpenObserveRumConfig, views: ReturnType<t
     beforeSend: (event) =>
       event.type !== 'resource' || ['document', 'fetch', 'xhr'].includes(event.resource.type),
   });
-
-  if (config.sessionReplaySampleRate > 0) {
-    rum.startSessionReplayRecording();
-  }
 
   views.start((name) => rum.startView({ name }));
 }

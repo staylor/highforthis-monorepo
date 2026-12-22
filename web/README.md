@@ -43,7 +43,6 @@ pnpm web:dev   # just this app
 | `OPENOBSERVE_RUM_SITE` | OpenObserve host or URL, such as `https://openobserve.example.com` |
 | `OPENOBSERVE_RUM_ORGANIZATION_IDENTIFIER` | OpenObserve organization (default: `default`) |
 | `OPENOBSERVE_RUM_SESSION_SAMPLE_RATE` | Percentage of sessions monitored (default: `100`) |
-| `OPENOBSERVE_RUM_REPLAY_SAMPLE_RATE` | Percentage of sessions recorded for replay; use `0` to disable replay (default: `20`) |
 | `OPENOBSERVE_RUM_TRACE_SAMPLE_RATE` | Percentage of same-origin requests correlated with backend traces (default: `100`) |
 | `OPENOBSERVE_RUM_SERVICE` | RUM service name (default: `web`) |
 | `OPENOBSERVE_RUM_ENVIRONMENT` | Deployment environment (defaults to the Railway environment or `NODE_ENV`) |
@@ -147,7 +146,7 @@ done
 
 RUM tracks views manually: Remix navigates with the browser's Navigation API, which the RUM SDK doesn't watch, so `app/actions/public/rum.ts` starts a view on load and after each navigation.
 
-The browser loads the OpenObserve SDK as its prebuilt bundle, served from `/vendor/openobserve-rum@<version>/` by `app/lib/openobserve-bundle.ts`. Served through the asset server, it would be about 265 separate modules, each with an import map entry on every page.
+The browser loads the OpenObserve SDK as its prebuilt bundle, served from `/vendor/openobserve-rum@<version>/` by `app/lib/openobserve-bundle.ts`. Served through the asset server, it would be about 200 separate modules, each with an import map entry on every page.
 
 ## Production
 

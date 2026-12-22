@@ -24,7 +24,7 @@
     "@lexical/selection": "0.54.0",
     "@lexical/utils": "0.54.0",
     "@maplibre/geojson-vt": "7.1.1",
-    "@openobserve/browser-rum": "0.4.3",
+    "@openobserve/browser-rum-slim": "0.4.3",
     "@preact/signals-core": "1.14.5",
     "@simplewebauthn/browser": "14.0.0",
     "@versatiles/svg-renderer": "2.10.0",

@@ -15,15 +15,14 @@ const directives = {
  * ones that carry the response's nonce, which Document gives its own and Remix gives the import
  * map. Markup that gets into a page some other way can't run a script. `blob:` is for scripts the
  * page's own scripts make: Remix loads modules that way where a browser can't add to its import
- * map, and the RUM SDK starts its session replay worker that way. It goes before render(), which
- * gets the nonce from it.
+ * map. It goes before render(), which gets the nonce from it.
  */
 export function pagePolicy() {
   return csp({
     policy: ({ nonce }) => ({
       ...directives,
       scriptSrc: ["'self'", `'nonce-${nonce}'`, 'blob:'],
-      workerSrc: ["'self'", 'blob:'],
+      workerSrc: ["'self'"],
     }),
   });
 }
