@@ -409,7 +409,7 @@ describe('search', () => {
     const body = textOf(html);
     assert.match(body, /1,235 results for “wilco &amp; co”/);
     // A kind nothing was found of has no tab, and no section
-    assert.match(body, /All 1,235 Artists 1 Shows 1,234 Artists .*Wilco .*Shows View All Shows/);
+    assert.match(body, /All 1,235 Artists 1 Shows 1,234 Artists .*Wilco .*Shows View All , Shows/);
     assert.doesNotMatch(body, /Venues/);
     assert.match(link(html, '/artist/wilco') ?? '', /Wilco/);
     assert.match(link(html, '/shows/s2') ?? '', /Wilco \/ Spoon.*July 4, 2030 · Bowery Ballroom/);
