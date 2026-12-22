@@ -37,7 +37,7 @@ fi
 pnpm db:e2e-admin
 if [ "$mode" != admin ]; then
   cd ../e2e
-  pnpm exec playwright install chromium
+  pnpm exec playwright install ${CI:+--only-shell} chromium
   if [ "$mode" = lighthouse ]; then
     node lighthouse.ts "$@"
   else
