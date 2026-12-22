@@ -264,8 +264,8 @@ describe('root controller', () => {
     assert.doesNotMatch(html, /<footer/);
   });
 
-  it('rejects WordPress probes before routing', async () => {
-    const response = await router.fetch(new URL('/wp-login.php', origin));
+  it("rejects scanners' probes before routing", async () => {
+    const response = await router.fetch(new URL('/.git/config', origin));
     assert.equal(response.status, 403);
   });
 

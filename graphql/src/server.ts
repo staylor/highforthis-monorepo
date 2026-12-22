@@ -7,7 +7,7 @@ import { createRequestListener } from 'remix/node-fetch-server';
 
 import { createHttpLogger } from '@highforthis/shared/logger';
 import { shutdownObservability } from '@highforthis/shared/observability';
-import { isWordPressProbe } from '@highforthis/shared/probes';
+import { isProbe } from '@highforthis/shared/probes';
 
 import { createApp, routes } from './app.ts';
 import type { AppContext } from './context.ts';
@@ -20,7 +20,7 @@ import resolvers from './resolvers/index.ts';
 import typeDefs from './schema/index.ts';
 
 const GRAPHQL_PORT = env.GRAPHQL_PORT;
-// WordPress probes and the favicon are answered without being logged
+// Scanners' probes and the favicon are answered without being logged
 function logged({ method, url = '/' }: http.IncomingMessage): boolean {
   let pathname: string;
   try {
@@ -29,7 +29,7 @@ function logged({ method, url = '/' }: http.IncomingMessage): boolean {
     return true;
   }
   const favicon = pathname === routes.favicon.href() && (method === 'GET' || method === 'HEAD');
-  return !favicon && !isWordPressProbe(pathname);
+  return !favicon && !isProbe(pathname);
 }
 
 async function startServer(): Promise<void> {

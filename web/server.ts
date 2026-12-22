@@ -4,7 +4,7 @@ import { createRequestListener, type ClientAddress } from 'remix/node-fetch-serv
 
 import { createHttpLogger } from '@highforthis/shared/logger';
 import { startObservability } from '@highforthis/shared/observability';
-import { isWordPressProbe } from '@highforthis/shared/probes';
+import { isProbe } from '@highforthis/shared/probes';
 
 const observability = startObservability({ serviceName: 'web' });
 
@@ -44,10 +44,10 @@ const listener = createRequestListener(
   }
 );
 
-// WordPress and .env scanner probes are answered 403 without being logged
+// Scanners' probes are answered 403 without being logged
 function logged({ url = '/' }: http.IncomingMessage): boolean {
   try {
-    return !isWordPressProbe(new URL(url, 'http://localhost').pathname);
+    return !isProbe(new URL(url, 'http://localhost').pathname);
   } catch {
     return true;
   }
