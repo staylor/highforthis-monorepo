@@ -1,5 +1,10 @@
 // Starting the analytics SDK. It runs in a browser (`pnpm test:browser`), since the SDK loads as a
 // script and names views for the page's location.
+import type {
+  RumEvent,
+  RumEventDomainContext,
+  RumInitConfiguration,
+} from '@openobserve/browser-rum';
 import * as assert from 'remix/assert';
 import { describe, it, type TestContext } from 'remix/test';
 
@@ -28,10 +33,10 @@ const config: OpenObserveRumConfig = {
 };
 
 /** A stand-in for the SDK, which keeps the names of the views it's asked to start. */
-function standInSdk(t: TestContext) {
+function standInSdk(t: TestContext, init: (options: RumInitConfiguration) => void = () => {}) {
   const views: string[] = [];
   window.O2_RUM = {
-    init() {},
+    init,
     startView: ({ name }: { name: string }) => views.push(name),
     startSessionReplayRecording() {},
   } as unknown as Window['O2_RUM'];
@@ -69,5 +74,20 @@ describe('startRum', () => {
     await ready;
     go('/c');
     assert.deepEqual(views, ['/a', '/b', '/a', '/c']);
+  });
+
+  it('sends pages and fetches, but no event for each other file a page loads', async (t) => {
+    let beforeSend: RumInitConfiguration['beforeSend'];
+    standInSdk(t, (options) => ({ beforeSend } = options));
+    await startRum(
+      config,
+      trackViews(undefined, () => '/')
+    );
+    const sends = (type: string, resource?: string) =>
+      beforeSend?.({ type, resource: { type: resource } } as RumEvent, {} as RumEventDomainContext);
+    for (const type of ['document', 'fetch', 'xhr']) assert.equal(sends('resource', type), true);
+    for (const type of ['js', 'font', 'image']) assert.equal(sends('resource', type), false);
+    assert.equal(sends('view'), true);
+    assert.equal(sends('error'), true);
   });
 });
