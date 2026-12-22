@@ -43,12 +43,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    packaging {
-        resources {
-            excludes += "/META-INF/{AL2.0,LGPL2.1}"
-        }
-    }
-
     // The reader can choose the app's language in the app, so a bundle carries every language to every device
     bundle {
         language {
