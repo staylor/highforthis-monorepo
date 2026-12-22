@@ -394,6 +394,7 @@ class NavigationTests {
         composeRule.onNodeWithTag("venue-sample-hall").performClick()
 
         waitForTag("venue-map")
+        composeRule.onNodeWithText("© OpenMapTiles").assertIsDisplayed().assertHasClickAction()
         composeRule.onNodeWithText("© OpenStreetMap contributors").assertIsDisplayed().assertHasClickAction()
         topScreensList()
             .performScrollToNode(hasTestTag("show-show-2025-0"))

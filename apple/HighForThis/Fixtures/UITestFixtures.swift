@@ -108,6 +108,7 @@ private nonisolated final class FixtureSession: ApolloURLSession {
             "address": "123 Music Street", "capacity": "1,000", "website": "https://example.com/venue",
             "city": "Brooklyn", "state": "NY",
             "coordinates": ["__typename": "VenueCoordinates", "latitude": 40.719, "longitude": -73.938],
+            "mapPreviewPath": "maps/venue/v1/40.71900,-73.93800",
         ]
     }
 

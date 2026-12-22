@@ -11,6 +11,7 @@ query Venue($slug: String!) {
     id
     address
     capacity
+    mapPreviewPath
     name
     website
     coordinates {

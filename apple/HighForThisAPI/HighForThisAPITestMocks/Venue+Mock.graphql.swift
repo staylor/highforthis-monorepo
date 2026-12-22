@@ -15,6 +15,7 @@ nonisolated public final class Venue: MockObject {
     @Field<String>("city") public var city
     @Field<VenueCoordinates>("coordinates") public var coordinates
     @Field<String>("id") public var id
+    @Field<String>("mapPreviewPath") public var mapPreviewPath
     @Field<String>("name") public var name
     @Field<String>("slug") public var slug
     @Field<String>("state") public var state
@@ -29,6 +30,7 @@ public extension Mock where O == Venue {
     city: String? = nil,
     coordinates: Mock<VenueCoordinates>? = nil,
     id: String = "",
+    mapPreviewPath: String? = nil,
     name: String = "",
     slug: String = "",
     state: String? = nil,
@@ -40,6 +42,7 @@ public extension Mock where O == Venue {
     _setScalar(city, for: \.city)
     _setEntity(coordinates, for: \.coordinates)
     _setScalar(id, for: \.id)
+    _setScalar(mapPreviewPath, for: \.mapPreviewPath)
     _setScalar(name, for: \.name)
     _setScalar(slug, for: \.slug)
     _setScalar(state, for: \.state)

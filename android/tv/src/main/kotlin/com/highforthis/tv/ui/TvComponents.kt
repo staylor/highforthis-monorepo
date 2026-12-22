@@ -1,7 +1,6 @@
 package com.highforthis.tv.ui
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -15,9 +14,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
@@ -25,7 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -50,7 +46,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
@@ -84,8 +79,8 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import coil3.compose.SubcomposeAsyncImage
-import coil3.request.ImageRequest
 import com.highforthis.core.R
+import com.highforthis.core.config.AppConfiguration
 import com.highforthis.core.model.ArtworkTemplate
 import com.highforthis.core.model.CursorFeedSnapshot
 import com.highforthis.core.model.PlayableEpisode
@@ -95,10 +90,6 @@ import com.highforthis.core.model.TextRun
 import com.highforthis.core.model.VenueDay
 import com.highforthis.core.model.userMessage
 import com.highforthis.core.playback.PodcastPlayer
-import kotlin.math.PI
-import kotlin.math.asinh
-import kotlin.math.floor
-import kotlin.math.tan
 
 @Composable
 fun TvPlatter(
@@ -401,16 +392,12 @@ private fun TvAvatarFallback(
     }
 }
 
+/** The website's picture of the streets around a venue, with a pin in its middle. */
 @Composable
-fun TvVenueStaticMap(
-    latitude: Double,
-    longitude: Double,
+fun TvVenueMap(
+    previewPath: String,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
-    val tileGrid = remember(latitude, longitude) { computeTvTileGrid(latitude, longitude) }
-    val gridColor = TvColors.OnSurfaceVariant.copy(alpha = 0.25f)
-
     Box(
         modifier =
             modifier
@@ -419,62 +406,13 @@ fun TvVenueStaticMap(
                 .background(TvColors.Surface)
                 .testTag("venue-map"),
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val step = 32.dp.toPx()
-            var x = 0f
-            while (x < size.width) {
-                drawLine(gridColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
-                x += step
-            }
-            var y = 0f
-            while (y < size.height) {
-                drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
-                y += step
-            }
-        }
-        val tileSizeDp = 256f
-        Column(
-            modifier =
-                Modifier
-                    .align(Alignment.Center)
-                    .requiredSize((tileSizeDp * 3f).dp)
-                    .offset(
-                        x = ((0.5f - tileGrid.fracX) * tileSizeDp).dp,
-                        y = ((0.5f - tileGrid.fracY) * tileSizeDp).dp,
-                    ),
-        ) {
-            for (row in tileGrid.urls) {
-                Row {
-                    for (url in row) {
-                        val request = remember(context, url) { ImageRequest.Builder(context).data(url).build() }
-                        AsyncImage(
-                            model = request,
-                            contentDescription = null,
-                            contentScale = ContentScale.FillBounds,
-                            modifier = Modifier.size(tileSizeDp.dp),
-                        )
-                    }
-                }
-            }
-        }
-        Box(
-            modifier =
-                Modifier
-                    .align(Alignment.Center)
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(TvColors.Accent),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Default.LocationOn,
-                contentDescription = null,
-                tint = Color.Black,
-                modifier = Modifier.size(26.dp),
-            )
-        }
+        AsyncImage(
+            model = AppConfiguration.uploadUrl(previewPath, "dark.webp"),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+        )
         Text(
-            text = stringResource(R.string.osm_attribution),
+            text = "${stringResource(R.string.open_map_tiles)}\n${stringResource(R.string.osm_attribution)}",
             color = TvColors.OnSurface,
             fontSize = 14.sp,
             modifier =
@@ -484,36 +422,6 @@ fun TvVenueStaticMap(
                     .padding(horizontal = 10.dp, vertical = 4.dp),
         )
     }
-}
-
-private data class TvOsmTileGrid(
-    val urls: List<List<String>>,
-    val fracX: Float,
-    val fracY: Float,
-)
-
-private fun computeTvTileGrid(
-    latitude: Double,
-    longitude: Double,
-    zoom: Int = 15,
-): TvOsmTileGrid {
-    val n = 1 shl zoom
-    val latRad = Math.toRadians(latitude.coerceIn(-85.0511, 85.0511))
-    val exactX = (longitude + 180.0) / 360.0 * n
-    val exactY = (1.0 - asinh(tan(latRad)) / PI) / 2.0 * n
-    val cx = floor(exactX).toInt()
-    val cy = floor(exactY).toInt()
-    val fracX = (exactX - cx).toFloat()
-    val fracY = (exactY - cy).toFloat()
-    val urls =
-        (-1..1).map { dy ->
-            (-1..1).map { dx ->
-                val x = ((cx + dx) % n + n) % n
-                val y = (cy + dy).coerceIn(0, n - 1)
-                "https://tile.openstreetmap.org/$zoom/$x/$y.png"
-            }
-        }
-    return TvOsmTileGrid(urls = urls, fracX = fracX, fracY = fracY)
 }
 
 @Composable

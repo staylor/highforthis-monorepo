@@ -2,4 +2,5 @@
 <!-- Generated from shared/strings/catalog.json by `pnpm strings`. Edit the catalog, not this file. -->
 <resources>
     <string name="osm_attribution">© OpenStreetMap contributors\nopenstreetmap.org/copyright</string>
+    <string name="open_map_tiles" translatable="false">© OpenMapTiles.org</string>
 </resources>
