@@ -34,6 +34,7 @@ import com.highforthis.core.api.HighForThisClient
 import com.highforthis.core.api.ShowFilter
 import com.highforthis.core.api.ShowKind
 import com.highforthis.core.config.WebUrls
+import com.highforthis.core.model.DatedShows
 import com.highforthis.core.model.Directions
 import com.highforthis.core.model.QueryState
 import com.highforthis.ui.Route
@@ -77,7 +78,16 @@ fun VenueDetailScreen(
         queryState.load(slug, generation = freshnessGeneration)
     }
 
-    val venue = snapshot.data?.venue
+    val data = snapshot.data
+    val venue = data?.venue
+    val upcomingShows =
+        remember(data?.shows?.datedShowsSection_shows, locale) {
+            DatedShows.from(data?.shows?.datedShowsSection_shows, locale)
+        }
+    val attendedShows =
+        remember(data?.attended?.datedShowsSection_shows, locale) {
+            DatedShows.from(data?.attended?.datedShowsSection_shows, locale)
+        }
     val title = venue?.name ?: initialName
     val showBarTitle by remember(venue) {
         derivedStateOf { venue == null || listState.firstVisibleItemIndex > 0 }
@@ -207,20 +217,18 @@ fun VenueDetailScreen(
                             }
 
                             datedShowsSection(
-                                section = snapshot.data?.shows?.datedShowsSection_shows,
+                                shows = upcomingShows,
                                 filter = ShowFilter(kind = ShowKind.UPCOMING, venue = slug),
                                 headerName = venue.name,
-                                locale = locale,
                                 onNavigate = onNavigate,
                             )
 
                             datedShowsSection(
-                                section = snapshot.data?.attended?.datedShowsSection_shows,
+                                shows = attendedShows,
                                 filter = ShowFilter(kind = ShowKind.HISTORY, venue = slug),
                                 headerName = venue.name,
-                                locale = locale,
                                 onNavigate = onNavigate,
-                                count = snapshot.data?.attended?.count,
+                                count = data.attended?.count,
                             )
                         }
                     }

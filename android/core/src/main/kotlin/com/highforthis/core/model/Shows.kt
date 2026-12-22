@@ -3,6 +3,7 @@ package com.highforthis.core.model
 import com.highforthis.api.NextShowQuery
 import com.highforthis.api.ShowQuery
 import com.highforthis.api.fragment.Artwork_artwork
+import com.highforthis.api.fragment.DatedShowsSection_shows
 import com.highforthis.api.fragment.ShowList_show
 import com.highforthis.core.api.ShowFilter
 import java.text.Collator
@@ -146,6 +147,32 @@ data class ShowMonth(
             return byMonth.map { (monthStart, monthShows) ->
                 ShowMonth(monthStart = monthStart, shows = monthShows)
             }
+        }
+    }
+}
+
+data class DatedShows(
+    val months: List<ShowMonth>,
+    val hasNextPage: Boolean,
+    val loadedCount: Int = months.sumOf { it.shows.size },
+) {
+    val isEmpty: Boolean
+        get() = months.isEmpty()
+
+    companion object {
+        val Empty = DatedShows(months = emptyList(), hasNextPage = false, loadedCount = 0)
+
+        fun from(
+            section: DatedShowsSection_shows?,
+            locale: Locale = Locale.getDefault(),
+        ): DatedShows {
+            if (section == null || section.edges.isEmpty()) return Empty
+            val shows = section.edges.map { it.node.showList_show }
+            return DatedShows(
+                months = ShowMonth.group(shows, locale),
+                hasNextPage = section.pageInfo.hasNextPage == true,
+                loadedCount = shows.size,
+            )
         }
     }
 }

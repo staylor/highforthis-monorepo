@@ -80,7 +80,6 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import coil3.compose.SubcomposeAsyncImage
 import com.highforthis.core.R
-import com.highforthis.core.config.AppConfiguration
 import com.highforthis.core.model.ArtworkTemplate
 import com.highforthis.core.model.CursorFeedSnapshot
 import com.highforthis.core.model.PlayableEpisode
@@ -395,7 +394,7 @@ private fun TvAvatarFallback(
 /** The website's picture of the streets around a venue, with a pin in its middle. */
 @Composable
 fun TvVenueMap(
-    previewPath: String,
+    previewUrl: String,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -407,7 +406,7 @@ fun TvVenueMap(
                 .testTag("venue-map"),
     ) {
         AsyncImage(
-            model = AppConfiguration.uploadUrl(previewPath, "dark.webp"),
+            model = previewUrl,
             contentDescription = null,
             modifier = Modifier.fillMaxSize(),
         )

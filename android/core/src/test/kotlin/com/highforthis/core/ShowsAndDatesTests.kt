@@ -2,11 +2,13 @@ package com.highforthis.core
 
 import com.highforthis.api.ShowQuery
 import com.highforthis.api.fragment.Artwork_artwork
+import com.highforthis.api.fragment.DatedShowsSection_shows
 import com.highforthis.api.fragment.ShowList_show
 import com.highforthis.core.api.ShowFilter
 import com.highforthis.core.api.ShowKind
 import com.highforthis.core.model.ApiDates
 import com.highforthis.core.model.DateFormats
+import com.highforthis.core.model.DatedShows
 import com.highforthis.core.model.LocaleFormats
 import com.highforthis.core.model.Place
 import com.highforthis.core.model.ShowDay
@@ -155,6 +157,18 @@ class ShowsAndDatesTests {
         assertEquals(listOf("2025-12-01", "2026-01-01"), months.map { it.id })
         assertEquals("December 2025", months[0].heading(Locale.US))
         assertEquals("January 2026", months[1].heading(Locale.US))
+
+        assertEquals(DatedShows.Empty, DatedShows.from(null, Locale.US))
+        val section =
+            DatedShowsSection_shows(
+                edges = shows.map { DatedShowsSection_shows.Edge(node = DatedShowsSection_shows.Node("Show", it)) },
+                pageInfo = DatedShowsSection_shows.PageInfo(hasNextPage = true),
+            )
+        val grouped = DatedShows.from(section, Locale.US)
+        assertFalse(grouped.isEmpty)
+        assertTrue(grouped.hasNextPage)
+        assertEquals(4, grouped.loadedCount)
+        assertEquals(months, grouped.months)
     }
 
     @Test
