@@ -33,11 +33,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -47,6 +50,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
@@ -89,6 +93,7 @@ import com.highforthis.core.model.TextRun
 import com.highforthis.core.model.VenueDay
 import com.highforthis.core.model.userMessage
 import com.highforthis.core.playback.PodcastPlayer
+import kotlinx.coroutines.launch
 
 @Composable
 fun TvPlatter(
@@ -762,32 +767,84 @@ fun TvLoadMorePlatter(
     }
 }
 
+/**
+ * Says that a refresh failed, and tries it again when it's selected. It goes above the rows, which can be many, and is as
+ * wide as they are, or Down from a tab would pass it by. While it tries again it stays, as focus would go with it, and
+ * after that it leaves focus to the rows.
+ */
 @Composable
 fun TvRetryBanner(
-    error: Throwable,
+    error: Throwable?,
+    isLoading: Boolean,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(TvColors.ErrorContainer)
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Icon(imageVector = Icons.Default.Warning, contentDescription = null, tint = TvColors.Error)
-        Text(
-            text = error.userMessage(LocalResources.current) ?: stringResource(R.string.could_not_load),
-            color = TvColors.OnSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        Button(onClick = onRetry, modifier = Modifier.testTag("retry-load")) {
-            Text(text = stringResource(R.string.try_again))
+    var failure by remember { mutableStateOf(error) }
+    var isFocused by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(error, isLoading) {
+        if (isLoading) return@LaunchedEffect
+        if (error == null && isFocused) {
+            // The new rows are on screen by the next frame.
+            withFrameNanos {}
+            focusManager.moveFocus(FocusDirection.Down)
+        }
+        failure = error
+    }
+    failure?.let {
+        TvPlatter(
+            onClick = { if (!isLoading) onRetry() },
+            modifier =
+                modifier
+                    .padding(start = 48.dp, top = 24.dp, end = 48.dp)
+                    .onFocusChanged { state -> isFocused = state.isFocused }
+                    .testTag("retry-load"),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Icon(imageVector = Icons.Default.Warning, contentDescription = null, tint = TvColors.Error)
+                Text(
+                    text = it.userMessage(LocalResources.current) ?: stringResource(R.string.could_not_load),
+                    modifier = Modifier.weight(1f),
+                )
+                if (isLoading) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), color = TvColors.Accent, strokeWidth = 2.dp)
+                } else {
+                    Text(text = stringResource(R.string.try_again), color = TvColors.Accent, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * A screen's frame: its [content] once there's a [value], and until then that it's loading or why it couldn't. What has
+ * loaded without a value isn't there. [takesFocus] is for a screen without the tab bar.
+ */
+@Composable
+fun <Value : Any> TvLoadedScreen(
+    value: Value?,
+    isLoaded: Boolean,
+    isLoading: Boolean,
+    error: Throwable?,
+    onRetry: suspend () -> Unit,
+    modifier: Modifier = Modifier,
+    takesFocus: Boolean = false,
+    content: @Composable (Value) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val retry: () -> Unit = { scope.launch { onRetry() } }
+    Column(modifier = modifier.fillMaxSize()) {
+        if (isLoaded) TvRetryBanner(error = error, isLoading = isLoading, onRetry = retry)
+        Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            when {
+                value != null -> content(value)
+                isLoaded -> TvNotFoundView()
+                error != null && !isLoading -> TvLoadFailedView(error = error, onRetry = retry, takesFocus = takesFocus)
+                else -> TvLoadingView()
+            }
         }
     }
 }

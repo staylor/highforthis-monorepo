@@ -113,6 +113,14 @@ fun TvSearchScreen(
             modifier = Modifier.padding(start = 48.dp, end = 48.dp, bottom = 8.dp).focusRequester(boxFocus),
         )
 
+        if (snapshot.matches != null) {
+            TvRetryBanner(
+                error = snapshot.error,
+                isLoading = snapshot.isLoading,
+                onRetry = { scope.launch { search.reload(box.text.toString()) } },
+            )
+        }
+
         // A TV's keyboard floats over the middle of the screen, and no inset says so: messages go above it.
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             val matches = snapshot.matches
@@ -153,11 +161,6 @@ fun TvSearchScreen(
                     )
                 }
             }
-        }
-
-        val error = snapshot.error
-        if (snapshot.matches != null && error != null) {
-            TvRetryBanner(error = error, onRetry = retry, modifier = Modifier.padding(horizontal = 48.dp, vertical = 12.dp))
         }
     }
 }
@@ -335,70 +338,50 @@ fun TvSearchResultsScreen(
         feed.load(filter, generation = freshnessGeneration)
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        val error = snapshot.error
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            when {
-                !snapshot.hasLoaded && error != null -> {
-                    TvLoadFailedView(
-                        error = error,
-                        onRetry = { scope.launch { feed.retry() } },
-                        modifier = Modifier.align(Alignment.Center),
-                        takesFocus = true,
-                    )
-                }
-
-                !snapshot.hasLoaded -> {
-                    TvLoadingView(modifier = Modifier.align(Alignment.Center))
-                }
-
-                else -> {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.fillMaxSize().tvFocusList(focus).focusRestorer(),
-                        contentPadding = PaddingValues(horizontal = 48.dp, vertical = 20.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        item(key = "header") {
-                            TvFocusableReadingBlock(modifier = Modifier.tvFocusRow(focus, "header")) {
-                                TvDetailHeader(eyebrow = stringResource(filter.kind.title), title = filter.text)
-                            }
-                        }
-                        if (snapshot.items.isEmpty()) {
-                            item(key = "empty") {
-                                TvEmptyView(Icons.Default.SearchOff, stringResource(R.string.search_nothing, filter.text))
-                            }
-                        }
-                        items(items = snapshot.items, key = { it.id }) { result ->
-                            TvSearchResultRow(
-                                result = result,
-                                onNavigate = { route ->
-                                    focus.leaveFrom(result.id)
-                                    onNavigate(route)
-                                },
-                                modifier = Modifier.tvFocusRow(focus, result.id),
-                            )
-                        }
-                        if (snapshot.hasNextPage) {
-                            item(key = "load-more") {
-                                TvLoadMorePlatter(
-                                    snapshot = snapshot,
-                                    focus = focus,
-                                    onLoadMore = { scope.launch { focus.loadMore(feed) { it.id } } },
-                                )
-                            }
-                        }
-                    }
+    TvLoadedScreen(
+        value = snapshot.takeIf { it.hasLoaded },
+        isLoaded = snapshot.hasLoaded,
+        isLoading = snapshot.isLoading,
+        error = snapshot.error.takeUnless { snapshot.nextPageFailed },
+        onRetry = feed::retry,
+        modifier = modifier,
+        takesFocus = true,
+    ) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize().tvFocusList(focus).focusRestorer(),
+            contentPadding = PaddingValues(horizontal = 48.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(key = "header") {
+                TvFocusableReadingBlock(modifier = Modifier.tvFocusRow(focus, "header")) {
+                    TvDetailHeader(eyebrow = stringResource(filter.kind.title), title = filter.text)
                 }
             }
-        }
-
-        if (snapshot.hasLoaded && error != null && !snapshot.nextPageFailed) {
-            TvRetryBanner(
-                error = error,
-                onRetry = { scope.launch { feed.retry() } },
-                modifier = Modifier.padding(horizontal = 48.dp, vertical = 12.dp),
-            )
+            if (snapshot.items.isEmpty()) {
+                item(key = "empty") {
+                    TvEmptyView(Icons.Default.SearchOff, stringResource(R.string.search_nothing, filter.text))
+                }
+            }
+            items(items = snapshot.items, key = { it.id }) { result ->
+                TvSearchResultRow(
+                    result = result,
+                    onNavigate = { route ->
+                        focus.leaveFrom(result.id)
+                        onNavigate(route)
+                    },
+                    modifier = Modifier.tvFocusRow(focus, result.id),
+                )
+            }
+            if (snapshot.hasNextPage) {
+                item(key = "load-more") {
+                    TvLoadMorePlatter(
+                        snapshot = snapshot,
+                        focus = focus,
+                        onLoadMore = { scope.launch { focus.loadMore(feed) { it.id } } },
+                    )
+                }
+            }
         }
     }
 }

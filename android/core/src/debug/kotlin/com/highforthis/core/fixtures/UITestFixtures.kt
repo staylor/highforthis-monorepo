@@ -60,6 +60,9 @@ object UITestFixtures {
     const val SCENARIO_FAIL_SHOW_ONCE = "failShowOnce"
     const val SCENARIO_FAIL_SEARCH_ONCE = "failSearchOnce"
     const val SCENARIO_FAIL_NEXT_PAGE_ONCE = "failNextPageOnce"
+
+    /** Whatever has loaded fails the first time that it's asked for again. */
+    const val SCENARIO_FAIL_REFRESH_ONCE = "failRefreshOnce"
     const val SCENARIO_GRAPHQL_ERROR = "graphqlError"
     const val SCENARIO_BROKEN_AUDIO = "brokenAudio"
 
@@ -186,6 +189,7 @@ private class FixtureInterceptor(
                 UITestFixtures.SCENARIO_FAIL_SHOW_ONCE -> operation == "Show" && attempt == 1
                 UITestFixtures.SCENARIO_FAIL_SEARCH_ONCE -> operation == "Search" && attempt == 1
                 UITestFixtures.SCENARIO_FAIL_NEXT_PAGE_ONCE -> isNextPage && attempt == 1
+                UITestFixtures.SCENARIO_FAIL_REFRESH_ONCE -> !isNextPage && attempt == 2
                 UITestFixtures.SCENARIO_GRAPHQL_ERROR -> true
                 else -> false
             }

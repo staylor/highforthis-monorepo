@@ -116,129 +116,110 @@ fun TvShowsScreen(
             if (activeFilter.kind == ShowKind.UPCOMING) R.string.recommended_shows else R.string.show_history_title,
         )
 
-    Column(modifier = modifier.fillMaxSize()) {
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            when {
-                !snapshot.hasLoaded && snapshot.error != null && !showYearFilter -> {
-                    TvLoadFailedView(
-                        error = snapshot.error!!,
-                        onRetry = { scope.launch { feed.retry() } },
-                        modifier = Modifier.align(Alignment.Center),
-                        takesFocus = headerName != null,
-                    )
+    TvLoadedScreen(
+        value = snapshot.takeIf { it.hasLoaded || showYearFilter },
+        isLoaded = snapshot.hasLoaded,
+        isLoading = snapshot.isLoading,
+        error = snapshot.error.takeUnless { snapshot.nextPageFailed },
+        onRetry = feed::retry,
+        modifier = modifier,
+        takesFocus = headerName != null,
+    ) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize().tvFocusList(focus).focusRestorer(),
+            contentPadding = PaddingValues(horizontal = 48.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (headerName != null) {
+                item(key = "header") {
+                    TvFocusableReadingBlock(modifier = Modifier.tvFocusRow(focus, "header")) {
+                        TvDetailHeader(
+                            eyebrow = listTitle,
+                            title = headerName,
+                        )
+                    }
                 }
+            }
 
-                !snapshot.hasLoaded && !showYearFilter -> {
-                    TvLoadingView(modifier = Modifier.align(Alignment.Center))
-                }
-
-                else -> {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.fillMaxSize().tvFocusList(focus).focusRestorer(),
-                        contentPadding = PaddingValues(horizontal = 48.dp, vertical = 20.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+            // On TV, History's year filter is the list's first focusable row.
+            if (showYearFilter) {
+                item(key = "year-filter-row") {
+                    val currentLabel = chosenYear?.toString() ?: stringResource(R.string.all_years)
+                    TvPlatter(
+                        onClick = { showYearDialog = true },
+                        modifier = Modifier.testTag("year-filter"),
                     ) {
-                        if (headerName != null) {
-                            item(key = "header") {
-                                TvFocusableReadingBlock(modifier = Modifier.tvFocusRow(focus, "header")) {
-                                    TvDetailHeader(
-                                        eyebrow = listTitle,
-                                        title = headerName,
-                                    )
-                                }
-                            }
-                        }
-
-                        // On TV, History's year filter is the list's first focusable row.
-                        if (showYearFilter) {
-                            item(key = "year-filter-row") {
-                                val currentLabel = chosenYear?.toString() ?: stringResource(R.string.all_years)
-                                TvPlatter(
-                                    onClick = { showYearDialog = true },
-                                    modifier = Modifier.testTag("year-filter"),
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.CalendarMonth,
-                                            contentDescription = null,
-                                            tint = TvColors.Accent,
-                                        )
-                                        Text(
-                                            text = "${stringResource(R.string.filter_by_year)}: $currentLabel",
-                                            fontSize = 18.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        if (!snapshot.hasLoaded && snapshot.error != null) {
-                            item(key = "error") {
-                                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                    TvLoadFailedView(
-                                        error = snapshot.error!!,
-                                        onRetry = { scope.launch { feed.retry() } },
-                                    )
-                                }
-                            }
-                        } else if (!snapshot.hasLoaded) {
-                            item(key = "loading") {
-                                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                    TvLoadingView()
-                                }
-                            }
-                        } else if (months.isEmpty()) {
-                            item(key = "empty") {
-                                TvFocusableReadingBlock {
-                                    TvEmptyView(
-                                        icon = Icons.Default.Mic,
-                                        message =
-                                            stringResource(
-                                                if (activeFilter.kind == ShowKind.UPCOMING) {
-                                                    R.string.no_recommended_shows
-                                                } else {
-                                                    R.string.no_shows
-                                                },
-                                            ),
-                                    )
-                                }
-                            }
-                        } else {
-                            tvShowMonthSections(
-                                months = months,
-                                filter = activeFilter,
-                                focus = focus,
-                                onShowClick = { show ->
-                                    onNavigate(TvRoute.ShowDetail(id = show.id, title = show.headline))
-                                },
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CalendarMonth,
+                                contentDescription = null,
+                                tint = TvColors.Accent,
                             )
-                        }
-
-                        if (snapshot.hasNextPage) {
-                            item(key = "load-more") {
-                                TvLoadMorePlatter(
-                                    snapshot = snapshot,
-                                    focus = focus,
-                                    onLoadMore = { scope.launch { focus.loadMore(feed) { "tv-shows-${it.id}" } } },
-                                )
-                            }
+                            Text(
+                                text = "${stringResource(R.string.filter_by_year)}: $currentLabel",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
                         }
                     }
                 }
             }
-        }
 
-        if (snapshot.hasLoaded && snapshot.error != null && !snapshot.nextPageFailed) {
-            TvRetryBanner(
-                error = snapshot.error!!,
-                onRetry = { scope.launch { feed.retry() } },
-                modifier = Modifier.padding(horizontal = 48.dp, vertical = 12.dp),
-            )
+            if (!snapshot.hasLoaded && snapshot.error != null) {
+                item(key = "error") {
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        TvLoadFailedView(
+                            error = snapshot.error!!,
+                            onRetry = { scope.launch { feed.retry() } },
+                        )
+                    }
+                }
+            } else if (!snapshot.hasLoaded) {
+                item(key = "loading") {
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        TvLoadingView()
+                    }
+                }
+            } else if (months.isEmpty()) {
+                item(key = "empty") {
+                    TvFocusableReadingBlock {
+                        TvEmptyView(
+                            icon = Icons.Default.Mic,
+                            message =
+                                stringResource(
+                                    if (activeFilter.kind == ShowKind.UPCOMING) {
+                                        R.string.no_recommended_shows
+                                    } else {
+                                        R.string.no_shows
+                                    },
+                                ),
+                        )
+                    }
+                }
+            } else {
+                tvShowMonthSections(
+                    months = months,
+                    filter = activeFilter,
+                    focus = focus,
+                    onShowClick = { show ->
+                        onNavigate(TvRoute.ShowDetail(id = show.id, title = show.headline))
+                    },
+                )
+            }
+
+            if (snapshot.hasNextPage) {
+                item(key = "load-more") {
+                    TvLoadMorePlatter(
+                        snapshot = snapshot,
+                        focus = focus,
+                        onLoadMore = { scope.launch { focus.loadMore(feed) { "tv-shows-${it.id}" } } },
+                    )
+                }
+            }
         }
     }
 
@@ -421,7 +402,6 @@ fun TvShowDetailScreen(
             }
         }
     val snapshot by queryState.state.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val focus = rememberTvScreenFocus(start = "intro")
     val locale = LocalLocale.current.platformLocale
@@ -430,108 +410,84 @@ fun TvShowDetailScreen(
         queryState.load(showId, generation = freshnessGeneration)
     }
 
-    val show = snapshot.data?.show
-    Column(modifier = modifier.fillMaxSize()) {
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            when {
-                snapshot.data == null && snapshot.visibleError != null -> {
-                    TvLoadFailedView(
-                        error = snapshot.visibleError!!,
-                        onRetry = { scope.launch { queryState.load(showId, refresh = true) } },
-                        modifier = Modifier.align(Alignment.Center),
-                        takesFocus = true,
+    TvLoadedScreen(
+        value = snapshot.data?.show,
+        isLoaded = snapshot.data != null,
+        isLoading = snapshot.isLoading,
+        error = snapshot.error,
+        onRetry = { queryState.load(showId, refresh = true) },
+        modifier = modifier,
+        takesFocus = true,
+    ) { show ->
+        val hero = remember(show) { show.heroArtworkTemplate() }
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize().tvFocusList(focus),
+            contentPadding = PaddingValues(horizontal = 48.dp, vertical = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(key = "intro") {
+                TvFocusableReadingBlock(modifier = Modifier.tvFocusRow(focus, "intro")) {
+                    TvDetailIntroRow(
+                        hero = hero,
+                        header = {
+                            TvDetailHeader(
+                                eyebrow =
+                                    DateFormats.venueScheduleLabel(
+                                        show.schedule.localDate,
+                                        show.schedule.localTime,
+                                        locale,
+                                    ),
+                                title = show.headline,
+                            )
+                        },
                     )
                 }
+            }
 
-                snapshot.data == null -> {
-                    TvLoadingView(Modifier.align(Alignment.Center))
-                }
-
-                snapshot.data != null && show == null -> {
-                    TvNotFoundView(Modifier.align(Alignment.Center))
-                }
-
-                show != null -> {
-                    val hero = remember(show) { show.heroArtworkTemplate() }
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.fillMaxSize().tvFocusList(focus),
-                        contentPadding = PaddingValues(horizontal = 48.dp, vertical = 24.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+            items(items = show.artists, key = { "artist-${it.id}" }) { artist ->
+                val artistKey = "artist-${artist.id}"
+                TvPlatter(
+                    onClick = {
+                        focus.leaveFrom(artistKey)
+                        onNavigate(TvRoute.ArtistDetail(artist.slug, artist.name))
+                    },
+                    modifier = Modifier.tvFocusRow(focus, artistKey).testTag("artist-${artist.slug}"),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        item(key = "intro") {
-                            TvFocusableReadingBlock(modifier = Modifier.tvFocusRow(focus, "intro")) {
-                                TvDetailIntroRow(
-                                    hero = hero,
-                                    header = {
-                                        TvDetailHeader(
-                                            eyebrow =
-                                                DateFormats.venueScheduleLabel(
-                                                    show.schedule.localDate,
-                                                    show.schedule.localTime,
-                                                    locale,
-                                                ),
-                                            title = show.headline,
-                                        )
-                                    },
-                                )
-                            }
-                        }
-
-                        items(items = show.artists, key = { "artist-${it.id}" }) { artist ->
-                            val artistKey = "artist-${artist.id}"
-                            TvPlatter(
-                                onClick = {
-                                    focus.leaveFrom(artistKey)
-                                    onNavigate(TvRoute.ArtistDetail(artist.slug, artist.name))
-                                },
-                                modifier = Modifier.tvFocusRow(focus, artistKey).testTag("artist-${artist.slug}"),
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                                ) {
-                                    Icon(Icons.Default.Mic, contentDescription = null, tint = TvColors.Accent)
-                                    Column {
-                                        TvEyebrow(text = stringResource(R.string.artist))
-                                        Text(text = artist.name, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                                    }
-                                }
-                            }
-                        }
-
-                        val venueKey = "venue-${show.venue.id}"
-                        item(key = venueKey) {
-                            TvPlatter(
-                                onClick = {
-                                    focus.leaveFrom(venueKey)
-                                    onNavigate(TvRoute.VenueDetail(show.venue.slug, show.venue.name))
-                                },
-                                modifier = Modifier.tvFocusRow(focus, venueKey).testTag("venue-${show.venue.slug}"),
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                                ) {
-                                    Icon(Icons.Default.LocationOn, contentDescription = null, tint = TvColors.Accent)
-                                    Column {
-                                        TvEyebrow(text = stringResource(R.string.venue))
-                                        Text(text = show.venue.name, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                                    }
-                                }
-                            }
+                        Icon(Icons.Default.Mic, contentDescription = null, tint = TvColors.Accent)
+                        Column {
+                            TvEyebrow(text = stringResource(R.string.artist))
+                            Text(text = artist.name, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
             }
-        }
 
-        if (snapshot.data != null && snapshot.visibleError != null) {
-            TvRetryBanner(
-                error = snapshot.visibleError!!,
-                onRetry = { scope.launch { queryState.load(showId, refresh = true) } },
-                modifier = Modifier.padding(horizontal = 48.dp, vertical = 12.dp),
-            )
+            val venueKey = "venue-${show.venue.id}"
+            item(key = venueKey) {
+                TvPlatter(
+                    onClick = {
+                        focus.leaveFrom(venueKey)
+                        onNavigate(TvRoute.VenueDetail(show.venue.slug, show.venue.name))
+                    },
+                    modifier = Modifier.tvFocusRow(focus, venueKey).testTag("venue-${show.venue.slug}"),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Icon(Icons.Default.LocationOn, contentDescription = null, tint = TvColors.Accent)
+                        Column {
+                            TvEyebrow(text = stringResource(R.string.venue))
+                            Text(text = show.venue.name, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -551,7 +507,6 @@ fun TvArtistDetailScreen(
             }
         }
     val snapshot by queryState.state.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val focus = rememberTvScreenFocus(start = "intro")
     val locale = LocalLocale.current.platformLocale
@@ -561,7 +516,6 @@ fun TvArtistDetailScreen(
     }
 
     val data = snapshot.data
-    val artist = data?.artist
     val upcomingShows =
         remember(data?.shows?.datedShowsSection_shows, locale) {
             DatedShows.from(data?.shows?.datedShowsSection_shows, locale)
@@ -570,75 +524,52 @@ fun TvArtistDetailScreen(
         remember(data?.attended?.datedShowsSection_shows, locale) {
             DatedShows.from(data?.attended?.datedShowsSection_shows, locale)
         }
-    Column(modifier = modifier.fillMaxSize()) {
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            when {
-                snapshot.data == null && snapshot.visibleError != null -> {
-                    TvLoadFailedView(
-                        error = snapshot.visibleError!!,
-                        onRetry = { scope.launch { queryState.load(slug, refresh = true) } },
-                        modifier = Modifier.align(Alignment.Center),
-                        takesFocus = true,
+    TvLoadedScreen(
+        value = data?.artist,
+        isLoaded = data != null,
+        isLoading = snapshot.isLoading,
+        error = snapshot.error,
+        onRetry = { queryState.load(slug, refresh = true) },
+        modifier = modifier,
+        takesFocus = true,
+    ) { artist ->
+        val hero = remember(artist) { ArtworkTemplate.from(artist.appleMusic?.artwork?.artwork_artwork) }
+
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize().tvFocusList(focus),
+            contentPadding = PaddingValues(horizontal = 48.dp, vertical = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(key = "intro") {
+                TvFocusableReadingBlock(modifier = Modifier.tvFocusRow(focus, "intro")) {
+                    TvDetailIntroRow(
+                        hero = hero,
+                        header = {
+                            TvDetailHeader(
+                                eyebrow = stringResource(R.string.artist),
+                                title = artist.name,
+                            )
+                        },
                     )
                 }
-
-                snapshot.data == null -> {
-                    TvLoadingView(Modifier.align(Alignment.Center))
-                }
-
-                snapshot.data != null && artist == null -> {
-                    TvNotFoundView(Modifier.align(Alignment.Center))
-                }
-
-                artist != null -> {
-                    val hero = remember(artist) { ArtworkTemplate.from(artist.appleMusic?.artwork?.artwork_artwork) }
-
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.fillMaxSize().tvFocusList(focus),
-                        contentPadding = PaddingValues(horizontal = 48.dp, vertical = 24.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        item(key = "intro") {
-                            TvFocusableReadingBlock(modifier = Modifier.tvFocusRow(focus, "intro")) {
-                                TvDetailIntroRow(
-                                    hero = hero,
-                                    header = {
-                                        TvDetailHeader(
-                                            eyebrow = stringResource(R.string.artist),
-                                            title = artist.name,
-                                        )
-                                    },
-                                )
-                            }
-                        }
-
-                        tvDatedShowsSection(
-                            shows = upcomingShows,
-                            filter = ShowFilter(kind = ShowKind.UPCOMING, artist = slug),
-                            headerName = artist.name,
-                            focus = focus,
-                            onNavigate = onNavigate,
-                        )
-
-                        tvDatedShowsSection(
-                            shows = attendedShows,
-                            filter = ShowFilter(kind = ShowKind.HISTORY, artist = slug),
-                            headerName = artist.name,
-                            focus = focus,
-                            onNavigate = onNavigate,
-                            count = data.attended?.count,
-                        )
-                    }
-                }
             }
-        }
 
-        if (snapshot.data != null && snapshot.visibleError != null) {
-            TvRetryBanner(
-                error = snapshot.visibleError!!,
-                onRetry = { scope.launch { queryState.load(slug, refresh = true) } },
-                modifier = Modifier.padding(horizontal = 48.dp, vertical = 12.dp),
+            tvDatedShowsSection(
+                shows = upcomingShows,
+                filter = ShowFilter(kind = ShowKind.UPCOMING, artist = slug),
+                headerName = artist.name,
+                focus = focus,
+                onNavigate = onNavigate,
+            )
+
+            tvDatedShowsSection(
+                shows = attendedShows,
+                filter = ShowFilter(kind = ShowKind.HISTORY, artist = slug),
+                headerName = artist.name,
+                focus = focus,
+                onNavigate = onNavigate,
+                count = data?.attended?.count,
             )
         }
     }
@@ -659,7 +590,6 @@ fun TvVenueDetailScreen(
             }
         }
     val snapshot by queryState.state.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val focus = rememberTvScreenFocus(start = "intro")
     val locale = LocalLocale.current.platformLocale
@@ -669,7 +599,6 @@ fun TvVenueDetailScreen(
     }
 
     val data = snapshot.data
-    val venue = data?.venue
     val upcomingShows =
         remember(data?.shows?.datedShowsSection_shows, locale) {
             DatedShows.from(data?.shows?.datedShowsSection_shows, locale)
@@ -678,92 +607,69 @@ fun TvVenueDetailScreen(
         remember(data?.attended?.datedShowsSection_shows, locale) {
             DatedShows.from(data?.attended?.datedShowsSection_shows, locale)
         }
-    Column(modifier = modifier.fillMaxSize()) {
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            when {
-                snapshot.data == null && snapshot.visibleError != null -> {
-                    TvLoadFailedView(
-                        error = snapshot.visibleError!!,
-                        onRetry = { scope.launch { queryState.load(slug, refresh = true) } },
-                        modifier = Modifier.align(Alignment.Center),
-                        takesFocus = true,
-                    )
-                }
-
-                snapshot.data == null -> {
-                    TvLoadingView(Modifier.align(Alignment.Center))
-                }
-
-                snapshot.data != null && venue == null -> {
-                    TvNotFoundView(Modifier.align(Alignment.Center))
-                }
-
-                venue != null -> {
-                    val mapPreviewUrl =
-                        remember(venue.mapPreviewPath) {
-                            venue.mapPreviewPath?.let { AppConfiguration.uploadUrl(it, "dark.webp") }
-                        }
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.fillMaxSize().tvFocusList(focus),
-                        contentPadding = PaddingValues(horizontal = 48.dp, vertical = 24.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+    TvLoadedScreen(
+        value = data?.venue,
+        isLoaded = data != null,
+        isLoading = snapshot.isLoading,
+        error = snapshot.error,
+        onRetry = { queryState.load(slug, refresh = true) },
+        modifier = modifier,
+        takesFocus = true,
+    ) { venue ->
+        val mapPreviewUrl =
+            remember(venue.mapPreviewPath) {
+                venue.mapPreviewPath?.let { AppConfiguration.uploadUrl(it, "dark.webp") }
+            }
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize().tvFocusList(focus),
+            contentPadding = PaddingValues(horizontal = 48.dp, vertical = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(key = "intro") {
+                TvFocusableReadingBlock(modifier = Modifier.tvFocusRow(focus, "intro")) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(28.dp),
+                        verticalAlignment = Alignment.Top,
                     ) {
-                        item(key = "intro") {
-                            TvFocusableReadingBlock(modifier = Modifier.tvFocusRow(focus, "intro")) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(28.dp),
-                                    verticalAlignment = Alignment.Top,
-                                ) {
-                                    mapPreviewUrl?.let { TvVenueMap(it) }
-                                    TvDetailHeader(
-                                        eyebrow = stringResource(R.string.venue),
-                                        title = venue.name,
-                                        details = {
-                                            venue.address?.takeIf { it.isNotBlank() }?.let { address ->
-                                                Text(text = address, fontSize = 18.sp, color = TvColors.OnSurfaceVariant)
-                                            }
-                                            venue.capacity?.takeIf { it.isNotBlank() }?.let { capacity ->
-                                                Text(
-                                                    text = stringResource(R.string.capacity, capacity),
-                                                    fontSize = 16.sp,
-                                                    color = TvColors.OnSurfaceVariant,
-                                                )
-                                            }
-                                        },
-                                        modifier = Modifier.weight(1f),
+                        mapPreviewUrl?.let { TvVenueMap(it) }
+                        TvDetailHeader(
+                            eyebrow = stringResource(R.string.venue),
+                            title = venue.name,
+                            details = {
+                                venue.address?.takeIf { it.isNotBlank() }?.let { address ->
+                                    Text(text = address, fontSize = 18.sp, color = TvColors.OnSurfaceVariant)
+                                }
+                                venue.capacity?.takeIf { it.isNotBlank() }?.let { capacity ->
+                                    Text(
+                                        text = stringResource(R.string.capacity, capacity),
+                                        fontSize = 16.sp,
+                                        color = TvColors.OnSurfaceVariant,
                                     )
                                 }
-                            }
-                        }
-
-                        tvDatedShowsSection(
-                            shows = upcomingShows,
-                            filter = ShowFilter(kind = ShowKind.UPCOMING, venue = slug),
-                            headerName = venue.name,
-                            focus = focus,
-                            onNavigate = onNavigate,
-                        )
-
-                        tvDatedShowsSection(
-                            shows = attendedShows,
-                            filter = ShowFilter(kind = ShowKind.HISTORY, venue = slug),
-                            headerName = venue.name,
-                            focus = focus,
-                            onNavigate = onNavigate,
-                            count = data.attended?.count,
+                            },
+                            modifier = Modifier.weight(1f),
                         )
                     }
                 }
             }
-        }
 
-        if (snapshot.data != null && snapshot.visibleError != null) {
-            TvRetryBanner(
-                error = snapshot.visibleError!!,
-                onRetry = { scope.launch { queryState.load(slug, refresh = true) } },
-                modifier = Modifier.padding(horizontal = 48.dp, vertical = 12.dp),
+            tvDatedShowsSection(
+                shows = upcomingShows,
+                filter = ShowFilter(kind = ShowKind.UPCOMING, venue = slug),
+                headerName = venue.name,
+                focus = focus,
+                onNavigate = onNavigate,
+            )
+
+            tvDatedShowsSection(
+                shows = attendedShows,
+                filter = ShowFilter(kind = ShowKind.HISTORY, venue = slug),
+                headerName = venue.name,
+                focus = focus,
+                onNavigate = onNavigate,
+                count = data?.attended?.count,
             )
         }
     }

@@ -64,6 +64,7 @@ The Android project is a four-module Gradle build sharing `applicationId = "com.
 - Focus passes through the search box on its way between the tabs and the results. Compose would open the keyboard then, so `TvSearchBox` has `showKeyboardOnFocus` off until the viewer selects the box, and it moves focus itself on Up and Down, which a text field keeps for its cursor. The TV's keyboard floats over the middle of the screen without an inset to say so, so the screen's messages are at its top.
 - `TvMainActivity.onKeyDown` intercepts hardware remote `KEYCODE_MEDIA_PLAY_PAUSE`, `KEYCODE_MEDIA_PLAY`, and `KEYCODE_MEDIA_PAUSE` globally from any screen.
 - Reading blocks (`TvFocusableReadingBlock`), inline History year filtering, a `Load More` button that stays mounted while a page loads, becomes `Try Again` if it fails and hands focus to the first new row, and non-draggable progress controls with ±15s buttons keep every screen reachable and scrollable with D-pad navigation alone.
+- `TvLoadedScreen` is the frame of every screen that loads something, but for Search: it's loading, it failed, it isn't there, or its content. A refresh that fails says so above the content, which Down from the tab bar or Up through the rows reaches. That banner keeps focus while it tries again and then hands it to the rows.
 
 ## Wear OS (`:wear`)
 
@@ -75,5 +76,5 @@ The Android project is a four-module Gradle build sharing `applicationId = "com.
 ## Testing and fixtures
 
 - `:core/src/test` runs pure JVM unit tests (JUnit 4 + `kotlinx-coroutines-test`) covering `PendingLoads`, `QueryState`, `CursorFeed`, `LiveSearch`, `FreshnessPolicy`, `ApiDates`/`VenueDay`/`DateFormats`, `ArtworkTemplate`, `PostContent`/`PostArtwork`, `StatsBoard`, `Directions`, `NextShowMemory`, `WatchShowLink`, and `PodcastPlayer`.
-- Debug builds include `:core/src/debug/.../fixtures/UITestFixtures.kt`, an in-process OkHttp interceptor (`normal`, `empty`, `emptyYear`, `failOnce`, `failSearchOnce`, `graphqlError`, `brokenAudio`, `noAnswer`) plus an 8 kHz mono 120-second silent PCM WAV generator. Release builds compile `:core/src/release/.../fixtures/UITestFixtures.kt`, a no-op stub with zero test code or fixtures.
+- Debug builds include `:core/src/debug/.../fixtures/UITestFixtures.kt`, an in-process OkHttp interceptor (`normal`, `empty`, `emptyYear`, `failOnce`, `failShowOnce`, `failSearchOnce`, `failNextPageOnce`, `failRefreshOnce`, `graphqlError`, `brokenAudio`, `noAnswer`) plus an 8 kHz mono 120-second silent PCM WAV generator. Release builds compile `:core/src/release/.../fixtures/UITestFixtures.kt`, a no-op stub with zero test code or fixtures.
 - Instrumented suites (`:app:NavigationTests`, `:tv:TvNavigationTests`, `:wear:WearNavigationTests`) drive the real Compose trees, Apollo response parsers, and ExoPlayer across Phone, Tablet, Android TV, and Wear OS emulators.
