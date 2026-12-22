@@ -488,7 +488,8 @@ export function SearchPage(handle: Handle<{ search: Search; results?: Results }>
                 // Each kind has one, and a list of a page's links has only their words
                 viewAllText={
                   <>
-                    {t('search.viewAll')} <span mix={srOnly}>{t(KIND_LABELS[each.kind])}</span>
+                    {t('search.viewAll')}
+                    <span mix={srOnly}>, {t(KIND_LABELS[each.kind])}</span>
                   </>
                 }
               />
