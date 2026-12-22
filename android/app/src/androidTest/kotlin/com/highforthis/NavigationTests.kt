@@ -427,6 +427,8 @@ class NavigationTests {
         openStats()
         waitForText("Most Seen", ignoreCase = true)
         composeRule.onNodeWithTag("stats-artist-24").performScrollTo().assertIsDisplayed()
+        // TalkBack has no use for the stars between the names.
+        composeRule.onNodeWithText("★").assertDoesNotExist()
         composeRule.onNodeWithTag("stats-sample-artist").performScrollTo().performClick()
 
         waitForText("Recommended Shows", ignoreCase = true)
