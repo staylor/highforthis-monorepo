@@ -156,7 +156,7 @@ pnpm build   # builds shared; there is no app build step
 pnpm start   # NODE_ENV=production; compiles, minifies and fingerprints modules on request
 ```
 
-Assets are served from `/assets` by this server with immutable caching. On Railway, the CDN on the site's domain keeps them at the edge.
+Assets are served from `/assets` by this server with immutable caching. On Railway, the CDN on the site's domain keeps them at the edge. The prebuilt files under `/vendor` are too, and the server compresses them once, with Brotli's best quality, as it starts (`compressVendorFiles()`).
 
 Every page is sent with a Content Security Policy (`pagePolicy()` in `app/middleware/headers.ts`) that lets scripts run only from this site, or inline with the response's nonce. Remix gives the nonce to the import map and to the styles `css()` renders, and `Document` gives it to its own inline scripts from `context.nonce`. A new inline script needs the nonce too, and a script from another host needs adding to the policy.
 
