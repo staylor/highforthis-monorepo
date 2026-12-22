@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { ChildProcess, spawnSync } from 'node:child_process';
 
 import * as assert from 'remix/assert';
 import { afterEach, beforeEach, describe, it } from 'remix/test';
@@ -76,6 +76,28 @@ describe('makePicture', () => {
     assert.match(String(empty), /empty/);
     assert.match(String(broken), /unsupported image format/);
     assert.ok(png.length > 0);
+  });
+
+  it('rejects an unfinished picture even when another process starts before the first exits', async (t) => {
+    await card();
+    // Hold one request so there's no reply before the channel closes.
+    let disconnect!: () => void;
+    const ref = ChildProcess.prototype.ref;
+    const references = t.mock.method(ChildProcess.prototype, 'ref');
+    references.mock.mockImplementationOnce(function (this: ChildProcess) {
+      ref.call(this);
+      t.mock.method(this, 'send', () => true);
+      disconnect = () => this.disconnect();
+    });
+    let failure = '';
+    void card().catch((error) => {
+      failure = String(error);
+    });
+    disconnect();
+    const next = card();
+
+    await t.waitFor(() => assert.match(failure, /process .* ended/));
+    assert.ok((await next).length > 0);
   });
 
   it('gives up the pictures of a process that breaks down, and starts another', async () => {

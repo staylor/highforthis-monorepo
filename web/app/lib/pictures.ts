@@ -10,16 +10,24 @@ let lastId = 0;
 let running: ChildProcess | undefined;
 let idle: NodeJS.Timeout | undefined;
 
+function stop(child: ChildProcess) {
+  if (running !== child) return;
+  running = undefined;
+  clearTimeout(idle);
+  if (child.connected) child.disconnect();
+  for (const { reject } of waiting.values()) {
+    reject(new Error('The process that makes the pictures ended'));
+  }
+  waiting.clear();
+}
+
 function idleWhenFree(child: ChildProcess) {
   if (waiting.size > 0 || running !== child) return;
   // An idle process doesn't keep this one running
   child.unref();
   child.channel?.unref();
   clearTimeout(idle);
-  idle = setTimeout(() => {
-    if (running === child) running = undefined;
-    if (child.connected) child.disconnect();
-  }, IDLE_MS).unref();
+  idle = setTimeout(() => stop(child), IDLE_MS).unref();
 }
 
 function start() {
@@ -29,17 +37,8 @@ function start() {
     env: { ...process.env, FONTCONFIG_FILE, PANGOCAIRO_BACKEND: 'fontconfig' },
     serialization: 'advanced',
   });
-  const lost = () => {
-    if (running !== child) return;
-    running = undefined;
-    clearTimeout(idle);
-    if (child.connected) child.disconnect();
-    for (const { reject } of waiting.values()) {
-      reject(new Error('The process that makes the pictures ended'));
-    }
-    waiting.clear();
-  };
-  child.on('error', lost).on('exit', lost);
+  const lost = () => stop(child);
+  child.on('error', lost).on('disconnect', lost).on('exit', lost);
   child.on('message', ({ id, bytes, error }: PictureReply) => {
     const reply = waiting.get(id);
     if (!reply) return;
@@ -73,8 +72,11 @@ export async function makePicture<Name extends keyof Makers>(
     const { make } = await import('./picture-process.ts');
     return make(name, parts);
   }
+  // The channel can already be closed before 'disconnect' or 'exit' arrives. Settle the old
+  // requests before giving the next process the queue.
+  if (running && !running.connected) stop(running);
+  running ??= start();
   clearTimeout(idle);
-  if (!running?.connected) running = start();
   const child = running;
   child.ref();
   child.channel?.ref();
