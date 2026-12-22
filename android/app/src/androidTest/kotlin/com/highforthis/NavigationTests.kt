@@ -748,15 +748,20 @@ class NavigationTests {
         composeRule.onNodeWithTag("retry-load").assertDoesNotExist()
     }
 
+    private fun runShell(command: String): String {
+        val output = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
+        // The command has finished at the end of its output.
+        return ParcelFileDescriptor.AutoCloseInputStream(output).bufferedReader().use { it.readText() }
+    }
+
     /** Makes the shorter side of the screen [dp] wide, as a phone that folds has two widths. Null is the device's own. */
     private fun resizeScreen(dp: Int?) {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val screen = instrumentation.targetContext.resources.displayMetrics
+        val screen =
+            InstrumentationRegistry
+                .getInstrumentation()
+                .targetContext.resources.displayMetrics
         val density = dp?.let { "${minOf(screen.widthPixels, screen.heightPixels) * DisplayMetrics.DENSITY_DEFAULT / it}" }
-        val output = instrumentation.uiAutomation.executeShellCommand("wm density ${density ?: "reset"}")
-        // The command has finished at the end of its output.
-        val errors = ParcelFileDescriptor.AutoCloseInputStream(output).bufferedReader().use { it.readText() }
-        assertEquals("", errors)
+        assertEquals("", runShell("wm density ${density ?: "reset"}"))
     }
 
     /** Folds or unfolds the phone while the app is open, and waits for the activity that starts for it. */
@@ -825,6 +830,48 @@ class NavigationTests {
             waitForTag("show-stats")
         } finally {
             resizeScreen(null)
+        }
+    }
+
+    /** The keyboard covers the mini player and the tabs, and what's found has all the room above it. */
+    @Test
+    fun searchResultsEndAtTheKeyboard() {
+        // An emulator has a keyboard of its own, which keeps the one on the screen away.
+        runShell("settings put secure show_ime_with_hard_keyboard 1")
+        try {
+            for (width in listOf(400, 700)) {
+                resizeScreen(width)
+                launch()
+                composeRule.onNodeWithTag("tab-podcast").performClick()
+                waitForTag("podcast-podcast-0")
+                composeRule.onNodeWithTag("podcast-podcast-0").performClick()
+                waitForTag("episode-play-pause")
+                composeRule.onNodeWithTag("episode-play-pause").performClick()
+                waitForTag("open-player")
+                composeRule.onNodeWithTag("tab-shows").performClick()
+                openSearch()
+                search("sample")
+                // The heading is all there's room for in the smallest window of a tablet on its side.
+                waitForText("Artists", ignoreCase = true)
+
+                var keyboard = 0
+                var keyboardTop = 0f
+                composeRule.waitUntil(10_000L) {
+                    checkNotNull(scenario).onActivity { activity ->
+                        val window = activity.window.decorView
+                        val insets = checkNotNull(ViewCompat.getRootWindowInsets(window))
+                        keyboard = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+                        keyboardTop = (window.height - keyboard).toFloat()
+                    }
+                    keyboard > 0
+                }
+                composeRule.waitForIdle()
+                assertEquals(keyboardTop, topScreensList().fetchSemanticsNode().boundsInWindow.bottom, 1f)
+                scenario?.close()
+            }
+        } finally {
+            resizeScreen(null)
+            runShell("settings delete secure show_ime_with_hard_keyboard")
         }
     }
 
