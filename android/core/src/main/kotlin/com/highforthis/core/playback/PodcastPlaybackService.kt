@@ -13,7 +13,21 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.RenderersFactory
+import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.extractor.ExtractorsFactory
+import androidx.media3.extractor.flac.FlacExtractor
+import androidx.media3.extractor.mp3.Mp3Extractor
+import androidx.media3.extractor.mp4.FragmentedMp4Extractor
+import androidx.media3.extractor.mp4.Mp4Extractor
+import androidx.media3.extractor.ogg.OggExtractor
+import androidx.media3.extractor.text.SubtitleParser
+import androidx.media3.extractor.ts.AdtsExtractor
+import androidx.media3.extractor.wav.WavExtractor
 import androidx.media3.session.CommandButton
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaController
@@ -61,9 +75,27 @@ class PodcastPlaybackService : MediaLibraryService() {
                 .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH)
                 .build()
 
+        // Only an audio renderer and the audio types that graphql/src/uploads/mediaTypes.ts takes. By default ExoPlayer
+        // links its video, text and image renderers and every format it knows, and R8 can't drop them.
+        val renderers =
+            RenderersFactory { handler, _, listener, _, _ ->
+                arrayOf(MediaCodecAudioRenderer(this, MediaCodecSelector.DEFAULT, handler, listener))
+            }
+        val extractors =
+            ExtractorsFactory {
+                arrayOf(
+                    FlacExtractor(),
+                    WavExtractor(),
+                    Mp4Extractor(SubtitleParser.Factory.UNSUPPORTED),
+                    FragmentedMp4Extractor(SubtitleParser.Factory.UNSUPPORTED),
+                    OggExtractor(),
+                    AdtsExtractor(AdtsExtractor.FLAG_ENABLE_CONSTANT_BITRATE_SEEKING),
+                    Mp3Extractor(),
+                )
+            }
         val player =
             ExoPlayer
-                .Builder(this)
+                .Builder(this, renderers, ProgressiveMediaSource.Factory(DefaultDataSource.Factory(this), extractors))
                 .setAudioAttributes(audioAttributes, true)
                 .setHandleAudioBecomingNoisy(true)
                 .setWakeMode(C.WAKE_MODE_NETWORK)
