@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -170,7 +171,8 @@ fun DetailIntro(
         ) {
             hero(
                 Modifier
-                    .fillMaxWidth()
+                    // As tall as in the Apple apps, which is more than a phone is wide
+                    .heightIn(max = 440.dp)
                     .clip(RoundedCornerShape(16.dp)),
             )
             header()
