@@ -368,9 +368,10 @@ class WearNavigationTests {
         waitForTag("show-show-2025-0")
         // What the app does when it comes back after a while.
         runBlocking { ApplicationProvider.getApplicationContext<WearApplication>().freshnessPolicy.refresh() }
-        waitForTag("retry-inline")
+        assertStartsBelowTheClock("retry-inline")
+        val month = composeRule.onNodeWithContentDescription("November 2025").fetchSemanticsNode().boundsInRoot
+        assertTrue(boundsOf("retry-inline").bottom <= month.top)
         waitForTag("show-show-2025-0")
-        assertTrue(boundsOf("retry-inline").bottom <= boundsOf("show-show-2025-0").top)
 
         scrollAndClick("retry-inline")
         waitForTag("load-more")
