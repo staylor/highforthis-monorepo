@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
@@ -202,8 +202,10 @@ internal fun rememberTabEntries(
                         onNavigate = { route ->
                             // What a tab's own list opens takes the place of what was beside it.
                             if (screen.route == null) stack.clear()
-                            // The History tab's button opens the stats on the artists, whatever they last showed.
+                            // The History tab's button opens the stats on the artists, whatever they last showed, and
+                            // the button for the search opens an empty one.
                             if (route == Route.Stats) selections.statsSubject = StatsSubject.ARTISTS
+                            if (route == Route.Search) selections.searchBox.clearText()
                             stack.add(route)
                         },
                         onBack = { stack.removeLastOrNull() },
@@ -308,7 +310,7 @@ private fun TabScreenContent(
                 freshnessGeneration = freshnessGeneration,
                 wideLayout = layout.tabsInRail && !inPanes,
                 statsHasOwnTab = layout.tabsInRail,
-                onSearch = if (layout.searchHasTab) null else ({ navigate(Route.Search()) }),
+                onSearch = if (layout.searchHasTab) null else ({ navigate(Route.Search) }),
                 opened = opened.takeIf { inPanes },
                 onNavigate = navigate,
                 modifier = if (inPanes) Modifier.listBesideDetails() else Modifier,
@@ -398,10 +400,10 @@ private fun TabScreenContent(
             )
         }
 
-        is Route.Search -> {
+        Route.Search -> {
             SearchScreen(
                 client = client,
-                box = rememberTextFieldState(route.text),
+                box = selections.searchBox,
                 freshnessGeneration = freshnessGeneration,
                 wideLayout = wideLayout,
                 onNavigate = navigate,
