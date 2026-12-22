@@ -3,6 +3,16 @@
 
     <uses-feature android:name="android.hardware.type.watch" />
 
+    <!-- Package visibility for Media3's WearUnsuitableOutputPlaybackSuppressionResolverListener. -->
+    <queries>
+        <intent>
+            <action android:name="com.android.settings.panel.action.MEDIA_OUTPUT" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.BLUETOOTH_SETTINGS" />
+        </intent>
+    </queries>
+
     <application
         android:name=".WearApplication"
         android:allowBackup="true"
