@@ -1,6 +1,6 @@
 import type { CircleLayerSpecification, SymbolLayerSpecification } from 'maplibre-gl';
 
-import { PINK } from './map.ts';
+import { PINK } from './map.tsx';
 
 // The map of the shows is drawn twice: by the server, for the picture the page starts with
 // (lib/shows-map-drawing.ts), and by MapLibre in the browser, once a reader goes to use it
