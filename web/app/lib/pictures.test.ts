@@ -1,12 +1,9 @@
 import { spawnSync } from 'node:child_process';
 
 import * as assert from 'remix/assert';
-import { describe, it } from 'remix/test';
+import { afterEach, beforeEach, describe, it } from 'remix/test';
 
 import { makePicture } from './pictures.ts';
-
-// The other files' pictures are made in the tests' own process
-process.env.NODE_ENV = 'production';
 
 const card = (side = 8) =>
   makePicture('card', `<svg xmlns="http://www.w3.org/2000/svg" width="${side}" height="${side}"/>`);
@@ -18,6 +15,19 @@ const processes = () =>
     .filter(Boolean);
 
 describe('makePicture', () => {
+  let previousEnv: string | undefined;
+
+  beforeEach(() => {
+    previousEnv = process.env.NODE_ENV;
+    // The other files' pictures are made in the tests' own process
+    process.env.NODE_ENV = 'production';
+  });
+
+  afterEach(() => {
+    if (previousEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousEnv;
+  });
+
   it('makes pictures in one process, and ends it when there are no more', async (t) => {
     const timers = t.useFakeTimers();
     const [png] = await Promise.all([card(), card(9)]);
@@ -30,6 +40,32 @@ describe('makePicture', () => {
     timers.advance(59_000);
     assert.deepEqual(processes(), started);
     timers.advance(1_000);
+    await t.waitFor(() => assert.deepEqual(processes(), []));
+  });
+
+  it('still ends an idle process after an unsendable picture fails', async (t) => {
+    const timers = t.useFakeTimers();
+    await card();
+    assert.equal(processes().length, 1);
+
+    await assert.rejects(makePicture('card', (() => {}) as never), /could not be cloned/);
+    timers.advance(60_000);
+    await t.waitFor(() => assert.deepEqual(processes(), []));
+  });
+
+  it('does not crash when an idle process exits before its idle timer fires', async (t) => {
+    const timers = t.useFakeTimers();
+    await card();
+    const [first] = processes();
+    process.kill(Number(first), 'SIGKILL');
+    await t.waitFor(() => assert.deepEqual(processes(), []));
+
+    // Would throw ERR_IPC_DISCONNECTED if the dead child's idle timer was left armed
+    timers.advance(60_000);
+    assert.ok((await card()).length > 0);
+    assert.equal(processes().length, 1);
+    assert.notEqual(processes()[0], first);
+    timers.advance(60_000);
     await t.waitFor(() => assert.deepEqual(processes(), []));
   });
 
