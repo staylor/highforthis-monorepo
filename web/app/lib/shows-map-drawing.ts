@@ -114,6 +114,9 @@ export async function drawShowsMap(
     import('@versatiles/svg-renderer'),
     import('sharp'),
   ]);
+  // No picture is made from the same pixels twice, and the operations libvips keeps for that hold
+  // on to hundreds of megabytes. Loading sharp turns the cache on, so it's turned off after.
+  sharp.cache(false);
   const { width, height } = showsMapFrames[frame];
   const [lon, lat] = view.center;
   const svg = await renderToSVG({
