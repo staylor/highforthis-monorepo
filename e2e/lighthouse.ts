@@ -34,13 +34,8 @@ const CORE_PATHS = [
   '/es/shows',
 ];
 
-const CATEGORY_THRESHOLDS: Record<string, { min: number; warn?: number }> = {
-  performance: { min: 1 },
-  accessibility: { min: 1 },
-  'best-practices': { min: 1 },
-  seo: { min: 1 },
-  'agentic-browsing': { min: 1 },
-};
+/** Each has to score 100. */
+const CATEGORIES = ['performance', 'accessibility', 'best-practices', 'seo', 'agentic-browsing'];
 
 const METRIC_THRESHOLDS: Record<string, { max: number; unit: string }> = {
   'cumulative-layout-shift': { max: 0.05, unit: '' },
@@ -54,7 +49,6 @@ interface PageSummary {
   scores: Record<string, number>;
   metrics: Record<string, string>;
   failures: string[];
-  warnings: string[];
   diagnostics: { category: string; id: string; title: string; detail?: string }[];
 }
 
@@ -296,48 +290,27 @@ function slugFor(url: string, index: number) {
   return `${String(index + 1).padStart(2, '0')}-${clean}`;
 }
 
-function evaluateResult(
-  url: string,
-  lhr: Result,
-  reportSlug: string,
-  localOrigin: boolean
-): PageSummary {
+function evaluateResult(url: string, lhr: Result, reportSlug: string): PageSummary {
   const parsed = new URL(url);
   const label = parsed.pathname + parsed.search;
   const scores: Record<string, number> = {};
   const failures: string[] = [];
-  const warnings: string[] = [];
   const diagnostics: PageSummary['diagnostics'] = [];
 
-  for (const id of Object.keys(CATEGORY_THRESHOLDS)) {
+  for (const id of CATEGORIES) {
     if (!lhr.categories[id]) failures.push(`Missing Lighthouse category ${id}`);
   }
 
   for (const [id, category] of Object.entries(lhr.categories)) {
     const raw = category.score ?? 0;
     scores[id] = Math.round(raw * 100);
-    const threshold = CATEGORY_THRESHOLDS[id];
-    if (threshold) {
-      if (raw < threshold.min) {
-        // Seed data points siteSettings.siteUrl at production, so local runs evaluate canonical/hreflang on origin mismatch separately
-        if (localOrigin && id === 'seo' && onlyLocalCanonicalMismatch(lhr)) {
-          scores[id] = 100;
-        } else {
-          failures.push(
-            `${category.title} score ${Math.round(raw * 100)} < ${Math.round(threshold.min * 100)}`
-          );
-        }
-      } else if (threshold.warn && raw < threshold.warn) {
-        warnings.push(
-          `${category.title} score ${Math.round(raw * 100)} < ${Math.round(threshold.warn * 100)}`
-        );
-      }
+    if (raw < 1 && CATEGORIES.includes(id)) {
+      failures.push(`${category.title} score ${scores[id]} < 100`);
     }
 
     for (const ref of category.auditRefs) {
       const audit = lhr.audits[ref.id];
       if (!audit || audit.score === null || audit.score >= 1) continue;
-      if (localOrigin && (ref.id === 'canonical' || ref.id === 'hreflang')) continue;
       diagnostics.push({
         category: category.title,
         id: ref.id,
@@ -370,20 +343,7 @@ function evaluateResult(
     }
   }
 
-  return { url, label, reportSlug, scores, metrics, failures, warnings, diagnostics };
-}
-
-/** True when the only non-passing SEO audits on a localhost run are production-domain canonical/hreflang tags. */
-function onlyLocalCanonicalMismatch(lhr: Result) {
-  const seo = lhr.categories.seo;
-  if (!seo) return false;
-  const failing = seo.auditRefs
-    .filter((ref) => {
-      const score = lhr.audits[ref.id]?.score;
-      return ref.weight > 0 && score !== null && score !== undefined && score < 1;
-    })
-    .map((ref) => ref.id);
-  return failing.length > 0 && failing.every((id) => id === 'canonical' || id === 'hreflang');
+  return { url, label, reportSlug, scores, metrics, failures, diagnostics };
 }
 
 function renderMarkdown(summaries: PageSummary[], preset: string) {
@@ -530,7 +490,6 @@ async function main() {
           await warm.goto(url, { waitUntil: 'load' }).catch(() => {});
           await warm.close();
 
-          const isLocal = ['localhost', '127.0.0.1'].includes(new URL(url).hostname);
           let summary!: PageSummary;
           for (let attempt = 1; attempt <= maxPerfAttempts; attempt++) {
             const runnerResult = await lighthouse(url, flags, config);
@@ -544,7 +503,7 @@ async function main() {
             if (htmlReport) {
               writeFileSync(path.join(REPORT_DIR, `${slug}.html`), htmlReport);
             }
-            summary = evaluateResult(url, runnerResult.lhr, slug, isLocal);
+            summary = evaluateResult(url, runnerResult.lhr, slug);
             // Retry once in CI only when a performance blip is the sole failure, matching
             // Playwright's CI retry policy without masking deterministic regressions.
             const nonPerfFailed = Object.entries(summary.scores).some(
@@ -585,16 +544,13 @@ async function main() {
       for (const { preset, summaries } of results) {
         console.log(renderMarkdown(summaries, preset));
         for (const page of summaries) {
-          for (const warning of page.warnings) {
-            console.warn(`  WARN  ${page.label} (${preset}): ${warning}`);
-          }
           for (const failure of page.failures) {
             console.error(`  FAIL  ${page.label} (${preset}): ${failure}`);
             if (process.env.GITHUB_ACTIONS) {
               console.error(`::error title=Lighthouse (${preset} ${page.label})::${failure}`);
             }
           }
-          if (page.failures.length > 0 || page.warnings.length > 0) {
+          if (page.failures.length > 0) {
             for (const diag of page.diagnostics) {
               console.log(
                 `        [${diag.category}] ${diag.id}: ${diag.title}${diag.detail ? ` (${diag.detail})` : ''}`
