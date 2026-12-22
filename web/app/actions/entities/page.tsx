@@ -262,8 +262,6 @@ export function VenuePage(
               })}`}
               words={{
                 ...mapWords(t, t('venues.map', { name: venue.name })),
-                attribution: t('map.attribution'),
-                openMapTiles: t('map.openMapTiles'),
                 openInMaps: t('venues.openInMaps'),
               }}
             />

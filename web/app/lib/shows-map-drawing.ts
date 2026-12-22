@@ -3,7 +3,7 @@ import type { SVGMapRendererOptions } from '@versatiles/svg-renderer';
 
 import type { MapTheme } from '@highforthis/shared/venue-map';
 
-import { styleFor } from '#/ui/public/map.ts';
+import { styleFor } from '#/ui/public/map.tsx';
 import {
   pinClusters,
   pinFeatures,

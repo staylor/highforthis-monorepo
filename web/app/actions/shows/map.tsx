@@ -158,10 +158,7 @@ export function MapPage(handle: Handle<{ venues: VenueWithShows[]; dark?: boolea
             words={{
               ...mapWords(t, t('map.label')),
               areas: t('map.areas'),
-              attribution: t('map.attribution'),
-              openMapTiles: t('map.openMapTiles'),
               failed: t('map.failed'),
-              close: t('map.close'),
             }}
           />
         )}
