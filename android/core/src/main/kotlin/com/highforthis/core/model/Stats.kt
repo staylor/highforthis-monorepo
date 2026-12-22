@@ -184,15 +184,7 @@ data class StatsBoard(
                     )
                 }
 
-            val tiers = mutableListOf<StatsTier>()
-            for (entry in lineup.drop(cutoff)) {
-                val last = tiers.lastOrNull()
-                if (last != null && last.count == entry.count) {
-                    tiers[tiers.lastIndex] = last.copy(entries = last.entries + entry)
-                } else {
-                    tiers.add(StatsTier(count = entry.count, entries = listOf(entry)))
-                }
-            }
+            val tiers = lineup.drop(cutoff).groupBy { it.count }.map { (count, entries) -> StatsTier(count, entries) }
 
             return StatsBoard(
                 subject = subject,
