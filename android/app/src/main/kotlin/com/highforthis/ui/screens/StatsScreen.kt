@@ -46,6 +46,7 @@ import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -624,6 +625,7 @@ private fun StatsFestivalLineup(
                                         text = "\u2605",
                                         fontSize = fontSize,
                                         color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.clearAndSetSemantics {},
                                     )
                                 }
                                 Text(
