@@ -94,9 +94,9 @@ internal class TabRootStates(
 }
 
 /**
- * What the tabs' lists are narrowed to, whom the stats rank, and what's typed in the Search tab. It's kept here rather
- * than in the screens because a link can change it while one of them is showing, and a narrower window has the search
- * on another tab.
+ * What the tabs' lists are narrowed to, whom the stats rank, and what's typed in the search. It's kept here rather than
+ * in the screens because a link can change it while one of them is showing, and a window that changes size can move the
+ * search to another tab.
  */
 internal class TabSelections(
     historyYear: Int? = null,
@@ -143,6 +143,15 @@ internal fun tabsIn(
         height < HEIGHT_DP_MEDIUM_LOWER_BOUND.dp -> TopTab.entries - TopTab.SEARCH
         else -> TopTab.entries
     }
+
+/** Takes [route] off the stack with whatever it had opened, and returns that, or null if the route isn't there. */
+private fun SnapshotStateList<Route>.takeFrom(route: Route): List<Route>? {
+    val index = indexOf(route)
+    if (index < 0) return null
+    val opened = drop(index + 1)
+    removeRange(index, size)
+    return opened
+}
 
 /** From this width the tabs are in a rail at the side. A narrower window has a bar at the bottom. */
 internal val WideLayoutMinWidth = 600.dp
@@ -213,26 +222,34 @@ fun HighForThisRoot(
         val wideLayout = maxWidth >= WideLayoutMinWidth
         val tabs = tabsIn(maxWidth, maxHeight)
 
-        // A smaller window can take away the tab that's showing. The stats give way to History, which has a button for
-        // them, matching Apple. A search goes on over the shows, as folding a phone needn't end it.
+        // The stats and the search have tabs of their own in a large window, and open over another tab in a small one.
+        // Folding or unfolding a phone moves them from the one to the other, with whatever they had opened. Turning it on
+        // its side leaves the stats over History, which keeps the reader's place in them.
         LaunchedEffect(tabs) {
-            if (selectedTab in tabs) return@LaunchedEffect
-            when (selectedTab) {
-                TopTab.STATS -> {
-                    selectedTab = TopTab.HISTORY
-                }
-
-                TopTab.SEARCH -> {
-                    val opened = backStacks.getValue(TopTab.SEARCH)
-                    backStacks.getValue(TopTab.SHOWS).run {
-                        add(Route.Search(text = selections.searchBox.text.toString()))
-                        addAll(opened)
+            val moves =
+                listOf(
+                    Triple(TopTab.STATS, Route.Stats, TopTab.HISTORY),
+                    Triple(TopTab.SEARCH, Route.Search, TopTab.SHOWS),
+                )
+            for ((tab, route, smallWindowTab) in moves) {
+                val own = backStacks.getValue(tab)
+                if (selectedTab == tab && tab !in tabs) {
+                    backStacks.getValue(smallWindowTab).run {
+                        takeFrom(route)
+                        add(route)
+                        addAll(own)
                     }
-                    opened.clear()
-                    selectedTab = TopTab.SHOWS
+                    own.clear()
+                    selectedTab = smallWindowTab
+                } else if (TopTab.SEARCH in tabs) {
+                    // Several tabs can have a search, and the selected one's comes last, to be the one that's kept.
+                    for ((other, stack) in backStacks.entries.sortedBy { it.key == selectedTab }) {
+                        val opened = stack.takeFrom(route) ?: continue
+                        own.clear()
+                        own.addAll(opened)
+                        if (other == selectedTab) selectedTab = tab
+                    }
                 }
-
-                else -> {}
             }
         }
 

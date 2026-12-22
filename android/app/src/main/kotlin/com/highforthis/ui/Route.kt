@@ -52,10 +52,8 @@ sealed interface Route {
 
     data object Stats : Route
 
-    /** The search, where it has no tab of its own. It opens on the results for [text]. */
-    data class Search(
-        val text: String = "",
-    ) : Route
+    /** The search, where it has no tab of its own. */
+    data object Search : Route
 
     data class SearchResults(
         val filter: SearchFilter,
@@ -128,8 +126,8 @@ private fun encodeRoute(
             arrayListOf(tab.name, "Stats")
         }
 
-        is Route.Search -> {
-            arrayListOf(tab.name, "Search", route.text)
+        Route.Search -> {
+            arrayListOf(tab.name, "Search")
         }
 
         is Route.SearchResults -> {
@@ -187,8 +185,7 @@ private fun decodeRoute(fields: List<String>): Pair<TopTab, Route>? {
             }
 
             "Search" -> {
-                if (fields.size < 3) return null
-                Route.Search(text = fields[2])
+                Route.Search
             }
 
             "SearchResults" -> {

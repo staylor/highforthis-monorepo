@@ -759,7 +759,15 @@ class NavigationTests {
         assertEquals("", errors)
     }
 
-    /** A folded phone has no room for a Search tab, so the search goes on over the shows. */
+    /** Folds or unfolds the phone while the app is open, and waits for the activity that starts for it. */
+    private fun foldScreen(dp: Int) {
+        var before: MainActivity? = null
+        checkNotNull(scenario).onActivity { before = it }
+        resizeScreen(dp)
+        waitForRestart(checkNotNull(before))
+    }
+
+    /** A folded phone has no room for a Search tab, so the search goes on over the shows until it's unfolded again. */
     @Test
     fun aSearchOutlivesItsTab() {
         resizeScreen(700)
@@ -772,18 +780,49 @@ class NavigationTests {
             composeRule.onNodeWithTag("artist-sample-artist").performClick()
             waitForText("Artist Website")
 
-            var unfolded: MainActivity? = null
-            checkNotNull(scenario).onActivity { unfolded = it }
-            resizeScreen(400)
-            waitForRestart(checkNotNull(unfolded))
+            foldScreen(400)
             waitForText("Artist Website")
             composeRule.onNodeWithTag("tab-search").assertDoesNotExist()
             composeRule.onNodeWithTag("tab-shows").assertIsSelected()
             goBack()
             waitForTag("artist-sample-artist")
             assertSearched("sample")
-            goBack()
+
+            foldScreen(700)
+            waitForTag("artist-sample-artist")
+            composeRule.onNodeWithTag("tab-search").assertIsSelected()
+            assertSearched("sample")
+            composeRule.onNodeWithTag("tab-shows").performClick()
             waitForText("Recommended Shows")
+            composeRule.onNodeWithTag("search-box").assertDoesNotExist()
+        } finally {
+            resizeScreen(null)
+        }
+    }
+
+    /** An unfolded phone has a tab for the stats. The room beside History is for a show. */
+    @Test
+    fun theStatsMoveBetweenHistoryAndTheirTab() {
+        // Narrow enough for the tabs to be at the bottom of a tablet on its side too
+        resizeScreen(350)
+        try {
+            launch()
+            openStats()
+            composeRule.onNodeWithTag("stats-sample-artist").performScrollTo().performClick()
+            waitForText("Artist Website")
+
+            foldScreen(900)
+            waitForText("Artist Website")
+            composeRule.onNodeWithTag("tab-stats").assertIsSelected()
+            goBack()
+            waitForTag("stats-subject")
+            composeRule.onNodeWithTag("settings").assertExists()
+
+            foldScreen(350)
+            waitForTag("stats-subject")
+            composeRule.onNodeWithTag("tab-history").assertIsSelected()
+            goBack()
+            waitForTag("show-stats")
         } finally {
             resizeScreen(null)
         }
