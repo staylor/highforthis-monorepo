@@ -113,6 +113,8 @@ import kotlinx.coroutines.launch
 fun SearchScreen(
     client: HighForThisClient,
     box: TextFieldState,
+    wantsFocus: Boolean,
+    onFocused: () -> Unit,
     freshnessGeneration: Int,
     wideLayout: Boolean,
     onNavigate: (Route) -> Unit,
@@ -142,7 +144,15 @@ fun SearchScreen(
 
     Scaffold(
         modifier = modifier,
-        topBar = { SearchTopBar(box = box, onSearch = { keyboard?.hide() }, onBack = onBack) },
+        topBar = {
+            SearchTopBar(
+                box = box,
+                wantsFocus = wantsFocus,
+                onFocused = onFocused,
+                onSearch = { keyboard?.hide() },
+                onBack = onBack,
+            )
+        },
     ) { innerPadding ->
         val bottomInset = innerPadding.calculateBottomPadding()
         Box(
@@ -235,14 +245,17 @@ fun SearchScreen(
 @Composable
 private fun SearchTopBar(
     box: TextFieldState,
+    wantsFocus: Boolean,
+    onFocused: () -> Unit,
     onSearch: () -> Unit,
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val label = stringResource(R.string.search)
     val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(focusRequester) {
-        if (box.text.isEmpty()) focusRequester.requestFocus()
+    LaunchedEffect(focusRequester, wantsFocus) {
+        if (wantsFocus || box.text.isEmpty()) focusRequester.requestFocus()
+        if (wantsFocus) onFocused()
     }
     Row(
         modifier =

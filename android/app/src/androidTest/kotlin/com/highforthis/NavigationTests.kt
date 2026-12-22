@@ -32,6 +32,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
@@ -564,6 +565,39 @@ class NavigationTests {
         press(KeyEvent.KEYCODE_F5, ctrl = false)
         composeRule.waitUntil(5_000) { freshness.generation.value == loads + 2 }
         waitForTag("show-show-2025-0")
+
+        press(KeyEvent.KEYCODE_F)
+        waitForTag("search-box")
+        search("sample")
+        waitForTag("artist-sample-artist")
+        composeRule.onNodeWithTag("artist-sample-artist").performClick()
+        waitForText("Artist Website")
+        // The search that's open comes back, with its words and the cursor.
+        press(KeyEvent.KEYCODE_F)
+        waitForTag("artist-sample-artist")
+        assertSearched("sample")
+        composeRule.onNodeWithTag("search-box").assertIsFocused()
+    }
+
+    /** This window has a tab for the search, and no room for the box beside what was opened from it. */
+    @Test
+    fun ctrlFUncoversTheSearchBox() {
+        resizeScreen(700)
+        try {
+            launch()
+            waitForTag("tab-search")
+            openSearch()
+            search("sample")
+            waitForTag("artist-sample-artist")
+            composeRule.onNodeWithTag("artist-sample-artist").performClick()
+            waitForText("Artist Website")
+            press(KeyEvent.KEYCODE_F)
+            waitForTag("artist-sample-artist")
+            assertSearched("sample")
+            composeRule.onNodeWithTag("search-box").assertIsFocused()
+        } finally {
+            resizeScreen(null)
+        }
     }
 
     @Test
@@ -579,6 +613,7 @@ class NavigationTests {
             val hasStatsTab = window.screenWidthDp >= 600
             assertEquals(if (hasStatsTab) "Stats" else null, keys[KeyEvent.KEYCODE_6])
             assertEquals(if (hasStatsTab && window.screenHeightDp >= 480) "Search" else null, keys[KeyEvent.KEYCODE_7])
+            assertEquals("Search", keys[KeyEvent.KEYCODE_F])
             assertEquals("Refresh", keys[KeyEvent.KEYCODE_R])
             assertEquals("Refresh", keys[KeyEvent.KEYCODE_F5])
         }

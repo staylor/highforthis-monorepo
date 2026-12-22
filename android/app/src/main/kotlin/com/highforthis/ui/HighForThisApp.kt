@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.recalculateWindowInsets
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Article
@@ -36,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -100,6 +102,9 @@ internal class TabSelections(
     var videoYear by mutableStateOf(videoYear)
     var statsSubject by mutableStateOf(statsSubject)
     val searchBox = TextFieldState(searchText)
+
+    /** Whether Ctrl+F has asked for the cursor, which the box takes once it's on the screen. */
+    var searchWantsFocus by mutableStateOf(false)
 
     companion object {
         val Saver =
@@ -175,14 +180,14 @@ internal fun AppNavigationRail(
 }
 
 @Composable
-fun HighForThisRoot(
+internal fun HighForThisRoot(
     client: HighForThisClient,
     player: PodcastPlayer,
     freshnessGeneration: Int,
     modifier: Modifier = Modifier,
     deepLink: DeepLinkRequest? = null,
     onDeepLinkHandled: (Long) -> Unit = {},
-    tabRequests: Flow<TopTab> = emptyFlow(),
+    keyboardNavigation: Flow<KeyboardCommand.Navigation> = emptyFlow(),
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(TopTab.SHOWS) }
     var showNowPlaying by rememberSaveable { mutableStateOf(false) }
@@ -327,6 +332,14 @@ fun HighForThisRoot(
         }
 
         val paneDirective = rememberPaneDirective()
+        val layout =
+            TabLayout(
+                tabsInRail = wideLayout,
+                searchHasTab = TopTab.SEARCH in tabs,
+                twoPanes = paneDirective.maxHorizontalPartitions > 1,
+                // The rail is about 80 dp wide.
+                detailsAreWide = maxWidth - 80.dp - ListPaneWidth >= WideLayoutMinWidth,
+            )
         val tabEntries =
             rememberTabEntries(
                 backStacks = backStacks,
@@ -335,19 +348,33 @@ fun HighForThisRoot(
                 client = client,
                 player = player,
                 freshnessGeneration = freshnessGeneration,
-                layout =
-                    TabLayout(
-                        tabsInRail = wideLayout,
-                        searchHasTab = TopTab.SEARCH in tabs,
-                        twoPanes = paneDirective.maxHorizontalPartitions > 1,
-                        // The rail is about 80 dp wide.
-                        detailsAreWide = maxWidth - 80.dp - ListPaneWidth >= WideLayoutMinWidth,
-                    ),
+                layout = layout,
             )
         val popCurrent: () -> Unit = { backStacks.getValue(selectedTab).removeLastOrNull() }
 
-        LaunchedEffect(tabRequests) {
-            tabRequests.collect { selectedTab = it }
+        val currentLayout by rememberUpdatedState(layout)
+        LaunchedEffect(keyboardNavigation) {
+            keyboardNavigation.collect { command ->
+                when (command) {
+                    is KeyboardCommand.SelectTab -> {
+                        selectedTab = command.tab
+                    }
+
+                    KeyboardCommand.Search -> {
+                        if (currentLayout.searchHasTab) {
+                            // What was opened from the search covers it, unless there's room for both.
+                            if (!currentLayout.twoPanes) backStacks.getValue(TopTab.SEARCH).clear()
+                            selectedTab = TopTab.SEARCH
+                        } else {
+                            // One that's already open comes back to the top.
+                            val stack = backStacks.getValue(selectedTab)
+                            stack.takeFrom(Route.Search) ?: selections.searchBox.clearText()
+                            stack.add(Route.Search)
+                        }
+                        selections.searchWantsFocus = true
+                    }
+                }
+            }
         }
 
         // The keyboard opens over the bars, so the screen's insets are worked out from where it is in the window.
