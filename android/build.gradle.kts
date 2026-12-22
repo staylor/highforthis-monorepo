@@ -1,3 +1,4 @@
+import com.android.build.api.dsl.ApplicationExtension
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
@@ -41,6 +42,14 @@ subprojects {
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)
             allWarningsAsErrors.set(true)
+        }
+    }
+    plugins.withId("com.android.application") {
+        extensions.configure<ApplicationExtension> {
+            // The catalog's languages: the libraries' own strings come in over 80
+            androidResources.localeFilters +=
+                fileTree(rootDir.resolve("core/src/main/res")) { include("values-*/strings.xml") }
+                    .map { it.parentFile.name.removePrefix("values-") }
         }
     }
 }
