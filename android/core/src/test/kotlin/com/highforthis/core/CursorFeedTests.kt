@@ -274,6 +274,78 @@ class CursorFeedTests {
         }
 
     @Test
+    fun refreshStopsOnEmptyOrRepeatedCursorAndRaisesPaginationException() =
+        runTest {
+            val requests = mutableListOf<String?>()
+            var mode = "normal"
+            val feed =
+                CursorFeed<String, Item>(idOf = { it.id }) { _, cursor, _ ->
+                    requests.add(cursor)
+                    when (mode) {
+                        "normal" -> {
+                            val page = cursor?.toInt() ?: 0
+                            FeedPage(
+                                items = listOf(Item("item-$page", "item")),
+                                endCursor = "${page + 1}",
+                                hasNextPage = page < 3,
+                            )
+                        }
+
+                        "empty" -> {
+                            FeedPage(items = listOf(Item("bad-0", "bad")), endCursor = "", hasNextPage = true)
+                        }
+
+                        "repeat-immediate" -> {
+                            FeedPage(items = listOf(Item("bad-${cursor ?: "0"}", "bad")), endCursor = "c1", hasNextPage = true)
+                        }
+
+                        "repeat-cycle" -> {
+                            val next =
+                                when (cursor) {
+                                    null -> "c1"
+                                    "c1" -> "c2"
+                                    else -> "c1"
+                                }
+                            FeedPage(items = listOf(Item("cycle-${cursor ?: "0"}", "cycle")), endCursor = next, hasNextPage = true)
+                        }
+
+                        else -> {
+                            error("unexpected mode $mode")
+                        }
+                    }
+                }
+
+            // Load 4 pages so a refresh will ask for up to 4 pages.
+            feed.load("all")
+            repeat(3) { feed.loadMore() }
+            assertEquals(listOf("item-0", "item-1", "item-2", "item-3"), feed.items.map { it.id })
+
+            mode = "empty"
+            requests.clear()
+            feed.load("all", refresh = true)
+            assertEquals(listOf<String?>(null), requests)
+            assertTrue(feed.error is PaginationException)
+            assertFalse(feed.state.value.nextPageFailed)
+            assertEquals(listOf("item-0", "item-1", "item-2", "item-3"), feed.items.map { it.id })
+
+            mode = "repeat-immediate"
+            requests.clear()
+            feed.load("all", refresh = true)
+            assertEquals(listOf(null, "c1"), requests)
+            assertTrue(feed.error is PaginationException)
+            assertFalse(feed.state.value.nextPageFailed)
+            assertEquals(listOf("item-0", "item-1", "item-2", "item-3"), feed.items.map { it.id })
+
+            mode = "repeat-cycle"
+            requests.clear()
+            feed.load("all", refresh = true)
+            assertEquals(listOf(null, "c1", "c2"), requests)
+            assertTrue(feed.error is PaginationException)
+            assertFalse(feed.state.value.nextPageFailed)
+            assertEquals(listOf("item-0", "item-1", "item-2", "item-3"), feed.items.map { it.id })
+        }
+
+    @Test
     fun completedInitialPageSurvivesCancelledRefresh() =
         runTest {
             val initialGate = CompletableDeferred<FeedPage<Item>>()

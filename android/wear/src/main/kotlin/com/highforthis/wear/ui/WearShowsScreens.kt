@@ -48,7 +48,6 @@ import androidx.wear.compose.material3.lazy.transformedHeight
 import com.highforthis.api.ArtistQuery
 import com.highforthis.api.ShowQuery
 import com.highforthis.api.VenueQuery
-import com.highforthis.api.fragment.DatedShowsSection_shows
 import com.highforthis.api.fragment.ShowList_show
 import com.highforthis.core.R
 import com.highforthis.core.api.Feeds
@@ -57,13 +56,13 @@ import com.highforthis.core.api.ShowFeed
 import com.highforthis.core.api.ShowFilter
 import com.highforthis.core.api.ShowKind
 import com.highforthis.core.model.DateFormats
+import com.highforthis.core.model.DatedShows
 import com.highforthis.core.model.Directions
 import com.highforthis.core.model.QueryState
 import com.highforthis.core.model.ShowMonth
 import com.highforthis.core.model.headline
 import com.highforthis.core.model.rowWords
 import com.highforthis.core.model.venueDay
-import java.util.Locale
 import kotlinx.coroutines.launch
 
 @Composable
@@ -324,27 +323,27 @@ private fun TransformingLazyColumnScope.wearShowMonthSections(
 
 /** A detail screen's shows under their months, and View All if there are more than it loaded. */
 private fun TransformingLazyColumnScope.wearDatedShowsSection(
-    section: DatedShowsSection_shows?,
+    shows: DatedShows,
     filter: ShowFilter,
     headerName: String,
-    locale: Locale,
     onNavigate: (WearRoute) -> Unit,
     count: Int? = null,
 ) {
-    if (section == null || section.edges.isEmpty()) return
+    if (shows.isEmpty) return
     val kind = filter.kind.name.lowercase()
+    val shownCount = if (filter.kind == ShowKind.HISTORY) count ?: shows.loadedCount else count
     item(key = "$kind-heading") {
         val title = stringResource(if (filter.kind == ShowKind.UPCOMING) R.string.recommended_shows else R.string.attended)
-        val note = count?.let { pluralStringResource(R.plurals.show_count, it, it) }
+        val note = shownCount?.let { pluralStringResource(R.plurals.show_count, it, it) }
         WearSectionLabel(title = listOfNotNull(title, note).joinToString(" · "))
     }
     wearShowMonthSections(
-        months = ShowMonth.group(section.edges.map { it.node.showList_show }, locale),
+        months = shows.months,
         filter = filter,
         onShowClick = { show -> onNavigate(WearRoute.ShowDetail(show.id, show.headline)) },
         keyPrefix = kind,
     )
-    if (section.pageInfo.hasNextPage == true) {
+    if (shows.hasNextPage) {
         item(key = "$kind-view-all") {
             WearListButton(
                 onClick = { onNavigate(WearRoute.Shows(filter, headerName = headerName)) },
@@ -513,6 +512,15 @@ fun WearArtistDetailScreen(
 
     val data = snapshot.data
     val artist = data?.artist
+    val locale = LocalLocale.current.platformLocale
+    val upcomingShows =
+        remember(data?.shows?.datedShowsSection_shows, locale) {
+            DatedShows.from(data?.shows?.datedShowsSection_shows, locale)
+        }
+    val attendedShows =
+        remember(data?.attended?.datedShowsSection_shows, locale) {
+            DatedShows.from(data?.attended?.datedShowsSection_shows, locale)
+        }
     when {
         data == null && snapshot.visibleError == null -> {
             WearLoadingView(modifier = modifier)
@@ -531,8 +539,6 @@ fun WearArtistDetailScreen(
         }
 
         artist != null -> {
-            val locale = LocalLocale.current.platformLocale
-
             WearScreenList(modifier = modifier) {
                 item(key = "header") {
                     WearScreenTitle(title = artist.name)
@@ -548,18 +554,16 @@ fun WearArtistDetailScreen(
                 }
 
                 wearDatedShowsSection(
-                    section = data.shows?.datedShowsSection_shows,
+                    shows = upcomingShows,
                     filter = ShowFilter(kind = ShowKind.UPCOMING, artist = slug),
                     headerName = artist.name,
-                    locale = locale,
                     onNavigate = onNavigate,
                 )
 
                 wearDatedShowsSection(
-                    section = data.attended?.datedShowsSection_shows,
+                    shows = attendedShows,
                     filter = ShowFilter(kind = ShowKind.HISTORY, artist = slug),
                     headerName = artist.name,
-                    locale = locale,
                     onNavigate = onNavigate,
                     count = data.attended?.count,
                 )
@@ -592,6 +596,15 @@ fun WearVenueDetailScreen(
 
     val data = snapshot.data
     val venue = data?.venue
+    val locale = LocalLocale.current.platformLocale
+    val upcomingShows =
+        remember(data?.shows?.datedShowsSection_shows, locale) {
+            DatedShows.from(data?.shows?.datedShowsSection_shows, locale)
+        }
+    val attendedShows =
+        remember(data?.attended?.datedShowsSection_shows, locale) {
+            DatedShows.from(data?.attended?.datedShowsSection_shows, locale)
+        }
     when {
         data == null && snapshot.visibleError == null -> {
             WearLoadingView(modifier = modifier)
@@ -610,7 +623,6 @@ fun WearVenueDetailScreen(
         }
 
         venue != null -> {
-            val locale = LocalLocale.current.platformLocale
             val geoUri =
                 remember(venue) {
                     Directions.geoUri(
@@ -693,18 +705,16 @@ fun WearVenueDetailScreen(
                 }
 
                 wearDatedShowsSection(
-                    section = data.shows?.datedShowsSection_shows,
+                    shows = upcomingShows,
                     filter = ShowFilter(kind = ShowKind.UPCOMING, venue = slug),
                     headerName = venue.name,
-                    locale = locale,
                     onNavigate = onNavigate,
                 )
 
                 wearDatedShowsSection(
-                    section = data.attended?.datedShowsSection_shows,
+                    shows = attendedShows,
                     filter = ShowFilter(kind = ShowKind.HISTORY, venue = slug),
                     headerName = venue.name,
-                    locale = locale,
                     onNavigate = onNavigate,
                     count = data.attended?.count,
                 )

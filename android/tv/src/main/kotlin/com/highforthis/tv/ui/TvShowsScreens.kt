@@ -52,7 +52,6 @@ import coil3.compose.AsyncImage
 import com.highforthis.api.ArtistQuery
 import com.highforthis.api.ShowQuery
 import com.highforthis.api.VenueQuery
-import com.highforthis.api.fragment.DatedShowsSection_shows
 import com.highforthis.api.fragment.ShowList_show
 import com.highforthis.core.R
 import com.highforthis.core.api.Feeds
@@ -60,8 +59,10 @@ import com.highforthis.core.api.HighForThisClient
 import com.highforthis.core.api.ShowFeed
 import com.highforthis.core.api.ShowFilter
 import com.highforthis.core.api.ShowKind
+import com.highforthis.core.config.AppConfiguration
 import com.highforthis.core.model.ArtworkTemplate
 import com.highforthis.core.model.DateFormats
+import com.highforthis.core.model.DatedShows
 import com.highforthis.core.model.QueryState
 import com.highforthis.core.model.ShowMonth
 import com.highforthis.core.model.headline
@@ -69,7 +70,6 @@ import com.highforthis.core.model.headlinerArtworkTemplate
 import com.highforthis.core.model.heroArtworkTemplate
 import com.highforthis.core.model.rowWords
 import com.highforthis.core.model.venueDay
-import java.util.Locale
 import kotlinx.coroutines.launch
 
 @Composable
@@ -367,30 +367,30 @@ private fun TvShowRow(
 
 /** A detail screen's shows under their months, and View All if there are more than it loaded. */
 private fun LazyListScope.tvDatedShowsSection(
-    section: DatedShowsSection_shows?,
+    shows: DatedShows,
     filter: ShowFilter,
     headerName: String,
     focus: TvScreenFocus,
-    locale: Locale,
     onNavigate: (TvRoute) -> Unit,
     count: Int? = null,
 ) {
-    if (section == null || section.edges.isEmpty()) return
+    if (shows.isEmpty) return
     val kind = filter.kind.name.lowercase()
+    val shownCount = if (filter.kind == ShowKind.HISTORY) count ?: shows.loadedCount else count
     item(key = "$kind-heading") {
         TvSectionHeading(
             title = stringResource(if (filter.kind == ShowKind.UPCOMING) R.string.recommended_shows else R.string.attended),
-            note = count?.let { pluralStringResource(R.plurals.show_count, it, it) },
+            note = shownCount?.let { pluralStringResource(R.plurals.show_count, it, it) },
         )
     }
     tvShowMonthSections(
-        months = ShowMonth.group(section.edges.map { it.node.showList_show }, locale),
+        months = shows.months,
         filter = filter,
         focus = focus,
         onShowClick = { show -> onNavigate(TvRoute.ShowDetail(show.id, show.headline)) },
         keyPrefix = kind,
     )
-    if (section.pageInfo.hasNextPage == true) {
+    if (shows.hasNextPage) {
         val viewAllKey = "$kind-view-all"
         item(key = viewAllKey) {
             Button(
@@ -560,7 +560,16 @@ fun TvArtistDetailScreen(
         queryState.load(slug, generation = freshnessGeneration)
     }
 
-    val artist = snapshot.data?.artist
+    val data = snapshot.data
+    val artist = data?.artist
+    val upcomingShows =
+        remember(data?.shows?.datedShowsSection_shows, locale) {
+            DatedShows.from(data?.shows?.datedShowsSection_shows, locale)
+        }
+    val attendedShows =
+        remember(data?.attended?.datedShowsSection_shows, locale) {
+            DatedShows.from(data?.attended?.datedShowsSection_shows, locale)
+        }
     Column(modifier = modifier.fillMaxSize()) {
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             when {
@@ -605,22 +614,20 @@ fun TvArtistDetailScreen(
                         }
 
                         tvDatedShowsSection(
-                            section = snapshot.data?.shows?.datedShowsSection_shows,
+                            shows = upcomingShows,
                             filter = ShowFilter(kind = ShowKind.UPCOMING, artist = slug),
                             headerName = artist.name,
                             focus = focus,
-                            locale = locale,
                             onNavigate = onNavigate,
                         )
 
                         tvDatedShowsSection(
-                            section = snapshot.data?.attended?.datedShowsSection_shows,
+                            shows = attendedShows,
                             filter = ShowFilter(kind = ShowKind.HISTORY, artist = slug),
                             headerName = artist.name,
                             focus = focus,
-                            locale = locale,
                             onNavigate = onNavigate,
-                            count = snapshot.data?.attended?.count,
+                            count = data.attended?.count,
                         )
                     }
                 }
@@ -661,7 +668,16 @@ fun TvVenueDetailScreen(
         queryState.load(slug, generation = freshnessGeneration)
     }
 
-    val venue = snapshot.data?.venue
+    val data = snapshot.data
+    val venue = data?.venue
+    val upcomingShows =
+        remember(data?.shows?.datedShowsSection_shows, locale) {
+            DatedShows.from(data?.shows?.datedShowsSection_shows, locale)
+        }
+    val attendedShows =
+        remember(data?.attended?.datedShowsSection_shows, locale) {
+            DatedShows.from(data?.attended?.datedShowsSection_shows, locale)
+        }
     Column(modifier = modifier.fillMaxSize()) {
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             when {
@@ -683,6 +699,10 @@ fun TvVenueDetailScreen(
                 }
 
                 venue != null -> {
+                    val mapPreviewUrl =
+                        remember(venue.mapPreviewPath) {
+                            venue.mapPreviewPath?.let { AppConfiguration.uploadUrl(it, "dark.webp") }
+                        }
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize().tvFocusList(focus),
@@ -696,7 +716,7 @@ fun TvVenueDetailScreen(
                                     horizontalArrangement = Arrangement.spacedBy(28.dp),
                                     verticalAlignment = Alignment.Top,
                                 ) {
-                                    venue.mapPreviewPath?.let { TvVenueMap(it) }
+                                    mapPreviewUrl?.let { TvVenueMap(it) }
                                     TvDetailHeader(
                                         eyebrow = stringResource(R.string.venue),
                                         title = venue.name,
@@ -719,22 +739,20 @@ fun TvVenueDetailScreen(
                         }
 
                         tvDatedShowsSection(
-                            section = snapshot.data?.shows?.datedShowsSection_shows,
+                            shows = upcomingShows,
                             filter = ShowFilter(kind = ShowKind.UPCOMING, venue = slug),
                             headerName = venue.name,
                             focus = focus,
-                            locale = locale,
                             onNavigate = onNavigate,
                         )
 
                         tvDatedShowsSection(
-                            section = snapshot.data?.attended?.datedShowsSection_shows,
+                            shows = attendedShows,
                             filter = ShowFilter(kind = ShowKind.HISTORY, venue = slug),
                             headerName = venue.name,
                             focus = focus,
-                            locale = locale,
                             onNavigate = onNavigate,
-                            count = snapshot.data?.attended?.count,
+                            count = data.attended?.count,
                         )
                     }
                 }

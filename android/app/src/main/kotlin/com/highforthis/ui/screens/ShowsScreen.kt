@@ -44,7 +44,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.highforthis.api.fragment.DatedShowsSection_shows
 import com.highforthis.api.fragment.ShowList_show
 import com.highforthis.core.R
 import com.highforthis.core.api.Feeds
@@ -52,6 +51,7 @@ import com.highforthis.core.api.HighForThisClient
 import com.highforthis.core.api.ShowFeed
 import com.highforthis.core.api.ShowFilter
 import com.highforthis.core.api.ShowKind
+import com.highforthis.core.model.DatedShows
 import com.highforthis.core.model.ShowMonth
 import com.highforthis.core.model.headline
 import com.highforthis.core.model.headlinerArtworkTemplate
@@ -75,7 +75,6 @@ import com.highforthis.ui.components.TabActions
 import com.highforthis.ui.components.YearFilterButton
 import com.highforthis.ui.components.isLargeText
 import com.highforthis.ui.components.withoutBottom
-import java.util.Locale
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -314,29 +313,29 @@ fun LazyListScope.showMonthSections(
 
 /** A detail screen's shows under their months, and View All if there are more than it loaded. */
 fun LazyListScope.datedShowsSection(
-    section: DatedShowsSection_shows?,
+    shows: DatedShows,
     filter: ShowFilter,
     headerName: String,
-    locale: Locale,
     onNavigate: (Route) -> Unit,
     count: Int? = null,
 ) {
-    if (section == null || section.edges.isEmpty()) return
+    if (shows.isEmpty) return
     val kind = filter.kind.name.lowercase()
+    val shownCount = if (filter.kind == ShowKind.HISTORY) count ?: shows.loadedCount else count
     item(key = "$kind-heading") {
         SectionHeading(
             title = stringResource(if (filter.kind == ShowKind.UPCOMING) R.string.recommended_shows else R.string.attended),
-            note = count?.let { pluralStringResource(R.plurals.show_count, it, it) },
+            note = shownCount?.let { pluralStringResource(R.plurals.show_count, it, it) },
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 4.dp),
         )
     }
     showMonthSections(
-        months = ShowMonth.group(section.edges.map { it.node.showList_show }, locale),
+        months = shows.months,
         filter = filter,
         onShowClick = { show -> onNavigate(Route.ShowDetail(id = show.id, title = show.headline)) },
         keyPrefix = kind,
     )
-    if (section.pageInfo.hasNextPage == true) {
+    if (shows.hasNextPage) {
         item(key = "$kind-view-all") {
             Box(
                 modifier =

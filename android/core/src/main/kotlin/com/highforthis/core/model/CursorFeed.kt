@@ -212,8 +212,12 @@ class CursorFeed<Filter, Item>(
         val result =
             try {
                 val pages = mutableListOf(loader(request.filter, request.cursor, request.policy))
+                val seenCursors = mutableSetOf<String>()
+                request.cursor?.let(seenCursors::add)
                 while (pages.size < pageCount && pages.last().hasNextPage) {
-                    pages += loader(request.filter, pages.last().endCursor ?: break, request.policy)
+                    val next = pages.last().endCursor
+                    if (next.isNullOrEmpty() || !seenCursors.add(next)) break
+                    pages += loader(request.filter, next, request.policy)
                 }
                 currentCoroutineContext().ensureActive()
                 Result.success(pages)

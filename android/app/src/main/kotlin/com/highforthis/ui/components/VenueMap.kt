@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,6 +58,7 @@ fun VenueMap(
     val context = LocalContext.current
     val openLabel = stringResource(R.string.open_in_maps)
     val theme = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) "dark" else "light"
+    val previewUrl = remember(previewPath, theme) { previewPath?.let { AppConfiguration.uploadUrl(it, "$theme.webp") } }
 
     Box(
         modifier =
@@ -85,9 +87,9 @@ fun VenueMap(
             modifier = Modifier.align(Alignment.Center).size(44.dp),
         )
 
-        if (previewPath != null) {
+        if (previewUrl != null) {
             AsyncImage(
-                model = AppConfiguration.uploadUrl(previewPath, "$theme.webp"),
+                model = previewUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
