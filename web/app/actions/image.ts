@@ -1,12 +1,7 @@
 import { createHash } from 'node:crypto';
 
 import { turns } from '#/lib/turns.ts';
-import {
-  ALLOWED_IMAGE_WIDTHS,
-  ALLOWED_YT_VARIANTS,
-  uploadsBase,
-  type YouTubeVariant,
-} from '#/ui/public/media.ts';
+import { ALLOWED_IMAGE_WIDTHS, uploadsBase, youtubeWidths } from '#/ui/public/media.ts';
 
 // Optimized WebP proxy for the site's own remote image origins (YouTube thumbnails, Apple Music
 // artwork, and uploaded GCS media). Serving the images from the same origin lets LCP images
@@ -18,6 +13,9 @@ const FETCH_TIMEOUT_MS = 10_000;
 // A channel can replace a video's thumbnail without changing the video ID or file name.
 const THUMBNAIL_TTL_SECONDS = 24 * 60 * 60;
 const optimizing = turns(4);
+// Twice what /posts asks for. Something that asks for more would keep readers waiting for seconds,
+// so past this they get the originals.
+const MAX_PENDING = 110;
 
 interface CacheEntry {
   bytes: Uint8Array;
@@ -31,15 +29,16 @@ let cachedBytes = 0;
 
 const YT_ID = /^[A-Za-z0-9_-]{11}$/;
 const AM_HOST = /^is[1-5]-ssl$/;
-const AM_PATH = /^image\/thumb\/[A-Za-z0-9/_.,%-]+\.webp$/;
+// Apple sends the size in the file's name, so that has to be the width asked for
+const AM_PATH = /^image\/thumb\/(?:[A-Za-z0-9_.,%-]+\/)*(\d+)x\1(?!\d)[A-Za-z0-9_.,%-]*\.webp$/;
 
 export type ImageTarget =
-  | { kind: 'yt'; id: string; variant: YouTubeVariant; width: number }
+  | { kind: 'yt'; id: string; variant: string; width: number }
   | { kind: 'am'; host: string; width: number; path: string }
   | { kind: 'u'; width: number; path: string };
 
 function parseWidth(raw: string): number | null {
-  if (!/^\d+$/.test(raw)) return null;
+  if (!/^[1-9]\d*$/.test(raw)) return null;
   const width = Number(raw);
   return ALLOWED_IMAGE_WIDTHS.has(width) ? width : null;
 }
@@ -81,12 +80,9 @@ export function parseImagePath(pathname: string): ImageTarget | null {
     const parts = rest.split('/');
     if (parts.length !== 3) return null;
     const [id, variant, file] = parts;
-    if (!YT_ID.test(id)) return null;
-    if (!ALLOWED_YT_VARIANTS.has(variant as YouTubeVariant)) return null;
-    if (!file.endsWith('.webp')) return null;
-    const width = parseWidth(file.slice(0, -5));
-    if (!width) return null;
-    return { kind: 'yt', id, variant: variant as YouTubeVariant, width };
+    const width = youtubeWidths.get(variant);
+    if (!YT_ID.test(id) || !width || file !== `${width}.webp`) return null;
+    return { kind: 'yt', id, variant, width };
   }
 
   if (kind === 'am') {
@@ -96,9 +92,8 @@ export function parseImagePath(pathname: string): ImageTarget | null {
     const host = rest.slice(0, first);
     const width = parseWidth(rest.slice(first + 1, second));
     const path = rest.slice(second + 1);
-    if (!AM_HOST.test(host) || !width || !AM_PATH.test(path) || !isSafeRelativePath(path)) {
-      return null;
-    }
+    if (!AM_HOST.test(host) || !width || !isSafeRelativePath(path)) return null;
+    if (AM_PATH.exec(path)?.[1] !== String(width)) return null;
     return { kind: 'am', host, width, path };
   }
 
@@ -167,9 +162,10 @@ function getCached(key: string): Uint8Array | undefined {
   return entry.bytes;
 }
 
-export class ImageTooLarge extends Error {
+/** Thrown for a picture that's too large to resize, or when too many are waiting. */
+export class UseOriginal extends Error {
   constructor(readonly url: string) {
-    super(`Upstream image ${url} exceeded size limit`);
+    super(`Not resizing ${url}`);
   }
 }
 
@@ -191,14 +187,14 @@ async function fetchImageBytes(url: string, kind: ImageTarget['kind']): Promise<
   }
   if (Number(response.headers.get('content-length')) > MAX_UPSTREAM_BYTES) {
     await response.body.cancel();
-    throw new ImageTooLarge(url);
+    throw new UseOriginal(url);
   }
   // Content-Length can be missing or smaller than the decoded body.
   let size = 0;
   const chunks: Uint8Array[] = [];
   for await (const chunk of response.body) {
     size += chunk.byteLength;
-    if (size > MAX_UPSTREAM_BYTES) throw new ImageTooLarge(url);
+    if (size > MAX_UPSTREAM_BYTES) throw new UseOriginal(url);
     chunks.push(chunk);
   }
   return Buffer.concat(chunks, size);
@@ -233,6 +229,8 @@ export async function renderOptimizedImage(target: ImageTarget): Promise<Uint8Ar
 
   let inflight = pending.get(key);
   if (!inflight) {
+    const original = upstreamUrls(target).at(-1);
+    if (original && pending.size >= MAX_PENDING) throw new UseOriginal(original);
     const run = async () => {
       try {
         const bytes = await optimizing.take(() => optimizeTarget(target));

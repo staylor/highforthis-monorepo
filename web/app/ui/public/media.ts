@@ -3,13 +3,12 @@ export const ALLOWED_IMAGE_WIDTHS = new Set([
   44, 64, 80, 96, 160, 176, 220, 300, 320, 440, 450, 480, 525, 600, 640, 960, 1280,
 ]);
 
-export type YouTubeVariant = 'mqdefault' | 'hqdefault' | 'sddefault' | 'maxresdefault';
-
-export const ALLOWED_YT_VARIANTS = new Set<YouTubeVariant>([
-  'mqdefault',
-  'hqdefault',
-  'sddefault',
-  'maxresdefault',
+/** The YouTube pictures it accepts, each at one width: its own. */
+export const youtubeWidths = new Map([
+  ['mqdefault', 320],
+  ['hqdefault', 480],
+  ['sddefault', 640],
+  ['maxresdefault', 1280],
 ]);
 
 /** The public mount for relative upload paths, also compiled into the post editor's browser module. */
@@ -41,24 +40,13 @@ export function uploadImageUrl(destination: string, fileName: string, width: num
   return `/img/u/${width}/${path}`;
 }
 
-const youtubeThumbnail =
-  /^https:\/\/i\.ytimg\.com\/vi\/([A-Za-z0-9_-]{11})\/(mqdefault|hqdefault|sddefault|maxresdefault)\.jpg$/;
-
-const youtubeVariantWidth: Record<YouTubeVariant, number> = {
-  mqdefault: 320,
-  hqdefault: 480,
-  sddefault: 640,
-  maxresdefault: 1280,
-};
+const youtubeThumbnail = /^https:\/\/i\.ytimg\.com\/vi\/([A-Za-z0-9_-]{11})\/(\w+)\.jpg$/;
 
 /** Rewrites a YouTube thumbnail URL to the same-origin WebP optimizer when its ID/variant match. */
-function youtubeOptimizedUrl(url: string, width?: number) {
-  const match = youtubeThumbnail.exec(url);
-  if (!match) return url;
-  const [, id, variant] = match as unknown as [string, string, YouTubeVariant];
-  const targetWidth =
-    width && ALLOWED_IMAGE_WIDTHS.has(width) ? width : youtubeVariantWidth[variant];
-  return `/img/yt/${id}/${variant}/${targetWidth}.webp`;
+function youtubeOptimizedUrl(url: string) {
+  const [, id, variant] = youtubeThumbnail.exec(url) ?? ['', '', ''];
+  const width = youtubeWidths.get(variant);
+  return width ? `/img/yt/${id}/${variant}/${width}.webp` : url;
 }
 
 /**
@@ -88,7 +76,7 @@ export function videoPicture<T extends { url: string; width: number }>(
   if (!picture) {
     return {};
   }
-  const src = youtubeOptimizedUrl(picture.url, picture.width);
+  const src = youtubeOptimizedUrl(picture.url);
   if (large && !sizes) {
     return { src };
   }
@@ -97,7 +85,7 @@ export function videoPicture<T extends { url: string; width: number }>(
     .filter((t): t is T => Boolean(t));
   const srcset =
     candidates.length > 1
-      ? candidates.map((t) => `${youtubeOptimizedUrl(t.url, t.width)} ${t.width}w`).join(', ')
+      ? candidates.map((t) => `${youtubeOptimizedUrl(t.url)} ${t.width}w`).join(', ')
       : undefined;
   return {
     src,

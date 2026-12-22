@@ -519,6 +519,7 @@ describe('the image optimizer', () => {
     const response = await router.fetch(new URL('/img/u/640/2026/12/large.gif', origin));
     assert.equal(response.status, 302);
     assert.equal(response.headers.get('location'), `${storage}/2026/12/large.gif`);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
   });
 });
 
