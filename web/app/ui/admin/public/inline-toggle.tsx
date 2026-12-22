@@ -17,10 +17,9 @@ interface InlineToggleProps {
 export const InlineToggle = clientEntry(
   import.meta.url,
   function InlineToggle(handle: Handle<InlineToggleProps>) {
-    // What the box was changed to here, shown in place of the row's value until the list brings it
-    // again. A list with other rows has a new table, so this one's row never changes.
-    let checked: boolean | null = null;
-    let saving = false;
+    // A list refresh replaces the last saved value, even while another save is pending.
+    let saved: boolean | null = null;
+    let saving: boolean | null = null;
     // Tells this entry's own updates from the list's, as when client navigation shows it again
     let ownUpdate = false;
     const update = () => {
@@ -31,9 +30,7 @@ export const InlineToggle = clientEntry(
     async function save(input: HTMLInputElement) {
       const { name, id } = handle.props;
       const value = input.checked;
-      // Shows the new value while it saves, and goes back if the save fails
-      checked = value;
-      saving = true;
+      saving = value;
       update();
       const body = new URLSearchParams({ intent: name, id, [name]: String(value) });
       try {
@@ -46,24 +43,22 @@ export const InlineToggle = clientEntry(
         if (response.status !== 204) {
           throw new Error(`Saving ${name} got ${response.status || response.type}`);
         }
+        saved = value;
       } catch (error) {
-        checked = !value;
         console.error(error);
       }
-      saving = false;
+      saving = null;
       update();
     }
 
     return () => {
-      if (!ownUpdate && !saving) {
-        checked = null;
-      }
+      if (!ownUpdate) saved = null;
       ownUpdate = false;
       return (
         <input
           type="checkbox"
-          checked={checked ?? handle.props.checked}
-          disabled={saving}
+          checked={saving ?? saved ?? handle.props.checked}
+          disabled={saving !== null}
           aria-label={handle.props.label}
           mix={[checkbox, on('change', (event) => void save(event.currentTarget))]}
         />

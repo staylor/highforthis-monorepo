@@ -49,7 +49,9 @@ export function renderVenueMapImage(latitude: number, longitude: number, theme: 
   let preview = renderedMaps.get(key);
   if (!preview) {
     preview = drawing.take(() => venueMapRenderer()(latitude, longitude, theme));
-    preview.catch(() => renderedMaps.delete(key));
+    preview.catch(() => {
+      if (renderedMaps.get(key) === preview) renderedMaps.delete(key);
+    });
     const [oldest] = renderedMaps.keys();
     if (renderedMaps.size >= MAX_CACHED) renderedMaps.delete(oldest);
     renderedMaps.set(key, preview);

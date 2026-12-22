@@ -135,4 +135,26 @@ describe('InlineToggle', () => {
     assert.equal(box().checked, false);
     assert.equal(box().disabled, false);
   });
+
+  it("keeps the list's newer value when an earlier save fails", async (t) => {
+    const { box, holdNext, startClick, navigate } = renderToggle(t, { id: 'a', checked: false });
+    const save = holdNext();
+    await startClick();
+    await navigate({ id: 'a', checked: true });
+    assert.equal(box().checked, true);
+    assert.equal(box().disabled, true);
+
+    await save.fail();
+    assert.equal(box().checked, true);
+    assert.equal(box().disabled, false);
+
+    // The next save goes back to the row's original value, which a refresh also reports.
+    const next = holdNext();
+    await startClick();
+    await navigate({ id: 'a', checked: false });
+    assert.equal(box().disabled, true);
+    await next.fail();
+    assert.equal(box().checked, false);
+    assert.equal(box().disabled, false);
+  });
 });
