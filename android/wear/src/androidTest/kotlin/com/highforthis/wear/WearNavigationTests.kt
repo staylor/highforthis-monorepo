@@ -32,6 +32,7 @@ import com.highforthis.core.R
 import com.highforthis.core.fixtures.UITestFixtures
 import com.highforthis.core.playback.PodcastPlayerRegistry
 import com.highforthis.wear.ui.WearColors
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -358,6 +359,32 @@ class WearNavigationTests {
         launch(fixtureScenario = UITestFixtures.SCENARIO_GRAPHQL_ERROR)
         scrollAndClick("watch-shows")
         assertStartsBelowTheClock("failed-header")
+    }
+
+    @Test
+    fun aRefreshThatFailsSaysSoAboveTheRows() {
+        launch(fixtureScenario = UITestFixtures.SCENARIO_FAIL_REFRESH_ONCE)
+        scrollAndClick("watch-shows")
+        waitForTag("show-show-2025-0")
+        // What the app does when it comes back after a while.
+        runBlocking { ApplicationProvider.getApplicationContext<WearApplication>().freshnessPolicy.refresh() }
+        waitForTag("retry-inline")
+        waitForTag("show-show-2025-0")
+        assertTrue(boundsOf("retry-inline").bottom <= boundsOf("show-show-2025-0").top)
+
+        scrollAndClick("retry-inline")
+        waitForTag("load-more")
+        assertTrue(composeRule.onAllNodesWithTag("retry-inline").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun aPageThatFailsIsTriedAgainFromTheSameButton() {
+        launch(fixtureScenario = UITestFixtures.SCENARIO_FAIL_NEXT_PAGE_ONCE)
+        scrollAndClick("watch-shows")
+        scrollAndClick("load-more")
+        waitForText("Try Again")
+        scrollAndClick("load-more")
+        waitForTag("show-show-2025-2")
     }
 
     @Test

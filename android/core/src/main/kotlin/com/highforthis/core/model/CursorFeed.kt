@@ -127,7 +127,9 @@ class CursorFeed<Filter, Item>(
         )
     }
 
+    /** Loads the next page, or asks again for one that failed. */
     suspend fun loadMore() {
+        if (_state.value.nextPageFailed) return retry()
         val request: Request<Filter> =
             synchronized(lock) {
                 val current = _state.value

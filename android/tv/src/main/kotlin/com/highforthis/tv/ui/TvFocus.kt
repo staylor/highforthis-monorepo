@@ -44,15 +44,15 @@ class TvScreenFocus internal constructor(
     }
 
     /**
-     * Loads the next page of [feed], or asks again for one that failed. Focus moves from the button to the first new row,
-     * since the rows push the button down and the last page removes it.
+     * Loads the next page of [feed]. Focus moves from the button to the first new row, since the rows push the button down
+     * and the last page removes it.
      */
     suspend fun <Item> loadMore(
         feed: CursorFeed<*, Item>,
         keyOf: (Item) -> String,
     ) {
         val count = feed.items.size
-        if (feed.state.value.nextPageFailed) feed.retry() else feed.loadMore()
+        feed.loadMore()
         if (isOnLoadMore) {
             val row = feed.items.getOrNull(count) ?: feed.items.lastOrNull().takeUnless { feed.hasNextPage }
             awaited = row?.let(keyOf)

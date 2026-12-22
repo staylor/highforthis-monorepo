@@ -95,7 +95,7 @@ fun WearPodcastsScreen(
                 item(key = "title") {
                     WearScreenTitle(title = stringResource(R.string.podcast))
                 }
-                if (snapshot.hasLoaded && snapshot.error != null && !snapshot.hasNextPage) {
+                if (snapshot.hasLoaded && snapshot.error != null && !snapshot.nextPageFailed) {
                     item(key = "refresh-error") {
                         WearRetryCard(
                             error = snapshot.error!!,
@@ -131,19 +131,10 @@ fun WearPodcastsScreen(
                         )
                     }
                 }
-                if (snapshot.hasLoaded && snapshot.error != null && snapshot.hasNextPage) {
-                    item(key = "load-more-error") {
-                        WearRetryCard(
-                            error = snapshot.error!!,
-                            onRetry = { scope.launch { feed.retry() } },
-                        )
-                    }
-                }
                 if (snapshot.hasNextPage) {
                     item(key = "load-more") {
                         WearLoadMoreButton(
-                            isLoading = snapshot.isLoadingMore,
-                            enabled = !snapshot.isLoading && snapshot.error == null,
+                            snapshot = snapshot,
                             onLoadMore = { scope.launch { feed.loadMore() } },
                         )
                     }
@@ -359,7 +350,7 @@ fun WearPostsScreen(
                 item(key = "title") {
                     WearScreenTitle(title = stringResource(R.string.posts))
                 }
-                if (snapshot.hasLoaded && snapshot.error != null && !snapshot.hasNextPage) {
+                if (snapshot.hasLoaded && snapshot.error != null && !snapshot.nextPageFailed) {
                     item(key = "refresh-error") {
                         WearRetryCard(
                             error = snapshot.error!!,
@@ -385,19 +376,10 @@ fun WearPostsScreen(
                         )
                     }
                 }
-                if (snapshot.hasLoaded && snapshot.error != null && snapshot.hasNextPage) {
-                    item(key = "load-more-error") {
-                        WearRetryCard(
-                            error = snapshot.error!!,
-                            onRetry = { scope.launch { feed.retry() } },
-                        )
-                    }
-                }
                 if (snapshot.hasNextPage) {
                     item(key = "load-more") {
                         WearLoadMoreButton(
-                            isLoading = snapshot.isLoadingMore,
-                            enabled = !snapshot.isLoading && snapshot.error == null,
+                            snapshot = snapshot,
                             onLoadMore = { scope.launch { feed.loadMore() } },
                         )
                     }
