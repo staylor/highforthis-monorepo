@@ -4,16 +4,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.recalculateWindowInsets
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
@@ -30,18 +27,15 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailDefaults
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -50,8 +44,6 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -358,75 +350,42 @@ fun HighForThisRoot(
             tabRequests.collect { selectedTab = it }
         }
 
+        // The keyboard opens over the bars, so the screen's insets are worked out from where it is in the window.
         Surface(modifier = Modifier.fillMaxSize()) {
             if (wideLayout) {
                 Row(modifier = Modifier.fillMaxSize()) {
                     AppNavigationRail(tabs, selectedTab, onSelectTab)
-                    // Only the start edge is behind the rail. The screen still meets both system bars.
-                    Column(
-                        modifier =
-                            Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .consumeWindowInsets(NavigationRailDefaults.windowInsets.only(WindowInsetsSides.Start)),
-                    ) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .weight(1f)
-                                    .fillMaxWidth()
-                                    .then(
-                                        if (episode != null) {
-                                            Modifier.consumeWindowInsets(
-                                                WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom),
-                                            )
-                                        } else {
-                                            Modifier
-                                        },
-                                    ),
-                        ) {
+                    Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth().recalculateWindowInsets()) {
                             TabScreens(tabEntries.getValue(selectedTab), paneDirective, onBack = popCurrent)
                         }
                         MiniPlayerBar(
                             player = player,
                             onOpenNowPlaying = { showNowPlaying = true },
                             windowInsets =
-                                WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.End),
+                                NavigationBarDefaults.windowInsets.only(WindowInsetsSides.Bottom + WindowInsetsSides.End),
                         )
                     }
                 }
             } else {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    var belowScreen by remember { mutableIntStateOf(0) }
-                    Box(
-                        modifier =
-                            Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
-                                .consumeWindowInsets(NavigationBarDefaults.windowInsets.only(WindowInsetsSides.Bottom))
-                                // The keyboard opens over the player and the tabs, so a screen makes room for the rest of it.
-                                .consumeWindowInsets(
-                                    PaddingValues(bottom = with(LocalDensity.current) { belowScreen.toDp() }),
-                                ),
-                    ) {
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth().recalculateWindowInsets()) {
                         TabScreens(tabEntries.getValue(selectedTab), paneDirective, onBack = popCurrent)
                     }
-                    Column(modifier = Modifier.onSizeChanged { belowScreen = it.height }) {
-                        MiniPlayerBar(
-                            player = player,
-                            onOpenNowPlaying = { showNowPlaying = true },
-                            windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
-                        )
-                        NavigationBar(modifier = Modifier.testTag("bottom-nav")) {
-                            for (tab in tabs) {
-                                NavigationBarItem(
-                                    selected = selectedTab == tab,
-                                    onClick = { onSelectTab(tab) },
-                                    icon = { Icon(tab.icon(), contentDescription = null) },
-                                    label = { Text(stringResource(tab.labelRes()), maxLines = 1) },
-                                    modifier = Modifier.testTag("tab-${tab.name.lowercase()}"),
-                                )
-                            }
+                    MiniPlayerBar(
+                        player = player,
+                        onOpenNowPlaying = { showNowPlaying = true },
+                        windowInsets = NavigationBarDefaults.windowInsets.only(WindowInsetsSides.Horizontal),
+                    )
+                    NavigationBar(modifier = Modifier.testTag("bottom-nav")) {
+                        for (tab in tabs) {
+                            NavigationBarItem(
+                                selected = selectedTab == tab,
+                                onClick = { onSelectTab(tab) },
+                                icon = { Icon(tab.icon(), contentDescription = null) },
+                                label = { Text(stringResource(tab.labelRes()), maxLines = 1) },
+                                modifier = Modifier.testTag("tab-${tab.name.lowercase()}"),
+                            )
                         }
                     }
                 }
