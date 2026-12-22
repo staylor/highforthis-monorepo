@@ -795,6 +795,24 @@ describe('artists and venues', () => {
     });
   });
 
+  it('has an artist with a dot in their slug at one address, however it is spelled', async (t) => {
+    for (const slug of ['st.-vincent', 'nothing,nowhere.']) {
+      const artist = { ...wilco, slug, website: null, appleMusic: null };
+      const operations = stubGraphQL(t, { App, Artist: { artist, shows, attended } });
+      for (const { artist: route } of [routes, routes.es]) {
+        const path = route.href({ slug });
+        for (const spelling of [path, path.replaceAll('.', '%2E'), path.replace('%2C', ',')]) {
+          const { status, html } = await page(spelling);
+          assert.equal(status, 200, spelling);
+          assert.equal(canonical(html), `https://highforthis.com${path}`);
+        }
+      }
+      for (const { operationName, variables } of operations) {
+        if (operationName === 'Artist') assert.equal(variables.slug, slug);
+      }
+    }
+  });
+
   it('counts and lists every show attended, past the first page', async (t) => {
     const [first] = attended.edges;
     const later = {

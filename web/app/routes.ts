@@ -9,7 +9,8 @@ const pages = {
   manifest: get('/manifest.webmanifest'),
   posts: get('/posts'),
   post: get('/post/:slug'),
-  artist: get('/artist/:slug'),
+  // Two artists have a dot in their slugs, where a `:slug` would end: st.-vincent
+  artist: get('/artist/*slug'),
   venue: get('/venue/:slug'),
   podcast: route('/podcast', {
     index: get('/'),

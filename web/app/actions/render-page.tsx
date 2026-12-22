@@ -126,7 +126,11 @@ interface PageOptions {
 function pageMeta(context: AppContext, root: RootData, options: PageOptions): PageMeta {
   const site = siteUrl(context, root);
   const name = siteName(context, root);
-  const { pathname } = context.url;
+  // Spelled as the site's own links are: st%2E-vincent is st.-vincent
+  const pathname = context.url.pathname
+    .split('/')
+    .map((part) => encodeURIComponent(decodeURIComponent(part)))
+    .join('/');
   return {
     title: options.title || name,
     description: summarize(options.description),
