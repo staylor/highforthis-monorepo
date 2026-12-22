@@ -9,6 +9,7 @@ import { getApp } from '#/ui/app-context.tsx';
 import { PageHeader } from '#/ui/page-header.tsx';
 import { artworkUrl } from '#/ui/public/media.ts';
 import { colorTransition, displayType, md, srOnly, text } from '#/ui/public/styles.ts';
+import { Headliner } from '#/ui/shows/headliner.tsx';
 import { ShowsNav } from '#/ui/shows/nav.tsx';
 import { initials } from '#/ui/shows/utils.ts';
 
@@ -523,27 +524,7 @@ const boardRank = css({
   color: 'var(--muted)',
 });
 
-const boardArt = css({
-  gridArea: 'art',
-  width: '2.5rem',
-  height: '2.5rem',
-  borderRadius: '9999px',
-  objectFit: 'cover',
-  boxShadow: 'var(--shadow-sm)',
-});
-
-const boardMonogram = css({
-  gridArea: 'art',
-  display: 'grid',
-  placeItems: 'center',
-  width: '2.5rem',
-  height: '2.5rem',
-  borderRadius: '9999px',
-  backgroundColor: 'light-dark(rgb(229 0 130 / 0.08), rgb(229 0 130 / 0.16))',
-  ...text.xs,
-  fontWeight: 800,
-  color: 'var(--pink-text)',
-});
+const boardArt = css({ gridArea: 'art', display: 'grid' });
 
 const boardName = css({ gridArea: 'name', minWidth: 0 });
 
@@ -597,7 +578,6 @@ function Leaderboard(handle: Handle<{ leaders: Leader[]; most: number; entity: S
         <ol mix={css({ display: 'grid', gap: '0.125rem' })}>
           {leaders.map((leader, index) => {
             const { entity, count, rank } = leader;
-            const artwork = artworkOf(entity);
             const where = place(entity);
             return (
               <li mix={boardRow}>
@@ -605,20 +585,9 @@ function Leaderboard(handle: Handle<{ leaders: Leader[]; most: number; entity: S
                   <span mix={srOnly}>{t('entity.stats.rank', { rank })}</span>
                   <span aria-hidden="true">{rank}</span>
                 </span>
-                {artwork?.url ? (
-                  <img
-                    mix={boardArt}
-                    src={artworkUrl(artwork.url, 80)}
-                    alt=""
-                    width={80}
-                    height={80}
-                    loading="lazy"
-                  />
-                ) : (
-                  <span mix={boardMonogram} aria-hidden="true">
-                    {initials(entity.name)}
-                  </span>
-                )}
+                <span mix={boardArt}>
+                  <Headliner show={{ artists: [entity] }} size="md" />
+                </span>
                 <span mix={boardName}>
                   <a
                     href={entityHref(pages, entity, type)}

@@ -1,6 +1,6 @@
 import { css, type Handle } from 'remix/component';
 
-import type { Locale } from '#/lib/locales.ts';
+import { monthOf } from '#/lib/month.ts';
 import type { HomeQuery } from '#/types/graphql.ts';
 
 import { getApp } from './app-context.tsx';
@@ -11,25 +11,6 @@ import { Headliner } from './shows/headliner.tsx';
 import { formatArtists, formatMonth, formatShowLink, formatSchedule } from './shows/utils.ts';
 
 type Shows = NonNullable<HomeQuery['shows']>;
-type Edges = Shows['edges'];
-
-function groupShowsByMonth(edges: Edges, locale: Locale) {
-  const groups: { key: string; label: string; shows: Edges }[] = [];
-  const seen = new Map<string, number>();
-
-  for (const edge of edges) {
-    const key = edge.node.schedule.localDate.slice(0, 7);
-
-    if (seen.has(key)) {
-      groups[seen.get(key)!].shows.push(edge);
-    } else {
-      seen.set(key, groups.length);
-      groups.push({ key, label: formatMonth(edge.node.schedule, locale), shows: [edge] });
-    }
-  }
-
-  return groups;
-}
 
 const monthHeading = css({ marginBottom: '0.75rem', ...label });
 
@@ -64,7 +45,7 @@ export function RecommendedShows(handle: Handle<{ shows: Shows }>) {
 
   return () => {
     const { shows } = handle.props;
-    const groups = groupShowsByMonth(shows.edges, locale);
+    const months = Map.groupBy(shows.edges, ({ node }) => monthOf(node.schedule.localDate));
 
     return (
       <section>
@@ -77,17 +58,17 @@ export function RecommendedShows(handle: Handle<{ shows: Shows }>) {
           <p mix={css({ ...text.sm, color: 'var(--muted)' })}>{t('shows.noRecommended')}</p>
         )}
         <div mix={css({ display: 'flex', flexDirection: 'column', gap: '2rem' })}>
-          {groups.map((group) => (
-            <div key={group.key}>
-              <h3 mix={monthHeading}>{group.label}</h3>
+          {Array.from(months.values(), (month) => (
+            <div>
+              <h3 mix={monthHeading}>{formatMonth(month[0].node.schedule, locale)}</h3>
               <div
                 mix={monthGrid}
                 style={{
-                  '--rows-sm': `repeat(${Math.ceil(group.shows.length / 2)}, auto)`,
-                  '--rows-lg': `repeat(${Math.ceil(group.shows.length / 3)}, auto)`,
+                  '--rows-sm': `repeat(${Math.ceil(month.length / 2)}, auto)`,
+                  '--rows-lg': `repeat(${Math.ceil(month.length / 3)}, auto)`,
                 }}
               >
-                {group.shows.map(({ node }) => {
+                {month.map(({ node }) => {
                   const date = formatSchedule(node.schedule, locale);
                   return (
                     <Link href={formatShowLink(node, locale)} mix={showCard}>

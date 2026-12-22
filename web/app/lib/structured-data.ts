@@ -1,19 +1,4 @@
-import type {
-  AudioObject,
-  BlogPosting,
-  BreadcrumbList,
-  GeoCoordinates,
-  MusicEvent,
-  MusicGroup,
-  MusicVenue,
-  Offer,
-  Organization,
-  PodcastEpisode,
-  PodcastSeries,
-  PostalAddress,
-  VideoObject,
-  WebSite,
-} from 'schema-dts';
+import type { Thing as SchemaThing } from 'schema-dts';
 
 import type { Pages } from '#/routes.ts';
 import { socialUrls } from '#/ui/social-icons.tsx';
@@ -28,27 +13,15 @@ export interface Thing {
   [property: string]: unknown;
 }
 
-/**
- * Compile-time property check against a schema-dts type, allowing omitted/falsy values that
- * `thing()` strips and nested `Thing` values built by `thing()`.
- */
-type SchemaProperties<TSchema> = TSchema extends { '@type': string }
-  ? {
-      [K in Exclude<keyof TSchema, '@type'>]?:
-        | TSchema[K]
-        | Thing
-        | Thing[]
-        | null
-        | undefined
-        | false
-        | '';
-    }
-  : never;
+/** A type's properties, each of which can be a thing made here, or nothing for `thing()` to drop. */
+type Properties<Schema> = {
+  [K in Exclude<keyof Schema, '@type'>]?: Schema[K] | Thing | Thing[] | null | false | '';
+};
 
 /** A thing of a type, without the properties nothing is known for: no value, or an empty one. */
-function thing<TSchema extends { '@type': string }>(
-  type: TSchema['@type'],
-  properties: SchemaProperties<TSchema>
+function thing<Type extends Exclude<SchemaThing, string>['@type']>(
+  type: Type,
+  properties: Properties<Extract<SchemaThing, { '@type': Type }>>
 ): Thing {
   const known = Object.entries(properties as Record<string, unknown>).filter(
     ([, value]) =>
@@ -71,7 +44,7 @@ const organizationId = (site: string) => `${site}/#organization`;
  * has this beside it, and refers to it.
  */
 export const organization = (site: string, name: string) =>
-  thing<Extract<Organization, { '@type': 'Organization' }>>('Organization', {
+  thing('Organization', {
     '@id': organizationId(site),
     name,
     url: `${site}/`,
@@ -84,7 +57,7 @@ export const website = (
   site: string,
   { name, description, language }: { name: string; description?: string; language?: string | null }
 ) =>
-  thing<Extract<WebSite, { '@type': 'WebSite' }>>('WebSite', {
+  thing('WebSite', {
     '@id': `${site}/#website`,
     name,
     url: `${site}/`,
@@ -98,7 +71,7 @@ export const website = (
  * Videos, then the video. The last is the page itself.
  */
 export const breadcrumbs = (site: string, crumbs: { name: string; path: string }[]) =>
-  thing<Extract<BreadcrumbList, { '@type': 'BreadcrumbList' }>>('BreadcrumbList', {
+  thing('BreadcrumbList', {
     itemListElement: crumbs.map(({ name, path }, index) => ({
       '@type': 'ListItem' as const,
       position: index + 1,
@@ -135,12 +108,12 @@ export function musicVenue(site: string, pages: Pages, venue: Venue, image?: str
   const hasAddress = Boolean(streetAddress || city || state || postalCode);
   const hasPlace =
     typeof coordinates?.latitude === 'number' && typeof coordinates.longitude === 'number';
-  return thing<Extract<MusicVenue, { '@type': 'MusicVenue' }>>('MusicVenue', {
+  return thing('MusicVenue', {
     name: venue.name,
     url: `${site}${pages.venue.href({ slug: venue.slug })}`,
     address:
       hasAddress &&
-      thing<Extract<PostalAddress, { '@type': 'PostalAddress' }>>('PostalAddress', {
+      thing('PostalAddress', {
         streetAddress,
         addressLocality: city,
         addressRegion: state,
@@ -148,7 +121,7 @@ export function musicVenue(site: string, pages: Pages, venue: Venue, image?: str
       }),
     geo:
       hasPlace &&
-      thing<Extract<GeoCoordinates, { '@type': 'GeoCoordinates' }>>('GeoCoordinates', {
+      thing('GeoCoordinates', {
         latitude: coordinates.latitude,
         longitude: coordinates.longitude,
       }),
@@ -167,7 +140,7 @@ interface Artist {
 
 /** An artist, as who's playing a show or on their own page. A group can be one musician. */
 export const musicGroup = (site: string, pages: Pages, artist: Artist, image?: string) =>
-  thing<Extract<MusicGroup, { '@type': 'MusicGroup' }>>('MusicGroup', {
+  thing('MusicGroup', {
     name: artist.name,
     url: `${site}${pages.artist.href({ slug: artist.slug })}`,
     image,
@@ -220,7 +193,7 @@ export const musicEvent = (
   show: Show,
   { name, description, image }: { name: string; description?: string; image?: string }
 ) =>
-  thing<Extract<MusicEvent, { '@type': 'MusicEvent' }>>('MusicEvent', {
+  thing('MusicEvent', {
     name,
     description,
     url: `${site}${pages.shows.show.href({ id: show.id })}`,
@@ -232,7 +205,7 @@ export const musicEvent = (
     image,
     offers:
       show.url &&
-      thing<Extract<Offer, { '@type': 'Offer' }>>('Offer', {
+      thing('Offer', {
         url: show.url,
       }),
   });
@@ -253,7 +226,7 @@ export function blogPosting(
 ) {
   const url = `${site}${pages.post.href({ slug: post.slug })}`;
   const publisher = { '@id': organizationId(site) };
-  return thing<Extract<BlogPosting, { '@type': 'BlogPosting' }>>('BlogPosting', {
+  return thing('BlogPosting', {
     headline: post.title,
     description,
     image,
@@ -277,7 +250,7 @@ interface Video {
 
 /** A video: its pictures, widest first, when it was published, and its player on YouTube. */
 export const videoObject = (site: string, pages: Pages, video: Video, description?: string) =>
-  thing<Extract<VideoObject, { '@type': 'VideoObject' }>>('VideoObject', {
+  thing('VideoObject', {
     name: video.title,
     description,
     thumbnailUrl: video.thumbnails.toSorted((a, b) => b.width - a.width).map(({ url }) => url),
@@ -294,7 +267,7 @@ interface Series {
 
 /** The podcast: its name, what it's about, and its feed. */
 export const podcastSeries = (site: string, pages: Pages, series: Series, image?: string) =>
-  thing<Extract<PodcastSeries, { '@type': 'PodcastSeries' }>>('PodcastSeries', {
+  thing('PodcastSeries', {
     name: series.title,
     description: series.description,
     url: `${site}${pages.podcast.index.href()}`,
@@ -321,7 +294,7 @@ export function podcastEpisode(
   }: { description?: string; audioUrl?: string; series?: Series | null }
 ) {
   const duration = episode.audio?.duration;
-  return thing<Extract<PodcastEpisode, { '@type': 'PodcastEpisode' }>>('PodcastEpisode', {
+  return thing('PodcastEpisode', {
     name: episode.title,
     description,
     url: `${site}${pages.podcast.show.href({ id: episode.id })}`,
@@ -329,7 +302,7 @@ export function podcastEpisode(
       typeof episode.date === 'number' ? new Date(episode.date).toISOString() : undefined,
     associatedMedia:
       audioUrl &&
-      thing<Extract<AudioObject, { '@type': 'AudioObject' }>>('AudioObject', {
+      thing('AudioObject', {
         contentUrl: audioUrl,
         // In whole seconds, as ISO 8601 writes a length of time
         duration: typeof duration === 'number' ? `PT${Math.round(duration)}S` : undefined,

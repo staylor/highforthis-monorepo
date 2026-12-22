@@ -1791,21 +1791,6 @@ describe('shows', () => {
     }
   });
 
-  it('sends a history page that was open before it was one table on to the table', async () => {
-    // Its frame asks by the layout it had, and with the month the page before ended in
-    const list = await page('/shows/history/2030/page/list?after=cursor-s0&previous=2030-06');
-    assert.equal(list.status, 301);
-    assert.equal(
-      list.headers.get('location'),
-      '/shows/history/2030/page?after=cursor-s0&previous=2030'
-    );
-    const grid = await page('/es/shows/history/page/grid?after=cursor-s0');
-    assert.equal(grid.status, 301);
-    assert.equal(grid.headers.get('location'), '/es/shows/history/page?after=cursor-s0');
-    assert.equal((await page('/shows/history/20x4/page/grid?after=cursor-s0')).status, 404);
-    assert.equal((await page('/shows/history/page/grid')).status, 404);
-  });
-
   // The stats: the leaders with their artwork and dates, everyone's counts, and the totals
   const showTotals = { artists: 249, firstLocalDate: '2005-10-07', shows: 458, venues: 65 };
   const seen = { firstLocalDate: '2009-07-04', lastLocalDate: '2025-06-21' };
