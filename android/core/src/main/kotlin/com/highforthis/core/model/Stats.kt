@@ -2,7 +2,6 @@ package com.highforthis.core.model
 
 import com.highforthis.api.ShowStatsQuery
 import com.highforthis.api.fragment.Artwork_artwork
-import com.highforthis.api.fragment.StatsLeader_stat
 import com.highforthis.api.fragment.StatsLineup_stat
 import java.util.Locale
 import kotlin.math.max
@@ -129,11 +128,14 @@ data class StatsBoard(
         }
 
         fun build(
+            data: ShowStatsQuery.Data,
             subject: StatsSubject,
-            leaderStats: List<StatsLeader_stat>,
-            everyoneStats: List<StatsLineup_stat>,
-            limit: Int = DEFAULT_LEADER_LIMIT,
         ): StatsBoard {
+            val (leaderStats, everyoneStats) =
+                when (subject) {
+                    StatsSubject.ARTISTS -> data.artistLeaders.map { it.statsLeader_stat } to data.artists.map { it.statsLineup_stat }
+                    StatsSubject.VENUES -> data.venueLeaders.map { it.statsLeader_stat } to data.venues.map { it.statsLineup_stat }
+                }
             val lineup =
                 everyoneStats.mapNotNull { stat ->
                     stat.toEntity(subject)?.let { StatsLineupEntry(it, stat.count) }
@@ -147,7 +149,7 @@ data class StatsBoard(
 
             val counts = lineup.map { it.count }
             val computedRanks = ranks(counts)
-            val cutoff = min(leaderCount(counts, limit), leaderStats.size)
+            val cutoff = min(leaderCount(counts), leaderStats.size)
 
             val leaders =
                 lineup.take(cutoff).mapIndexed { index, entry ->

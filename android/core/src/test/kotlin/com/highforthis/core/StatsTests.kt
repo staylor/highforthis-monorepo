@@ -57,12 +57,7 @@ class StatsTests {
             assertEquals(4, totals.venues)
             assertEquals(2019, totals.firstYear)
 
-            val artistBoard =
-                StatsBoard.build(
-                    subject = StatsSubject.ARTISTS,
-                    leaderStats = data.artistLeaders.map { it.statsLeader_stat },
-                    everyoneStats = data.artists.map { it.statsLineup_stat },
-                )
+            val artistBoard = StatsBoard.build(data, StatsSubject.ARTISTS)
             assertEquals(19, artistBoard.leaders.size)
             assertEquals(12, artistBoard.maxCount)
             assertTrue(artistBoard.leaders[0].isPodium)
@@ -79,12 +74,7 @@ class StatsTests {
             assertEquals(1, artistBoard.tiers[1].count)
             assertEquals(2, artistBoard.tiers[1].entries.size)
 
-            val venueBoard =
-                StatsBoard.build(
-                    subject = StatsSubject.VENUES,
-                    leaderStats = data.venueLeaders.map { it.statsLeader_stat },
-                    everyoneStats = data.venues.map { it.statsLineup_stat },
-                )
+            val venueBoard = StatsBoard.build(data, StatsSubject.VENUES)
             assertEquals(4, venueBoard.leaders.size)
             assertTrue(venueBoard.tiers.isEmpty())
             assertEquals("Brooklyn, NY", venueBoard.leaders[0].place)

@@ -860,26 +860,7 @@ fun TvStatsScreen(
 
                 else -> {
                     val totals = remember(data.showTotals) { StatsTotals.from(data.showTotals) }
-                    val board =
-                        remember(data, subject) {
-                            when (subject) {
-                                StatsSubject.ARTISTS -> {
-                                    StatsBoard.build(
-                                        subject = StatsSubject.ARTISTS,
-                                        leaderStats = data.artistLeaders.map { it.statsLeader_stat },
-                                        everyoneStats = data.artists.map { it.statsLineup_stat },
-                                    )
-                                }
-
-                                StatsSubject.VENUES -> {
-                                    StatsBoard.build(
-                                        subject = StatsSubject.VENUES,
-                                        leaderStats = data.venueLeaders.map { it.statsLeader_stat },
-                                        everyoneStats = data.venues.map { it.statsLineup_stat },
-                                    )
-                                }
-                            }
-                        }
+                    val board = remember(data, subject) { StatsBoard.build(data, subject) }
                     val locale = LocalLocale.current.platformLocale
                     val numberFormat = remember(locale) { LocaleFormats.integerFormat(locale) }
 

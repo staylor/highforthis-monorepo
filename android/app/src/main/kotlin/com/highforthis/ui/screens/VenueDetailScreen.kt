@@ -24,7 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLocale
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -37,7 +36,6 @@ import com.highforthis.core.api.ShowKind
 import com.highforthis.core.config.WebUrls
 import com.highforthis.core.model.Directions
 import com.highforthis.core.model.QueryState
-import com.highforthis.core.model.headline
 import com.highforthis.ui.Route
 import com.highforthis.ui.components.BackButton
 import com.highforthis.ui.components.DetailHeader
@@ -140,41 +138,6 @@ fun VenueDetailScreen(
                         val coords = venue.coordinates
                         val hasCoords = Directions.hasValidCoordinates(coords?.latitude, coords?.longitude)
                         val websiteUrl = remember(venue.website) { WebUrls.parseWebUrl(venue.website) }
-                        val upcomingShows =
-                            remember(snapshot.data?.shows) {
-                                snapshot.data
-                                    ?.shows
-                                    ?.datedShowsSection_shows
-                                    ?.edges
-                                    ?.map { it.node.showList_show }
-                                    .orEmpty()
-                            }
-                        val upcomingHasMore =
-                            snapshot.data
-                                ?.shows
-                                ?.datedShowsSection_shows
-                                ?.pageInfo
-                                ?.hasNextPage == true
-                        val attendedShows =
-                            remember(snapshot.data?.attended) {
-                                snapshot.data
-                                    ?.attended
-                                    ?.datedShowsSection_shows
-                                    ?.edges
-                                    ?.map { it.node.showList_show }
-                                    .orEmpty()
-                            }
-                        val attendedHasMore =
-                            snapshot.data
-                                ?.attended
-                                ?.datedShowsSection_shows
-                                ?.pageInfo
-                                ?.hasNextPage == true
-                        val attendedCount = snapshot.data?.attended?.count ?: attendedShows.size
-
-                        val upcomingTitle = stringResource(R.string.recommended_shows)
-                        val attendedTitle = stringResource(R.string.attended)
-                        val attendedNote = pluralStringResource(R.plurals.show_count, attendedCount, attendedCount)
 
                         LazyColumn(
                             state = listState,
@@ -244,47 +207,20 @@ fun VenueDetailScreen(
                             }
 
                             datedShowsSection(
-                                sectionTitle = upcomingTitle,
-                                sectionNote = null,
-                                shows = upcomingShows,
-                                hasNextPage = upcomingHasMore,
+                                section = snapshot.data?.shows?.datedShowsSection_shows,
                                 filter = ShowFilter(kind = ShowKind.UPCOMING, venue = slug),
-                                viewAllTag = "view-all-upcoming",
-                                onShowClick = { show ->
-                                    onNavigate(Route.ShowDetail(id = show.id, title = show.headline))
-                                },
-                                onViewAllClick = {
-                                    onNavigate(
-                                        Route.ShowsFiltered(
-                                            filter = ShowFilter(kind = ShowKind.UPCOMING, venue = slug),
-                                            headerName = venue.name,
-                                        ),
-                                    )
-                                },
-                                keyPrefix = "venue-upcoming",
+                                headerName = venue.name,
                                 locale = locale,
+                                onNavigate = onNavigate,
                             )
 
                             datedShowsSection(
-                                sectionTitle = attendedTitle,
-                                sectionNote = attendedNote,
-                                shows = attendedShows,
-                                hasNextPage = attendedHasMore,
+                                section = snapshot.data?.attended?.datedShowsSection_shows,
                                 filter = ShowFilter(kind = ShowKind.HISTORY, venue = slug),
-                                viewAllTag = "view-all-history",
-                                onShowClick = { show ->
-                                    onNavigate(Route.ShowDetail(id = show.id, title = show.headline))
-                                },
-                                onViewAllClick = {
-                                    onNavigate(
-                                        Route.ShowsFiltered(
-                                            filter = ShowFilter(kind = ShowKind.HISTORY, venue = slug),
-                                            headerName = venue.name,
-                                        ),
-                                    )
-                                },
-                                keyPrefix = "venue-attended",
+                                headerName = venue.name,
                                 locale = locale,
+                                onNavigate = onNavigate,
+                                count = snapshot.data?.attended?.count,
                             )
                         }
                     }
