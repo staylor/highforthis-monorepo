@@ -67,7 +67,7 @@ export const router = createRouter({
     serverTiming(),
     timed('rejectProbes', rejectProbes()),
     // Brotli's default quality, 11, takes 30-70ms a page. 5 takes under half a millisecond, and
-    // its output is about 10% larger.
+    // its output is about 10% larger. What never changes is compressed ahead (vendorBundles()).
     timed(
       'compression',
       compression({ brotli: { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } } })

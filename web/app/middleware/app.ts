@@ -1,5 +1,10 @@
+import { readFile } from 'node:fs/promises';
+import { promisify } from 'node:util';
+import { brotliCompress } from 'node:zlib';
+
 import { createFetchProxy } from 'remix/fetch-proxy';
 import { openLazyFile } from 'remix/fs';
+import { AcceptEncoding } from 'remix/headers/accept-encoding';
 import { createFileResponse } from 'remix/response/file';
 import { createRedirectResponse } from 'remix/response/redirect';
 import { createContextKey, type Middleware, type RequestContext } from 'remix/router';
@@ -15,18 +20,38 @@ import { pagesIn, type Pages } from '#/routes.ts';
 import { sameOrigin } from './admin.ts';
 
 const vendorFiles = new Map([...openObserveBundleFiles, ...mapLibraryFiles]);
+const compressedFiles = new Map<string, File>();
+
+/**
+ * Compresses the vendor files with Brotli's best quality. It takes seconds, and the CDN keeps the
+ * copy it's first sent for a year, so the server does it as it starts, not at a reader's request.
+ */
+export async function compressVendorFiles() {
+  for (const path of vendorFiles.values()) {
+    const { name, type, lastModified } = openLazyFile(path);
+    const bytes = await promisify(brotliCompress)(await readFile(path));
+    compressedFiles.set(path, new File([bytes], name, { type, lastModified }));
+  }
+}
 
 /** Serves the OpenObserve SDK's bundle and MapLibre, and only those files, from their packages. */
 export function vendorBundles(): Middleware {
-  return (context, next) => {
+  return async (context, next) => {
     const path = vendorFiles.get(context.url.pathname);
-    const { method } = context.request;
+    const { method, headers } = context.request;
     if (!path || (method !== 'GET' && method !== 'HEAD')) {
       return next();
     }
-    return createFileResponse(openLazyFile(path), context.request, {
+    const acceptsBrotli = AcceptEncoding.from(headers.get('accept-encoding')).accepts('br');
+    const compressed = acceptsBrotli ? compressedFiles.get(path) : undefined;
+    const response = await createFileResponse(compressed ?? openLazyFile(path), context.request, {
       cacheControl: 'public, max-age=31536000, immutable',
     });
+    if (compressed && response.ok) {
+      response.headers.set('Content-Encoding', 'br');
+      response.headers.set('Vary', 'Accept-Encoding');
+    }
+    return response;
   };
 }
 

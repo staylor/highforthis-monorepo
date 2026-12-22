@@ -1,3 +1,5 @@
+import { brotliDecompressSync, gunzipSync } from 'node:zlib';
+
 import * as assert from 'remix/assert';
 import { describe, it, type TestContext } from 'remix/test';
 
@@ -6,6 +8,7 @@ import { testSecret, testSession } from '#/lib/admin/session.fixtures.ts';
 import { graphqlHost } from '#/lib/graphql.ts';
 import { mapLibrary, mapLibraryFiles } from '#/lib/maplibre-bundle.ts';
 import { openObserveBundleFiles, openObserveScript } from '#/lib/openobserve-bundle.ts';
+import { compressVendorFiles } from '#/middleware/app.ts';
 import { router } from '#/router.ts';
 import { routes } from '#/routes.ts';
 
@@ -396,6 +399,34 @@ describe('the map library', () => {
       );
       assert.equal(response.headers.get('cache-control'), 'public, max-age=31536000, immutable');
     }
+  });
+
+  it('has its files compressed ahead for a browser that takes Brotli', async () => {
+    await compressVendorFiles();
+    const request = (init?: RequestInit) =>
+      router.fetch(new Request(new URL(mapLibrary.stylesheet, origin), init));
+    const css = await (await request()).text();
+
+    const accepting = { 'accept-encoding': 'gzip, deflate, br, zstd' };
+    const small = await request({ headers: accepting });
+    assert.equal(small.headers.get('content-encoding'), 'br');
+    assert.match(small.headers.get('vary') ?? '', /accept-encoding/i);
+    assert.match(small.headers.get('content-type') ?? '', /^text\/css/);
+    const bytes = Buffer.from(await small.arrayBuffer());
+    assert.equal(small.headers.get('content-length'), String(bytes.byteLength));
+    assert.equal(brotliDecompressSync(bytes).toString(), css);
+
+    const head = await request({ method: 'HEAD', headers: accepting });
+    assert.equal(head.headers.get('content-length'), String(bytes.byteLength));
+    assert.equal(await head.text(), '');
+
+    const etag = small.headers.get('etag')!;
+    const again = await request({ headers: { ...accepting, 'if-none-match': etag } });
+    assert.equal(again.status, 304);
+
+    const gzip = await request({ headers: { 'accept-encoding': 'gzip' } });
+    assert.equal(gzip.headers.get('content-encoding'), 'gzip');
+    assert.equal(gunzipSync(Buffer.from(await gzip.arrayBuffer())).toString(), css);
   });
 
   it('serves nothing else from its package', async (t) => {
