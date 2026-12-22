@@ -11,7 +11,9 @@ import androidx.wear.protolayout.material3.card
 import androidx.wear.protolayout.material3.primaryLayout
 import androidx.wear.protolayout.material3.text
 import androidx.wear.protolayout.material3.textEdgeButton
+import androidx.wear.protolayout.modifiers.LayoutModifier
 import androidx.wear.protolayout.modifiers.clickable
+import androidx.wear.protolayout.modifiers.clip
 import androidx.wear.protolayout.types.LayoutColor
 import androidx.wear.protolayout.types.layoutString
 import androidx.wear.tiles.Material3TileService
@@ -105,6 +107,8 @@ class NextShowTileService :
             mainSlot = {
                 card(
                     onClick = open("open-next-show", WatchShowLink.buildUri(id = show?.id, title = show?.title)),
+                    // The card is as small as its words, and its round corners would cut off the last line's ends.
+                    modifier = LayoutModifier.clip(shapes.none),
                 ) {
                     if (show != null) {
                         column(
