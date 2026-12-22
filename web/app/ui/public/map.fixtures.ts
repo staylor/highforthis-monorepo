@@ -108,6 +108,9 @@ export const pointer = (view: View, type: string, init: PointerEventInit = {}) =
       )
   );
 
+/** Long enough for a mouse that's still over the preview to be resting on it */
+export const rested = () => new Promise((resolve) => setTimeout(resolve, 200));
+
 /** The map is in the page from when it's asked for, hidden under the preview until it's drawn. */
 export const asked = (view: View) => view.$('[inert]') !== null;
 

@@ -13,6 +13,7 @@ import {
   pointer,
   renderMap,
   renderReady,
+  rested,
   until,
 } from './map.fixtures.ts';
 import {
@@ -110,8 +111,9 @@ describe('ShowsMap', () => {
     document.documentElement.classList.remove('dark');
     await until(() => view.$('img')?.getAttribute('src') === preview.light.desktop);
 
-    // A pointer moving over the map upgrades it, keeping the preview until load
+    // A pointer resting on the map upgrades it, keeping the preview until load
     await pointer(view, 'pointermove');
+    await rested();
     assert.equal(asked(view), true);
     const drawn = await drawnMap();
     assert.ok(view.$('img'));
