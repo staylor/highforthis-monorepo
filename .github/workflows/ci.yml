@@ -69,7 +69,6 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: '.nvmrc'
-          cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       # Fails when the schema or an operation changed without regenerating the TypeScript types,
@@ -116,7 +115,6 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: '.nvmrc'
-          cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
       # The same steps as `pnpm db:setup`. pg_restore runs in the Postgres container, so its
       # version matches the server's, whatever the runner has installed.
