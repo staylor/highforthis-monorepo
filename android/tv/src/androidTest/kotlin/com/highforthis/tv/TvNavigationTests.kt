@@ -34,6 +34,8 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.requestFocus
 import androidx.core.content.edit
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -494,6 +496,19 @@ class TvNavigationTests {
 
         device.pressDPadCenter()
         composeRule.waitUntil(10_000L) { keyboard.isAcceptingText }
+
+        // One that's still opening on a slow device takes the next test's first press.
+        composeRule.waitUntil(10_000L) { keyboardIsShown() }
+        device.pressBack()
+        composeRule.waitUntil(10_000L) { !keyboardIsShown() }
+    }
+
+    private fun keyboardIsShown(): Boolean {
+        var shown = false
+        checkNotNull(scenario).onActivity { activity ->
+            shown = ViewCompat.getRootWindowInsets(activity.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+        }
+        return shown
     }
 
     @Test
