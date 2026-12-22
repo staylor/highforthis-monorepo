@@ -54,7 +54,7 @@ export const assets = createAssetServer({
   // Every npm package that browser code imports, including transitive ones, must be
   // listed, and (under pnpm) be a direct dependency so it resolves from the app root. Each
   // module served gets an import map entry on every page, so large libraries are better
-  // loaded as prebuilt bundles, as the OpenObserve SDKs are (lib/openobserve-bundles.ts).
+  // loaded as prebuilt bundles, as the OpenObserve SDK is (lib/openobserve-bundle.ts).
   allowPackages: ['remix', '@simplewebauthn/browser', ...lexicalPackages],
   // Tests, and what only tests use, such as the editor's (app/ui/admin/public/editor/*.fixtures.ts)
   denyFiles: ['app/**/*.test.*', 'app/**/*.fixtures.*'],

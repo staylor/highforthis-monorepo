@@ -1,19 +1,19 @@
-// Starting the analytics SDKs. It runs in a browser (`pnpm test:browser`), since the SDKs load as
-// scripts and name views for the page's location.
+// Starting the analytics SDK. It runs in a browser (`pnpm test:browser`), since the SDK loads as a
+// script and names views for the page's location.
 import * as assert from 'remix/assert';
 import { describe, it, type TestContext } from 'remix/test';
 
 import type { OpenObserveRumConfig } from '#/lib/rum.ts';
 
 import { trackViews } from './rum-views.ts';
-import { sdkGlobals, startRum } from './rum.ts';
+import { startRum } from './rum.ts';
 
-// The SDK bundles load as this script, which does nothing: each test puts stand-ins for the SDKs
-// in their globals itself
+// The SDK loads as this script, which does nothing: each test puts a stand-in for the SDK in its
+// global itself
 const emptyScript = URL.createObjectURL(new Blob([''], { type: 'text/javascript' }));
 
 const config: OpenObserveRumConfig = {
-  scripts: { rum: emptyScript, logs: emptyScript },
+  script: emptyScript,
   applicationId: 'application',
   clientToken: 'token',
   site: 'openobserve.example',
@@ -27,25 +27,23 @@ const config: OpenObserveRumConfig = {
   traceSampleRate: 0,
 };
 
-/** Stand-ins for the SDKs. The RUM one keeps the names of the views it's asked to start. */
-function standInSdks(t: TestContext) {
+/** A stand-in for the SDK, which keeps the names of the views it's asked to start. */
+function standInSdk(t: TestContext) {
   const views: string[] = [];
-  window[sdkGlobals.rum] = {
+  window.O2_RUM = {
     init() {},
     startView: ({ name }: { name: string }) => views.push(name),
     startSessionReplayRecording() {},
   } as unknown as Window['O2_RUM'];
-  window[sdkGlobals.logs] = { init() {} } as unknown as Window['O2_LOGS'];
   t.after(() => {
-    delete window[sdkGlobals.rum];
-    delete window[sdkGlobals.logs];
+    delete window.O2_RUM;
   });
   return views;
 }
 
 describe('startRum', () => {
   it('starts a view of the page the visit started on', async (t) => {
-    const views = standInSdks(t);
+    const views = standInSdk(t);
 
     await startRum(
       config,
@@ -56,7 +54,7 @@ describe('startRum', () => {
   });
 
   it('replays every view in order and records subsequent navigations once', async (t) => {
-    const views = standInSdks(t);
+    const views = standInSdk(t);
     const navigation = new EventTarget();
     let path = '/a';
     const tracker = trackViews(navigation, () => path);

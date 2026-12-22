@@ -3,22 +3,14 @@ import { readFileSync } from 'node:fs';
 import * as assert from 'remix/assert';
 import { describe, it } from 'remix/test';
 
-import { sdkGlobals } from '#/actions/public/rum.ts';
-
-import { openObserveBundleFiles, openObserveScripts } from './openobserve-bundles.ts';
+import { openObserveBundleFiles, openObserveScript } from './openobserve-bundle.ts';
 import { getOpenObserveRumConfig } from './rum.ts';
 
-describe('OpenObserve SDK bundles', () => {
-  // startRum reads these globals once the bundles load, and gives up without them
-  it('set the globals startRum reads', () => {
-    for (const name of ['rum', 'logs'] as const) {
-      const file = openObserveBundleFiles.get(openObserveScripts[name]);
-      assert.ok(file, `Nothing is served at ${openObserveScripts[name]}`);
-      assert.ok(
-        readFileSync(file, 'utf8').includes(`"${sdkGlobals[name]}"`),
-        `${openObserveScripts[name]} doesn't set window.${sdkGlobals[name]}`
-      );
-    }
+describe('the OpenObserve SDK bundle', () => {
+  it('sets the global startRum reads', () => {
+    const file = openObserveBundleFiles.get(openObserveScript);
+    assert.ok(file, `Nothing is served at ${openObserveScript}`);
+    assert.match(readFileSync(file, 'utf8'), /"O2_RUM"/);
   });
 });
 
@@ -36,7 +28,7 @@ describe('OpenObserve RUM configuration', () => {
         NODE_ENV: 'test',
       }),
       {
-        scripts: openObserveScripts,
+        script: openObserveScript,
         applicationId: 'highforthis-web',
         clientToken: 'client-token',
         site: 'localhost:5080',

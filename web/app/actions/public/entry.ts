@@ -56,7 +56,7 @@ window.navigation?.addEventListener('navigateerror', markHydrated);
 
 announcePages(window.navigation);
 
-// The analytics SDKs weigh more than the site's own scripts, so they load once the page has and
+// The analytics SDK weighs more than the site's own scripts, so it loads once the page has and
 // the browser is idle, rather than compete with the page for the network and the main thread. The
 // first view is still timed from the start of the visit, from the timings the browser keeps.
 const rumConfig = window.__OPENOBSERVE_RUM__;

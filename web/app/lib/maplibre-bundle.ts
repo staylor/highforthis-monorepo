@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import type { SiteTFunction } from '#/lib/i18n.ts';
 import type { MapWords } from '#/ui/public/map.tsx';
 
-// MapLibre draws the site's maps. Like the OpenObserve SDKs (openobserve-bundles.ts), the browser
+// MapLibre draws the site's maps. Like the OpenObserve SDK (openobserve-bundle.ts), the browser
 // loads its prebuilt files as they are, and only once there's a map to draw: the asset server
 // would add it to every page's import map. The version is in the URL, so the files can be cached
 // for good.
