@@ -6,11 +6,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -64,7 +61,6 @@ import com.highforthis.core.api.ShowFilter
 import com.highforthis.core.api.ShowKind
 import com.highforthis.core.model.ArtworkTemplate
 import com.highforthis.core.model.DateFormats
-import com.highforthis.core.model.Directions
 import com.highforthis.core.model.QueryState
 import com.highforthis.core.model.ShowMonth
 import com.highforthis.core.model.headline
@@ -742,8 +738,6 @@ fun TvVenueDetailScreen(
                 }
 
                 venue != null -> {
-                    val coords = venue.coordinates
-                    val hasCoords = Directions.hasValidCoordinates(coords?.latitude, coords?.longitude)
                     val upcomingShows =
                         remember(snapshot.data?.shows) {
                             snapshot.data
@@ -792,12 +786,7 @@ fun TvVenueDetailScreen(
                                     horizontalArrangement = Arrangement.spacedBy(28.dp),
                                     verticalAlignment = Alignment.Top,
                                 ) {
-                                    if (hasCoords) {
-                                        TvVenueStaticMap(
-                                            latitude = coords!!.latitude!!,
-                                            longitude = coords.longitude!!,
-                                        )
-                                    }
+                                    venue.mapPreviewPath?.let { TvVenueMap(it) }
                                     TvDetailHeader(
                                         eyebrow = stringResource(R.string.venue),
                                         title = venue.name,

@@ -404,6 +404,7 @@ private class FixtureInterceptor(
                 put("latitude", 40.719)
                 put("longitude", -73.938)
             }
+            put("mapPreviewPath", "maps/venue/v1/40.71900,-73.93800")
         }
 
     private fun videoJson(index: Int): JsonObject =

@@ -270,6 +270,17 @@
         }
       }
     },
+    "openMapTiles": {
+      "note": "The other credit under a venue map, for the shapes of its streets. The TV names the site, as it can't link to it.",
+      "en": "© OpenMapTiles",
+      "translate": false,
+      "apple": false,
+      "reword": {
+        "tv": {
+          "en": "© OpenMapTiles.org"
+        }
+      }
+    },
     "opensYouTube": {
       "en": "Opens on YouTube",
       "es": "Se abre en YouTube",

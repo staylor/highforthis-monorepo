@@ -192,6 +192,7 @@ fun VenueDetailScreen(
                                                     address = venue.address,
                                                     latitude = coords!!.latitude!!,
                                                     longitude = coords.longitude!!,
+                                                    previewPath = venue.mapPreviewPath,
                                                     modifier = heroMod,
                                                 )
                                             }
