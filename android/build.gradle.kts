@@ -47,11 +47,28 @@ subprojects {
     plugins.withId("com.android.application") {
         extensions.configure<ApplicationExtension> {
             // The catalog's languages: the libraries' own strings come in over 80
+            val localesConfig = rootDir.resolve("core/src/main/res/xml/locales_config.xml").readText()
             androidResources.localeFilters +=
-                fileTree(rootDir.resolve("core/src/main/res")) { include("values-*/strings.xml") }
-                    .map { it.parentFile.name.removePrefix("values-") }
-            // OkHttp reads the public suffix list only for cookies: it has to come back with a CookieJar
-            androidResources.ignoreAssetsPatterns += "PublicSuffixDatabase.list"
+                Regex("""android:name="([^"]+)"""")
+                    .findAll(localesConfig)
+                    .map { it.groupValues[1] }
+                    .toList()
+            // OkHttp reads the public suffix list only for cookies: it has to come back with a CookieJar.
+            // Any entry here replaces AGP's built-in ignore list, so the defaults stay with it.
+            androidResources.ignoreAssetsPatterns +=
+                listOf(
+                    "!.svn",
+                    "!.git",
+                    "!.ds_store",
+                    "!*.scc",
+                    ".*",
+                    "<dir>_*",
+                    "!CVS",
+                    "!thumbs.db",
+                    "!picasa.ini",
+                    "!*~",
+                    "!PublicSuffixDatabase.list",
+                )
             packaging.resources.excludes +=
                 setOf(
                     "/META-INF/{AL2.0,LGPL2.1}",

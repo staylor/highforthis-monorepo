@@ -86,8 +86,11 @@ class PodcastPlaybackService : MediaLibraryService() {
                 arrayOf(
                     FlacExtractor(),
                     WavExtractor(),
-                    Mp4Extractor(SubtitleParser.Factory.UNSUPPORTED),
-                    FragmentedMp4Extractor(SubtitleParser.Factory.UNSUPPORTED),
+                    Mp4Extractor(SubtitleParser.Factory.UNSUPPORTED, Mp4Extractor.FLAG_EMIT_RAW_SUBTITLE_DATA),
+                    FragmentedMp4Extractor(
+                        SubtitleParser.Factory.UNSUPPORTED,
+                        FragmentedMp4Extractor.FLAG_EMIT_RAW_SUBTITLE_DATA,
+                    ),
                     OggExtractor(),
                     AdtsExtractor(AdtsExtractor.FLAG_ENABLE_CONSTANT_BITRATE_SEEKING),
                     Mp3Extractor(),
