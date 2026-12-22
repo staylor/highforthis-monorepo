@@ -46,12 +46,80 @@ struct CursorFeedTests {
             return cursor == nil ? Self.page(["a"], next: "page2") : Self.page(["b"])
         }
         await feed.load(2025)
-        await feed.loadMore()
         await feed.load(2025, refresh: true)
         await feed.loadMore()
 
-        #expect(requests.map(\.policy) == [.cacheFirst, .cacheFirst, .networkOnly, .networkOnly])
+        #expect(requests.map(\.policy) == [.cacheFirst, .networkOnly, .networkOnly])
         #expect(feed.items.map(\.id) == ["a", "b"])
+    }
+
+    @Test func `A refresh brings back the pages the list had, and no more`() async {
+        var server = ["a", "b", "c"]
+        var requests: [Request] = []
+        let feed = Feed { filter, cursor, policy in
+            requests.append(Request(filter: filter, cursor: cursor, policy: policy))
+            let index = cursor.flatMap(Int.init) ?? 0
+            return Self.page([server[index]], next: index + 1 < server.count ? String(index + 1) : nil)
+        }
+        await feed.load(2025)
+        await feed.loadMore()
+        server[0] = "new"
+        await feed.load(2025, refresh: true)
+
+        #expect(feed.items.map(\.id) == ["new", "b"])
+        #expect(requests.map(\.policy) == [.cacheFirst, .cacheFirst, .networkOnly, .networkOnly])
+        await feed.loadMore()
+        #expect(feed.items.map(\.id) == ["new", "b", "c"])
+
+        // One page is all there is now.
+        server = ["new"]
+        await feed.load(2025, refresh: true)
+        #expect(feed.items.map(\.id) == ["new"])
+        #expect(!feed.hasNextPage)
+        #expect(requests.count == 6)
+    }
+
+    @Test func `A refresh that fails on a later page keeps the rows, and Retry starts it again`() async {
+        var requests = 0
+        let feed = Feed { _, cursor, _ in
+            requests += 1
+            if requests == 4 { throw Failure() }
+            let age = requests < 4 ? "old" : "new"
+            return cursor == nil ? Self.page(["\(age) a"], next: "page2") : Self.page(["\(age) b"])
+        }
+        await feed.load(2025)
+        await feed.loadMore()
+        await feed.load(2025, refresh: true)
+        #expect(feed.items.map(\.id) == ["old a", "old b"])
+        #expect(feed.error is Failure)
+        await feed.retry()
+
+        #expect(feed.items.map(\.id) == ["new a", "new b"])
+        #expect(feed.error == nil)
+    }
+
+    @Test func `Changing filters during a refresh leaves its other pages behind`() async {
+        let refresh = Suspended<FeedPage<Item>>()
+        var requests: [Request] = []
+        let feed = Feed { filter, cursor, policy in
+            requests.append(Request(filter: filter, cursor: cursor, policy: policy))
+            if filter == 2025, policy == .networkOnly { return try await refresh.value() }
+            return cursor == nil ? Self.page(["\(filter) a"], next: "page2") : Self.page(["\(filter) b"])
+        }
+        await feed.load(2025)
+        await feed.loadMore()
+        let refreshing = Task { await feed.load(2025, refresh: true) }
+        await refresh.waitUntilStarted()
+        await feed.load(2019)
+        refresh.finish(.success(Self.page(["late"], next: "page2")))
+        await refreshing.value
+        #expect(feed.items.map(\.id) == ["2019 a"])
+        #expect(requests.count == 4)
+
+        // The new filter's list has one page, however many the last one's had.
+        await feed.load(2019, refresh: true)
+        #expect(feed.items.map(\.id) == ["2019 a"])
+        #expect(requests.count == 5)
     }
 
     @Test func `Changing filters discards late results`() async {
