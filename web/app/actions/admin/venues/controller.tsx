@@ -32,9 +32,6 @@ import {
   updateVenue,
 } from './data.ts';
 
-// Each form route has its own controller, since controller middleware doesn't apply to nested
-// route maps.
-
 const venues = routes.admin.venues;
 
 type VenueRow = NonNullable<VenuesAdminQuery['venues']>['edges'][number]['node'];

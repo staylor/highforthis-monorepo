@@ -257,7 +257,7 @@ interface SubmitFormArgs extends FormArgs, ParseFormOptions {
 }
 
 // One-shot flash parameters set by admin redirects; a fresh redirect clears any earlier ones
-const flashParams = [
+export const flashParams = [
   'added',
   'artistsCreated',
   'deleted',

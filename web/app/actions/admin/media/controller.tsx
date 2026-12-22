@@ -28,9 +28,8 @@ import { deleteMedia, loadMedia, loadMediaList, updateMedia } from './data.ts';
 const previewImage = css({ marginBlock: '0.625rem' });
 const player = css({ marginBlock: '0.625rem 1.25rem' });
 
-// The media list, upload and edit pages. Each route has its own controller, since controller
-// middleware doesn't apply to nested route maps. The album covers page is in album-covers.tsx, and
-// the pickers' JSON in picker.ts.
+// The media list, upload and edit pages. The album covers page is in album-covers.tsx, and the
+// pickers' JSON in picker.ts.
 
 const media = routes.admin.media;
 

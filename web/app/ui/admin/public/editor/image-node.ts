@@ -97,10 +97,6 @@ export default class ImageNode extends DecoratorNode<null> {
   updateDOM(): false {
     return false;
   }
-
-  decorate(): null {
-    return null;
-  }
 }
 
 export function $createImageNode(image: ImageUpload, size: string): ImageNode {

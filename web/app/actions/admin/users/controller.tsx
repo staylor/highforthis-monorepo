@@ -18,9 +18,6 @@ import { TitleCell } from '#/ui/admin/list-table.tsx';
 
 import { createUser, deleteUsers, loadUser, loadUsers, updateUser } from './data.ts';
 
-// Each form route has its own controller, since controller middleware doesn't apply to nested
-// route maps.
-
 const users = routes.admin.users;
 
 function userFields(): Field[] {

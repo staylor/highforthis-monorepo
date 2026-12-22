@@ -68,10 +68,10 @@ interface ListingsFormProps {
 const cell = { padding: '0.5rem 0.625rem', verticalAlign: 'top', ...text.sm };
 const cellStyle = css(cell);
 
-// Whether an artist is new to the data or already in it
 // "Hide added" stays as it's set from venue to venue, each of which is a page of its own
 const HIDE_ADDED = 'listingsHideAdded';
 
+// Whether an artist is new to the data or already in it
 const pill = css({
   borderRadius: '9999px',
   border: '1px solid var(--green-700)',

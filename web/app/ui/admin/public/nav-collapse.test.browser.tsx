@@ -48,33 +48,10 @@ function renderShell(t: TestContext, initialPath = '/admin/post') {
   const pageList = (href: string) => section(href).querySelector('ul') as HTMLUListElement;
   const wait = (ms: number) => view.act(() => new Promise((resolve) => setTimeout(resolve, ms)));
 
-  function pointerEnter(
-    target: Element,
-    relatedTarget: EventTarget | null = null,
-    pointerType = 'mouse'
-  ) {
-    target.dispatchEvent(
-      new PointerEvent('pointerover', {
-        bubbles: true,
-        pointerType,
-        relatedTarget,
-      })
-    );
-  }
-
-  function pointerLeave(
-    target: Element,
-    relatedTarget: EventTarget | null = null,
-    pointerType = 'mouse'
-  ) {
-    target.dispatchEvent(
-      new PointerEvent('pointerout', {
-        bubbles: true,
-        pointerType,
-        relatedTarget,
-      })
-    );
-  }
+  const pointer =
+    (type: 'pointerover' | 'pointerout') =>
+    (target: Element, relatedTarget: EventTarget | null = null, pointerType = 'mouse') =>
+      target.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType, relatedTarget }));
 
   return {
     view,
@@ -84,8 +61,8 @@ function renderShell(t: TestContext, initialPath = '/admin/post') {
     pageList,
     collapseButton: () => aside().querySelector('button[aria-expanded]') as HTMLButtonElement,
     wait,
-    pointerEnter,
-    pointerLeave,
+    pointerEnter: pointer('pointerover'),
+    pointerLeave: pointer('pointerout'),
     navigate(pathname: string) {
       admin.url = new URL(pathname, 'http://localhost');
       return view.act(() => view.root.render(tree()));
@@ -191,6 +168,13 @@ describe('AdminShell sidebar sub-item popovers', () => {
     await wait(110);
     assert.equal(podcastsList.matches(':popover-open'), true);
     assert.equal(showsList.matches(':popover-open'), false);
+
+    // Passing over a section without pages on the way out still closes it
+    const videosLink = sectionLink('/admin/video');
+    pointerLeave(podcastsLink, videosLink);
+    pointerEnter(videosLink, podcastsLink);
+    await wait(150);
+    assert.equal(podcastsList.matches(':popover-open'), false);
   });
 
   it('ignores touch pointers and closes an open popover when a sub-item is clicked', async (t) => {

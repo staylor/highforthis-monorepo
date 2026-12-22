@@ -41,9 +41,6 @@ import {
   updateShow,
 } from './data.ts';
 
-// Each form route has its own controller, since controller middleware doesn't apply to nested
-// route maps.
-
 const shows = routes.admin.shows;
 
 type ShowRow = NonNullable<ShowsAdminQuery['shows']>['edges'][number]['node'];

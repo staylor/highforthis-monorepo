@@ -33,9 +33,6 @@ import {
 
 const block = css({ display: 'block' });
 
-// Each form route has its own controller, since controller middleware doesn't apply to nested
-// route maps.
-
 const artists = routes.admin.artists;
 
 type ArtistRow = NonNullable<ArtistsAdminQuery['artists']>['edges'][number]['node'];

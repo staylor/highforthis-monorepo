@@ -34,9 +34,6 @@ import { merge, sm, text } from '#/ui/public/styles.ts';
 
 import { createPost, deletePosts, loadPost, loadPosts, updatePost } from './data.ts';
 
-// Each form route has its own controller, since controller middleware doesn't apply to nested
-// route maps.
-
 const posts = routes.admin.posts;
 
 type PostRow = NonNullable<PostsAdminQuery['posts']>['edges'][number]['node'];

@@ -92,6 +92,10 @@ const pageLink = css({
   '&[aria-current="page"]': { fontWeight: 600, color: 'var(--neutral-900)' },
 });
 
+// A section and its pages, which open beside it. Each section scopes the anchor's name to itself.
+const SECTION = '--section';
+const sectionItem = css({ anchorName: SECTION, anchorScope: SECTION });
+
 // A section's pages: inline under it while it's the current section, and a top-layer popover
 // beside the sidebar when another section is hovered (or any section in the collapsed rail).
 // Every rule is in this one style: each css() style is its own cascade layer, so a parent's style
@@ -119,13 +123,11 @@ const pageList = css({
     backgroundColor: '#fff',
     padding: '0.5rem',
     boxShadow: 'var(--shadow-xl)',
-    '@supports (position-area: block-end)': {
-      // Sits just past the labels in the expanded sidebar, and outside the rail when collapsed
-      marginInlineStart: '-4rem',
-      positionArea: 'inline-end span-block-end',
-      positionTryFallbacks: 'flip-block',
-      [lg]: { [collapsed]: { marginInlineStart: '0.5rem' } },
-    },
+    // Sits just past the labels in the expanded sidebar, and outside the rail when collapsed
+    marginInlineStart: '-4rem',
+    positionAnchor: SECTION,
+    positionArea: 'inline-end span-block-end',
+    positionTryFallbacks: 'flip-block',
     // Bridges the gap from the section so the pointer can cross into the popover
     '&::before': {
       content: '""',
@@ -136,6 +138,7 @@ const pageList = css({
     },
     [lg]: {
       '&:popover-open': { display: 'flex' },
+      [collapsed]: { marginInlineStart: '0.5rem' },
     },
   },
 });
@@ -152,10 +155,10 @@ const flyoutTitle = css({
   [lg]: { [collapsed]: { display: 'block' } },
 });
 
-function SectionLink(handle: Handle<{ section: NavSection; anchor?: string }>) {
+function SectionLink(handle: Handle<{ section: NavSection; sidebar?: boolean }>) {
   return () => {
     const { t, url, siteUrl } = getAdmin(handle);
-    const { section, anchor } = handle.props;
+    const { section, sidebar } = handle.props;
     const active = isSectionActive(section, url.pathname);
 
     if (section.site) {
@@ -178,22 +181,17 @@ function SectionLink(handle: Handle<{ section: NavSection; anchor?: string }>) {
         </form>
       );
     }
-    const anchorTarget = anchor && section.pages ? anchor : undefined;
     return (
-      <div mix={anchorTarget ? css({ anchorName: anchorTarget }) : undefined} data-section>
+      <div mix={sectionItem} data-section>
         <a href={href} aria-current={active ? 'page' : undefined} mix={sectionLink}>
           <Icon name={section.icon} size="1.25rem" />
           <span mix={label}>{t(section.label)}</span>
         </a>
         {section.pages ? (
           <ul
-            mix={[
-              pageList,
-              anchorTarget &&
-                css({ '@supports (position-area: block-end)': { positionAnchor: anchorTarget } }),
-            ]}
+            mix={pageList}
             data-current={active ? '' : undefined}
-            popover={anchorTarget && !active ? 'auto' : undefined}
+            popover={sidebar && !active ? 'auto' : undefined}
           >
             <li mix={flyoutTitle} aria-hidden="true">
               {t(section.label)}
@@ -239,13 +237,10 @@ function NavList(handle: Handle<{ sidebar?: boolean }>) {
           padding: '0.75rem 0.5rem',
         })}
       >
-        {adminNav.map((group, groupIndex) => (
+        {adminNav.map((group) => (
           <div mix={navGroup}>
-            {group.map((section, sectionIndex) => (
-              <SectionLink
-                section={section}
-                anchor={sidebar ? `--nav-${groupIndex}-${sectionIndex}` : undefined}
-              />
+            {group.map((section) => (
+              <SectionLink section={section} sidebar={sidebar} />
             ))}
           </div>
         ))}
@@ -345,11 +340,7 @@ export function AdminShell(handle: Handle<{ children?: RemixNode }>) {
           <div
             mix={css({ flexShrink: 0, borderTop: '1px solid', ...borderColor, padding: '0.5rem' })}
           >
-            <NavCollapse
-              collapseLabel={t('nav.collapse')}
-              expandLabel={t('nav.expand')}
-              pathname={url.pathname}
-            />
+            <NavCollapse collapseLabel={t('nav.collapse')} expandLabel={t('nav.expand')} />
           </div>
         </aside>
         <div

@@ -9,8 +9,8 @@ import { routes } from '#/routes.ts';
 import type { VenueListingsAdminQuery } from '#/types/graphql.ts';
 import { Message } from '#/ui/admin/message.tsx';
 import { Alert, Heading } from '#/ui/admin/page.tsx';
+import { ChoiceSelect } from '#/ui/admin/public/choice-select.tsx';
 import { ListingsForm, type ListingRow } from '#/ui/admin/public/listings-form.tsx';
-import { NavigateSelect } from '#/ui/admin/public/navigate-select.tsx';
 import { externalUrl } from '#/ui/public/media.ts';
 import { formatClock } from '#/ui/shows/utils.ts';
 
@@ -82,7 +82,7 @@ async function renderListingsPage(
   const choices = (venues?.edges ?? [])
     .map(({ node }) => node)
     .filter(({ listingsUrl }) => listingsUrl)
-    .map(({ id, name }) => ({ label: name, href: listingsRoute.index.href({ venueId: id }) }));
+    .map(({ id, name }) => ({ label: name, value: listingsRoute.index.href({ venueId: id }) }));
   const label = t('shows.listings.heading');
 
   let table = null;
@@ -128,7 +128,8 @@ async function renderListingsPage(
         </p>
       ) : (
         <div mix={css({ marginBottom: '1rem' })}>
-          <NavigateSelect
+          <ChoiceSelect
+            name="venue"
             value={venueId ? listingsRoute.index.href({ venueId }) : ''}
             placeholder={t('shows.listings.chooseVenue')}
             hint={t('shows.listings.chooseVenueHint')}

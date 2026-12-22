@@ -31,122 +31,54 @@ function remember(collapsed: boolean) {
 }
 
 /**
- * Keeps `popover="auto"` on every sub-page list that opens beside the sidebar: inactive sections
- * when expanded, and the current section too when collapsed to the icon rail.
+ * Makes a popover of every sub-page list that opens beside the sidebar: inactive sections when
+ * expanded, and the current section too when collapsed to the icon rail.
  */
-function syncPopovers(aside: HTMLElement | null) {
-  if (!aside) {
-    return;
-  }
-  const collapsed = isCollapsed();
+function syncPopovers(aside: HTMLElement) {
   for (const list of aside.querySelectorAll<HTMLElement>('[data-section] > ul')) {
-    if (collapsed || !list.hasAttribute('data-current')) {
-      if (!list.hasAttribute('popover')) {
-        list.setAttribute('popover', 'auto');
-      }
-    } else if (list.hasAttribute('popover')) {
-      list.removeAttribute('popover');
-    }
+    list.popover = isCollapsed() || !list.hasAttribute('data-current') ? 'auto' : null;
   }
 }
 
-function positionFallback(section: HTMLElement, list: HTMLElement) {
-  if (typeof CSS !== 'undefined' && CSS.supports('position-area', 'block-end')) {
-    return;
-  }
-  const anchor = section.getBoundingClientRect();
-  const box = list.getBoundingClientRect();
-  const offset = isCollapsed() ? 8 : -64;
-  list.style.left = `${anchor.right + offset}px`;
-  list.style.top = `${Math.max(8, Math.min(anchor.top, window.innerHeight - box.height - 8))}px`;
+/** The section an event enters or leaves, or null when it moves within one. */
+function crossedSection({ target, relatedTarget }: PointerEvent | FocusEvent) {
+  const section = (target as Element).closest<HTMLElement>('[data-section]');
+  return section?.contains(relatedTarget as Node | null) ? null : section;
 }
 
+// Opening one list closes any other, as `popover="auto"` does, so there's only ever one open and
+// one timer: to open the section the pointer is over, or to close the list it left.
 function wireFlyouts(aside: HTMLElement, signal: AbortSignal) {
-  const openTimers = new Map<HTMLElement, ReturnType<typeof setTimeout>>();
-  const closeTimers = new Map<HTMLElement, ReturnType<typeof setTimeout>>();
+  let timer: ReturnType<typeof setTimeout> | undefined;
 
-  function clearOpen(section: HTMLElement) {
-    const timer = openTimers.get(section);
-    if (timer !== undefined) {
-      clearTimeout(timer);
-      openTimers.delete(section);
+  const popoverOf = (section: HTMLElement) =>
+    section.querySelector<HTMLElement>(':scope > ul[popover]');
+
+  const open = (section: HTMLElement) => popoverOf(section)?.showPopover({ source: section });
+
+  function close() {
+    clearTimeout(timer);
+    aside.querySelector<HTMLElement>(':popover-open')?.hidePopover();
+  }
+
+  function closeUnlessFocused() {
+    const list = aside.querySelector(':popover-open');
+    const holder = isCollapsed() ? list?.parentElement : list;
+    if (!holder?.contains(document.activeElement)) {
+      close();
     }
   }
 
-  function clearClose(section: HTMLElement) {
-    const timer = closeTimers.get(section);
-    if (timer !== undefined) {
-      clearTimeout(timer);
-      closeTimers.delete(section);
-    }
-  }
-
-  function clearAllTimers() {
-    for (const timer of openTimers.values()) {
-      clearTimeout(timer);
-    }
-    openTimers.clear();
-    for (const timer of closeTimers.values()) {
-      clearTimeout(timer);
-    }
-    closeTimers.clear();
-  }
-
-  function show(section: HTMLElement) {
-    clearOpen(section);
-    clearClose(section);
-    if (getComputedStyle(aside).display === 'none') {
-      return;
-    }
-    const list = section.querySelector<HTMLElement>(':scope > ul[popover]');
-    if (!list?.isConnected) {
-      return;
-    }
-    if (!list.matches(':popover-open')) {
-      list.showPopover({ source: section });
-    }
-    positionFallback(section, list);
-  }
-
-  function hide(section: HTMLElement) {
-    clearOpen(section);
-    clearClose(section);
-    const list = section.querySelector<HTMLElement>(':scope > ul[popover]');
-    if (list?.isConnected && list.matches(':popover-open')) {
-      list.hidePopover();
-    }
-  }
-
-  function hideAll() {
-    clearAllTimers();
-    for (const list of aside.querySelectorAll<HTMLElement>('[data-section] > ul[popover]')) {
-      if (list.matches(':popover-open')) {
-        list.hidePopover();
-      }
-    }
-  }
-
-  signal.addEventListener('abort', clearAllTimers, { once: true });
+  signal.addEventListener('abort', () => clearTimeout(timer));
 
   aside.addEventListener(
     'pointerover',
     (event) => {
-      if (event.pointerType === 'touch') {
-        return;
+      const section = crossedSection(event);
+      if (section && popoverOf(section) && event.pointerType !== 'touch') {
+        clearTimeout(timer);
+        timer = setTimeout(() => open(section), OPEN_DELAY);
       }
-      const section = (event.target as Element | null)?.closest<HTMLElement>('[data-section]');
-      if (!section || section.contains(event.relatedTarget as Node | null)) {
-        return;
-      }
-      clearClose(section);
-      const list = section.querySelector<HTMLElement>(':scope > ul[popover]');
-      if (!list || list.matches(':popover-open') || openTimers.has(section)) {
-        return;
-      }
-      openTimers.set(
-        section,
-        setTimeout(() => show(section), OPEN_DELAY)
-      );
     },
     { signal }
   );
@@ -154,27 +86,10 @@ function wireFlyouts(aside: HTMLElement, signal: AbortSignal) {
   aside.addEventListener(
     'pointerout',
     (event) => {
-      if (event.pointerType === 'touch') {
-        return;
+      if (crossedSection(event) && event.pointerType !== 'touch') {
+        clearTimeout(timer);
+        timer = setTimeout(closeUnlessFocused, CLOSE_DELAY);
       }
-      const section = (event.target as Element | null)?.closest<HTMLElement>('[data-section]');
-      if (!section || section.contains(event.relatedTarget as Node | null)) {
-        return;
-      }
-      clearOpen(section);
-      const list = section.querySelector<HTMLElement>(':scope > ul[popover]');
-      if (!list || !list.matches(':popover-open')) {
-        return;
-      }
-      const focused = document.activeElement;
-      if (list.contains(focused) || (isCollapsed() && section.contains(focused))) {
-        return;
-      }
-      clearClose(section);
-      closeTimers.set(
-        section,
-        setTimeout(() => hide(section), CLOSE_DELAY)
-      );
     },
     { signal }
   );
@@ -182,22 +97,10 @@ function wireFlyouts(aside: HTMLElement, signal: AbortSignal) {
   aside.addEventListener(
     'focusin',
     (event) => {
-      const section = (event.target as Element | null)?.closest<HTMLElement>('[data-section]');
-      for (const open of aside.querySelectorAll<HTMLElement>('[data-section] > ul[popover]')) {
-        const owner = open.parentElement;
-        if (
-          open.matches(':popover-open') &&
-          owner &&
-          owner !== section &&
-          !owner.matches(':hover')
-        ) {
-          hide(owner);
-        }
+      const section = crossedSection(event);
+      if (section && isCollapsed()) {
+        open(section);
       }
-      if (!isCollapsed() || !section || section.contains(event.relatedTarget as Node | null)) {
-        return;
-      }
-      show(section);
     },
     { signal }
   );
@@ -205,15 +108,10 @@ function wireFlyouts(aside: HTMLElement, signal: AbortSignal) {
   aside.addEventListener(
     'focusout',
     (event) => {
-      const section = (event.target as Element | null)?.closest<HTMLElement>('[data-section]');
-      if (
-        !section ||
-        section.contains(event.relatedTarget as Node | null) ||
-        section.matches(':hover')
-      ) {
-        return;
+      const section = crossedSection(event);
+      if (section && !section.matches(':hover')) {
+        popoverOf(section)?.hidePopover();
       }
-      hide(section);
     },
     { signal }
   );
@@ -221,17 +119,13 @@ function wireFlyouts(aside: HTMLElement, signal: AbortSignal) {
   aside.addEventListener(
     'click',
     (event) => {
-      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-        return;
-      }
-      if ((event.target as Element | null)?.closest('a[href]')) {
-        hideAll();
+      const newTab = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+      if (!newTab && (event.target as Element).closest('a')) {
+        close();
       }
     },
     { signal }
   );
-
-  return hideAll;
 }
 
 const button = css({
@@ -260,28 +154,20 @@ const button = css({
 
 export const NavCollapse = clientEntry(
   import.meta.url,
-  function NavCollapse(
-    handle: Handle<{ collapseLabel: string; expandLabel: string; pathname?: string }>
-  ) {
+  function NavCollapse(handle: Handle<{ collapseLabel: string; expandLabel: string }>) {
     // Rendered expanded on the server; the stored choice is read once the page is in the browser
     let collapsed = false;
-    let aside: HTMLElement | null = null;
-    let hideOpen: (() => void) | undefined;
-    let lastPathname = handle.props.pathname;
+    let aside: HTMLElement;
 
     return () => {
-      const { collapseLabel, expandLabel, pathname } = handle.props;
+      const { collapseLabel, expandLabel } = handle.props;
       const label = collapsed ? expandLabel : collapseLabel;
 
+      // After each navigation too, which renders this again and can change the current section
       handle.queueTask(() => {
-        const nextCollapsed = isCollapsed();
-        if (nextCollapsed !== collapsed) {
-          collapsed = nextCollapsed;
+        if (collapsed !== isCollapsed()) {
+          collapsed = !collapsed;
           handle.update();
-        }
-        if (pathname !== lastPathname) {
-          lastPathname = pathname;
-          hideOpen?.();
         }
         syncPopovers(aside);
       });
@@ -295,21 +181,16 @@ export const NavCollapse = clientEntry(
           mix={[
             button,
             ref((node, signal) => {
-              aside = node.closest('aside');
-              if (aside) {
-                syncPopovers(aside);
-                hideOpen = wireFlyouts(aside, signal);
-              }
+              aside = node.closest('aside')!;
+              wireFlyouts(aside, signal);
             }),
             on('click', () => {
-              collapsed = !isCollapsed();
+              collapsed = !collapsed;
               if (collapsed) {
                 document.documentElement.dataset.nav = 'collapsed';
               } else {
                 delete document.documentElement.dataset.nav;
               }
-              hideOpen?.();
-              syncPopovers(aside);
               remember(collapsed);
               handle.update();
             }),
