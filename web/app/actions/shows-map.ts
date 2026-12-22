@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto';
 
 import type { MapTheme } from '@highforthis/shared/venue-map';
 
-import { drawShowsMap, viewOf, type MapBounds } from '#/lib/shows-map-drawing.ts';
+import { makePicture } from '#/lib/pictures.ts';
+import { viewOf, type MapBounds } from '#/lib/shows-map-drawing.ts';
 import { turns } from '#/lib/turns.ts';
 import { routes } from '#/routes.ts';
 import {
@@ -10,8 +11,6 @@ import {
   type ShowsMapFrame,
   type ShowsMapPin,
 } from '#/ui/public/shows-map-pins.ts';
-
-import { selectBundledFonts } from './fonts.ts';
 
 /** Part of a preview's URL, which it's kept under for good: another way of drawing has another. */
 const DRAWING = '2';
@@ -75,13 +74,13 @@ export function renderShowsMapImage(
   theme: MapTheme,
   frame: ShowsMapFrame
 ): Promise<Uint8Array> {
-  // A few letters aren't in the map's own fonts, such as ones with accents put on separately
-  selectBundledFonts();
   const key = `${frame}:${theme}:${showsMapHash(snapshot)}`;
   let preview = renderedMaps.get(key);
   if (!preview) {
     const { bounds, pins } = snapshot;
-    preview = drawing.take(() => drawShowsMap(pins, viewOf(bounds, frame), frame, theme));
+    preview = drawing.take(() =>
+      makePicture('showsMap', pins, viewOf(bounds, frame), frame, theme)
+    );
     preview.catch(() => {
       if (renderedMaps.get(key) === preview) renderedMaps.delete(key);
     });

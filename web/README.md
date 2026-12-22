@@ -79,6 +79,8 @@ The `/img/` routes in `app/actions/image.ts` resize uploads, Apple Music artwork
 
 YouTube's picture of an upright video is a wide one, with the video in its middle and blurred sides. Where the page shows the video in its own shape, the server sends the middle alone (`/img/yt/<id>/upright/<width>.webp`).
 
+The server makes these pictures, the share cards and the maps' previews in a process of its own (`app/lib/pictures.ts`), because sharp doesn't give its memory back while its process runs. The process starts with the first picture, and ends after a minute without one. A picture that needs sharp is a function in `app/lib/picture-process.ts`, which the server calls with `makePicture()`. In the tests they're made in the tests' own process, where `fetch` is stubbed.
+
 For post images, the preload and the image use the same set of widths. A square thumbnail and a landscape crop of the same upload have different framing, so they never appear together in a resolution `srcset`.
 
 ### The shows coming up

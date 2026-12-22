@@ -1,8 +1,9 @@
 import { gql } from 'graphql-tag';
 import { Cookie } from 'remix/headers';
 
-import { venueMapRenderer, type MapTheme } from '@highforthis/shared/venue-map';
+import type { MapTheme } from '@highforthis/shared/venue-map';
 
+import { makePicture } from '#/lib/pictures.ts';
 import { turns } from '#/lib/turns.ts';
 import { routes } from '#/routes.ts';
 import { uploadUrl } from '#/ui/public/media.ts';
@@ -48,7 +49,7 @@ export function renderVenueMapImage(latitude: number, longitude: number, theme: 
   const key = `${theme}:${latitude},${longitude}`;
   let preview = renderedMaps.get(key);
   if (!preview) {
-    preview = drawing.take(() => venueMapRenderer()(latitude, longitude, theme));
+    preview = drawing.take(() => makePicture('venueMap', latitude, longitude, theme));
     preview.catch(() => {
       if (renderedMaps.get(key) === preview) renderedMaps.delete(key);
     });

@@ -4,8 +4,7 @@ import { html } from 'remix/html-template';
 
 import { getT, type SiteKey } from '#/lib/i18n.ts';
 import { LOCALES, type Locale } from '#/lib/locales.ts';
-
-import { selectBundledFonts } from './fonts.ts';
+import { makePicture } from '#/lib/pictures.ts';
 
 export const OG_WIDTH = 1200;
 export const OG_HEIGHT = 630;
@@ -107,15 +106,7 @@ export async function renderOgCard(locale: Locale, card: OgCard): Promise<Uint8A
   const key = `${locale}:${card}`;
   let pending = renderedCards.get(key);
   if (!pending) {
-    pending = (async () => {
-      selectBundledFonts();
-      // Loaded lazily so idle processes and non-image tests don't pull libvips into memory
-      const { default: sharp } = await import('sharp');
-      const png = await sharp(Buffer.from(cardSvg(locale, card)))
-        .png({ compressionLevel: 9 })
-        .toBuffer();
-      return new Uint8Array(png);
-    })();
+    pending = makePicture('card', cardSvg(locale, card));
     pending.catch(() => renderedCards.delete(key));
     renderedCards.set(key, pending);
   }
