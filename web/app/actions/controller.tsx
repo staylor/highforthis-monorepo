@@ -580,17 +580,17 @@ export default createController(routes, {
         return new Response('Not Found', { status: 404 });
       }
       try {
-        const webp = await renderOptimizedImage(target);
-        if (!webp) {
+        const picture = await renderOptimizedImage(target);
+        if (!picture) {
           return new Response('Not Found', {
             status: 404,
             headers: { 'Cache-Control': 'no-store' },
           });
         }
-        return new Response(Buffer.from(webp), {
+        return new Response(Buffer.from(picture), {
           headers: {
             'Cache-Control': imageCacheControl(target),
-            'Content-Type': 'image/webp',
+            'Content-Type': target.kind === 'u' && target.jpeg ? 'image/jpeg' : 'image/webp',
           },
         });
       } catch (error) {

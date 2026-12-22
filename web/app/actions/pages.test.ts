@@ -509,6 +509,27 @@ describe('the image optimizer', () => {
     assert.equal(requests, 2);
   });
 
+  it("makes a JPEG of an upload's first frame for the watch", async (t) => {
+    const { default: sharp } = await import('sharp');
+    const frames = ['#f00', '#00f'].map((background) =>
+      sharp({ create: { width: 300, height: 200, channels: 3, background } })
+        .png()
+        .toBuffer()
+    );
+    const webp = await sharp(await Promise.all(frames), { join: { animated: true } })
+      .webp()
+      .toBuffer();
+    t.mock.method(
+      globalThis,
+      'fetch',
+      async () => new Response(new Uint8Array(webp), { headers: { 'content-type': 'image/webp' } })
+    );
+    const response = await router.fetch(new URL('/img/jpeg/440/2026/12/watch.webp', origin));
+    assert.equal(response.headers.get('content-type'), 'image/jpeg');
+    const { format, width, height } = await sharp(await response.arrayBuffer()).metadata();
+    assert.deepEqual({ format, width, height }, { format: 'jpeg', width: 300, height: 200 });
+  });
+
   it('sends the browser to the original upload when it exceeds the optimizer limit', async (t) => {
     t.mock.method(
       globalThis,

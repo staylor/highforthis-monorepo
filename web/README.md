@@ -75,7 +75,7 @@ Signing in is at `/login`, and the admin's pages are under `/admin`.
 
 ### Pictures
 
-The `/img/` routes in `app/actions/image.ts` resize uploads, Apple Music artwork and YouTube thumbnails to WebP. Uploads keep their animation. They accept only the sizes the pages ask for (`app/ui/public/media.ts`). The server sends the browser to the original when that's over 10 MiB, or when 110 pictures are already waiting. Uploads and artwork use immutable URLs. YouTube thumbnails can change under the same video ID, so the server and browser each cache them for a day.
+The `/img/` routes in `app/actions/image.ts` resize uploads, Apple Music artwork and YouTube thumbnails to WebP. Uploads keep their animation. A watch can't decode WebP or AVIF, so its app asks for a JPEG of an upload in either (`/img/jpeg/<width>/<path>`). They accept only the sizes the pages ask for (`app/ui/public/media.ts`). The server sends the browser to the original when that's over 10 MiB, or when 110 pictures are already waiting. Uploads and artwork use immutable URLs. YouTube thumbnails can change under the same video ID, so the server and browser each cache them for a day.
 
 YouTube's picture of an upright video is a wide one, with the video in its middle and blurred sides. Where the page shows the video in its own shape, the server sends the middle alone (`/img/yt/<id>/upright/<width>.webp`).
 

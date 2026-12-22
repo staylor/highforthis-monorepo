@@ -31,12 +31,13 @@ The app deploys to iOS 26.0, macOS 26.0, tvOS 26.0 and watchOS 26.0, so it runs 
 1. Open `HighForThis.xcodeproj`. The `HighForThis` scheme builds the iPhone, iPad, Mac and Apple TV app. The iPhone app embeds the watch app. To run directly on Apple Watch or its simulator, select the `HighForThisWatch` scheme.
 2. Choose a run destination and run. Signing uses team `LQR2VDPY65`.
 
-The app finds its servers in two build settings, which reach the code through Info.plist:
+The app finds its servers in three build settings, which reach the code through Info.plist:
 
 | Setting            | Value                                                                                             |
 | ------------------ | ------------------------------------------------------------------------------------------------- |
 | `GRAPHQL_ENDPOINT` | `https://graphql.highforthis.com/graphql`                                                         |
 | `UPLOADS_URL`      | `https://storage.googleapis.com/wonderboymusic`, the bucket where the CMS stores images and audio |
+| `SITE_URL`         | `https://highforthis.com`, which makes the watch JPEGs of WebP and AVIF pictures                  |
 
 To run the app against another server, override them, for example `xcodebuild … GRAPHQL_ENDPOINT=https://staging.example.com/graphql`.
 

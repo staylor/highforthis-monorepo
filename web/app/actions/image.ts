@@ -26,12 +26,13 @@ const YT_PATH = /^\/img\/yt\/([A-Za-z0-9_-]{11})\/([a-z]+)\/([1-9]\d*)\.webp$/;
 // Apple sends the size in the file's name, so that has to be the width asked for
 const AM_PATH =
   /^\/img\/am\/(is[1-5]-ssl)\/([1-9]\d*)\/(image\/thumb\/(?:[A-Za-z0-9_.,%-]+\/)*\2x\2(?!\d)[A-Za-z0-9_.,%-]*\.webp)$/;
-const UPLOAD_PATH = /^\/img\/u\/([1-9]\d*)\/(.+)$/;
+// The Apple Watch app asks for JPEGs, since a watch can't decode WebP or AVIF
+const UPLOAD_PATH = /^\/img\/(u|jpeg)\/([1-9]\d*)\/(.+)$/;
 
 export type ImageTarget =
   | { kind: 'yt'; id: string; variant: string; width: number }
   | { kind: 'am'; host: string; width: number; path: string }
-  | { kind: 'u'; width: number; path: string };
+  | { kind: 'u'; width: number; path: string; jpeg?: boolean };
 
 function isSafeRelativePath(raw: string): boolean {
   if (raw.length > 400 || /[?#]/.test(raw)) return false;
@@ -65,8 +66,10 @@ function matchTarget(pathname: string): ImageTarget | null {
     const [, host, width, path] = am;
     return isSafeRelativePath(path) ? { kind: 'am', host, width: Number(width), path } : null;
   }
-  const [, width, path] = UPLOAD_PATH.exec(pathname) ?? [];
-  return path && isSafeRelativePath(path) ? { kind: 'u', width: Number(width), path } : null;
+  const [, format, width, path] = UPLOAD_PATH.exec(pathname) ?? [];
+  return path && isSafeRelativePath(path)
+    ? { kind: 'u', width: Number(width), path, ...(format === 'jpeg' && { jpeg: true }) }
+    : null;
 }
 
 function upstreamUrls(target: ImageTarget): string[] {
@@ -176,11 +179,12 @@ async function optimizeTarget(target: ImageTarget): Promise<Uint8Array | null> {
   const { width } = target;
   // Narrower than 9:16 by a hair, which leaves out the edge of YouTube's blurred sides
   const height = target.kind === 'yt' && target.variant === 'upright' ? (width * 9) / 5 : undefined;
-  // Uploaded originals and their WebP crops can both be animated.
-  return makePicture('resize', source, target.kind === 'u', { width, height });
+  const jpeg = target.kind === 'u' && target.jpeg;
+  // Uploaded originals and their WebP crops can both be animated. A JPEG has the first frame.
+  return makePicture('resize', source, target.kind === 'u' && !jpeg, { width, height }, jpeg);
 }
 
-/** Fetches, resizes and encodes an allowlisted image as WebP, deduplicating concurrent requests. */
+/** Fetches, resizes and encodes an allowlisted image, deduplicating concurrent requests. */
 export async function renderOptimizedImage(target: ImageTarget): Promise<Uint8Array | null> {
   const key = cacheKey(target);
   const hit = getCached(key);
