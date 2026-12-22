@@ -44,6 +44,7 @@ import com.highforthis.api.PodcastsQuery
 import com.highforthis.core.R
 import com.highforthis.core.api.CachePolicy
 import com.highforthis.core.api.HighForThisClient
+import com.highforthis.core.fixtures.UITestFixtures
 import com.highforthis.core.model.PlayableEpisode
 import com.highforthis.core.model.PodcastEpisode
 import kotlin.math.roundToLong
@@ -96,6 +97,8 @@ class PodcastPlaybackService : MediaLibraryService() {
                     Mp3Extractor(),
                 )
             }
+        // The tests play from an emulator's speaker
+        val resolver = if (UITestFixtures.isEnabled) null else outputResolver?.invoke(this)
         val player =
             ExoPlayer
                 .Builder(this, renderers, ProgressiveMediaSource.Factory(DefaultDataSource.Factory(this), extractors))
@@ -104,7 +107,9 @@ class PodcastPlaybackService : MediaLibraryService() {
                 .setWakeMode(C.WAKE_MODE_NETWORK)
                 .setSeekBackIncrementMs(SKIP_INCREMENT_MS)
                 .setSeekForwardIncrementMs(SKIP_INCREMENT_MS)
+                .setSuppressPlaybackOnUnsuitableOutput(resolver != null)
                 .build()
+        resolver?.let(player::addListener)
 
         mediaLibrarySession =
             MediaLibrarySession
@@ -299,6 +304,9 @@ class PodcastPlaybackService : MediaLibraryService() {
         private const val ROOT_ID = "root"
         private const val PODCASTS_ID = "podcasts"
         private const val EPISODE_PREFIX = "episode:"
+
+        /** What asks for another output when there's only a watch's own speaker. The watch app sets it. */
+        var outputResolver: ((Context) -> Player.Listener)? = null
     }
 }
 
