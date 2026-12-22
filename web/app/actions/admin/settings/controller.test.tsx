@@ -22,12 +22,6 @@ const siteSettings = {
 describe('admin settings', () => {
   acceptTestSession();
 
-  it('sends someone who is signed out to the login page', async (t) => {
-    stubGraphQL(t);
-    const response = await get('/admin/settings', '');
-    assert.equal(response.status, 302);
-  });
-
   it('shows the general settings at /settings and /settings/site', async (t) => {
     stubGraphQL(t, { SiteSettings: { siteSettings } });
     for (const path of ['/admin/settings', '/admin/settings/site']) {

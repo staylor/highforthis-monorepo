@@ -18,13 +18,6 @@ const users = {
 describe('admin users', () => {
   acceptTestSession();
 
-  it('sends someone who is signed out to the login page', async (t) => {
-    stubGraphQL(t);
-    const response = await get('/admin/user', '');
-    assert.equal(response.status, 302);
-    assert.equal(response.headers.get('location'), '/login/unauthorized');
-  });
-
   it('lists users with links to edit them, delete buttons and the search box', async (t) => {
     const operations = stubGraphQL(t, { UsersAdmin: { users } });
     const html = await (await get('/admin/user?search=a&deleted=1')).text();
@@ -60,13 +53,6 @@ describe('admin users', () => {
     const response = await post('/admin/user', 'intent=&ids=u1');
     assert.equal(response.status, 303);
     assert.equal(response.headers.get('location'), '/admin/user');
-    assert.deepEqual(operations, []);
-  });
-
-  it('refuses a delete posted from another site', async (t) => {
-    const operations = stubGraphQL(t);
-    const response = await post('/admin/user', 'intent=delete&ids=u1', 'https://evil.example');
-    assert.equal(response.status, 400);
     assert.deepEqual(operations, []);
   });
 

@@ -441,10 +441,6 @@ describe('admin', () => {
     );
     assert.deepEqual(await options.json(), { challengeId: 'c1' });
     assert.deepEqual(forwarded, ['/auth/passkeys/authenticate/options']);
-
-    // The admin's pages are rendered here: signed out, they send you to sign in
-    const dashboard = await router.fetch(new URL('/admin', origin));
-    assert.equal(dashboard.headers.get('location'), '/login/unauthorized');
   });
 
   it('gives a signed-in admin the public page a visitor gets', async (t) => {

@@ -11,6 +11,7 @@ import {
   LOCALES,
   TRANSLATED_LOCALES,
   type Locale,
+  withoutLocale,
 } from '#/lib/locales.ts';
 import { mapLibrary } from '#/lib/maplibre-bundle.ts';
 import { viewOf } from '#/lib/shows-map-drawing.ts';
@@ -257,6 +258,7 @@ describe('the home page', () => {
     assert.equal(WebSite.url, 'https://highforthis.com/');
     assert.equal(WebSite.inLanguage, 'en-US');
     assert.deepEqual(WebSite.publisher, { '@id': Organization['@id'] });
+    assert.equal(Organization.url, 'https://highforthis.com/');
     assert.equal(Organization.logo, 'https://highforthis.com/favicon.png');
     assert.ok(Organization.sameAs.includes('https://www.tiktok.com/@highforthisnyc'));
 
@@ -581,7 +583,7 @@ describe('posts', () => {
     assert.equal(meta(html, 'twitter:card'), 'summary_large_image');
 
     // For a search result: what it is, when it was published and by whom, and the way to it
-    const { BlogPosting, BreadcrumbList, Organization } = structured(html);
+    const { BlogPosting, Organization } = structured(html);
     assert.equal(BlogPosting.headline, 'Best of 2024');
     assert.equal(BlogPosting.description, 'The year in records');
     assert.equal(BlogPosting.datePublished, '2024-12-26T01:00:00.000Z');
@@ -589,14 +591,17 @@ describe('posts', () => {
     assert.equal(BlogPosting.image, `${storage}/2024/05/cover-640.jpg`);
     assert.equal(BlogPosting.mainEntityOfPage, 'https://highforthis.com/post/best-of-2024');
     assert.equal(Organization.name, 'High for This');
+    assert.deepEqual(BlogPosting.author, { '@id': Organization['@id'] });
     assert.deepEqual(BlogPosting.publisher, { '@id': Organization['@id'] });
-    assert.deepEqual(
-      BreadcrumbList.itemListElement.map((item: any) => [item.position, item.name, item.item]),
-      [
-        [1, 'Posts', 'https://highforthis.com/posts'],
-        [2, 'Best of 2024', 'https://highforthis.com/post/best-of-2024'],
-      ]
-    );
+    assert.deepEqual(structured(html).BreadcrumbList.itemListElement, [
+      { '@type': 'ListItem', position: 1, name: 'Posts', item: 'https://highforthis.com/posts' },
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: 'Best of 2024',
+        item: 'https://highforthis.com/post/best-of-2024',
+      },
+    ]);
   });
 
   // Most posts have no summary: they're a year's albums, each under its heading
@@ -1192,8 +1197,7 @@ describe('videos', () => {
     assert.equal(canonical(found.html), 'https://highforthis.com/video/video-1');
     assert.equal(meta(found.html, 'og:type'), 'video.other');
     // For a search result: its picture, when it was published and where it plays
-    const { VideoObject, BreadcrumbList } = structured(found.html);
-    assert.deepEqual(VideoObject, {
+    assert.deepEqual(structured(found.html).VideoObject, {
       '@type': 'VideoObject',
       name: 'Video 1',
       description: 'Watch Video 1, a video from High for This.',
@@ -1202,10 +1206,10 @@ describe('videos', () => {
       embedUrl: 'https://www.youtube.com/embed/youtube-1',
       url: 'https://highforthis.com/video/video-1',
     });
-    assert.deepEqual(
-      BreadcrumbList.itemListElement.map((item: any) => item.name),
-      ['Videos', 'Video 1']
-    );
+    assert.deepEqual(trailOf(found.html), [
+      ['Videos', 'https://highforthis.com/videos'],
+      ['Video 1', 'https://highforthis.com/video/video-1'],
+    ]);
 
     // On its own page it has the widest picture there is, which a grid has no room for
     const wide = { height: 720, url: 'https://i.ytimg.com/vi/1/maxres.jpg', width: 1280 };
@@ -1989,8 +1993,7 @@ describe('shows', () => {
     assert.equal(canonical(html), 'https://highforthis.com/shows/s1');
     assert.equal(meta(html, 'og:image'), 'https://art.example/600x600.jpg');
 
-    const { MusicEvent, BreadcrumbList } = structured(html);
-    assert.deepEqual(MusicEvent, {
+    assert.deepEqual(structured(html).MusicEvent, {
       '@type': 'MusicEvent',
       name: 'Wilco',
       description: 'Wilco at Bowery Ballroom, New York, NY on June 14, 2030 at 8:00 PM.',
@@ -2024,13 +2027,10 @@ describe('shows', () => {
       image: 'https://art.example/600x600.jpg',
       offers: { '@type': 'Offer', url: 'https://tickets.example/wilco' },
     });
-    assert.deepEqual(
-      BreadcrumbList.itemListElement.map((item: any) => [item.name, item.item]),
-      [
-        ['Shows', 'https://highforthis.com/shows'],
-        ['Wilco at Bowery Ballroom', 'https://highforthis.com/shows/s1'],
-      ]
-    );
+    assert.deepEqual(trailOf(html), [
+      ['Shows', 'https://highforthis.com/shows'],
+      ['Wilco at Bowery Ballroom', 'https://highforthis.com/shows/s1'],
+    ]);
 
     // A show whose exact start is known says how far the venue's clock is from UTC then
     const exact = { ...june14, startsAt: Date.UTC(2030, 5, 15, 0) };
@@ -2068,23 +2068,23 @@ describe('shows', () => {
   });
 });
 
-describe('the podcast', () => {
-  const episode = {
-    id: 'e1',
-    date: Date.UTC(2024, 0, 5, 17),
-    description: 'First line\nSecond line',
-    title: 'Episode One',
-    audio: {
-      id: 'a1',
-      destination: '2024/01',
-      duration: 307.4,
-      fileName: 'one.mp3',
-      fileSize: 4_915_200,
-      mimeType: 'audio/mpeg',
-    },
-    image: null,
-  };
+const episode = {
+  id: 'e1',
+  date: Date.UTC(2024, 0, 5, 17),
+  description: 'First line\nSecond line',
+  title: 'Episode One',
+  audio: {
+    id: 'a1',
+    destination: '2024/01',
+    duration: 307.4,
+    fileName: 'one.mp3',
+    fileSize: 4_915_200,
+    mimeType: 'audio/mpeg',
+  },
+  image: null,
+};
 
+describe('the podcast', () => {
   it('lists every episode under what the podcast is about', async (t) => {
     const operations = stubGraphQL(t, {
       App,
@@ -2146,8 +2146,7 @@ describe('the podcast', () => {
     assert.equal(meta(html, 'og:url'), 'https://highforthis.com/podcast/e1');
     // Its description on one line
     assert.equal(meta(html, 'description'), 'First line Second line');
-    const { PodcastEpisode, BreadcrumbList } = structured(html);
-    assert.deepEqual(PodcastEpisode, {
+    assert.deepEqual(structured(html).PodcastEpisode, {
       '@type': 'PodcastEpisode',
       name: 'Episode One',
       description: 'First line Second line',
@@ -2166,10 +2165,10 @@ describe('the podcast', () => {
         webFeed: 'https://highforthis.com/podcast.xml',
       },
     });
-    assert.deepEqual(
-      BreadcrumbList.itemListElement.map((item: any) => item.name),
-      ['Podcast', 'Episode One']
-    );
+    assert.deepEqual(trailOf(html), [
+      ['Podcast', 'https://highforthis.com/podcast'],
+      ['Episode One', 'https://highforthis.com/podcast/e1'],
+    ]);
   });
 
   it('serves its feed as XML', async (t) => {
@@ -2719,19 +2718,13 @@ describe('the pages in Spanish', () => {
     assert.doesNotMatch(html, /<a href="\/es"[^>]*aria-current="page"/);
 
     // What the page is about is the show's page in Spanish
-    const { MusicEvent, BreadcrumbList } = structured(html);
+    const { MusicEvent } = structured(html);
     assert.equal(MusicEvent.url, 'https://highforthis.com/es/shows/s3');
     assert.equal(MusicEvent.location.url, 'https://highforthis.com/es/venue/bowery-ballroom');
-    assert.deepEqual(
-      BreadcrumbList.itemListElement.map((crumb: { name: string; item: string }) => [
-        crumb.name,
-        crumb.item,
-      ]),
-      [
-        ['Conciertos', 'https://highforthis.com/es/shows'],
-        ['Fourth of July Jam en Bowery Ballroom', 'https://highforthis.com/es/shows/s3'],
-      ]
-    );
+    assert.deepEqual(trailOf(html), [
+      ['Conciertos', 'https://highforthis.com/es/shows'],
+      ['Fourth of July Jam en Bowery Ballroom', 'https://highforthis.com/es/shows/s3'],
+    ]);
   });
 
   it("goes on through the history in Spanish, in a frame's rows as on the page", async (t) => {
@@ -2870,21 +2863,6 @@ describe('the pages in French', () => {
 describe('sitemap crawl and hreflang reciprocity', () => {
   it('serves every sitemap URL in every language with 200, valid internal links, and reciprocal hreflang clusters', async (t) => {
     const site = 'https://highforthis.com';
-    const episode = {
-      id: 'e1',
-      date: Date.UTC(2024, 0, 5, 17),
-      description: 'Talking about shows',
-      title: 'Episode One',
-      audio: {
-        id: 'a1',
-        destination: '2024/01',
-        duration: 307,
-        fileName: 'one.mp3',
-        fileSize: 4_915_200,
-        mimeType: 'audio/mpeg',
-      },
-      image: null,
-    };
     const emptyPage = { edges: [], pageInfo: { hasNextPage: false } };
     const singleShowPage = { edges: [shows.edges[0]], pageInfo: { hasNextPage: false } };
     const singleVideoPage = {
@@ -2954,7 +2932,6 @@ describe('sitemap crawl and hreflang reciprocity', () => {
       `expected full localized sitemap, got ${urls.length}`
     );
 
-    const hreflangByUrl = new Map<string, Record<string, string>>();
     const crawledPaths = new Set<string>();
 
     for (const fullUrl of urls) {
@@ -2969,17 +2946,13 @@ describe('sitemap crawl and hreflang reciprocity', () => {
       assert.equal(canonical(html), fullUrl, `${pathname} canonical`);
       assert.equal(meta(html, 'robots'), undefined, `${pathname} should be indexable`);
 
+      // Every page names the same page in each language, all of which the sitemap has
       const cluster = languages(html);
-      for (const locale of LOCALES) {
-        assert.ok(cluster[locale], `${pathname} missing hreflang=${locale}`);
-      }
-      assert.ok(cluster['x-default'], `${pathname} missing hreflang=x-default`);
-      assert.equal(
-        Object.values(cluster).includes(fullUrl),
-        true,
-        `${pathname} must self-reference in hreflang`
+      assert.deepEqual(cluster, inEachLanguage(withoutLocale(pathname)), pathname);
+      assert.ok(
+        Object.values(cluster).every((url) => urls.includes(url)),
+        `${pathname} names a page that isn't in the sitemap`
       );
-      hreflangByUrl.set(fullUrl, cluster);
 
       // Every internal link on every crawled page must avoid trailing-slash redirects and resolve cleanly
       for (const href of internalLinks(html)) {
@@ -2996,19 +2969,6 @@ describe('sitemap crawl and hreflang reciprocity', () => {
           assert.equal(check.status, 200, `broken link ${href} on ${pathname}`);
           await check.arrayBuffer();
         }
-      }
-    }
-
-    // Reciprocity: every alternate URL in a page's hreflang cluster must declare the exact same cluster back
-    for (const [fullUrl, cluster] of hreflangByUrl) {
-      for (const [tag, targetUrl] of Object.entries(cluster)) {
-        const peerCluster = hreflangByUrl.get(targetUrl);
-        assert.ok(peerCluster, `${fullUrl} points hreflang=${tag} at non-sitemap URL ${targetUrl}`);
-        assert.deepEqual(
-          peerCluster,
-          cluster,
-          `non-reciprocal hreflang between ${fullUrl} and ${targetUrl}`
-        );
       }
     }
   });

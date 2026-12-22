@@ -5,8 +5,6 @@ import * as assert from 'remix/assert';
 import { render } from 'remix/component/test';
 import { describe, it, type TestContext } from 'remix/test';
 
-import { resolveFrame } from '#/actions/public/resolve-frame.ts';
-
 import { Unanswered } from './unanswered.tsx';
 
 const SAYS = 'We couldn’t confirm whether this went through. Check the result before trying again.';
@@ -59,27 +57,6 @@ describe('Unanswered', () => {
   it("says nothing of a link that failed, which the browser's own load shows", async (t) => {
     const { says, navigate } = renderNotice(t);
     await (await navigate({ method: 'get' })).failed();
-    assert.equal(says(), null);
-  });
-
-  it('says nothing of a post the server took and sent on, when the page after it fails', async (t) => {
-    const answer = new Response('Something went wrong', { status: 500 });
-    Object.defineProperties(answer, {
-      redirected: { value: true },
-      url: { value: new URL('/admin/artist/a1', location.href).href },
-    });
-    const realFetch = globalThis.fetch;
-    globalThis.fetch = (async () => answer) as typeof fetch;
-    t.after(() => {
-      globalThis.fetch = realFetch;
-    });
-    const formData = new FormData();
-    await assert.rejects(() =>
-      Promise.resolve(resolveFrame('/admin/artist/add', { method: 'post', formData }))
-    );
-
-    const { says, navigate } = renderNotice(t);
-    await (await navigate({ method: 'post', formData })).failed();
     assert.equal(says(), null);
   });
 

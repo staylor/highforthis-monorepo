@@ -185,7 +185,6 @@ describe('renderAdminPage', () => {
   });
 });
 
-// Deleting every row on the last page came back to that page, which said there was nothing
 describe('renderAddPage and renderEditPage', () => {
   const button = (html: string) => html.match(/<button type="submit"[^>]*>([^<]*)<\/button>/)?.[1];
   // The page's own links, not the menu's
@@ -233,6 +232,7 @@ describe('renderAddPage and renderEditPage', () => {
   });
 });
 
+// Deleting every row on the last page came back to that page, which said there was nothing
 describe('pastLastPage', () => {
   const rows = (count: number, onPage: number) => ({
     count,

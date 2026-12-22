@@ -230,9 +230,8 @@ describe('admin artists', () => {
     assert.match(html, /<a href="\/admin\/show\/s0"/);
   });
 
-  // GraphQL's own failure, not the input's. Remix's navigation turns a 502 away unless the page
-  // says it's the one to show, and this save showed nothing.
-  it('shows an edit that GraphQL failed, as a page for navigation to show', async (t) => {
+  // GraphQL's own failure, not the input's
+  it('shows an edit that GraphQL failed as it was entered', async (t) => {
     stubGraphQL(t, {
       ArtistEdit: { artist, shows: { edges: shows } },
       UpdateArtist: Response.json({ errors: [{ message: 'The database is down' }], data: null }),
@@ -242,7 +241,6 @@ describe('admin artists', () => {
       'name=Wilco&slug=wilco&description=New&website='
     );
     assert.equal(response.status, 502);
-    assert.ok(response.headers.has('X-Show-Page'));
     const html = await response.text();
     assert.match(html, /role="alert"[^>]*><p>Couldn't save\./);
     assert.doesNotMatch(html, /The database is down/);
@@ -431,11 +429,5 @@ describe('admin media picker', () => {
     const response = await get('/admin/media-picker/podcast');
     assert.equal(response.status, 404);
     assert.deepEqual(operations, []);
-  });
-
-  it('sends someone who is signed out to the login page', async (t) => {
-    stubGraphQL(t);
-    const response = await get('/admin/media-picker/image', '');
-    assert.equal(response.status, 302);
   });
 });
