@@ -133,12 +133,17 @@ describe('renderOptimizedImage', () => {
     assert.equal(cancelled, true);
   });
 
-  it('returns null on 404 and rejects non-image upstream responses', async (t) => {
+  it('returns null for a missing file and rejects other upstream failures', async (t) => {
+    const missing = parseImagePath('/img/u/300/2026/12/missing-test.jpg')!;
+    const artwork = parseImagePath('/img/am/is1-ssl/300/image/thumb/a/300x300bb.webp')!;
     t.mock.method(globalThis, 'fetch', async () => new Response('missing', { status: 404 }));
-    assert.equal(
-      await renderOptimizedImage(parseImagePath('/img/u/300/2026/12/missing-test.jpg')!),
-      null
-    );
+    assert.equal(await renderOptimizedImage(missing), null);
+    assert.equal(await renderOptimizedImage(artwork), null);
+
+    // The media bucket's answer for a missing file, which from Apple is a refusal
+    t.mock.method(globalThis, 'fetch', async () => new Response('denied', { status: 403 }));
+    assert.equal(await renderOptimizedImage(missing), null);
+    await assert.rejects(renderOptimizedImage(artwork), /403/);
 
     t.mock.method(
       globalThis,
