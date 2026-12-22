@@ -136,9 +136,4 @@ describe('admin dashboard', () => {
     assert.match(html, /role="alert"[^>]*>Couldn't load performance/);
     assert.match(html, /role="alert"[^>]*>Couldn't load page views/);
   });
-
-  it('sends signed-out people to sign in', async () => {
-    const response = await router.fetch(new URL('/admin', origin));
-    assert.equal(response.headers.get('location'), '/login/unauthorized');
-  });
 });

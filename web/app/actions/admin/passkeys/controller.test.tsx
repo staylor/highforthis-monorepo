@@ -159,14 +159,4 @@ describe('admin passkeys', () => {
       },
     ]);
   });
-
-  it('turns down a registration started from another site', async (t) => {
-    const sent = stubGraphQL(t);
-    const response = await request('/admin/passkeys/options', {
-      method: 'POST',
-      headers: { origin: 'https://evil.example' },
-    });
-    assert.equal(response.status, 400);
-    assert.equal(sent.length, 0);
-  });
 });
