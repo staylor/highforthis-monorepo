@@ -184,3 +184,4 @@ runs:
       with:
         name: Tests (${{ inputs.name }}).xcresult
         path: apple/Tests*.xcresult
+        retention-days: 14
