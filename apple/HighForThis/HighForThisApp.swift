@@ -37,9 +37,24 @@ struct HighForThisApp: App {
                 // Words in views follow this at once. The rest of the app reads `AppLanguage`.
                 .environment(\.locale, settings.locale)
                 .preferredColorScheme(colorScheme)
+                #if os(macOS)
+            // A Mac's scene stays active behind other apps' windows.
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
+                Task { await freshness.appIsActive(false) }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                Task { await freshness.appIsActive(true) }
+            }
+                #endif
         }
         .onChange(of: scenePhase) { _, phase in
-            Task { await freshness.appIsActive(phase == .active) }
+            #if os(macOS)
+            // It can also open, or be shown again, behind them.
+            let isActive = phase == .active && NSApp.isActive
+            #else
+            let isActive = phase == .active
+            #endif
+            Task { await freshness.appIsActive(isActive) }
         }
         #if os(macOS)
         .defaultSize(width: 900, height: 720)
