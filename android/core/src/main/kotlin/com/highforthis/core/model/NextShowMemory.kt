@@ -94,10 +94,10 @@ class NextShowMemory(
         )
     }
 
-    fun recordFailure(incrementFailures: Boolean = true): NextShowRefreshOutcome {
+    fun recordFailure(): NextShowRefreshOutcome {
         val now = clockNow()
         val current = loadRecord()
-        val failures = if (incrementFailures) current.failures + 1 else current.failures
+        val failures = current.failures + 1
         val today = VenueDay.todayInNewYork(now)
         val fallback = current.show?.takeIf { it.isCurrentOrUpcoming(today) }
         val updated = NextShowRecord(show = fallback, failures = failures)
@@ -109,11 +109,6 @@ class NextShowMemory(
             loadedFromServer = false,
             nextRefreshAt = nextFailureRefresh(now, failures),
         )
-    }
-
-    fun currentFallback(): NextShowSnapshot? {
-        val today = VenueDay.todayInNewYork(clockNow())
-        return loadRecord().show?.takeIf { it.isCurrentOrUpcoming(today) }
     }
 
     private fun saveRecord(record: NextShowRecord) {

@@ -14,8 +14,6 @@ import androidx.compose.ui.unit.sp
 object HighForThisColors {
     val AccentLight = Color(0xFFE50082)
     val AccentDark = Color(0xFFFF70B7)
-    val AccentLightHighContrast = Color(0xFFBF005F)
-    val AccentDarkHighContrast = Color(0xFFFF94C9)
     val VideoPlayBadge = Color(0xE6E50082)
 }
 

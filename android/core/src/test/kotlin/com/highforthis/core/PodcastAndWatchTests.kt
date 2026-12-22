@@ -354,11 +354,10 @@ class PodcastAndWatchTests {
         assertEquals(30L, Duration.between(now, memory.recordFailure().nextRefreshAt).toMinutes())
         assertEquals(60L, Duration.between(now, memory.recordFailure().nextRefreshAt).toMinutes())
         assertEquals(60L, Duration.between(now, memory.recordFailure().nextRefreshAt).toMinutes())
-        assertEquals(show, memory.currentFallback())
+        assertEquals(show, memory.recordFailure().show)
 
         // Cross New York midnight to 2026-11-06 -> yesterday's show is expired
         now = Instant.parse("2026-11-06T05:05:00Z")
-        assertNull(memory.currentFallback())
         assertNull(memory.recordFailure().show)
     }
 

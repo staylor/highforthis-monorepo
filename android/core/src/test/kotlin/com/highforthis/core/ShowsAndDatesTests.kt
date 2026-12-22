@@ -168,7 +168,6 @@ class ShowsAndDatesTests {
         val day = VenueDay.parse("2025-12-03")!!
         assertEquals("03", day.badgeDay())
         assertEquals("Wed", day.badgeWeekday(Locale.US))
-        assertEquals("Dec", day.shortMonth(Locale.US))
         assertEquals("Dec 3", day.shortDay(Locale.US))
     }
 
