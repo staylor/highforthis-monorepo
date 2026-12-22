@@ -49,7 +49,7 @@ class CursorFeed<Filter, Item>(
     )
 
     private val lock = Any()
-    private val loads = PendingLoads<Request<Filter>, FeedPage<Item>>()
+    private val loads = PendingLoads<Request<Filter>, List<FeedPage<Item>>>()
     private val loadingMoreIds = mutableSetOf<Int>()
     private var activeFilter: Filter? = null
     private var endCursor: String? = null
@@ -85,9 +85,10 @@ class CursorFeed<Filter, Item>(
     /**
      * Loads the first page for [filter], unless that filter has already loaded or is loading.
      * [refresh] loads it from the network regardless, and so does a [generation] (the app's
-     * [FreshnessPolicy.generation]) other than the one the feed last loaded in. The feed keeps
-     * the generation itself, so a retained feed that was off screen when the app came back
-     * still refreshes the next time its screen loads it.
+     * [FreshnessPolicy.generation]) other than the one the feed last loaded in. Either brings back
+     * as many pages as were loaded, so the reader keeps their place. The feed keeps the generation
+     * itself, so a retained feed that was off screen when the app came back still refreshes the
+     * next time its screen loads it.
      */
     suspend fun load(
         filter: Filter,
@@ -169,8 +170,10 @@ class CursorFeed<Filter, Item>(
         replacing: Boolean,
         isMore: Boolean,
     ) {
+        val pageCount: Int
         val id: Int =
             synchronized(lock) {
+                pageCount = if (isMore) 1 else visitedCursors.size + 1
                 val loadId = loads.begin(replacing = replacing, generation = request.generation)
                 if (replacing) {
                     loadingMoreIds.clear()
@@ -208,9 +211,12 @@ class CursorFeed<Filter, Item>(
         var cancelledError: CancellationException? = null
         val result =
             try {
-                val page = loader(request.filter, request.cursor, request.policy)
+                val pages = mutableListOf(loader(request.filter, request.cursor, request.policy))
+                while (pages.size < pageCount && pages.last().hasNextPage) {
+                    pages += loader(request.filter, pages.last().endCursor ?: break, request.policy)
+                }
                 currentCoroutineContext().ensureActive()
-                Result.success(page)
+                Result.success(pages)
             } catch (ce: CancellationException) {
                 cancelledError = ce
                 Result.failure(ce)
@@ -230,7 +236,7 @@ class CursorFeed<Filter, Item>(
             } else {
                 val (publishedRequest, publishedResult) = published
                 publishedResult.fold(
-                    onSuccess = { page -> applyPage(publishedRequest, page) },
+                    onSuccess = { pages -> applyPages(publishedRequest, pages) },
                     onFailure = { failure ->
                         failedRequest = publishedRequest
                         loadError = failure
@@ -255,19 +261,19 @@ class CursorFeed<Filter, Item>(
             )
     }
 
-    private fun applyPage(
+    private fun applyPages(
         request: Request<Filter>,
-        page: FeedPage<Item>,
+        pages: List<FeedPage<Item>>,
     ) {
         val isFirstPage = request.cursor == null
         val cursorSet = if (isFirstPage) mutableSetOf() else visitedCursors.toMutableSet()
-        if (request.cursor != null) {
-            cursorSet.add(request.cursor)
-        }
-
-        if (page.hasNextPage) {
-            val nextCursor = page.endCursor
-            if (nextCursor.isNullOrEmpty() || nextCursor in cursorSet) {
+        var cursor = request.cursor
+        for (page in pages) {
+            if (cursor != null) {
+                cursorSet.add(cursor)
+            }
+            cursor = page.endCursor
+            if (page.hasNextPage && (cursor.isNullOrEmpty() || cursor in cursorSet)) {
                 val paginationError = PaginationException()
                 logger.log(Level.WARNING, "Couldn't load next page", paginationError)
                 failedRequest = request
@@ -278,21 +284,20 @@ class CursorFeed<Filter, Item>(
         }
 
         visitedCursors = cursorSet
-        endCursor = page.endCursor
+        endCursor = cursor
         if (isFirstPage) {
             pagePolicy = request.policy
         }
 
         val existing = if (isFirstPage) emptyList() else _state.value.items
-        val seenIds = existing.mapTo(mutableSetOf(), idOf)
-        val merged = existing.toMutableList()
-        for (item in page.items) {
-            if (seenIds.add(idOf(item))) {
-                merged.add(item)
-            }
-        }
+        val merged = (existing + pages.flatMap { it.items }).distinctBy(idOf)
 
-        val normalizedYears = page.years?.distinct()?.sortedDescending() ?: _state.value.years
+        val normalizedYears =
+            pages
+                .first()
+                .years
+                ?.distinct()
+                ?.sortedDescending() ?: _state.value.years
         failedRequest = null
         loadError = null
         _state.value =
@@ -303,7 +308,7 @@ class CursorFeed<Filter, Item>(
                 hasLoaded = true,
                 isLoading = loads.isLoading,
                 isLoadingMore = loadingMoreIds.isNotEmpty(),
-                hasNextPage = page.hasNextPage,
+                hasNextPage = pages.last().hasNextPage,
                 error = null,
             )
     }
