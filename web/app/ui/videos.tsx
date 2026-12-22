@@ -96,7 +96,10 @@ export function Video(
         {...videoPicture(
           video.thumbnails,
           !embed,
-          embed ? '(min-width: 43rem) 40rem, calc(100vw - 3rem)' : videoPageSizes(video.aspectRatio)
+          embed
+            ? '(min-width: 43rem) 40rem, calc(100vw - 3rem)'
+            : videoPageSizes(video.aspectRatio),
+          video.aspectRatio
         )}
       />
     );
@@ -217,15 +220,13 @@ const posterCell = css({
   },
 });
 
+const tilePicture = ({ thumbnails, aspectRatio }: Video_VideoFragment) =>
+  videoPicture(thumbnails, false, videoTileSizes(aspectRatio), aspectRatio);
+
 /** The first picture of a grid of videos, for its page to preload. */
 export function firstPicture(edges: NonNullable<Videos_VideosFragment['videos']>['edges']) {
-  const [first] = edges;
-  if (!first) {
-    return undefined;
-  }
-  const posters = edges.some(({ node }) => isUpright(node.aspectRatio));
-  const { thumbnails, aspectRatio } = first.node;
-  return videoPicture(thumbnails, false, videoTileSizes(aspectRatio, posters));
+  const first = edges.at(0);
+  return first && tilePicture(first.node);
 }
 
 const previousPage = css(quietButton);
@@ -296,7 +297,7 @@ export function Videos(
                 heading={posters ? Title : undefined}
                 priority={aboveFold && index === 0}
                 lazy={index >= firstRow}
-                {...videoPicture(node.thumbnails, false, videoTileSizes(node.aspectRatio, posters))}
+                {...tilePicture(node)}
               />
             );
             if (!posters) {

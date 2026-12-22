@@ -48,14 +48,14 @@ function isSafeRelativePath(raw: string): boolean {
 /** Parses and validates a `/img/...` pathname into a strictly allowlisted upstream target. */
 export function parseImagePath(pathname: string): ImageTarget | null {
   const target = matchTarget(pathname);
-  return target && ALLOWED_IMAGE_WIDTHS.has(target.width) ? target : null;
+  return target && (target.kind === 'yt' || ALLOWED_IMAGE_WIDTHS.has(target.width)) ? target : null;
 }
 
 function matchTarget(pathname: string): ImageTarget | null {
   const yt = YT_PATH.exec(pathname);
   if (yt) {
     const [, id, variant, width] = yt;
-    return youtubeWidths.get(variant) === Number(width)
+    return youtubeWidths.get(variant)?.includes(Number(width))
       ? { kind: 'yt', id, variant, width: Number(width) }
       : null;
   }
@@ -70,10 +70,12 @@ function matchTarget(pathname: string): ImageTarget | null {
 
 function upstreamUrls(target: ImageTarget): string[] {
   if (target.kind === 'yt') {
-    return [
-      `https://i.ytimg.com/vi_webp/${target.id}/${target.variant}.webp`,
-      `https://i.ytimg.com/vi/${target.id}/${target.variant}.jpg`,
-    ];
+    const variants =
+      target.variant === 'upright' ? ['maxresdefault', 'sddefault', 'hqdefault'] : [target.variant];
+    return variants.flatMap((variant) => [
+      `https://i.ytimg.com/vi_webp/${target.id}/${variant}.webp`,
+      `https://i.ytimg.com/vi/${target.id}/${variant}.jpg`,
+    ]);
   }
   if (target.kind === 'am') {
     return [`https://${target.host}.mzstatic.com/${target.path}`];
@@ -169,10 +171,13 @@ async function optimizeTarget(target: ImageTarget): Promise<Uint8Array | null> {
   if (!source) return null;
 
   const { default: sharp } = await import('sharp');
+  const { width } = target;
+  // Narrower than 9:16 by a hair, which leaves out the edge of YouTube's blurred sides
+  const height = target.kind === 'yt' && target.variant === 'upright' ? (width * 9) / 5 : undefined;
   // Uploaded originals and their WebP crops can both be animated.
   const encoded = await sharp(source, { animated: target.kind === 'u' })
     .autoOrient()
-    .resize({ width: target.width, withoutEnlargement: true })
+    .resize({ width, height, withoutEnlargement: true })
     .webp({ quality: 75, effort: 4 })
     .toBuffer();
   return new Uint8Array(encoded);

@@ -1,14 +1,21 @@
-/** Widths the same-origin `/img/` optimizer accepts. */
+/** Widths the same-origin `/img/` optimizer accepts of an upload or of artwork. */
 export const ALLOWED_IMAGE_WIDTHS = new Set([
   44, 64, 80, 96, 160, 176, 220, 300, 320, 440, 450, 480, 525, 600, 640, 960, 1280,
 ]);
 
-/** The YouTube pictures it accepts, each at one width: its own. */
+// The widest is all there is of an upright video in YouTube's widest picture
+const UPRIGHT_WIDTHS = [260, 320, 400];
+
+/**
+ * The YouTube pictures it accepts, each at its own width, and the upright middle of the widest a
+ * video has.
+ */
 export const youtubeWidths = new Map([
-  ['mqdefault', 320],
-  ['hqdefault', 480],
-  ['sddefault', 640],
-  ['maxresdefault', 1280],
+  ['mqdefault', [320]],
+  ['hqdefault', [480]],
+  ['sddefault', [640]],
+  ['maxresdefault', [1280]],
+  ['upright', UPRIGHT_WIDTHS],
 ]);
 
 /** The public mount for relative upload paths, also compiled into the post editor's browser module. */
@@ -39,7 +46,7 @@ const youtubeThumbnail = /^https:\/\/i\.ytimg\.com\/vi\/([A-Za-z0-9_-]{11})\/(\w
 /** Rewrites a YouTube thumbnail URL to the same-origin WebP optimizer when its ID/variant match. */
 function youtubeOptimizedUrl(url: string) {
   const [, id, variant] = youtubeThumbnail.exec(url) ?? ['', '', ''];
-  const width = youtubeWidths.get(variant);
+  const [width] = youtubeWidths.get(variant) ?? [];
   return width ? `/img/yt/${id}/${variant}/${width}.webp` : url;
 }
 
@@ -58,16 +65,27 @@ export const findThumbnail = <T extends { width: number }>(
 /**
  * A video's picture, as an `<img>` asks for it: every width YouTube gave us (`srcset` + `sizes`)
  * served same-origin as WebP so phones load the 320–640px frame that fits while wider Retina
- * screens still get 1280px.
+ * screens still get 1280px. In a box of the video's own shape (`aspectRatio`), an upright one has
+ * only the middle of YouTube's wide frame.
  */
 export function videoPicture<T extends { url: string; width: number }>(
   thumbnails: readonly T[],
   large = false,
-  sizes?: string
+  sizes?: string,
+  aspectRatio?: number | null
 ): { src?: string; srcset?: string; sizes?: string } {
   const picture = findThumbnail(thumbnails, large);
   if (!picture) {
     return {};
+  }
+  const [, id] = youtubeThumbnail.exec(picture.url) ?? [];
+  if (id && fillsPhone(aspectRatio)) {
+    const upright = (width: number) => `/img/yt/${id}/upright/${width}.webp`;
+    return {
+      src: upright(400),
+      srcset: UPRIGHT_WIDTHS.map((width) => `${upright(width)} ${width}w`).join(', '),
+      sizes,
+    };
   }
   const candidates = [320, 480, 640, 1280]
     .map((width) => thumbnails.find((t) => t.width === width))
@@ -90,6 +108,9 @@ export function videoPicture<T extends { url: string; width: number }>(
 export const isUpright = (aspectRatio?: number | null) =>
   typeof aspectRatio === 'number' && aspectRatio < 1;
 
+/** Whether a video is 9:16, as one shot on a phone is, or narrower. */
+const fillsPhone = (aspectRatio?: number | null) => (aspectRatio ?? 1) < 0.57;
+
 /** The shape a video plays in, as width over height: its own, or 16:9 when that isn't known. */
 export const playerRatio = (aspectRatio?: number | null) => aspectRatio || 16 / 9;
 
@@ -99,26 +120,10 @@ export const videoPageSizes = (aspectRatio?: number | null) =>
     ? '(min-width: 25.5rem) 22.5rem, calc(100vw - 3rem)'
     : '(min-width: 63rem) 60rem, calc(100vw - 3rem)';
 
-/**
- * How wide an upright poster's picture is drawn, for `sizes`. YouTube's pictures are all wide
- * frames with an upright video in their middle, and a poster shows that middle at its own height,
- * so the picture is wider than the poster by the frame's shape over the video's. The frame is
- * taken as 4:3, the shape of the sizes between the narrowest and the widest.
- */
-function uprightSizes(aspectRatio: number) {
-  const scale = (4 / 3 / aspectRatio).toFixed(2);
-  return [
-    `(min-width: 64rem) calc(13rem * ${scale})`,
-    `(min-width: 48rem) calc(23vw * ${scale})`,
-    `(min-width: 40rem) calc(31vw * ${scale})`,
-    `calc((100vw - 3.75rem) / 2 * ${scale})`,
-  ].join(', ');
-}
-
 /** Responsive `sizes` for a video tile in a grid (`Videos` on `/` and `/videos`). */
-export const videoTileSizes = (aspectRatio?: number | null, posters = false) =>
-  posters && isUpright(aspectRatio)
-    ? uprightSizes(playerRatio(aspectRatio))
+export const videoTileSizes = (aspectRatio?: number | null) =>
+  fillsPhone(aspectRatio)
+    ? '(min-width: 64rem) 13rem, (min-width: 48rem) 23vw, (min-width: 40rem) 31vw, calc((100vw - 3.75rem) / 2)'
     : '(min-width: 64rem) 25rem, (min-width: 48rem) 46vw, calc(100vw - 3rem)';
 
 /**
