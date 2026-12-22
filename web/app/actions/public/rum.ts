@@ -52,6 +52,9 @@ export async function startRum(config: OpenObserveRumConfig, views: ReturnType<t
     trackUserInteractions: true,
     trackViewsManually: true,
     defaultPrivacyLevel: 'mask-user-input',
+    // A page loads up to 100 files, and an event for each is more to upload than all else recorded
+    beforeSend: (event) =>
+      event.type !== 'resource' || ['document', 'fetch', 'xhr'].includes(event.resource.type),
   });
 
   if (config.sessionReplaySampleRate > 0) {
