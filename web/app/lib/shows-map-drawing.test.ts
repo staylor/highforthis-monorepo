@@ -172,6 +172,64 @@ describe('drawShowsMap', () => {
     }
   });
 
+  it("draws see-through roads, without the words that aren't where MapLibre has them", async (t) => {
+    const view = viewOf(bounds, 'small');
+    const [longitude, latitude] = view.center;
+    const road = [longitude - 1, longitude + 1].map((end) => [end, latitude]);
+    const wordsAlong = (id: string) => ({
+      id,
+      type: 'symbol',
+      source: 'roads',
+      layout: { 'symbol-placement': 'line', 'text-field': 'A', 'text-font': [id] },
+    });
+    stubMap(t);
+    const stubbed = globalThis.fetch;
+    const fonts = new Set<string>();
+    t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL) => {
+      const response = await stubbed(input);
+      const [, font] = /\/fonts\/([^/]+)/.exec(String(input)) ?? [];
+      if (font) {
+        fonts.add(font);
+        return response;
+      }
+      const style = await response.json();
+      style.sources.roads = { type: 'geojson', data: { type: 'LineString', coordinates: road } };
+      style.layers.push(
+        {
+          id: 'road',
+          type: 'line',
+          source: 'roads',
+          paint: { 'line-color': '#00f', 'line-width': 20, 'line-opacity': 0.5 },
+        },
+        wordsAlong('road-shield'),
+        wordsAlong('water-name')
+      );
+      return Response.json(style);
+    });
+    const avif = await drawShowsMap([kings, metLife], view, 'small', 'light');
+    // The pins' own numbers and names
+    assert.deepEqual([...fonts], ['Noto Sans Bold']);
+    const { data, info } = await sharp(avif)
+      .removeAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    // The road is half blue and half the light grey under it, and 40 pixels across. An AVIF of a
+    // lower quality is further from that on the whole, most of all beside the road's edges.
+    const middle = (info.height / 2) * info.width + info.width / 2;
+    const off: number[] = [];
+    for (let row = -40; row < 40; row++) {
+      const fromEdge = 20 - Math.abs(row + 0.5);
+      if (Math.abs(fromEdge) < 2) continue;
+      const color = fromEdge > 0 ? [122, 122, 250] : [245, 245, 245];
+      for (let column = -60; column < 60; column++) {
+        const pixel = (middle + row * info.width + column) * 3;
+        off.push(...color.map((value, at) => Math.abs(value - data[pixel + at])));
+      }
+    }
+    const average = off.reduce((sum, each) => sum + each, 0) / off.length;
+    assert.ok(average < 0.7, `The road's colors are ${average} off`);
+  });
+
   it('is in the dark for a reader who is', async (t) => {
     stubMap(t);
     const styles: string[] = [];
