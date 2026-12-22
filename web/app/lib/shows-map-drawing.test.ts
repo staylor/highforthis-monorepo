@@ -166,7 +166,7 @@ describe('drawShowsMap', () => {
   it('is drawn for each frame from its own view', async (t) => {
     stubMap(t);
     for (const name of SHOWS_MAP_FRAMES) {
-      const asked = await renderShowsMapImage(bounds, [kings, metLife], 'light', name);
+      const asked = await renderShowsMapImage({ bounds, pins: [kings, metLife] }, 'light', name);
       const drawn = await drawShowsMap([kings, metLife], viewOf(bounds, name), name, 'light');
       assert.ok(drawn.equals(asked), name);
     }

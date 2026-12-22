@@ -67,13 +67,12 @@ function stubMap(t: TestContext, fails: (theme: string) => boolean = () => false
 /** Which of a venue's previews are drawn, by the URLs its page has for them */
 async function ready(name: string, shows: number, latitude: number) {
   const pins = [{ name, shows, latitude, longitude: -73.99 }];
-  const urls = showsMapPreviewUrls([-73.99, latitude, -73.99, latitude], pins);
+  const urls = showsMapPreviewUrls({ bounds: [-73.99, latitude, -73.99, latitude], pins });
   const kept: string[] = [];
   for (const frame of SHOWS_MAP_FRAMES) {
     for (const theme of themes) {
       const { searchParams } = new URL(urls[theme][frame], 'http://localhost');
-      const { preview } = keptShowsMap(frame, theme, searchParams);
-      if (preview && (await preview).length > 0) kept.push(`${frame} ${theme}`);
+      if ((await keptShowsMap(frame, theme, searchParams))?.length) kept.push(`${frame} ${theme}`);
     }
   }
   return kept;

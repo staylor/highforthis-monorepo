@@ -1,7 +1,7 @@
 import { gql } from 'graphql-tag';
 import { css, type Handle } from 'remix/component';
 
-import { showsMapPreviewUrls } from '#/actions/shows-map.ts';
+import { showsMapPreviewUrls, type ShowsMapSnapshot } from '#/actions/shows-map.ts';
 import { areasOf, pointOf } from '#/lib/areas.ts';
 import type { GraphQLClient } from '#/lib/graphql.ts';
 import { mapLibrary, mapWords } from '#/lib/maplibre-bundle.ts';
@@ -11,12 +11,7 @@ import type { ShowsMapQuery } from '#/types/graphql.ts';
 import { getApp } from '#/ui/app-context.tsx';
 import { Link } from '#/ui/link.tsx';
 import { PageHeader } from '#/ui/page-header.tsx';
-import {
-  SHOWS_MAP_FRAMES,
-  type MapView,
-  type ShowsMapFrame,
-  type ShowsMapPin,
-} from '#/ui/public/shows-map-pins.ts';
+import { SHOWS_MAP_FRAMES, type MapView, type ShowsMapFrame } from '#/ui/public/shows-map-pins.ts';
 import { ShowsMap, type MapVenue } from '#/ui/public/shows-map.tsx';
 import { cardGrid, text, textLink } from '#/ui/public/styles.ts';
 import { SectionHeader } from '#/ui/section-header.tsx';
@@ -79,19 +74,15 @@ export async function venuesWithShows(gql: GraphQLClient) {
 
 type VenueWithShows = Awaited<ReturnType<typeof venuesWithShows>>[number];
 
-/** The pins of the venues that are on the map, for the preview */
-function showsMapPins(venues: readonly VenueWithShows[]): ShowsMapPin[] {
-  return venues.flatMap((venue) => {
-    const point = pointOf(venue);
-    if (!point) return [];
-    return [{ ...point, shows: venue.shows.length, name: venue.name }];
-  });
-}
-
 /** What the preview is drawn from: its area, and the pins. There's none without a venue on the map. */
-export function showsMapSnapshot(venues: readonly VenueWithShows[]) {
+export function showsMapSnapshot(venues: readonly VenueWithShows[]): ShowsMapSnapshot | undefined {
   const bounds = areasOf(venues).find((area) => area.bounds)?.bounds;
-  return bounds ? { bounds, pins: showsMapPins(venues) } : undefined;
+  if (!bounds) return undefined;
+  const pins = venues.flatMap((venue) => {
+    const point = pointOf(venue);
+    return point ? [{ ...point, shows: venue.shows.length, name: venue.name }] : [];
+  });
+  return { bounds, pins };
 }
 
 /** Where the map looks from to have an area in it, in each of its frames */
@@ -134,10 +125,7 @@ export function MapPage(handle: Handle<{ venues: VenueWithShows[]; dark?: boolea
         },
       ];
     });
-    const preview =
-      onTheMap.length > 0
-        ? showsMapPreviewUrls(onTheMap[0].bounds, showsMapPins(handle.props.venues))
-        : undefined;
+    const snapshot = showsMapSnapshot(handle.props.venues);
 
     return (
       <article>
@@ -148,12 +136,12 @@ export function MapPage(handle: Handle<{ venues: VenueWithShows[]; dark?: boolea
           nav={<ShowsNav />}
         />
         {areas.length === 0 && <p mix={detail}>{t('shows.noRecommended')}</p>}
-        {onTheMap.length > 0 && preview && (
+        {snapshot && (
           <ShowsMap
             library={mapLibrary}
             venues={pins}
             areas={onTheMap.map(({ label, bounds }) => ({ label, views: viewsOf(bounds) }))}
-            preview={preview}
+            preview={showsMapPreviewUrls(snapshot)}
             dark={handle.props.dark}
             words={{
               ...mapWords(t, t('map.label')),

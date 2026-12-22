@@ -19,12 +19,12 @@ const DRAWING = '2';
 const MAX_CACHED = 24;
 const drawing = turns(2);
 
-interface ShowsMapSnapshot {
+/** What a preview is drawn from */
+export interface ShowsMapSnapshot {
   bounds: MapBounds;
   pins: ShowsMapPin[];
 }
 
-const snapshots = new Map<string, ShowsMapSnapshot>();
 const renderedMaps = new Map<string, Promise<Uint8Array>>();
 
 export function parseShowsMapFrame(frame: string): ShowsMapFrame | null {
@@ -32,7 +32,7 @@ export function parseShowsMapFrame(frame: string): ShowsMapFrame | null {
 }
 
 /** Deterministic content hash for a shows-map preview's bounds and venue pins. */
-function showsMapHash(bounds: MapBounds, pins: readonly ShowsMapPin[]): string {
+function showsMapHash({ bounds, pins }: ShowsMapSnapshot): string {
   const payload = {
     b: bounds.map((n) => Number(n.toFixed(4))),
     p: pins.map((pin) => [
@@ -46,8 +46,8 @@ function showsMapHash(bounds: MapBounds, pins: readonly ShowsMapPin[]): string {
 }
 
 /** The URLs of the previews in light and dark, for each of the map's frames. */
-export function showsMapPreviewUrls(bounds: MapBounds, pins: readonly ShowsMapPin[]) {
-  const searchParams = { h: showsMapHash(bounds, pins), v: DRAWING };
+export function showsMapPreviewUrls(snapshot: ShowsMapSnapshot) {
+  const searchParams = { h: showsMapHash(snapshot), v: DRAWING };
   const urls = (theme: MapTheme) =>
     Object.fromEntries(
       SHOWS_MAP_FRAMES.map((frame) => [
@@ -58,85 +58,34 @@ export function showsMapPreviewUrls(bounds: MapBounds, pins: readonly ShowsMapPi
   return { light: urls('light'), dark: urls('dark') };
 }
 
-/** Records a rendered snapshot by its hash so the image request can skip a redundant GraphQL query. */
-export function rememberShowsMap(bounds: MapBounds, pins: ShowsMapPin[]): string {
-  const hash = showsMapHash(bounds, pins);
-  snapshots.delete(hash);
-  if (snapshots.size >= MAX_CACHED) {
-    const oldest = snapshots.keys().next().value;
-    if (oldest !== undefined) snapshots.delete(oldest);
-  }
-  snapshots.set(hash, { bounds, pins });
-  return hash;
+/** Whether a URL is of these shows as they're drawn now, and can be served as immutable. */
+export function namesShowsMap(search: URLSearchParams, snapshot: ShowsMapSnapshot) {
+  return search.get('v') === DRAWING && search.get('h') === showsMapHash(snapshot);
 }
 
-function kept(key: string) {
-  const pending = renderedMaps.get(key);
-  if (pending) {
-    renderedMaps.delete(key);
-    renderedMaps.set(key, pending);
-  }
-  return pending;
-}
-
-/** Only URLs for this rendering version may be served as immutable. */
-export function requestedShowsMapHash(search: URLSearchParams) {
-  return search.get('v') === DRAWING ? search.get('h') : null;
-}
-
-/** Returns the snapshot and/or already-rendered preview matching `search` when warm. */
-export function keptShowsMap(
-  frame: ShowsMapFrame,
-  theme: MapTheme,
-  search: URLSearchParams
-): { preview?: Promise<Uint8Array>; snapshot?: ShowsMapSnapshot; lasting: boolean } {
-  const hash = requestedShowsMapHash(search);
-  if (!hash) return { lasting: false };
-  const snapshot = snapshots.get(hash);
-  const preview = kept(`${frame}:${theme}:${hash}`);
-  if (snapshot) {
-    snapshots.delete(hash);
-    snapshots.set(hash, snapshot);
-  }
-  return { preview, snapshot, lasting: Boolean(preview || snapshot) };
+/** The preview a URL names, when it's drawn or being drawn */
+export function keptShowsMap(frame: ShowsMapFrame, theme: MapTheme, search: URLSearchParams) {
+  if (search.get('v') !== DRAWING) return undefined;
+  return renderedMaps.get(`${frame}:${theme}:${search.get('h')}`);
 }
 
 /** Renders (or joins an in-flight render of) a shows-map preview. */
 export function renderShowsMapImage(
-  bounds: MapBounds,
-  pins: readonly ShowsMapPin[],
+  snapshot: ShowsMapSnapshot,
   theme: MapTheme,
   frame: ShowsMapFrame
 ): Promise<Uint8Array> {
   // A few letters aren't in the map's own fonts, such as ones with accents put on separately
   selectBundledFonts();
-  const hash = showsMapHash(bounds, pins);
-  const key = `${frame}:${theme}:${hash}`;
-  let pending = kept(key);
-  if (pending) return pending;
-
-  pending = drawing.take(() => drawShowsMap(pins, viewOf(bounds, frame), frame, theme));
-  const current = pending;
-  pending.catch(() => {
-    if (renderedMaps.get(key) === current) renderedMaps.delete(key);
-  });
-  if (renderedMaps.size >= MAX_CACHED) {
-    const oldest = renderedMaps.keys().next().value;
-    if (oldest !== undefined) renderedMaps.delete(oldest);
+  const key = `${frame}:${theme}:${showsMapHash(snapshot)}`;
+  let preview = renderedMaps.get(key);
+  if (!preview) {
+    const { bounds, pins } = snapshot;
+    preview = drawing.take(() => drawShowsMap(pins, viewOf(bounds, frame), frame, theme));
+    preview.catch(() => renderedMaps.delete(key));
+    const [oldest] = renderedMaps.keys();
+    if (renderedMaps.size >= MAX_CACHED) renderedMaps.delete(oldest);
+    renderedMaps.set(key, preview);
   }
-  renderedMaps.set(key, pending);
-  return pending;
-}
-
-/** Starts on the preview the reader's browser is about to ask for, when there's a turn free. */
-export function warmShowsMap(
-  bounds: MapBounds,
-  pins: ShowsMapPin[],
-  theme: MapTheme,
-  request: Request
-) {
-  rememberShowsMap(bounds, pins);
-  if (process.env.NODE_ENV === 'test' || !drawing.free) return;
-  const frame = /Mobi/.test(request.headers.get('user-agent') ?? '') ? 'phone' : 'desktop';
-  void renderShowsMapImage(bounds, pins, theme, frame).catch(() => {});
+  return preview;
 }

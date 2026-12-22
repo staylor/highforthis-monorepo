@@ -14,7 +14,7 @@ import {
   renderPage,
   siteUrl,
 } from '#/actions/render-page.tsx';
-import { showsMapPreviewUrls, warmShowsMap } from '#/actions/shows-map.ts';
+import { showsMapPreviewUrls } from '#/actions/shows-map.ts';
 import { readerMapTheme } from '#/actions/venue-map.ts';
 import type { SiteTFunction } from '#/lib/i18n.ts';
 import { monthFrom } from '#/lib/month.ts';
@@ -202,8 +202,7 @@ export default createController(routes.shows, {
         const title = t('shows.map');
         const mapTheme = readerMapTheme(context.request);
         const snapshot = showsMapSnapshot(venues);
-        const preview = snapshot && showsMapPreviewUrls(snapshot.bounds, snapshot.pins)[mapTheme];
-        if (snapshot) warmShowsMap(snapshot.bounds, snapshot.pins, mapTheme, context.request);
+        const preview = snapshot && showsMapPreviewUrls(snapshot)[mapTheme];
         return renderPage(context, <MapPage venues={venues} dark={mapTheme === 'dark'} />, {
           title,
           description: t('shows.mapDescription'),

@@ -10,36 +10,16 @@ const backgroundStyle = {
 };
 
 describe('venueMapRenderer', () => {
-  it('reuses a renderer within maxAgeMs and refreshes after expiry or idleMs', async (t) => {
-    let now = 1_000;
-    let styleFetches = 0;
-    t.mock.method(Date, 'now', () => now);
-    t.mock.method(globalThis, 'fetch', async () => {
-      styleFetches++;
-      return Response.json(backgroundStyle);
-    });
-
-    const draw = venueMapRenderer({ maxAgeMs: 10_000, idleMs: 30 });
+  it('shares a style between the venues of a batch', async (t) => {
+    const fetched = t.mock.method(globalThis, 'fetch', async () => Response.json(backgroundStyle));
+    const draw = venueMapRenderer();
     const first = await draw(40.72, -73.99, 'light');
     assert.equal(new TextDecoder().decode(first.subarray(0, 4)), 'RIFF');
-    assert.equal(styleFetches, 1);
-
-    // Within maxAgeMs and before idleMs fires, the cached renderer is reused
     await draw(40.73, -73.98, 'light');
-    assert.equal(styleFetches, 1);
-
-    // Once maxAgeMs passes, the next draw re-fetches style and TileJSON
-    now += 10_000;
-    await draw(40.74, -73.97, 'light');
-    assert.equal(styleFetches, 2);
-
-    // After idleMs without an active draw, cached renderers are released
-    await new Promise((resolve) => setTimeout(resolve, 60));
-    await draw(40.75, -73.96, 'light');
-    assert.equal(styleFetches, 3);
+    assert.equal(fetched.mock.callCount(), 1);
   });
 
-  it('drops a renderer after a failed draw so stale TileJSON snapshots recover', async (t) => {
+  it("starts over after a failed draw, as the tiles' address changes", async (t) => {
     let styleFetches = 0;
     t.mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
       const url = String(input);

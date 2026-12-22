@@ -1,4 +1,4 @@
-import { renderShowsMapImage, rememberShowsMap } from '#/actions/shows-map.ts';
+import { renderShowsMapImage } from '#/actions/shows-map.ts';
 import { createGraphQLClient, type GraphQLClient } from '#/lib/graphql.ts';
 import { logger } from '#/lib/logger.ts';
 import { SHOWS_MAP_FRAMES } from '#/ui/public/shows-map-pins.ts';
@@ -15,13 +15,11 @@ const CHECK_EVERY_MS = 5 * 60_000;
 export async function drawShowsMapAhead(gql: GraphQLClient) {
   const snapshot = showsMapSnapshot(await venuesWithShows(gql));
   if (!snapshot) return;
-  const { bounds, pins } = snapshot;
-  rememberShowsMap(bounds, pins);
   const errors: unknown[] = [];
   for (const frame of SHOWS_MAP_FRAMES) {
     for (const theme of ['light', 'dark'] as const) {
       try {
-        await renderShowsMapImage(bounds, pins, theme, frame);
+        await renderShowsMapImage(snapshot, theme, frame);
       } catch (error) {
         errors.push(error);
       }

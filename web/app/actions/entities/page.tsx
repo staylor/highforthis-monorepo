@@ -250,8 +250,8 @@ export function VenuePage(
               latitude={point.latitude}
               longitude={point.longitude}
               preview={{
-                light: venueMapUrl(venue.slug, 'light', point, venue.mapPreviewPath),
-                dark: venueMapUrl(venue.slug, 'dark', point, venue.mapPreviewPath),
+                light: venueMapUrl(venue.slug, 'light', venue.mapPreviewPath),
+                dark: venueMapUrl(venue.slug, 'dark', venue.mapPreviewPath),
               }}
               dark={handle.props.dark}
               priority={firstImage}
