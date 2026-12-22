@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -78,6 +79,7 @@ import com.highforthis.core.model.PodcastEpisode
 import com.highforthis.core.model.TextRun
 import com.highforthis.core.model.userMessage
 import com.highforthis.core.playback.PodcastPlayer
+import kotlinx.coroutines.launch
 
 @Composable
 fun WearScreenList(
@@ -474,8 +476,49 @@ fun WearLoadFailedView(
     }
 }
 
+/**
+ * A screen's frame: its [header] and [content] once there's a [value], with the [error] of a refresh between them, and
+ * until then that it's loading or why it couldn't. What has loaded without a value isn't there.
+ */
 @Composable
-fun TransformingLazyColumnItemScope.WearRetryCard(
+fun <Value : Any> WearLoadedScreen(
+    value: Value?,
+    isLoaded: Boolean,
+    error: Throwable?,
+    onRetry: suspend () -> Unit,
+    header: TransformingLazyColumnScope.(Value) -> Unit,
+    modifier: Modifier = Modifier,
+    content: TransformingLazyColumnScope.(Value) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val retry: () -> Unit = { scope.launch { onRetry() } }
+    when {
+        value != null -> {
+            WearScreenList(modifier = modifier) {
+                header(value)
+                if (error != null) {
+                    item(key = "refresh-error") { WearRetryCard(error = error, onRetry = retry) }
+                }
+                content(value)
+            }
+        }
+
+        isLoaded -> {
+            WearNotFoundView(modifier = modifier)
+        }
+
+        error != null -> {
+            WearLoadFailedView(error = error, onRetry = retry, modifier = modifier)
+        }
+
+        else -> {
+            WearLoadingView(modifier = modifier)
+        }
+    }
+}
+
+@Composable
+private fun TransformingLazyColumnItemScope.WearRetryCard(
     error: Throwable,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,

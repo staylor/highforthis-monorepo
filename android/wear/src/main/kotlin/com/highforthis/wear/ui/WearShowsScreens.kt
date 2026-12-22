@@ -155,106 +155,83 @@ private fun WearShowsList(
         )
     val screenTitle = headerName ?: kindTitle
 
-    when {
-        !snapshot.hasLoaded && snapshot.error == null && !showYearFilter -> {
-            WearLoadingView(modifier = modifier)
-        }
+    WearLoadedScreen(
+        value = snapshot.takeIf { it.hasLoaded || showYearFilter },
+        isLoaded = snapshot.hasLoaded,
+        error = snapshot.error.takeUnless { snapshot.nextPageFailed },
+        onRetry = feed::retry,
+        modifier = modifier,
+        header = {
+            item(key = "title") {
+                WearScreenTitle(title = screenTitle)
+            }
 
-        !snapshot.hasLoaded && snapshot.error != null && !showYearFilter -> {
-            WearLoadFailedView(
-                error = snapshot.error!!,
-                onRetry = { scope.launch { feed.retry() } },
-                modifier = modifier,
+            if (headerName != null) {
+                item(key = "subtitle") {
+                    Text(
+                        text = kindTitle,
+                        fontSize = 11.sp,
+                        color = WearColors.OnSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+
+            if (showYearFilter) {
+                item(key = "year-filter") {
+                    val currentLabel =
+                        when {
+                            filter.year != null -> filter.year.toString()
+                            filter.isByYear -> years.first().toString()
+                            else -> stringResource(R.string.all_years)
+                        }
+                    WearListButton(
+                        onClick = onPickYear,
+                        icon = Icons.Default.CalendarMonth,
+                        title = "${stringResource(R.string.filter_by_year)}: $currentLabel",
+                        modifier = Modifier.testTag("year-filter"),
+                    )
+                }
+            }
+        },
+    ) {
+        if (!snapshot.hasLoaded) {
+            if (snapshot.error == null) {
+                item(key = "loading") {
+                    WearEmptyMessage(message = stringResource(R.string.loading))
+                }
+            }
+        } else if (months.isEmpty()) {
+            item(key = "empty") {
+                WearEmptyMessage(
+                    icon = Icons.Default.Mic,
+                    message =
+                        stringResource(
+                            if (filter.kind == ShowKind.UPCOMING) {
+                                R.string.no_recommended_shows
+                            } else {
+                                R.string.no_shows
+                            },
+                        ),
+                )
+            }
+        } else {
+            wearShowMonthSections(
+                months = months,
+                filter = filter,
+                onShowClick = { show ->
+                    onNavigate(WearRoute.ShowDetail(id = show.id, title = show.headline))
+                },
             )
         }
 
-        else -> {
-            WearScreenList(modifier = modifier) {
-                item(key = "title") {
-                    WearScreenTitle(title = screenTitle)
-                }
-
-                if (headerName != null) {
-                    item(key = "subtitle") {
-                        Text(
-                            text = kindTitle,
-                            fontSize = 11.sp,
-                            color = WearColors.OnSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
-
-                if (showYearFilter) {
-                    item(key = "year-filter") {
-                        val currentLabel =
-                            when {
-                                filter.year != null -> filter.year.toString()
-                                filter.isByYear -> years.first().toString()
-                                else -> stringResource(R.string.all_years)
-                            }
-                        WearListButton(
-                            onClick = onPickYear,
-                            icon = Icons.Default.CalendarMonth,
-                            title = "${stringResource(R.string.filter_by_year)}: $currentLabel",
-                            modifier = Modifier.testTag("year-filter"),
-                        )
-                    }
-                }
-
-                if (snapshot.hasLoaded && snapshot.error != null && !snapshot.nextPageFailed) {
-                    item(key = "refresh-error") {
-                        WearRetryCard(
-                            error = snapshot.error!!,
-                            onRetry = { scope.launch { feed.retry() } },
-                        )
-                    }
-                }
-
-                if (!snapshot.hasLoaded && snapshot.error == null) {
-                    item(key = "loading") {
-                        WearEmptyMessage(message = stringResource(R.string.loading))
-                    }
-                } else if (!snapshot.hasLoaded && snapshot.error != null) {
-                    item(key = "error") {
-                        WearRetryCard(
-                            error = snapshot.error!!,
-                            onRetry = { scope.launch { feed.retry() } },
-                        )
-                    }
-                } else if (months.isEmpty()) {
-                    item(key = "empty") {
-                        WearEmptyMessage(
-                            icon = Icons.Default.Mic,
-                            message =
-                                stringResource(
-                                    if (filter.kind == ShowKind.UPCOMING) {
-                                        R.string.no_recommended_shows
-                                    } else {
-                                        R.string.no_shows
-                                    },
-                                ),
-                        )
-                    }
-                } else {
-                    wearShowMonthSections(
-                        months = months,
-                        filter = filter,
-                        onShowClick = { show ->
-                            onNavigate(WearRoute.ShowDetail(id = show.id, title = show.headline))
-                        },
-                    )
-                }
-
-                if (snapshot.hasNextPage) {
-                    item(key = "load-more") {
-                        WearLoadMoreButton(
-                            snapshot = snapshot,
-                            onLoadMore = { scope.launch { feed.loadMore() } },
-                        )
-                    }
-                }
+        if (snapshot.hasNextPage) {
+            item(key = "load-more") {
+                WearLoadMoreButton(
+                    snapshot = snapshot,
+                    onLoadMore = { scope.launch { feed.loadMore() } },
+                )
             }
         }
     }
@@ -378,102 +355,77 @@ fun WearShowDetailScreen(
             }
         }
     val snapshot by queryState.state.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
 
     LaunchedEffect(showId, freshnessGeneration) {
         queryState.load(showId, generation = freshnessGeneration)
     }
 
-    val show = snapshot.data?.show
-    when {
-        snapshot.data == null && snapshot.visibleError == null -> {
-            WearLoadingView(modifier = modifier)
+    WearLoadedScreen(
+        value = snapshot.data?.show,
+        isLoaded = snapshot.data != null,
+        error = snapshot.visibleError,
+        onRetry = { queryState.load(showId, refresh = true) },
+        modifier = modifier,
+        header = { show ->
+            item(key = "header") {
+                val locale = LocalLocale.current.platformLocale
+                val scheduleLabel =
+                    remember(show.schedule.localDate, show.schedule.localTime, locale) {
+                        DateFormats.venueScheduleLabel(show.schedule.localDate, show.schedule.localTime, locale)
+                    }
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .testTag("detail-header")
+                            .minimumVerticalContentPadding(
+                                TextDefaults.minimumTopListContentPadding,
+                                TextDefaults.minimumBottomListContentPadding,
+                            ).padding(horizontal = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = scheduleLabel,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = WearColors.Accent,
+                        textAlign = TextAlign.Center,
+                        // The top of a round screen is narrow, and a date is long in some languages
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                    )
+                    Text(
+                        text = show.headline,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = WearColors.OnSurface,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        },
+    ) { show ->
+        item(key = "venue-section") {
+            WearSectionLabel(title = stringResource(R.string.venue))
         }
-
-        snapshot.data == null && snapshot.visibleError != null -> {
-            WearLoadFailedView(
-                error = snapshot.visibleError!!,
-                onRetry = { scope.launch { queryState.load(showId, refresh = true) } },
-                modifier = modifier,
+        item(key = "venue-row") {
+            WearRowCard(
+                title = show.venue.name,
+                onClick = { onNavigate(WearRoute.VenueDetail(show.venue.slug, show.venue.name)) },
+                modifier = Modifier.testTag("venue-${show.venue.slug}"),
             )
         }
 
-        snapshot.data != null && show == null -> {
-            WearNotFoundView(modifier = modifier)
-        }
-
-        show != null -> {
-            val locale = LocalLocale.current.platformLocale
-            val scheduleLabel =
-                remember(show.schedule.localDate, show.schedule.localTime, locale) {
-                    DateFormats.venueScheduleLabel(show.schedule.localDate, show.schedule.localTime, locale)
-                }
-
-            WearScreenList(modifier = modifier) {
-                item(key = "header") {
-                    Column(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .testTag("detail-header")
-                                .minimumVerticalContentPadding(
-                                    TextDefaults.minimumTopListContentPadding,
-                                    TextDefaults.minimumBottomListContentPadding,
-                                ).padding(horizontal = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Text(
-                            text = scheduleLabel,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = WearColors.Accent,
-                            textAlign = TextAlign.Center,
-                            // The top of a round screen is narrow, and a date is long in some languages
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                        )
-                        Text(
-                            text = show.headline,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = WearColors.OnSurface,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
-
-                snapshot.visibleError?.let { refreshError ->
-                    item(key = "refresh-error") {
-                        WearRetryCard(
-                            error = refreshError,
-                            onRetry = { scope.launch { queryState.load(showId, refresh = true) } },
-                        )
-                    }
-                }
-
-                item(key = "venue-section") {
-                    WearSectionLabel(title = stringResource(R.string.venue))
-                }
-                item(key = "venue-row") {
-                    WearRowCard(
-                        title = show.venue.name,
-                        onClick = { onNavigate(WearRoute.VenueDetail(show.venue.slug, show.venue.name)) },
-                        modifier = Modifier.testTag("venue-${show.venue.slug}"),
-                    )
-                }
-
-                if (show.artists.isNotEmpty()) {
-                    item(key = "artists-section") {
-                        WearSectionLabel(title = stringResource(R.string.artists))
-                    }
-                    items(items = show.artists, key = { "artist-${it.id}" }) { artist ->
-                        WearListButton(
-                            onClick = { onNavigate(WearRoute.ArtistDetail(artist.slug, artist.name)) },
-                            title = artist.name,
-                            modifier = Modifier.testTag("artist-${artist.slug}"),
-                        )
-                    }
-                }
+        if (show.artists.isNotEmpty()) {
+            item(key = "artists-section") {
+                WearSectionLabel(title = stringResource(R.string.artists))
+            }
+            items(items = show.artists, key = { "artist-${it.id}" }) { artist ->
+                WearListButton(
+                    onClick = { onNavigate(WearRoute.ArtistDetail(artist.slug, artist.name)) },
+                    title = artist.name,
+                    modifier = Modifier.testTag("artist-${artist.slug}"),
+                )
             }
         }
     }
@@ -494,14 +446,12 @@ fun WearArtistDetailScreen(
             }
         }
     val snapshot by queryState.state.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
 
     LaunchedEffect(slug, freshnessGeneration) {
         queryState.load(slug, generation = freshnessGeneration)
     }
 
     val data = snapshot.data
-    val artist = data?.artist
     val locale = LocalLocale.current.platformLocale
     val upcomingShows =
         remember(data?.shows?.datedShowsSection_shows, locale) {
@@ -511,54 +461,32 @@ fun WearArtistDetailScreen(
         remember(data?.attended?.datedShowsSection_shows, locale) {
             DatedShows.from(data?.attended?.datedShowsSection_shows, locale)
         }
-    when {
-        data == null && snapshot.visibleError == null -> {
-            WearLoadingView(modifier = modifier)
-        }
-
-        data == null && snapshot.visibleError != null -> {
-            WearLoadFailedView(
-                error = snapshot.visibleError!!,
-                onRetry = { scope.launch { queryState.load(slug, refresh = true) } },
-                modifier = modifier,
-            )
-        }
-
-        data != null && artist == null -> {
-            WearNotFoundView(modifier = modifier)
-        }
-
-        artist != null -> {
-            WearScreenList(modifier = modifier) {
-                item(key = "header") {
-                    WearScreenTitle(title = artist.name)
-                }
-
-                snapshot.visibleError?.let { refreshError ->
-                    item(key = "refresh-error") {
-                        WearRetryCard(
-                            error = refreshError,
-                            onRetry = { scope.launch { queryState.load(slug, refresh = true) } },
-                        )
-                    }
-                }
-
-                wearDatedShowsSection(
-                    shows = upcomingShows,
-                    filter = ShowFilter(kind = ShowKind.UPCOMING, artist = slug),
-                    headerName = artist.name,
-                    onNavigate = onNavigate,
-                )
-
-                wearDatedShowsSection(
-                    shows = attendedShows,
-                    filter = ShowFilter(kind = ShowKind.HISTORY, artist = slug),
-                    headerName = artist.name,
-                    onNavigate = onNavigate,
-                    count = data.attended?.count,
-                )
+    WearLoadedScreen(
+        value = data?.artist,
+        isLoaded = data != null,
+        error = snapshot.visibleError,
+        onRetry = { queryState.load(slug, refresh = true) },
+        modifier = modifier,
+        header = { artist ->
+            item(key = "header") {
+                WearScreenTitle(title = artist.name)
             }
-        }
+        },
+    ) { artist ->
+        wearDatedShowsSection(
+            shows = upcomingShows,
+            filter = ShowFilter(kind = ShowKind.UPCOMING, artist = slug),
+            headerName = artist.name,
+            onNavigate = onNavigate,
+        )
+
+        wearDatedShowsSection(
+            shows = attendedShows,
+            filter = ShowFilter(kind = ShowKind.HISTORY, artist = slug),
+            headerName = artist.name,
+            onNavigate = onNavigate,
+            count = data?.attended?.count,
+        )
     }
 }
 
@@ -577,7 +505,6 @@ fun WearVenueDetailScreen(
             }
         }
     val snapshot by queryState.state.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
     LaunchedEffect(slug, freshnessGeneration) {
@@ -585,7 +512,6 @@ fun WearVenueDetailScreen(
     }
 
     val data = snapshot.data
-    val venue = data?.venue
     val locale = LocalLocale.current.platformLocale
     val upcomingShows =
         remember(data?.shows?.datedShowsSection_shows, locale) {
@@ -595,120 +521,89 @@ fun WearVenueDetailScreen(
         remember(data?.attended?.datedShowsSection_shows, locale) {
             DatedShows.from(data?.attended?.datedShowsSection_shows, locale)
         }
-    when {
-        data == null && snapshot.visibleError == null -> {
-            WearLoadingView(modifier = modifier)
-        }
-
-        data == null && snapshot.visibleError != null -> {
-            WearLoadFailedView(
-                error = snapshot.visibleError!!,
-                onRetry = { scope.launch { queryState.load(slug, refresh = true) } },
-                modifier = modifier,
-            )
-        }
-
-        data != null && venue == null -> {
-            WearNotFoundView(modifier = modifier)
-        }
-
-        venue != null -> {
-            val geoUri =
-                remember(venue) {
-                    Directions.geoUri(
-                        venueName = venue.name,
-                        address = venue.address,
-                        latitude = venue.coordinates?.latitude,
-                        longitude = venue.coordinates?.longitude,
-                    )
-                }
-            val addressLines =
-                listOfNotNull(
-                    venue.address?.trim()?.takeIf { it.isNotEmpty() },
-                    venue.capacity
-                        ?.trim()
-                        ?.takeIf { it.isNotEmpty() }
-                        ?.let { stringResource(R.string.capacity, it) },
-                )
-
-            WearScreenList(modifier = modifier) {
-                item(key = "header") {
-                    WearScreenTitle(title = venue.name)
-                }
-
-                snapshot.visibleError?.let { refreshError ->
-                    item(key = "refresh-error") {
-                        WearRetryCard(
-                            error = refreshError,
-                            onRetry = { scope.launch { queryState.load(slug, refresh = true) } },
-                        )
-                    }
-                }
-
-                if (addressLines.isNotEmpty()) {
-                    item(key = "address") {
-                        Text(
-                            text = addressLines.joinToString("\n"),
-                            fontSize = 12.sp,
-                            color = WearColors.OnSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .minimumVerticalContentPadding(
-                                        TextDefaults.minimumTopListContentPadding,
-                                        TextDefaults.minimumBottomListContentPadding,
-                                    ).padding(horizontal = 6.dp),
-                        )
-                    }
-                }
-
-                if (geoUri != null) {
-                    item(key = "venue-map") {
-                        val transformationSpec = rememberTransformationSpec()
-                        Button(
-                            onClick = {
-                                val intent = Intent(Intent.ACTION_VIEW, geoUri.toUri())
-                                try {
-                                    context.startActivity(intent)
-                                } catch (_: Throwable) {
-                                    // Maps app may be absent on minimal Wear emulators.
-                                }
-                            },
-                            icon = {
-                                Icon(
-                                    imageVector = Icons.Default.LocationOn,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            },
-                            label = { Text(text = stringResource(R.string.open_in_maps)) },
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .testTag("venue-map")
-                                    .transformedHeight(this, transformationSpec)
-                                    .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
-                            transformation = SurfaceTransformation(transformationSpec),
-                        )
-                    }
-                }
-
-                wearDatedShowsSection(
-                    shows = upcomingShows,
-                    filter = ShowFilter(kind = ShowKind.UPCOMING, venue = slug),
-                    headerName = venue.name,
-                    onNavigate = onNavigate,
-                )
-
-                wearDatedShowsSection(
-                    shows = attendedShows,
-                    filter = ShowFilter(kind = ShowKind.HISTORY, venue = slug),
-                    headerName = venue.name,
-                    onNavigate = onNavigate,
-                    count = data.attended?.count,
+    WearLoadedScreen(
+        value = data?.venue,
+        isLoaded = data != null,
+        error = snapshot.visibleError,
+        onRetry = { queryState.load(slug, refresh = true) },
+        modifier = modifier,
+        header = { venue ->
+            item(key = "header") {
+                WearScreenTitle(title = venue.name)
+            }
+        },
+    ) { venue ->
+        val address = venue.address?.trim()?.takeIf { it.isNotEmpty() }
+        val capacity = venue.capacity?.trim()?.takeIf { it.isNotEmpty() }
+        if (address != null || capacity != null) {
+            item(key = "address") {
+                Text(
+                    text = listOfNotNull(address, capacity?.let { stringResource(R.string.capacity, it) }).joinToString("\n"),
+                    fontSize = 12.sp,
+                    color = WearColors.OnSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .minimumVerticalContentPadding(
+                                TextDefaults.minimumTopListContentPadding,
+                                TextDefaults.minimumBottomListContentPadding,
+                            ).padding(horizontal = 6.dp),
                 )
             }
         }
+
+        val geoUri =
+            Directions.geoUri(
+                venueName = venue.name,
+                address = venue.address,
+                latitude = venue.coordinates?.latitude,
+                longitude = venue.coordinates?.longitude,
+            )
+        if (geoUri != null) {
+            item(key = "venue-map") {
+                val transformationSpec = rememberTransformationSpec()
+                Button(
+                    onClick = {
+                        val intent = Intent(Intent.ACTION_VIEW, geoUri.toUri())
+                        try {
+                            context.startActivity(intent)
+                        } catch (_: Throwable) {
+                            // Maps app may be absent on minimal Wear emulators.
+                        }
+                    },
+                    icon = {
+                        Icon(
+                            imageVector = Icons.Default.LocationOn,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
+                    label = { Text(text = stringResource(R.string.open_in_maps)) },
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .testTag("venue-map")
+                            .transformedHeight(this, transformationSpec)
+                            .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+                    transformation = SurfaceTransformation(transformationSpec),
+                )
+            }
+        }
+
+        wearDatedShowsSection(
+            shows = upcomingShows,
+            filter = ShowFilter(kind = ShowKind.UPCOMING, venue = slug),
+            headerName = venue.name,
+            onNavigate = onNavigate,
+        )
+
+        wearDatedShowsSection(
+            shows = attendedShows,
+            filter = ShowFilter(kind = ShowKind.HISTORY, venue = slug),
+            headerName = venue.name,
+            onNavigate = onNavigate,
+            count = data?.attended?.count,
+        )
     }
 }
