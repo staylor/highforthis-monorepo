@@ -38,7 +38,7 @@ export interface MediaPickerItem {
   video?: PickerVideo | null;
 }
 
-interface PickerPage {
+export interface PickerPage {
   items: MediaPickerItem[];
   endCursor: string | null;
   hasNextPage: boolean;

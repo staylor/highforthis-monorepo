@@ -95,9 +95,6 @@ export default class AlbumNode extends DecoratorNode<null> {
   updateDOM(): false {
     return false;
   }
-  decorate(): null {
-    return null;
-  }
 }
 
 export function $createAlbumNode(id: string, album: AlbumPreview | null): AlbumNode {

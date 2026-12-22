@@ -1,5 +1,6 @@
 import { css, type Handle, type RemixNode } from 'remix/component';
 
+import { flashParams } from '#/lib/admin/forms.ts';
 import { PER_PAGE } from '#/lib/admin/list-variables.ts';
 import { cropFor, uploadUrl } from '#/ui/public/media.ts';
 import { merge, sm, text, type Styles } from '#/ui/public/styles.ts';
@@ -7,7 +8,7 @@ import { merge, sm, text, type Styles } from '#/ui/public/styles.ts';
 import { getAdmin } from './context.tsx';
 import { documentLoad } from './links.ts';
 import { Message } from './message.tsx';
-import { AutoSubmitSelect } from './public/auto-submit-select.tsx';
+import { ChoiceSelect } from './public/choice-select.tsx';
 import { ConfirmButton } from './public/confirm-button.tsx';
 import { InlineToggle } from './public/inline-toggle.tsx';
 import { SelectAll } from './public/select-all.tsx';
@@ -162,17 +163,7 @@ export function toggleColumn<Row extends { id: string }>(
 // What a list's GET forms leave out when they keep the page's other query parameters: the page
 // number, since a new search or filter starts again from the first page, and the messages a
 // redirect showed.
-const notKept = new Set([
-  'page',
-  'added',
-  'artistsCreated',
-  'deleted',
-  'deleteFailed',
-  'deleteRefused',
-  'imported',
-  'message',
-  'venuesCreated',
-]);
+const notKept = new Set(['page', ...flashParams]);
 
 /** Hidden inputs for the page's query parameters other than `name`, so a GET form keeps them. */
 function KeptParams(handle: Handle<{ name: string }>) {
@@ -237,7 +228,7 @@ export function ListFilter(handle: Handle<ListFilterProps>) {
     return (
       <form method="get" mix={row}>
         <KeptParams name={name} />
-        <AutoSubmitSelect
+        <ChoiceSelect
           name={name}
           value={url.searchParams.get(name) ?? ''}
           placeholder={placeholder}

@@ -20,9 +20,7 @@ import { ListFilter, TitleCell } from '#/ui/admin/list-table.tsx';
 
 import { deleteVideos, loadVideo, loadVideos, updateVideo } from './data.ts';
 
-// The videos come from YouTube, so there's a list and an edit page but no add page. Each form
-// route has its own controller, since controller middleware doesn't apply to nested route
-// maps.
+// The videos come from YouTube, so there's a list and an edit page but no add page.
 
 const videos = routes.admin.videos;
 

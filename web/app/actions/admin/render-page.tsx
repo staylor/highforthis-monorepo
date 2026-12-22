@@ -154,22 +154,10 @@ export function listAction(
 
 const admin = routes.admin;
 
-/**
- * The sections with a list and add and edit pages, by the prefix of their strings in the admin's
- * strings: `<section>.heading`, `.add`, `.all`, `.edit`, `.update` and the rest. Media's add page
- * is its upload page, and videos come from YouTube, so they have none.
- */
-export type AdminSection =
-  | 'artists'
-  | 'media'
-  | 'podcasts'
-  | 'posts'
-  | 'shows'
-  | 'users'
-  | 'venues'
-  | 'videos';
-
-const sections: Record<AdminSection, { list: string; add?: string }> = {
+// The sections with a list and add and edit pages, by the prefix of their strings in the admin's
+// strings: `<section>.heading`, `.add`, `.all`, `.edit`, `.update` and the rest. Media's add page is
+// its upload page, and videos come from YouTube, so they have none.
+const sections = {
   artists: { list: admin.artists.list.index.href(), add: admin.artists.add.index.href() },
   media: { list: admin.media.list.index.href(), add: admin.media.upload.href() },
   podcasts: { list: admin.podcasts.list.index.href(), add: admin.podcasts.add.index.href() },
@@ -177,8 +165,10 @@ const sections: Record<AdminSection, { list: string; add?: string }> = {
   shows: { list: admin.shows.list.index.href(), add: admin.shows.add.index.href() },
   users: { list: admin.users.list.index.href(), add: admin.users.add.index.href() },
   venues: { list: admin.venues.list.index.href(), add: admin.venues.add.index.href() },
-  videos: { list: admin.videos.list.index.href() },
+  videos: { list: admin.videos.list.index.href(), add: undefined },
 };
+
+export type AdminSection = keyof typeof sections;
 
 interface ListPageOptions extends ListTableProps {
   /** More links beside the add page's, such as the shows' bulk add. */

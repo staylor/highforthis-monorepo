@@ -1,7 +1,7 @@
 // A list row's box that saves as it changes. It runs in a browser (`pnpm test:browser`), since a
 // box's checked state is the browser's, with its saves answered here. Client navigation keeps the
-// box's client entry and gives it the row that's now in its place, as rendering the root again
-// does here.
+// box while the list has the same rows, and gives it the row again, as rendering the root again
+// does here. A list with other rows is a new table, with new boxes.
 import * as assert from 'remix/assert';
 import { render } from 'remix/component/test';
 import { describe, it, type TestContext } from 'remix/test';
@@ -48,17 +48,15 @@ function renderToggle(t: TestContext, row: Row) {
     fail() {
       failing = true;
     },
-    /** Holds the next save until the caller resolves or fails it. */
+    /** Holds the next save until the caller fails it. */
     holdNext() {
       const held = Promise.withResolvers<Response>();
       pending = held;
-      const settle = async (status: number) => {
-        held.resolve(new Response(null, { status }));
-        await view.act(() => new Promise((resolve) => setTimeout(resolve)));
-      };
       return {
-        succeed: () => settle(204),
-        fail: () => settle(500),
+        async fail() {
+          held.resolve(new Response(null, { status: 500 }));
+          await view.act(() => new Promise((resolve) => setTimeout(resolve)));
+        },
       };
     },
     /** A click, as a person makes it, without waiting for the save to settle. */
@@ -71,7 +69,7 @@ function renderToggle(t: TestContext, row: Row) {
         await view.act(() => new Promise((resolve) => setTimeout(resolve, 10)));
       }
     },
-    /** The row the list now has in this box's place. */
+    /** The list again, with the row as it is now. */
     navigate: (next: Row) => view.act(() => view.root.render(toggle(next))),
   };
 }
@@ -102,20 +100,6 @@ describe('InlineToggle', () => {
     assert.equal(box().disabled, false);
   });
 
-  it("shows another row's own value where a row was changed", async (t) => {
-    const { box, saves, click, navigate } = renderToggle(t, { id: 'a', checked: false });
-    await click();
-    assert.equal(box().checked, true);
-
-    // The next page of the list, or another search
-    await navigate({ id: 'b', checked: false });
-    assert.equal(box().checked, false);
-
-    await click();
-    assert.deepEqual(saves[1], { intent: 'attended', id: 'b', attended: 'true' });
-    assert.equal(box().checked, true);
-  });
-
   it("shows the row's value as the list last brought it", async (t) => {
     const { box, click, navigate } = renderToggle(t, { id: 'a', checked: false });
     await click();
@@ -139,37 +123,16 @@ describe('InlineToggle', () => {
     assert.equal(box().checked, false);
   });
 
-  it("lets a new row save without waiting on or being undone by the old row's save", async (t) => {
-    const { box, saves, holdNext, startClick, navigate } = renderToggle(t, {
-      id: 'a',
-      checked: false,
-    });
-    const first = holdNext();
+  it('shows what it is saving until the save is done, even when the list comes again', async (t) => {
+    const { box, holdNext, startClick, navigate } = renderToggle(t, { id: 'a', checked: false });
+    const save = holdNext();
     await startClick();
+    await navigate({ id: 'a', checked: false });
     assert.equal(box().checked, true);
     assert.equal(box().disabled, true);
 
-    // Another row moves into this slot while the first row's save is still in flight
-    await navigate({ id: 'b', checked: false });
+    await save.fail();
     assert.equal(box().checked, false);
     assert.equal(box().disabled, false);
-
-    // Saving the new row succeeds and isn't reverted or unlocked early by the old row's failure
-    const second = holdNext();
-    await startClick();
-    assert.equal(box().checked, true);
-    assert.equal(box().disabled, true);
-
-    await first.fail();
-    assert.equal(box().checked, true);
-    assert.equal(box().disabled, true);
-
-    await second.succeed();
-    assert.equal(box().checked, true);
-    assert.equal(box().disabled, false);
-    assert.deepEqual(saves, [
-      { intent: 'attended', id: 'a', attended: 'true' },
-      { intent: 'attended', id: 'b', attended: 'true' },
-    ]);
   });
 });

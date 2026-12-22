@@ -25,9 +25,6 @@ import {
   updateSiteSettings,
 } from './data.ts';
 
-// Each page edits one settings document and has its own controller, since controller
-// middleware doesn't apply to nested route maps.
-
 const settings = routes.admin.settings;
 
 interface SettingsPage {

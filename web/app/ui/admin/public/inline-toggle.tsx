@@ -17,12 +17,11 @@ interface InlineToggleProps {
 export const InlineToggle = clientEntry(
   import.meta.url,
   function InlineToggle(handle: Handle<InlineToggleProps>) {
-    // What the box was changed to here, shown in place of the row's value until the list brings
-    // fresh props from the server
+    // What the box was changed to here, shown in place of the row's value until the list brings it
+    // again. A list with other rows has a new table, so this one's row never changes.
     let checked: boolean | null = null;
-    // The save currently in flight, with the row and server value it started from
-    let activeSave: { id: string; brought: boolean } | null = null;
-    // Distinguishes this entry's own updates from a fresh render driven by client navigation
+    let saving = false;
+    // Tells this entry's own updates from the list's, as when client navigation shows it again
     let ownUpdate = false;
     const update = () => {
       ownUpdate = true;
@@ -32,10 +31,9 @@ export const InlineToggle = clientEntry(
     async function save(input: HTMLInputElement) {
       const { name, id } = handle.props;
       const value = input.checked;
-      const request = { id, brought: handle.props.checked };
       // Shows the new value while it saves, and goes back if the save fails
       checked = value;
-      activeSave = request;
+      saving = true;
       update();
       const body = new URLSearchParams({ intent: name, id, [name]: String(value) });
       try {
@@ -49,39 +47,24 @@ export const InlineToggle = clientEntry(
           throw new Error(`Saving ${name} got ${response.status || response.type}`);
         }
       } catch (error) {
-        // Unless the list has moved on to another row or fresh value since
-        if (activeSave === request) {
-          checked = !value;
-        }
+        checked = !value;
         console.error(error);
-      } finally {
-        if (activeSave === request) {
-          activeSave = null;
-          update();
-        }
       }
+      saving = false;
+      update();
     }
 
     return () => {
-      const { id, label } = handle.props;
-      const fromOwnUpdate = ownUpdate;
-      ownUpdate = false;
-      // Client navigation keeps this entry while the list changes under it. A fresh render from
-      // the list replaces what was toggled here, unless a save for this exact row and starting
-      // value is still in flight.
-      const movedOn =
-        activeSave !== null &&
-        (activeSave.id !== id || activeSave.brought !== handle.props.checked);
-      if (movedOn || (!fromOwnUpdate && activeSave === null)) {
+      if (!ownUpdate && !saving) {
         checked = null;
-        activeSave = null;
       }
+      ownUpdate = false;
       return (
         <input
           type="checkbox"
           checked={checked ?? handle.props.checked}
-          disabled={activeSave !== null}
-          aria-label={label}
+          disabled={saving}
+          aria-label={handle.props.label}
           mix={[checkbox, on('change', (event) => void save(event.currentTarget))]}
         />
       );

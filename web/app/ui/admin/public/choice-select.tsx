@@ -1,31 +1,34 @@
-import { clientEntry, css, type Handle } from 'remix/component';
+import { clientEntry, css, navigate, type Handle } from 'remix/component';
 
 import { onChoice } from '#/ui/public/on-choice.ts';
 
 import { toolbarSelect } from './styles.ts';
 
-// Submits its GET form as soon as a choice is made. Without JavaScript, the form's Apply button
-// submits it instead.
+// A select that acts as soon as a choice is made. In a form it submits the form, which has a button
+// to do that without JavaScript. On its own its values are pages, and it goes to the one chosen: for
+// a choice that's a path segment a GET form can't submit, such as the venue on
+// /admin/show/listings/:venueId.
 
-interface Choice {
-  label: string;
-  value: string;
-}
-
-interface AutoSubmitSelectProps {
+interface ChoiceSelectProps {
   name: string;
   value: string;
-  /** The empty choice, which removes the filter. */
+  /** The empty choice, which removes a filter. */
   placeholder: string;
   /** What choosing does, for a screen reader to say before it happens. */
   hint: string;
-  choices: Choice[];
+  choices: { label: string; value: string }[];
 }
 
-export const AutoSubmitSelect = clientEntry(
+export const ChoiceSelect = clientEntry(
   import.meta.url,
-  function AutoSubmitSelect(handle: Handle<AutoSubmitSelectProps>) {
-    const choose = onChoice((select) => select.form?.requestSubmit());
+  function ChoiceSelect(handle: Handle<ChoiceSelectProps>) {
+    const choose = onChoice(({ form, value }) => {
+      if (form) {
+        form.requestSubmit();
+      } else if (value) {
+        navigate(value);
+      }
+    });
 
     return () => {
       const { name, value, placeholder, hint, choices } = handle.props;

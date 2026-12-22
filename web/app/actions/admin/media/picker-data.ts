@@ -7,7 +7,7 @@ import type {
   VideoPickerQuery,
 } from '#/types/graphql.ts';
 import type { SelectedMedia } from '#/ui/admin/public/featured-media.tsx';
-import type { MediaPickerItem } from '#/ui/admin/public/picker-dialog.tsx';
+import type { PickerPage } from '#/ui/admin/public/picker-dialog.tsx';
 import { uploadUrl } from '#/ui/public/media.ts';
 
 // The browser gets URLs it can show, not the uploads themselves.
@@ -114,12 +114,6 @@ export function selectedMedia(
   }));
 }
 
-interface MediaPickerPage {
-  items: MediaPickerItem[];
-  endCursor: string | null;
-  hasNextPage: boolean;
-}
-
 /**
  * A page of uploads of one type for the picker: 150px thumbnails, and what the field shows once
  * one is picked, its 300px crop or, for audio, the file to play.
@@ -132,7 +126,7 @@ export async function loadMediaPickerPage({
   gql: GraphQLClient;
   type: string;
   cursor?: string | null;
-}): Promise<MediaPickerPage> {
+}): Promise<PickerPage> {
   if (type === 'video') {
     return loadVideoPickerPage({ gql: client, cursor });
   }
@@ -179,7 +173,7 @@ async function loadVideoPickerPage({
 }: {
   gql: GraphQLClient;
   cursor?: string | null;
-}): Promise<MediaPickerPage> {
+}): Promise<PickerPage> {
   const { videos } = await client.query<VideoPickerQuery>(videoPickerQuery, {
     first: PAGE_SIZE,
     ...(cursor ? { cursor } : {}),

@@ -19,9 +19,6 @@ import { TitleCell } from '#/ui/admin/list-table.tsx';
 
 import { createPodcast, deletePodcasts, loadPodcast, loadPodcasts, updatePodcast } from './data.ts';
 
-// Each form route has its own controller, since controller middleware doesn't apply to nested
-// route maps.
-
 const podcasts = routes.admin.podcasts;
 
 type PodcastRow = NonNullable<PodcastsAdminQuery['podcasts']>['edges'][number]['node'];
