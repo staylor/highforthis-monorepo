@@ -30,7 +30,7 @@ final class CursorFeed<Filter: Equatable, Item: FeedItem> {
 
     @ObservationIgnored private let loader: Loader
     private typealias Request = (cursor: String?, policy: CachePolicy.Query.SingleResponse)
-    private var loads = PendingLoads<Request, FeedPage<Item>>()
+    private var loads = PendingLoads<Request, [FeedPage<Item>]>()
     @ObservationIgnored private var failedRequest: Request?
     @ObservationIgnored private var visitedCursors: Set<String> = []
     /// Where the pages after the first come from: where the first did, so pages cached before a refresh don't follow it
@@ -49,6 +49,7 @@ final class CursorFeed<Filter: Equatable, Item: FeedItem> {
             hasLoaded = false
             endCursor = nil
             hasNextPage = false
+            visitedCursors = []
             loadError = nil
             failedRequest = nil
         }
@@ -68,30 +69,41 @@ final class CursorFeed<Filter: Equatable, Item: FeedItem> {
     private func fetch(after cursor: String?, policy: CachePolicy.Query.SingleResponse, replacing: Bool = false) async {
         guard let filter else { return }
         let id = loads.begin(replacing: replacing)
-        let result: Result<FeedPage<Item>, any Error>
+        let result: Result<[FeedPage<Item>], any Error>
         do {
-            result = .success(try await loader(filter, cursor, policy))
+            var pages = [try await loader(filter, cursor, policy)]
+            // A refresh brings back as many pages as the list has, so that its reader keeps their place.
+            while cursor == nil, policy == .networkOnly, pages.count <= visitedCursors.count,
+                let page = pages.last, page.hasNextPage, let next = page.endCursor
+            {
+                pages.append(try await loader(filter, next, policy))
+            }
+            result = .success(pages)
         } catch {
             result = .failure(error)
         }
         guard let completed = loads.finish(id, request: (cursor, policy), result: result) else { return }
-        let cursor = completed.request.cursor
+        var cursor = completed.request.cursor
         do {
-            let page = try completed.result.get()
+            let pages = try completed.result.get()
             var visited = cursor == nil ? Set<String>() : visitedCursors
-            if let cursor { visited.insert(cursor) }
-            if page.hasNextPage {
-                guard let next = page.endCursor, !next.isEmpty, !visited.contains(next) else {
-                    throw PaginationError()
+            var newItems = cursor == nil ? [] : items
+            var ids = Set(newItems.map(\.id))
+            for page in pages {
+                if let cursor { visited.insert(cursor) }
+                if page.hasNextPage {
+                    guard let next = page.endCursor, !next.isEmpty, !visited.contains(next) else {
+                        throw PaginationError()
+                    }
                 }
+                newItems += page.items.filter { ids.insert($0.id).inserted }
+                cursor = page.endCursor
             }
-            var ids = Set(cursor == nil ? [] : items.map(\.id))
-            let newItems = page.items.filter { ids.insert($0.id).inserted }
-            items = cursor == nil ? newItems : items + newItems
+            items = newItems
             visitedCursors = visited
-            endCursor = page.endCursor
-            hasNextPage = page.hasNextPage
-            if let years = page.years { self.years = Array(Set(years)).sorted(by: >) }
+            endCursor = cursor
+            hasNextPage = pages.last?.hasNextPage ?? false
+            if let years = pages.first?.years { self.years = Array(Set(years)).sorted(by: >) }
             hasLoaded = true
             pagePolicy = completed.request.policy
             loadError = nil
