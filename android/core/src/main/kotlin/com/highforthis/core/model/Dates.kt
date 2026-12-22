@@ -165,9 +165,6 @@ data class VenueDay(
     /** December 2025 */
     fun monthHeading(locale: Locale = Locale.getDefault()): String = LocalizedDates.format(localDate, "yMMMM", locale)
 
-    /** Dec */
-    fun shortMonth(locale: Locale = Locale.getDefault()): String = LocalizedDates.format(localDate, "MMM", locale)
-
     /** Dec 3 */
     fun shortDay(locale: Locale = Locale.getDefault()): String = LocalizedDates.format(localDate, "MMMd", locale)
 

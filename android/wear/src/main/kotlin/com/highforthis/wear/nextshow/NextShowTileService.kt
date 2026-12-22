@@ -61,7 +61,7 @@ class NextShowTileService : TileService() {
 
     override fun onTileRequest(requestParams: RequestBuilders.TileRequest): ListenableFuture<TileBuilders.Tile> =
         serviceScope.future {
-            val outcome = NextShowRepository.load(applicationContext, recordFailure = true)
+            val outcome = NextShowRepository.load(applicationContext)
             val now = Instant.now()
             val refreshMillis =
                 Duration

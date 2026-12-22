@@ -76,14 +76,6 @@ data class StatsLeader(
             val hi = max(start, end)
             return if (lo == hi) lo.toString() else "$lo\u2013$hi"
         }
-
-    val detailText: String?
-        get() =
-            when {
-                place != null && yearsText != null -> "$place \u00B7 $yearsText"
-                place != null -> place
-                else -> yearsText
-            }
 }
 
 data class StatsLineupEntry(

@@ -88,6 +88,6 @@ class StatsTests {
             assertEquals(4, venueBoard.leaders.size)
             assertTrue(venueBoard.tiers.isEmpty())
             assertEquals("Brooklyn, NY", venueBoard.leaders[0].place)
-            assertEquals("Brooklyn, NY \u00B7 2019\u20132025", venueBoard.leaders[0].detailText)
+            assertEquals("2019\u20132025", venueBoard.leaders[0].yearsText)
         }
 }

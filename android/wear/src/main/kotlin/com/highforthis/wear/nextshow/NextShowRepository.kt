@@ -32,10 +32,7 @@ private val REQUEST_LIMIT = 8.seconds
  * still waiting after [REQUEST_LIMIT] counts as failed, so that the saved show gets there in time.
  */
 object NextShowRepository {
-    suspend fun load(
-        context: Context,
-        recordFailure: Boolean = true,
-    ): NextShowRefreshOutcome {
+    suspend fun load(context: Context): NextShowRefreshOutcome {
         val memory = NextShowMemory(SharedPreferencesNextShowStorage.from(context))
         return try {
             val data =
@@ -57,7 +54,7 @@ object NextShowRepository {
         } catch (ce: CancellationException) {
             throw ce
         } catch (_: Throwable) {
-            memory.recordFailure(incrementFailures = recordFailure)
+            memory.recordFailure()
         }
     }
 }

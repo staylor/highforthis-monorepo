@@ -51,7 +51,7 @@ class NextShowComplicationService : SuspendingTimelineComplicationDataSourceServ
     }
 
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationDataTimeline? {
-        val outcome = NextShowRepository.load(applicationContext, recordFailure = true)
+        val outcome = NextShowRepository.load(applicationContext)
         val data =
             buildComplicationData(
                 type = request.complicationType,

@@ -111,7 +111,6 @@ fun TvPodcastsScreen(
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val focus = rememberTvScreenFocus()
-    val locale = LocalLocale.current.platformLocale
 
     LaunchedEffect(freshnessGeneration) {
         feed.load(Unfiltered, generation = freshnessGeneration)

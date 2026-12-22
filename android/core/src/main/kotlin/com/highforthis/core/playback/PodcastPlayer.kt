@@ -35,8 +35,6 @@ data class PlaybackSnapshot(
 ) {
     val status: PlaybackStatus
         get() = PlaybackStatus(episode, isPreparing, isPlaying, durationSeconds, error)
-
-    fun isPlayingEpisode(id: String): Boolean = episode?.id == id && isPlaying
 }
 
 /** What a [PlaybackSnapshot] says apart from the position, which changes every second while an episode plays. */
