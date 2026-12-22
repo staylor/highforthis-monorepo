@@ -19,9 +19,15 @@ object PostArtwork {
         seed: String = "",
         uploadsRoot: String = AppConfiguration.uploadsUrl,
     ): List<PostArtworkImage> {
-        val covers = collectCovers(post, width, uploadsRoot)
-        val candidates = covers.ifEmpty { collectFeatured(post, width, uploadsRoot) }
-        return shuffleAndLimit(candidates, seed)
+        fun images(width: Int) =
+            shuffleAndLimit(
+                collectCovers(post, width, uploadsRoot).ifEmpty { collectFeatured(post, width, uploadsRoot) },
+                seed,
+            )
+
+        val images = images(width)
+        // A collage of five draws all but the first half as tall
+        return if (images.size < MAX_IMAGES) images else images.take(1) + images(width / 2).drop(1)
     }
 
     internal fun shuffleAndLimit(
