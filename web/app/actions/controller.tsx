@@ -396,8 +396,9 @@ export default createController(routes, {
         }
         const site = siteUrl(context, await loadRootData(context));
         const description = context.t('videos.watch', { title: video.title });
-        const preload = videoPicture(video.thumbnails, true, videoPageSizes(video.aspectRatio));
-        const mobileThumb = videoPicture(video.thumbnails, false).src;
+        const { thumbnails, aspectRatio } = video;
+        const preload = videoPicture(thumbnails, true, videoPageSizes(aspectRatio), aspectRatio);
+        const mobileThumb = videoPicture(thumbnails, false, undefined, aspectRatio).src;
         if (mobileThumb && mobileThumb !== preload.src) warmOptimizedImage(mobileThumb);
         return renderPage(context, <VideoPage video={video} />, {
           title: video.title,

@@ -23,6 +23,8 @@ const UPRIGHT = 9 / 16;
 const WIDE = 16 / 9;
 const onePage = { hasNextPage: false, hasPreviousPage: false };
 
+const youtubeId = (id: string) => `video-${id.padStart(5, '0')}`;
+
 // A video YouTube hasn't said the shape of, unless it's given one
 const video = (id: string, aspectRatio: number | null = null): Connection['edges'][number] => ({
   cursor: `cursor-${id}`,
@@ -33,8 +35,12 @@ const video = (id: string, aspectRatio: number | null = null): Connection['edges
     title: `Video ${id}`,
     aspectRatio,
     thumbnails: [
-      { height: 480, url: `https://i.ytimg.com/${id}/sd.jpg`, width: 640 },
-      { height: 720, url: `https://i.ytimg.com/${id}/maxres.jpg`, width: 1280 },
+      { height: 480, url: `https://i.ytimg.com/vi/${youtubeId(id)}/sddefault.jpg`, width: 640 },
+      {
+        height: 720,
+        url: `https://i.ytimg.com/vi/${youtubeId(id)}/maxresdefault.jpg`,
+        width: 1280,
+      },
     ],
   },
 });
@@ -164,22 +170,28 @@ describe('Videos', () => {
   });
 
   it('asks for each picture at the size of a tile, and sharper for a sharper screen', async () => {
-    const html = await render([video('1', UPRIGHT)]);
+    const [first, second] = cells(await render([video('1', WIDE), video('2', UPRIGHT)]));
+    const wide = '/img/yt/video-00001';
     assert.ok(
-      html.includes(
-        '<img src="https://i.ytimg.com/1/sd.jpg" srcset="https://i.ytimg.com/1/sd.jpg 640w, https://i.ytimg.com/1/maxres.jpg 1280w"'
+      first.inside.includes(
+        `<img src="${wide}/sddefault/640.webp" srcset="${wide}/sddefault/640.webp 640w, ${wide}/maxresdefault/1280.webp 1280w" sizes="(min-width: 64rem) 25rem, `
+      )
+    );
+    // Only the middle of YouTube's wide picture has the upright video in it
+    const middle = '/img/yt/video-00002/upright';
+    assert.ok(
+      second.inside.includes(
+        `<img src="${middle}/400.webp" srcset="${middle}/260.webp 260w, ${middle}/320.webp 320w, ${middle}/400.webp 400w" sizes="(min-width: 64rem) 13rem, `
       )
     );
   });
 
-  it("gives an upright poster's picture the width it's drawn at, which is wider than the poster", async () => {
-    const [first, second] = cells(await render([video('1', UPRIGHT), video('2', WIDE)]));
-    // A wide frame's middle at the poster's height: 4/3 over 9/16 of the poster's width
+  it('asks for the whole picture of a video between upright and square', async () => {
+    const [first] = cells(await render([video('1', 3 / 4)]));
     assert.match(
       first.inside,
-      /sizes="\(min-width: 64rem\) calc\(13rem \* 2\.37\), .*calc\(\(100vw - 3\.75rem\) \/ 2 \* 2\.37\)"/
+      /srcset="[^"]*640w, [^"]*1280w" sizes="\(min-width: 64rem\) 25rem, /
     );
-    assert.match(second.inside, /sizes="\(min-width: 64rem\) 25rem, /);
   });
 
   it("loads the pictures in a page's first row with the page, and the rest later", async () => {

@@ -40,6 +40,7 @@ describe('parseImagePath', () => {
     const artwork = 'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/64/cover.jpg';
     for (const { srcset } of [
       videoPicture(thumbnails, false, '100vw'),
+      videoPicture(thumbnails, false, '100vw', 9 / 16),
       artistArtworkPicture(`${artwork}/{w}x{h}bb.jpg`),
       albumCoverPicture(`${artwork}/600x600bb.jpg`),
     ]) {
@@ -59,6 +60,8 @@ describe('parseImagePath', () => {
       '/img/yt/nfwphs2wlBQ/sddefault/9999.webp',
       '/img/yt/nfwphs2wlBQ/sddefault/320.webp',
       '/img/yt/nfwphs2wlBQ/sddefault/0640.webp',
+      '/img/yt/nfwphs2wlBQ/maxresdefault/400.webp',
+      '/img/yt/nfwphs2wlBQ/upright/640.webp',
       '/img/am/evil.com/600/image/thumb/600x600bb.webp',
       '/img/am/is1-ssl/600/image/thumb/../600x600bb.webp',
       '/img/am/is1-ssl/600/other/600x600bb.webp',
@@ -140,6 +143,29 @@ describe('renderOptimizedImage', () => {
     const second = await renderOptimizedImage(target);
     assert.deepEqual(second, first);
     assert.equal(fetches, 1);
+  });
+
+  it("cuts an upright video from the middle of YouTube's widest picture", async (t) => {
+    const middle = {
+      create: { width: 270, height: 480, channels: 3 as const, background: '#fff' },
+    };
+    const frame = await sharp({
+      create: { width: 640, height: 480, channels: 3, background: '#000' },
+    })
+      .composite([{ input: await sharp(middle).png().toBuffer() }])
+      .png()
+      .toBuffer();
+    t.mock.method(globalThis, 'fetch', async (url: string) =>
+      url.includes('/sddefault.')
+        ? new Response(new Uint8Array(frame), { headers: { 'content-type': 'image/png' } })
+        : new Response('missing', { status: 404 })
+    );
+    const target = parseImagePath('/img/yt/nfwphs2wlBQ/upright/260.webp')!;
+    const picture = sharp((await renderOptimizedImage(target))!);
+    const { width, height } = await picture.metadata();
+    assert.deepEqual([width, height], [260, 468]);
+    const { channels } = await picture.stats();
+    assert.ok(channels.every(({ mean }) => mean > 250));
   });
 
   it('stops reading an oversized stream without a Content-Length header', async (t) => {
