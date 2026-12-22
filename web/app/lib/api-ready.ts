@@ -10,9 +10,6 @@ import { graphqlFetch } from './graphql.ts';
  */
 export const newFields = `{
   __typename
-  search(query: "") @skip(if: true) {
-    fuzzy
-  }
   venue(slug: "") @skip(if: true) {
     mapPreviewPath
   }

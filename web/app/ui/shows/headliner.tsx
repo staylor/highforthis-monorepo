@@ -25,7 +25,7 @@ const art = css({
   boxShadow: 'var(--shadow-sm)',
 });
 
-// For a main artist without artwork: their initials, as the show stats have for theirs
+// For a main artist without artwork: their initials
 const monogram = css({
   flexShrink: 0,
   display: 'grid',
@@ -36,9 +36,11 @@ const monogram = css({
   color: 'var(--pink-text)',
 });
 
-// A card's beside the date and the names, or a row's beside a line or two of text
+// A card's beside the date and the names, a place's on the stats' leaderboard, or a row's beside
+// a line or two of text
 const sizes = {
-  md: css({ width: '3rem', height: '3rem', fontSize: '0.75rem', lineHeight: 1 }),
+  lg: css({ width: '3rem', height: '3rem', fontSize: '0.75rem', lineHeight: 1 }),
+  md: css({ width: '2.5rem', height: '2.5rem', fontSize: '0.75rem', lineHeight: 1 }),
   sm: css({
     width: '2rem',
     height: '2rem',
@@ -50,12 +52,12 @@ const sizes = {
 };
 
 // Twice the size in pixels, for screens with two pixels to a point
-const pixels = { md: 96, sm: 64 };
+const pixels = { lg: 96, md: 80, sm: 64 };
 
 /** A show's main artist, its first: their Apple Music artwork, or their initials without it. */
 export function Headliner(handle: Handle<{ show: HeadlinerShow; size?: keyof typeof sizes }>) {
   return () => {
-    const { show, size = 'md' } = handle.props;
+    const { show, size = 'lg' } = handle.props;
     const [headliner] = show.artists;
     const artwork = headliner?.appleMusic?.artwork?.url;
     if (artwork) {

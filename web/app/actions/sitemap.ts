@@ -173,27 +173,14 @@ export interface SitemapEntry {
  * are the pages a search engine is asked not to keep: a list's later pages, and the admin.
  */
 export async function sitemapEntries(gql: GraphQLClient): Promise<SitemapEntry[]> {
+  const query = <Data>(document: typeof postsQuery, after?: string) =>
+    gql.query<Data>(document, { after, first: PAGE_SIZE });
   const [posts, videos, shows, attended, podcasts, seen] = await Promise.all([
-    everyPage(
-      async (after) =>
-        (await gql.query<SitemapPostsQuery>(postsQuery, { after, first: PAGE_SIZE })).posts
-    ),
-    everyPage(
-      async (after) =>
-        (await gql.query<SitemapVideosQuery>(videosQuery, { after, first: PAGE_SIZE })).videos
-    ),
-    everyPage(
-      async (after) =>
-        (await gql.query<SitemapShowsQuery>(showsQuery, { after, first: PAGE_SIZE })).shows
-    ),
-    everyPage(
-      async (after) =>
-        (await gql.query<SitemapAttendedQuery>(attendedQuery, { after, first: PAGE_SIZE })).shows
-    ),
-    everyPage(
-      async (after) =>
-        (await gql.query<SitemapPodcastsQuery>(podcastsQuery, { after, first: PAGE_SIZE })).podcasts
-    ),
+    everyPage(async (after) => (await query<SitemapPostsQuery>(postsQuery, after)).posts),
+    everyPage(async (after) => (await query<SitemapVideosQuery>(videosQuery, after)).videos),
+    everyPage(async (after) => (await query<SitemapShowsQuery>(showsQuery, after)).shows),
+    everyPage(async (after) => (await query<SitemapAttendedQuery>(attendedQuery, after)).shows),
+    everyPage(async (after) => (await query<SitemapPodcastsQuery>(podcastsQuery, after)).podcasts),
     gql.query<SitemapSeenQuery>(seenQuery),
   ]);
 
