@@ -8,7 +8,7 @@ import {
 import { announcePages } from './announce.ts';
 import { loadFailedPages } from './failed-navigation.ts';
 import { resolveFrame } from './resolve-frame.ts';
-import { trackViews } from './rum-views.ts';
+import { isReader, trackViews } from './rum-views.ts';
 
 // Before run(), which is when Remix starts to hear of navigations
 loadFailedPages(window.navigation);
@@ -60,7 +60,7 @@ announcePages(window.navigation);
 // the browser is idle, rather than compete with the page for the network and the main thread. The
 // first view is still timed from the start of the visit, from the timings the browser keeps.
 const rumConfig = window.__OPENOBSERVE_RUM__;
-if (rumConfig) {
+if (rumConfig && isReader(navigator)) {
   const views = trackViews(window.navigation, () => window.location.pathname);
   const start = () => {
     import('./rum.ts')

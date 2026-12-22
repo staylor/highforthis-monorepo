@@ -1,3 +1,11 @@
+/**
+ * Whether a person is reading, as far as the browser says. Crawlers run a page's scripts too, and
+ * were 19 of every 20 views recorded.
+ */
+export const isReader = ({ userAgent, webdriver }: Navigator) =>
+  // Cubot makes phones
+  !webdriver && !/(?<!cu)bot|spider|crawl|indexer|headless/i.test(userAgent);
+
 /** Record every successful navigation, including those before the SDK is ready. */
 export function trackViews(navigation: EventTarget | undefined, pathname: () => string) {
   const pending = [pathname()];

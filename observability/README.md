@@ -70,7 +70,7 @@ OPENOBSERVE_RUM_ORGANIZATION_IDENTIFIER=default
 
 The browser client token is public by design. Use a dedicated browser ingestion token; never reuse the root account or the server-side `OTEL_EXPORTER_OTLP_HEADERS` credential. The site may be a hostname or URL, but should point to the OpenObserve server rather than its `/api/...` OTLP endpoint.
 
-RUM collects page loads, fetches, long tasks, user interactions, browser errors, and same-origin distributed traces. It leaves out the scripts, fonts and pictures a page loads (`beforeSend` in `web/app/actions/public/rum.ts`). Session replay masks user input and samples 20% of monitored sessions by default. Sampling can be changed independently:
+RUM collects page loads, fetches, long tasks, user interactions, browser errors, and same-origin distributed traces. It leaves out the scripts, fonts and pictures a page loads (`beforeSend` in `web/app/actions/public/rum.ts`), and it doesn't start for crawlers (`isReader()` in `rum-views.ts` beside it). Session replay masks user input and samples 20% of monitored sessions by default. Sampling can be changed independently:
 
 ```text
 OPENOBSERVE_RUM_SESSION_SAMPLE_RATE=100
