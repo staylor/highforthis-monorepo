@@ -9,7 +9,6 @@ import androidx.car.app.Screen
 import androidx.car.app.Session
 import androidx.car.app.constraints.ConstraintManager
 import androidx.car.app.model.Action
-import androidx.car.app.model.ActionStrip
 import androidx.car.app.model.CarIcon
 import androidx.car.app.model.ItemList
 import androidx.car.app.model.ListTemplate
@@ -139,17 +138,7 @@ private class CarHomeScreen(
     }
 
     override fun onGetTemplate(): Template {
-        val useTabs = carContext.carAppApiLevel >= TAB_TEMPLATE_API_LEVEL
-        val listTemplate =
-            if (activeTabId == TAB_SHOWS) {
-                buildShowsListTemplate(includeLegacyChrome = !useTabs)
-            } else {
-                buildPodcastsListTemplate(includeLegacyChrome = !useTabs)
-            }
-
-        if (!useTabs) {
-            return listTemplate
-        }
+        val listTemplate = if (activeTabId == TAB_SHOWS) buildShowsListTemplate() else buildPodcastsListTemplate()
 
         val showsTab =
             Tab
@@ -195,38 +184,9 @@ private class CarHomeScreen(
         return reported.coerceIn(MIN_LIST_ITEMS, MAX_LIST_TEMPLATE_ITEMS)
     }
 
-    @Suppress("DEPRECATION")
-    private fun applyLegacyChrome(
-        builder: ListTemplate.Builder,
-        titleRes: Int,
-        toggleToTabId: String,
-        toggleLabelRes: Int,
-    ) {
-        builder
-            .setHeaderAction(Action.APP_ICON)
-            .setTitle(carContext.getString(titleRes))
-            .setActionStrip(
-                ActionStrip
-                    .Builder()
-                    .addAction(
-                        Action
-                            .Builder()
-                            .setTitle(carContext.getString(toggleLabelRes))
-                            .setOnClickListener {
-                                activeTabId = toggleToTabId
-                                invalidate()
-                            }.build(),
-                    ).build(),
-            )
-    }
-
-    private fun buildShowsListTemplate(includeLegacyChrome: Boolean): ListTemplate {
+    private fun buildShowsListTemplate(): ListTemplate {
         val snapshot = showsFeed.state.value
         val builder = ListTemplate.Builder()
-        if (includeLegacyChrome) {
-            applyLegacyChrome(builder, R.string.recommended_shows, TAB_PODCAST, R.string.podcast)
-        }
-
         if (!snapshot.hasLoaded && snapshot.error == null) {
             return builder.setLoading(true).build()
         }
@@ -317,14 +277,10 @@ private class CarHomeScreen(
         return builder.build()
     }
 
-    private fun buildPodcastsListTemplate(includeLegacyChrome: Boolean): ListTemplate {
+    private fun buildPodcastsListTemplate(): ListTemplate {
         val snapshot = podcastsFeed.state.value
         val playback = player.status.value
         val builder = ListTemplate.Builder()
-        if (includeLegacyChrome) {
-            applyLegacyChrome(builder, R.string.podcast_episodes, TAB_SHOWS, R.string.shows)
-        }
-
         if (!snapshot.hasLoaded && snapshot.error == null) {
             return builder.setLoading(true).build()
         }
@@ -475,7 +431,6 @@ private class CarHomeScreen(
     companion object {
         private const val TAB_SHOWS = "shows"
         private const val TAB_PODCAST = "podcast"
-        private const val TAB_TEMPLATE_API_LEVEL = 6
         private const val MAX_CAR_SECTIONS = 6
         private const val MIN_LIST_ITEMS = 6
         private const val MAX_LIST_TEMPLATE_ITEMS = 100
