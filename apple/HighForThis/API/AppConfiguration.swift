@@ -1,11 +1,15 @@
 import Foundation
 
-/// The servers the app talks to, from the `GRAPHQL_ENDPOINT` and `UPLOADS_URL` build settings by way of Info.plist.
+/// The servers the app talks to, from the `GRAPHQL_ENDPOINT`, `UPLOADS_URL` and `SITE_URL` build settings by way of
+/// Info.plist.
 nonisolated enum AppConfiguration {
     static let graphQLEndpoint = url(forInfoDictionaryKey: "GraphQLEndpoint")
     static let uploadsURL = url(forInfoDictionaryKey: "UploadsURL")
+    #if os(watchOS)
+    private static let siteURL = url(forInfoDictionaryKey: "SiteURL")
+    #endif
 
-    /// Where the CMS stores an upload, or nil when `destination` or `fileName` leaves the uploads root.
+    /// Where to download an upload from, or nil when `destination` or `fileName` leaves the uploads root.
     static func uploadURL(destination: String, fileName: String) -> URL? {
         #if DEBUG
         if UITestFixtures.isEnabled, destination == "ui-test" { return UITestFixtures.mediaURL(fileName) }
@@ -14,7 +18,14 @@ nonisolated enum AppConfiguration {
         guard isSafeSegment(fileName), !fileName.contains("/"), folders.allSatisfy(isSafeSegment) else {
             return nil
         }
-        return folders.reduce(uploadsURL) { $0.appending(component: $1, directoryHint: .isDirectory) }
+        #if os(watchOS)
+        // A watch can't decode WebP or AVIF, so the website makes it a JPEG of either.
+        let needsJPEG = [".webp", ".avif"].contains(where: fileName.hasSuffix)
+        let root = needsJPEG ? siteURL.appending(path: "img/jpeg/440", directoryHint: .isDirectory) : uploadsURL
+        #else
+        let root = uploadsURL
+        #endif
+        return folders.reduce(root) { $0.appending(component: $1, directoryHint: .isDirectory) }
             .appending(component: fileName, directoryHint: .notDirectory)
     }
 

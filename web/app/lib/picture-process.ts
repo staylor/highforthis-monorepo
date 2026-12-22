@@ -16,7 +16,7 @@ const drawVenueMap = venueMapRenderer();
 
 /** Everything the server makes with sharp */
 const makers = {
-  resize: async (source: Uint8Array, animated: boolean, size: ResizeOptions) => {
+  resize: async (source: Uint8Array, animated: boolean, size: ResizeOptions, jpeg = false) => {
     const image = sharp(source, { animated }).autoOrient();
     let { width, height } = size;
     if (width && height) {
@@ -29,10 +29,10 @@ const makers = {
         height = Math.max(1, Math.floor(height * scale));
       }
     }
-    return image
-      .resize({ ...size, width, height, withoutEnlargement: true })
-      .webp({ quality: 75, effort: 4 })
-      .toBuffer();
+    image.resize({ ...size, width, height, withoutEnlargement: true });
+    return jpeg
+      ? image.jpeg({ quality: 80, mozjpeg: true }).toBuffer()
+      : image.webp({ quality: 75, effort: 4 }).toBuffer();
   },
   card: (svg: string) => sharp(Buffer.from(svg)).png({ compressionLevel: 9 }).toBuffer(),
   venueMap: (latitude: number, longitude: number, theme: MapTheme) =>

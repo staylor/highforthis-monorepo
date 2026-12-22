@@ -8,6 +8,8 @@
 	<string>$(GRAPHQL_ENDPOINT)</string>
 	<key>UploadsURL</key>
 	<string>$(UPLOADS_URL)</string>
+	<key>SiteURL</key>
+	<string>$(SITE_URL)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>WKApplication</key>

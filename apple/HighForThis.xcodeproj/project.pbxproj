@@ -628,6 +628,7 @@
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				UPLOADS_URL = "https://storage.googleapis.com/wonderboymusic";
+				SITE_URL = "https://highforthis.com";
 				GRAPHQL_ENDPOINT = "https://graphql.highforthis.com/graphql";
 				MARKETING_VERSION = 1.0;
 				CURRENT_PROJECT_VERSION = 1;
@@ -700,6 +701,7 @@
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				UPLOADS_URL = "https://storage.googleapis.com/wonderboymusic";
+				SITE_URL = "https://highforthis.com";
 				GRAPHQL_ENDPOINT = "https://graphql.highforthis.com/graphql";
 				MARKETING_VERSION = 1.0;
 				CURRENT_PROJECT_VERSION = 1;

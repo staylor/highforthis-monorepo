@@ -28,6 +28,12 @@ describe('parseImagePath', () => {
       width: 220,
       path: '2024/03/cover-300.jpg',
     });
+    assert.deepEqual(parseImagePath('/img/jpeg/440/2023/12/cover-640x640.webp'), {
+      kind: 'u',
+      width: 440,
+      path: '2023/12/cover-640x640.webp',
+      jpeg: true,
+    });
   });
 
   it('accepts every picture of videos, artists and albums that pages ask for', () => {
@@ -79,6 +85,8 @@ describe('parseImagePath', () => {
       '/img/u/640/https://evil.example/a.jpg',
       '/img/u/777/2024/03/cover.jpg',
       '/img/u/0640/2024/03/cover.jpg',
+      '/img/jpeg/777/2024/03/cover.webp',
+      '/img/jpeg/640/2024/%2E%2E/cover.webp',
       '/img/other/640/foo.webp',
     ]) {
       assert.equal(parseImagePath(bad), null, bad);
