@@ -121,6 +121,28 @@ The plain stylesheets in `app/styles/public/`, served by the asset server, put t
 - `site.css`: the public site's page and link styles. Dark mode, the `dark` class on `<html>`, switches the site's color scheme, so colors there and in components pick a side with `light-dark()`.
 - `admin.css`: the classes the post editor's Lexical theme gives the DOM it draws, which `css()` can't reach
 
+### Fonts
+
+The site serves Inter and Bungee Shade itself, from `app/styles/public/fonts/`. They're Google Fonts' `latin` and `latin-ext` files without what no page uses: Inter's weights under 400 and its alternate letters and figures, and Bungee Shade's measurements for vertical text. A weight under 400, or a font feature that isn't named here, needs the files made again. With `pip install fonttools==4.69.1 brotli==1.2.1 uharfbuzz==0.57.0`, this makes the same bytes:
+
+```bash
+cd app/styles/public/fonts
+inter=https://fonts.gstatic.com/s/inter/v21 bungee=https://fonts.gstatic.com/s/bungeeshade/v17
+curl $inter/UcCo3FwrK3iLTcviYwYZ8UA3.woff2 -o inter-latin.woff2
+curl $inter/UcCo3FwrK3iLTcvsYwYZ8UA3J58.woff2 -o inter-latin-ext.woff2
+curl $inter/UcCm3FwrK3iLTcvnUwQT9mI1F54.woff2 -o inter-italic-latin.woff2
+curl $inter/UcCm3FwrK3iLTcvnUwoT9mI1F55MKw.woff2 -o inter-italic-latin-ext.woff2
+curl $bungee/DtVkJxarWL0t2KdzK3oI_jkc6SjTjQJElg.woff2 -o bungee-shade-latin.woff2
+curl $bungee/DtVkJxarWL0t2KdzK3oI_jkc5yjTjQJElti5.woff2 -o bungee-shade-latin-ext.woff2
+for file in inter-*.woff2; do
+  fonttools varLib.instancer --no-recalc-timestamp $file wght=400:900 -o $file
+done
+for file in *.woff2; do
+  pyftsubset $file --unicodes='*' --notdef-outline --drop-tables+=vhea,vmtx \
+    --layout-features=kern,mark,mkmk,ccmp,locl,calt,tnum --flavor=woff2 --output-file=$file
+done
+```
+
 RUM tracks views manually: Remix navigates with the browser's Navigation API, which the RUM SDK doesn't watch, so `app/actions/public/rum.ts` starts a view on load and after each navigation.
 
 The browser loads the OpenObserve SDKs as their prebuilt bundles, served from `/vendor/openobserve-rum@<version>/` and `/vendor/openobserve-logs@<version>/` by `app/lib/openobserve-bundles.ts`. Served through the asset server, they would be about 275 separate modules, each with an import map entry on every page.
