@@ -162,6 +162,7 @@ export function previewedMap(
   let failedPreview: string | null = null;
   /** The key of the map in the page */
   let current: string | undefined;
+  let resting: number | undefined;
 
   const previewFailed = () => failedPreview === options.preview(dark);
   /** Whether there's neither a picture nor a map */
@@ -234,7 +235,10 @@ export function previewedMap(
     follow();
     const theme = new MutationObserver(follow);
     theme.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-    signal.addEventListener('abort', () => theme.disconnect());
+    signal.addEventListener('abort', () => {
+      theme.disconnect();
+      clearTimeout(resting);
+    });
   });
 
   function previewError() {
@@ -290,14 +294,18 @@ export function previewedMap(
           mix={[
             box,
             watchPage,
-            // MapLibre and the map's tiles are about half a megabyte to download, so they're for
-            // a reader who goes to use the map: a mouse moved over it, a tap, a second finger, or
-            // the keyboard's focus. A finger that lands on it on the way down the page isn't that.
+            // MapLibre and the map's tiles are about 1 MB to download, so they're for a reader who
+            // goes to use the map: a mouse that rests on it or is pressed, a tap, a second finger,
+            // or the keyboard's focus. A mouse that crosses it, or a finger that lands on it on the
+            // way down the page, isn't that.
             on('pointermove', (event) => {
-              if (event.pointerType !== 'touch') activate();
+              if (event.pointerType === 'touch') return;
+              clearTimeout(resting);
+              resting = window.setTimeout(activate, 150);
             }),
+            on('pointerleave', () => clearTimeout(resting)),
             on('pointerdown', (event) => {
-              if (!event.isPrimary) activate();
+              if (event.pointerType !== 'touch' || !event.isPrimary) activate();
             }),
             on('focusin', () => activate()),
             on('click', (event) => {

@@ -14,6 +14,7 @@ import {
   pointer,
   renderMap,
   renderReady,
+  rested,
   until,
 } from './map.fixtures.ts';
 import { loadMapLibre } from './map.tsx';
@@ -65,7 +66,7 @@ describe('VenueMap', () => {
     await until(() => view.$('img')?.getAttribute('src') === blankPreview);
 
     // What the reader does with the rest of the page isn't for the map, nor is a finger that lands
-    // on it on the way down the page
+    // on it on the way down the page, or a mouse that crosses it
     await view.act(() => {
       for (const type of ['pointermove', 'pointerdown', 'touchstart', 'wheel', 'scroll']) {
         window.dispatchEvent(new Event(type));
@@ -74,10 +75,15 @@ describe('VenueMap', () => {
     });
     await pointer(view, 'pointerdown', { pointerType: 'touch' });
     await pointer(view, 'pointermove', { pointerType: 'touch' });
+    await rested();
+    await pointer(view, 'pointermove');
+    await pointer(view, 'pointerleave');
+    await rested();
     assert.equal(asked(view), false);
 
-    // A mouse moved over it starts MapLibre, and the preview stays until the first frame
+    // A mouse that rests on it starts MapLibre, and the preview stays until the first frame
     await pointer(view, 'pointermove');
+    await rested();
     assert.equal(asked(view), true);
     await drawnMap();
     assert.ok(view.$('img'));
@@ -94,10 +100,15 @@ describe('VenueMap', () => {
     assert.equal(callsTo(drawn, 'addLayer').length, 2);
   });
 
-  it('draws the map for a tap, a second finger, or the keyboard, which it takes to the map', async (t) => {
+  it('draws the map at once for a tap, a pressed mouse, a second finger, or the keyboard, which it takes to the map', async (t) => {
     const tapped = renderMap(t, venueMap());
     await tapped.act(() => tapped.$('img')!.click());
     assert.equal(asked(tapped), true);
+    await drawnMap();
+
+    const pressed = renderMap(t, venueMap());
+    await pointer(pressed, 'pointerdown');
+    assert.equal(asked(pressed), true);
     await drawnMap();
 
     const pinched = renderMap(t, venueMap());
@@ -195,7 +206,7 @@ describe('VenueMap', () => {
   it("stays on the static preview when MapLibre or the style can't load, and tries again on a click", async (t) => {
     t.mock.method(console, 'error', () => {});
     const missing = renderMap(t, venueMap({ script: '/no-such-library.mjs' }));
-    await pointer(missing, 'pointermove');
+    await pointer(missing, 'pointerdown');
     await until(() => !asked(missing));
     assert.equal(missing.$('img')?.getAttribute('src'), blankPreview);
     assert.ok(missing.$(`a[href="${mapsUrl}"]`));
@@ -215,6 +226,7 @@ describe('VenueMap', () => {
 
     // A mouse still over it or a click on an attribution link doesn't retry. Clicking the preview does.
     await pointer(view, 'pointermove');
+    await rested();
     assert.equal(asked(view), false);
     const credit = view.$('a[href="https://openmaptiles.org/"]') as HTMLElement;
     const creditClick = new MouseEvent('click', { bubbles: true, cancelable: true });

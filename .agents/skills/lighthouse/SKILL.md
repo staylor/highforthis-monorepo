@@ -70,7 +70,7 @@ pnpm --filter @highforthis/e2e lighthouse:url --inspect posts
 - **Where key web optimizations live:**
   - **Inlined critical CSS:** `web/app/assets.ts` (`inlineSiteCss`) pre-reads compiled `base.css` + `site.css` in production/test and `web/app/actions/document.tsx` inlines `<style>` so public routes have zero render-blocking stylesheet requests.
   - **Same-origin WebP image optimizer:** `web/app/actions/image.ts` serves allowlisted YouTube thumbnails (`/img/yt/...`), Apple Music artwork (`/img/am/...`), and GCS uploads (`/img/u/...`) as immutable resized WebP with SSR pre-warming (`warmOptimizedImage`).
-  - **Server-rendered map previews:** `shared/src/venue-map.ts` and `web/app/lib/shows-map-drawing.ts` render OpenFreeMap previews (`VenueMap`, `ShowsMap`) so MapLibre GL JS (~500 KB) only loads on user interaction.
+  - **Server-rendered map previews:** `shared/src/venue-map.ts` and `web/app/lib/shows-map-drawing.ts` render OpenFreeMap previews (`VenueMap`, `ShowsMap`) so MapLibre GL JS and its tiles (~1 MB) only load once a reader goes to use the map.
   - **Self-hosted fonts:** `.woff2` subsets in `web/app/styles/public/fonts/`, declared in `web/app/styles/public/base.css`, served immutably via `files.extensions` in `web/app/assets.ts`, and preloaded in `web/app/actions/document-parts.tsx`.
   - **LCP & lazy loading:** Set `fetchPriority="high"` + `decoding="sync"` (and omit `loading="lazy"`) on the above-the-fold hero/first image of a route (`PostContent`, `PostsPage`, `Videos`, `ArtistPage`, `VenuePage`, `StatsPage`, `ShowsMap`); keep off-screen grids `loading="lazy"`.
   - **GCS upload caching:** `graphql/src/uploads/adapter.ts` sets `Cache-Control: public, max-age=31536000, immutable` on write-once random upload filenames.
