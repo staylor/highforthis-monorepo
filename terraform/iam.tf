@@ -21,9 +21,11 @@ data "google_iam_policy" "wonderboymusic" {
     members = ["projectViewer:${var.project}"]
   }
 
-  # Anyone can read media: the site links straight to storage.googleapis.com
+  # Anyone can read media by its name: the site links straight to storage.googleapis.com.
+  # objectViewer would also list every file, those of unpublished drafts among them.
+  # Without listing, a missing file answers 403, not 404.
   binding {
-    role    = "roles/storage.objectViewer"
+    role    = "roles/storage.legacyObjectReader"
     members = ["allUsers"]
   }
 

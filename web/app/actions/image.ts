@@ -173,14 +173,15 @@ export class ImageTooLarge extends Error {
   }
 }
 
-async function fetchImageBytes(url: string): Promise<Uint8Array | null> {
+async function fetchImageBytes(url: string, kind: ImageTarget['kind']): Promise<Uint8Array | null> {
   const response = await fetch(url, {
     redirect: 'error',
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   });
   if (!response.ok) {
     await response.body?.cancel();
-    if (response.status === 404) return null;
+    // The media bucket can't be listed, so it answers 403 for a file it doesn't have
+    if (response.status === 404 || (kind === 'u' && response.status === 403)) return null;
     throw new Error(`Upstream image ${url} returned ${response.status}`);
   }
   const contentType = response.headers.get('content-type') ?? '';
@@ -209,7 +210,7 @@ async function optimizeTarget(target: ImageTarget): Promise<Uint8Array | null> {
 
   let source: Uint8Array | null = null;
   for (const url of urls) {
-    source = await fetchImageBytes(url);
+    source = await fetchImageBytes(url, target.kind);
     if (source) break;
   }
   if (!source) return null;
