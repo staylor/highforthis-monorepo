@@ -67,7 +67,10 @@ dependencies {
     implementation(libs.androidx.wear.tiles)
     implementation(libs.androidx.wear.protolayout)
     implementation(libs.androidx.wear.protolayout.material3)
-    implementation(libs.androidx.wear.complications.data.source.ktx)
+    implementation(libs.androidx.wear.complications.data.source.ktx) {
+        // Nothing in the library uses it, and it brings AppCompat and its resources
+        exclude(group = "androidx.preference")
+    }
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.guava)
