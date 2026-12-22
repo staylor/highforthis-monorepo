@@ -97,7 +97,8 @@ enum DetailHero {
 }
 
 /// The top of a detail screen's list: its picture or map, and its header. Where there's room they're side by side,
-/// as the website lays them out. On a phone, and at the largest text sizes, the picture comes first, from edge to edge.
+/// as the website lays them out, and in a narrow Mac window the picture is over the header. On a phone, and at the
+/// largest text sizes, it's over the header too, from edge to edge.
 struct DetailIntro<Header: View>: View {
     #if !os(watchOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -125,11 +126,21 @@ struct DetailIntro<Header: View>: View {
         }
         #else
         if let hero, horizontalSizeClass == .regular, !dynamicTypeSize.isAccessibilitySize {
-            HStack(alignment: .center, spacing: .readable(28)) {
-                view(of: hero, isSquare: true)
-                    .frame(width: squareSide, height: squareSide)
-                    .clipShape(.rect(cornerRadius: 12))
-                header
+            // A Mac's window has the regular size class however narrow it is.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: .readable(28)) {
+                    view(of: hero, isSquare: true)
+                        .frame(width: squareSide, height: squareSide)
+                        .clipShape(.rect(cornerRadius: 12))
+                    header
+                        .frame(minWidth: 200, idealWidth: 200, maxWidth: .infinity)
+                }
+                VStack(alignment: .leading, spacing: 16) {
+                    view(of: hero, isSquare: false)
+                        .frame(maxWidth: maximumHeight)
+                        .clipShape(.rect(cornerRadius: 12))
+                    header
+                }
             }
             .padding(.vertical, 8)
             .listRowSeparatorHidden()
