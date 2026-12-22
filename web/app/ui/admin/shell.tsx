@@ -112,8 +112,7 @@ const pageList = css({
   },
   '&[popover]': {
     position: 'fixed',
-    inset: 'auto',
-    margin: 0,
+    margin: 'auto',
     height: 'auto',
     minWidth: '11rem',
     overflow: 'visible',
@@ -123,11 +122,16 @@ const pageList = css({
     backgroundColor: '#fff',
     padding: '0.5rem',
     boxShadow: 'var(--shadow-xl)',
-    // Sits just past the labels in the expanded sidebar, and outside the rail when collapsed
-    marginInlineStart: '-4rem',
-    positionAnchor: SECTION,
-    positionArea: 'inline-end span-block-end',
-    positionTryFallbacks: 'flip-block',
+    '@supports (position-area: block-end)': {
+      // Sits just past the labels in the expanded sidebar, and outside the rail when collapsed
+      inset: 'auto',
+      margin: 0,
+      marginInlineStart: '-4rem',
+      positionAnchor: SECTION,
+      positionArea: 'inline-end span-block-end',
+      positionTryFallbacks: 'flip-block',
+      [lg]: { [collapsed]: { marginInlineStart: '0.5rem' } },
+    },
     // Bridges the gap from the section so the pointer can cross into the popover
     '&::before': {
       content: '""',
@@ -138,7 +142,6 @@ const pageList = css({
     },
     [lg]: {
       '&:popover-open': { display: 'flex' },
-      [collapsed]: { marginInlineStart: '0.5rem' },
     },
   },
 });

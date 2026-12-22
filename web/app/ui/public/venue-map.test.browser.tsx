@@ -178,6 +178,8 @@ describe('VenueMap', () => {
   it('redraws when the language or venue changes, and removes the previous map', async (t) => {
     const { drawn, root, act, $ } = await renderReady(t, venueMap());
     await act(() => root.render(venueMap({ label: 'Mapa de Bowery Ballroom' })));
+    // The new preview is shown right away on the same commit, without waiting for the map to mount
+    assert.ok($('img'));
     await until(() => window.fakeMaps.length === 2);
     assert.equal(drawn.removed, true);
     await act(() => drawn.fire('idle'));
