@@ -175,6 +175,7 @@ export function previewedMap(
 
   /** Draws the interactive map. A map that failed is only drawn again when it's asked for. */
   function activate(again = false) {
+    clearTimeout(resting);
     if (state === 'idle' || (again && state === 'failed')) become('loading');
   }
 
@@ -305,6 +306,7 @@ export function previewedMap(
             }),
             on('pointerleave', () => clearTimeout(resting)),
             on('pointerdown', (event) => {
+              if (event.target instanceof Element && event.target.closest('a')) return;
               if (event.pointerType !== 'touch' || !event.isPrimary) activate();
             }),
             on('focusin', () => activate()),

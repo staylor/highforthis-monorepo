@@ -118,7 +118,11 @@ describe('VenueMap', () => {
 
     const view = renderMap(t, venueMap());
     const credit = view.$('a[href="https://www.openstreetmap.org/copyright"]') as HTMLElement;
-    // Clicking an attribution link opens the link without activating MapLibre
+    // Pressing or clicking an attribution link opens the link without activating MapLibre
+    await view.act(() =>
+      credit.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' }))
+    );
+    assert.equal(asked(view), false);
     const click = new MouseEvent('click', { bubbles: true, cancelable: true });
     credit.addEventListener('click', (event) => event.preventDefault(), { once: true });
     await view.act(() => credit.dispatchEvent(click));

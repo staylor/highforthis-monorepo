@@ -146,26 +146,49 @@ describe('renderOptimizedImage', () => {
   });
 
   it("cuts an upright video from the middle of YouTube's widest picture", async (t) => {
-    const middle = {
-      create: { width: 270, height: 480, channels: 3 as const, background: '#fff' },
+    const makeFrame = async (width: number, height: number) => {
+      const middle = {
+        create: {
+          width: Math.round((height * 9) / 16),
+          height,
+          channels: 3 as const,
+          background: '#fff',
+        },
+      };
+      return sharp({ create: { width, height, channels: 3, background: '#000' } })
+        .composite([{ input: await sharp(middle).png().toBuffer() }])
+        .png()
+        .toBuffer();
     };
-    const frame = await sharp({
-      create: { width: 640, height: 480, channels: 3, background: '#000' },
-    })
-      .composite([{ input: await sharp(middle).png().toBuffer() }])
-      .png()
-      .toBuffer();
+    const sdFrame = await makeFrame(640, 480);
+    const hqFrame = await makeFrame(480, 360);
+    let fallback: 'sddefault' | 'hqdefault' = 'sddefault';
     t.mock.method(globalThis, 'fetch', async (url: string) =>
-      url.includes('/sddefault.')
-        ? new Response(new Uint8Array(frame), { headers: { 'content-type': 'image/png' } })
+      url.includes(`/${fallback}.`)
+        ? new Response(new Uint8Array(fallback === 'sddefault' ? sdFrame : hqFrame), {
+            headers: { 'content-type': 'image/png' },
+          })
         : new Response('missing', { status: 404 })
     );
-    const target = parseImagePath('/img/yt/nfwphs2wlBQ/upright/260.webp')!;
-    const picture = sharp((await renderOptimizedImage(target))!);
-    const { width, height } = await picture.metadata();
-    assert.deepEqual([width, height], [260, 468]);
-    const { channels } = await picture.stats();
-    assert.ok(channels.every(({ mean }) => mean > 250));
+    // On smaller fallbacks, wider requests still keep the 5:9 crop instead of pulling in the sides
+    for (const [variant, id, requested, expected] of [
+      ['sddefault', 'nfwphs2wlBQ', 260, [260, 468]],
+      ['sddefault', 'nfwphs2wlBQ', 320, [266, 480]],
+      ['sddefault', 'nfwphs2wlBQ', 400, [266, 480]],
+      ['hqdefault', 'nfwphs2wlBR', 260, [200, 360]],
+      ['hqdefault', 'nfwphs2wlBR', 400, [200, 360]],
+    ] as const) {
+      fallback = variant;
+      const target = parseImagePath(`/img/yt/${id}/upright/${requested}.webp`)!;
+      const picture = sharp((await renderOptimizedImage(target))!);
+      const { width, height } = await picture.metadata();
+      assert.deepEqual([width, height], expected, `${variant} ${requested}`);
+      const { channels } = await picture.stats();
+      assert.ok(
+        channels.every(({ mean }) => mean > 250),
+        `${variant} ${requested}`
+      );
+    }
   });
 
   it('stops reading an oversized stream without a Content-Length header', async (t) => {
