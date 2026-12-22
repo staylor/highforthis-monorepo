@@ -5,7 +5,7 @@ import { fontHrefs, scriptEntry, stylesheetHrefs } from '#/assets.ts';
 import { testSecret, testSession } from '#/lib/admin/session.fixtures.ts';
 import { graphqlHost } from '#/lib/graphql.ts';
 import { mapLibrary, mapLibraryFiles } from '#/lib/maplibre-bundle.ts';
-import { openObserveBundleFiles, openObserveScripts } from '#/lib/openobserve-bundles.ts';
+import { openObserveBundleFiles, openObserveScript } from '#/lib/openobserve-bundle.ts';
 import { router } from '#/router.ts';
 import { routes } from '#/routes.ts';
 
@@ -353,18 +353,17 @@ describe('root controller', () => {
   });
 });
 
-describe('OpenObserve SDK bundles', () => {
-  it('serves each bundle as JavaScript that can be cached for good', async () => {
-    for (const script of Object.values(openObserveScripts)) {
-      const response = await router.fetch(new URL(script, origin));
-      assert.equal(response.status, 200, script);
-      assert.match(response.headers.get('content-type') ?? '', /^text\/javascript/);
-      assert.equal(response.headers.get('cache-control'), 'public, max-age=31536000, immutable');
-    }
+describe('the OpenObserve SDK bundle', () => {
+  const rumBase = openObserveScript.slice(0, openObserveScript.lastIndexOf('/'));
+
+  it('is served as JavaScript that can be cached for good', async () => {
+    const response = await router.fetch(new URL(openObserveScript, origin));
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('content-type') ?? '', /^text\/javascript/);
+    assert.equal(response.headers.get('cache-control'), 'public, max-age=31536000, immutable');
   });
 
-  it('serves the session replay chunk beside the RUM bundle', async () => {
-    const rumBase = openObserveScripts.rum.slice(0, openObserveScripts.rum.lastIndexOf('/'));
+  it('has the session replay chunk beside it', async () => {
     const recorder = [...openObserveBundleFiles.keys()].find((path) =>
       path.startsWith(`${rumBase}/chunks/recorder-`)
     );
@@ -373,9 +372,8 @@ describe('OpenObserve SDK bundles', () => {
     assert.equal(response.status, 200);
   });
 
-  it('serves nothing else from the packages', async (t) => {
+  it('is all that is served from the package', async (t) => {
     stubGraphQL(t, { 'graphql:App': () => ({ data: {} }) });
-    const rumBase = openObserveScripts.rum.slice(0, openObserveScripts.rum.lastIndexOf('/'));
     for (const path of [`${rumBase}/package.json`, `${rumBase}/../browser-rum/package.json`]) {
       const response = await router.fetch(new URL(path, origin));
       assert.equal(response.status, 404, path);
@@ -491,7 +489,7 @@ describe('asset and HTML payload budgets', () => {
     const imports = scriptEntry.importMap.imports ?? {};
     const importCount = Object.keys(imports).length;
     const importMapBytes = Buffer.byteLength(JSON.stringify(scriptEntry.importMap));
-    // Guard against accidentally exposing a large unbundled package (such as OpenObserve ~275 entries)
+    // Guard against accidentally exposing a large unbundled package (such as OpenObserve ~265 entries)
     assert.ok(importCount <= 75, `import map grew to ${importCount} entries (max 75)`);
     assert.ok(importMapBytes <= 12_288, `import map grew to ${importMapBytes} bytes (max 12 KiB)`);
     assert.ok(
