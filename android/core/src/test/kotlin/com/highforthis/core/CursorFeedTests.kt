@@ -218,6 +218,62 @@ class CursorFeedTests {
         }
 
     @Test
+    fun aRefreshBringsBackAsManyPagesAsWereLoaded() =
+        runTest {
+            var pageCount = 4
+            var failsAt: String? = null
+            val requests = mutableListOf<String?>()
+            val feed =
+                CursorFeed<String, Item>(idOf = { it.id }) { filter, cursor, _ ->
+                    requests.add(cursor)
+                    if (cursor == failsAt && cursor != null) throw IllegalStateException("offline")
+                    val page = cursor?.toInt() ?: 0
+                    FeedPage(
+                        items = listOf(Item("$filter$page", "item")),
+                        endCursor = "${page + 1}",
+                        hasNextPage = page + 1 < pageCount,
+                        years = if (page == 0) listOf(2025) else null,
+                    )
+                }
+
+            suspend fun refresh(generation: Int): List<String> {
+                requests.clear()
+                feed.load("a", generation = generation)
+                return feed.items.map { it.id }
+            }
+
+            feed.load("a", generation = 0)
+            feed.loadMore()
+            feed.loadMore()
+            assertEquals(listOf("a0", "a1", "a2"), refresh(generation = 1))
+            assertEquals(listOf(null, "1", "2"), requests)
+            assertEquals(listOf(2025), feed.years)
+
+            // One page that fails is a failed refresh, which leaves the list as it was.
+            failsAt = "1"
+            assertEquals(listOf("a0", "a1", "a2"), refresh(generation = 2))
+            assertNotNull(feed.error)
+            assertFalse(feed.state.value.nextPageFailed)
+            failsAt = null
+            feed.retry()
+            assertNull(feed.error)
+            assertEquals(3, feed.items.size)
+
+            // The rest is still there to load, until the list has become shorter.
+            feed.loadMore()
+            assertEquals(listOf("a0", "a1", "a2", "a3"), feed.items.map { it.id })
+            pageCount = 2
+            assertEquals(listOf("a0", "a1"), refresh(generation = 3))
+            assertEquals(listOf(null, "1"), requests)
+            assertFalse(feed.hasNextPage)
+
+            // Another filter starts from its first page.
+            requests.clear()
+            feed.load("b", generation = 4)
+            assertEquals(listOf<String?>(null), requests)
+        }
+
+    @Test
     fun completedInitialPageSurvivesCancelledRefresh() =
         runTest {
             val initialGate = CompletableDeferred<FeedPage<Item>>()
