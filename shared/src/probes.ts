@@ -6,11 +6,15 @@ const probe =
 /** Whether a request's pathname is one that only a scanner looking for a way in asks for. */
 export const isProbe = (pathname: string) => probe.test(pathname);
 
-/** Router middleware that turns scanners' probes away with 403. */
+/** Router middleware that answers scanners' probes with 403, and a URL with a NUL in it with 400. */
 export function rejectProbes(): <TContext extends { url: URL }>(
   context: TContext,
   next: () => Response | Promise<Response>
 ) => Response | Promise<Response> {
-  return (context, next) =>
-    isProbe(context.url.pathname) ? new Response(null, { status: 403 }) : next();
+  return (context, next) => {
+    const { pathname, search } = context.url;
+    // Postgres can't hold a NUL in text, so looking anything up by it fails
+    if (`${pathname}${search}`.includes('%00')) return new Response(null, { status: 400 });
+    return isProbe(pathname) ? new Response(null, { status: 403 }) : next();
+  };
 }

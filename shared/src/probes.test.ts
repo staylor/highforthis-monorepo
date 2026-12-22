@@ -55,4 +55,13 @@ describe('isProbe', () => {
     );
     assert.equal(allowed.status, 200);
   });
+
+  it('turns away a URL with a NUL in it, but not one with the text %00', async () => {
+    const status = async (path: string) =>
+      (await rejectProbes()({ url: new URL(path, 'http://localhost') }, () => new Response('ok')))
+        .status;
+    assert.equal(await status('/artist/%00'), 400);
+    assert.equal(await status('/search?q=wilco%00'), 400);
+    assert.equal(await status('/search?q=%2500'), 200);
+  });
 });
