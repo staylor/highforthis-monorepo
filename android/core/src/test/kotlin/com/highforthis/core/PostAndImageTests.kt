@@ -14,6 +14,7 @@ import com.highforthis.core.model.Directions
 import com.highforthis.core.model.ImageRendition
 import com.highforthis.core.model.LexicalFormat
 import com.highforthis.core.model.PostArtwork
+import com.highforthis.core.model.PostArtworkImage
 import com.highforthis.core.model.PostBlock
 import com.highforthis.core.model.PostContent
 import com.highforthis.core.model.Videos
@@ -89,7 +90,7 @@ class PostAndImageTests {
                                     id = "img-$idx",
                                     destination = "uploads",
                                     fileName = "orig-$idx.jpg",
-                                    crops = listOf(PostsQuery.Crop(fileName = "crop300-$idx.jpg", width = 300)),
+                                    crops = listOf(300, 150).map { PostsQuery.Crop(fileName = "${it}x$it-$idx.jpg", width = it) },
                                 ),
                         ),
                 )
@@ -141,6 +142,12 @@ class PostAndImageTests {
         assertEquals(firstRun, secondRun)
         assertTrue(firstRun.none { it.id == "feat-1" })
         assertEquals(firstRun.map { it.id }.distinct().size, firstRun.size)
+
+        // The four small tiles of a full collage take pictures half as wide, and a smaller collage has none
+        fun widths(images: List<PostArtworkImage>) = images.map { it.url.substringAfterLast('/').substringBefore('x') }
+        assertEquals(listOf("300", "150", "150", "150", "150"), widths(firstRun))
+        val four = post.copy(editorState = PostsQuery.EditorState(PostsQuery.Root(children.take(4))))
+        assertEquals(List(4) { "300" }, widths(PostArtwork.select(four, width = 300, seed = "seed-A", uploadsRoot = root)))
 
         // Fallback to featured when no valid editor covers exist
         val fallbackPost = post.copy(editorState = PostsQuery.EditorState(PostsQuery.Root(emptyList())))
