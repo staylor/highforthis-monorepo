@@ -217,6 +217,17 @@ const posterCell = css({
   },
 });
 
+/** The first picture of a grid of videos, for its page to preload. */
+export function firstPicture(edges: NonNullable<Videos_VideosFragment['videos']>['edges']) {
+  const [first] = edges;
+  if (!first) {
+    return undefined;
+  }
+  const posters = edges.some(({ node }) => isUpright(node.aspectRatio));
+  const { thumbnails, aspectRatio } = first.node;
+  return videoPicture(thumbnails, false, videoTileSizes(aspectRatio, posters));
+}
+
 const previousPage = css(quietButton);
 const nextPage = css(pinkButton);
 

@@ -5,7 +5,6 @@ import { createController } from 'remix/router';
 
 import { calendarDate } from '@highforthis/shared/time';
 
-import { HeadHints } from '#/actions/document-parts.tsx';
 import { warmOptimizedImage } from '#/actions/image.ts';
 import {
   loadRootData,
@@ -207,20 +206,10 @@ export default createController(routes.shows, {
           title,
           description: t('shows.mapDescription'),
           image: ogCardImage(site, locale, 'shows', title),
-          head: preview ? (
-            <>
-              {SHOWS_MAP_FRAMES.map((frame) => (
-                <link
-                  key={frame}
-                  rel="preload"
-                  as="image"
-                  href={preview[frame]}
-                  media={showsMapFrames[frame].media}
-                  fetchPriority="high"
-                />
-              ))}
-            </>
-          ) : undefined,
+          preloads: SHOWS_MAP_FRAMES.map((frame) => ({
+            src: preview?.[frame],
+            media: showsMapFrames[frame].media,
+          })),
           data: [trail(context, site, { name: t('shows.nav.map'), path: pages.shows.map.href() })],
         });
       },
@@ -423,13 +412,8 @@ export default createController(routes.shows, {
           ? t('shows.describedAt', { ...described, time })
           : t('shows.described', described);
         const image = artworkImage(artist?.appleMusic?.artwork, artist?.name ?? name);
-        const preload = artist?.appleMusic?.artwork?.url
-          ? artistArtworkPicture(artist.appleMusic.artwork.url)
-          : undefined;
-        warmOptimizedImage(preload?.src);
-        if (artist?.appleMusic?.artwork?.url) {
-          warmOptimizedImage(artworkUrl(artist.appleMusic.artwork.url, 525));
-        }
+        const artwork = artist?.appleMusic?.artwork?.url;
+        if (artwork) warmOptimizedImage(artworkUrl(artwork, 525));
         const ticketUrl = externalUrl(show.url);
 
         return renderPage(
@@ -463,7 +447,7 @@ export default createController(routes.shows, {
             title: t('shows.titled', { show: billed, date: described.date }),
             description,
             image,
-            head: preload ? <HeadHints preload={preload} /> : undefined,
+            preloads: artwork ? [artistArtworkPicture(artwork)] : [],
             data: [
               musicEvent(site, pages, show, { name, description, image: image?.url }),
               breadcrumbs(site, [

@@ -17,53 +17,28 @@ const optimizing = turns(4);
 // so past this they get the originals.
 const MAX_PENDING = 110;
 
-interface CacheEntry {
-  bytes: Uint8Array;
-  size: number;
-  expiresAt: number;
-}
-
-const cache = new Map<string, CacheEntry>();
+const cache = new Map<string, { bytes: Uint8Array; expiresAt: number }>();
 const pending = new Map<string, Promise<Uint8Array | null>>();
 let cachedBytes = 0;
 
-const YT_ID = /^[A-Za-z0-9_-]{11}$/;
-const AM_HOST = /^is[1-5]-ssl$/;
+const YT_PATH = /^\/img\/yt\/([A-Za-z0-9_-]{11})\/([a-z]+)\/([1-9]\d*)\.webp$/;
 // Apple sends the size in the file's name, so that has to be the width asked for
-const AM_PATH = /^image\/thumb\/(?:[A-Za-z0-9_.,%-]+\/)*(\d+)x\1(?!\d)[A-Za-z0-9_.,%-]*\.webp$/;
+const AM_PATH =
+  /^\/img\/am\/(is[1-5]-ssl)\/([1-9]\d*)\/(image\/thumb\/(?:[A-Za-z0-9_.,%-]+\/)*\2x\2(?!\d)[A-Za-z0-9_.,%-]*\.webp)$/;
+const UPLOAD_PATH = /^\/img\/u\/([1-9]\d*)\/(.+)$/;
 
 export type ImageTarget =
   | { kind: 'yt'; id: string; variant: string; width: number }
   | { kind: 'am'; host: string; width: number; path: string }
   | { kind: 'u'; width: number; path: string };
 
-function parseWidth(raw: string): number | null {
-  if (!/^[1-9]\d*$/.test(raw)) return null;
-  const width = Number(raw);
-  return ALLOWED_IMAGE_WIDTHS.has(width) ? width : null;
-}
-
-function hasControlChar(value: string): boolean {
-  for (let i = 0; i < value.length; i++) {
-    const code = value.charCodeAt(i);
-    if (code < 0x20 || code === 0x7f) return true;
-  }
-  return false;
-}
-
 function isSafeRelativePath(raw: string): boolean {
-  if (!raw || raw.length > 400 || raw.includes('?') || raw.includes('#')) return false;
+  if (raw.length > 400 || /[?#]/.test(raw)) return false;
   try {
     return raw.split('/').every((part) => {
       const segment = decodeURIComponent(part);
-      return (
-        segment.length > 0 &&
-        segment !== '.' &&
-        segment !== '..' &&
-        !segment.includes('/') &&
-        !segment.includes('\\') &&
-        !hasControlChar(segment)
-      );
+      // Not empty, . or .., and without a slash of either kind or a control character
+      return !/^\.{0,2}$|[/\\\p{Cc}]/u.test(segment);
     });
   } catch {
     return false;
@@ -72,37 +47,25 @@ function isSafeRelativePath(raw: string): boolean {
 
 /** Parses and validates a `/img/...` pathname into a strictly allowlisted upstream target. */
 export function parseImagePath(pathname: string): ImageTarget | null {
-  const match = /^\/img\/(yt|am|u)\/(.+)$/.exec(pathname);
-  if (!match) return null;
-  const [, kind, rest] = match;
+  const target = matchTarget(pathname);
+  return target && ALLOWED_IMAGE_WIDTHS.has(target.width) ? target : null;
+}
 
-  if (kind === 'yt') {
-    const parts = rest.split('/');
-    if (parts.length !== 3) return null;
-    const [id, variant, file] = parts;
-    const width = youtubeWidths.get(variant);
-    if (!YT_ID.test(id) || !width || file !== `${width}.webp`) return null;
-    return { kind: 'yt', id, variant, width };
+function matchTarget(pathname: string): ImageTarget | null {
+  const yt = YT_PATH.exec(pathname);
+  if (yt) {
+    const [, id, variant, width] = yt;
+    return youtubeWidths.get(variant) === Number(width)
+      ? { kind: 'yt', id, variant, width: Number(width) }
+      : null;
   }
-
-  if (kind === 'am') {
-    const first = rest.indexOf('/');
-    const second = first > 0 ? rest.indexOf('/', first + 1) : -1;
-    if (first <= 0 || second <= first + 1) return null;
-    const host = rest.slice(0, first);
-    const width = parseWidth(rest.slice(first + 1, second));
-    const path = rest.slice(second + 1);
-    if (!AM_HOST.test(host) || !width || !isSafeRelativePath(path)) return null;
-    if (AM_PATH.exec(path)?.[1] !== String(width)) return null;
-    return { kind: 'am', host, width, path };
+  const am = AM_PATH.exec(pathname);
+  if (am) {
+    const [, host, width, path] = am;
+    return isSafeRelativePath(path) ? { kind: 'am', host, width: Number(width), path } : null;
   }
-
-  const slash = rest.indexOf('/');
-  if (slash <= 0) return null;
-  const width = parseWidth(rest.slice(0, slash));
-  const path = rest.slice(slash + 1);
-  if (!width || !isSafeRelativePath(path)) return null;
-  return { kind: 'u', width, path };
+  const [, width, path] = UPLOAD_PATH.exec(pathname) ?? [];
+  return path && isSafeRelativePath(path) ? { kind: 'u', width: Number(width), path } : null;
 }
 
 function upstreamUrls(target: ImageTarget): string[] {
@@ -133,20 +96,14 @@ export function imageCacheControl(target: ImageTarget) {
 }
 
 function remember(key: string, bytes: Uint8Array, target: ImageTarget) {
-  const existing = cache.get(key);
-  if (existing) {
-    cachedBytes -= existing.size;
-    cache.delete(key);
-  }
   if (bytes.byteLength > MAX_CACHE_BYTES) return;
-  while (cachedBytes + bytes.byteLength > MAX_CACHE_BYTES && cache.size > 0) {
-    const oldest = cache.keys().next().value;
-    if (oldest === undefined) break;
-    cachedBytes -= cache.get(oldest)!.size;
+  for (const [oldest, entry] of cache) {
+    if (cachedBytes + bytes.byteLength <= MAX_CACHE_BYTES) break;
+    cachedBytes -= entry.bytes.byteLength;
     cache.delete(oldest);
   }
   const expiresAt = target.kind === 'yt' ? Date.now() + THUMBNAIL_TTL_SECONDS * 1000 : Infinity;
-  cache.set(key, { bytes, size: bytes.byteLength, expiresAt });
+  cache.set(key, { bytes, expiresAt });
   cachedBytes += bytes.byteLength;
 }
 
@@ -155,7 +112,7 @@ function getCached(key: string): Uint8Array | undefined {
   if (!entry) return undefined;
   cache.delete(key);
   if (entry.expiresAt <= Date.now()) {
-    cachedBytes -= entry.size;
+    cachedBytes -= entry.bytes.byteLength;
     return undefined;
   }
   cache.set(key, entry);
@@ -231,18 +188,14 @@ export async function renderOptimizedImage(target: ImageTarget): Promise<Uint8Ar
   if (!inflight) {
     const original = upstreamUrls(target).at(-1);
     if (original && pending.size >= MAX_PENDING) throw new UseOriginal(original);
-    const run = async () => {
-      try {
-        const bytes = await optimizing.take(() => optimizeTarget(target));
+    inflight = optimizing
+      .take(() => optimizeTarget(target))
+      .then((bytes) => {
         if (bytes) remember(key, bytes, target);
         return bytes;
-      } finally {
-        if (pending.get(key) === current) pending.delete(key);
-      }
-    };
-    const current = run();
-    inflight = current;
-    pending.set(key, current);
+      })
+      .finally(() => pending.delete(key));
+    pending.set(key, inflight);
   }
   return inflight;
 }

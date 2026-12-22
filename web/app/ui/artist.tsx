@@ -38,7 +38,7 @@ function Artwork(handle: Handle<{ name: string; data: AppleMusic }>) {
     const image = (
       <img
         mix={picture}
-        {...artistArtworkPicture(data.artwork.url, IMAGE_SIZE)}
+        {...artistArtworkPicture(data.artwork.url)}
         alt={name}
         width={IMAGE_SIZE}
         height={IMAGE_SIZE}

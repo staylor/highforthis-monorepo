@@ -28,13 +28,22 @@ export interface PageMeta {
    * the page in theirs.
    */
   languages?: { locale: Locale; url: string }[];
-  image?: SharedImage;
+  image: SharedImage;
   /** What Open Graph calls the page: a website, an article, a profile. */
   type: string;
   /** Asks search engines to leave the page out of their results, and still follow its links. */
   noindex?: boolean;
   /** What the page is about, in schema.org's terms. */
   data?: Thing[];
+}
+
+/** A picture above the fold, for a page to preload. */
+export interface ImagePreload {
+  src?: string;
+  srcset?: string;
+  sizes?: string;
+  /** The screens that show it, where others show another. */
+  media?: string;
 }
 
 /** A wide picture gets the large card, and a square one, such as an artist's, the small one. */
@@ -72,18 +81,15 @@ function Meta(handle: Handle<{ meta: PageMeta; siteName: string }>) {
         <meta property="og:title" content={title} />
         {description && <meta property="og:description" content={description} />}
         {url && <meta property="og:url" content={url} />}
-        {image && <meta property="og:image" content={image.url} />}
-        {image?.width && image.height ? (
+        <meta property="og:image" content={image.url} />
+        {image.width && image.height ? (
           <>
             <meta property="og:image:width" content={String(image.width)} />
             <meta property="og:image:height" content={String(image.height)} />
           </>
         ) : null}
-        {image?.alt && <meta property="og:image:alt" content={image.alt} />}
-        <meta
-          name="twitter:card"
-          content={image && isWide(image) ? 'summary_large_image' : 'summary'}
-        />
+        {image.alt && <meta property="og:image:alt" content={image.alt} />}
+        <meta name="twitter:card" content={isWide(image) ? 'summary_large_image' : 'summary'} />
         <meta name="twitter:site" content={`@${TWITTER_USERNAME}`} />
         <meta name="twitter:creator" content={`@${TWITTER_USERNAME}`} />
         {data && data.length > 0 && (
@@ -100,7 +106,7 @@ interface DocumentProps {
   title: string;
   /** Left out of a page that isn't one to find or share, as an error's isn't. */
   meta?: PageMeta;
-  head?: RemixNode;
+  preloads?: ImagePreload[];
   layout?: 'app' | 'bare';
   /** The response's nonce, which the page's policy lets inline scripts run with. */
   nonce?: string;
@@ -113,7 +119,7 @@ const darkModeScript = `try{if(localStorage.getItem('darkMode')){document.docume
 /** The <html> shell, <head> links and meta, and the layout choice. */
 export function Document(handle: Handle<DocumentProps>) {
   return () => {
-    const { app, title, meta, head, layout = 'app', nonce, children } = handle.props;
+    const { app, title, meta, preloads, layout = 'app', nonce, children } = handle.props;
     const { podcastSettings, siteSettings } = app.root;
     const feedHref = externalUrl(podcastSettings?.feedLink);
 
@@ -139,7 +145,19 @@ export function Document(handle: Handle<DocumentProps>) {
               )}
             />
           )}
-          {head}
+          {preloads?.map(({ src, srcset, sizes, media }) => (
+            <link
+              key={srcset ?? src}
+              rel="preload"
+              as="image"
+              href={srcset ? undefined : src}
+              imageSrcSet={srcset}
+              // An attribute that Remix's types leave out
+              {...{ imagesizes: sizes }}
+              media={media}
+              fetchPriority="high"
+            />
+          ))}
           <Fonts title />
           {inlineSiteCss ? (
             <style innerHTML={unsafeHTML(inlineSiteCss)} />

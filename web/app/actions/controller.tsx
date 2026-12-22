@@ -39,16 +39,13 @@ import {
   artistArtworkPicture,
   artworkUrl,
   cropFor,
-  isUpright,
   uploadImageUrl,
   videoPageSizes,
   videoPicture,
-  videoTileSizes,
 } from '#/ui/public/media.ts';
 import { formatArtists, formatDay } from '#/ui/shows/utils.ts';
-import { VIDEOS_PER_PAGE } from '#/ui/videos.tsx';
+import { firstPicture, VIDEOS_PER_PAGE } from '#/ui/videos.tsx';
 
-import { HeadHints } from './document-parts.tsx';
 import { ArtistPage, artistQuery, VenuePage, venueQuery } from './entities/page.tsx';
 import { HomePage, homeQuery } from './home/page.tsx';
 import {
@@ -160,20 +157,10 @@ export default createController(routes, {
         const site = siteUrl(context, root);
         const name = siteName(context, root);
         const description = context.t('description');
-        const videoEdges = data.videos?.edges ?? [];
-        const videosAboveFold = (data.shows?.edges.length ?? 0) < 4 && videoEdges.length > 0;
-        const posters = videoEdges.some(({ node }) => isUpright(node.aspectRatio));
-        const videoPreload = videosAboveFold
-          ? videoPicture(
-              videoEdges[0].node.thumbnails,
-              false,
-              videoTileSizes(videoEdges[0].node.aspectRatio, posters)
-            )
-          : undefined;
-        warmOptimizedImage(videoPreload?.src);
+        const videosAboveFold = (data.shows?.edges.length ?? 0) < 4;
         return renderPage(context, <HomePage data={data} artworkSeed={dailyArtworkSeed()} />, {
           description,
-          head: videoPreload ? <HeadHints preload={videoPreload} /> : undefined,
+          preloads: videosAboveFold ? [firstPicture(data.videos?.edges ?? [])] : [],
           data: [
             website(site, {
               name,
@@ -203,12 +190,11 @@ export default createController(routes, {
         const site = siteUrl(context, root);
         const artworkSeed = dailyArtworkSeed();
         const hero = postsHeroTarget(posts.edges, artworkSeed);
-        for (const src of hero.srcs) warmOptimizedImage(src);
         return renderPage(context, <PostsPage posts={posts} artworkSeed={artworkSeed} />, {
           title,
           description: context.t('posts.description'),
           image: ogCardImage(site, context.locale, 'posts', title),
-          head: <HeadHints preloads={hero.srcs.map((src) => ({ src }))} />,
+          preloads: hero.srcs.map((src) => ({ src })),
         });
       },
     },
@@ -229,13 +215,11 @@ export default createController(routes, {
         const image =
           uploadImage(post.featuredMedia?.[0], post.title, site) ??
           postPicture(post.editorState, site);
-        const preload = postMediaPreload(post.editorState);
-        warmOptimizedImage(preload?.src);
         return renderPage(context, <PostPage post={post} />, {
           title: post.title,
           description,
           image,
-          head: preload ? <HeadHints preload={preload} /> : undefined,
+          preloads: [postMediaPreload(post.editorState)],
           type: 'article',
           data: [
             blogPosting(site, context.pages, post, {
@@ -281,18 +265,13 @@ export default createController(routes, {
         ];
         const site = siteUrl(context, root);
         const image = artworkImage(artist.appleMusic?.artwork, name);
-        const preload = artist.appleMusic?.artwork?.url
-          ? artistArtworkPicture(artist.appleMusic.artwork.url)
-          : undefined;
-        warmOptimizedImage(preload?.src);
-        if (artist.appleMusic?.artwork?.url) {
-          warmOptimizedImage(artworkUrl(artist.appleMusic.artwork.url, 525));
-        }
+        const artwork = artist.appleMusic?.artwork?.url;
+        if (artwork) warmOptimizedImage(artworkUrl(artwork, 525));
         return renderPage(context, <ArtistPage data={every} />, {
           title: name,
           description: description.filter(Boolean).join(' '),
           image,
-          head: preload ? <HeadHints preload={preload} /> : undefined,
+          preloads: artwork ? [artistArtworkPicture(artwork)] : [],
           data: [
             musicGroup(site, context.pages, artist, image?.url),
             breadcrumbs(site, [
@@ -341,12 +320,11 @@ export default createController(routes, {
           : point
             ? venueMapUrl(venue.slug, mapTheme, venue.mapPreviewPath)
             : undefined;
-        if (photo) warmOptimizedImage(preloadSrc);
         return renderPage(context, <VenuePage data={every} dark={mapTheme === 'dark'} />, {
           title: name,
           description: description.filter(Boolean).join(' '),
           image,
-          head: preloadSrc ? <HeadHints preload={{ src: preloadSrc }} /> : undefined,
+          preloads: [{ src: preloadSrc }],
           data: [
             musicVenue(site, context.pages, venue, image?.url),
             breadcrumbs(site, [
@@ -391,24 +369,14 @@ export default createController(routes, {
         const description = year
           ? context.t('videos.descriptionIn', { count, year })
           : context.t('videos.description', { count });
-        const posters = videos.edges.some(({ node }) => isUpright(node.aspectRatio));
-        const firstVideo = videos.edges[0]?.node;
-        const videoPreload = firstVideo
-          ? videoPicture(
-              firstVideo.thumbnails,
-              false,
-              videoTileSizes(firstVideo.aspectRatio, posters)
-            )
-          : undefined;
-        warmOptimizedImage(videoPreload?.src);
         return renderPage(
           context,
           <VideosPage videos={videos} year={year} search={context.url.searchParams} />,
           {
             title,
             description: empty ? undefined : description,
-            image: videoImage(firstVideo),
-            head: empty ? undefined : <HeadHints preload={videoPreload} />,
+            image: videoImage(videos.edges[0]?.node),
+            preloads: [firstPicture(videos.edges)],
             // A later page is the first page's videos moved along, under an address that lasts
             // only until the next video is added
             noindex: Boolean(after || before) || empty,
@@ -429,14 +397,13 @@ export default createController(routes, {
         const site = siteUrl(context, await loadRootData(context));
         const description = context.t('videos.watch', { title: video.title });
         const preload = videoPicture(video.thumbnails, true, videoPageSizes(video.aspectRatio));
-        warmOptimizedImage(preload.src);
         const mobileThumb = videoPicture(video.thumbnails, false).src;
         if (mobileThumb && mobileThumb !== preload.src) warmOptimizedImage(mobileThumb);
         return renderPage(context, <VideoPage video={video} />, {
           title: video.title,
           description,
           image: videoImage(video),
-          head: <HeadHints preload={preload} />,
+          preloads: [preload],
           type: 'video.other',
           data: [
             videoObject(site, context.pages, video, description),
