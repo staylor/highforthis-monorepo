@@ -402,13 +402,15 @@ describe('the map library', () => {
   });
 
   it('has its files compressed ahead for a browser that takes Brotli', async () => {
-    await compressVendorFiles();
+    // A Brotli request arriving while startup compression is still running waits for it
+    const warming = compressVendorFiles();
     const request = (init?: RequestInit) =>
       router.fetch(new Request(new URL(mapLibrary.stylesheet, origin), init));
     const css = await (await request()).text();
 
     const accepting = { 'accept-encoding': 'gzip, deflate, br, zstd' };
     const small = await request({ headers: accepting });
+    await warming;
     assert.equal(small.headers.get('content-encoding'), 'br');
     assert.match(small.headers.get('vary') ?? '', /accept-encoding/i);
     assert.match(small.headers.get('content-type') ?? '', /^text\/css/);
@@ -423,10 +425,14 @@ describe('the map library', () => {
     const etag = small.headers.get('etag')!;
     const again = await request({ headers: { ...accepting, 'if-none-match': etag } });
     assert.equal(again.status, 304);
+    assert.match(again.headers.get('vary') ?? '', /accept-encoding/i);
 
     const gzip = await request({ headers: { 'accept-encoding': 'gzip' } });
     assert.equal(gzip.headers.get('content-encoding'), 'gzip');
     assert.equal(gunzipSync(Buffer.from(await gzip.arrayBuffer())).toString(), css);
+
+    const prefersGzip = await request({ headers: { 'accept-encoding': 'gzip;q=1, br;q=0.5' } });
+    assert.equal(prefersGzip.headers.get('content-encoding'), 'gzip');
   });
 
   it('serves nothing else from its package', async (t) => {

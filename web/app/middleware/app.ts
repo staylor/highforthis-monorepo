@@ -21,17 +21,27 @@ import { sameOrigin } from './admin.ts';
 
 const vendorFiles = new Map([...openObserveBundleFiles, ...mapLibraryFiles]);
 const compressedFiles = new Map<string, File>();
+let compressing: Promise<void> | undefined;
 
 /**
  * Compresses the vendor files with Brotli's best quality. It takes seconds, and the CDN keeps the
- * copy it's first sent for a year, so the server does it as it starts, not at a reader's request.
+ * copy it's first sent for a year, so the server starts it on boot and waits on it if a Brotli
+ * request arrives before it finishes.
  */
-export async function compressVendorFiles() {
-  for (const path of vendorFiles.values()) {
-    const { name, type, lastModified } = openLazyFile(path);
-    const bytes = await promisify(brotliCompress)(await readFile(path));
-    compressedFiles.set(path, new File([bytes], name, { type, lastModified }));
-  }
+export function compressVendorFiles() {
+  compressing ??= Promise.all(
+    [...vendorFiles.values()].map(async (path) => {
+      const { name, type, lastModified } = openLazyFile(path);
+      const bytes = await promisify(brotliCompress)(await readFile(path));
+      compressedFiles.set(path, new File([bytes], name, { type, lastModified }));
+    })
+  )
+    .then(() => undefined)
+    .catch((error: unknown) => {
+      compressing = undefined;
+      throw error;
+    });
+  return compressing;
 }
 
 /** Serves the OpenObserve SDK's bundle and MapLibre, and only those files, from their packages. */
@@ -42,14 +52,22 @@ export function vendorBundles(): Middleware {
     if (!path || (method !== 'GET' && method !== 'HEAD')) {
       return next();
     }
-    const acceptsBrotli = AcceptEncoding.from(headers.get('accept-encoding')).accepts('br');
-    const compressed = acceptsBrotli ? compressedFiles.get(path) : undefined;
+    const encoding = headers.get('accept-encoding');
+    const prefersBrotli =
+      encoding !== null &&
+      AcceptEncoding.from(encoding).getPreferred(['br', 'gzip', 'deflate']) === 'br';
+    if (prefersBrotli && compressing && !compressedFiles.has(path)) {
+      await compressing.catch(() => {});
+    }
+    const compressed = prefersBrotli ? compressedFiles.get(path) : undefined;
     const response = await createFileResponse(compressed ?? openLazyFile(path), context.request, {
       cacheControl: 'public, max-age=31536000, immutable',
     });
-    if (compressed && response.ok) {
-      response.headers.set('Content-Encoding', 'br');
+    if (compressed) {
       response.headers.set('Vary', 'Accept-Encoding');
+      if (response.ok) {
+        response.headers.set('Content-Encoding', 'br');
+      }
     }
     return response;
   };

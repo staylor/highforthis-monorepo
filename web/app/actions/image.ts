@@ -173,11 +173,24 @@ async function optimizeTarget(target: ImageTarget): Promise<Uint8Array | null> {
   const { default: sharp } = await import('sharp');
   const { width } = target;
   // Narrower than 9:16 by a hair, which leaves out the edge of YouTube's blurred sides
-  const height = target.kind === 'yt' && target.variant === 'upright' ? (width * 9) / 5 : undefined;
+  const targetHeight =
+    target.kind === 'yt' && target.variant === 'upright' ? (width * 9) / 5 : undefined;
   // Uploaded originals and their WebP crops can both be animated.
-  const encoded = await sharp(source, { animated: target.kind === 'u' })
-    .autoOrient()
-    .resize({ width, height, withoutEnlargement: true })
+  const image = sharp(source, { animated: target.kind === 'u' }).autoOrient();
+  let fitWidth = width;
+  let height = targetHeight;
+  if (targetHeight) {
+    // Keep the 5:9 crop ratio on smaller fallbacks (sddefault, hqdefault) instead of letting
+    // withoutEnlargement clamp only the height and pull the blurred sides back in.
+    const meta = await image.metadata();
+    if (meta.width && meta.height) {
+      const scale = Math.min(1, meta.width / width, meta.height / targetHeight);
+      fitWidth = Math.max(1, Math.floor(width * scale));
+      height = Math.max(1, Math.floor(targetHeight * scale));
+    }
+  }
+  const encoded = await image
+    .resize({ width: fitWidth, height, withoutEnlargement: true })
     .webp({ quality: 75, effort: 4 })
     .toBuffer();
   return new Uint8Array(encoded);
