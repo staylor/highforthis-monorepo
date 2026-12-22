@@ -908,7 +908,7 @@ export type HomeQuery = { posts: { edges: Array<{ node: { id: string, slug: stri
 export type LlmsSummaryQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type LlmsSummaryQuery = { posts: { edges: Array<{ node: { id: string, slug: string, summary: string | null, title: string } }> } | null, shows: { edges: Array<{ node: { id: string, title: string | null, artists: Array<{ id: string, name: string, slug: string }>, schedule: { localDate: string }, venue: { id: string, city: string | null, name: string, state: string | null } } }> } | null };
+export type LlmsSummaryQuery = { posts: { edges: Array<{ node: { id: string, slug: string, summary: string | null, title: string } }> } | null, shows: { edges: Array<{ node: { id: string, title: string | null, url: string | null, artists: Array<{ id: string, name: string, slug: string }>, schedule: { localDate: string }, venue: { id: string, city: string | null, name: string, state: string | null } } }> } | null };
 
 export type PodcastsQueryVariables = Exact<{
   first?: number | null | undefined;

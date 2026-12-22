@@ -4,7 +4,7 @@ import { inLocale, LANGUAGE_NAMES, LOCALES } from '#/lib/locales.ts';
 import { summarize } from '#/lib/summary.ts';
 import { routes } from '#/routes.ts';
 import type { LlmsSummaryQuery } from '#/types/graphql.ts';
-import { formatArtists } from '#/ui/shows/utils.ts';
+import { formatArtists, formatShowLink } from '#/ui/shows/utils.ts';
 
 import type { RootData } from './render-page.tsx';
 
@@ -25,6 +25,7 @@ export const llmsQuery = gql`
         node {
           id
           title
+          url
           artists {
             id
             name
@@ -96,17 +97,12 @@ export function llmsTemplate(
   if (upcoming.length > 0) {
     lines.push('', '## Upcoming Shows', '');
     for (const { node } of upcoming) {
-      // A single-artist untitled show lives on the artist's page, matching the home and calendar lists
-      const singleArtist = !node.title && node.artists.length === 1 ? node.artists[0] : null;
-      const href = singleArtist
-        ? routes.artist.href({ slug: singleArtist.slug })
-        : routes.shows.show.href({ id: node.id });
-      const billed = formatArtists(node) || node.venue.name;
+      const billed = formatArtists(node);
       const label =
         billed === node.venue.name ? node.venue.name : `${billed} at ${node.venue.name}`;
       const place = [node.venue.city, node.venue.state].filter(Boolean).join(', ');
       const when = [node.schedule.localDate, place].filter(Boolean).join(', ');
-      lines.push(`- [${inlineText(label)}](${site}${href}): ${inlineText(when)}`);
+      lines.push(`- [${inlineText(label)}](${site}${formatShowLink(node)}): ${inlineText(when)}`);
     }
   }
 
