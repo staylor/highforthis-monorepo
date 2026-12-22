@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -52,6 +53,7 @@ import androidx.media3.session.R as Media3SessionR
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScope
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
@@ -84,9 +86,9 @@ import kotlinx.coroutines.launch
 @Composable
 fun WearScreenList(
     modifier: Modifier = Modifier,
+    listState: TransformingLazyColumnState = rememberTransformingLazyColumnState(),
     content: TransformingLazyColumnScope.() -> Unit,
 ) {
-    val listState = rememberTransformingLazyColumnState()
     ScreenScaffold(
         scrollState = listState,
         modifier = modifier,
@@ -494,7 +496,12 @@ fun <Value : Any> WearLoadedScreen(
     val retry: () -> Unit = { scope.launch { onRetry() } }
     when {
         value != null -> {
-            WearScreenList(modifier = modifier) {
+            val listState = rememberTransformingLazyColumnState()
+            SideEffect {
+                // The list holds on to the row in its middle, so at its top the card would push the title out of view.
+                if (error != null && !listState.canScrollBackward) listState.requestScrollToItem(0)
+            }
+            WearScreenList(modifier = modifier, listState = listState) {
                 header(value)
                 if (error != null) {
                     item(key = "refresh-error") { WearRetryCard(error = error, onRetry = retry) }
