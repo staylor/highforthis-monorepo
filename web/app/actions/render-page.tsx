@@ -156,7 +156,8 @@ function pageMeta(context: AppContext, root: RootData, options: PageOptions): Pa
 const reusable = { 'Cache-Control': 'private, max-age=30', Vary: 'Cookie' };
 
 export async function renderPage(context: AppContext, page: RemixNode, options: PageOptions = {}) {
-  const preloads = options.preloads?.flatMap((image) => (image?.src ? [image] : [])) ?? [];
+  const preloads =
+    options.preloads?.flatMap((image) => (image?.src || image?.srcset ? [image] : [])) ?? [];
   for (const { src } of preloads) warmOptimizedImage(src);
   const root = await loadRootData(context);
   const { t, locale, pages } = context;

@@ -277,8 +277,12 @@ export function previewedMap(
       key: string,
       picture: (dark: boolean, mix: MixInput<HTMLImageElement>) => RemixNode
     ) {
-      // The next venue's map may load where this one's failed
-      if (key !== current && state === 'failed') state = 'idle';
+      // Another venue's or language's map starts on its preview while MapLibre draws it, and may
+      // load where the previous one failed
+      if (current !== undefined && key !== current) {
+        if (state === 'ready') state = 'loading';
+        else if (state === 'failed') state = 'idle';
+      }
       current = key;
       return (
         <div
