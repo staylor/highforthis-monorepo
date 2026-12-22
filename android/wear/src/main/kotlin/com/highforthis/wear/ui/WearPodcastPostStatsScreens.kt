@@ -77,68 +77,52 @@ fun WearPodcastsScreen(
         feed.load(Unfiltered, generation = freshnessGeneration)
     }
 
-    when {
-        !snapshot.hasLoaded && snapshot.error == null -> {
-            WearLoadingView(modifier = modifier)
+    WearLoadedScreen(
+        value = snapshot.takeIf { it.hasLoaded },
+        isLoaded = snapshot.hasLoaded,
+        error = snapshot.error.takeUnless { snapshot.nextPageFailed },
+        onRetry = feed::retry,
+        modifier = modifier,
+        header = {
+            item(key = "title") {
+                WearScreenTitle(title = stringResource(R.string.podcast))
+            }
+        },
+    ) {
+        if (snapshot.items.isEmpty()) {
+            item(key = "empty") {
+                WearEmptyMessage(
+                    icon = Icons.Default.Podcasts,
+                    message = stringResource(R.string.no_podcast_episodes),
+                )
+            }
+        } else {
+            items(items = snapshot.items, key = { it.id }) { podcast ->
+                val date = remember(podcast.date, locale) { ApiDates.postedDate(podcast.date, locale) }
+                val length =
+                    remember(podcast.audio?.duration, locale) {
+                        PodcastEpisode.formatDuration(podcast.audio?.duration, wide = false, locale = locale)
+                    }
+                val eyebrow =
+                    when {
+                        date != null && length != null -> stringResource(R.string.date_and_duration, date, length)
+                        date != null -> date
+                        else -> length
+                    }
+                WearRowCard(
+                    eyebrow = eyebrow,
+                    title = podcast.title,
+                    onClick = { onNavigate(WearRoute.PodcastDetail(podcast.id, podcast.title)) },
+                    modifier = Modifier.testTag("podcast-${podcast.id}"),
+                )
+            }
         }
-
-        !snapshot.hasLoaded && snapshot.error != null -> {
-            WearLoadFailedView(
-                error = snapshot.error!!,
-                onRetry = { scope.launch { feed.retry() } },
-                modifier = modifier,
-            )
-        }
-
-        else -> {
-            WearScreenList(modifier = modifier) {
-                item(key = "title") {
-                    WearScreenTitle(title = stringResource(R.string.podcast))
-                }
-                if (snapshot.hasLoaded && snapshot.error != null && !snapshot.nextPageFailed) {
-                    item(key = "refresh-error") {
-                        WearRetryCard(
-                            error = snapshot.error!!,
-                            onRetry = { scope.launch { feed.retry() } },
-                        )
-                    }
-                }
-                if (snapshot.items.isEmpty()) {
-                    item(key = "empty") {
-                        WearEmptyMessage(
-                            icon = Icons.Default.Podcasts,
-                            message = stringResource(R.string.no_podcast_episodes),
-                        )
-                    }
-                } else {
-                    items(items = snapshot.items, key = { it.id }) { podcast ->
-                        val date = remember(podcast.date, locale) { ApiDates.postedDate(podcast.date, locale) }
-                        val length =
-                            remember(podcast.audio?.duration, locale) {
-                                PodcastEpisode.formatDuration(podcast.audio?.duration, wide = false, locale = locale)
-                            }
-                        val eyebrow =
-                            when {
-                                date != null && length != null -> stringResource(R.string.date_and_duration, date, length)
-                                date != null -> date
-                                else -> length
-                            }
-                        WearRowCard(
-                            eyebrow = eyebrow,
-                            title = podcast.title,
-                            onClick = { onNavigate(WearRoute.PodcastDetail(podcast.id, podcast.title)) },
-                            modifier = Modifier.testTag("podcast-${podcast.id}"),
-                        )
-                    }
-                }
-                if (snapshot.hasNextPage) {
-                    item(key = "load-more") {
-                        WearLoadMoreButton(
-                            snapshot = snapshot,
-                            onLoadMore = { scope.launch { feed.loadMore() } },
-                        )
-                    }
-                }
+        if (snapshot.hasNextPage) {
+            item(key = "load-more") {
+                WearLoadMoreButton(
+                    snapshot = snapshot,
+                    onLoadMore = { scope.launch { feed.loadMore() } },
+                )
             }
         }
     }
@@ -159,117 +143,92 @@ fun WearPodcastDetailScreen(
             }
         }
     val snapshot by queryState.state.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
     val locale = LocalLocale.current.platformLocale
 
     LaunchedEffect(podcastId, freshnessGeneration) {
         queryState.load(podcastId, generation = freshnessGeneration)
     }
 
-    val podcast = snapshot.data?.podcast
-    when {
-        snapshot.data == null && snapshot.visibleError == null -> {
-            WearLoadingView(modifier = modifier)
-        }
-
-        snapshot.data == null && snapshot.visibleError != null -> {
-            WearLoadFailedView(
-                error = snapshot.visibleError!!,
-                onRetry = { scope.launch { queryState.load(podcastId, refresh = true) } },
-                modifier = modifier,
-            )
-        }
-
-        snapshot.data != null && podcast == null -> {
-            WearNotFoundView(modifier = modifier)
-        }
-
-        podcast != null -> {
-            val date = remember(podcast.date, locale) { ApiDates.postedDay(podcast.date, locale) }
-            val length =
-                remember(podcast.audio?.duration, locale) {
-                    PodcastEpisode.formatDuration(podcast.audio?.duration, wide = false, locale = locale)
-                }
-            val eyebrow =
-                when {
-                    date != null && length != null -> stringResource(R.string.date_and_duration, date, length)
-                    date != null -> date
-                    else -> length
-                }
-            val playable = remember(podcast) { PodcastEpisode.playable(podcast) }
-
-            WearScreenList(modifier = modifier) {
-                item(key = "header") {
-                    Column(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .testTag("detail-header")
-                                .minimumVerticalContentPadding(
-                                    TextDefaults.minimumTopListContentPadding,
-                                    TextDefaults.minimumBottomListContentPadding,
-                                ).padding(horizontal = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        if (!eyebrow.isNullOrBlank()) {
-                            Text(
-                                text = eyebrow,
-                                fontSize = 11.sp,
-                                color = WearColors.Accent,
-                                textAlign = TextAlign.Center,
-                                // The top of a round screen is narrow, and a date is long in some languages
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                            )
-                        }
+    WearLoadedScreen(
+        value = snapshot.data?.podcast,
+        isLoaded = snapshot.data != null,
+        error = snapshot.visibleError,
+        onRetry = { queryState.load(podcastId, refresh = true) },
+        modifier = modifier,
+        header = { podcast ->
+            item(key = "header") {
+                val date = remember(podcast.date, locale) { ApiDates.postedDay(podcast.date, locale) }
+                val length =
+                    remember(podcast.audio?.duration, locale) {
+                        PodcastEpisode.formatDuration(podcast.audio?.duration, wide = false, locale = locale)
+                    }
+                val eyebrow =
+                    when {
+                        date != null && length != null -> stringResource(R.string.date_and_duration, date, length)
+                        date != null -> date
+                        else -> length
+                    }
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .testTag("detail-header")
+                            .minimumVerticalContentPadding(
+                                TextDefaults.minimumTopListContentPadding,
+                                TextDefaults.minimumBottomListContentPadding,
+                            ).padding(horizontal = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    if (!eyebrow.isNullOrBlank()) {
                         Text(
-                            text = podcast.title,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = WearColors.OnSurface,
+                            text = eyebrow,
+                            fontSize = 11.sp,
+                            color = WearColors.Accent,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth(),
+                            // The top of a round screen is narrow, and a date is long in some languages
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                         )
                     }
+                    Text(
+                        text = podcast.title,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = WearColors.OnSurface,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
+            }
+        },
+    ) { podcast ->
+        item(key = "controls") {
+            val playable = remember(podcast) { PodcastEpisode.playable(podcast) }
+            if (playable != null) {
+                WearPlaybackControls(episode = playable, player = player)
+            } else {
+                WearEmptyMessage(
+                    icon = Icons.AutoMirrored.Filled.VolumeOff,
+                    message = stringResource(R.string.audio_unavailable),
+                )
+            }
+        }
 
-                snapshot.visibleError?.let { refreshError ->
-                    item(key = "refresh-error") {
-                        WearRetryCard(
-                            error = refreshError,
-                            onRetry = { scope.launch { queryState.load(podcastId, refresh = true) } },
-                        )
-                    }
-                }
-
-                item(key = "controls") {
-                    if (playable != null) {
-                        WearPlaybackControls(episode = playable, player = player)
-                    } else {
-                        WearEmptyMessage(
-                            icon = Icons.AutoMirrored.Filled.VolumeOff,
-                            message = stringResource(R.string.audio_unavailable),
-                        )
-                    }
-                }
-
-                if (podcast.description.isNotBlank()) {
-                    item(key = "description") {
-                        Text(
-                            text = podcast.description,
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp,
-                            color = WearColors.OnSurface,
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .testTag("episode-description")
-                                    .minimumVerticalContentPadding(
-                                        TextDefaults.minimumTopListContentPadding,
-                                        TextDefaults.minimumBottomListContentPadding,
-                                    ).padding(horizontal = 4.dp),
-                        )
-                    }
-                }
+        if (podcast.description.isNotBlank()) {
+            item(key = "description") {
+                Text(
+                    text = podcast.description,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    color = WearColors.OnSurface,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .testTag("episode-description")
+                            .minimumVerticalContentPadding(
+                                TextDefaults.minimumTopListContentPadding,
+                                TextDefaults.minimumBottomListContentPadding,
+                            ).padding(horizontal = 4.dp),
+                )
             }
         }
     }
@@ -332,58 +291,42 @@ fun WearPostsScreen(
         feed.load(Unfiltered, generation = freshnessGeneration)
     }
 
-    when {
-        !snapshot.hasLoaded && snapshot.error == null -> {
-            WearLoadingView(modifier = modifier)
+    WearLoadedScreen(
+        value = snapshot.takeIf { it.hasLoaded },
+        isLoaded = snapshot.hasLoaded,
+        error = snapshot.error.takeUnless { snapshot.nextPageFailed },
+        onRetry = feed::retry,
+        modifier = modifier,
+        header = {
+            item(key = "title") {
+                WearScreenTitle(title = stringResource(R.string.posts))
+            }
+        },
+    ) {
+        if (snapshot.items.isEmpty()) {
+            item(key = "empty") {
+                WearEmptyMessage(
+                    icon = Icons.AutoMirrored.Filled.Article,
+                    message = stringResource(R.string.no_posts),
+                )
+            }
+        } else {
+            items(items = snapshot.items, key = { it.id }) { post ->
+                val date = remember(post.date, locale) { ApiDates.postedDate(post.date, locale) }
+                WearRowCard(
+                    eyebrow = date,
+                    title = post.title,
+                    onClick = { onNavigate(WearRoute.PostDetail(post.slug, post.title)) },
+                    modifier = Modifier.testTag("post-${post.slug}"),
+                )
+            }
         }
-
-        !snapshot.hasLoaded && snapshot.error != null -> {
-            WearLoadFailedView(
-                error = snapshot.error!!,
-                onRetry = { scope.launch { feed.retry() } },
-                modifier = modifier,
-            )
-        }
-
-        else -> {
-            WearScreenList(modifier = modifier) {
-                item(key = "title") {
-                    WearScreenTitle(title = stringResource(R.string.posts))
-                }
-                if (snapshot.hasLoaded && snapshot.error != null && !snapshot.nextPageFailed) {
-                    item(key = "refresh-error") {
-                        WearRetryCard(
-                            error = snapshot.error!!,
-                            onRetry = { scope.launch { feed.retry() } },
-                        )
-                    }
-                }
-                if (snapshot.items.isEmpty()) {
-                    item(key = "empty") {
-                        WearEmptyMessage(
-                            icon = Icons.AutoMirrored.Filled.Article,
-                            message = stringResource(R.string.no_posts),
-                        )
-                    }
-                } else {
-                    items(items = snapshot.items, key = { it.id }) { post ->
-                        val date = remember(post.date, locale) { ApiDates.postedDate(post.date, locale) }
-                        WearRowCard(
-                            eyebrow = date,
-                            title = post.title,
-                            onClick = { onNavigate(WearRoute.PostDetail(post.slug, post.title)) },
-                            modifier = Modifier.testTag("post-${post.slug}"),
-                        )
-                    }
-                }
-                if (snapshot.hasNextPage) {
-                    item(key = "load-more") {
-                        WearLoadMoreButton(
-                            snapshot = snapshot,
-                            onLoadMore = { scope.launch { feed.loadMore() } },
-                        )
-                    }
-                }
+        if (snapshot.hasNextPage) {
+            item(key = "load-more") {
+                WearLoadMoreButton(
+                    snapshot = snapshot,
+                    onLoadMore = { scope.launch { feed.loadMore() } },
+                )
             }
         }
     }
@@ -403,97 +346,70 @@ fun WearPostDetailScreen(
             }
         }
     val snapshot by queryState.state.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
     val locale = LocalLocale.current.platformLocale
 
     LaunchedEffect(slug, freshnessGeneration) {
         queryState.load(slug, generation = freshnessGeneration)
     }
 
-    val post = snapshot.data?.post
-    when {
-        snapshot.data == null && snapshot.visibleError == null -> {
-            WearLoadingView(modifier = modifier)
-        }
-
-        snapshot.data == null && snapshot.visibleError != null -> {
-            WearLoadFailedView(
-                error = snapshot.visibleError!!,
-                onRetry = { scope.launch { queryState.load(slug, refresh = true) } },
-                modifier = modifier,
-            )
-        }
-
-        snapshot.data != null && post == null -> {
-            WearNotFoundView(modifier = modifier)
-        }
-
-        post != null -> {
-            val date = remember(post.date, locale) { ApiDates.postedDay(post.date, locale) }
-            val visibleBlocks =
-                remember(post) {
-                    PostContent
-                        .blocks(post)
-                        .withIndex()
-                        .filterNot { (_, block) -> block is PostBlock.Image && block.image.altText.isBlank() }
-                }
-
-            WearScreenList(modifier = modifier) {
-                item(key = "header") {
-                    Column(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .testTag("detail-header")
-                                .minimumVerticalContentPadding(
-                                    TextDefaults.minimumTopListContentPadding,
-                                    TextDefaults.minimumBottomListContentPadding,
-                                ).padding(horizontal = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        if (!date.isNullOrBlank()) {
-                            Text(
-                                text = date,
-                                fontSize = 11.sp,
-                                color = WearColors.Accent,
-                                textAlign = TextAlign.Center,
-                                // The top of a round screen is narrow, and a date is long in some languages
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                            )
-                        }
+    WearLoadedScreen(
+        value = snapshot.data?.post,
+        isLoaded = snapshot.data != null,
+        error = snapshot.visibleError,
+        onRetry = { queryState.load(slug, refresh = true) },
+        modifier = modifier,
+        header = { post ->
+            item(key = "header") {
+                val date = remember(post.date, locale) { ApiDates.postedDay(post.date, locale) }
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .testTag("detail-header")
+                            .minimumVerticalContentPadding(
+                                TextDefaults.minimumTopListContentPadding,
+                                TextDefaults.minimumBottomListContentPadding,
+                            ).padding(horizontal = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    if (!date.isNullOrBlank()) {
                         Text(
-                            text = post.title,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = WearColors.OnSurface,
+                            text = date,
+                            fontSize = 11.sp,
+                            color = WearColors.Accent,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth(),
+                            // The top of a round screen is narrow, and a date is long in some languages
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                         )
                     }
-                }
-
-                snapshot.visibleError?.let { refreshError ->
-                    item(key = "refresh-error") {
-                        WearRetryCard(
-                            error = refreshError,
-                            onRetry = { scope.launch { queryState.load(slug, refresh = true) } },
-                        )
-                    }
-                }
-
-                items(items = visibleBlocks, key = { "block-${it.index}" }) { indexedBlock ->
-                    WearPostBlockView(
-                        block = indexedBlock.value,
-                        modifier =
-                            Modifier
-                                .testTag("post-block-${indexedBlock.index}")
-                                .minimumVerticalContentPadding(
-                                    TextDefaults.minimumTopListContentPadding,
-                                    TextDefaults.minimumBottomListContentPadding,
-                                ),
+                    Text(
+                        text = post.title,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = WearColors.OnSurface,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
+        },
+    ) { post ->
+        val visibleBlocks =
+            PostContent
+                .blocks(post)
+                .withIndex()
+                .filterNot { (_, block) -> block is PostBlock.Image && block.image.altText.isBlank() }
+        items(items = visibleBlocks, key = { "block-${it.index}" }) { indexedBlock ->
+            WearPostBlockView(
+                block = indexedBlock.value,
+                modifier =
+                    Modifier
+                        .testTag("post-block-${indexedBlock.index}")
+                        .minimumVerticalContentPadding(
+                            TextDefaults.minimumTopListContentPadding,
+                            TextDefaults.minimumBottomListContentPadding,
+                        ),
+            )
         }
     }
 }
@@ -668,7 +584,6 @@ fun WearStatsScreen(
             }
         }
     val snapshot by queryState.state.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
     val locale = LocalLocale.current.platformLocale
     var subject by rememberSaveable { mutableStateOf(StatsSubject.ARTISTS) }
 
@@ -676,117 +591,98 @@ fun WearStatsScreen(
         queryState.load(StatsBoard.DEFAULT_LEADER_LIMIT, generation = freshnessGeneration)
     }
 
-    val data = snapshot.data
-    when {
-        data == null && snapshot.visibleError == null -> {
-            WearLoadingView(modifier = modifier)
+    WearLoadedScreen(
+        value = snapshot.data,
+        isLoaded = snapshot.data != null,
+        error = snapshot.visibleError,
+        onRetry = { queryState.load(StatsBoard.DEFAULT_LEADER_LIMIT, refresh = true) },
+        modifier = modifier,
+        header = {
+            item(key = "title") {
+                WearScreenTitle(title = stringResource(R.string.stats))
+            }
+        },
+    ) { data ->
+        val board = StatsBoard.build(data, subject)
+        val navigateEntity: (StatsEntity) -> Unit = { entity ->
+            when (entity.subject) {
+                StatsSubject.ARTISTS -> onNavigate(WearRoute.ArtistDetail(entity.slug, entity.name))
+                StatsSubject.VENUES -> onNavigate(WearRoute.VenueDetail(entity.slug, entity.name))
+            }
         }
 
-        data == null && snapshot.visibleError != null -> {
-            WearLoadFailedView(
-                error = snapshot.visibleError!!,
-                onRetry = { scope.launch { queryState.load(StatsBoard.DEFAULT_LEADER_LIMIT, refresh = true) } },
-                modifier = modifier,
+        item(key = "totals") {
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(WearColors.Surface)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                WearTotalRow(stringResource(R.string.shows), data.showTotals.shows, locale)
+                WearTotalRow(stringResource(R.string.artists), data.showTotals.artists, locale)
+                WearTotalRow(stringResource(R.string.venues), data.showTotals.venues, locale)
+            }
+        }
+
+        item(key = "subject-toggle") {
+            val subjectLabel =
+                stringResource(
+                    if (subject == StatsSubject.ARTISTS) R.string.artists else R.string.venues,
+                )
+            WearListButton(
+                onClick = {
+                    subject =
+                        if (subject == StatsSubject.ARTISTS) {
+                            StatsSubject.VENUES
+                        } else {
+                            StatsSubject.ARTISTS
+                        }
+                },
+                title = stringResource(R.string.titled_value, stringResource(R.string.stats_for), subjectLabel),
+                modifier = Modifier.testTag("stats-subject"),
             )
         }
 
-        data != null -> {
-            val board = remember(data, subject) { StatsBoard.build(data, subject) }
-            val navigateEntity: (StatsEntity) -> Unit = { entity ->
-                when (entity.subject) {
-                    StatsSubject.ARTISTS -> onNavigate(WearRoute.ArtistDetail(entity.slug, entity.name))
-                    StatsSubject.VENUES -> onNavigate(WearRoute.VenueDetail(entity.slug, entity.name))
+        if (board.leaders.isEmpty() && board.tiers.isEmpty()) {
+            item(key = "empty") {
+                WearEmptyMessage(message = stringResource(R.string.no_stats))
+            }
+        } else {
+            if (board.leaders.isNotEmpty()) {
+                item(key = "leaders-header") {
+                    WearSectionLabel(
+                        title =
+                            stringResource(
+                                if (subject == StatsSubject.ARTISTS) R.string.most_seen else R.string.most_visited,
+                            ),
+                    )
+                }
+                items(items = board.leaders, key = { "leader-${it.entity.slug}" }) { leader ->
+                    WearRowCard(
+                        eyebrow = stringResource(R.string.rank_format, leader.rank),
+                        title = leader.entity.name,
+                        detail = pluralStringResource(R.plurals.show_count, leader.count, leader.count),
+                        onClick = { navigateEntity(leader.entity) },
+                        modifier = Modifier.testTag("stats-${leader.entity.slug}"),
+                    )
                 }
             }
 
-            WearScreenList(modifier = modifier) {
-                item(key = "title") {
-                    WearScreenTitle(title = stringResource(R.string.stats))
-                }
-
-                snapshot.visibleError?.let { refreshError ->
-                    item(key = "refresh-error") {
-                        WearRetryCard(
-                            error = refreshError,
-                            onRetry = { scope.launch { queryState.load(StatsBoard.DEFAULT_LEADER_LIMIT, refresh = true) } },
-                        )
-                    }
-                }
-
-                item(key = "totals") {
-                    Column(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(WearColors.Surface)
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        WearTotalRow(stringResource(R.string.shows), data.showTotals.shows, locale)
-                        WearTotalRow(stringResource(R.string.artists), data.showTotals.artists, locale)
-                        WearTotalRow(stringResource(R.string.venues), data.showTotals.venues, locale)
-                    }
-                }
-
-                item(key = "subject-toggle") {
-                    val subjectLabel =
-                        stringResource(
-                            if (subject == StatsSubject.ARTISTS) R.string.artists else R.string.venues,
-                        )
-                    WearListButton(
-                        onClick = {
-                            subject =
-                                if (subject == StatsSubject.ARTISTS) {
-                                    StatsSubject.VENUES
-                                } else {
-                                    StatsSubject.ARTISTS
-                                }
-                        },
-                        title = stringResource(R.string.titled_value, stringResource(R.string.stats_for), subjectLabel),
-                        modifier = Modifier.testTag("stats-subject"),
+            for (tier in board.tiers) {
+                item(key = "tier-${tier.count}") {
+                    WearSectionLabel(
+                        title = pluralStringResource(R.plurals.show_count, tier.count, tier.count),
                     )
                 }
-
-                if (board.leaders.isEmpty() && board.tiers.isEmpty()) {
-                    item(key = "empty") {
-                        WearEmptyMessage(message = stringResource(R.string.no_stats))
-                    }
-                } else {
-                    if (board.leaders.isNotEmpty()) {
-                        item(key = "leaders-header") {
-                            WearSectionLabel(
-                                title =
-                                    stringResource(
-                                        if (subject == StatsSubject.ARTISTS) R.string.most_seen else R.string.most_visited,
-                                    ),
-                            )
-                        }
-                        items(items = board.leaders, key = { "leader-${it.entity.slug}" }) { leader ->
-                            WearRowCard(
-                                eyebrow = stringResource(R.string.rank_format, leader.rank),
-                                title = leader.entity.name,
-                                detail = pluralStringResource(R.plurals.show_count, leader.count, leader.count),
-                                onClick = { navigateEntity(leader.entity) },
-                                modifier = Modifier.testTag("stats-${leader.entity.slug}"),
-                            )
-                        }
-                    }
-
-                    for (tier in board.tiers) {
-                        item(key = "tier-${tier.count}") {
-                            WearSectionLabel(
-                                title = pluralStringResource(R.plurals.show_count, tier.count, tier.count),
-                            )
-                        }
-                        items(items = tier.entries, key = { "tier-${tier.count}-${it.entity.slug}" }) { entry ->
-                            WearListButton(
-                                onClick = { navigateEntity(entry.entity) },
-                                title = entry.entity.name,
-                                modifier = Modifier.testTag("stats-${entry.entity.slug}"),
-                            )
-                        }
-                    }
+                items(items = tier.entries, key = { "tier-${tier.count}-${it.entity.slug}" }) { entry ->
+                    WearListButton(
+                        onClick = { navigateEntity(entry.entity) },
+                        title = entry.entity.name,
+                        modifier = Modifier.testTag("stats-${entry.entity.slug}"),
+                    )
                 }
             }
         }
