@@ -50,6 +50,16 @@ subprojects {
             androidResources.localeFilters +=
                 fileTree(rootDir.resolve("core/src/main/res")) { include("values-*/strings.xml") }
                     .map { it.parentFile.name.removePrefix("values-") }
+            // OkHttp reads the public suffix list only for cookies: it has to come back with a CookieJar
+            androidResources.ignoreAssetsPatterns += "PublicSuffixDatabase.list"
+            packaging.resources.excludes +=
+                setOf(
+                    "/META-INF/{AL2.0,LGPL2.1}",
+                    // One copy of the Apache licence is enough
+                    "/META-INF/androidx/{collection,concurrent,lifecycle,wear/protolayout/protolayout-proto,wear/tiles}/**LICENSE.txt",
+                    "/DebugProbesKt.bin",
+                    "/kotlin/**.kotlin_builtins",
+                )
         }
     }
 }
