@@ -512,7 +512,19 @@ fun WearVenueDetailScreen(
     }
 
     val data = snapshot.data
+    val venue = data?.venue
     val locale = LocalLocale.current.platformLocale
+    val geoUri =
+        remember(venue) {
+            venue?.let {
+                Directions.geoUri(
+                    venueName = it.name,
+                    address = it.address,
+                    latitude = it.coordinates?.latitude,
+                    longitude = it.coordinates?.longitude,
+                )
+            }
+        }
     val upcomingShows =
         remember(data?.shows?.datedShowsSection_shows, locale) {
             DatedShows.from(data?.shows?.datedShowsSection_shows, locale)
@@ -522,19 +534,19 @@ fun WearVenueDetailScreen(
             DatedShows.from(data?.attended?.datedShowsSection_shows, locale)
         }
     WearLoadedScreen(
-        value = data?.venue,
+        value = venue,
         isLoaded = data != null,
         error = snapshot.visibleError,
         onRetry = { queryState.load(slug, refresh = true) },
         modifier = modifier,
-        header = { venue ->
+        header = { loadedVenue ->
             item(key = "header") {
-                WearScreenTitle(title = venue.name)
+                WearScreenTitle(title = loadedVenue.name)
             }
         },
-    ) { venue ->
-        val address = venue.address?.trim()?.takeIf { it.isNotEmpty() }
-        val capacity = venue.capacity?.trim()?.takeIf { it.isNotEmpty() }
+    ) { loadedVenue ->
+        val address = loadedVenue.address?.trim()?.takeIf { it.isNotEmpty() }
+        val capacity = loadedVenue.capacity?.trim()?.takeIf { it.isNotEmpty() }
         if (address != null || capacity != null) {
             item(key = "address") {
                 Text(
@@ -553,13 +565,6 @@ fun WearVenueDetailScreen(
             }
         }
 
-        val geoUri =
-            Directions.geoUri(
-                venueName = venue.name,
-                address = venue.address,
-                latitude = venue.coordinates?.latitude,
-                longitude = venue.coordinates?.longitude,
-            )
         if (geoUri != null) {
             item(key = "venue-map") {
                 val transformationSpec = rememberTransformationSpec()
@@ -594,14 +599,14 @@ fun WearVenueDetailScreen(
         wearDatedShowsSection(
             shows = upcomingShows,
             filter = ShowFilter(kind = ShowKind.UPCOMING, venue = slug),
-            headerName = venue.name,
+            headerName = loadedVenue.name,
             onNavigate = onNavigate,
         )
 
         wearDatedShowsSection(
             shows = attendedShows,
             filter = ShowFilter(kind = ShowKind.HISTORY, venue = slug),
-            headerName = venue.name,
+            headerName = loadedVenue.name,
             onNavigate = onNavigate,
             count = data?.attended?.count,
         )

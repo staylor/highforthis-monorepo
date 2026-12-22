@@ -174,8 +174,13 @@ class CursorFeedTests {
     @Test
     fun aFailedNextPageIsToldApartFromAFailedRefresh() =
         runTest {
+            var lastPolicy: CachePolicy? = null
             var respond: suspend (cursor: String?) -> FeedPage<Item> = { throw IllegalStateException("offline") }
-            val feed = CursorFeed<String, Item>(idOf = { it.id }) { _, cursor, _ -> respond(cursor) }
+            val feed =
+                CursorFeed<String, Item>(idOf = { it.id }) { _, cursor, policy ->
+                    lastPolicy = policy
+                    respond(cursor)
+                }
             val firstPage = FeedPage(items = listOf(Item("1", "one")), endCursor = "c1", hasNextPage = true)
 
             feed.load("all")
@@ -203,6 +208,17 @@ class CursorFeedTests {
             assertNotNull(feed.error)
             assertFalse(feed.state.value.nextPageFailed)
 
+            // Asking for more must not replay a failed refresh.
+            var calledOnLoadMore = false
+            respond = {
+                calledOnLoadMore = true
+                firstPage
+            }
+            feed.loadMore()
+            assertFalse(calledOnLoadMore)
+            assertNotNull(feed.error)
+            assertFalse(feed.state.value.nextPageFailed)
+
             // A page that repeats its cursor
             respond = { firstPage }
             feed.retry()
@@ -216,12 +232,15 @@ class CursorFeedTests {
             assertEquals(listOf("1", "2"), feed.items.map { it.id })
             assertFalse(feed.state.value.nextPageFailed)
 
-            // Asking for more asks again for a page that failed.
+            // Asking for more asks again for a page that failed, bypassing the cache.
             respond = { throw IllegalStateException("offline") }
             feed.loadMore()
+            assertTrue(feed.state.value.nextPageFailed)
             respond = { FeedPage(items = listOf(Item("3", "three"))) }
             feed.loadMore()
+            assertEquals(CachePolicy.NETWORK_ONLY, lastPolicy)
             assertEquals(listOf("1", "2", "3"), feed.items.map { it.id })
+            assertFalse(feed.state.value.nextPageFailed)
         }
 
     @Test

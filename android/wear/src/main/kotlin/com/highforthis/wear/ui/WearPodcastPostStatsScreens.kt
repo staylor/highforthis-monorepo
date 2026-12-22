@@ -352,15 +352,27 @@ fun WearPostDetailScreen(
         queryState.load(slug, generation = freshnessGeneration)
     }
 
+    val post = snapshot.data?.post
+    val visibleBlocks =
+        remember(post) {
+            post
+                ?.let {
+                    PostContent
+                        .blocks(it)
+                        .withIndex()
+                        .filterNot { (_, block) -> block is PostBlock.Image && block.image.altText.isBlank() }
+                }.orEmpty()
+        }
+
     WearLoadedScreen(
-        value = snapshot.data?.post,
+        value = post,
         isLoaded = snapshot.data != null,
         error = snapshot.visibleError,
         onRetry = { queryState.load(slug, refresh = true) },
         modifier = modifier,
-        header = { post ->
+        header = { loadedPost ->
             item(key = "header") {
-                val date = remember(post.date, locale) { ApiDates.postedDay(post.date, locale) }
+                val date = remember(loadedPost.date, locale) { ApiDates.postedDay(loadedPost.date, locale) }
                 Column(
                     modifier =
                         Modifier
@@ -383,7 +395,7 @@ fun WearPostDetailScreen(
                         )
                     }
                     Text(
-                        text = post.title,
+                        text = loadedPost.title,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = WearColors.OnSurface,
@@ -393,12 +405,7 @@ fun WearPostDetailScreen(
                 }
             }
         },
-    ) { post ->
-        val visibleBlocks =
-            PostContent
-                .blocks(post)
-                .withIndex()
-                .filterNot { (_, block) -> block is PostBlock.Image && block.image.altText.isBlank() }
+    ) {
         items(items = visibleBlocks, key = { "block-${it.index}" }) { indexedBlock ->
             WearPostBlockView(
                 block = indexedBlock.value,
@@ -591,9 +598,12 @@ fun WearStatsScreen(
         queryState.load(StatsBoard.DEFAULT_LEADER_LIMIT, generation = freshnessGeneration)
     }
 
+    val rawData = snapshot.data
+    val stats = remember(rawData, subject) { rawData?.let { it to StatsBoard.build(it, subject) } }
+
     WearLoadedScreen(
-        value = snapshot.data,
-        isLoaded = snapshot.data != null,
+        value = stats,
+        isLoaded = rawData != null,
         error = snapshot.visibleError,
         onRetry = { queryState.load(StatsBoard.DEFAULT_LEADER_LIMIT, refresh = true) },
         modifier = modifier,
@@ -602,8 +612,7 @@ fun WearStatsScreen(
                 WearScreenTitle(title = stringResource(R.string.stats))
             }
         },
-    ) { data ->
-        val board = StatsBoard.build(data, subject)
+    ) { (data, board) ->
         val navigateEntity: (StatsEntity) -> Unit = { entity ->
             when (entity.subject) {
                 StatsSubject.ARTISTS -> onNavigate(WearRoute.ArtistDetail(entity.slug, entity.name))

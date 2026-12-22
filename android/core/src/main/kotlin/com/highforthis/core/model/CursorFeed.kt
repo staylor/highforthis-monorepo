@@ -129,21 +129,24 @@ class CursorFeed<Filter, Item>(
 
     /** Loads the next page, or asks again for one that failed. */
     suspend fun loadMore() {
-        if (_state.value.nextPageFailed) return retry()
         val request: Request<Filter> =
             synchronized(lock) {
                 val current = _state.value
                 val filter = activeFilter ?: return
-                val cursor = endCursor
-                if (!current.hasNextPage ||
-                    loads.isLoading ||
-                    loadingMoreIds.isNotEmpty() ||
-                    loadError != null ||
-                    cursor.isNullOrEmpty()
-                ) {
+                if (loads.isLoading || loadingMoreIds.isNotEmpty()) {
                     return
                 }
-                Request(filter = filter, cursor = cursor, policy = pagePolicy)
+                val failedNextPage = failedRequest?.takeIf { it.cursor != null && it.filter == filter }
+                if (failedNextPage != null) {
+                    // Apollo can cache a successful GraphQL response whose pagination data we reject.
+                    failedNextPage.copy(policy = CachePolicy.NETWORK_ONLY)
+                } else {
+                    val cursor = endCursor
+                    if (!current.hasNextPage || loadError != null || cursor.isNullOrEmpty()) {
+                        return
+                    }
+                    Request(filter = filter, cursor = cursor, policy = pagePolicy)
+                }
             }
         runRequest(
             request = request,

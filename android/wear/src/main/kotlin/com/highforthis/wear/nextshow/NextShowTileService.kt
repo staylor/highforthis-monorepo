@@ -29,6 +29,7 @@ import com.highforthis.core.model.WatchShowLink
 import com.highforthis.wear.WearMainActivity
 import java.time.Duration
 import java.time.Instant
+import kotlin.time.Duration as KotlinDuration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.Dispatchers
@@ -78,7 +79,7 @@ class NextShowTileService :
                 val midnight = expiresAt.toEpochMilli().milliseconds
                 arrayOf(
                     timelineEntry(layout, timeInterval(now.toEpochMilli().milliseconds, midnight)),
-                    timelineEntry(nextShowLayout(show = null, unavailable = true), timeInterval(midnight, Long.MAX_VALUE.milliseconds)),
+                    timelineEntry(nextShowLayout(show = null, unavailable = true), timeInterval(midnight, KotlinDuration.INFINITE)),
                 )
             }
         return tile(
