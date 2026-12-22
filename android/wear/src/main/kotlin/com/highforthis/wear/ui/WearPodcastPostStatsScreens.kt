@@ -709,26 +709,7 @@ fun WearStatsScreen(
         }
 
         data != null -> {
-            val board =
-                remember(data, subject) {
-                    when (subject) {
-                        StatsSubject.ARTISTS -> {
-                            StatsBoard.build(
-                                subject = StatsSubject.ARTISTS,
-                                leaderStats = data.artistLeaders.map { it.statsLeader_stat },
-                                everyoneStats = data.artists.map { it.statsLineup_stat },
-                            )
-                        }
-
-                        StatsSubject.VENUES -> {
-                            StatsBoard.build(
-                                subject = StatsSubject.VENUES,
-                                leaderStats = data.venueLeaders.map { it.statsLeader_stat },
-                                everyoneStats = data.venues.map { it.statsLineup_stat },
-                            )
-                        }
-                    }
-                }
+            val board = remember(data, subject) { StatsBoard.build(data, subject) }
             val navigateEntity: (StatsEntity) -> Unit = { entity ->
                 when (entity.subject) {
                     StatsSubject.ARTISTS -> onNavigate(WearRoute.ArtistDetail(entity.slug, entity.name))

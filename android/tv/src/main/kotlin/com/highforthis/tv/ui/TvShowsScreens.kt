@@ -52,6 +52,7 @@ import coil3.compose.AsyncImage
 import com.highforthis.api.ArtistQuery
 import com.highforthis.api.ShowQuery
 import com.highforthis.api.VenueQuery
+import com.highforthis.api.fragment.DatedShowsSection_shows
 import com.highforthis.api.fragment.ShowList_show
 import com.highforthis.core.R
 import com.highforthis.core.api.Feeds
@@ -364,39 +365,40 @@ private fun TvShowRow(
     }
 }
 
+/** A detail screen's shows under their months, and View All if there are more than it loaded. */
 private fun LazyListScope.tvDatedShowsSection(
-    sectionTitle: String,
-    sectionNote: String?,
-    shows: List<ShowList_show>,
-    hasNextPage: Boolean,
+    section: DatedShowsSection_shows?,
     filter: ShowFilter,
+    headerName: String,
     focus: TvScreenFocus,
-    viewAllTag: String,
-    onShowClick: (ShowList_show) -> Unit,
-    onViewAllClick: () -> Unit,
-    keyPrefix: String,
     locale: Locale,
+    onNavigate: (TvRoute) -> Unit,
+    count: Int? = null,
 ) {
-    if (shows.isEmpty()) return
-    item(key = "$keyPrefix-heading") {
-        TvSectionHeading(title = sectionTitle, note = sectionNote)
+    if (section == null || section.edges.isEmpty()) return
+    val kind = filter.kind.name.lowercase()
+    item(key = "$kind-heading") {
+        TvSectionHeading(
+            title = stringResource(if (filter.kind == ShowKind.UPCOMING) R.string.recommended_shows else R.string.attended),
+            note = count?.let { pluralStringResource(R.plurals.show_count, it, it) },
+        )
     }
     tvShowMonthSections(
-        months = ShowMonth.group(shows, locale),
+        months = ShowMonth.group(section.edges.map { it.node.showList_show }, locale),
         filter = filter,
         focus = focus,
-        onShowClick = onShowClick,
-        keyPrefix = keyPrefix,
+        onShowClick = { show -> onNavigate(TvRoute.ShowDetail(show.id, show.headline)) },
+        keyPrefix = kind,
     )
-    if (hasNextPage) {
-        val viewAllKey = "$keyPrefix-view-all"
+    if (section.pageInfo.hasNextPage == true) {
+        val viewAllKey = "$kind-view-all"
         item(key = viewAllKey) {
             Button(
                 onClick = {
                     focus.leaveFrom(viewAllKey)
-                    onViewAllClick()
+                    onNavigate(TvRoute.ShowsFiltered(filter, headerName))
                 },
-                modifier = Modifier.tvFocusRow(focus, viewAllKey).testTag(viewAllTag),
+                modifier = Modifier.tvFocusRow(focus, viewAllKey).testTag("view-all-$kind"),
             ) {
                 Text(text = stringResource(R.string.view_all_shows))
             }
@@ -581,40 +583,6 @@ fun TvArtistDetailScreen(
 
                 artist != null -> {
                     val hero = remember(artist) { ArtworkTemplate.from(artist.appleMusic?.artwork?.artwork_artwork) }
-                    val upcomingShows =
-                        remember(snapshot.data?.shows) {
-                            snapshot.data
-                                ?.shows
-                                ?.datedShowsSection_shows
-                                ?.edges
-                                ?.map { it.node.showList_show }
-                                .orEmpty()
-                        }
-                    val upcomingHasMore =
-                        snapshot.data
-                            ?.shows
-                            ?.datedShowsSection_shows
-                            ?.pageInfo
-                            ?.hasNextPage == true
-                    val attendedShows =
-                        remember(snapshot.data?.attended) {
-                            snapshot.data
-                                ?.attended
-                                ?.datedShowsSection_shows
-                                ?.edges
-                                ?.map { it.node.showList_show }
-                                .orEmpty()
-                        }
-                    val attendedHasMore =
-                        snapshot.data
-                            ?.attended
-                            ?.datedShowsSection_shows
-                            ?.pageInfo
-                            ?.hasNextPage == true
-                    val attendedCount = snapshot.data?.attended?.count ?: attendedShows.size
-                    val upcomingTitle = stringResource(R.string.recommended_shows)
-                    val attendedTitle = stringResource(R.string.attended)
-                    val attendedNote = pluralStringResource(R.plurals.show_count, attendedCount, attendedCount)
 
                     LazyColumn(
                         state = listState,
@@ -637,45 +605,22 @@ fun TvArtistDetailScreen(
                         }
 
                         tvDatedShowsSection(
-                            sectionTitle = upcomingTitle,
-                            sectionNote = null,
-                            shows = upcomingShows,
-                            hasNextPage = upcomingHasMore,
+                            section = snapshot.data?.shows?.datedShowsSection_shows,
                             filter = ShowFilter(kind = ShowKind.UPCOMING, artist = slug),
+                            headerName = artist.name,
                             focus = focus,
-                            viewAllTag = "view-all-upcoming",
-                            onShowClick = { show -> onNavigate(TvRoute.ShowDetail(show.id, show.headline)) },
-                            onViewAllClick = {
-                                onNavigate(
-                                    TvRoute.ShowsFiltered(
-                                        filter = ShowFilter(kind = ShowKind.UPCOMING, artist = slug),
-                                        headerName = artist.name,
-                                    ),
-                                )
-                            },
-                            keyPrefix = "tv-artist-upcoming",
                             locale = locale,
+                            onNavigate = onNavigate,
                         )
 
                         tvDatedShowsSection(
-                            sectionTitle = attendedTitle,
-                            sectionNote = attendedNote,
-                            shows = attendedShows,
-                            hasNextPage = attendedHasMore,
+                            section = snapshot.data?.attended?.datedShowsSection_shows,
                             filter = ShowFilter(kind = ShowKind.HISTORY, artist = slug),
+                            headerName = artist.name,
                             focus = focus,
-                            viewAllTag = "view-all-history",
-                            onShowClick = { show -> onNavigate(TvRoute.ShowDetail(show.id, show.headline)) },
-                            onViewAllClick = {
-                                onNavigate(
-                                    TvRoute.ShowsFiltered(
-                                        filter = ShowFilter(kind = ShowKind.HISTORY, artist = slug),
-                                        headerName = artist.name,
-                                    ),
-                                )
-                            },
-                            keyPrefix = "tv-artist-attended",
                             locale = locale,
+                            onNavigate = onNavigate,
+                            count = snapshot.data?.attended?.count,
                         )
                     }
                 }
@@ -738,41 +683,6 @@ fun TvVenueDetailScreen(
                 }
 
                 venue != null -> {
-                    val upcomingShows =
-                        remember(snapshot.data?.shows) {
-                            snapshot.data
-                                ?.shows
-                                ?.datedShowsSection_shows
-                                ?.edges
-                                ?.map { it.node.showList_show }
-                                .orEmpty()
-                        }
-                    val upcomingHasMore =
-                        snapshot.data
-                            ?.shows
-                            ?.datedShowsSection_shows
-                            ?.pageInfo
-                            ?.hasNextPage == true
-                    val attendedShows =
-                        remember(snapshot.data?.attended) {
-                            snapshot.data
-                                ?.attended
-                                ?.datedShowsSection_shows
-                                ?.edges
-                                ?.map { it.node.showList_show }
-                                .orEmpty()
-                        }
-                    val attendedHasMore =
-                        snapshot.data
-                            ?.attended
-                            ?.datedShowsSection_shows
-                            ?.pageInfo
-                            ?.hasNextPage == true
-                    val attendedCount = snapshot.data?.attended?.count ?: attendedShows.size
-                    val upcomingTitle = stringResource(R.string.recommended_shows)
-                    val attendedTitle = stringResource(R.string.attended)
-                    val attendedNote = pluralStringResource(R.plurals.show_count, attendedCount, attendedCount)
-
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize().tvFocusList(focus),
@@ -809,45 +719,22 @@ fun TvVenueDetailScreen(
                         }
 
                         tvDatedShowsSection(
-                            sectionTitle = upcomingTitle,
-                            sectionNote = null,
-                            shows = upcomingShows,
-                            hasNextPage = upcomingHasMore,
+                            section = snapshot.data?.shows?.datedShowsSection_shows,
                             filter = ShowFilter(kind = ShowKind.UPCOMING, venue = slug),
+                            headerName = venue.name,
                             focus = focus,
-                            viewAllTag = "view-all-upcoming",
-                            onShowClick = { show -> onNavigate(TvRoute.ShowDetail(show.id, show.headline)) },
-                            onViewAllClick = {
-                                onNavigate(
-                                    TvRoute.ShowsFiltered(
-                                        filter = ShowFilter(kind = ShowKind.UPCOMING, venue = slug),
-                                        headerName = venue.name,
-                                    ),
-                                )
-                            },
-                            keyPrefix = "tv-venue-upcoming",
                             locale = locale,
+                            onNavigate = onNavigate,
                         )
 
                         tvDatedShowsSection(
-                            sectionTitle = attendedTitle,
-                            sectionNote = attendedNote,
-                            shows = attendedShows,
-                            hasNextPage = attendedHasMore,
+                            section = snapshot.data?.attended?.datedShowsSection_shows,
                             filter = ShowFilter(kind = ShowKind.HISTORY, venue = slug),
+                            headerName = venue.name,
                             focus = focus,
-                            viewAllTag = "view-all-history",
-                            onShowClick = { show -> onNavigate(TvRoute.ShowDetail(show.id, show.headline)) },
-                            onViewAllClick = {
-                                onNavigate(
-                                    TvRoute.ShowsFiltered(
-                                        filter = ShowFilter(kind = ShowKind.HISTORY, venue = slug),
-                                        headerName = venue.name,
-                                    ),
-                                )
-                            },
-                            keyPrefix = "tv-venue-attended",
                             locale = locale,
+                            onNavigate = onNavigate,
+                            count = snapshot.data?.attended?.count,
                         )
                     }
                 }

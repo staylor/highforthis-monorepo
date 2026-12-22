@@ -48,6 +48,7 @@ import androidx.wear.compose.material3.lazy.transformedHeight
 import com.highforthis.api.ArtistQuery
 import com.highforthis.api.ShowQuery
 import com.highforthis.api.VenueQuery
+import com.highforthis.api.fragment.DatedShowsSection_shows
 import com.highforthis.api.fragment.ShowList_show
 import com.highforthis.core.R
 import com.highforthis.core.api.Feeds
@@ -62,6 +63,7 @@ import com.highforthis.core.model.ShowMonth
 import com.highforthis.core.model.headline
 import com.highforthis.core.model.rowWords
 import com.highforthis.core.model.venueDay
+import java.util.Locale
 import kotlinx.coroutines.launch
 
 @Composable
@@ -320,6 +322,39 @@ private fun TransformingLazyColumnScope.wearShowMonthSections(
     }
 }
 
+/** A detail screen's shows under their months, and View All if there are more than it loaded. */
+private fun TransformingLazyColumnScope.wearDatedShowsSection(
+    section: DatedShowsSection_shows?,
+    filter: ShowFilter,
+    headerName: String,
+    locale: Locale,
+    onNavigate: (WearRoute) -> Unit,
+    count: Int? = null,
+) {
+    if (section == null || section.edges.isEmpty()) return
+    val kind = filter.kind.name.lowercase()
+    item(key = "$kind-heading") {
+        val title = stringResource(if (filter.kind == ShowKind.UPCOMING) R.string.recommended_shows else R.string.attended)
+        val note = count?.let { pluralStringResource(R.plurals.show_count, it, it) }
+        WearSectionLabel(title = listOfNotNull(title, note).joinToString(" · "))
+    }
+    wearShowMonthSections(
+        months = ShowMonth.group(section.edges.map { it.node.showList_show }, locale),
+        filter = filter,
+        onShowClick = { show -> onNavigate(WearRoute.ShowDetail(show.id, show.headline)) },
+        keyPrefix = kind,
+    )
+    if (section.pageInfo.hasNextPage == true) {
+        item(key = "$kind-view-all") {
+            WearListButton(
+                onClick = { onNavigate(WearRoute.Shows(filter, headerName = headerName)) },
+                title = stringResource(R.string.view_all),
+                modifier = Modifier.testTag("view-all-$kind"),
+            )
+        }
+    }
+}
+
 @Composable
 private fun TransformingLazyColumnItemScope.WearShowRow(
     show: ShowList_show,
@@ -497,38 +532,6 @@ fun WearArtistDetailScreen(
 
         artist != null -> {
             val locale = LocalLocale.current.platformLocale
-            val upcoming =
-                remember(data.shows) {
-                    data.shows
-                        ?.datedShowsSection_shows
-                        ?.edges
-                        ?.map { it.node.showList_show }
-                        .orEmpty()
-                }
-            val upcomingMonths = remember(upcoming, locale) { ShowMonth.group(upcoming, locale) }
-            val upcomingHasNext =
-                data.shows
-                    ?.datedShowsSection_shows
-                    ?.pageInfo
-                    ?.hasNextPage == true
-            val attended =
-                remember(data.attended) {
-                    data.attended
-                        ?.datedShowsSection_shows
-                        ?.edges
-                        ?.map { it.node.showList_show }
-                        .orEmpty()
-                }
-            val attendedMonths = remember(attended, locale) { ShowMonth.group(attended, locale) }
-            val attendedHasNext =
-                data.attended
-                    ?.datedShowsSection_shows
-                    ?.pageInfo
-                    ?.hasNextPage == true
-            val attendedCount = data.attended?.count ?: attended.size
-
-            val upcomingFilter = ShowFilter(kind = ShowKind.UPCOMING, artist = slug)
-            val historyFilter = ShowFilter(kind = ShowKind.HISTORY, artist = slug)
 
             WearScreenList(modifier = modifier) {
                 item(key = "header") {
@@ -544,52 +547,22 @@ fun WearArtistDetailScreen(
                     }
                 }
 
-                if (upcomingMonths.isNotEmpty()) {
-                    item(key = "upcoming-heading") {
-                        WearSectionLabel(title = stringResource(R.string.recommended_shows))
-                    }
-                    wearShowMonthSections(
-                        months = upcomingMonths,
-                        filter = upcomingFilter,
-                        onShowClick = { show -> onNavigate(WearRoute.ShowDetail(show.id, show.headline)) },
-                        keyPrefix = "upcoming",
-                    )
-                    if (upcomingHasNext) {
-                        item(key = "view-all-upcoming") {
-                            WearListButton(
-                                onClick = { onNavigate(WearRoute.Shows(upcomingFilter, headerName = artist.name)) },
-                                title = stringResource(R.string.view_all),
-                                modifier = Modifier.testTag("view-all-upcoming"),
-                            )
-                        }
-                    }
-                }
+                wearDatedShowsSection(
+                    section = data.shows?.datedShowsSection_shows,
+                    filter = ShowFilter(kind = ShowKind.UPCOMING, artist = slug),
+                    headerName = artist.name,
+                    locale = locale,
+                    onNavigate = onNavigate,
+                )
 
-                if (attendedMonths.isNotEmpty()) {
-                    item(key = "attended-heading") {
-                        WearSectionLabel(
-                            title =
-                                "${stringResource(R.string.attended)} · ${
-                                    pluralStringResource(R.plurals.show_count, attendedCount, attendedCount)
-                                }",
-                        )
-                    }
-                    wearShowMonthSections(
-                        months = attendedMonths,
-                        filter = historyFilter,
-                        onShowClick = { show -> onNavigate(WearRoute.ShowDetail(show.id, show.headline)) },
-                        keyPrefix = "attended",
-                    )
-                    if (attendedHasNext) {
-                        item(key = "view-all-history") {
-                            WearListButton(
-                                onClick = { onNavigate(WearRoute.Shows(historyFilter, headerName = artist.name)) },
-                                title = stringResource(R.string.view_all),
-                                modifier = Modifier.testTag("view-all-history"),
-                            )
-                        }
-                    }
-                }
+                wearDatedShowsSection(
+                    section = data.attended?.datedShowsSection_shows,
+                    filter = ShowFilter(kind = ShowKind.HISTORY, artist = slug),
+                    headerName = artist.name,
+                    locale = locale,
+                    onNavigate = onNavigate,
+                    count = data.attended?.count,
+                )
             }
         }
     }
@@ -638,38 +611,6 @@ fun WearVenueDetailScreen(
 
         venue != null -> {
             val locale = LocalLocale.current.platformLocale
-            val upcoming =
-                remember(data.shows) {
-                    data.shows
-                        ?.datedShowsSection_shows
-                        ?.edges
-                        ?.map { it.node.showList_show }
-                        .orEmpty()
-                }
-            val upcomingMonths = remember(upcoming, locale) { ShowMonth.group(upcoming, locale) }
-            val upcomingHasNext =
-                data.shows
-                    ?.datedShowsSection_shows
-                    ?.pageInfo
-                    ?.hasNextPage == true
-            val attended =
-                remember(data.attended) {
-                    data.attended
-                        ?.datedShowsSection_shows
-                        ?.edges
-                        ?.map { it.node.showList_show }
-                        .orEmpty()
-                }
-            val attendedMonths = remember(attended, locale) { ShowMonth.group(attended, locale) }
-            val attendedHasNext =
-                data.attended
-                    ?.datedShowsSection_shows
-                    ?.pageInfo
-                    ?.hasNextPage == true
-            val attendedCount = data.attended?.count ?: attended.size
-
-            val upcomingFilter = ShowFilter(kind = ShowKind.UPCOMING, venue = slug)
-            val historyFilter = ShowFilter(kind = ShowKind.HISTORY, venue = slug)
             val geoUri =
                 remember(venue) {
                     Directions.geoUri(
@@ -751,52 +692,22 @@ fun WearVenueDetailScreen(
                     }
                 }
 
-                if (upcomingMonths.isNotEmpty()) {
-                    item(key = "upcoming-heading") {
-                        WearSectionLabel(title = stringResource(R.string.recommended_shows))
-                    }
-                    wearShowMonthSections(
-                        months = upcomingMonths,
-                        filter = upcomingFilter,
-                        onShowClick = { show -> onNavigate(WearRoute.ShowDetail(show.id, show.headline)) },
-                        keyPrefix = "upcoming",
-                    )
-                    if (upcomingHasNext) {
-                        item(key = "view-all-upcoming") {
-                            WearListButton(
-                                onClick = { onNavigate(WearRoute.Shows(upcomingFilter, headerName = venue.name)) },
-                                title = stringResource(R.string.view_all),
-                                modifier = Modifier.testTag("view-all-upcoming"),
-                            )
-                        }
-                    }
-                }
+                wearDatedShowsSection(
+                    section = data.shows?.datedShowsSection_shows,
+                    filter = ShowFilter(kind = ShowKind.UPCOMING, venue = slug),
+                    headerName = venue.name,
+                    locale = locale,
+                    onNavigate = onNavigate,
+                )
 
-                if (attendedMonths.isNotEmpty()) {
-                    item(key = "attended-heading") {
-                        WearSectionLabel(
-                            title =
-                                "${stringResource(R.string.attended)} · ${
-                                    pluralStringResource(R.plurals.show_count, attendedCount, attendedCount)
-                                }",
-                        )
-                    }
-                    wearShowMonthSections(
-                        months = attendedMonths,
-                        filter = historyFilter,
-                        onShowClick = { show -> onNavigate(WearRoute.ShowDetail(show.id, show.headline)) },
-                        keyPrefix = "attended",
-                    )
-                    if (attendedHasNext) {
-                        item(key = "view-all-history") {
-                            WearListButton(
-                                onClick = { onNavigate(WearRoute.Shows(historyFilter, headerName = venue.name)) },
-                                title = stringResource(R.string.view_all),
-                                modifier = Modifier.testTag("view-all-history"),
-                            )
-                        }
-                    }
-                }
+                wearDatedShowsSection(
+                    section = data.attended?.datedShowsSection_shows,
+                    filter = ShowFilter(kind = ShowKind.HISTORY, venue = slug),
+                    headerName = venue.name,
+                    locale = locale,
+                    onNavigate = onNavigate,
+                    count = data.attended?.count,
+                )
             }
         }
     }

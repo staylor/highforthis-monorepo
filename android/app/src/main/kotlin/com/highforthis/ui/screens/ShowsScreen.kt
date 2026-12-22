@@ -38,11 +38,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.highforthis.api.fragment.DatedShowsSection_shows
 import com.highforthis.api.fragment.ShowList_show
 import com.highforthis.core.R
 import com.highforthis.core.api.Feeds
@@ -310,34 +312,32 @@ fun LazyListScope.showMonthSections(
     }
 }
 
+/** A detail screen's shows under their months, and View All if there are more than it loaded. */
 fun LazyListScope.datedShowsSection(
-    sectionTitle: String,
-    sectionNote: String?,
-    shows: List<ShowList_show>,
-    hasNextPage: Boolean,
+    section: DatedShowsSection_shows?,
     filter: ShowFilter,
-    viewAllTag: String,
-    onShowClick: (ShowList_show) -> Unit,
-    onViewAllClick: () -> Unit,
-    keyPrefix: String,
+    headerName: String,
     locale: Locale,
+    onNavigate: (Route) -> Unit,
+    count: Int? = null,
 ) {
-    if (shows.isEmpty()) return
-    item(key = "$keyPrefix-heading") {
+    if (section == null || section.edges.isEmpty()) return
+    val kind = filter.kind.name.lowercase()
+    item(key = "$kind-heading") {
         SectionHeading(
-            title = sectionTitle,
-            note = sectionNote,
+            title = stringResource(if (filter.kind == ShowKind.UPCOMING) R.string.recommended_shows else R.string.attended),
+            note = count?.let { pluralStringResource(R.plurals.show_count, it, it) },
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 4.dp),
         )
     }
     showMonthSections(
-        months = ShowMonth.group(shows, locale),
+        months = ShowMonth.group(section.edges.map { it.node.showList_show }, locale),
         filter = filter,
-        onShowClick = onShowClick,
-        keyPrefix = keyPrefix,
+        onShowClick = { show -> onNavigate(Route.ShowDetail(id = show.id, title = show.headline)) },
+        keyPrefix = kind,
     )
-    if (hasNextPage) {
-        item(key = "$keyPrefix-view-all") {
+    if (section.pageInfo.hasNextPage == true) {
+        item(key = "$kind-view-all") {
             Box(
                 modifier =
                     Modifier
@@ -345,8 +345,8 @@ fun LazyListScope.datedShowsSection(
                         .padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
                 TextButton(
-                    onClick = onViewAllClick,
-                    modifier = Modifier.testTag(viewAllTag),
+                    onClick = { onNavigate(Route.ShowsFiltered(filter = filter, headerName = headerName)) },
+                    modifier = Modifier.testTag("view-all-$kind"),
                 ) {
                     Text(text = stringResource(R.string.view_all_shows))
                 }
