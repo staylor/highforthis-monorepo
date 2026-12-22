@@ -118,16 +118,6 @@ describe('VenueMap', () => {
 
     const view = renderMap(t, venueMap());
     const credit = view.$('a[href="https://www.openstreetmap.org/copyright"]') as HTMLElement;
-    // Pressing or clicking an attribution link opens the link without activating MapLibre
-    await view.act(() =>
-      credit.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' }))
-    );
-    assert.equal(asked(view), false);
-    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
-    credit.addEventListener('click', (event) => event.preventDefault(), { once: true });
-    await view.act(() => credit.dispatchEvent(click));
-    assert.equal(asked(view), false);
-
     await view.act(() => credit.focus());
     assert.equal(document.activeElement, credit);
     assert.equal(asked(view), true);
@@ -135,6 +125,25 @@ describe('VenueMap', () => {
     await finish(view, drawn);
     // The credit went with the preview
     await until(() => document.activeElement === view.$('canvas'));
+  });
+
+  it('keeps the preview when the mouse rests on a credit and clicks it', async (t) => {
+    const view = renderMap(t, venueMap());
+    const credit = view.$('a[href="https://openmaptiles.org/"]') as HTMLAnchorElement;
+    const mouse = { bubbles: true, pointerType: 'mouse' };
+    await pointer(view, 'pointermove');
+    await view.act(() => credit.dispatchEvent(new PointerEvent('pointermove', mouse)));
+    await rested();
+    assert.equal(asked(view), false);
+
+    await view.act(() => {
+      credit.dispatchEvent(new PointerEvent('pointerdown', mouse));
+      // A mouse press focuses the link before the browser sends the click.
+      credit.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      credit.addEventListener('click', (event) => event.preventDefault(), { once: true });
+      credit.click();
+    });
+    assert.equal(asked(view), false);
   });
 
   it("hides the map when its preview had failed before the page's scripts were there", async (t) => {

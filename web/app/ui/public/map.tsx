@@ -173,6 +173,10 @@ export function previewedMap(
     handle.update();
   }
 
+  function onLink(event: Event) {
+    return event.target instanceof Element && event.target.closest('a');
+  }
+
   /** Draws the interactive map. A map that failed is only drawn again when it's asked for. */
   function activate(again = false) {
     clearTimeout(resting);
@@ -302,17 +306,22 @@ export function previewedMap(
             on('pointermove', (event) => {
               if (event.pointerType === 'touch') return;
               clearTimeout(resting);
-              resting = window.setTimeout(activate, 150);
+              if (!onLink(event)) resting = window.setTimeout(activate, 150);
             }),
             on('pointerleave', () => clearTimeout(resting)),
             on('pointerdown', (event) => {
-              if (event.target instanceof Element && event.target.closest('a')) return;
+              clearTimeout(resting);
+              if (onLink(event)) return;
               if (event.pointerType !== 'touch' || !event.isPrimary) activate();
             }),
-            on('focusin', () => activate()),
+            on('focusin', (event) => {
+              // A mouse press also focuses a credit, before the click opens its link.
+              if (event.target instanceof Element && event.target.matches(':focus-visible')) {
+                activate();
+              }
+            }),
             on('click', (event) => {
-              if (event.target instanceof Element && event.target.closest('a')) return;
-              activate(true);
+              if (!onLink(event)) activate(true);
             }),
           ]}
         >

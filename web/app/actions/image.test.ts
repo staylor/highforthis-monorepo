@@ -160,12 +160,15 @@ describe('renderOptimizedImage', () => {
         .png()
         .toBuffer();
     };
-    const sdFrame = await makeFrame(640, 480);
-    const hqFrame = await makeFrame(480, 360);
-    let fallback: 'sddefault' | 'hqdefault' = 'sddefault';
+    const frames = {
+      sddefault: await makeFrame(640, 480),
+      hqdefault: await makeFrame(480, 360),
+      mqdefault: await makeFrame(320, 180),
+    };
+    let fallback: keyof typeof frames = 'sddefault';
     t.mock.method(globalThis, 'fetch', async (url: string) =>
       url.includes(`/${fallback}.`)
-        ? new Response(new Uint8Array(fallback === 'sddefault' ? sdFrame : hqFrame), {
+        ? new Response(new Uint8Array(frames[fallback]), {
             headers: { 'content-type': 'image/png' },
           })
         : new Response('missing', { status: 404 })
@@ -177,6 +180,7 @@ describe('renderOptimizedImage', () => {
       ['sddefault', 'nfwphs2wlBQ', 400, [266, 480]],
       ['hqdefault', 'nfwphs2wlBR', 260, [200, 360]],
       ['hqdefault', 'nfwphs2wlBR', 400, [200, 360]],
+      ['mqdefault', 'nfwphs2wlBS', 400, [100, 180]],
     ] as const) {
       fallback = variant;
       const target = parseImagePath(`/img/yt/${id}/upright/${requested}.webp`)!;

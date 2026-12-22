@@ -71,7 +71,9 @@ function matchTarget(pathname: string): ImageTarget | null {
 function upstreamUrls(target: ImageTarget): string[] {
   if (target.kind === 'yt') {
     const variants =
-      target.variant === 'upright' ? ['maxresdefault', 'sddefault', 'hqdefault'] : [target.variant];
+      target.variant === 'upright'
+        ? ['maxresdefault', 'sddefault', 'hqdefault', 'mqdefault']
+        : [target.variant];
     return variants.flatMap((variant) => [
       `https://i.ytimg.com/vi_webp/${target.id}/${variant}.webp`,
       `https://i.ytimg.com/vi/${target.id}/${variant}.jpg`,
