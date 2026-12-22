@@ -6,6 +6,14 @@ import { venueMapRenderer, type MapTheme } from '@highforthis/shared/venue-map';
 
 import { drawShowsMap } from './shows-map-drawing.ts';
 
+// No picture is made from the same pixels twice, and libvips' operation cache holds on to hundreds
+// of megabytes under steady traffic when the worker never sees a quiet minute.
+sharp.cache(false);
+
+// Shared across fallback venue draws in the worker (which exits when idle); tests stub fetch per
+// test and need a fresh renderer each time.
+const drawVenueMap = venueMapRenderer();
+
 /** Everything the server makes with sharp */
 const makers = {
   resize: async (source: Uint8Array, animated: boolean, size: ResizeOptions) => {
@@ -28,7 +36,11 @@ const makers = {
   },
   card: (svg: string) => sharp(Buffer.from(svg)).png({ compressionLevel: 9 }).toBuffer(),
   venueMap: (latitude: number, longitude: number, theme: MapTheme) =>
-    venueMapRenderer()(latitude, longitude, theme),
+    (process.env.NODE_ENV === 'test' ? venueMapRenderer() : drawVenueMap)(
+      latitude,
+      longitude,
+      theme
+    ),
   showsMap: drawShowsMap,
 };
 
@@ -45,12 +57,23 @@ export async function make(name: keyof Makers, parts: unknown[]) {
   // then comes out as an empty box. So the share cards and the shows map's previews bring their own
   // font, the site's Inter in `og-fonts`, and are drawn with it alone on every machine. Without the
   // second setting, a Mac would look among its own fonts with Core Text. Both are read once, when
-  // the process first draws words.
-  process.env.FONTCONFIG_FILE = fileURLToPath(
+  // the process first draws words (and are already set in the worker's env before sharp loads).
+  process.env.FONTCONFIG_FILE ??= fileURLToPath(
     new URL('../actions/og-fonts/fonts.conf', import.meta.url)
   );
-  process.env.PANGOCAIRO_BACKEND = 'fontconfig';
+  process.env.PANGOCAIRO_BACKEND ??= 'fontconfig';
   return (makers[name] as (...parts: unknown[]) => Promise<Uint8Array>)(...parts);
+}
+
+function sendReply(reply: { id: number; bytes?: Uint8Array; error?: unknown }) {
+  if (!process.connected || !process.send) return;
+  try {
+    process.send(reply);
+  } catch {
+    // A non-cloneable error shouldn't crash the worker and fail sibling pictures in flight
+    const message = reply.error instanceof Error ? reply.error.message : String(reply.error);
+    process.send({ id: reply.id, error: new Error(message) });
+  }
 }
 
 // What pictures.ts starts, and tests don't
@@ -60,7 +83,7 @@ if (import.meta.main) {
       (bytes) => ({ id, bytes }),
       (error: unknown) => ({ id, error })
     );
-    process.send?.(reply);
+    sendReply(reply);
   });
   // The channel closes when there's nothing left to make, and when the server ends
   process.on('disconnect', () => process.exit());

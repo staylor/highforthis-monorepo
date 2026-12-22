@@ -1,21 +1,39 @@
 import { fork, type ChildProcess } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 import type { Makers } from './picture-process.ts';
 
 const IDLE_MS = 60_000;
+const FONTCONFIG_FILE = fileURLToPath(new URL('../actions/og-fonts/fonts.conf', import.meta.url));
 const waiting = new Map<number, PromiseWithResolvers<Uint8Array>>();
 let lastId = 0;
 let running: ChildProcess | undefined;
 let idle: NodeJS.Timeout | undefined;
 
+function idleWhenFree(child: ChildProcess) {
+  if (waiting.size > 0 || running !== child) return;
+  // An idle process doesn't keep this one running
+  child.unref();
+  child.channel?.unref();
+  clearTimeout(idle);
+  idle = setTimeout(() => {
+    if (running === child) running = undefined;
+    if (child.connected) child.disconnect();
+  }, IDLE_MS).unref();
+}
+
 function start() {
   const child = fork(new URL('./picture-process.ts', import.meta.url), {
     execArgv: ['--import', 'remix/node-tsx'],
+    // Set before sharp loads in the worker; see picture-process.ts
+    env: { ...process.env, FONTCONFIG_FILE, PANGOCAIRO_BACKEND: 'fontconfig' },
     serialization: 'advanced',
   });
   const lost = () => {
     if (running !== child) return;
     running = undefined;
+    clearTimeout(idle);
+    if (child.connected) child.disconnect();
     for (const { reject } of waiting.values()) {
       reject(new Error('The process that makes the pictures ended'));
     }
@@ -29,14 +47,7 @@ function start() {
     // A copy, because the bytes are a view of everything that was read with them
     if (bytes) reply.resolve(new Uint8Array(bytes));
     else reply.reject(error);
-    if (waiting.size > 0) return;
-    // An idle process doesn't keep this one running
-    child.unref();
-    child.channel?.unref();
-    idle = setTimeout(() => {
-      running = undefined;
-      child.disconnect();
-    }, IDLE_MS).unref();
+    idleWhenFree(child);
   });
   return child;
 }
@@ -63,12 +74,19 @@ export async function makePicture<Name extends keyof Makers>(
     return make(name, parts);
   }
   clearTimeout(idle);
-  running ??= start();
-  running.ref();
-  running.channel?.ref();
-  // This throws when no process could be started, and then there's no reply to wait for
-  running.send({ id: ++lastId, name, parts });
+  if (!running?.connected) running = start();
+  const child = running;
+  child.ref();
+  child.channel?.ref();
+  const id = ++lastId;
+  try {
+    // This throws when a part can't be cloned or the channel closed, and then there's no reply
+    child.send({ id, name, parts });
+  } catch (error) {
+    idleWhenFree(child);
+    throw error;
+  }
   const reply = Promise.withResolvers<Uint8Array>();
-  waiting.set(lastId, reply);
+  waiting.set(id, reply);
   return reply.promise;
 }
