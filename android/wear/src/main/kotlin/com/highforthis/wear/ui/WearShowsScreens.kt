@@ -170,7 +170,7 @@ private fun WearShowsList(
                 item(key = "subtitle") {
                     Text(
                         text = kindTitle,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         color = WearColors.OnSurfaceVariant,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth(),
@@ -386,7 +386,7 @@ fun WearShowDetailScreen(
                 ) {
                     Text(
                         text = scheduleLabel,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = WearColors.Accent,
                         textAlign = TextAlign.Center,

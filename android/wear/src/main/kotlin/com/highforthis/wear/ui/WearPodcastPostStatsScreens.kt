@@ -182,7 +182,7 @@ fun WearPodcastDetailScreen(
                     if (!eyebrow.isNullOrBlank()) {
                         Text(
                             text = eyebrow,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             color = WearColors.Accent,
                             textAlign = TextAlign.Center,
                             // The top of a round screen is narrow, and a date is long in some languages
@@ -375,7 +375,7 @@ fun WearPostDetailScreen(
                     if (!date.isNullOrBlank()) {
                         Text(
                             text = date,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             color = WearColors.Accent,
                             textAlign = TextAlign.Center,
                             // The top of a round screen is narrow, and a date is long in some languages

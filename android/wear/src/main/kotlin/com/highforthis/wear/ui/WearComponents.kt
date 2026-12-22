@@ -177,7 +177,7 @@ fun TransformingLazyColumnItemScope.WearSectionLabel(
         Text(
             text = title.uppercase(locale),
             color = WearColors.Accent,
-            fontSize = 11.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.6.sp,
             modifier =
@@ -215,10 +215,10 @@ fun TransformingLazyColumnItemScope.WearRowCard(
                 {
                     Text(
                         text = eyebrow,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                         color = WearColors.Accent,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -445,7 +445,7 @@ fun WearLoadFailedView(
                 error.userMessage(LocalResources.current)?.let { msg ->
                     Text(
                         text = msg,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         color = WearColors.OnSurfaceVariant,
                         textAlign = TextAlign.Center,
                         maxLines = 3,
