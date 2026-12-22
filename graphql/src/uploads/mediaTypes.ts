@@ -1,6 +1,7 @@
 // The media the library takes, by MIME type, with the extension each is stored under. A stored
 // file's extension comes from here, never from the uploaded file's name, so nothing is stored as
-// HTML or another type a browser would run.
+// HTML or another type a browser would run. The Android apps play only these audio types: one added
+// here needs its extractor in PodcastPlaybackService.kt.
 const MEDIA_EXTENSIONS: Readonly<Record<string, string>> = {
   'image/jpeg': '.jpg',
   'image/png': '.png',
