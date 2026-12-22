@@ -830,9 +830,34 @@ class NavigationTests {
             waitForTag("artist-sample-artist")
             assertSearched("sample")
 
-            foldScreen(700)
+            // Opening a search on another tab keeps this tab's search untouched.
+            composeRule.onNodeWithTag("tab-posts").performClick()
+            openSearch()
+            assertSearched("")
+            composeRule.onNodeWithTag("tab-shows").performClick()
             waitForTag("artist-sample-artist")
+            assertSearched("sample")
+
+            // Loaded View All pages survive unfolding to the Search tab.
+            topScreensList().performScrollToNode(hasTestTag("search-all-shows"))
+            composeRule.onNodeWithTag("search-all-shows").performClick()
+            repeat(2) {
+                // A folded tablet is so low that the button isn't there until the list is scrolled to it.
+                composeRule.waitUntil(10_000) {
+                    runCatching { topScreensList().performScrollToNode(hasTestTag("load-more")) }.isSuccess
+                }
+                composeRule.onNodeWithTag("load-more").performClick()
+                composeRule.waitForIdle()
+            }
+            waitForTag("show-show-2025-5")
+
+            foldScreen(700)
+            waitForTag("show-show-2025-5")
             composeRule.onNodeWithTag("tab-search").assertIsSelected()
+            goBack()
+            // The search keeps its place too, which can be past the artist.
+            waitForTag("search-all-shows")
+            topScreensList().performScrollToNode(hasTestTag("artist-sample-artist"))
             assertSearched("sample")
             composeRule.onNodeWithTag("tab-shows").performClick()
             waitForText("Recommended Shows")

@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -112,7 +113,6 @@ import kotlinx.coroutines.launch
 @Composable
 fun SearchScreen(
     client: HighForThisClient,
-    box: TextFieldState,
     wantsFocus: Boolean,
     onFocused: () -> Unit,
     freshnessGeneration: Int,
@@ -122,6 +122,7 @@ fun SearchScreen(
     opened: Route? = null,
     onBack: (() -> Unit)? = null,
 ) {
+    val box = rememberTextFieldState()
     val search = retain(client) { LiveSearch.of(client) }
     val snapshot by search.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
