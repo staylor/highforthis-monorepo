@@ -78,5 +78,13 @@ subprojects {
                     "/kotlin/**.kotlin_builtins",
                 )
         }
+        // The UI tests' runner, which Gradle otherwise downloads only when they start on a device: CI saves it on main
+        tasks.register("downloadTestRunner") {
+            val runner = configurations.matching { it.name.startsWith("unified-test-platform") }
+            doLast {
+                check(runner.isNotEmpty()) { "The Android Gradle plugin has no unified-test-platform configuration" }
+                runner.forEach { it.resolve() }
+            }
+        }
     }
 }
