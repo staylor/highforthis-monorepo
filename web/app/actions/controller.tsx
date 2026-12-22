@@ -53,9 +53,9 @@ import { ArtistPage, artistQuery, VenuePage, venueQuery } from './entities/page.
 import { HomePage, homeQuery } from './home/page.tsx';
 import {
   imageCacheControl,
-  ImageTooLarge,
   parseImagePath,
   renderOptimizedImage,
+  UseOriginal,
   warmOptimizedImage,
 } from './image.ts';
 import { llmsQuery, llmsTemplate } from './llms.ts';
@@ -658,9 +658,8 @@ export default createController(routes, {
           },
         });
       } catch (error) {
-        // The media library accepts originals larger than the optimizer's memory budget.
-        if (target.kind === 'u' && error instanceof ImageTooLarge) {
-          return createRedirectResponse(error.url);
+        if (error instanceof UseOriginal) {
+          return createRedirectResponse(error.url, { headers: { 'Cache-Control': 'no-store' } });
         }
         logger.warn({ err: error, path: context.url.pathname }, 'Could not optimize image');
         return new Response('Image unavailable', {
