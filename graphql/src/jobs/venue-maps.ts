@@ -5,7 +5,7 @@ import { VENUE_MAP_VERSION, venueMapPlace, venueMapRenderer } from '@highforthis
 import db from '#/database/db.ts';
 import { venues } from '#/database/tables.ts';
 import logger from '#/logger.ts';
-import { getBucket, publishesPictures, saveWebp } from '#/uploads/adapter.ts';
+import { getBucket, publishesPictures, savePicture } from '#/uploads/adapter.ts';
 
 const themes = ['light', 'dark'] as const;
 
@@ -81,7 +81,7 @@ async function prepare(places: VenuePlace[], signal?: AbortSignal) {
           if (signal?.aborted) return;
           const bytes = await draw(latitude, longitude, theme);
           if (signal?.aborted) return;
-          await saveWebp(file, bytes);
+          await savePicture(file, bytes);
         }
       }
       // Record only while the venue is still at these coordinates, and leave `updatedAt` alone

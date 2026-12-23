@@ -36,6 +36,29 @@ export function tileSource<Crop extends { width: number }>(crops: readonly Crop[
     .at(0);
 }
 
+/** As wide as the Apple Watch app shows a picture, in pixels */
+const WATCH_WIDTH = 440;
+
+/**
+ * The name of the JPEG saved beside a crop for the Apple Watch, which can't show WebP or AVIF, or
+ * null for a crop it can show. The site finds it by the crop's name (web/app/actions/image.ts), as
+ * the watch asks for the crop: it isn't in the media record.
+ */
+export function watchName(fileName: string): string | null {
+  const name = fileName.replace(/\.(?:webp|avif)$/i, `-${WATCH_WIDTH}w.jpg`);
+  return name === fileName ? null : name;
+}
+
+/** Makes a crop's JPEG for the watch, of an animation's first frame. */
+export async function toWatchJpeg(crop: Uint8Array | string): Promise<Buffer> {
+  const { default: sharp } = await import('sharp');
+  return sharp(crop)
+    .autoOrient()
+    .resize({ width: WATCH_WIDTH, withoutEnlargement: true })
+    .jpeg({ quality: 80, mozjpeg: true })
+    .toBuffer();
+}
+
 /** Makes a crop's WebP, at its own width or a narrower one, with every frame of an animation. */
 export async function toWebp(crop: Uint8Array | string, width?: number): Promise<Buffer> {
   const { default: sharp } = await import('sharp');
