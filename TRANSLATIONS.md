@@ -100,7 +100,7 @@ Headings and buttons are in sentence case in every language but English: "Concie
 ## Adding a string
 
 1. Add it to the catalog, in every language, using [the words](#the-words) above. Look for one that already says it: a site string can be the `sameAs` an app's.
-2. Run `pnpm strings`, and commit the catalog with the files it wrote.
+2. Run `pnpm strings`, and commit the catalog with the files it wrote. If the string is on one of the site's [share cards](./web/README.md#search-and-sharing), run `pnpm share-cards` and commit those too: `pnpm test:web` says when they're out of date.
 3. Use it as each platform does: `t('shows.at', …)` on the site, the generated symbol in Swift, `R.string.show_history_title` in Kotlin.
 
 Don't put a date, a number or a link's path in a string or in a component: see [the site's pages](#the-sites-pages).
@@ -123,7 +123,7 @@ The apps have no addresses. They take the device's language until the reader cho
 
 ## Adding a language
 
-1. Add its code and format locale to the catalog's `languages` and run `pnpm strings`: it lists every string still to translate. Translate them, add the language and its words to [the words](#the-words), and run it again to write the apps' files.
+1. Add its code and format locale to the catalog's `languages` and run `pnpm strings`: it lists every string still to translate. Translate them, add the language and its words to [the words](#the-words), and run it again to write the apps' files. Then run `pnpm share-cards` to draw the site's share cards in it.
 2. Mount the site's pages in `web/app/routes.ts` with a line like `de: route('/de', pages)`. The site takes its languages and format locales from the catalog. The router, language menus and sitemap follow that list.
 3. Give the Android app its links: a copy of another language's `<data>` lines in `android/app/src/main/AndroidManifest.xml`, under the new code.
 4. Run `pnpm --filter @highforthis/shared test`, `pnpm typecheck` and `pnpm test:web`. TypeScript checks that each language has a route.

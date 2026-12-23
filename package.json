@@ -40,6 +40,7 @@
     "codegen": "graphql-codegen && pnpm codegen:ios",
     "codegen:ios": "sh apple/scripts/generate-api.sh",
     "strings": "node shared/src/generate-strings.ts",
+    "share-cards": "pnpm --filter @highforthis/web share-cards",
     "db:refresh": "pnpm --filter @highforthis/graphql db:refresh",
     "db:reset": "pnpm --filter @highforthis/graphql db:reset",
     "db:admin": "pnpm --filter @highforthis/graphql db:admin",

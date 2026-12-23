@@ -1,6 +1,5 @@
-import { OG_HEIGHT, OG_WIDTH, type OgCard } from '#/actions/og.ts';
 import type { Locale } from '#/lib/locales.ts';
-import { routes } from '#/routes.ts';
+import type { ShareCard } from '#/lib/share-cards.ts';
 import { artworkUrl, uploadUrl } from '#/ui/public/media.ts';
 
 // The picture a link to a page is shared with: one of the pictures the page shows, a section card,
@@ -27,16 +26,19 @@ export const siteImage = (site: string, alt: string): SharedImage => ({
   alt,
 });
 
-/** A generated 1200×630 Open Graph card for a text-first section page in the page's language. */
+/**
+ * The card of a text-first section's page, in the page's language: a file in `public/og/`, which
+ * `pnpm share-cards` draws (`share-cards.ts`).
+ */
 export const ogCardImage = (
   site: string,
   locale: Locale,
-  card: OgCard,
+  card: ShareCard,
   alt: string
 ): SharedImage => ({
-  url: `${site}${routes.og.href({ locale, card })}`,
-  width: OG_WIDTH,
-  height: OG_HEIGHT,
+  url: `${site}/og/${locale}/${card}.png`,
+  width: 1200,
+  height: 630,
   alt,
 });
 

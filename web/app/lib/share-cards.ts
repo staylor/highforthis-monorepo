@@ -1,13 +1,21 @@
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 
 import { html } from 'remix/html-template';
+import sharp from 'sharp';
 
-import { getT, type SiteKey } from '#/lib/i18n.ts';
-import { LOCALES, type Locale } from '#/lib/locales.ts';
-import { makePicture } from '#/lib/pictures.ts';
+import { DRAWING_FONTS } from './drawing-fonts.ts';
+import { getT, type SiteKey } from './i18n.ts';
+import { LOCALES, type Locale } from './locales.ts';
 
-export const OG_WIDTH = 1200;
-export const OG_HEIGHT = 630;
+// The cards a text-first section's page is shared with, in each language. They only change with
+// their words or their design, so they're files the site serves, and `pnpm share-cards` draws them
+// again. The server never does: it takes nothing but types from here.
+
+const WIDTH = 1200;
+const HEIGHT = 630;
+/** Where the site serves them from, under `public/` */
+export const CARDS_DIR = './public/og';
 
 /** What each card says: a line over its title, its title, and the words under it. */
 const CARDS = {
@@ -27,7 +35,7 @@ const CARDS = {
   podcast: { eyebrow: 'title', title: 'nav.podcast', subtitle: 'description' },
 } as const satisfies Record<string, Record<'eyebrow' | 'title' | 'subtitle', SiteKey>>;
 
-export type OgCard = keyof typeof CARDS;
+export type ShareCard = keyof typeof CARDS;
 
 const escapeXml = (value: string) => String(html`${value}`);
 
@@ -57,7 +65,7 @@ function wrapLines(text: string, maxChars: number, maxLines: number): string[] {
   return lines;
 }
 
-function cardSvg(locale: Locale, card: OgCard): string {
+function cardSvg(locale: Locale, card: ShareCard): string {
   const t = getT(locale);
   const eyebrow = t(CARDS[card].eyebrow);
   const title = t(CARDS[card].title);
@@ -71,9 +79,9 @@ function cardSvg(locale: Locale, card: OgCard): string {
   const subtitleStartY = titleStartY + (titleLines.length - 1) * titleStep + 62;
   const font = 'Inter';
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${OG_WIDTH}" height="${OG_HEIGHT}" viewBox="0 0 ${OG_WIDTH} ${OG_HEIGHT}">
-  <rect width="${OG_WIDTH}" height="${OG_HEIGHT}" fill="#fafafa"/>
-  <rect x="0" y="0" width="${OG_WIDTH}" height="10" fill="#e50082"/>
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}">
+  <rect width="${WIDTH}" height="${HEIGHT}" fill="#fafafa"/>
+  <rect x="0" y="0" width="${WIDTH}" height="10" fill="#e50082"/>
   <image href="data:image/png;base64,${mark}" x="88" y="84" width="88" height="88"/>
   <text x="198" y="139" font-family="${font}" font-size="28" font-weight="800" letter-spacing="3" fill="#262626">${escapeXml(t('title').toUpperCase())}</text>
   <text x="88" y="256" font-family="${font}" font-size="22" font-weight="700" letter-spacing="2.5" fill="#c70070">${escapeXml(eyebrow.toUpperCase())}</text>
@@ -93,22 +101,29 @@ function cardSvg(locale: Locale, card: OgCard): string {
 </svg>`;
 }
 
-// Up to 18 small PNGs (6 cards × 3 languages), rendered on first request and reused in memory.
-const renderedCards = new Map<string, Promise<Uint8Array>>();
+/** Every card, by its path in `CARDS_DIR` */
+export const shareCards = LOCALES.flatMap((locale) =>
+  (Object.keys(CARDS) as ShareCard[]).map((card) => ({
+    path: `${locale}/${card}.png`,
+    draw: () => {
+      Object.assign(process.env, DRAWING_FONTS);
+      return sharp(Buffer.from(cardSvg(locale, card)))
+        .png({ compressionLevel: 9 })
+        .toBuffer();
+    },
+  }))
+);
 
-export function parseOgParams(locale: string, card: string) {
-  return (LOCALES as readonly string[]).includes(locale) && Object.hasOwn(CARDS, card)
-    ? { locale: locale as Locale, card: card as OgCard }
-    : null;
-}
-
-export async function renderOgCard(locale: Locale, card: OgCard): Promise<Uint8Array> {
-  const key = `${locale}:${card}`;
-  let pending = renderedCards.get(key);
-  if (!pending) {
-    pending = makePicture('card', cardSvg(locale, card));
-    pending.catch(() => renderedCards.delete(key));
-    renderedCards.set(key, pending);
+// What `pnpm share-cards` runs, and tests don't
+if (import.meta.main) {
+  const files = await Promise.all(
+    shareCards.map(async ({ path, draw }) => ({ file: `${CARDS_DIR}/${path}`, png: await draw() }))
+  );
+  // A card or a language that's gone leaves no file behind
+  rmSync(CARDS_DIR, { recursive: true, force: true });
+  for (const { file, png } of files) {
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, png);
   }
-  return pending;
+  console.log(`Drew ${files.length} share cards in web/public/og`);
 }

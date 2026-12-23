@@ -51,7 +51,6 @@ export const routes = route({
   fr: route('/fr', pages),
   pt: route('/pt', pages),
   podcastFeed: get('/podcast.xml'),
-  og: get('/og/:locale/:card.png'),
   showsMap: get('/maps/shows/:frame/:theme.avif'),
   venueMap: get('/maps/venue/:slug/:theme.webp'),
   image: get('/img/*path'),
