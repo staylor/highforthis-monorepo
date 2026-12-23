@@ -13,7 +13,7 @@ interface VenueMapProps {
   dark?: boolean;
   /** Without a venue picture above it, the map opens the page. */
   priority?: boolean;
-  /** Link to open the venue in Apple Maps. */
+  /** Link to open the venue in Apple Maps, or in Google Maps on Android. */
   mapsUrl: string;
   words: MapWords & { openInMaps: string };
 }

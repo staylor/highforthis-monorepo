@@ -963,6 +963,26 @@ describe('artists and venues', () => {
     assert.equal(link(html, '/venue/bowery-ballroom'), undefined);
   });
 
+  it('opens a venue in Google Maps on Android', async (t) => {
+    const venue = {
+      ...bowery,
+      address: '6 Delancey St\nNew York, NY 10002',
+      coordinates: { latitude: 40.72, longitude: -73.99 },
+    };
+    stubGraphQL(t, { App, Venue: { venue, shows, attended } });
+    const response = await router.fetch(
+      new Request(new URL(routes.venue.href({ slug: venue.slug }), origin), {
+        headers: { 'user-agent': 'Mozilla/5.0 (Linux; Android 10; K) Chrome/143.0.0.0 Mobile' },
+      })
+    );
+    const html = await response.text();
+    assert.match(
+      html,
+      /href="https:\/\/www\.google\.com\/maps\/search\/\?api=1&amp;query=Bowery\+Ballroom%2C\+6\+Delancey\+St%2C\+New\+York%2C\+NY\+10002"[^>]*>Open in Maps →</
+    );
+    assert.doesNotMatch(html, /maps\.apple\.com/);
+  });
+
   it('formats the whole capacity line and Maps link in French', async (t) => {
     const venue = {
       ...bowery,

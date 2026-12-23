@@ -6,6 +6,7 @@ import { pointOf } from '#/lib/areas.ts';
 import type { Variables } from '#/lib/graphql.ts';
 import { DEFAULT_LOCALE } from '#/lib/locales.ts';
 import { logger } from '#/lib/logger.ts';
+import { isAndroid } from '#/lib/maps-link.ts';
 import { everyPage } from '#/lib/paging.ts';
 import { artworkImage, ogCardImage, uploadImage, videoImage } from '#/lib/shared-images.ts';
 import {
@@ -320,7 +321,10 @@ export default createController(routes, {
           : point
             ? venueMapUrl(venue.slug, mapTheme, venue.mapPreviewPath)
             : undefined;
-        return renderPage(context, <VenuePage data={every} dark={mapTheme === 'dark'} />, {
+        const venuePage = (
+          <VenuePage data={every} dark={mapTheme === 'dark'} android={isAndroid(context.request)} />
+        );
+        return renderPage(context, venuePage, {
           title: name,
           description: description.filter(Boolean).join(' '),
           image,
