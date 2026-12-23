@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto';
 
+import { logger } from '#/lib/logger.ts';
 import { makePicture } from '#/lib/pictures.ts';
 import { turns } from '#/lib/turns.ts';
 import { ALLOWED_IMAGE_WIDTHS, uploadsBase, youtubeWidths } from '#/ui/public/media.ts';
 
-// Optimized WebP proxy for the site's own remote image origins (YouTube thumbnails, Apple Music
-// artwork, and uploaded GCS media). Serving the images from the same origin lets LCP images
+// Serves the site's pictures from its own origin. The CMS's crops are sent as they're stored.
+// YouTube thumbnails and Apple Music artwork are made into smaller WebP first. Serving the images from the same origin lets LCP images
 // avoid cross-origin TLS handshakes, short upstream TTLs, and oversized/legacy JPEG/PNG payloads.
 
 const MAX_CACHE_BYTES = 16 * 1024 * 1024;
@@ -27,12 +28,13 @@ const YT_PATH = /^\/img\/yt\/([A-Za-z0-9_-]{11})\/([a-z]+)\/([1-9]\d*)\.webp$/;
 const AM_PATH =
   /^\/img\/am\/(is[1-5]-ssl)\/([1-9]\d*)\/(image\/thumb\/(?:[A-Za-z0-9_.,%-]+\/)*\2x\2(?!\d)[A-Za-z0-9_.,%-]*\.webp)$/;
 // The Apple Watch app asks for JPEGs, since a watch can't decode WebP or AVIF
-const UPLOAD_PATH = /^\/img\/(u|jpeg)\/([1-9]\d*)\/(.+)$/;
+const JPEG_PATH = /^\/img\/jpeg\/([1-9]\d*)\/(.+)$/;
+const CROP_PATH = /^\/img\/u\/(.+\.(?:webp|avif))$/;
 
 export type ImageTarget =
   | { kind: 'yt'; id: string; variant: string; width: number }
   | { kind: 'am'; host: string; width: number; path: string }
-  | { kind: 'u'; width: number; path: string; jpeg?: boolean };
+  | { kind: 'jpeg'; width: number; path: string };
 
 function isSafeRelativePath(raw: string): boolean {
   if (raw.length > 400 || /[?#]/.test(raw)) return false;
@@ -66,10 +68,46 @@ function matchTarget(pathname: string): ImageTarget | null {
     const [, host, width, path] = am;
     return isSafeRelativePath(path) ? { kind: 'am', host, width: Number(width), path } : null;
   }
-  const [, format, width, path] = UPLOAD_PATH.exec(pathname) ?? [];
-  return path && isSafeRelativePath(path)
-    ? { kind: 'u', width: Number(width), path, ...(format === 'jpeg' && { jpeg: true }) }
-    : null;
+  const [, width, path] = JPEG_PATH.exec(pathname) ?? [];
+  return path && isSafeRelativePath(path) ? { kind: 'jpeg', width: Number(width), path } : null;
+}
+
+/** The path in the bucket of the crop a `/img/u/...` pathname names */
+export function parseCropPath(pathname: string): string | null {
+  const [, path] = CROP_PATH.exec(pathname) ?? [];
+  return path && isSafeRelativePath(path) ? path : null;
+}
+
+function bucketUrl(path: string): string | null {
+  const url = `${uploadsBase().replace(/\/+$/, '')}/${path}`;
+  return /^https?:\/\//.test(url) && URL.canParse(url) ? url : null;
+}
+
+/** Passes a stored crop on as it is. Its name is never reused, so the CDN and browsers keep it. */
+export async function sendCrop(path: string): Promise<Response> {
+  const failed = (status: number, message: string) =>
+    new Response(message, { status, headers: { 'Cache-Control': 'no-store' } });
+  const url = bucketUrl(path);
+  if (!url) return failed(404, 'Not Found');
+  try {
+    const stored = await fetch(url, {
+      redirect: 'error',
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+    const type = stored.headers.get('content-type') ?? '';
+    if (stored.ok && type.startsWith('image/')) {
+      return new Response(stored.body, {
+        headers: { 'Cache-Control': 'public, max-age=31536000, immutable', 'Content-Type': type },
+      });
+    }
+    await stored.body?.cancel();
+    // The bucket can't be listed, so it answers 403 for a file it doesn't have
+    if (stored.status === 404 || stored.status === 403) return failed(404, 'Not Found');
+    throw new Error(`The bucket answered ${stored.status} with ${type || 'no type'}`);
+  } catch (error) {
+    logger.warn({ err: error, path }, 'Could not send a crop');
+    return failed(502, 'Image unavailable');
+  }
 }
 
 function upstreamUrls(target: ImageTarget): string[] {
@@ -86,11 +124,8 @@ function upstreamUrls(target: ImageTarget): string[] {
   if (target.kind === 'am') {
     return [`https://${target.host}.mzstatic.com/${target.path}`];
   }
-  const base = uploadsBase().replace(/\/+$/, '');
-  if (!URL.canParse(base)) return [];
-  const { protocol } = new URL(base);
-  if (protocol !== 'https:' && protocol !== 'http:') return [];
-  return [`${base}/${target.path}`];
+  const url = bucketUrl(target.path);
+  return url ? [url] : [];
 }
 
 function cacheKey(target: ImageTarget): string {
@@ -142,7 +177,7 @@ async function fetchImageBytes(url: string, kind: ImageTarget['kind']): Promise<
   if (!response.ok) {
     await response.body?.cancel();
     // The media bucket can't be listed, so it answers 403 for a file it doesn't have
-    if (response.status === 404 || (kind === 'u' && response.status === 403)) return null;
+    if (response.status === 404 || (kind === 'jpeg' && response.status === 403)) return null;
     throw new Error(`Upstream image ${url} returned ${response.status}`);
   }
   const contentType = response.headers.get('content-type') ?? '';
@@ -179,9 +214,7 @@ async function optimizeTarget(target: ImageTarget): Promise<Uint8Array | null> {
   const { width } = target;
   // Narrower than 9:16 by a hair, which leaves out the edge of YouTube's blurred sides
   const height = target.kind === 'yt' && target.variant === 'upright' ? (width * 9) / 5 : undefined;
-  const jpeg = target.kind === 'u' && target.jpeg;
-  // Uploaded originals and their WebP crops can both be animated. A JPEG has the first frame.
-  return makePicture('resize', source, target.kind === 'u' && !jpeg, { width, height }, jpeg);
+  return makePicture('resize', source, { width, height }, target.kind === 'jpeg');
 }
 
 /** Fetches, resizes and encodes an allowlisted image, deduplicating concurrent requests. */

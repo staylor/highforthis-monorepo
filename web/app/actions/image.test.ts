@@ -4,10 +4,10 @@ import sharp from 'sharp';
 
 import { albumCoverPicture, artistArtworkPicture, videoPicture } from '#/ui/public/media.ts';
 
-import { parseImagePath, renderOptimizedImage, UseOriginal } from './image.ts';
+import { parseCropPath, parseImagePath, renderOptimizedImage, UseOriginal } from './image.ts';
 
 describe('parseImagePath', () => {
-  it('accepts allowlisted YouTube, Apple Music, and upload image paths', () => {
+  it('accepts allowlisted YouTube, Apple Music, and watch image paths', () => {
     assert.deepEqual(parseImagePath('/img/yt/nfwphs2wlBQ/sddefault/640.webp'), {
       kind: 'yt',
       id: 'nfwphs2wlBQ',
@@ -23,16 +23,10 @@ describe('parseImagePath', () => {
         path: 'image/thumb/Music115/v4/64/600x600bb.webp',
       }
     );
-    assert.deepEqual(parseImagePath('/img/u/220/2024/03/cover-300.jpg'), {
-      kind: 'u',
-      width: 220,
-      path: '2024/03/cover-300.jpg',
-    });
     assert.deepEqual(parseImagePath('/img/jpeg/440/2023/12/cover-640x640.webp'), {
-      kind: 'u',
+      kind: 'jpeg',
       width: 440,
       path: '2023/12/cover-640x640.webp',
-      jpeg: true,
     });
   });
 
@@ -77,16 +71,14 @@ describe('parseImagePath', () => {
       '/img/am/is1-ssl/64/image/thumb/a/2400x2400bb.webp',
       '/img/am/is1-ssl/64/image/thumb/a/64x6400bb.webp',
       '/img/am/is1-ssl/64/image/thumb/64x64bb/a.webp',
-      '/img/u/640/../etc/passwd',
-      '/img/u/640/2024/%2E%2E/cover.jpg',
-      '/img/u/640/2024/03%2Fother/cover.jpg',
-      '/img/u/640/2024/03/%00cover.jpg',
-      '/img/u/640/2024/03/%zz.jpg',
-      '/img/u/640/https://evil.example/a.jpg',
-      '/img/u/777/2024/03/cover.jpg',
-      '/img/u/0640/2024/03/cover.jpg',
-      '/img/jpeg/777/2024/03/cover.webp',
-      '/img/jpeg/640/2024/%2E%2E/cover.webp',
+      '/img/jpeg/640/../etc/passwd',
+      '/img/jpeg/640/2024/%2E%2E/cover.jpg',
+      '/img/jpeg/640/2024/03%2Fother/cover.jpg',
+      '/img/jpeg/640/2024/03/%00cover.jpg',
+      '/img/jpeg/640/2024/03/%zz.jpg',
+      '/img/jpeg/640/https://evil.example/a.jpg',
+      '/img/jpeg/777/2024/03/cover.jpg',
+      '/img/jpeg/0640/2024/03/cover.jpg',
       '/img/other/640/foo.webp',
     ]) {
       assert.equal(parseImagePath(bad), null, bad);
@@ -94,40 +86,26 @@ describe('parseImagePath', () => {
   });
 });
 
-describe('renderOptimizedImage', () => {
-  it('preserves the frames and timing of animated uploads and their WebP crops', async (t) => {
-    const frames = await Promise.all(
-      ['#f00', '#0f0', '#00f'].map((background) =>
-        sharp({ create: { width: 440, height: 300, channels: 3, background } })
-          .png()
-          .toBuffer()
-      )
-    );
-    const delay = [100, 200, 300];
-    const animated = sharp(frames, { join: { animated: true } });
-    const gif = await animated.clone().gif({ delay }).toBuffer();
-    const webp = await animated.webp({ delay }).toBuffer();
-    t.mock.method(globalThis, 'fetch', async (url: string) => {
-      const original = url.endsWith('.gif');
-      return new Response(new Uint8Array(original ? gif : webp), {
-        headers: { 'content-type': original ? 'image/gif' : 'image/webp' },
-      });
-    });
-
-    for (const file of ['dance.gif', 'dance-440x300.webp']) {
-      const target = parseImagePath(`/img/u/220/2026/12/${file}`)!;
-      const result = await renderOptimizedImage(target);
-      assert.ok(result);
-      const meta = await sharp(result).metadata();
-      assert.equal(meta.format, 'webp');
-      assert.equal(meta.width, 220);
-      assert.equal(meta.height, 150);
-      assert.equal(meta.pages, 3);
-      assert.deepEqual(meta.delay, delay);
+describe('parseCropPath', () => {
+  it('takes WebP and AVIF files under the uploads alone', () => {
+    assert.equal(parseCropPath('/img/u/2024/03/a-640x0.webp'), '2024/03/a-640x0.webp');
+    assert.equal(parseCropPath('/img/u/2024/03/a-640x0.avif'), '2024/03/a-640x0.avif');
+    for (const bad of [
+      '/img/u/2024/03/a.jpg',
+      '/img/u/2024/03/episode.mp3',
+      '/img/u/../secret.webp',
+      '/img/u/2024/%2E%2E/a.webp',
+      '/img/u/2024/03%2Fother/a.webp',
+      '/img/u/https://evil.example/a.webp',
+      '/img/jpeg/440/2024/03/a.webp',
+    ]) {
+      assert.equal(parseCropPath(bad), null, bad);
     }
   });
+});
 
-  it('fetches, resizes to WebP, and caches identical requests', async (t) => {
+describe('renderOptimizedImage', () => {
+  it('fetches, resizes, and caches identical requests', async (t) => {
     const png = await sharp({
       create: { width: 800, height: 600, channels: 3, background: { r: 229, g: 0, b: 130 } },
     })
@@ -140,11 +118,11 @@ describe('renderOptimizedImage', () => {
       return new Response(new Uint8Array(png), { headers: { 'content-type': 'image/png' } });
     });
 
-    const target = parseImagePath('/img/u/220/2026/12/test-image-cache-check.png')!;
+    const target = parseImagePath('/img/jpeg/220/2026/12/test-image-cache-check.png')!;
     const first = await renderOptimizedImage(target);
     assert.ok(first);
-    assert.equal(new TextDecoder().decode(first.subarray(8, 12)), 'WEBP');
     const meta = await sharp(first).metadata();
+    assert.equal(meta.format, 'jpeg');
     assert.equal(meta.width, 220);
     assert.equal(fetches, 1);
 
@@ -221,7 +199,7 @@ describe('renderOptimizedImage', () => {
       'fetch',
       async () => new Response(body, { headers: { 'content-type': 'image/png' } })
     );
-    const target = parseImagePath('/img/u/640/2026/12/oversized.png')!;
+    const target = parseImagePath('/img/jpeg/640/2026/12/oversized.png')!;
     await assert.rejects(renderOptimizedImage(target), UseOriginal);
     assert.equal(cancelled, true);
   });
@@ -233,7 +211,7 @@ describe('renderOptimizedImage', () => {
       return new Response('missing', { status: 404 });
     });
     const waiting = Array.from({ length: 110 }, (_, at) =>
-      renderOptimizedImage(parseImagePath(`/img/u/640/2026/12/waiting-${at}.jpg`)!)
+      renderOptimizedImage(parseImagePath(`/img/jpeg/640/2026/12/waiting-${at}.jpg`)!)
     );
     const video = parseImagePath('/img/yt/nfwphs2wlBQ/hqdefault/480.webp')!;
     await assert.rejects(renderOptimizedImage(video), (error: unknown) => {
@@ -247,7 +225,7 @@ describe('renderOptimizedImage', () => {
   });
 
   it('returns null for a missing file and rejects other upstream failures', async (t) => {
-    const missing = parseImagePath('/img/u/300/2026/12/missing-test.jpg')!;
+    const missing = parseImagePath('/img/jpeg/300/2026/12/missing-test.jpg')!;
     const artwork = parseImagePath('/img/am/is1-ssl/300/image/thumb/a/300x300bb.webp')!;
     t.mock.method(globalThis, 'fetch', async () => new Response('missing', { status: 404 }));
     assert.equal(await renderOptimizedImage(missing), null);
@@ -264,6 +242,8 @@ describe('renderOptimizedImage', () => {
       async () =>
         new Response('<html>not image</html>', { headers: { 'content-type': 'text/html' } })
     );
-    await assert.rejects(renderOptimizedImage(parseImagePath('/img/u/300/2026/12/html-test.jpg')!));
+    await assert.rejects(
+      renderOptimizedImage(parseImagePath('/img/jpeg/300/2026/12/html-test.jpg')!)
+    );
   });
 });

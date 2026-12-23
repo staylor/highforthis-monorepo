@@ -8,7 +8,7 @@ import { PostArtwork } from './post-artwork.tsx';
 
 function image(id: string, widths = [300, 640]) {
   return {
-    crops: widths.map((width) => ({ fileName: `${id}-${width}.jpg`, width })),
+    crops: widths.map((width) => ({ fileName: `${id}-${width}x0.jpg`, width })),
     destination: 'posts',
     id,
     fileName: id + '.jpg',
@@ -53,7 +53,7 @@ describe('PostArtwork', () => {
     data.editorState?.root?.children?.push({ album }, { album }, { album: null });
     const html = await renderToString(<PostArtwork post={data} seed="seed" variant="stack" />);
     assert.deepEqual(sources(html).sort(), [
-      '/img/u/220/posts/editor-1-300.jpg',
+      '/img/u/posts/editor-1-300x0.webp',
       'https://art.example/220x220.jpg',
     ]);
   });
@@ -70,14 +70,16 @@ describe('PostArtwork', () => {
     const data = post(0);
     data.featuredMedia = [image('cover', [])];
     const html = await renderToString(<PostArtwork post={data} seed="seed" variant="collage" />);
-    assert.deepEqual(sources(html), ['/img/u/640/posts/cover.jpg']);
+    assert.deepEqual(sources(html), [
+      'https://storage.googleapis.com/wonderboymusic/posts/cover.jpg',
+    ]);
   });
 
   it('falls back to featured media when the editor has no images', async () => {
     const html = await renderToString(
       <PostArtwork post={post(0)} seed="fallback-seed" variant="collage" />
     );
-    assert.equal(sources(html)[0], '/img/u/640/posts/featured-640.jpg');
+    assert.equal(sources(html)[0], '/img/u/posts/featured-640x0.webp');
   });
 
   it('uses 300-wide crops for small collage tiles, lazy-loads by default, and prioritizes when asked', async () => {
@@ -85,7 +87,7 @@ describe('PostArtwork', () => {
       <PostArtwork post={post(5)} seed="collage-seed" variant="collage" />
     );
     assert.ok(
-      sources(defaultHtml).every((src) => src.startsWith('/img/u/220/') && src.endsWith('-300.jpg'))
+      sources(defaultHtml).every((src) => src.startsWith('/img/u/') && src.endsWith('-300x0.webp'))
     );
     assert.equal(defaultHtml.match(/loading="lazy"/g)?.length, 5);
     assert.doesNotMatch(defaultHtml, /fetchpriority=/);
@@ -94,8 +96,8 @@ describe('PostArtwork', () => {
       <PostArtwork post={post(3)} seed="collage-seed" variant="collage" priority lazy={false} />
     );
     const [lead, ...rest] = sources(priorityHtml);
-    assert.ok(lead.startsWith('/img/u/640/') && lead.endsWith('-640.jpg'));
-    assert.ok(rest.every((src) => src.startsWith('/img/u/220/') && src.endsWith('-300.jpg')));
+    assert.ok(lead.startsWith('/img/u/') && lead.endsWith('-640x0.webp'));
+    assert.ok(rest.every((src) => src.startsWith('/img/u/') && src.endsWith('-300x0.webp')));
     assert.equal(priorityHtml.match(/fetchpriority="high"/g)?.length, 1);
     assert.doesNotMatch(priorityHtml, /loading="lazy"/);
   });

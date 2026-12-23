@@ -51,8 +51,10 @@ import { ArtistPage, artistQuery, VenuePage, venueQuery } from './entities/page.
 import { HomePage, homeQuery } from './home/page.tsx';
 import {
   imageCacheControl,
+  parseCropPath,
   parseImagePath,
   renderOptimizedImage,
+  sendCrop,
   UseOriginal,
   warmOptimizedImage,
 } from './image.ts';
@@ -317,7 +319,7 @@ export default createController(routes, {
         const image = uploadImage(venue.featuredMedia?.[0], name, site);
         const photo = venue.featuredMedia?.find((media) => 'crops' in media);
         const preloadSrc = photo
-          ? uploadImageUrl(photo.destination, cropFor(photo, 640).fileName, 640)
+          ? uploadImageUrl(photo.destination, cropFor(photo, 640).fileName)
           : point
             ? venueMapUrl(venue.slug, mapTheme, venue.mapPreviewPath)
             : undefined;
@@ -579,6 +581,8 @@ export default createController(routes, {
     },
 
     async image(context) {
+      const crop = parseCropPath(context.url.pathname);
+      if (crop) return sendCrop(crop);
       const target = parseImagePath(context.url.pathname);
       if (!target) {
         return new Response('Not Found', { status: 404 });
@@ -594,7 +598,7 @@ export default createController(routes, {
         return new Response(Buffer.from(picture), {
           headers: {
             'Cache-Control': imageCacheControl(target),
-            'Content-Type': target.kind === 'u' && target.jpeg ? 'image/jpeg' : 'image/webp',
+            'Content-Type': target.kind === 'jpeg' ? 'image/jpeg' : 'image/webp',
           },
         });
       } catch (error) {

@@ -1,4 +1,4 @@
-/** Widths the same-origin `/img/` optimizer accepts of an upload or of artwork. */
+/** Widths the same-origin `/img/` optimizer accepts of artwork, or of a JPEG for the watch. */
 export const ALLOWED_IMAGE_WIDTHS = new Set([
   44, 64, 80, 96, 160, 176, 220, 300, 320, 440, 450, 480, 525, 600, 640, 960, 1280,
 ]);
@@ -32,13 +32,18 @@ export function uploadUrl(destination: string, fileName: string, site?: string) 
   return site ? new URL(url, site).href : url;
 }
 
+/** A crop's file name, which ends with the size it was asked for, 0 being either side's own */
+const cropFile = /-\d+x\d+\.(?:jpe?g|png|gif|webp|avif)$/i;
+
 /**
- * Same-origin WebP-optimized URL for an uploaded image when uploads live on an external origin
- * (such as GCS). Falls back to `uploadUrl` for relative mounts or unallowlisted widths.
+ * A crop as the site sends it, from this origin (`/img/u/` in actions/image.ts). The CMS makes
+ * crops in WebP, or AVIF from an AVIF. Beside an older one, which kept its upload's format, there's
+ * a WebP of the same name (graphql/src/uploads/webpCrops.ts). A picture with no crops is sent as it
+ * was uploaded, and so is everything from a relative mount.
  */
-export const uploadImageUrl = (destination: string, fileName: string, width: number) =>
-  ALLOWED_IMAGE_WIDTHS.has(width) && /^https?:\/\//.test(uploadsBase())
-    ? `/img/u/${width}/${uploadPath(destination, fileName)}`
+export const uploadImageUrl = (destination: string, fileName: string) =>
+  cropFile.test(fileName) && /^https?:\/\//.test(uploadsBase())
+    ? `/img/u/${uploadPath(destination, fileName.replace(/\.(?:jpe?g|png|gif)$/i, '.webp'))}`
     : uploadUrl(destination, fileName);
 
 const youtubeThumbnail = /^https:\/\/i\.ytimg\.com\/vi\/([A-Za-z0-9_-]{11})\/(\w+)\.jpg$/;

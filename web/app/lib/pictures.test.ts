@@ -71,7 +71,7 @@ describe('makePicture', () => {
 
   it("says why a picture can't be made, and goes on with the others", async () => {
     const resize = (length: number) =>
-      makePicture('resize', new Uint8Array(length), false, { width: 8 }).catch(String);
+      makePicture('resize', new Uint8Array(length), { width: 8 }).catch(String);
     const [empty, broken, png] = await Promise.all([resize(0), resize(8), card()]);
     assert.match(String(empty), /empty/);
     assert.match(String(broken), /unsupported image format/);
