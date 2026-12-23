@@ -33,7 +33,11 @@ async function expectAccessible(page: Page, label: string) {
   expect(summary, `Accessibility violations on ${label}`).toEqual([]);
 }
 
-/** Picks one seeded detail path of each kind from /sitemap.xml. */
+/**
+ * Picks one seeded detail path of each kind from /sitemap.xml. Other tests add and delete pages while
+ * these are visited, so it's never one of theirs: the sitemap has the newest shows, posts and episodes
+ * first, so the last of a kind is the seed's, and the slugs the tests make start with "e2e-".
+ */
 async function sampleDetailPaths(xml: string) {
   const prefixes = ['/post/', '/artist/', '/venue/', '/video/', '/podcast/', '/shows/'] as const;
   const skip = ['/shows/calendar', '/shows/history', '/shows/map', '/shows/stats'];
@@ -44,7 +48,7 @@ async function sampleDetailPaths(xml: string) {
     const { pathname } = new URL(loc);
     if (skip.some((excluded) => pathname.startsWith(excluded))) continue;
     const match = prefixes.find((prefix) => pathname.startsWith(prefix) && pathname !== prefix);
-    if (match && !picked.has(match)) {
+    if (match && !pathname.startsWith(`${match}e2e-`)) {
       picked.set(match, pathname);
     }
   }
