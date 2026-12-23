@@ -6,7 +6,6 @@ import { viewOf } from '@highforthis/shared/areas';
 import { SHOWS_MAP_FRAMES, showsMapFrames } from '@highforthis/shared/shows-map';
 import { calendarDate } from '@highforthis/shared/time';
 
-import { venueMapUrl } from '#/actions/venue-map.ts';
 import {
   inLocale,
   LANGUAGE_NAMES,
@@ -484,40 +483,18 @@ describe('search', () => {
 });
 
 describe("the watch app's pictures", () => {
-  it("makes a JPEG of an upload's first frame for the watch", async (t) => {
-    const { default: sharp } = await import('sharp');
-    const frames = ['#f00', '#00f'].map((background) =>
-      sharp({ create: { width: 300, height: 200, channels: 3, background } })
-        .png()
-        .toBuffer()
-    );
-    const webp = await sharp(await Promise.all(frames), { join: { animated: true } })
-      .webp()
-      .toBuffer();
-    t.mock.method(
+  it('are the JPEGs the CMS saved beside the crops the watch asks for', async (t) => {
+    const stored = new Uint8Array([0xff, 0xd8]);
+    const fetched = t.mock.method(
       globalThis,
       'fetch',
-      async () => new Response(new Uint8Array(webp), { headers: { 'content-type': 'image/webp' } })
+      async () => new Response(stored, { headers: { 'content-type': 'image/jpeg' } })
     );
-    const response = await router.fetch(new URL('/img/jpeg/440/2026/12/watch.webp', origin));
+    const response = await router.fetch(new URL('/img/jpeg/440/2026/12/watch-640x0.webp', origin));
     assert.equal(response.headers.get('content-type'), 'image/jpeg');
-    const { format, width, height } = await sharp(await response.arrayBuffer()).metadata();
-    assert.deepEqual({ format, width, height }, { format: 'jpeg', width: 300, height: 200 });
-  });
-
-  it('sends the watch to the original upload when it is too large to convert', async (t) => {
-    t.mock.method(
-      globalThis,
-      'fetch',
-      async () =>
-        new Response('image', {
-          headers: { 'content-type': 'image/gif', 'content-length': String(11 * 1024 * 1024) },
-        })
-    );
-    const response = await router.fetch(new URL('/img/jpeg/440/2026/12/large.gif', origin));
-    assert.equal(response.status, 302);
-    assert.equal(response.headers.get('location'), `${storage}/2026/12/large.gif`);
-    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.equal(response.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+    assert.deepEqual(new Uint8Array(await response.arrayBuffer()), stored);
+    assert.equal(fetched.mock.calls[0].arguments[0], `${storage}/2026/12/watch-640x0-440w.jpg`);
   });
 });
 
@@ -933,6 +910,7 @@ describe('artists and venues', () => {
       streetAddress: '6 Delancey St',
       website: 'https://boweryballroom.com',
       coordinates: { latitude: 40.72, longitude: -73.99 },
+      mapPreviewPath: 'maps/venue/v1/40.72000,-73.99000',
       featuredMedia: [
         {
           id: 'm2',
@@ -954,7 +932,7 @@ describe('artists and venues', () => {
     assert.doesNotMatch(html, /maps\.googleapis\.com/);
     assert.match(
       html,
-      /<img [^>]*src="\/maps\/venue\/bowery-ballroom\/light\.webp"[^>]*width="300" height="300" alt="Map of Bowery Ballroom"/
+      /<img [^>]*src="[^"]+\/maps\/venue\/v1\/40\.72000%2C-73\.99000\/light\.webp"[^>]*width="300" height="300" alt="Map of Bowery Ballroom"/
     );
     assert.equal(link(html, 'https://openmaptiles.org/'), '© OpenMapTiles');
     assert.equal(
@@ -1096,7 +1074,8 @@ describe('artists and venues', () => {
   });
 
   it("starts a venue's map in the dark for a reader whose last page was", async (t) => {
-    const venue = { ...bowery, coordinates: { latitude: 40.72, longitude: -73.99 } };
+    const coordinates = { latitude: 40.72, longitude: -73.99 };
+    const venue = { ...bowery, coordinates, mapPreviewPath: 'maps/venue/v1/40.72000,-73.99000' };
     stubGraphQL(t, { App, Venue: { venue, shows: null, attended: null } });
     const path = routes.venue.href({ slug: bowery.slug });
     // What the browser is sent for: the map that opens a page without a picture, and its preload
@@ -1116,10 +1095,10 @@ describe('artists and venues', () => {
     assert.deepEqual(sent(await dark.text()), ['link: dark', 'img: dark']);
   });
 
-  it('preloads and shows a stored preview directly and redirects the old fallback URL', async (t) => {
+  it("preloads and shows the stored picture of a venue's map", async (t) => {
     const coordinates = { latitude: 40.75, longitude: -73.99 };
     const venue = { ...bowery, coordinates, mapPreviewPath: 'maps/venue/v1/40.75000,-73.99000' };
-    stubGraphQL(t, { App, Venue: { venue, shows: null, attended: null }, VenueMap: { venue } });
+    stubGraphQL(t, { App, Venue: { venue, shows: null, attended: null } });
     const path = routes.venue.href({ slug: venue.slug });
     const base = `${storage}/maps/venue/v1/40.75000%2C-73.99000`;
     for (const theme of ['light', 'dark']) {
@@ -1129,61 +1108,16 @@ describe('artists and venues', () => {
       const url = `${base}/${theme}.webp`;
       assert.ok(html.includes(`rel="preload" as="image" href="${url}"`));
       assert.ok(html.includes(`<img src="${url}"`));
-      assert.ok(!html.includes('/maps/venue/bowery-ballroom/'));
     }
-    const fallback = new URL(venueMapUrl(venue.slug, 'light'), origin);
-    const redirect = await router.fetch(fallback);
-    assert.equal(redirect.status, 302);
-    assert.equal(redirect.headers.get('location'), `${base}/light.webp`);
   });
 
-  it('serves a 600x600 WebP venue map preview and rejects unknown themes or unplaced venues', async (t) => {
-    const emptyStyle = {
-      version: 8,
-      sources: {},
-      layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#f5f5f5' } }],
-    };
-    let draws = 0;
-    t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      if (url.startsWith('https://tiles.openfreemap.org/styles/')) {
-        draws++;
-        return Response.json(emptyStyle);
-      }
-      const operation: Operation = JSON.parse(String(init?.body));
-      if (operation.operationName === 'VenueMap') {
-        const slug = operation.variables.slug;
-        if (slug === 'bowery-ballroom') {
-          return Response.json({
-            data: { venue: { coordinates: { latitude: 40.72, longitude: -73.99 } } },
-          });
-        }
-        return Response.json({
-          data: { venue: slug === 'unplaced' ? { coordinates: null } : null },
-        });
-      }
-      return Response.json({ data: {} });
-    });
-
-    const badTheme = await router.fetch(new URL('/maps/venue/bowery-ballroom/sepia.webp', origin));
-    assert.equal(badTheme.status, 404);
-    const missing = await router.fetch(new URL('/maps/venue/nope/light.webp', origin));
-    assert.equal(missing.status, 404);
-    const unplaced = await router.fetch(new URL('/maps/venue/unplaced/light.webp', origin));
-    assert.equal(unplaced.status, 404);
-
-    const draw = () => router.fetch(new URL('/maps/venue/bowery-ballroom/light.webp', origin));
-    const response = await draw();
-    assert.equal(response.status, 200);
-    assert.equal(response.headers.get('content-type'), 'image/webp');
-    assert.equal(response.headers.get('cache-control'), 'public, max-age=300');
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    // WebP files begin with "RIFF" ... "WEBP"
-    assert.equal(new TextDecoder().decode(bytes.subarray(0, 4)), 'RIFF');
-    assert.equal(new TextDecoder().decode(bytes.subarray(8, 12)), 'WEBP');
-    // It's kept for the next one who asks
-    assert.deepEqual(new Uint8Array(await (await draw()).arrayBuffer()), bytes);
-    assert.equal(draws, 1);
+  it("links to the maps app alone until a venue's map has its picture", async (t) => {
+    const coordinates = { latitude: 40.75, longitude: -73.99 };
+    const venue = { ...bowery, coordinates, mapPreviewPath: null };
+    stubGraphQL(t, { App, Venue: { venue, shows: null, attended: null } });
+    const { html } = await page(routes.venue.href({ slug: venue.slug }));
+    assert.match(html, /maps\.apple\.com/);
+    assert.doesNotMatch(html, /alt="Map of|rel="preload" as="image"/);
   });
 
   it("renders the 404 page for an artist or a venue that doesn't exist", async (t) => {
@@ -1507,14 +1441,14 @@ describe('the map', () => {
     assert.match(link(html, '/venue/sphere') ?? '', /Sphere/);
     // A button for each area, the static preview picture, and what the browser draws the map with
     assert.match(textOf(html), /New York \(2\) Las Vegas \(1\)/);
-    assert.match(html, /<img [^>]*src="\/maps\/shows\/desktop\/light\.avif\?h=[^"&]+&amp;v=2"/);
+    assert.match(html, /<img [^>]*src="\/maps\/shows\/desktop\/light\.avif"/);
     // Each screen has its own frame's picture, and is sent no other ahead
     const frames = Object.entries(showsMapFrames).map(([frame, { media }]) => [
       frame,
       media.replaceAll('<', '&lt;').replaceAll('>', '&gt;'),
     ]);
     const sources = html.matchAll(
-      /<source media="([^"]+)" srcset="\/maps\/shows\/(\w+)\/light\.avif\?h=[^"&]+&amp;v=2 2x"/g
+      /<source media="([^"]+)" srcset="\/maps\/shows\/(\w+)\/light\.avif 2x"/g
     );
     assert.deepEqual(
       Array.from(sources, ([, media, frame]) => [frame, media]),
@@ -1559,100 +1493,35 @@ describe('the map', () => {
     stubGraphQL(t, { App, ShowsMap });
     const path = routes.shows.map.href();
     const light = (await page(path)).html;
-    assert.match(light, /rel="preload" as="image" href="\/maps\/shows\/phone\/light\.avif\?/);
-    assert.match(light, /<img [^>]*src="\/maps\/shows\/desktop\/light\.avif\?/);
+    assert.match(light, /rel="preload" as="image" href="\/maps\/shows\/phone\/light\.avif"/);
+    assert.match(light, /<img [^>]*src="\/maps\/shows\/desktop\/light\.avif"/);
 
     const dark = await router.fetch(
       new Request(new URL(path, origin), { headers: { cookie: 'darkMode=1' } })
     );
     const darkHtml = await dark.text();
-    assert.match(darkHtml, /rel="preload" as="image" href="\/maps\/shows\/phone\/dark\.avif\?/);
-    assert.match(darkHtml, /<img [^>]*src="\/maps\/shows\/desktop\/dark\.avif\?/);
+    assert.match(darkHtml, /rel="preload" as="image" href="\/maps\/shows\/phone\/dark\.avif"/);
+    assert.match(darkHtml, /<img [^>]*src="\/maps\/shows\/desktop\/dark\.avif"/);
   });
 
-  it('serves AVIF shows map previews and rejects unknown frames, themes, or empty maps', async (t) => {
-    const emptyStyle = {
-      version: 8,
-      glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
-      sources: {},
-      layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#f5f5f5' } }],
-    };
-    let lookups = 0;
-    t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      if (url.startsWith('https://tiles.openfreemap.org/styles/')) {
-        return Response.json(emptyStyle);
-      }
-      if (url.startsWith('https://tiles.openfreemap.org/fonts/')) {
-        return new Response(new Uint8Array());
-      }
-      const operation: Operation = JSON.parse(String(init?.body));
-      if (operation.operationName === 'ShowsMap') {
-        lookups++;
-        return Response.json({ data: ShowsMap });
-      }
-      if (operation.operationName === 'App') {
-        return Response.json({ data: App });
-      }
-      return Response.json({ data: {} });
-    });
+  it("sends the map's stored pictures, for as long as they're likely to be of the shows", async (t) => {
+    const stored = new Uint8Array([1, 2, 3]);
+    const fetched = t.mock.method(
+      globalThis,
+      'fetch',
+      async () => new Response(stored, { headers: { 'content-type': 'image/avif' } })
+    );
+    const path = routes.showsMap.href({ frame: 'tablet', theme: 'light' });
+    const response = await router.fetch(new URL(path, origin));
+    assert.equal(response.headers.get('content-type'), 'image/avif');
+    assert.equal(response.headers.get('cache-control'), 'public, max-age=300');
+    assert.deepEqual(new Uint8Array(await response.arrayBuffer()), stored);
+    assert.equal(fetched.mock.calls[0].arguments[0], `${storage}/maps/shows/tablet/light.avif`);
 
-    assert.equal((await router.fetch(new URL('/maps/shows/huge/light.avif', origin))).status, 404);
-    assert.equal((await router.fetch(new URL('/maps/shows/phone/sepia.avif', origin))).status, 404);
-
-    const { html } = await page(routes.shows.map.href());
-    const match = html.match(/src="(\/maps\/shows\/desktop\/light\.avif\?h=[^"&]+&amp;v=2)"/);
-    assert.ok(match);
-    const previewPath = match[1].replaceAll('&amp;', '&');
-
-    // The first draws it, and the next has the one that's kept without looking the shows up
-    await router.fetch(new URL(previewPath, origin));
-    const lookupsAfterDrawing = lookups;
-    const cached = await router.fetch(new URL(previewPath, origin));
-    assert.equal(cached.status, 200);
-    assert.equal(cached.headers.get('content-type'), 'image/avif');
-    assert.equal(cached.headers.get('cache-control'), 'public, max-age=31536000, immutable');
-    assert.equal(lookups, lookupsAfterDrawing);
-    const bytes = new Uint8Array(await cached.arrayBuffer());
-    assert.equal(new TextDecoder().decode(bytes.subarray(4, 12)), 'ftypavif');
-
-    // A request without a hash looks up current shows and caches briefly
-    const unhashed = await router.fetch(new URL('/maps/shows/phone/dark.avif', origin));
-    assert.equal(unhashed.status, 200);
-    assert.equal(unhashed.headers.get('cache-control'), 'public, max-age=300');
-    assert.equal(lookups, lookupsAfterDrawing + 1);
-
-    // A new drawing of the same pins cannot be cached for a year under an older version.
-    const previous = new URL(previewPath, origin);
-    previous.searchParams.set('v', '1');
-    const outdated = await router.fetch(previous);
-    assert.equal(outdated.status, 200);
-    assert.equal(outdated.headers.get('cache-control'), 'public, max-age=300');
-  });
-
-  // On a server that has no fonts of its own, each letter would be an empty box
-  it("draws the shows map's words in the site's font", async (t) => {
-    const keys = ['FONTCONFIG_FILE', 'PANGOCAIRO_BACKEND'] as const;
-    const saved = keys.map((key) => [key, process.env[key]] as const);
-    t.after(() => {
-      for (const [key, value] of saved) {
-        if (value === undefined) delete process.env[key];
-        else process.env[key] = value;
-      }
-    });
-    for (const key of keys) delete process.env[key];
-    t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
-      if (String(input).startsWith('https://tiles.openfreemap.org/styles/')) {
-        return Response.json({ version: 8, sources: {}, layers: [] });
-      }
-      const operation: Operation = JSON.parse(String(init?.body));
-      return Response.json({ data: operation.operationName === 'ShowsMap' ? ShowsMap : {} });
-    });
-
-    const response = await router.fetch(new URL('/maps/shows/phone/light.avif', origin));
-    assert.equal(response.status, 200);
-    assert.match(process.env.FONTCONFIG_FILE ?? '', /\/og-fonts\/fonts\.conf$/);
-    assert.equal(process.env.PANGOCAIRO_BACKEND, 'fontconfig');
+    for (const bad of ['/maps/shows/huge/light.avif', '/maps/shows/phone/sepia.avif']) {
+      assert.equal((await router.fetch(new URL(bad, origin))).status, 404, bad);
+    }
+    assert.equal(fetched.mock.calls.length, 1);
   });
 
   it("is in the page's language", async (t) => {

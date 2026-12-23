@@ -3,7 +3,7 @@ import { css, type Handle } from 'remix/component';
 
 import { pointOf } from '@highforthis/shared/areas';
 
-import { venueMapUrl } from '#/actions/venue-map.ts';
+import { venueMapPictures } from '#/actions/venue-map.ts';
 import { FORMATS } from '#/lib/locales.ts';
 import { mapLibrary, mapWords } from '#/lib/maplibre-bundle.ts';
 import { mapsLink } from '#/lib/maps-link.ts';
@@ -253,10 +253,7 @@ export function VenuePage(
               library={mapLibrary}
               latitude={point.latitude}
               longitude={point.longitude}
-              preview={{
-                light: venueMapUrl(venue.slug, 'light', venue.mapPreviewPath),
-                dark: venueMapUrl(venue.slug, 'dark', venue.mapPreviewPath),
-              }}
+              preview={venueMapPictures(venue)}
               dark={handle.props.dark}
               priority={firstImage}
               mapsUrl={mapsLink(

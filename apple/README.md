@@ -37,7 +37,7 @@ The app finds its servers in three build settings, which reach the code through 
 | ------------------ | ------------------------------------------------------------------------------------------------- |
 | `GRAPHQL_ENDPOINT` | `https://graphql.highforthis.com/graphql`                                                         |
 | `UPLOADS_URL`      | `https://storage.googleapis.com/wonderboymusic`, the bucket where the CMS stores images and audio |
-| `SITE_URL`         | `https://highforthis.com`, which makes the watch JPEGs of WebP and AVIF pictures                  |
+| `SITE_URL`         | `https://highforthis.com`, which sends the watch JPEGs of WebP and AVIF pictures                  |
 
 To run the app against another server, override them, for example `xcodebuild … GRAPHQL_ENDPOINT=https://staging.example.com/graphql`.
 

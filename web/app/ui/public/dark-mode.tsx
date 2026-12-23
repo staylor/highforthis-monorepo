@@ -17,7 +17,7 @@ const chosen = () => Boolean(storage((store) => store.getItem(STORAGE_KEY)));
 
 /**
  * The choice is kept where only the browser sees it, so a cookie tells the server as well, for
- * what it draws by theme: a venue page starts with the map the reader will see.
+ * what it sends by theme: a venue page starts with the map the reader will see.
  */
 function tellServer(dark: boolean) {
   const told = document.cookie.split('; ').includes(`${STORAGE_KEY}=1`);

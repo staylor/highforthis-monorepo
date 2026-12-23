@@ -40,7 +40,7 @@ describe('DarkMode', () => {
     assert.ok(document.documentElement.classList.contains('dark'));
     assert.equal(localStorage.getItem('darkMode'), '1');
     assert.equal(input.checked, true);
-    // The server draws a venue's map for the theme, and can only be told with a cookie
+    // The server sends a venue's map in the theme, and can only be told with a cookie
     assert.equal(serverTold(), true);
 
     await act(() => input.click());

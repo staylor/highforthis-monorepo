@@ -132,7 +132,7 @@ const frame = css({
 });
 
 /**
- * A map that starts as a picture the server drew, without any of MapLibre, which takes its place
+ * A map that starts as a picture GraphQL drew, without any of MapLibre, which takes its place
  * once the reader goes to use the map.
  */
 export function previewedMap(
@@ -248,7 +248,7 @@ export function previewedMap(
     handle.update();
   }
 
-  // The server's picture can fail before the page's scripts are here to hear of it
+  // The picture can fail before the page's scripts are here to hear of it
   const checkPreview = ref((node) => {
     const picture = node as HTMLImageElement;
     // If the page's theme disagrees with the server's guess, watchPage swaps the preview instead

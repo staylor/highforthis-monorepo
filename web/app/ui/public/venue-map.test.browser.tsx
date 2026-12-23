@@ -35,13 +35,14 @@ const venueMap = (
     latitude?: number;
     longitude?: number;
     dark?: boolean;
+    pictures?: boolean;
   } = {}
 ) => (
   <VenueMap
     library={{ ...library, script: props.script ?? library.script }}
     latitude={props.latitude ?? 40.72}
     longitude={props.longitude ?? -73.99}
-    preview={{ light: blankPreview, dark: darkPreview }}
+    preview={props.pictures === false ? undefined : { light: blankPreview, dark: darkPreview }}
     dark={props.dark}
     mapsUrl={mapsUrl}
     words={{ ...words, map: props.label ?? words.map }}
@@ -49,7 +50,7 @@ const venueMap = (
 );
 
 describe('VenueMap', () => {
-  it('shows the server-rendered preview until the map is gone to, then seamlessly upgrades to MapLibre', async (t) => {
+  it('shows the preview until the map is gone to, then seamlessly upgrades to MapLibre', async (t) => {
     const view = renderMap(t, venueMap());
     assert.equal(asked(view), false);
     const img = view.$('img') as HTMLImageElement;
@@ -146,8 +147,20 @@ describe('VenueMap', () => {
     assert.equal(asked(view), false);
   });
 
+  it('has only the link for a venue whose map has no pictures yet', async (t) => {
+    const view = renderMap(t, venueMap({ pictures: false }));
+    await view.act(() => {});
+    assert.equal(view.$('img'), null);
+    assert.equal(view.$('a[href*="openstreetmap"]'), null);
+    assert.equal(view.$(`a[href="${mapsUrl}"]`)?.textContent, 'Open in Maps →');
+    document.documentElement.classList.add('dark');
+    await rested();
+    assert.equal(view.$('img'), null);
+    assert.equal(asked(view), false);
+  });
+
   it("hides the map when its preview had failed before the page's scripts were there", async (t) => {
-    // As the server's picture is when the browser was refused it before the page hydrated
+    // As the picture is when the browser was refused it before the page hydrated
     const { complete, naturalWidth } = Object.getOwnPropertyDescriptors(HTMLImageElement.prototype);
     Object.defineProperties(HTMLImageElement.prototype, {
       complete: { ...complete, get: () => true },

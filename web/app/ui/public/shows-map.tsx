@@ -30,7 +30,7 @@ interface ShowsMapProps {
   venues: MapVenue[];
   /** The parts of the country to go between, and where from. The map opens at the first. */
   areas: { label: string; views: Record<ShowsMapFrame, MapView> }[];
-  /** The server's pictures of the first area, which the page has until MapLibre has drawn it */
+  /** The CMS's pictures of the first area, which the page has until MapLibre has drawn it */
   preview: Record<'light' | 'dark', Record<ShowsMapFrame, string>>;
   dark?: boolean;
   words: MapWords & { areas: string; failed: string };
@@ -163,8 +163,8 @@ const previewImage = css({
 const failure = css({ ...text.sm, color: 'var(--muted)' });
 
 /**
- * The venues with shows coming up, each a pin with how many it has. It starts as a picture the
- * server drew, without any of MapLibre, which takes its place once the reader goes to use the map or
+ * The venues with shows coming up, each a pin with how many it has. It starts as a picture that
+ * GraphQL drew, without any of MapLibre, which takes its place once the reader goes to use the map or
  * picks an area. MapLibre draws the same pins (shared/src/shows-map.ts) from the same place, so nothing
  * moves when it does.
  * The pins are drawn on a canvas, which a keyboard or screen reader can't get at, so the page lists

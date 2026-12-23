@@ -66,7 +66,7 @@ export const showsMapFrames = {
   desktop: { width: 1232, height: 540 },
 };
 
-/** Blank previews of the shows map, at the sizes the server draws, without needing the map's site */
+/** Blank previews of the shows map, at the sizes GraphQL draws, without needing the map's site */
 export async function stubShowsPreview(page: Page) {
   await page.route('**/maps/shows/*/*', (route) => {
     const frame = new URL(route.request().url()).pathname.split('/').at(-2);

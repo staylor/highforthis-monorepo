@@ -117,7 +117,7 @@ Saving a venue in production draws the map at its coordinates (`src/jobs/venue-m
 
 Each location has a `light.webp` and a `dark.webp` under `maps/venue/v<version>/<latitude>,<longitude>/`. Coordinates are rounded to five decimal places, so venues at the same location share previews. Images are immutable. Bump `VENUE_MAP_VERSION` in `shared/src/venue-map.ts` when changing how they're drawn: each venue keeps its old preview until the new one is saved.
 
-GraphQL answers null for a venue without a preview, or whose preview is of somewhere it has moved from, and [web](../web/README.md) draws one itself.
+GraphQL answers null for a venue without a preview, or whose preview is of somewhere it has moved from. Until it has one, its page on the [site](../web/README.md) has a link to the maps app and no map.
 
 ## Shows map
 
