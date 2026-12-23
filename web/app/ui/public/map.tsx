@@ -2,6 +2,8 @@ import type * as MapLibreModule from 'maplibre-gl';
 import type { CameraOptions, Map as MapLibreMap } from 'maplibre-gl';
 import { css, on, ref, type Handle, type MixInput, type RemixNode } from 'remix/component';
 
+import { styleFor } from '@highforthis/shared/map-style';
+
 import { text, type Styles } from './styles.ts';
 
 type MapLibre = typeof MapLibreModule;
@@ -34,13 +36,7 @@ interface PreviewedMapProps {
   words: MapWords;
 }
 
-// OpenFreeMap's, which need no key
-const STYLES = 'https://tiles.openfreemap.org/styles';
-
-export const PINK = '#c20070';
-
 export const isDark = () => document.documentElement.classList.contains('dark');
-export const styleFor = (dark: boolean) => `${STYLES}/${dark ? 'dark' : 'positron'}`;
 
 function mapLocale(words: MapWords) {
   return {

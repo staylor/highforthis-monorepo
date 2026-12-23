@@ -4,6 +4,14 @@ import * as assert from 'remix/assert';
 import { describe, it } from 'remix/test';
 
 import {
+  pinLayers,
+  SHOWS_MAP_FRAMES,
+  showsMapFrames,
+  type MapView,
+  type ShowsMapFrame,
+} from '@highforthis/shared/shows-map';
+
+import {
   asked,
   callsTo,
   drawnMap,
@@ -16,13 +24,6 @@ import {
   rested,
   until,
 } from './map.fixtures.ts';
-import {
-  pinLayers,
-  SHOWS_MAP_FRAMES,
-  showsMapFrames,
-  type MapView,
-  type ShowsMapFrame,
-} from './shows-map-pins.ts';
 import { ShowsMap } from './shows-map.tsx';
 
 const inEachFrame = <T,>(of: (frame: ShowsMapFrame) => T) =>

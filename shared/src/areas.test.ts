@@ -1,7 +1,7 @@
-import * as assert from 'remix/assert';
-import { describe, it } from 'remix/test';
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 
-import { areasOf } from './areas.ts';
+import { areasOf, showsMapSnapshot } from './areas.ts';
 
 const venue = (name: string, city: string | null, at: [number, number] | null, shows = 1) => ({
   name,
@@ -67,5 +67,19 @@ describe('areasOf', () => {
     assert.equal(area.bounds, undefined);
     assert.equal(areasOf([venue('Here', null, null), venue('There', null, null)]).length, 2);
     assert.deepEqual(areasOf([]), []);
+  });
+});
+
+describe('showsMapSnapshot', () => {
+  it('has the pins on the map, and opens at the first area that is on it', () => {
+    const unplaced = venue('The Basement', 'Las Vegas', null);
+    assert.deepEqual(showsMapSnapshot([unplaced, sphere, garden]), {
+      bounds: [-115.162, 36.1211, -115.162, 36.1211],
+      pins: [
+        { name: 'Sphere', latitude: 36.1211, longitude: -115.162, shows: 21 },
+        { name: 'Madison Square Garden', latitude: 40.7506, longitude: -73.9935, shows: 9 },
+      ],
+    });
+    assert.equal(showsMapSnapshot([unplaced]), undefined);
   });
 });

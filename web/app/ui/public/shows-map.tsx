@@ -1,7 +1,6 @@
 import type { GeoJSONSource, Map as MapLibreMap, MapLayerMouseEvent } from 'maplibre-gl';
 import { clientEntry, css, on, type Handle } from 'remix/component';
 
-import { isDark, mapBox, previewedMap, type MapLibrary, type MapWords } from './map.tsx';
 import {
   pinClusters,
   pinFeatures,
@@ -11,7 +10,9 @@ import {
   showsMapFrames,
   type MapView,
   type ShowsMapFrame,
-} from './shows-map-pins.ts';
+} from '@highforthis/shared/shows-map';
+
+import { isDark, mapBox, previewedMap, type MapLibrary, type MapWords } from './map.tsx';
 import { merge, quietButton, text, type Styles } from './styles.ts';
 
 /** A venue's pin, and what it opens */
@@ -164,7 +165,7 @@ const failure = css({ ...text.sm, color: 'var(--muted)' });
 /**
  * The venues with shows coming up, each a pin with how many it has. It starts as a picture the
  * server drew, without any of MapLibre, which takes its place once the reader goes to use the map or
- * picks an area. MapLibre draws the same pins (shows-map-pins.ts) from the same place, so nothing
+ * picks an area. MapLibre draws the same pins (shared/src/shows-map.ts) from the same place, so nothing
  * moves when it does.
  * The pins are drawn on a canvas, which a keyboard or screen reader can't get at, so the page lists
  * the same venues under it.

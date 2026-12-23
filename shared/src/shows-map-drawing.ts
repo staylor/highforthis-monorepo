@@ -1,55 +1,29 @@
+import { fork } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
 import { Supercluster } from '@maplibre/geojson-vt';
 import type { SVGMapRendererOptions } from '@versatiles/svg-renderer';
 
-import type { MapTheme } from '@highforthis/shared/venue-map';
-
-import { styleFor } from '#/ui/public/map.tsx';
+import { viewOf, WORLD, type ShowsMapSnapshot } from './areas.ts';
+import { styleFor, type MapTheme } from './map-style.ts';
 import {
   pinClusters,
   pinFeatures,
   pinLayers,
+  SHOWS_MAP_FRAMES,
   showsMapFrames,
   type MapView,
   type ShowsMapFrame,
   type ShowsMapPin,
-} from '#/ui/public/shows-map-pins.ts';
+} from './shows-map.ts';
 
-/** West, south, east and north */
-export type MapBounds = readonly [west: number, south: number, east: number, north: number];
 type Style = SVGMapRendererOptions['style'];
 
 const SOURCE = 'venues';
-/** The width of the world at zoom 0, in pixels, as MapLibre has it */
-const WORLD = 512;
-const MAX_ZOOM = 13;
-/**
- * Room around the middles of the pins: at the sides for half of a venue's name, above for half of a
- * pin, and below for a name and the map's credits.
- */
-const MARGIN = { side: 44, top: 40, bottom: 72 };
 const FETCH_TIMEOUT_MS = 10_000;
 
-/** How far down the world a latitude is, from 0 to 1 */
-function mercatorY(latitude: number) {
-  const sin = Math.sin((latitude * Math.PI) / 180);
-  return 0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI);
-}
-
-const latitudeAt = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
-
-/** Where to look from to have all of `bounds` in a frame, however narrow the page makes it */
-export function viewOf([west, south, east, north]: MapBounds, frame: ShowsMapFrame): MapView {
-  const { narrowest, height } = showsMapFrames[frame];
-  const [top, bottom] = [mercatorY(north), mercatorY(south)];
-  // Dividing by the nothing between a single venue's edges leaves it to the furthest zoom in
-  const zoom = Math.min(
-    MAX_ZOOM,
-    Math.log2((narrowest - MARGIN.side * 2) / (((east - west) / 360) * WORLD)),
-    Math.log2((height - MARGIN.top - MARGIN.bottom) / ((bottom - top) * WORLD))
-  );
-  const lower = (MARGIN.bottom - MARGIN.top) / 2 / (WORLD * 2 ** zoom);
-  return { center: [(west + east) / 2, latitudeAt((top + bottom) / 2 + lower)], zoom };
-}
+/** Raise it when the drawing changes, so that the saved pictures are drawn again. */
+export const SHOWS_MAP_VERSION = 1;
 
 /** The pins there are at a zoom, put together as MapLibre does it: by the same code */
 export function clustersAt(pins: readonly ShowsMapPin[], zoom: number) {
@@ -143,4 +117,44 @@ export async function drawShowsMap(
   return sharp(Buffer.from(strokes), { density: 144 })
     .avif({ quality: 50, chromaSubsampling: '4:4:4', effort: 3 })
     .toBuffer();
+}
+
+export interface ShowsMapPicture {
+  frame: ShowsMapFrame;
+  theme: MapTheme;
+  avif: Uint8Array;
+}
+
+/**
+ * Draws the map for each of its frames, in light and dark. It's in a process of its own, as sharp and
+ * the renderer keep the hundreds of megabytes they take for as long as theirs runs.
+ */
+export function drawShowsMaps(snapshot: ShowsMapSnapshot, signal?: AbortSignal) {
+  const { promise, resolve, reject } = Promise.withResolvers<ShowsMapPicture[]>();
+  const child = fork(fileURLToPath(import.meta.url), {
+    execArgv: [],
+    serialization: 'advanced',
+    signal,
+  });
+  child
+    .on('message', (pictures) => resolve(pictures as ShowsMapPicture[]))
+    .on('error', reject)
+    // It says what went wrong itself, in the same log
+    .on('disconnect', () => reject(new Error("The shows map couldn't be drawn")));
+  child.send(snapshot);
+  return promise;
+}
+
+// What `drawShowsMaps` starts
+if (import.meta.main) {
+  process.once('message', async ({ bounds, pins }: ShowsMapSnapshot) => {
+    const pictures: ShowsMapPicture[] = [];
+    for (const frame of SHOWS_MAP_FRAMES) {
+      for (const theme of ['light', 'dark'] as const) {
+        const avif = await drawShowsMap(pins, viewOf(bounds, frame), frame, theme);
+        pictures.push({ frame, theme, avif });
+      }
+    }
+    process.send?.(pictures, () => process.disconnect?.());
+  });
 }

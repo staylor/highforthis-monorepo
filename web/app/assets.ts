@@ -50,7 +50,14 @@ const dropLexicalDevBuilds: ModuleLoader = (url, context, nextLoad) => {
 export const assets = createAssetServer({
   basePath: '/assets',
   rootDir,
-  allowFiles: ['app/routes.ts', 'app/**/public/**'],
+  mounts: { app: 'app', npm: 'node_modules', shared: '../shared/dist' },
+  // The two of shared's modules are what the maps have in common with the pictures of them
+  allowFiles: [
+    'app/routes.ts',
+    'app/**/public/**',
+    '../shared/dist/map-style.js',
+    '../shared/dist/shows-map.js',
+  ],
   // Every npm package that browser code imports, including transitive ones, must be
   // listed, and (under pnpm) be a direct dependency so it resolves from the app root. Each
   // module served gets an import map entry on every page, so large libraries are better

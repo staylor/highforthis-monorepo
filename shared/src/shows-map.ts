@@ -1,11 +1,12 @@
 import type { CircleLayerSpecification, SymbolLayerSpecification } from 'maplibre-gl';
 
-import { PINK } from './map.tsx';
+import { PINK } from './map-style.ts';
 
-// The map of the shows is drawn twice: by the server, for the picture the page starts with
-// (lib/shows-map-drawing.ts), and by MapLibre in the browser, once a reader goes to use it
-// (shows-map.tsx). Both draw what's here, from the same place and at the same size, so that the one
-// takes the other's place without anything on it moving.
+// The map of the shows is drawn twice: by the servers, for the picture the page starts with
+// (shows-map-drawing.ts), and by MapLibre in the browser, once a reader goes to use it
+// (web/app/ui/public/shows-map.tsx). Both draw what's here, from the same place and at the same
+// size, so that the one takes the other's place without anything on it moving. The browser loads
+// this file, so it can't import what only a server has.
 
 /** Where a map is looked at from */
 export interface MapView {
@@ -97,7 +98,7 @@ export function pinLayers(
         'text-size': 12,
         'text-anchor': 'top',
         'text-offset': [0, 1.5],
-        // Half of a name fits beside the outermost pins (MARGIN in lib/shows-map-drawing.ts)
+        // Half of a name fits beside the outermost pins (MARGIN in areas.ts)
         'text-max-width': 7,
       },
       paint: {

@@ -1,9 +1,10 @@
 import sharp from 'sharp';
 
-import { venueMapRenderer, type MapTheme } from '@highforthis/shared/venue-map';
+import type { MapTheme } from '@highforthis/shared/map-style';
+import { drawShowsMap } from '@highforthis/shared/shows-map-drawing';
+import { venueMapRenderer } from '@highforthis/shared/venue-map';
 
 import { DRAWING_FONTS } from './drawing-fonts.ts';
-import { drawShowsMap } from './shows-map-drawing.ts';
 
 // No picture is made from the same pixels twice, and libvips' operation cache holds on to hundreds
 // of megabytes under steady traffic when the worker never sees a quiet minute.

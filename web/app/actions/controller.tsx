@@ -1,8 +1,9 @@
 import { createRedirectResponse } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
+import { pointOf, showsMapSnapshot } from '@highforthis/shared/areas';
+
 import { assets } from '#/assets.ts';
-import { pointOf } from '#/lib/areas.ts';
 import type { Variables } from '#/lib/graphql.ts';
 import { DEFAULT_LOCALE } from '#/lib/locales.ts';
 import { logger } from '#/lib/logger.ts';
@@ -68,7 +69,7 @@ import {
   renderShowsMapImage,
 } from './shows-map.ts';
 import { withEveryShow } from './shows/lists.ts';
-import { showsMapSnapshot, venuesWithShows } from './shows/map.tsx';
+import { venuesWithShows } from './shows/map.tsx';
 import { robotsTemplate, sitemapEntries, sitemapTemplate } from './sitemap.ts';
 import {
   parseVenueMapTheme,

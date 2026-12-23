@@ -5,9 +5,17 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./areas": {
+      "types": "./dist/areas.d.ts",
+      "import": "./dist/areas.js"
+    },
     "./logger": {
       "types": "./dist/logger.d.ts",
       "import": "./dist/logger.js"
+    },
+    "./map-style": {
+      "types": "./dist/map-style.d.ts",
+      "import": "./dist/map-style.js"
     },
     "./observability": {
       "types": "./dist/observability.d.ts",
@@ -20,6 +28,14 @@
     "./rate-limit": {
       "types": "./dist/rate-limit.d.ts",
       "import": "./dist/rate-limit.js"
+    },
+    "./shows-map": {
+      "types": "./dist/shows-map.d.ts",
+      "import": "./dist/shows-map.js"
+    },
+    "./shows-map-drawing": {
+      "types": "./dist/shows-map-drawing.d.ts",
+      "import": "./dist/shows-map-drawing.js"
     },
     "./strings": {
       "types": "./dist/strings.d.ts",
@@ -46,6 +62,7 @@
   },
   "dependencies": {
     "@js-temporal/polyfill": "0.5.1",
+    "@maplibre/geojson-vt": "7.1.1",
     "@opentelemetry/api": "1.10.0",
     "@opentelemetry/context-async-hooks": "3.1.2",
     "@opentelemetry/core": "3.1.2",
@@ -67,5 +84,8 @@
     "pino": "10.4.0",
     "pino-http": "11.0.0",
     "sharp": "0.35.6"
+  },
+  "devDependencies": {
+    "maplibre-gl": "6.22.0"
   }
 }

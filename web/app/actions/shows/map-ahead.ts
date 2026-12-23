@@ -1,9 +1,11 @@
+import { showsMapSnapshot } from '@highforthis/shared/areas';
+import { SHOWS_MAP_FRAMES } from '@highforthis/shared/shows-map';
+
 import { renderShowsMapImage } from '#/actions/shows-map.ts';
 import { createGraphQLClient, type GraphQLClient } from '#/lib/graphql.ts';
 import { logger } from '#/lib/logger.ts';
-import { SHOWS_MAP_FRAMES } from '#/ui/public/shows-map-pins.ts';
 
-import { showsMapSnapshot, venuesWithShows } from './map.tsx';
+import { venuesWithShows } from './map.tsx';
 
 /** The shows coming up change in the admin, and when the day of one is over. */
 const CHECK_EVERY_MS = 5 * 60_000;
