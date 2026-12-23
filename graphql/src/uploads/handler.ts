@@ -17,6 +17,7 @@ import { storeFile } from './Storage.ts';
 import mediaAdapter, { type FileInfo } from './adapter.ts';
 import { assertMedia, UploadError } from './mediaTypes.ts';
 import type { FileData } from './types/Upload.ts';
+import { webpBeside } from './webpCrops.ts';
 
 // An image's crop, or a cover image in an audio file, as it was stored
 const storedImageSchema = z.object({
@@ -49,7 +50,10 @@ const uploadFileSchema = z.object({
   images: z.array(storedImageSchema).optional(),
 });
 
-/** Every stored file in the bucket for a media record: the original and any crops or audio covers */
+/**
+ * Every stored file in the bucket for a media record: the original, any audio covers, and any
+ * crops, with the WebP beside each older one
+ */
 export function storedFilesOf(file: {
   destination: string;
   fileName: string;
@@ -57,11 +61,17 @@ export function storedFilesOf(file: {
   images?: { fileName: string }[];
   audioImages?: { fileName: string }[];
 }): FileInfo[] {
-  const extras = [...(file.crops ?? []), ...(file.images ?? []), ...(file.audioImages ?? [])];
-  return [
-    { destination: file.destination, fileName: file.fileName },
-    ...extras.map(({ fileName }) => ({ destination: file.destination, fileName })),
-  ];
+  const crops = (file.crops ?? []).flatMap(({ fileName }) => {
+    const webp = webpBeside(fileName);
+    return webp ? [fileName, webp] : [fileName];
+  });
+  const covers = [...(file.images ?? []), ...(file.audioImages ?? [])].map(
+    ({ fileName }) => fileName
+  );
+  return [file.fileName, ...crops, ...covers].map((fileName) => ({
+    destination: file.destination,
+    fileName,
+  }));
 }
 
 // Records a stored file in the media library, with an image's crops or an audio file's covers
