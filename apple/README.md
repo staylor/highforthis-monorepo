@@ -85,7 +85,7 @@ In a stack of pull requests, only the top one is tested, because it has the chan
 
 `.github/workflows/apple-full.yml` ("Apple full tests") covers the rest: the tests on iPhone, iPhone Duo, Apple TV and Apple Watch, and release archives with Xcode 26. It runs every night on `main` when the app has changed, and a failure opens an issue. Run it by hand on a branch whose changes need it before they're merged. By hand it also makes unsigned archives for iOS, macOS and tvOS with Xcode 27.2, tests iOS and tvOS 26.5, and runs a player regression test on the minimum iOS 26.0, whose simulator often hangs while booting. GitHub's `xcode-27` runner image `20261119.0378` breaks simulators of downloaded runtimes, so those older ones stay out of the nightly run until GitHub ships a fixed image.
 
-`.github/workflows/apple-follow-up.yml` runs a job again, up to three times, when GitHub never found a Mac for it.
+`.github/workflows/apple-follow-up.yml` runs a job again, up to three times, when GitHub never found a Mac for it: at once, then after 45 minutes, then after two hours.
 
 On simulators, the tests run on the simulator the job booted, with parallel testing off, since xcodebuild would otherwise run them on a clone that boots cold. A failed test is retried up to twice, on its own in a new xcodebuild, because CI simulators sometimes time out reading the UI or fail to quit the app; a test that hangs is killed after 5 minutes and retried the same way. xcodebuild's own retries ran every test again to retry one that hung. When xcodebuild fails for any reason other than a failed build or test, the simulator is erased and the tests run once more.
 

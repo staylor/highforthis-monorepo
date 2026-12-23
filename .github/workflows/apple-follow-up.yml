@@ -1,7 +1,8 @@
 name: Apple follow-up
 
 # Runs after each Apple run that didn't pass. GitHub often never finds a Mac for a job and drops it, which says nothing
-# about the app, so this runs the dropped jobs again. When a nightly run still fails, it opens an issue.
+# about the app, so this runs the dropped jobs again. A shortage of Macs can last for hours, so only the first retry is
+# immediate: the second waits 45 minutes and the third two hours. When a nightly run still fails, it opens an issue.
 on:
   workflow_run:
     workflows: [Apple, Apple full tests]
@@ -20,7 +21,8 @@ jobs:
       github.event.workflow_run.conclusion != 'success'
       && github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-26.04
-    timeout-minutes: 5
+    # Longer than the longest wait before a retry.
+    timeout-minutes: 135
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -49,10 +51,33 @@ jobs:
           if [ -z "$dropped" ] || [ "$ATTEMPT" -ge 4 ]; then
             exit 0
           fi
-          if [ "$EVENT" != schedule ] &&
-            [ "$(gh api "repos/$GH_REPO/git/ref/heads/$BRANCH" --jq .object.sha)" != "$SHA" ]; then
+          moved_on() {
+            [ "$EVENT" != schedule ] &&
+              [ "$(gh api "repos/$GH_REPO/git/ref/heads/$BRANCH" --jq .object.sha)" != "$SHA" ]
+          }
+          if moved_on; then
             echo "$BRANCH has moved on from $SHA."
             exit 0
+          fi
+          case "$ATTEMPT" in
+            2) wait=45 ;;
+            3) wait=120 ;;
+            *) wait=0 ;;
+          esac
+          if [ "$wait" -gt 0 ]; then
+            echo "::notice::Running the dropped jobs again in $wait minutes."
+            sleep "${wait}m"
+            # The branch can move on during the wait, or someone can run the jobs again by hand. That attempt gets its own
+            # follow-up, which opens the issue if it fails.
+            if moved_on; then
+              echo "$BRANCH has moved on from $SHA."
+              exit 0
+            fi
+            if [ "$(gh api "repos/$GH_REPO/actions/runs/$RUN" --jq .run_attempt)" != "$ATTEMPT" ]; then
+              echo "The run was already started again."
+              echo "again=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
           fi
           gh run rerun "$RUN" --failed
           echo "again=true" >> "$GITHUB_OUTPUT"
