@@ -174,8 +174,8 @@ describe('PostContent', () => {
         altText,
         destination: '2024/05',
         crops: [
-          { fileName: `${id}-300.jpg`, width: 300, height: 200 },
-          { fileName: `${id}-640.jpg`, width: 640, height: 427 },
+          { fileName: `${id}-300x0.jpg`, width: 300, height: 200 },
+          { fileName: `${id}-640x0.jpg`, width: 640, height: 427 },
         ],
       },
     });
@@ -190,8 +190,11 @@ describe('PostContent', () => {
     const images = html.match(/<img [^>]*>/g) ?? [];
     assert.equal(images.length, 2);
     const [first = '', second = ''] = images;
-    assert.match(first, /src="[^"]*\/2024\/05\/first-640\.jpg"/);
-    assert.match(first, /srcset="[^"]*first-300\.jpg 300w, [^"]*first-640\.jpg 640w"/);
+    assert.match(first, /src="\/img\/u\/2024\/05\/first-640x0\.webp"/);
+    assert.match(
+      first,
+      /srcset="\/img\/u\/2024\/05\/first-300x0\.webp 300w, \/img\/u\/2024\/05\/first-640x0\.webp 640w"/
+    );
     assert.match(first, /alt="The band on stage"/);
     assert.match(first, /width="640"/);
     assert.match(first, /height="427"/);
@@ -209,22 +212,26 @@ describe('PostContent', () => {
         id: 'stage',
         destination: '2024/05',
         crops: [
-          { fileName: 'square.webp', width: 300, height: 300 },
-          { fileName: 'stage.webp', width: 640, height: 360 },
+          { fileName: 'stage-300x300.webp', width: 300, height: 300 },
+          { fileName: 'stage-640x0.webp', width: 640, height: 360 },
         ],
       },
     };
     const preload = () => postMediaPreload({ root: { children: [image] } } as EditorState);
-    assert.doesNotMatch(await render(image), /square|srcset=|sizes=/);
+    assert.doesNotMatch(await render(image), /300x300|srcset=|sizes=/);
+    assert.equal(preload()?.src, '/img/u/2024/05/stage-640x0.webp');
     assert.equal(preload()?.srcset, undefined);
 
     image.image.crops.push(
-      { fileName: 'small.webp', width: 320, height: 180 },
-      { fileName: 'duplicate.webp', width: 320, height: 180 }
+      { fileName: 'stage-320x0.webp', width: 320, height: 180 },
+      { fileName: 'duplicate-320x0.webp', width: 320, height: 180 }
     );
     const html = await render(image);
-    assert.doesNotMatch(html, /square|duplicate/);
-    assert.match(html, /srcset="[^"]*small\.webp 320w, [^"]*stage\.webp 640w"/);
+    assert.doesNotMatch(html, /300x300|duplicate/);
+    assert.match(
+      html,
+      /srcset="\/img\/u\/2024\/05\/stage-320x0\.webp 320w, \/img\/u\/2024\/05\/stage-640x0\.webp 640w"/
+    );
     assert.equal(html.match(/srcset="([^"]+)"/)?.[1], preload()?.srcset);
   });
 

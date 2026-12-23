@@ -4,7 +4,13 @@ import sharp from 'sharp';
 
 import { albumCoverPicture, artistArtworkPicture, videoPicture } from '#/ui/public/media.ts';
 
-import { parseCropPath, parseImagePath, renderOptimizedImage, UseOriginal } from './image.ts';
+import {
+  loadCrop,
+  parseCropPath,
+  parseImagePath,
+  renderOptimizedImage,
+  UseOriginal,
+} from './image.ts';
 
 describe('parseImagePath', () => {
   it('accepts allowlisted YouTube, Apple Music, and watch image paths', () => {
@@ -90,6 +96,8 @@ describe('parseCropPath', () => {
   it('takes WebP and AVIF files under the uploads alone', () => {
     assert.equal(parseCropPath('/img/u/2024/03/a-640x0.webp'), '2024/03/a-640x0.webp');
     assert.equal(parseCropPath('/img/u/2024/03/a-640x0.avif'), '2024/03/a-640x0.avif');
+    assert.equal(parseCropPath('/img/u/2024/03/a-640x0.WEBP'), '2024/03/a-640x0.WEBP');
+    assert.equal(parseCropPath('/img/u/2024/03/a-640x0.AVIF'), '2024/03/a-640x0.AVIF');
     for (const bad of [
       '/img/u/2024/03/a.jpg',
       '/img/u/2024/03/episode.mp3',
@@ -101,6 +109,58 @@ describe('parseCropPath', () => {
     ]) {
       assert.equal(parseCropPath(bad), null, bad);
     }
+  });
+});
+
+describe('loadCrop', () => {
+  it('caches stored WebP and AVIF crops and normalizes their content type', async (t) => {
+    let fetches = 0;
+    const bytes = new Uint8Array([1, 2, 3, 4]);
+    t.mock.method(globalThis, 'fetch', async () => {
+      fetches++;
+      return new Response(bytes, { headers: { 'content-type': 'image/webp; charset=binary' } });
+    });
+    const first = await loadCrop('2026/12/crop-cache-check-640x0.webp');
+    assert.equal(first?.type, 'image/webp');
+    assert.deepEqual(new Uint8Array(first!.bytes), bytes);
+    const second = await loadCrop('2026/12/crop-cache-check-640x0.webp');
+    assert.deepEqual(second, first);
+    assert.equal(fetches, 1);
+  });
+
+  it('rejects non-WebP/AVIF responses such as SVG', async (t) => {
+    for (const contentType of ['image/svg+xml', 'image/jpeg', 'text/html']) {
+      t.mock.method(
+        globalThis,
+        'fetch',
+        async () => new Response('<svg/>', { headers: { 'content-type': contentType } })
+      );
+      await assert.rejects(
+        loadCrop(`2026/12/bad-type-${contentType.replaceAll('/', '-')}-640x0.webp`)
+      );
+    }
+  });
+
+  it('redirects oversized crops to the bucket and cancels the stream', async (t) => {
+    let cancelled = false;
+    let sent = 0;
+    const chunk = new Uint8Array(1024 * 1024);
+    const body = new ReadableStream({
+      pull(controller) {
+        if (++sent <= 14) controller.enqueue(chunk);
+        else controller.close();
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    t.mock.method(
+      globalThis,
+      'fetch',
+      async () => new Response(body, { headers: { 'content-type': 'image/webp' } })
+    );
+    await assert.rejects(loadCrop('2026/12/oversized-crop-640x0.webp'), UseOriginal);
+    assert.equal(cancelled, true);
   });
 });
 

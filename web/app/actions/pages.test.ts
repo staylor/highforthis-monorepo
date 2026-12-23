@@ -547,9 +547,8 @@ describe('the image optimizer', () => {
 });
 
 describe('stored crops', () => {
-  const crop = new URL('/img/u/2026/12/cover-640x0.webp', origin);
-
-  it('sends a crop as it is stored, to keep for good', async (t) => {
+  it('sends a crop as it is stored, to keep for good, and caches it', async (t) => {
+    const crop = new URL('/img/u/2026/12/cover-640x0.webp', origin);
     const stored = new Uint8Array([1, 2, 3]);
     const fetched = t.mock.method(
       globalThis,
@@ -558,22 +557,45 @@ describe('stored crops', () => {
     );
     const response = await router.fetch(crop);
     assert.equal(response.headers.get('content-type'), 'image/webp');
+    assert.equal(response.headers.get('content-length'), '3');
     assert.equal(response.headers.get('cache-control'), 'public, max-age=31536000, immutable');
     assert.deepEqual(new Uint8Array(await response.arrayBuffer()), stored);
     assert.equal(fetched.mock.calls[0].arguments[0], `${storage}/2026/12/cover-640x0.webp`);
+    const cached = await router.fetch(crop);
+    assert.deepEqual(new Uint8Array(await cached.arrayBuffer()), stored);
+    assert.equal(fetched.mock.calls.length, 1);
   });
 
-  it("doesn't keep an answer for a crop that is missing or can't be loaded", async (t) => {
+  it("doesn't keep an answer for a crop that is missing, wrong type, or can't be loaded", async (t) => {
     let answer = () => new Response('denied', { status: 403 });
     t.mock.method(globalThis, 'fetch', async () => answer());
     // The bucket's answer for a file it doesn't have
-    const missing = await router.fetch(crop);
+    const missing = await router.fetch(new URL('/img/u/2026/12/missing-640x0.webp', origin));
     assert.equal(missing.status, 404);
     assert.equal(missing.headers.get('cache-control'), 'no-store');
     answer = () => new Response('down', { status: 503 });
-    const failed = await router.fetch(crop);
+    const failed = await router.fetch(new URL('/img/u/2026/12/down-640x0.webp', origin));
     assert.equal(failed.status, 502);
     assert.equal(failed.headers.get('cache-control'), 'no-store');
+    answer = () => new Response('<svg/>', { headers: { 'content-type': 'image/svg+xml' } });
+    const wrongType = await router.fetch(new URL('/img/u/2026/12/svg-640x0.webp', origin));
+    assert.equal(wrongType.status, 502);
+    assert.equal(wrongType.headers.get('cache-control'), 'no-store');
+  });
+
+  it('sends the browser to the bucket when a crop exceeds the buffer limit', async (t) => {
+    t.mock.method(
+      globalThis,
+      'fetch',
+      async () =>
+        new Response('image', {
+          headers: { 'content-type': 'image/webp', 'content-length': String(11 * 1024 * 1024) },
+        })
+    );
+    const response = await router.fetch(new URL('/img/u/2026/12/huge-640x0.webp', origin));
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get('location'), `${storage}/2026/12/huge-640x0.webp`);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
   });
 });
 

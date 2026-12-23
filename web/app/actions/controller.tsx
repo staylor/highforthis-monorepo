@@ -51,10 +51,11 @@ import { ArtistPage, artistQuery, VenuePage, venueQuery } from './entities/page.
 import { HomePage, homeQuery } from './home/page.tsx';
 import {
   imageCacheControl,
+  IMMUTABLE_CACHE_CONTROL,
+  loadCrop,
   parseCropPath,
   parseImagePath,
   renderOptimizedImage,
-  sendCrop,
   UseOriginal,
   warmOptimizedImage,
 } from './image.ts';
@@ -582,30 +583,34 @@ export default createController(routes, {
 
     async image(context) {
       const crop = parseCropPath(context.url.pathname);
-      if (crop) return sendCrop(crop);
-      const target = parseImagePath(context.url.pathname);
-      if (!target) {
+      const target = crop ? null : parseImagePath(context.url.pathname);
+      if (!crop && !target) {
         return new Response('Not Found', { status: 404 });
       }
       try {
-        const picture = await renderOptimizedImage(target);
+        const picture = crop
+          ? await loadCrop(crop)
+          : await renderOptimizedImage(target!).then((bytes) =>
+              bytes ? { bytes, type: target!.kind === 'jpeg' ? 'image/jpeg' : 'image/webp' } : null
+            );
         if (!picture) {
           return new Response('Not Found', {
             status: 404,
             headers: { 'Cache-Control': 'no-store' },
           });
         }
-        return new Response(Buffer.from(picture), {
+        return new Response(Buffer.from(picture.bytes), {
           headers: {
-            'Cache-Control': imageCacheControl(target),
-            'Content-Type': target.kind === 'jpeg' ? 'image/jpeg' : 'image/webp',
+            'Cache-Control': target ? imageCacheControl(target) : IMMUTABLE_CACHE_CONTROL,
+            'Content-Length': String(picture.bytes.byteLength),
+            'Content-Type': picture.type,
           },
         });
       } catch (error) {
         if (error instanceof UseOriginal) {
           return createRedirectResponse(error.url, { headers: { 'Cache-Control': 'no-store' } });
         }
-        logger.warn({ err: error, path: context.url.pathname }, 'Could not optimize image');
+        logger.warn({ err: error, path: context.url.pathname }, 'Could not serve image');
         return new Response('Image unavailable', {
           status: 502,
           headers: { 'Cache-Control': 'no-store' },
