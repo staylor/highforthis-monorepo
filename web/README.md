@@ -75,7 +75,7 @@ Signing in is at `/login`, and the admin's pages are under `/admin`.
 
 ### Pictures
 
-The `/img/` routes in `app/actions/image.ts` send pictures from the site's own address, which saves the browser a connection. An upload's crops are sent as they're stored (`/img/u/<path>`). The CMS makes them in WebP. Beside a crop from before that, in JPEG, PNG or GIF, there's a WebP of the same name, which `uploadImageUrl()` asks for. `graphql/tools/webp-crops.ts` made those once.
+The `/img/` routes in `app/actions/image.ts` send pictures from the site's own address, which saves the browser a connection. An upload's crops are sent as they're stored (`/img/u/<path>`). The CMS makes them in WebP. Beside a crop from before that, in JPEG, PNG or GIF, there's a WebP of the same name, which `uploadImageUrl()` asks for. Small pictures use the 220-pixel tile the CMS makes of each upload (`uploadPictureUrl()`). `graphql/tools/webp-crops.ts` made the older uploads' files once.
 
 Apple Music artwork and YouTube thumbnails are made into smaller WebP on request. So is a JPEG of an upload for the Apple Watch app, which can't decode WebP or AVIF (`/img/jpeg/<width>/<path>`). These accept only the sizes that are asked for (`app/ui/public/media.ts`). The server sends the browser to the original when that's over 10 MiB, or when 110 pictures are already waiting. Uploads and artwork use immutable URLs. YouTube thumbnails can change under the same video ID, so the server and browser each cache them for a day.
 

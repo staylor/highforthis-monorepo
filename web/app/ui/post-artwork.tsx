@@ -3,7 +3,7 @@ import { css, type Handle } from 'remix/component';
 
 import type { PostArtwork_PostFragment } from '#/types/graphql.ts';
 
-import { artworkUrl, cropFor, uploadImageUrl } from './public/media.ts';
+import { artworkUrl, uploadPictureUrl } from './public/media.ts';
 import { linkHover, merge, type Styles } from './public/styles.ts';
 
 export const postArtworkFragment = gql`
@@ -140,7 +140,7 @@ const stackSize = {
 function imageSource(image: ArtworkImage): ImageSource {
   return {
     id: image.id,
-    src: (targetWidth) => uploadImageUrl(image.destination, cropFor(image, targetWidth).fileName),
+    src: (targetWidth) => uploadPictureUrl(image, targetWidth),
   };
 }
 
@@ -185,7 +185,7 @@ const leadWidth = (tiles: number) => (tiles === 1 || tiles === 3 ? 640 : 440);
 function Collage(sources: ImageSource[], options: { lazy: boolean; priority: boolean }) {
   const visible = sources.slice(0, 5);
   // A priority five-tile lead renders ~424px tall on mobile, and smaller cells fit 220w. Artwork comes
-  // at these widths, and an upload in its next wider crop
+  // at these widths, and an upload in its tile or its next wider crop
   const lead = leadWidth(visible.length);
   const visibleImages: DisplayImage[] = visible.map(({ id, src }, index) => ({
     id,
