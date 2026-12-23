@@ -113,6 +113,30 @@ describe('parseCropPath', () => {
 });
 
 describe('loadCrop', () => {
+  it('buffers four crops at a time and shares a queued download', async (t) => {
+    const finish = Promise.withResolvers<void>();
+    const fetched = t.mock.method(globalThis, 'fetch', async () => {
+      const body = new ReadableStream({
+        async start(controller) {
+          await finish.promise;
+          controller.enqueue(new Uint8Array([1]));
+          controller.close();
+        },
+      });
+      return new Response(body, { headers: { 'content-type': 'image/webp' } });
+    });
+    const paths = Array.from({ length: 6 }, (_, index) => `2026/12/queued-${index}-640x0.webp`);
+    const pictures = [...paths, paths[5]].map(loadCrop);
+    // The headers have arrived, but every body is still being read.
+    await new Promise((resolve) => setImmediate(resolve));
+    const started = fetched.mock.calls.length;
+    finish.resolve();
+    const results = await Promise.all(pictures);
+    assert.equal(started, 4);
+    assert.equal(fetched.mock.calls.length, paths.length);
+    assert.ok(results.every((picture) => picture?.bytes.byteLength === 1));
+  });
+
   it('caches stored WebP and AVIF crops and normalizes their content type', async (t) => {
     let fetches = 0;
     const bytes = new Uint8Array([1, 2, 3, 4]);
