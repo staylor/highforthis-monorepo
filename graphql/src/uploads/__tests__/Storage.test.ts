@@ -10,6 +10,7 @@ import { storeFile } from '../Storage.ts';
 import mediaAdapter from '../adapter.ts';
 import Audio from '../types/Audio.ts';
 import Image from '../types/Image.ts';
+import { watchName } from '../webpCrops.ts';
 
 const { findMany, copy, bucketFile } = vi.hoisted(() => ({
   findMany: vi.fn(),
@@ -105,9 +106,11 @@ describe('storeFile', () => {
       ['1024x0.webp', 500, 300],
       ['0x900.webp', 500, 300],
     ]);
-    // The image, its three sizes and its tile, which the record doesn't name
+    // The image and its three sizes, and what the record doesn't name: its tile, and each size as a
+    // JPEG for the watch
     const files = await filesIn(uploadDir);
-    expect(files).toHaveLength(5);
+    expect(files).toHaveLength(8);
+    expect(files.filter(({ name }) => name.endsWith('-440w.jpg'))).toHaveLength(3);
     const tile = files.find(({ name }) => name.endsWith('-220w.webp'))!;
     await expect(sharp(path.join(tile.parentPath, tile.name)).metadata()).resolves.toMatchObject({
       width: 220,
@@ -414,7 +417,8 @@ describe('storeFile', () => {
   it('copies an image and its crops to the bucket, then removes them from the upload folder', async () => {
     const stored = await storeFile(imageFile(await jpeg()), uploadDir, mediaAdapter(uploadDir));
 
-    const names = [stored.fileName, stored.crops![0].fileName];
+    const [crop] = stored.crops!;
+    const names = [stored.fileName, crop.fileName, watchName(crop.fileName)!];
     expect(copy.mock.calls.map(([, options]) => options)).toEqual(
       names.map((name) => ({
         destination: path.posix.join(stored.destination, name),
@@ -426,7 +430,7 @@ describe('storeFile', () => {
     await expect(filesIn(uploadDir)).resolves.toEqual([]);
   });
 
-  it('waits for a late crop copy and removes its generation when the original fails', async () => {
+  it('waits for a late crop copy and removes the generations it wrote when the original fails', async () => {
     const error = new Error('bucket unavailable');
     const remove = vi.fn();
     bucketFile.mockReturnValue({ delete: remove });
@@ -440,9 +444,12 @@ describe('storeFile', () => {
       storeFile(imageFile(await jpeg()), uploadDir, mediaAdapter(uploadDir))
     ).rejects.toBe(error);
 
-    const [, { destination }] = copy.mock.calls[1];
-    expect(bucketFile).toHaveBeenCalledExactlyOnceWith(destination, { generation: '43' });
-    expect(remove).toHaveBeenCalledExactlyOnceWith({ ignoreNotFound: true });
+    const [, [, crop], [, watch]] = copy.mock.calls;
+    expect(bucketFile.mock.calls).toEqual([
+      [crop.destination, { generation: '43' }],
+      [watch.destination, { generation: '42' }],
+    ]);
+    expect(remove.mock.calls).toEqual([[{ ignoreNotFound: true }], [{ ignoreNotFound: true }]]);
     await expect(filesIn(uploadDir)).resolves.toEqual([]);
   });
 

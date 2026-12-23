@@ -3,13 +3,21 @@ import { eq } from 'remix/data-table';
 import db from '#/database/db.ts';
 import { imageUploadCrops, mediaUploads } from '#/database/tables.ts';
 import env from '#/env.ts';
-import { getBucket, saveWebp } from '#/uploads/adapter.ts';
-import { TILE_WIDTH, tileName, tileSource, toWebp, webpBeside } from '#/uploads/webpCrops.ts';
+import { getBucket, savePicture } from '#/uploads/adapter.ts';
+import {
+  TILE_WIDTH,
+  tileName,
+  tileSource,
+  toWatchJpeg,
+  toWebp,
+  watchName,
+  webpBeside,
+} from '#/uploads/webpCrops.ts';
 
-// Saves a WebP beside each JPEG, PNG or GIF crop of the older uploads, and a tile for each upload
-// that has none. It's needed once: an upload now gets both as it's saved. Without --write it only
-// reads, and says what it would save:
-//   pnpm --filter @highforthis/graphql tools:script:dev tools/webp-crops.ts [--write]
+// Saves the pictures that older uploads don't have: a WebP beside each JPEG, PNG or GIF crop, a JPEG
+// for the Apple Watch beside each WebP or AVIF one, and a tile for each upload. It's needed once: an
+// upload now gets them all as it's saved. Without --write it only reads, and says what it would save:
+//   pnpm --filter @highforthis/graphql tools:script:dev tools/older-uploads.ts [--write]
 // It never changes a file or a record that's there, so it can be run again.
 
 const AT_ONCE = 4;
@@ -17,7 +25,7 @@ const FETCH_TIMEOUT_MS = 30_000;
 const write = process.argv.includes('--write');
 
 if (!env.GCS_BUCKET) {
-  throw new Error('Set GCS_BUCKET to run webp-crops.');
+  throw new Error('Set GCS_BUCKET to run older-uploads.');
 }
 const bucketName = env.GCS_BUCKET;
 
@@ -26,7 +34,14 @@ const total = { made: 0, there: 0, failed: 0, before: 0, after: 0 };
 const urlOf = (name: string) =>
   `https://storage.googleapis.com/${bucketName}/${name.split('/').map(encodeURIComponent).join('/')}`;
 
-async function convert({ source, name, width }: { source: string; name: string; width?: number }) {
+interface Picture {
+  source: string;
+  name: string;
+  make: (crop: Uint8Array) => Promise<Buffer>;
+  type?: string;
+}
+
+async function convert({ source, name, make, type }: Picture) {
   const existing = await fetch(urlOf(name), {
     method: 'HEAD',
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
@@ -42,11 +57,11 @@ async function convert({ source, name, width }: { source: string; name: string; 
   const response = await fetch(urlOf(source), { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const crop = await response.bytes();
-  const webp = await toWebp(crop, width);
-  if (write) await saveWebp((await getBucket()).file(name), webp);
+  const picture = await make(crop);
+  if (write) await savePicture((await getBucket()).file(name), picture, type);
   total.made++;
   total.before += crop.byteLength;
-  total.after += webp.byteLength;
+  total.after += picture.byteLength;
 }
 
 try {
@@ -62,12 +77,33 @@ try {
     .all();
   const pathOf = (destination: string, fileName: string) =>
     [...destination.split('/').filter(Boolean), fileName].join('/');
-  const older = crops.flatMap(({ destination, fileName }) => {
+  const older = crops.flatMap(({ destination, fileName }): Picture[] => {
     const webp = webpBeside(fileName);
-    return webp ? [{ source: pathOf(destination, fileName), name: pathOf(destination, webp) }] : [];
+    return webp
+      ? [
+          {
+            source: pathOf(destination, fileName),
+            name: pathOf(destination, webp),
+            make: (crop) => toWebp(crop),
+          },
+        ]
+      : [];
+  });
+  const watch = crops.flatMap(({ destination, fileName }): Picture[] => {
+    const jpeg = watchName(fileName);
+    return jpeg
+      ? [
+          {
+            source: pathOf(destination, fileName),
+            name: pathOf(destination, jpeg),
+            make: toWatchJpeg,
+            type: 'image/jpeg',
+          },
+        ]
+      : [];
   });
   const tiles = Array.from(Map.groupBy(crops, ({ mediaId }) => mediaId).values()).flatMap(
-    (ofUpload) => {
+    (ofUpload): Picture[] => {
       const crop = tileSource(ofUpload);
       if (!crop) return [];
       const { destination, fileName } = crop;
@@ -77,13 +113,14 @@ try {
         {
           source: pathOf(destination, fileName),
           name: pathOf(destination, tile),
-          width: TILE_WIDTH,
+          make: (crop) => toWebp(crop, TILE_WIDTH),
         },
       ];
     }
   );
-  const work = [...older, ...tiles];
+  const work = [...older, ...watch, ...tiles];
   console.log(`${older.length} of ${crops.length} crops are JPEG, PNG or GIF.`);
+  console.log(`${watch.length} are WebP or AVIF, which the watch can't show.`);
   console.log(`${tiles.length} uploads are wide enough for a tile.`);
 
   const queue = work.values();
@@ -102,7 +139,7 @@ try {
 
   const kb = (bytes: number) => `${Math.round(bytes / 1024).toLocaleString('en')} KB`;
   console.log(
-    `${write ? 'Saved' : 'Would save'} ${total.made} WebP files: ${kb(total.after)}, where the crops they're made from are ${kb(total.before)}.`
+    `${write ? 'Saved' : 'Would save'} ${total.made} pictures: ${kb(total.after)}, where the crops they're made from are ${kb(total.before)}.`
   );
   console.log(`${total.there} were there already, and ${total.failed} failed.`);
   if (total.failed) process.exitCode = 1;

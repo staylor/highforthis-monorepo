@@ -5,12 +5,13 @@ import { SITE_TIME_ZONE } from '@highforthis/shared/time';
 import logger from '#/logger.ts';
 import { publishesPictures } from '#/uploads/adapter.ts';
 
+import { prepareShowsMap } from './shows-map.ts';
 import showsData from './shows.ts';
 import { pendingVenueMaps, prepareMissingVenueMaps } from './venue-maps.ts';
 import { prepareVideoPosters } from './video-posters.ts';
 import youtubeData from './youtube.ts';
 
-function schedule(name: string, cronTime: string, run: () => Promise<void>) {
+function schedule(name: string, cronTime: string, run: () => Promise<void>, runOnInit = false) {
   return CronJob.from({
     cronTime,
     onTick: run,
@@ -20,6 +21,7 @@ function schedule(name: string, cronTime: string, run: () => Promise<void>) {
     errorHandler: (error) => logger.error({ err: error, job: name }, 'Scheduled job failed'),
     timeZone: SITE_TIME_ZONE,
     start: true,
+    runOnInit,
   });
 }
 
@@ -44,7 +46,11 @@ function jobs(): () => Promise<void> {
   if (publishes) {
     const venueMaps = () => prepareMissingVenueMaps(pictures.signal);
     void venueMaps();
-    scheduled.push(schedule('venue-maps', '15 3 * * *', venueMaps));
+    scheduled.push(
+      schedule('venue-maps', '15 3 * * *', venueMaps),
+      // It only looks at what's on the map, unless that has changed
+      schedule('shows-map', '*/5 * * * *', () => prepareShowsMap(pictures.signal), true)
+    );
   }
   return async () => {
     pictures.abort();

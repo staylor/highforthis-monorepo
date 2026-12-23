@@ -119,6 +119,12 @@ Each location has a `light.webp` and a `dark.webp` under `maps/venue/v<version>/
 
 GraphQL answers null for a venue without a preview, or whose preview is of somewhere it has moved from, and [web](../web/README.md) draws one itself.
 
+## Shows map
+
+The site's map of the shows starts with a picture of it, for each of four widths of the page in light and dark. In production, `src/jobs/shows-map.ts` looks every five minutes, and as the server starts, at which venues have shows coming up. When that's another map than the saved one, it draws the eight pictures again and saves them over the last ones, at `maps/shows/<frame>/<theme>.avif` in the uploads bucket. Each file's metadata has a hash of the map it's of, so a restarted server knows what's there. That covers the admin's changes, days that go by and failures. Development and tests never write to the bucket.
+
+They're drawn in a process of their own, as drawing takes hundreds of megabytes that a process keeps. Raise `SHOWS_MAP_VERSION` in `shared/src/shows-map-drawing.ts` when changing how they're drawn.
+
 ## Video posters
 
 Every four hours, after the YouTube import (`src/jobs/youtube.ts`), `src/jobs/video-posters.ts` saves the posters of new videos in the uploads bucket, and then records their folder in `Video.posterPath`. It does the same when the server starts. YouTube keeps a picture's address when a channel replaces it, so the job asks about each video with the ETag of the picture it has. YouTube answers 304 for one that hasn't changed, and nothing is downloaded. Development and tests never write to the bucket.
@@ -185,7 +191,7 @@ src/
 tools/
 ├── database/         # Seed dump, reset, production refresh, the tables.ts check, and admin passwords
 ├── apple-music.ts    # Looks up Apple Music's data for the artists that have none
-├── webp-crops.ts     # Saves the older uploads' WebP crops and tiles, once
+├── older-uploads.ts  # Saves the pictures that older uploads don't have, once
 ├── websites/         # A browser snippet that reads setlists from setlist.fm
 ├── youtube.ts        # Runs the YouTube import
 ├── shows.ts          # Runs the cleanup of old shows

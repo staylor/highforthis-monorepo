@@ -3,7 +3,7 @@ import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 
 import { mediaExtension, UploadError } from '../mediaTypes.ts';
-import { CROP_WEBP, TILE_WIDTH, tileSource, toWebp } from '../webpCrops.ts';
+import { CROP_WEBP, TILE_WIDTH, tileSource, toWatchJpeg, toWebp, watchName } from '../webpCrops.ts';
 
 import Upload, { type FileData, type IncomingFile, type StoredImage } from './Upload.ts';
 
@@ -34,7 +34,8 @@ function cropSize(
 
 export default class Image extends Upload {
   crops: StoredImage[] = [];
-  private tile?: string;
+  /** The files made from the crops, which the media record doesn't name */
+  private extras: string[] = [];
 
   constructor(
     uploadDir: string,
@@ -67,9 +68,9 @@ export default class Image extends Upload {
   }
 
   /**
-   * Makes the image's crops, into `crops`, and then its tile, one at a time so an animated image's
-   * frames aren't decoded many times at once. When one fails, the ones already written stay in `crops` so they're
-   * removed with the image.
+   * Makes the image's crops, into `crops`, and then its tile and the watch's JPEGs, one at a time so
+   * an animated image's frames aren't decoded many times at once. When one fails, the ones already
+   * written stay listed so they're removed with the image.
    */
   async makeCrops(src: string, image: { width: number; height: number }) {
     // Each size once, by the name its file gets: two settings can come to the same size
@@ -79,18 +80,29 @@ export default class Image extends Upload {
       sizes.set(`${width || 0}x${height || 0}`, [width, height]);
     }
     this.crops = [];
-    this.tile = undefined;
+    this.extras = [];
     for (const size of sizes.values()) {
       this.crops.push(await this.handleCrop(src, size));
     }
     const source = tileSource(this.crops);
     if (source) {
-      this.tile = `${this.basename}-${TILE_WIDTH}w.webp`;
-      await fs.promises.writeFile(
-        path.join(this.destination, this.tile),
+      await this.saveExtra(
+        `${this.basename}-${TILE_WIDTH}w.webp`,
         await toWebp(path.join(this.destination, source.fileName), TILE_WIDTH)
       );
     }
+    // Without crops, the watch asks for the image itself
+    const shown = this.crops.length ? this.crops.map(({ fileName }) => fileName) : [this.fileName];
+    for (const fileName of shown) {
+      const name = watchName(fileName);
+      if (name)
+        await this.saveExtra(name, await toWatchJpeg(path.join(this.destination, fileName)));
+    }
+  }
+
+  private async saveExtra(fileName: string, bytes: Buffer) {
+    this.extras.push(fileName);
+    await fs.promises.writeFile(path.join(this.destination, fileName), bytes);
   }
 
   async save(file: IncomingFile): Promise<FileData> {
@@ -160,8 +172,7 @@ export default class Image extends Upload {
   }
 
   toArray() {
-    const names = this.crops.map(({ fileName }) => fileName);
-    if (this.tile) names.push(this.tile);
+    const names = [...this.crops.map(({ fileName }) => fileName), ...this.extras];
     return super
       .toArray()
       .concat(names.map((fileName) => ({ destination: this.destination, fileName })));

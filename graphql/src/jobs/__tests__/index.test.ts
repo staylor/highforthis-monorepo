@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import jobs from '../index.ts';
+import { prepareShowsMap } from '../shows-map.ts';
 import shows from '../shows.ts';
 import { pendingVenueMaps, prepareMissingVenueMaps } from '../venue-maps.ts';
 import { prepareVideoPosters } from '../video-posters.ts';
 import youtube from '../youtube.ts';
 
+vi.mock('../shows-map.ts', () => ({ prepareShowsMap: vi.fn() }));
 vi.mock('../shows.ts', () => ({ default: vi.fn() }));
 vi.mock('../venue-maps.ts', async (original) => ({
   ...(await original<typeof import('../venue-maps.ts')>()),
@@ -48,6 +50,28 @@ describe('scheduled jobs', () => {
     expect(drained).toHaveBeenCalledOnce();
   });
 
+  it('looks at the shows map on production startup and every five minutes, one at a time', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T12:01:00Z'));
+    const startup = Promise.withResolvers<void>();
+    vi.mocked(prepareShowsMap).mockReturnValueOnce(startup.promise);
+    const stop = jobs();
+    expect(prepareShowsMap).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(prepareShowsMap).toHaveBeenCalledOnce();
+    startup.resolve();
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(prepareShowsMap).toHaveBeenCalledTimes(2);
+
+    const [signal] = vi.mocked(prepareShowsMap).mock.calls[0];
+    expect(signal.aborted).toBe(false);
+    const stopping = stop();
+    expect(signal.aborted).toBeTruthy();
+    await vi.advanceTimersByTimeAsync(1_000);
+    await stopping;
+  });
+
   it('saves video posters on production startup and after each import', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.useFakeTimers();
@@ -83,6 +107,7 @@ describe('scheduled jobs', () => {
     expect(youtube).toHaveBeenCalled();
     expect(prepareVideoPosters).not.toHaveBeenCalled();
     expect(prepareMissingVenueMaps).not.toHaveBeenCalled();
+    expect(prepareShowsMap).not.toHaveBeenCalled();
     await stop();
   });
 

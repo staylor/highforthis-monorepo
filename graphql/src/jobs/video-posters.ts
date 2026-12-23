@@ -2,7 +2,7 @@ import db from '#/database/db.ts';
 import type { Loaded } from '#/database/tables.ts';
 import { videos, videoThumbnailRows } from '#/database/tables.ts';
 import logger from '#/logger.ts';
-import { getBucket, saveWebp } from '#/uploads/adapter.ts';
+import { getBucket, savePicture } from '#/uploads/adapter.ts';
 import { CROP_WEBP } from '#/uploads/webpCrops.ts';
 
 // Part of each poster's address. Raise it when changing how they're made.
@@ -91,7 +91,7 @@ async function preparePoster(
   const bucket = await getBucket();
   await Promise.all(
     widths.map(async (width) =>
-      saveWebp(bucket.file(`${path}/${width}.webp`), await toPoster(picture, ratio, width))
+      savePicture(bucket.file(`${path}/${width}.webp`), await toPoster(picture, ratio, width))
     )
   );
   // It isn't an edit, so the video's `updatedAt` stays. The video can be gone by now.

@@ -56,14 +56,14 @@ export function getBucket(): Promise<Bucket> {
 export const publishesPictures = () =>
   process.env.NODE_ENV !== 'development' && process.env.NODE_ENV !== 'test';
 
-/** Saves a WebP that never changes, unless another server or an earlier run has saved it. */
-export async function saveWebp(file: File, bytes: Buffer) {
+/** Saves a picture that never changes, unless another server or an earlier run has saved it. */
+export async function savePicture(file: File, bytes: Buffer, contentType = 'image/webp') {
   try {
     await file.save(bytes, {
       resumable: false,
       preconditionOpts: { ifGenerationMatch: 0 },
       metadata: {
-        contentType: 'image/webp',
+        contentType,
         cacheControl: 'public, max-age=31536000, immutable',
       },
     });
