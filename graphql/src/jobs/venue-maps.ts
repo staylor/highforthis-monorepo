@@ -1,3 +1,4 @@
+import type { File as BucketFile } from '@google-cloud/storage';
 import { and, eq, isNull } from 'remix/data-table';
 
 import { VENUE_MAP_VERSION, venueMapPlace, venueMapRenderer } from '@highforthis/shared/venue-map';
@@ -59,6 +60,23 @@ function enqueue(work: () => Promise<void>) {
   return pending;
 }
 
+async function savePreview(file: BucketFile, bytes: Buffer) {
+  try {
+    await file.save(bytes, {
+      resumable: false,
+      preconditionOpts: { ifGenerationMatch: 0 },
+      metadata: {
+        contentType: 'image/webp',
+        cacheControl: 'public, max-age=31536000, immutable',
+      },
+    });
+  } catch (error) {
+    // Another server can finish the same preview while this one is drawing it.
+    if (error instanceof Error && 'code' in error && error.code === 412) return;
+    throw error;
+  }
+}
+
 /** Saves the previews these venues are missing, and then where they are. */
 async function prepare(places: VenuePlace[], signal?: AbortSignal) {
   const missing = places.filter((venue) => currentPath(venue) !== venue.mapPreviewPath);
@@ -78,16 +96,14 @@ async function prepare(places: VenuePlace[], signal?: AbortSignal) {
           // Another venue there may have it, or a run that stopped before recording it
           const [exists] = await file.exists();
           if (exists) continue;
-          await file.save(await draw(latitude, longitude, theme), {
-            resumable: false,
-            metadata: {
-              contentType: 'image/webp',
-              cacheControl: 'public, max-age=31536000, immutable',
-            },
-          });
+          if (signal?.aborted) return;
+          const bytes = await draw(latitude, longitude, theme);
+          if (signal?.aborted) return;
+          await savePreview(file, bytes);
         }
       }
       // Record only while the venue is still at these coordinates, and leave `updatedAt` alone
+      if (signal?.aborted) return;
       await db.updateMany(
         venues,
         { mapPreviewPath: path },
@@ -102,6 +118,7 @@ async function prepare(places: VenuePlace[], signal?: AbortSignal) {
 /** Prepares every venue without a current preview: at startup, and daily to retry what failed. */
 export function prepareMissingVenueMaps(signal?: AbortSignal) {
   return enqueue(async () => {
+    if (signal?.aborted) return;
     const places = await db
       .query(venues)
       .select('id', 'latitude', 'longitude', 'mapPreviewPath')
