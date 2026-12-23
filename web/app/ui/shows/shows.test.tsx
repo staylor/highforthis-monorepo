@@ -112,10 +112,7 @@ describe('ShowsTable', () => {
     };
 
     const table = await renderToString(<ShowsTable t={app.t} shows={shows} />);
-    assert.match(
-      table,
-      /<img [^>]*src="https:\/\/is1-ssl\.mzstatic\.com\/image\/thumb\/wilco\/64x64bb\.webp"/
-    );
+    assert.match(table, /<img [^>]*src="\/img\/am\/is1-ssl\/image\/thumb\/wilco\/64x64bb\.webp"/);
     assert.match(table, /<span [^>]*aria-hidden="true"[^>]*>HS<\/span>/);
   });
 

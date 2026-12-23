@@ -1,3 +1,6 @@
+/** The sizes of Apple Music's artwork that the site sends (`/img/am/` in actions/image.ts) */
+export const ARTWORK_SIZES = new Set([44, 64, 80, 96, 176, 220, 300, 320, 440, 480, 525, 600, 640]);
+
 /** The widths the CMS saves of a video's poster, by its shape (graphql/src/jobs/video-posters.ts) */
 const POSTER_WIDTHS = { wide: [320, 480, 640, 1280], upright: [260, 320, 400] };
 
@@ -134,15 +137,19 @@ export function cropFor<Crop extends { fileName: string; width: number }>(
 }
 
 /** A picture on Apple's servers, which send each one in the format its name ends with. */
-const appleArtwork = /^(https:\/\/is[1-5]-ssl\.mzstatic\.com\/image\/thumb\/.+)\.(?:jpe?g|png)$/i;
+const appleArtwork =
+  /^https:\/\/(is[1-5]-ssl)\.mzstatic\.com\/(image\/thumb\/[A-Za-z0-9/_.,%-]+)\.(?:jpe?g|png)$/i;
 
 /**
- * Apple Music's artwork at a size, from Apple: its URL has {w} and {h} for it. Pages show it in
- * WebP. A shared link's picture is the `'original'`, because some places can't show a WebP.
+ * Apple Music's artwork at a size: its URL has {w} and {h} for it. Pages show Apple's own WebP, by
+ * way of this origin. A shared link's picture is the `'original'`, because some places can't show a
+ * WebP.
  */
 export function artworkUrl(url: string, size: number, format: 'webp' | 'original' = 'webp') {
   const sized = url.replace(/\{[wh]\}/g, String(size));
-  return format === 'webp' ? sized.replace(appleArtwork, '$1.webp') : sized;
+  return format === 'webp' && ARTWORK_SIZES.has(size)
+    ? sized.replace(appleArtwork, '/img/am/$1/$2.webp')
+    : sized;
 }
 
 /** Responsive WebP srcset/src for an artist's 300px square billing artwork. */

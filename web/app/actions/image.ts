@@ -2,19 +2,20 @@ import { createHash } from 'node:crypto';
 
 import { makePicture } from '#/lib/pictures.ts';
 import { turns } from '#/lib/turns.ts';
-import { uploadsBase } from '#/ui/public/media.ts';
+import { ARTWORK_SIZES, uploadsBase } from '#/ui/public/media.ts';
 
-// Serves the CMS's crops and video posters from the site's own origin, as they're stored, which
-// saves the browser a connection to the bucket. The Apple Watch app gets a crop as a JPEG, since a
-// watch can't decode WebP or AVIF.
+// Serves the site's pictures from its own origin, which saves the browser a connection to where
+// they are. The CMS's crops and video posters are sent as they're stored, and Apple Music's artwork
+// as Apple sends it. The Apple Watch app gets a crop as a JPEG, since a watch can't decode WebP or
+// AVIF.
 
 const MAX_CACHE_BYTES = 16 * 1024 * 1024;
 const MAX_UPSTREAM_BYTES = 10 * 1024 * 1024;
 const FETCH_TIMEOUT_MS = 10_000;
 export const IMMUTABLE_CACHE_CONTROL = 'public, max-age=31536000, immutable';
 const resizing = turns(4);
-// Each crop can take up to 10 MiB while it downloads. Keep those reads separate from resizes.
-const loadingCrops = turns(4);
+// Each picture can take up to 10 MiB while it downloads. Keep those reads separate from resizes.
+const loading = turns(4);
 // Twice what /posts asks for. Something that asks for more would keep readers waiting for seconds,
 // so past this they get the originals.
 const MAX_PENDING = 110;
@@ -31,6 +32,9 @@ let cachedBytes = 0;
 /** The only width the watch app asks for (apple/HighForThis/API/AppConfiguration.swift) */
 const WATCH_WIDTH = 440;
 const WATCH_PATH = /^\/img\/jpeg\/440\/(.+)$/;
+// The size is in the file's name
+const ARTWORK_PATH =
+  /^\/img\/am\/(is[1-5]-ssl)\/(image\/thumb\/(?:[A-Za-z0-9_.,%-]+\/)*([1-9]\d*)x\3(?!\d)[A-Za-z0-9_.,%-]*\.webp)$/;
 const CROP_PATH = /^\/img\/u\/(.+\.(?:webp|avif))$/i;
 const CROP_TYPES = new Set(['image/webp', 'image/avif']);
 
@@ -59,6 +63,14 @@ export function parseCropPath(pathname: string): string | null {
   return path && isSafeRelativePath(path) ? path : null;
 }
 
+/** Apple's address of the artwork that a `/img/am/...` pathname names, at a size pages ask for */
+export function parseArtworkPath(pathname: string): string | null {
+  const [, host, path, size] = ARTWORK_PATH.exec(pathname) ?? [];
+  return path && ARTWORK_SIZES.has(Number(size)) && isSafeRelativePath(path)
+    ? `https://${host}.mzstatic.com/${path}`
+    : null;
+}
+
 function bucketUrl(path: string): string | null {
   const url = `${uploadsBase().replace(/\/+$/, '')}/${path}`;
   return /^https?:\/\//.test(url) && URL.canParse(url) ? url : null;
@@ -68,7 +80,7 @@ function mediaType(header: string | null): string {
   return (header ?? '').split(';', 1)[0].trim().toLowerCase();
 }
 
-function cacheKey(kind: 'crop' | 'watch', path: string): string {
+function cacheKey(kind: 'artwork' | 'crop' | 'watch', path: string): string {
   return createHash('sha256').update(`${kind}:${path}`).digest('base64url');
 }
 
@@ -120,7 +132,7 @@ async function readImageBytes(response: Response, url: string): Promise<Uint8Arr
   return Buffer.concat(chunks, size);
 }
 
-/** A picture in the bucket, if its type is one that's asked for */
+/** A picture as it's stored in the bucket or at Apple, if its type is one that's asked for */
 async function fetchStored(
   url: string,
   takes: (type: string) => boolean
@@ -133,12 +145,12 @@ async function fetchStored(
     await stored.body?.cancel();
     // The bucket can't be listed, so it answers 403 for a file it doesn't have
     if (stored.status === 404 || stored.status === 403) return null;
-    throw new Error(`The bucket answered ${stored.status}`);
+    throw new Error(`${url} answered ${stored.status}`);
   }
   const type = mediaType(stored.headers.get('content-type'));
   if (!takes(type) || !stored.body) {
     await stored.body?.cancel();
-    throw new Error(`The bucket answered ${stored.status} with ${type || 'no type'}`);
+    throw new Error(`${url} answered ${stored.status} with ${type || 'no type'}`);
   }
   return { bytes: await readImageBytes(stored, url), type };
 }
@@ -174,9 +186,15 @@ export async function loadCrop(path: string): Promise<StoredPicture | null> {
   const url = bucketUrl(path);
   if (!url) return null;
   return load(cacheKey('crop', path), url, () =>
-    loadingCrops.take(() => fetchStored(url, (type) => CROP_TYPES.has(type)))
+    loading.take(() => fetchStored(url, (type) => CROP_TYPES.has(type)))
   );
 }
+
+/** Loads Apple Music's artwork as Apple sends it. */
+const loadArtwork = (url: string) =>
+  load(cacheKey('artwork', url), url, () =>
+    loading.take(() => fetchStored(url, (type) => type === 'image/webp'))
+  );
 
 async function makeWatchPicture(url: string): Promise<StoredPicture | null> {
   const upload = await fetchStored(url, (type) => type.startsWith('image/'));
@@ -192,12 +210,21 @@ export async function loadWatchPicture(path: string): Promise<StoredPicture | nu
   return load(cacheKey('watch', path), url, () => resizing.take(() => makeWatchPicture(url)));
 }
 
+/** What loads the picture that a `/img/...` pathname names, or null when it names none of them */
+export function pictureLoader(pathname: string) {
+  const crop = parseCropPath(pathname);
+  if (crop) return () => loadCrop(crop);
+  const artwork = parseArtworkPath(pathname);
+  if (artwork) return () => loadArtwork(artwork);
+  const upload = parseWatchPath(pathname);
+  return upload ? () => loadWatchPicture(upload) : null;
+}
+
 /**
- * Starts loading a stored LCP image during SSR, so the browser's immediate image request joins it
+ * Starts loading an LCP image during SSR, so the browser's immediate image request joins it
  * or hits memory straight away.
  */
-export function warmCrop(href?: string | null) {
-  if (!href || process.env.NODE_ENV === 'test') return;
-  const crop = parseCropPath(href);
-  if (crop && loadingCrops.free) void loadCrop(crop).catch(() => {});
+export function warmPicture(href?: string | null) {
+  if (!href || process.env.NODE_ENV === 'test' || !loading.free) return;
+  void pictureLoader(href)?.().catch(() => {});
 }
