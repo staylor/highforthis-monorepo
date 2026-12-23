@@ -22,7 +22,10 @@ const { all, draw, find, getBucket, save, updateMany } = vi.hoisted(() => ({
 vi.mock('#/database/db.ts', () => ({
   default: { query: () => ({ select: () => ({ all }) }), find, updateMany },
 }));
-vi.mock('#/uploads/adapter.ts', () => ({ getBucket }));
+vi.mock('#/uploads/adapter.ts', async (original) => ({
+  ...(await original<typeof import('#/uploads/adapter.ts')>()),
+  getBucket,
+}));
 vi.mock('@highforthis/shared/venue-map', async (original) => ({
   ...(await original<typeof import('@highforthis/shared/venue-map')>()),
   venueMapRenderer: () => draw,

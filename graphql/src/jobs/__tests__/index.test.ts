@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import jobs from '../index.ts';
 import shows from '../shows.ts';
 import { pendingVenueMaps, prepareMissingVenueMaps } from '../venue-maps.ts';
+import { prepareVideoPosters } from '../video-posters.ts';
 import youtube from '../youtube.ts';
 
 vi.mock('../shows.ts', () => ({ default: vi.fn() }));
@@ -11,6 +12,7 @@ vi.mock('../venue-maps.ts', async (original) => ({
   prepareMissingVenueMaps: vi.fn(),
   pendingVenueMaps: vi.fn(),
 }));
+vi.mock('../video-posters.ts', () => ({ prepareVideoPosters: vi.fn() }));
 vi.mock('../youtube.ts', () => ({ default: vi.fn() }));
 
 describe('scheduled jobs', () => {
@@ -46,11 +48,40 @@ describe('scheduled jobs', () => {
     expect(drained).toHaveBeenCalledOnce();
   });
 
-  it('never writes previews for a development database', async () => {
+  it('saves video posters on production startup and after each import', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T04:59:59Z'));
+    const imported = Promise.withResolvers<void>();
+    vi.mocked(youtube).mockReturnValue(imported.promise);
+    const startup = Promise.withResolvers<void>();
+    vi.mocked(prepareVideoPosters).mockReturnValueOnce(startup.promise);
+    const stop = jobs();
+    expect(prepareVideoPosters).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(youtube).toHaveBeenCalledOnce();
+    expect(prepareVideoPosters).toHaveBeenCalledOnce();
+    imported.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(prepareVideoPosters).toHaveBeenCalledTimes(2);
+
+    const [signal] = vi.mocked(prepareVideoPosters).mock.calls[0];
+    const drained = vi.fn();
+    const stopping = stop().then(drained);
+    expect(signal.aborted).toBeTruthy();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(drained).not.toHaveBeenCalled();
+    startup.resolve();
+    await stopping;
+  });
+
+  it('never writes pictures for a development database', async () => {
     vi.stubEnv('NODE_ENV', 'development');
     vi.useFakeTimers();
     const stop = jobs();
     await vi.advanceTimersByTimeAsync(24 * 60 * 60 * 1_000);
+    expect(youtube).toHaveBeenCalled();
+    expect(prepareVideoPosters).not.toHaveBeenCalled();
     expect(prepareMissingVenueMaps).not.toHaveBeenCalled();
     await stop();
   });

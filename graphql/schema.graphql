@@ -833,6 +833,10 @@ type Video {
   dataPlaylistId: String!
   dataType: String!
   id: String!
+  """
+  The uploads bucket's folder of its poster in WebP, by width. Null until it's saved.
+  """
+  posterPath: String
   publishedAt: Float!
   publishedISO: String!
   slug: String!

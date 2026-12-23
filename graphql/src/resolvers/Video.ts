@@ -6,6 +6,7 @@ import { anyContaining } from '#/database/search.ts';
 import { uniqueSlug } from '#/database/slugs.ts';
 import type { Loaded } from '#/database/tables.ts';
 import { newId, videos, videoThumbnailRows, videoThumbnails } from '#/database/tables.ts';
+import { posterPath } from '#/jobs/video-posters.ts';
 import type { Resolvers } from '#types/graphql.ts';
 
 import { parseConnection } from './utils/collection.ts';
@@ -40,6 +41,7 @@ const resolvers = {
   Video: {
     publishedAt: timestampResolver('publishedAt'),
     updatedAt: timestampResolver('updatedAt'),
+    posterPath,
     thumbnails(video) {
       if (video.thumbnails) return video.thumbnails;
       return loadThumbnails(video.id);

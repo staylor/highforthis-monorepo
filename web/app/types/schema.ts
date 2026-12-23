@@ -1223,6 +1223,8 @@ export type Video = {
   dataPlaylistId: Scalars['String']['output'];
   dataType: Scalars['String']['output'];
   id: Scalars['String']['output'];
+  /** The uploads bucket's folder of its poster in WebP, by width. Null until it's saved. */
+  posterPath?: Maybe<Scalars['String']['output']>;
   publishedAt: Scalars['Float']['output'];
   publishedISO: Scalars['String']['output'];
   slug: Scalars['String']['output'];
