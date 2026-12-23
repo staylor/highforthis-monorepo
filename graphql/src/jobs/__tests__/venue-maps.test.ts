@@ -104,6 +104,7 @@ describe('preparing venue maps', () => {
     for (const theme of ['light', 'dark']) {
       expect(save).toHaveBeenCalledWith(`${path}/${theme}.webp`, bytes, {
         resumable: false,
+        preconditionOpts: { ifGenerationMatch: 0 },
         metadata: {
           contentType: 'image/webp',
           cacheControl: 'public, max-age=31536000, immutable',
@@ -136,6 +137,24 @@ describe('preparing venue maps', () => {
     await prepareMissingVenueMaps();
     expect(draw).not.toHaveBeenCalled();
     expect(updateMany).toHaveBeenCalledOnce();
+  });
+
+  it('finishes the pair when another server saves the first preview during the draw', async () => {
+    all.mockResolvedValue([venue]);
+    save.mockImplementationOnce(async (name: string) => {
+      files.add(name);
+      throw Object.assign(new Error('Already exists'), { code: 412 });
+    });
+    await prepareMissingVenueMaps();
+    expect(files).toEqual(new Set([`${path}/light.webp`, `${path}/dark.webp`]));
+    expect(updatedIds()).toEqual([venue.id]);
+  });
+
+  it('leaves the path unset when a preview upload fails', async () => {
+    all.mockResolvedValue([venue]);
+    save.mockRejectedValueOnce(Object.assign(new Error('Unavailable'), { code: 503 }));
+    await prepareMissingVenueMaps();
+    expect(updateMany).not.toHaveBeenCalled();
   });
 
   it('leaves storage alone when every venue has its previews', async () => {
@@ -204,7 +223,25 @@ describe('preparing venue maps', () => {
     expect(mapPreviewPath(row)).toBe(path);
   });
 
-  it('stops between pictures on shutdown, with nothing recorded', async () => {
+  it('does not start a draw after shutdown during the last storage check', async () => {
+    const stop = new AbortController();
+    all.mockResolvedValue([venue]);
+    const exists = vi
+      .fn()
+      .mockResolvedValueOnce([true])
+      .mockImplementationOnce(async () => {
+        stop.abort();
+        return [false];
+      });
+    getBucket.mockResolvedValue({ file: () => ({ exists, save }) });
+    await prepareMissingVenueMaps(stop.signal);
+    expect(exists).toHaveBeenCalledTimes(2);
+    expect(draw).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it('does not upload a picture that was being drawn at shutdown', async () => {
     const stop = new AbortController();
     all.mockResolvedValue([venue]);
     draw.mockImplementationOnce(async () => {
@@ -213,6 +250,17 @@ describe('preparing venue maps', () => {
     });
     await prepareMissingVenueMaps(stop.signal);
     expect(draw).toHaveBeenCalledOnce();
+    expect(save).not.toHaveBeenCalled();
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it('leaves the path for the next run when shutdown starts during the last upload', async () => {
+    const stop = new AbortController();
+    all.mockResolvedValue([venue]);
+    files.add(`${path}/light.webp`);
+    save.mockImplementationOnce(async () => stop.abort());
+    await prepareMissingVenueMaps(stop.signal);
+    expect(save).toHaveBeenCalledOnce();
     expect(updateMany).not.toHaveBeenCalled();
   });
 
@@ -221,6 +269,7 @@ describe('preparing venue maps', () => {
     stop.abort();
     all.mockResolvedValue([venue, { ...saved, id: 'venue-2', latitude: null }]);
     await prepareMissingVenueMaps(stop.signal);
+    expect(all).not.toHaveBeenCalled();
     expect(getBucket).not.toHaveBeenCalled();
     expect(updateMany).not.toHaveBeenCalled();
   });
