@@ -5,6 +5,7 @@ import { venueMapUrl } from '#/actions/venue-map.ts';
 import { pointOf } from '#/lib/areas.ts';
 import { FORMATS } from '#/lib/locales.ts';
 import { mapLibrary, mapWords } from '#/lib/maplibre-bundle.ts';
+import { mapsLink } from '#/lib/maps-link.ts';
 import { venueCapacity } from '#/lib/structured-data.ts';
 import type { ArtistQuery, ShowsGrid_ShowsFragment, VenueQuery } from '#/types/graphql.ts';
 import { getApp } from '#/ui/app-context.tsx';
@@ -144,6 +145,8 @@ export function VenuePage(
     data: VenueQuery;
     /** Whether the reader's last page was in the dark, which is the map this one starts with. */
     dark?: boolean;
+    /** Whether the reader is on Android, where the link under the map is to Google Maps. */
+    android?: boolean;
   }>
 ) {
   const { t, locale } = getApp(handle);
@@ -255,11 +258,10 @@ export function VenuePage(
               }}
               dark={handle.props.dark}
               priority={firstImage}
-              mapsUrl={`https://maps.apple.com/?${new URLSearchParams({
-                q: venue.name,
-                ll: `${point.latitude},${point.longitude}`,
-                z: '18',
-              })}`}
+              mapsUrl={mapsLink(
+                { name: venue.name, address: venue.address, ...point },
+                handle.props.android
+              )}
               words={{
                 ...mapWords(t, t('venues.map', { name: venue.name })),
                 openInMaps: t('venues.openInMaps'),
