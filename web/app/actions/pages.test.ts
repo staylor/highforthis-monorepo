@@ -583,6 +583,24 @@ describe('stored crops', () => {
     assert.equal(wrongType.headers.get('cache-control'), 'no-store');
   });
 
+  it('retries an empty crop without caching the empty response', async (t) => {
+    const crop = new URL('/img/u/2026/12/empty-640x0.webp', origin);
+    let bytes = new Uint8Array(0);
+    t.mock.method(
+      globalThis,
+      'fetch',
+      async () => new Response(bytes, { headers: { 'content-type': 'image/webp' } })
+    );
+    const empty = await router.fetch(crop);
+    assert.equal(empty.status, 502);
+    assert.equal(empty.headers.get('cache-control'), 'no-store');
+
+    bytes = new Uint8Array([1, 2, 3]);
+    const retry = await router.fetch(crop);
+    assert.equal(retry.status, 200);
+    assert.deepEqual(new Uint8Array(await retry.arrayBuffer()), bytes);
+  });
+
   it('sends the browser to the bucket when a crop exceeds the buffer limit', async (t) => {
     t.mock.method(
       globalThis,

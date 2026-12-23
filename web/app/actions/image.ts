@@ -16,6 +16,8 @@ const FETCH_TIMEOUT_MS = 10_000;
 const THUMBNAIL_TTL_SECONDS = 24 * 60 * 60;
 export const IMMUTABLE_CACHE_CONTROL = 'public, max-age=31536000, immutable';
 const optimizing = turns(4);
+// Each crop can take up to 10 MiB while it downloads. Keep those reads separate from resizes.
+const loadingCrops = turns(4);
 // Twice what /posts asks for. Something that asks for more would keep readers waiting for seconds,
 // so past this they get the originals.
 const MAX_PENDING = 110;
@@ -170,6 +172,7 @@ async function readImageBytes(response: Response, url: string): Promise<Uint8Arr
     if (size > MAX_UPSTREAM_BYTES) throw new UseOriginal(url);
     chunks.push(chunk);
   }
+  if (size === 0) throw new Error(`Upstream image ${url} returned an empty body`);
   return Buffer.concat(chunks, size);
 }
 
@@ -225,7 +228,8 @@ export async function loadCrop(path: string): Promise<StoredPicture | null> {
   let inflight = pending.get(key);
   if (!inflight) {
     if (pending.size >= MAX_PENDING) throw new UseOriginal(url);
-    inflight = fetchCrop(url)
+    inflight = loadingCrops
+      .take(() => fetchCrop(url))
       .then((picture) => {
         if (picture) remember(key, picture);
         return picture;
@@ -285,7 +289,7 @@ export function warmOptimizedImage(href?: string | null) {
   if (!href || process.env.NODE_ENV === 'test') return;
   const crop = parseCropPath(href);
   if (crop) {
-    void loadCrop(crop).catch(() => {});
+    if (loadingCrops.free) void loadCrop(crop).catch(() => {});
     return;
   }
   if (!optimizing.free) return;
