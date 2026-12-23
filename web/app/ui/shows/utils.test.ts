@@ -64,6 +64,14 @@ describe("a show's date and time", () => {
     assert.equal(formatClock('00:05', 'es'), '12:05 a.m.');
   });
 
+  it('reads as Brazilian Portuguese does: the day first, on the 24-hour clock', () => {
+    assert.equal(formatDay(schedule, 'pt'), '14 de junho de 2030');
+    assert.equal(formatShowDay(schedule, 'pt'), 'Sex., 14 de junho de 2030');
+    assert.equal(formatMonth(schedule, 'pt'), 'Junho de 2030');
+    assert.equal(formatNumericDay(schedule, 'pt'), '14/06/2030');
+    assert.equal(formatClock('20:00', 'pt'), '20:00');
+  });
+
   it('has no time until one is announced', () => {
     assert.equal(formatSchedule({ localDate: '2030-06-14', localTime: null }, 'es').time, null);
   });

@@ -82,6 +82,7 @@ test.describe('public site accessibility', () => {
       '/search?q=new+york',
       '/es/shows',
       '/fr/shows',
+      '/pt/shows',
       '/login',
       ...details,
     ];
@@ -162,7 +163,7 @@ test.describe('public site accessibility', () => {
     }
   });
 
-  test('reflows cleanly at 320px width (WCAG 1.4.10) across every public and detail route in en, es, and fr', async ({
+  test('reflows cleanly at 320px width (WCAG 1.4.10) across every public and detail route in en, es, fr and pt', async ({
     page,
     request,
   }) => {
@@ -186,7 +187,7 @@ test.describe('public site accessibility', () => {
       '/search?q=new+york',
       ...details,
     ];
-    const localizedPaths = ['', '/es', '/fr'].flatMap((prefix) =>
+    const localizedPaths = ['', '/es', '/fr', '/pt'].flatMap((prefix) =>
       englishPaths.map((path) => (prefix ? (path === '/' ? prefix : `${prefix}${path}`) : path))
     );
 

@@ -2,7 +2,8 @@
   "languages": {
     "en": "en-US",
     "es": "es-MX",
-    "fr": "fr-FR"
+    "fr": "fr-FR",
+    "pt": "pt-BR"
   },
   "apps": {
     "appName": {
@@ -12,261 +13,309 @@
     "shows": {
       "en": "Shows",
       "es": "Conciertos",
-      "fr": "Concerts"
+      "fr": "Concerts",
+      "pt": "Shows"
     },
     "recommendedShows": {
       "en": "Recommended Shows",
       "es": "Conciertos recomendados",
-      "fr": "Concerts recommandés"
+      "fr": "Concerts recommandés",
+      "pt": "Shows recomendados"
     },
     "podcast": {
       "en": "Podcast",
       "es": "Podcast",
-      "fr": "Podcast"
+      "fr": "Podcast",
+      "pt": "Podcast"
     },
     "podcastEpisodes": {
       "en": "Podcast Episodes",
       "es": "Episodios del podcast",
-      "fr": "Épisodes du podcast"
+      "fr": "Épisodes du podcast",
+      "pt": "Episódios do podcast"
     },
     "videos": {
       "en": "Videos",
       "es": "Videos",
-      "fr": "Vidéos"
+      "fr": "Vidéos",
+      "pt": "Vídeos"
     },
     "posts": {
       "en": "Posts",
       "es": "Artículos",
-      "fr": "Articles"
+      "fr": "Articles",
+      "pt": "Posts"
     },
     "showHistory": {
       "en": "History",
       "es": "Historial",
-      "fr": "Historique"
+      "fr": "Historique",
+      "pt": "Histórico"
     },
     "showHistoryTitle": {
       "note": "The History tab's title.",
       "en": "Show History",
       "es": "Historial de conciertos",
-      "fr": "Historique des concerts"
+      "fr": "Historique des concerts",
+      "pt": "Histórico de shows"
     },
     "stats": {
       "note": "The Stats tab's name.",
       "en": "Stats",
       "es": "Estadísticas",
-      "fr": "Statistiques"
+      "fr": "Statistiques",
+      "pt": "Estatísticas"
     },
     "showStatsTitle": {
       "note": "The stats' title, and on iPhone, the History tab's link to them.",
       "en": "Show Stats",
       "es": "Estadísticas de conciertos",
-      "fr": "Statistiques des concerts"
+      "fr": "Statistiques des concerts",
+      "pt": "Estatísticas de shows"
     },
     "nowPlaying": {
       "en": "Now Playing",
       "es": "Reproduciendo",
-      "fr": "Lecture en cours"
+      "fr": "Lecture en cours",
+      "pt": "Tocando agora"
     },
     "done": {
       "en": "Done",
       "es": "Listo",
-      "fr": "OK"
+      "fr": "OK",
+      "pt": "OK"
     },
     "navigateBack": {
       "en": "Back",
       "es": "Atrás",
       "fr": "Retour",
+      "pt": "Voltar",
       "apple": false
     },
     "loading": {
       "en": "Loading…",
       "es": "Cargando…",
-      "fr": "Chargement…"
+      "fr": "Chargement…",
+      "pt": "Carregando…"
     },
     "loadMore": {
       "en": "Load More",
       "es": "Cargar más",
-      "fr": "Afficher plus"
+      "fr": "Afficher plus",
+      "pt": "Carregar mais"
     },
     "tryAgain": {
       "en": "Try Again",
       "es": "Reintentar",
-      "fr": "Réessayer"
+      "fr": "Réessayer",
+      "pt": "Tentar de novo"
     },
     "couldNotLoad": {
       "en": "Couldn’t Load",
       "es": "No se pudo cargar",
-      "fr": "Chargement impossible"
+      "fr": "Chargement impossible",
+      "pt": "Não foi possível carregar"
     },
     "couldNotLoadNextPage": {
       "en": "The next page could not be loaded. Please try again.",
       "es": "No se pudo cargar la página siguiente. Inténtalo de nuevo.",
-      "fr": "Impossible de charger la page suivante. Veuillez réessayer."
+      "fr": "Impossible de charger la page suivante. Veuillez réessayer.",
+      "pt": "Não foi possível carregar a próxima página. Tente de novo."
     },
     "missingData": {
       "en": "The server didn’t send anything to show.",
       "es": "El servidor no envió nada que mostrar.",
-      "fr": "Le serveur n’a rien envoyé à afficher."
+      "fr": "Le serveur n’a rien envoyé à afficher.",
+      "pt": "O servidor não enviou nada para mostrar."
     },
     "notFound": {
       "en": "Not Found",
       "es": "No encontrado",
-      "fr": "Introuvable"
+      "fr": "Introuvable",
+      "pt": "Não encontrado"
     },
     "noRecommendedShows": {
       "en": "There are no shows to recommend right now.",
       "es": "Por ahora no hay conciertos que recomendar.",
       "fr": "Il n’y a aucun concert à recommander pour le moment.",
+      "pt": "No momento, não há shows para recomendar.",
       "reword": {
         "wear": {
           "en": "No recommended shows.",
           "es": "No hay conciertos recomendados.",
-          "fr": "Aucun concert recommandé."
+          "fr": "Aucun concert recommandé.",
+          "pt": "Nenhum show recomendado."
         }
       }
     },
     "noShows": {
       "en": "No shows.",
       "es": "No hay conciertos.",
-      "fr": "Aucun concert."
+      "fr": "Aucun concert.",
+      "pt": "Nenhum show."
     },
     "noPodcastEpisodes": {
       "en": "No podcast episodes.",
       "es": "No hay episodios del podcast.",
-      "fr": "Aucun épisode du podcast."
+      "fr": "Aucun épisode du podcast.",
+      "pt": "Nenhum episódio do podcast."
     },
     "noPosts": {
       "en": "No posts.",
       "es": "No hay artículos.",
-      "fr": "Aucun article."
+      "fr": "Aucun article.",
+      "pt": "Nenhum post."
     },
     "noVideos": {
       "en": "No videos.",
       "es": "No hay videos.",
-      "fr": "Aucune vidéo."
+      "fr": "Aucune vidéo.",
+      "pt": "Nenhum vídeo."
     },
     "noStats": {
       "en": "No stats.",
       "es": "No hay estadísticas.",
       "fr": "Aucune statistique.",
+      "pt": "Nenhuma estatística.",
       "apple": false
     },
     "artist": {
       "note": "The line over an artist's name on their page.",
       "en": "Artist",
       "es": "Artista",
-      "fr": "Artiste"
+      "fr": "Artiste",
+      "pt": "Artista"
     },
     "venue": {
       "note": "The line over a venue's name on its page.",
       "en": "Venue",
       "es": "Recinto",
-      "fr": "Salle"
+      "fr": "Salle",
+      "pt": "Local"
     },
     "album": {
       "en": "Album",
       "es": "Álbum",
       "fr": "Album",
+      "pt": "Álbum",
       "apple": false
     },
     "videoLabel": {
       "en": "Video",
       "es": "Video",
       "fr": "Vidéo",
+      "pt": "Vídeo",
       "apple": false
     },
     "attended": {
       "note": "The heading over the shows we've been to by an artist or at a venue.",
       "en": "Attended",
       "es": "Asistimos",
-      "fr": "Concerts vus"
+      "fr": "Concerts vus",
+      "pt": "Shows que vimos"
     },
     "search": {
       "note": "The search tab, its screen's title, its box and the button that opens it.",
       "en": "Search",
       "es": "Buscar",
-      "fr": "Rechercher"
+      "fr": "Rechercher",
+      "pt": "Buscar"
     },
     "clearSearch": {
       "note": "The button that empties the search box.",
       "en": "Clear Search",
       "es": "Borrar búsqueda",
       "fr": "Effacer la recherche",
+      "pt": "Limpar busca",
       "apple": false
     },
     "searchClosest": {
       "note": "Over results whose names are only spelled like what was typed.",
       "en": "Nothing matches “{query}”. These are the closest names.",
       "es": "Nada coincide con “{query}”. Estos son los nombres más parecidos.",
-      "fr": "Rien ne correspond à « {query} ». Voici les noms les plus proches."
+      "fr": "Rien ne correspond à « {query} ». Voici les noms les plus proches.",
+      "pt": "Nada corresponde a “{query}”. Estes são os nomes mais parecidos."
     },
     "searchHint": {
       "note": "On the search screen, before anything is typed.",
       "en": "Find an artist, a venue, a city or a year.",
       "es": "Encuentra un artista, un recinto, una ciudad o un año.",
-      "fr": "Trouvez un artiste, une salle, une ville ou une année."
+      "fr": "Trouvez un artiste, une salle, une ville ou une année.",
+      "pt": "Encontre um artista, um local, uma cidade ou um ano."
     },
     "searchNothing": {
       "en": "Nothing found for “{query}”. Try an artist, a venue, a city or a year.",
       "es": "No se encontró nada para “{query}”. Prueba con un artista, un recinto, una ciudad o un año.",
-      "fr": "Aucun résultat pour « {query} ». Essayez un artiste, une salle, une ville ou une année."
+      "fr": "Aucun résultat pour « {query} ». Essayez un artiste, une salle, une ville ou une année.",
+      "pt": "Nada encontrado para “{query}”. Tente um artista, um local, uma cidade ou um ano."
     },
     "viewAll": {
       "en": "View All",
       "es": "Ver todos",
-      "fr": "Tout voir"
+      "fr": "Tout voir",
+      "pt": "Ver tudo"
     },
     "viewAllShows": {
       "en": "View All Shows",
       "es": "Ver todos los conciertos",
-      "fr": "Voir tous les concerts"
+      "fr": "Voir tous les concerts",
+      "pt": "Ver todos os shows"
     },
     "capacity": {
       "en": "Capacity: {capacity}",
       "es": "Capacidad: {capacity}",
-      "fr": "Capacité : {capacity}"
+      "fr": "Capacité : {capacity}",
+      "pt": "Capacidade: {capacity}"
     },
     "eventWebsite": {
       "en": "Event Website",
       "es": "Sitio web del evento",
-      "fr": "Site web de l’événement"
+      "fr": "Site web de l’événement",
+      "pt": "Site do evento"
     },
     "artistWebsite": {
       "en": "Artist Website",
       "es": "Sitio web del artista",
-      "fr": "Site web de l’artiste"
+      "fr": "Site web de l’artiste",
+      "pt": "Site do artista"
     },
     "venueWebsite": {
       "en": "Venue Website",
       "es": "Sitio web del recinto",
-      "fr": "Site web de la salle"
+      "fr": "Site web de la salle",
+      "pt": "Site do local"
     },
     "listenOnAppleMusic": {
       "en": "Listen on Apple Music",
       "es": "Escuchar en Apple Music",
-      "fr": "Écouter sur Apple Music"
+      "fr": "Écouter sur Apple Music",
+      "pt": "Ouvir no Apple Music"
     },
     "albumOnAppleMusic": {
       "en": "Album on Apple Music",
       "es": "Álbum en Apple Music",
-      "fr": "Album sur Apple Music"
+      "fr": "Album sur Apple Music",
+      "pt": "Álbum no Apple Music"
     },
     "openInMaps": {
       "en": "Open in Maps",
       "es": "Abrir en Mapas",
-      "fr": "Voir sur la carte"
+      "fr": "Voir sur la carte",
+      "pt": "Abrir no Mapas"
     },
     "osmAttribution": {
       "note": "The credit under a venue map. The TV has no browser to open a link in, so it spells the address out.",
       "en": "© OpenStreetMap contributors",
       "es": "© Colaboradores de OpenStreetMap",
       "fr": "© Les contributeurs d’OpenStreetMap",
+      "pt": "© Colaboradores do OpenStreetMap",
       "apple": false,
       "reword": {
         "tv": {
           "en": "© OpenStreetMap contributors\nopenstreetmap.org/copyright",
           "es": "© Colaboradores de OpenStreetMap\nopenstreetmap.org/copyright",
-          "fr": "© Les contributeurs d’OpenStreetMap\nopenstreetmap.org/copyright"
+          "fr": "© Les contributeurs d’OpenStreetMap\nopenstreetmap.org/copyright",
+          "pt": "© Colaboradores do OpenStreetMap\nopenstreetmap.org/copyright"
         }
       }
     },
@@ -285,50 +334,59 @@
       "en": "Opens on YouTube",
       "es": "Se abre en YouTube",
       "fr": "S’ouvre sur YouTube",
+      "pt": "Abre no YouTube",
       "android": "opens_youtube"
     },
     "filterByYear": {
       "en": "Filter by Year",
       "es": "Filtrar por año",
       "fr": "Filtrer par année",
+      "pt": "Filtrar por ano",
       "reword": {
         "wear": {
           "en": "Year",
           "es": "Año",
-          "fr": "Année"
+          "fr": "Année",
+          "pt": "Ano"
         }
       }
     },
     "allYears": {
       "en": "All Years",
       "es": "Todos los años",
-      "fr": "Toutes les années"
+      "fr": "Toutes les années",
+      "pt": "Todos os anos"
     },
     "directionsUnavailable": {
       "note": "An alert in CarPlay when Maps can't open directions to a show's venue.",
       "en": "Maps couldn’t open directions to this venue.",
       "es": "Mapas no pudo abrir las indicaciones para llegar a este recinto.",
-      "fr": "Impossible d’ouvrir l’itinéraire vers cette salle."
+      "fr": "Impossible d’ouvrir l’itinéraire vers cette salle.",
+      "pt": "O Mapas não conseguiu abrir a rota até este local."
     },
     "play": {
       "en": "Play",
       "es": "Reproducir",
-      "fr": "Lire"
+      "fr": "Lire",
+      "pt": "Reproduzir"
     },
     "pause": {
       "en": "Pause",
       "es": "Pausar",
-      "fr": "Pause"
+      "fr": "Pause",
+      "pt": "Pausar"
     },
     "skipBackward": {
       "en": "Back 15 Seconds",
       "es": "Retroceder 15 segundos",
       "fr": "Reculer de 15 secondes",
+      "pt": "Voltar 15 segundos",
       "reword": {
         "wear": {
           "en": "Back 15s",
           "es": "Retroceder 15 s",
-          "fr": "Reculer de 15 s"
+          "fr": "Reculer de 15 s",
+          "pt": "Voltar 15 s"
         }
       }
     },
@@ -336,55 +394,65 @@
       "en": "Forward 15 Seconds",
       "es": "Adelantar 15 segundos",
       "fr": "Avancer de 15 secondes",
+      "pt": "Avançar 15 segundos",
       "reword": {
         "wear": {
           "en": "Forward 15s",
           "es": "Adelantar 15 s",
-          "fr": "Avancer de 15 s"
+          "fr": "Avancer de 15 s",
+          "pt": "Avançar 15 s"
         }
       }
     },
     "playbackPosition": {
       "en": "Playback Position",
       "es": "Posición de reproducción",
-      "fr": "Position de lecture"
+      "fr": "Position de lecture",
+      "pt": "Posição da reprodução"
     },
     "preparingPlayback": {
       "en": "Preparing Playback…",
       "es": "Preparando la reproducción…",
       "fr": "Préparation de la lecture…",
+      "pt": "Preparando a reprodução…",
       "reword": {
         "wear": {
           "en": "Preparing…",
           "es": "Preparando…",
-          "fr": "Préparation…"
+          "fr": "Préparation…",
+          "pt": "Preparando…"
         }
       }
     },
     "openPlayer": {
       "en": "Open playback controls",
       "es": "Abrir los controles de reproducción",
-      "fr": "Ouvrir les commandes de lecture"
+      "fr": "Ouvrir les commandes de lecture",
+      "pt": "Abrir os controles de reprodução"
     },
     "stopPlayback": {
       "en": "Stop Playback",
       "es": "Detener la reproducción",
-      "fr": "Arrêter la lecture"
+      "fr": "Arrêter la lecture",
+      "pt": "Parar a reprodução"
     },
     "audioUnavailable": {
       "en": "Audio is unavailable for this episode.",
       "es": "El audio de este episodio no está disponible.",
-      "fr": "L’audio de cet épisode n’est pas disponible."
+      "fr": "L’audio de cet épisode n’est pas disponible.",
+      "pt": "O áudio deste episódio não está disponível."
     },
     "playbackUnavailable": {
       "en": "This episode could not be played. Check your connection and try again.",
       "es": "No se pudo reproducir este episodio. Revisa tu conexión e inténtalo de nuevo.",
       "fr": "Impossible de lire cet épisode. Vérifiez votre connexion et réessayez.",
+      "pt": "Não foi possível reproduzir este episódio. Verifique sua conexão e tente de novo.",
       "reword": {
         "wear": {
           "en": "Playback unavailable.",
           "es": "No se pudo reproducir.",
-          "fr": "Lecture impossible."
+          "fr": "Lecture impossible.",
+          "pt": "Não foi possível reproduzir."
         }
       }
     },
@@ -392,18 +460,21 @@
       "note": "The line over the stats' title, as the website has it.",
       "en": "We were there",
       "es": "Estuvimos ahí",
-      "fr": "Nous y étions"
+      "fr": "Nous y étions",
+      "pt": "Nós estivemos lá"
     },
     "statsFor": {
       "note": "The label of the choice between the artists' stats and the venues'.",
       "en": "Show Stats For",
       "es": "Estadísticas de conciertos por",
       "fr": "Statistiques des concerts par",
+      "pt": "Estatísticas de shows por",
       "reword": {
         "wear": {
           "en": "Stats For",
           "es": "Estadísticas por",
-          "fr": "Statistiques par"
+          "fr": "Statistiques par",
+          "pt": "Estatísticas por"
         }
       }
     },
@@ -411,89 +482,104 @@
       "note": "The choice of the artists' stats, and how many artists we've seen in all.",
       "en": "Artists",
       "es": "Artistas",
-      "fr": "Artistes"
+      "fr": "Artistes",
+      "pt": "Artistas"
     },
     "venues": {
       "note": "The choice of the venues' stats, and how many venues we've been to in all.",
       "en": "Venues",
       "es": "Recintos",
-      "fr": "Salles"
+      "fr": "Salles",
+      "pt": "Locais"
     },
     "since": {
       "note": "The label over the year of the first show we went to.",
       "en": "Since",
       "es": "Desde",
-      "fr": "Depuis"
+      "fr": "Depuis",
+      "pt": "Desde"
     },
     "mostSeen": {
       "note": "The heading over the artists we've seen at the most shows.",
       "en": "Most Seen",
       "es": "Más vistos",
-      "fr": "Les plus vus"
+      "fr": "Les plus vus",
+      "pt": "Mais vistos"
     },
     "mostVisited": {
       "note": "The heading over the venues we've been to for the most shows.",
       "en": "Most Visited",
       "es": "Más visitados",
-      "fr": "Les plus visitées"
+      "fr": "Les plus visitées",
+      "pt": "Mais visitados"
     },
     "alsoOnTheBill": {
       "note": "The heading over the rest of the artists we've seen, billed like a festival poster.",
       "en": "Also on the Bill",
       "es": "También en el cartel",
-      "fr": "Aussi à l’affiche"
+      "fr": "Aussi à l’affiche",
+      "pt": "Também no line-up"
     },
     "everywhereElse": {
       "note": "The heading over the rest of the venues we've been to.",
       "en": "And Everywhere Else",
       "es": "Y en todos los demás",
-      "fr": "Et partout ailleurs"
+      "fr": "Et partout ailleurs",
+      "pt": "E todos os outros"
     },
     "once": {
       "note": "The heading over the artists or venues we've seen at one show.",
       "en": "Once",
       "es": "Una vez",
-      "fr": "Une fois"
+      "fr": "Une fois",
+      "pt": "Uma vez"
     },
     "twice": {
       "note": "The heading over the artists or venues we've seen at two shows.",
       "en": "Twice",
       "es": "Dos veces",
-      "fr": "Deux fois"
+      "fr": "Deux fois",
+      "pt": "Duas vezes"
     },
     "rankFormat": {
       "en": "#{rank, number}",
       "es": "#{rank, number}",
       "fr": "#{rank, number}",
+      "pt": "#{rank, number}",
       "apple": false
     },
     "dateAndDuration": {
       "note": "When an episode was posted and how long it is, in one line.",
       "en": "{date} · {duration}",
       "es": "{date} · {duration}",
-      "fr": "{date} · {duration}"
+      "fr": "{date} · {duration}",
+      "pt": "{date} · {duration}"
     },
     "dateAndVenue": {
       "note": "A show's date and venue, in one line.",
       "en": "{date} · {venue}",
       "es": "{date} · {venue}",
-      "fr": "{date} · {venue}"
+      "fr": "{date} · {venue}",
+      "pt": "{date} · {venue}"
     },
     "dateAndShow": {
       "note": "A show's date and its title or artists, in one line, as the watch complication shows them.",
       "en": "{date} · {show}",
       "es": "{date} · {show}",
-      "fr": "{date} · {show}"
+      "fr": "{date} · {show}",
+      "pt": "{date} · {show}"
     },
     "nextShow": {
       "en": "Next Show",
       "es": "Próximo concierto",
-      "fr": "Prochain concert"
+      "fr": "Prochain concert",
+      "pt": "Próximo show"
     },
     "openShows": {
       "en": "Open Shows",
       "es": "Abrir conciertos",
-      "fr": "Ouvrir les concerts"
+      "fr": "Ouvrir les concerts",
+      "pt": "Abrir shows"
     },
     "showCount": {
       "note": "How many shows a heading is over.",
@@ -510,6 +596,11 @@
         "one": "{count} concert",
         "many": "{count} de concerts",
         "other": "{count} concerts"
+      },
+      "pt": {
+        "one": "{count} show",
+        "many": "{count} de shows",
+        "other": "{count} shows"
       }
     },
     "timesCount": {
@@ -527,80 +618,97 @@
         "one": "{count} fois",
         "many": "{count} de fois",
         "other": "{count} fois"
+      },
+      "pt": {
+        "one": "{count} vez",
+        "many": "{count} de vezes",
+        "other": "{count} vezes"
       }
     },
     "nextShowDescription": {
       "note": "What the watch says its complication and tile are for.",
       "en": "See the next recommended show and open its details.",
       "es": "Consulta el próximo concierto recomendado y abre sus detalles.",
-      "fr": "Consultez le prochain concert recommandé et ouvrez ses détails."
+      "fr": "Consultez le prochain concert recommandé et ouvrez ses détails.",
+      "pt": "Veja o próximo show recomendado e abra os detalhes."
     },
     "refresh": {
       "en": "Refresh",
       "es": "Actualizar",
-      "fr": "Actualiser"
+      "fr": "Actualiser",
+      "pt": "Atualizar"
     },
     "placeAndYears": {
       "note": "Where a venue is and the years of its first show and its latest, in one line.",
       "en": "{place} · {years}",
       "es": "{place} · {years}",
-      "fr": "{place} · {years}"
+      "fr": "{place} · {years}",
+      "pt": "{place} · {years}"
     },
     "rank": {
       "note": "A place on the stats' leaderboard, as VoiceOver and TalkBack read it.",
       "en": "Number {rank, number}",
       "es": "Número {rank, number}",
-      "fr": "Numéro {rank, number}"
+      "fr": "Numéro {rank, number}",
+      "pt": "Número {rank, number}"
     },
     "titledValue": {
       "note": "A label and its value on one line, such as Now Playing and an episode's title in Android Auto, or Stats For and Artists on a watch.",
       "en": "{label}: {value}",
       "es": "{label}: {value}",
       "fr": "{label} : {value}",
+      "pt": "{label}: {value}",
       "apple": false
     },
     "settings": {
       "note": "The name of the menu, or the tab on a TV, that has the appearance and the language.",
       "en": "Settings",
       "es": "Configuración",
-      "fr": "Paramètres"
+      "fr": "Paramètres",
+      "pt": "Ajustes"
     },
     "appearance": {
       "note": "Over the choice of System, Light or Dark.",
       "en": "Appearance",
       "es": "Apariencia",
-      "fr": "Apparence"
+      "fr": "Apparence",
+      "pt": "Aparência"
     },
     "followSystem": {
       "note": "The appearance, or the language, that the device is set to.",
       "en": "System",
       "es": "Sistema",
-      "fr": "Système"
+      "fr": "Système",
+      "pt": "Sistema"
     },
     "light": {
       "note": "The light appearance.",
       "en": "Light",
       "es": "Claro",
-      "fr": "Clair"
+      "fr": "Clair",
+      "pt": "Claro"
     },
     "dark": {
       "note": "The dark appearance.",
       "en": "Dark",
       "es": "Oscuro",
-      "fr": "Sombre"
+      "fr": "Sombre",
+      "pt": "Escuro"
     },
     "language": {
       "note": "Over the choice of languages, each named in its own.",
       "en": "Language",
       "es": "Idioma",
-      "fr": "Langue"
+      "fr": "Langue",
+      "pt": "Idioma"
     }
   },
   "web": {
     "artists.description.next": {
       "en": "{name} plays {venue} on {date}.",
       "es": "{name} toca en {venue} el {date}.",
-      "fr": "{name} joue à {venue} le {date}."
+      "fr": "{name} joue à {venue} le {date}.",
+      "pt": "{name} toca em {venue} no dia {date}."
     },
     "artists.description.seen": {
       "en": {
@@ -616,6 +724,11 @@
         "one": "Nous avons vu {name} une fois.",
         "many": "Nous avons vu {name} {count} de fois.",
         "other": "Nous avons vu {name} {count} fois."
+      },
+      "pt": {
+        "one": "Já vimos {name} uma vez.",
+        "many": "Já vimos {name} {count} de vezes.",
+        "other": "Já vimos {name} {count} vezes."
       }
     },
     "artists.label": {
@@ -630,22 +743,26 @@
     "entity.stats.artist": {
       "en": "Show Stats: Artists",
       "es": "Estadísticas de conciertos: artistas",
-      "fr": "Statistiques des concerts : artistes"
+      "fr": "Statistiques des concerts : artistes",
+      "pt": "Estatísticas de shows: artistas"
     },
     "entity.stats.venue": {
       "en": "Show Stats: Venues",
       "es": "Estadísticas de conciertos: recintos",
-      "fr": "Statistiques des concerts : salles"
+      "fr": "Statistiques des concerts : salles",
+      "pt": "Estatísticas de shows: locais"
     },
     "entity.stats.description.artist": {
       "en": "The artists we've seen live, ranked by number of shows.",
       "es": "Los artistas que hemos visto en vivo, por número de conciertos.",
-      "fr": "Les artistes que nous avons vus sur scène, classés par nombre de concerts."
+      "fr": "Les artistes que nous avons vus sur scène, classés par nombre de concerts.",
+      "pt": "Os artistas que vimos ao vivo, por número de shows."
     },
     "entity.stats.description.venue": {
       "en": "The venues we've visited, ranked by number of shows.",
       "es": "Los recintos que hemos visitado, por número de conciertos.",
-      "fr": "Les salles où nous sommes allés, classées par nombre de concerts."
+      "fr": "Les salles où nous sommes allés, classées par nombre de concerts.",
+      "pt": "Os locais que visitamos, por número de shows."
     },
     "entity.stats.eyebrow": {
       "sameAs": "statsEyebrow"
@@ -685,6 +802,11 @@
         "one": "concert",
         "many": "concerts",
         "other": "concerts"
+      },
+      "pt": {
+        "one": "show",
+        "many": "shows",
+        "other": "shows"
       }
     },
     "entity.stats.tabs.artist": {
@@ -720,12 +842,14 @@
     "error.home": {
       "en": "Go Home",
       "es": "Ir al inicio",
-      "fr": "Retour à l’accueil"
+      "fr": "Retour à l’accueil",
+      "pt": "Ir para o início"
     },
     "error.message": {
       "en": "Something went wrong. Try again in a moment.",
       "es": "Algo salió mal. Inténtalo de nuevo en un momento.",
-      "fr": "Une erreur s’est produite. Réessayez dans un instant."
+      "fr": "Une erreur s’est produite. Réessayez dans un instant.",
+      "pt": "Algo deu errado. Tente de novo em instantes."
     },
     "error.retry": {
       "sameAs": "tryAgain"
@@ -733,12 +857,14 @@
     "error.title": {
       "en": "Error",
       "es": "Error",
-      "fr": "Erreur"
+      "fr": "Erreur",
+      "pt": "Erro"
     },
     "map.areas": {
       "en": "Areas",
       "es": "Zonas",
-      "fr": "Zones"
+      "fr": "Zones",
+      "pt": "Regiões"
     },
     "map.attribution": {
       "sameAs": "osmAttribution"
@@ -746,22 +872,26 @@
     "map.close": {
       "en": "Close",
       "es": "Cerrar",
-      "fr": "Fermer"
+      "fr": "Fermer",
+      "pt": "Fechar"
     },
     "map.credits": {
       "en": "Map credits",
       "es": "Créditos del mapa",
-      "fr": "Crédits de la carte"
+      "fr": "Crédits de la carte",
+      "pt": "Créditos do mapa"
     },
     "map.failed": {
       "en": "The map couldn't load. The venues are listed below.",
       "es": "No se pudo cargar el mapa. Los recintos están en la lista de abajo.",
-      "fr": "Impossible de charger la carte. Les salles sont dans la liste ci-dessous."
+      "fr": "Impossible de charger la carte. Les salles sont dans la liste ci-dessous.",
+      "pt": "Não foi possível carregar o mapa. Os locais estão na lista abaixo."
     },
     "map.label": {
       "en": "Map of the shows",
       "es": "Mapa de los conciertos",
-      "fr": "Carte des concerts"
+      "fr": "Carte des concerts",
+      "pt": "Mapa dos shows"
     },
     "map.openMapTiles": {
       "en": "© OpenMapTiles",
@@ -770,32 +900,38 @@
     "map.scroll": {
       "en": "Use Ctrl + scroll to zoom the map",
       "es": "Usa Ctrl + desplazamiento para acercar o alejar el mapa",
-      "fr": "Utilisez Ctrl + défilement pour zoomer sur la carte"
+      "fr": "Utilisez Ctrl + défilement pour zoomer sur la carte",
+      "pt": "Use Ctrl + rolagem para ampliar ou reduzir o mapa"
     },
     "map.scrollOnMac": {
       "en": "Use ⌘ + scroll to zoom the map",
       "es": "Usa ⌘ + desplazamiento para acercar o alejar el mapa",
-      "fr": "Utilisez ⌘ + défilement pour zoomer sur la carte"
+      "fr": "Utilisez ⌘ + défilement pour zoomer sur la carte",
+      "pt": "Use ⌘ + rolagem para ampliar ou reduzir o mapa"
     },
     "map.twoFingers": {
       "en": "Use two fingers to move the map",
       "es": "Usa dos dedos para mover el mapa",
-      "fr": "Utilisez deux doigts pour déplacer la carte"
+      "fr": "Utilisez deux doigts pour déplacer la carte",
+      "pt": "Use dois dedos para mover o mapa"
     },
     "map.zoomIn": {
       "en": "Zoom in",
       "es": "Acercar",
-      "fr": "Zoom avant"
+      "fr": "Zoom avant",
+      "pt": "Ampliar"
     },
     "map.zoomOut": {
       "en": "Zoom out",
       "es": "Alejar",
-      "fr": "Zoom arrière"
+      "fr": "Zoom arrière",
+      "pt": "Reduzir"
     },
     "notFound.message": {
       "en": "Yikes! Not Found!",
       "es": "¡Uy! ¡No encontrado!",
-      "fr": "Aïe ! Introuvable !"
+      "fr": "Aïe ! Introuvable !",
+      "pt": "Ops! Não encontrado!"
     },
     "notFound.title": {
       "sameAs": "notFound"
@@ -803,23 +939,27 @@
     "nav.darkMode": {
       "en": "Enable Dark Mode!",
       "es": "¡Activar el modo oscuro!",
-      "fr": "Activer le mode sombre !"
+      "fr": "Activer le mode sombre !",
+      "pt": "Ativar o modo escuro!"
     },
     "nav.home": {
       "en": "Home",
       "es": "Inicio",
-      "fr": "Accueil"
+      "fr": "Accueil",
+      "pt": "Início"
     },
     "nav.language": { "sameAs": "language" },
     "nav.main": {
       "en": "Main",
       "es": "Principal",
-      "fr": "Principale"
+      "fr": "Principale",
+      "pt": "Principal"
     },
     "nav.menu": {
       "en": "Menu",
       "es": "Menú",
-      "fr": "Menu"
+      "fr": "Menu",
+      "pt": "Menu"
     },
     "nav.podcast": {
       "sameAs": "podcast"
@@ -833,7 +973,8 @@
     "nav.skip": {
       "en": "Skip to content",
       "es": "Ir al contenido",
-      "fr": "Aller au contenu"
+      "fr": "Aller au contenu",
+      "pt": "Ir para o conteúdo"
     },
     "nav.videos": {
       "sameAs": "videos"
@@ -841,12 +982,14 @@
     "nav.videosByYear": {
       "en": "Videos by year",
       "es": "Videos por año",
-      "fr": "Vidéos par année"
+      "fr": "Vidéos par année",
+      "pt": "Vídeos por ano"
     },
     "nav.yearHint": {
       "en": "Choosing a year opens its page",
       "es": "Al elegir un año se abre su página",
-      "fr": "Choisir une année ouvre sa page"
+      "fr": "Choisir une année ouvre sa page",
+      "pt": "Escolher um ano abre a página dele"
     },
     "nav.years": {
       "sameAs": "allYears"
@@ -854,7 +997,8 @@
     "podcast.apple": {
       "en": "Listen on Apple Podcasts",
       "es": "Escuchar en Apple Podcasts",
-      "fr": "Écouter sur Apple Podcasts"
+      "fr": "Écouter sur Apple Podcasts",
+      "pt": "Ouvir no Apple Podcasts"
     },
     "podcast.episodes": {
       "en": {
@@ -870,17 +1014,24 @@
         "one": "{count} épisode",
         "many": "{count} d’épisodes",
         "other": "{count} épisodes"
+      },
+      "pt": {
+        "one": "{count} episódio",
+        "many": "{count} de episódios",
+        "other": "{count} episódios"
       }
     },
     "podcast.spotify": {
       "en": "Listen on Spotify",
       "es": "Escuchar en Spotify",
-      "fr": "Écouter sur Spotify"
+      "fr": "Écouter sur Spotify",
+      "pt": "Ouvir no Spotify"
     },
     "podcast.title": {
       "en": "Podcast: {title}",
       "es": "Podcast: {title}",
-      "fr": "Podcast : {title}"
+      "fr": "Podcast : {title}",
+      "pt": "Podcast: {title}"
     },
     "posts.count": {
       "en": {
@@ -896,12 +1047,18 @@
         "one": "{count} article",
         "many": "{count} d’articles",
         "other": "{count} articles"
+      },
+      "pt": {
+        "one": "{count} post",
+        "many": "{count} de posts",
+        "other": "{count} posts"
       }
     },
     "posts.description": {
       "en": "Posts from High for This, including our best albums of each year.",
       "es": "Artículos de High for This, incluidos nuestros mejores álbumes de cada año.",
-      "fr": "Les articles de High for This, dont nos meilleurs albums de chaque année."
+      "fr": "Les articles de High for This, dont nos meilleurs albums de chaque année.",
+      "pt": "Posts do High for This, incluindo nossos melhores álbuns de cada ano."
     },
     "posts.heading": {
       "sameAs": "posts"
@@ -909,22 +1066,26 @@
     "posts.viewAll": {
       "en": "All Posts",
       "es": "Todos los artículos",
-      "fr": "Tous les articles"
+      "fr": "Tous les articles",
+      "pt": "Todos os posts"
     },
     "posts.featured": {
       "en": "Featured",
       "es": "Destacado",
-      "fr": "À la une"
+      "fr": "À la une",
+      "pt": "Destaque"
     },
     "posts.latest": {
       "en": "Latest Posts",
       "es": "Últimos artículos",
-      "fr": "Derniers articles"
+      "fr": "Derniers articles",
+      "pt": "Últimos posts"
     },
     "search.all": {
       "en": "All",
       "es": "Todo",
-      "fr": "Tout"
+      "fr": "Tout",
+      "pt": "Tudo"
     },
     "search.artists": {
       "sameAs": "artists"
@@ -938,17 +1099,20 @@
     "search.hint": {
       "en": "Find artists, venues, shows, videos, posts and podcast episodes.",
       "es": "Encuentra artistas, recintos, conciertos, videos, artículos y episodios del podcast.",
-      "fr": "Trouvez des artistes, des salles, des concerts, des vidéos, des articles et des épisodes du podcast."
+      "fr": "Trouvez des artistes, des salles, des concerts, des vidéos, des articles et des épisodes du podcast.",
+      "pt": "Encontre artistas, locais, shows, vídeos, posts e episódios do podcast."
     },
     "search.kinds": {
       "en": "Results by type",
       "es": "Resultados por tipo",
-      "fr": "Résultats par type"
+      "fr": "Résultats par type",
+      "pt": "Resultados por tipo"
     },
     "search.more": {
       "en": "More Results",
       "es": "Más resultados",
-      "fr": "Plus de résultats"
+      "fr": "Plus de résultats",
+      "pt": "Mais resultados"
     },
     "search.nothing": {
       "sameAs": "searchNothing"
@@ -973,6 +1137,11 @@
         "one": "{count} résultat pour « {query} »",
         "many": "{count} de résultats pour « {query} »",
         "other": "{count} résultats pour « {query} »"
+      },
+      "pt": {
+        "one": "{count} resultado para “{query}”",
+        "many": "{count} de resultados para “{query}”",
+        "other": "{count} resultados para “{query}”"
       }
     },
     "search.shows": {
@@ -981,7 +1150,8 @@
     "search.title": {
       "en": "Search: {query}",
       "es": "Buscar: {query}",
-      "fr": "Rechercher : {query}"
+      "fr": "Rechercher : {query}",
+      "pt": "Buscar: {query}"
     },
     "search.venues": {
       "sameAs": "venues"
@@ -995,12 +1165,14 @@
     "shows.all": {
       "en": "All Shows",
       "es": "Todos los conciertos",
-      "fr": "Tous les concerts"
+      "fr": "Tous les concerts",
+      "pt": "Todos os shows"
     },
     "shows.at": {
       "en": "{name} at {venue}",
       "es": "{name} en {venue}",
-      "fr": "{name} à {venue}"
+      "fr": "{name} à {venue}",
+      "pt": "{name} em {venue}"
     },
     "shows.attended.artist": {
       "en": {
@@ -1016,6 +1188,11 @@
         "one": "<Bold>{count} concert</Bold> de cet artiste auquel nous avons assisté",
         "many": "<Bold>{count} de concerts</Bold> de cet artiste auxquels nous avons assisté",
         "other": "<Bold>{count} concerts</Bold> de cet artiste auxquels nous avons assisté"
+      },
+      "pt": {
+        "one": "<Bold>{count} show</Bold> deste artista a que fomos",
+        "many": "<Bold>{count} de shows</Bold> deste artista a que fomos",
+        "other": "<Bold>{count} shows</Bold> deste artista a que fomos"
       }
     },
     "shows.attended.heading": {
@@ -1032,6 +1209,11 @@
         "one": "{count} concert auquel nous avons assisté",
         "many": "{count} de concerts auxquels nous avons assisté",
         "other": "{count} concerts auxquels nous avons assisté"
+      },
+      "pt": {
+        "one": "{count} show a que fomos",
+        "many": "{count} de shows a que fomos",
+        "other": "{count} shows a que fomos"
       }
     },
     "shows.attended.label": {
@@ -1051,6 +1233,11 @@
         "one": "<Bold>{count} concert</Bold> dans cette salle auquel nous avons assisté",
         "many": "<Bold>{count} de concerts</Bold> dans cette salle auxquels nous avons assisté",
         "other": "<Bold>{count} concerts</Bold> dans cette salle auxquels nous avons assisté"
+      },
+      "pt": {
+        "one": "<Bold>{count} show</Bold> neste local a que fomos",
+        "many": "<Bold>{count} de shows</Bold> neste local a que fomos",
+        "other": "<Bold>{count} shows</Bold> neste local a que fomos"
       }
     },
     "shows.attendedIn": {
@@ -1067,42 +1254,54 @@
         "one": "{count} concert auquel nous avons assisté en {year}",
         "many": "{count} de concerts auxquels nous avons assisté en {year}",
         "other": "{count} concerts auxquels nous avons assisté en {year}"
+      },
+      "pt": {
+        "one": "{count} show a que fomos em {year}",
+        "many": "{count} de shows a que fomos em {year}",
+        "other": "{count} shows a que fomos em {year}"
       }
     },
     "shows.byYear": {
       "en": "Shows by year",
       "es": "Conciertos por año",
-      "fr": "Concerts par année"
+      "fr": "Concerts par année",
+      "pt": "Shows por ano"
     },
     "shows.calendar": {
       "en": "Show Calendar",
       "es": "Calendario de conciertos",
-      "fr": "Calendrier des concerts"
+      "fr": "Calendrier des concerts",
+      "pt": "Calendário de shows"
     },
     "shows.calendarDescription": {
       "en": "The shows we recommend in New York City and beyond, on a calendar: who's playing, where, and when.",
       "es": "Los conciertos que recomendamos en Nueva York y más allá, en un calendario: quién toca, dónde y cuándo.",
-      "fr": "Les concerts que nous recommandons à New York et au-delà, sur un calendrier : qui joue, où et quand."
+      "fr": "Les concerts que nous recommandons à New York et au-delà, sur un calendrier : qui joue, où et quand.",
+      "pt": "Os shows que recomendamos em Nova York e arredores, em um calendário: quem toca, onde e quando."
     },
     "shows.calendarIn": {
       "en": "Show Calendar: {month}",
       "es": "Calendario de conciertos: {month}",
-      "fr": "Calendrier des concerts : {month}"
+      "fr": "Calendrier des concerts : {month}",
+      "pt": "Calendário de shows: {month}"
     },
     "shows.columns.date": {
       "en": "Date",
       "es": "Fecha",
-      "fr": "Date"
+      "fr": "Date",
+      "pt": "Data"
     },
     "shows.columns.location": {
       "en": "Location",
       "es": "Lugar",
-      "fr": "Lieu"
+      "fr": "Lieu",
+      "pt": "Local"
     },
     "shows.columns.show": {
       "en": "Show",
       "es": "Concierto",
-      "fr": "Concert"
+      "fr": "Concert",
+      "pt": "Show"
     },
     "shows.columns.venue": {
       "sameAs": "venue"
@@ -1113,17 +1312,20 @@
     "shows.description": {
       "en": "The shows we recommend in New York City and beyond, in date order: who's playing, where, and where to get tickets.",
       "es": "Los conciertos que recomendamos en Nueva York y más allá, por fecha: quién toca, dónde y dónde conseguir boletos.",
-      "fr": "Les concerts que nous recommandons à New York et au-delà, par ordre de date : qui joue, où, et où acheter des billets."
+      "fr": "Les concerts que nous recommandons à New York et au-delà, par ordre de date : qui joue, où, et où acheter des billets.",
+      "pt": "Os shows que recomendamos em Nova York e arredores, por data: quem toca, onde e onde comprar ingressos."
     },
     "shows.described": {
       "en": "{show} on {date}.",
       "es": "{show}, el {date}.",
-      "fr": "{show}, le {date}."
+      "fr": "{show}, le {date}.",
+      "pt": "{show}, em {date}."
     },
     "shows.describedAt": {
       "en": "{show} on {date} at {time}.",
       "es": "{show}, el {date}, {time}",
-      "fr": "{show}, le {date} à {time}."
+      "fr": "{show}, le {date} à {time}.",
+      "pt": "{show}, em {date}, às {time}."
     },
     "shows.heading": {
       "sameAs": "shows"
@@ -1131,12 +1333,14 @@
     "shows.history": {
       "en": "Shows > History",
       "es": "Conciertos > Historial",
-      "fr": "Concerts > Historique"
+      "fr": "Concerts > Historique",
+      "pt": "Shows > Histórico"
     },
     "shows.historyDescription": {
       "en": "Every show we've been to, newest first: {count, number} shows since {year}.",
       "es": "Todos los conciertos a los que hemos ido, del más reciente al más antiguo: {count, number} conciertos desde {year}.",
-      "fr": "Tous les concerts auxquels nous sommes allés, du plus récent au plus ancien : {count, number} concerts depuis {year}."
+      "fr": "Tous les concerts auxquels nous sommes allés, du plus récent au plus ancien : {count, number} concerts depuis {year}.",
+      "pt": "Todos os shows a que fomos, do mais recente ao mais antigo: {count, number} shows desde {year}."
     },
     "shows.historyDescriptionIn": {
       "en": {
@@ -1152,6 +1356,11 @@
         "one": "Le concert auquel nous sommes allés en {year}.",
         "many": "Les {count} de concerts auxquels nous sommes allés en {year}.",
         "other": "Les {count} concerts auxquels nous sommes allés en {year}."
+      },
+      "pt": {
+        "one": "O show a que fomos em {year}.",
+        "many": "Os {count} de shows a que fomos em {year}.",
+        "other": "Os {count} shows a que fomos em {year}."
       }
     },
     "shows.historyHeading": {
@@ -1160,17 +1369,20 @@
     "shows.historyIn": {
       "en": "{year} Shows > History",
       "es": "Conciertos de {year} > Historial",
-      "fr": "Concerts de {year} > Historique"
+      "fr": "Concerts de {year} > Historique",
+      "pt": "Shows de {year} > Histórico"
     },
     "shows.map": {
       "en": "Show Map",
       "es": "Mapa de conciertos",
-      "fr": "Carte des concerts"
+      "fr": "Carte des concerts",
+      "pt": "Mapa de shows"
     },
     "shows.mapDescription": {
       "en": "Where the shows we recommend are, in New York City and beyond: each venue on a map, with who's playing there.",
       "es": "Dónde son los conciertos que recomendamos en Nueva York y más allá: cada recinto en un mapa, con quién toca ahí.",
-      "fr": "Où ont lieu les concerts que nous recommandons à New York et au-delà : chaque salle sur une carte, avec qui y joue."
+      "fr": "Où ont lieu les concerts que nous recommandons à New York et au-delà : chaque salle sur une carte, avec qui y joue.",
+      "pt": "Onde são os shows que recomendamos em Nova York e arredores: cada local em um mapa, com quem toca lá."
     },
     "shows.mapEyebrow": {
       "en": {
@@ -1186,27 +1398,36 @@
         "one": "{count} salle",
         "many": "{count} de salles",
         "other": "{count} salles"
+      },
+      "pt": {
+        "one": "{count} local",
+        "many": "{count} de locais",
+        "other": "{count} locais"
       }
     },
     "shows.monthEmpty": {
       "en": "No recommended shows this month.",
       "es": "No hay conciertos recomendados este mes.",
-      "fr": "Aucun concert recommandé ce mois-ci."
+      "fr": "Aucun concert recommandé ce mois-ci.",
+      "pt": "Nenhum show recomendado neste mês."
     },
     "shows.months": {
       "en": "Months",
       "es": "Meses",
-      "fr": "Mois"
+      "fr": "Mois",
+      "pt": "Meses"
     },
     "shows.more": {
       "en": "More Shows",
       "es": "Más conciertos",
-      "fr": "Plus de concerts"
+      "fr": "Plus de concerts",
+      "pt": "Mais shows"
     },
     "shows.nav.calendar": {
       "en": "Calendar",
       "es": "Calendario",
-      "fr": "Calendrier"
+      "fr": "Calendrier",
+      "pt": "Calendário"
     },
     "shows.nav.history": {
       "sameAs": "showHistory"
@@ -1217,12 +1438,14 @@
     "shows.nav.list": {
       "en": "List",
       "es": "Lista",
-      "fr": "Liste"
+      "fr": "Liste",
+      "pt": "Lista"
     },
     "shows.nav.map": {
       "en": "Map",
       "es": "Mapa",
-      "fr": "Carte"
+      "fr": "Carte",
+      "pt": "Mapa"
     },
     "shows.nav.stats": {
       "sameAs": "stats"
@@ -1230,12 +1453,14 @@
     "shows.next": {
       "en": "Next: {date}",
       "es": "Próximo: {date}",
-      "fr": "Prochain : {date}"
+      "fr": "Prochain : {date}",
+      "pt": "Próximo: {date}"
     },
     "shows.noRecommended": {
       "en": "No recommended shows at this time. Please check back soon.",
       "es": "Por ahora no hay conciertos recomendados. Vuelve pronto.",
-      "fr": "Aucun concert recommandé pour le moment. Revenez bientôt."
+      "fr": "Aucun concert recommandé pour le moment. Revenez bientôt.",
+      "pt": "No momento, não há shows recomendados. Volte em breve."
     },
     "shows.onDay": {
       "en": {
@@ -1251,6 +1476,11 @@
         "one": "{date} : {count} concert",
         "many": "{date} : {count} de concerts",
         "other": "{date} : {count} concerts"
+      },
+      "pt": {
+        "one": "{date}: {count} show",
+        "many": "{date}: {count} de shows",
+        "other": "{date}: {count} shows"
       }
     },
     "shows.recommended": {
@@ -1259,17 +1489,20 @@
     "shows.titled": {
       "en": "{show}, {date}",
       "es": "{show}, {date}",
-      "fr": "{show}, {date}"
+      "fr": "{show}, {date}",
+      "pt": "{show}, {date}"
     },
     "shows.today": {
       "en": "Today is {date}",
       "es": "Hoy es {date}",
-      "fr": "Nous sommes le {date}"
+      "fr": "Nous sommes le {date}",
+      "pt": "Hoje é {date}"
     },
     "shows.viewFullHistory": {
       "en": "View Full History",
       "es": "Ver el historial completo",
-      "fr": "Voir tout l’historique"
+      "fr": "Voir tout l’historique",
+      "pt": "Ver o histórico completo"
     },
     "shows.website": {
       "sameAs": "eventWebsite"
@@ -1277,7 +1510,8 @@
     "description": {
       "en": "Live music in New York City: the shows we recommend, videos from the ones we went to, the best albums of each year, and a podcast.",
       "es": "Música en vivo en Nueva York: los conciertos que recomendamos, videos de aquellos a los que fuimos, los mejores álbumes de cada año y un podcast.",
-      "fr": "La musique live à New York : les concerts que nous recommandons, des vidéos de ceux auxquels nous sommes allés, les meilleurs albums de chaque année et un podcast."
+      "fr": "La musique live à New York : les concerts que nous recommandons, des vidéos de ceux auxquels nous sommes allés, les meilleurs albums de chaque année et un podcast.",
+      "pt": "Música ao vivo em Nova York: os shows que recomendamos, vídeos daqueles a que fomos, os melhores álbuns de cada ano e um podcast."
     },
     "title": {
       "en": "High for This",
@@ -1286,7 +1520,8 @@
     "venues.capacity": {
       "en": "<Bold>Capacity:</Bold> <Muted>{capacity}</Muted>",
       "es": "<Bold>Capacidad:</Bold> <Muted>{capacity}</Muted>",
-      "fr": "<Bold>Capacité :</Bold> <Muted>{capacity}</Muted>"
+      "fr": "<Bold>Capacité :</Bold> <Muted>{capacity}</Muted>",
+      "pt": "<Bold>Capacidade:</Bold> <Muted>{capacity}</Muted>"
     },
     "venues.description.been": {
       "en": {
@@ -1302,17 +1537,24 @@
         "one": "Nous y avons vu un concert.",
         "many": "Nous y avons vu {count} de concerts.",
         "other": "Nous y avons vu {count} concerts."
+      },
+      "pt": {
+        "one": "Já fomos a um show lá.",
+        "many": "Já fomos a {count} de shows lá.",
+        "other": "Já fomos a {count} shows lá."
       }
     },
     "venues.description.next": {
       "en": "Next: {show} on {date}.",
       "es": "Próximo: {show}, el {date}.",
-      "fr": "Prochain concert : {show}, le {date}."
+      "fr": "Prochain concert : {show}, le {date}.",
+      "pt": "Próximo: {show}, em {date}."
     },
     "venues.description.where": {
       "en": "{name} in {place}.",
       "es": "{name}, en {place}.",
-      "fr": "{name}, à {place}."
+      "fr": "{name}, à {place}.",
+      "pt": "{name}, em {place}."
     },
     "venues.label": {
       "sameAs": "venue"
@@ -1320,7 +1562,8 @@
     "venues.map": {
       "en": "Map of {name}",
       "es": "Mapa de {name}",
-      "fr": "Carte : {name}"
+      "fr": "Carte : {name}",
+      "pt": "Mapa de {name}"
     },
     "venues.openInMaps": {
       "sameAs": "openInMaps"
@@ -1328,7 +1571,8 @@
     "venues.permanentlyClosed": {
       "en": "Permanently Closed",
       "es": "Cerrado permanentemente",
-      "fr": "Fermée définitivement"
+      "fr": "Fermée définitivement",
+      "pt": "Fechado permanentemente"
     },
     "venues.website": {
       "sameAs": "venueWebsite"
@@ -1336,7 +1580,8 @@
     "videos.close": {
       "en": "Close the player",
       "es": "Cerrar el reproductor",
-      "fr": "Fermer le lecteur"
+      "fr": "Fermer le lecteur",
+      "pt": "Fechar o player"
     },
     "videos.count": {
       "en": {
@@ -1352,6 +1597,11 @@
         "one": "{count} vidéo",
         "many": "{count} de vidéos",
         "other": "{count} vidéos"
+      },
+      "pt": {
+        "one": "{count} vídeo",
+        "many": "{count} de vídeos",
+        "other": "{count} vídeos"
       }
     },
     "videos.description": {
@@ -1368,6 +1618,11 @@
         "one": "{count} vidéo live des concerts auxquels nous sommes allés.",
         "many": "{count} de vidéos live des concerts auxquels nous sommes allés, de la plus récente à la plus ancienne.",
         "other": "{count} vidéos live des concerts auxquels nous sommes allés, de la plus récente à la plus ancienne."
+      },
+      "pt": {
+        "one": "{count} vídeo ao vivo dos shows a que fomos.",
+        "many": "{count} de vídeos ao vivo dos shows a que fomos, do mais recente ao mais antigo.",
+        "other": "{count} vídeos ao vivo dos shows a que fomos, do mais recente ao mais antigo."
       }
     },
     "videos.descriptionIn": {
@@ -1384,6 +1639,11 @@
         "one": "{count} vidéo live des concerts auxquels nous sommes allés en {year}.",
         "many": "{count} de vidéos live des concerts auxquels nous sommes allés en {year}.",
         "other": "{count} vidéos live des concerts auxquels nous sommes allés en {year}."
+      },
+      "pt": {
+        "one": "{count} vídeo ao vivo dos shows a que fomos em {year}.",
+        "many": "{count} de vídeos ao vivo dos shows a que fomos em {year}.",
+        "other": "{count} vídeos ao vivo dos shows a que fomos em {year}."
       }
     },
     "videos.heading": {
@@ -1392,32 +1652,38 @@
     "videos.headingIn": {
       "en": "{year} Videos",
       "es": "Videos de {year}",
-      "fr": "Vidéos de {year}"
+      "fr": "Vidéos de {year}",
+      "pt": "Vídeos de {year}"
     },
     "videos.next": {
       "en": "Next",
       "es": "Siguiente",
-      "fr": "Suivant"
+      "fr": "Suivant",
+      "pt": "Próximo"
     },
     "videos.noFound": {
       "en": "No videos found.",
       "es": "No se encontraron videos.",
-      "fr": "Aucune vidéo trouvée."
+      "fr": "Aucune vidéo trouvée.",
+      "pt": "Nenhum vídeo encontrado."
     },
     "videos.play": {
       "en": "Play {title}",
       "es": "Reproducir {title}",
-      "fr": "Lire {title}"
+      "fr": "Lire {title}",
+      "pt": "Reproduzir {title}"
     },
     "videos.previous": {
       "en": "Previous",
       "es": "Anterior",
-      "fr": "Précédent"
+      "fr": "Précédent",
+      "pt": "Anterior"
     },
     "videos.titleIn": {
       "en": "{year} » Videos",
       "es": "{year} » Videos",
-      "fr": "{year} » Vidéos"
+      "fr": "{year} » Vidéos",
+      "pt": "{year} » Vídeos"
     },
     "videos.viewAll": {
       "sameAs": "viewAll"
@@ -1425,12 +1691,14 @@
     "videos.watch": {
       "en": "Watch {title}, a video from High for This.",
       "es": "Mira {title}, un video de High for This.",
-      "fr": "Regardez {title}, une vidéo de High for This."
+      "fr": "Regardez {title}, une vidéo de High for This.",
+      "pt": "Assista a {title}, um vídeo do High for This."
     },
     "videos.youtube": {
       "en": "Watch on YouTube",
       "es": "Ver en YouTube",
-      "fr": "Regarder sur YouTube"
+      "fr": "Regarder sur YouTube",
+      "pt": "Assistir no YouTube"
     }
   }
 }

@@ -4,5 +4,6 @@ nonisolated extension AppLanguage {
         "en": "en-US",
         "es": "es-MX",
         "fr": "fr-FR",
+        "pt": "pt-BR",
     ]
 }

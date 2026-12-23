@@ -6,4 +6,5 @@ internal val formatLocales =
         "en" to "en-US",
         "es" to "es-MX",
         "fr" to "fr-FR",
+        "pt" to "pt-BR",
     )

@@ -89,6 +89,7 @@ describe('root controller', () => {
       '/es/podcast/podcast-0',
       '/videos',
       '/fr/videos/2025',
+      '/pt/shows/history/2025',
     ]) {
       assert.ok(opensTheApp(path), `${path} opens the app`);
     }
@@ -99,6 +100,7 @@ describe('root controller', () => {
       '/fr/shows/calendar/2030/06',
       '/shows/map',
       '/es/shows/map',
+      '/pt/shows/map',
       '/video/live-set',
       '/es/video/live-set',
       '/admin',

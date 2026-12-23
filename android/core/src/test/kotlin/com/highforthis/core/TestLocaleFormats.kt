@@ -11,6 +11,7 @@ import java.util.Locale
 object TestLocaleFormats : LocaleFormats {
     val SPANISH: Locale = Locale.forLanguageTag("es-MX")
     val FRENCH: Locale = Locale.forLanguageTag("fr-FR")
+    val PORTUGUESE: Locale = Locale.forLanguageTag("pt-BR")
 
     private val patterns =
         mapOf(
@@ -42,6 +43,12 @@ object TestLocaleFormats : LocaleFormats {
                     "yMMMM" to "MMMM y",
                     "yMMMMEEEEd" to "EEEE d MMMM y",
                     "yMMMMEEEEdjmm" to "EEEE d MMMM y 'à' HH:mm",
+                ),
+            PORTUGUESE to
+                mapOf(
+                    "yMMMM" to "MMMM 'de' y",
+                    "yMMMMEEEEd" to "EEEE, d 'de' MMMM 'de' y",
+                    "yMMMMEEEEdjmm" to "EEEE, d 'de' MMMM 'de' y 'às' HH:mm",
                 ),
         )
 

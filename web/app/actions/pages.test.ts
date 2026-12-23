@@ -2901,6 +2901,36 @@ describe('the pages in French', () => {
   });
 });
 
+describe('the pages in Portuguese', () => {
+  it('has the home page at /pt, with its words, dates and links in Portuguese', async (t) => {
+    stubGraphQL(t, { App, Home: { videos, posts, shows } });
+    const { status, html } = await page(routes.pt.home.href());
+    assert.equal(status, 200);
+    assert.match(html, /<html lang="pt"/);
+    assert.ok(meta(html, 'description')?.startsWith('Música ao vivo em Nova York: os shows'));
+    assert.equal(canonical(html), 'https://highforthis.com/pt');
+    assert.deepEqual(languages(html), inEachLanguage('/'));
+    assert.match(
+      textOf(html),
+      /Shows recomendados .*Junho de 2030 14 Sex\. .*Wilco .*Julho de 2030 04 Qui\. .*Últimos posts/
+    );
+    assert.deepEqual(languageMenu(html), menuFor('pt', '/'));
+    assert.ok(link(html, '/pt/artist/wilco') !== undefined);
+  });
+
+  it('says when a show is on the 24-hour clock, as Brazilian Portuguese reads a time', async (t) => {
+    const { node } = shows.edges[2];
+    stubGraphQL(t, { App, Show: { show: { ...node, artists: [{ ...spoon, appleMusic: null }] } } });
+    const { status, html } = await page(routes.pt.shows.show.href({ id: 's3' }));
+    assert.equal(status, 200);
+    assert.equal(
+      meta(html, 'description'),
+      'Fourth of July Jam em Bowery Ballroom, em 4 de julho de 2030, às 19:30.'
+    );
+    assert.match(textOf(html), /Qui\., 4 de julho de 2030 · 19:30 .*Site do evento/);
+  });
+});
+
 describe('sitemap crawl and hreflang reciprocity', () => {
   it('serves every sitemap URL in every language with 200, valid internal links, and reciprocal hreflang clusters', async (t) => {
     const site = 'https://highforthis.com';

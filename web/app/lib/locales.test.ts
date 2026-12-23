@@ -19,6 +19,7 @@ describe("a page's language", () => {
     assert.equal(localeOf('/es'), 'es');
     assert.equal(localeOf('/es/shows/history'), 'es');
     assert.equal(localeOf('/fr/shows'), 'fr');
+    assert.equal(localeOf('/pt/shows'), 'pt');
     assert.equal(localeOf('/'), 'en');
     assert.equal(localeOf('/shows'), 'en');
     // A path that only starts with a language's letters, and languages there are no pages in

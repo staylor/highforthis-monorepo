@@ -105,7 +105,7 @@ The apps open links to `/shows/…`, and take what follows for a show's ID. A pa
 
 ### Languages
 
-The public pages are in English at the site's root and in each other language under its code: `/es/shows` in Spanish, `/fr/shows` in French. The admin, the podcast feed and what we write, such as a post, are in English alone. [`TRANSLATIONS.md`](../TRANSLATIONS.md) has how to add a string, the words to use and how to add a language.
+The public pages are in English at the site's root and in each other language under its code: `/es/shows` in Spanish, `/fr/shows` in French, `/pt/shows` in Portuguese. The admin, the podcast feed and what we write, such as a post, are in English alone. [`TRANSLATIONS.md`](../TRANSLATIONS.md) has how to add a string, the words to use and how to add a language.
 
 - `LOCALES` and `FORMATS` in `app/lib/locales.ts` come from the catalog. Browser modules import only the locale types. `app/routes.ts` defines the pages once and mounts them at the root and under each other language's code, and `app/router.ts` maps every language's mount to the same actions. The `translations()` middleware reads the language from the request's path and gives each request its `locale`, its `t` and its `pages`, the routes in that language.
 - Link to a page through `pages` (`context.pages`, or `getApp(handle).pages` in a component), so a link from a Spanish page stays in Spanish. A component that renders outside a page, as a frame's rows do, takes the `locale` as a prop and uses `pagesIn(locale)`.
