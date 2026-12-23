@@ -88,7 +88,7 @@ describe('updateVenue', () => {
     const result = await resolvers.Mutation.updateVenue({}, { id: 'venue-1', input: saved });
 
     expect(result).toMatchObject({ latitude: 40.7193, longitude: -73.9389 });
-    expect(prepareVenueMaps).toHaveBeenCalledWith(result);
+    expect(prepareVenueMaps).toHaveBeenCalledWith('venue-1');
   });
 
   it('keeps the coordinates a venue has', async () => {

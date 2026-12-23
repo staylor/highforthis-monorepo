@@ -96,8 +96,14 @@ export function prepareMissingVenueMaps(signal?: AbortSignal) {
 export const publishesVenueMaps = () =>
   process.env.NODE_ENV !== 'development' && process.env.NODE_ENV !== 'test';
 
-/** Prepares a saved venue's previews, which its save needn't wait for. */
-export function prepareVenueMaps(venue: VenuePlace) {
+/**
+ * Prepares a saved venue's previews, which its save needn't wait for. The venue is read when its
+ * turn comes, as it can have moved again, or back, while another was being drawn.
+ */
+export function prepareVenueMaps(id: string) {
   if (!publishesVenueMaps()) return;
-  return enqueue(() => prepare([venue]));
+  return enqueue(async () => {
+    const venue = await db.find(venues, id);
+    if (venue) await prepare([venue]);
+  });
 }
