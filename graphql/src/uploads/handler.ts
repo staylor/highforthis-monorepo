@@ -66,7 +66,8 @@ export function storedFilesOf(file: {
     return webp ? [fileName, webp] : [fileName];
   });
   // An upload too narrow for a tile has none, which deleting it doesn't mind
-  if (file.crops?.length) crops.push(tileName(file.crops[0].fileName));
+  const tile = file.crops?.[0] ? tileName(file.crops[0].fileName) : null;
+  if (tile) crops.push(tile);
   const covers = [...(file.images ?? []), ...(file.audioImages ?? [])].map(
     ({ fileName }) => fileName
   );

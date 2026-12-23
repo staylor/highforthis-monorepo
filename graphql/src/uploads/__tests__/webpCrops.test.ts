@@ -15,9 +15,11 @@ describe('webpBeside', () => {
 });
 
 describe('tiles', () => {
-  it('are named for the upload, whichever crop they come from', () => {
+  it('are named for the upload, whichever crop they come from, and null for non-crop names', () => {
     expect(tileName('a-300x300.jpg')).toBe('a-220w.webp');
     expect(tileName('a-640x0.avif')).toBe('a-220w.webp');
+    expect(tileName('a.jpg')).toBeNull();
+    expect(tileName('a-220w.webp')).toBeNull();
   });
 
   it('come from the narrowest crop that is wide enough', () => {
@@ -63,5 +65,14 @@ describe('storedFilesOf', () => {
       'cover.jpg',
     ]);
     expect(new Set(files.map(({ destination }) => destination))).toEqual(new Set(['2020/01']));
+  });
+
+  it('does not duplicate a non-crop file name when deriving the tile', () => {
+    const files = storedFilesOf({
+      destination: '2020/01',
+      fileName: 'a.jpg',
+      crops: [{ fileName: 'custom.webp' }],
+    });
+    expect(files.map(({ fileName }) => fileName)).toEqual(['a.jpg', 'custom.webp']);
   });
 });

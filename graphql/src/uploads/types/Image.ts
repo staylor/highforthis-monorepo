@@ -3,7 +3,7 @@ import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 
 import { mediaExtension, UploadError } from '../mediaTypes.ts';
-import { CROP_WEBP, TILE_WIDTH, tileName, tileSource, toWebp } from '../webpCrops.ts';
+import { CROP_WEBP, TILE_WIDTH, tileSource, toWebp } from '../webpCrops.ts';
 
 import Upload, { type FileData, type IncomingFile, type StoredImage } from './Upload.ts';
 
@@ -79,12 +79,13 @@ export default class Image extends Upload {
       sizes.set(`${width || 0}x${height || 0}`, [width, height]);
     }
     this.crops = [];
+    this.tile = undefined;
     for (const size of sizes.values()) {
       this.crops.push(await this.handleCrop(src, size));
     }
     const source = tileSource(this.crops);
     if (source) {
-      this.tile = tileName(source.fileName);
+      this.tile = `${this.basename}-${TILE_WIDTH}w.webp`;
       await fs.promises.writeFile(
         path.join(this.destination, this.tile),
         await toWebp(path.join(this.destination, source.fileName), TILE_WIDTH)
