@@ -113,7 +113,7 @@ const resolvers = {
         await addList(tx, venueFeaturedMedia, { venueId: id }, 'mediaId', featuredMedia ?? []);
       });
       const venue = await db.find(venues, id, withMedia);
-      if (venue) void prepareVenueMaps(venue);
+      void prepareVenueMaps(id);
       return venue;
     },
 
@@ -146,7 +146,7 @@ const resolvers = {
       const needsLocation = venue.latitude === null || venue.longitude === null;
       const location = addressSaved && needsLocation ? await geocodeVenue(venue) : null;
       const saved = location ? await db.update(venues, id, location, withMedia) : venue;
-      void prepareVenueMaps(saved);
+      void prepareVenueMaps(id);
       return saved;
     },
 
