@@ -5,123 +5,99 @@ import { venues } from '#/database/tables.ts';
 import logger from '#/logger.ts';
 import { getBucket } from '#/uploads/adapter.ts';
 
-const prefix = `maps/venue/v${VENUE_MAP_VERSION}/`;
 const themes = ['light', 'dark'] as const;
-type Location = { latitude: number | null; longitude: number | null };
 
-// The bucket is the record of what's been drawn. Keep just the names on the server, so
-// answering a venue query never waits on storage. Without the job, web draws its own.
-let stored: Set<string> | undefined;
-
-function directory(latitude: number, longitude: number) {
-  return prefix + venueMapPlace(latitude, longitude);
+interface VenuePlace {
+  id: string;
+  latitude: number | null;
+  longitude: number | null;
+  mapPreviewPath: string | null;
 }
 
-export function mapPreviewPath({ latitude, longitude }: Location) {
+/** The folder of the previews at a venue's coordinates, as they're drawn now */
+function currentPath({ latitude, longitude }: Omit<VenuePlace, 'id' | 'mapPreviewPath'>) {
   if (latitude === null || longitude === null) return null;
-  const path = directory(latitude, longitude);
-  return themes.every((theme) => stored?.has(`${path}/${theme}.webp`)) ? path : null;
+  return `maps/venue/v${VENUE_MAP_VERSION}/${venueMapPlace(latitude, longitude)}`;
 }
 
-// One drawing at a time, including when a save comes in during the initial backfill.
+/**
+ * The folder of a venue's saved previews. There's none after a move, until the new place is drawn.
+ * An older drawing of the right place will do until then.
+ */
+export function mapPreviewPath({
+  latitude,
+  longitude,
+  mapPreviewPath: saved,
+}: Omit<VenuePlace, 'id'>) {
+  if (!saved || latitude === null || longitude === null) return null;
+  return saved.endsWith(`/${venueMapPlace(latitude, longitude)}`) ? saved : null;
+}
+
+// One drawing at a time, including when a save comes in while the job runs
 let pending = Promise.resolve();
-let retryTimer: ReturnType<typeof setTimeout> | undefined;
-let retryAttempt = 0;
 
-function clearRetry() {
-  if (retryTimer) {
-    clearTimeout(retryTimer);
-    retryTimer = undefined;
-  }
-}
-
-/** Include startup and venue saves in the work the server waits for on shutdown. */
+/** The work the server waits for on shutdown */
 export function pendingVenueMaps() {
   return pending;
 }
 
-function enqueue(work: () => Promise<void>, onError?: () => void) {
+function enqueue(work: () => Promise<void>) {
   pending = pending.then(work).catch((error: unknown) => {
     logger.warn({ err: error }, 'Could not prepare venue maps');
-    onError?.();
   });
   return pending;
 }
 
-async function drawMissing(locations: Location[], signal?: AbortSignal) {
-  if (!stored || signal?.aborted) return;
+/** Saves the previews these venues are missing, and then where they are. */
+async function prepare(places: VenuePlace[], signal?: AbortSignal) {
+  const missing = places.filter((venue) => currentPath(venue) !== venue.mapPreviewPath);
+  if (missing.length === 0) return;
   const bucket = await getBucket();
-  if (signal?.aborted) return;
   const draw = venueMapRenderer();
-  for (const { latitude, longitude } of locations) {
-    if (signal?.aborted) return;
-    if (latitude === null || longitude === null) continue;
-    const path = directory(latitude, longitude);
-    for (const theme of themes) {
-      if (signal?.aborted) return;
-      const name = `${path}/${theme}.webp`;
-      if (stored.has(name)) continue;
-      try {
-        const bytes = await draw(latitude, longitude, theme);
-        await bucket.file(name).save(bytes, {
-          resumable: false,
-          metadata: {
-            contentType: 'image/webp',
-            cacheControl: 'public, max-age=31536000, immutable',
-          },
-          preconditionOpts: { ifGenerationMatch: 0 },
-        });
-      } catch (error) {
-        // A second instance may have written the very same file while we were drawing.
-        if (!(error instanceof Error && 'code' in error && error.code === 412)) {
-          logger.warn({ err: error, file: name }, 'Could not save venue map');
-          continue;
+  for (const { id, latitude, longitude } of missing) {
+    const path = currentPath({ latitude, longitude });
+    try {
+      if (path && latitude !== null && longitude !== null) {
+        for (const theme of themes) {
+          if (signal?.aborted) return;
+          const file = bucket.file(`${path}/${theme}.webp`);
+          // Another venue there may have it, or a run that stopped before recording it
+          const [exists] = await file.exists();
+          if (exists) continue;
+          await file.save(await draw(latitude, longitude, theme), {
+            resumable: false,
+            metadata: {
+              contentType: 'image/webp',
+              cacheControl: 'public, max-age=31536000, immutable',
+            },
+          });
         }
       }
-      stored.add(name);
+      // It isn't an edit, so the venue's `updatedAt` stays
+      await db.update(venues, id, { mapPreviewPath: path }, { touch: false });
+    } catch (error) {
+      logger.warn({ err: error, venue: id, path }, 'Could not save venue map');
     }
   }
 }
 
-function scheduleStartupRetry(signal?: AbortSignal) {
-  if (stored || signal?.aborted || retryTimer) return;
-  const delay = Math.min(30_000 * 2 ** retryAttempt, 5 * 60_000);
-  retryAttempt++;
-  const onAbort = () => clearRetry();
-  signal?.addEventListener('abort', onAbort, { once: true });
-  retryTimer = setTimeout(() => {
-    retryTimer = undefined;
-    signal?.removeEventListener('abort', onAbort);
-    if (!stored && !signal?.aborted) {
-      void backfillVenueMaps(signal);
-    }
-  }, delay);
-  retryTimer.unref?.();
+/** Prepares every venue without a current preview: at startup, and daily to retry what failed. */
+export function prepareMissingVenueMaps(signal?: AbortSignal) {
+  return enqueue(async () => {
+    const places = await db
+      .query(venues)
+      .select('id', 'latitude', 'longitude', 'mapPreviewPath')
+      .all();
+    await prepare(places, signal);
+  });
 }
 
-/** At startup and daily to pick up missed saves and retry any failed draws. */
-export function backfillVenueMaps(signal?: AbortSignal) {
-  clearRetry();
-  return enqueue(
-    async () => {
-      if (signal?.aborted) return;
-      const bucket = await getBucket();
-      if (signal?.aborted) return;
-      const [files] = await bucket.getFiles({ prefix, fields: 'items(name),nextPageToken' });
-      stored = new Set(files.map((file) => file.name));
-      retryAttempt = 0;
-      if (signal?.aborted) return;
-      const locations = await db.query(venues).select('latitude', 'longitude').all();
-      await drawMissing(locations, signal);
-    },
-    () => scheduleStartupRetry(signal)
-  );
-}
+/** Whether this server may publish: a local copy of the database mustn't write to the live bucket. */
+export const publishesVenueMaps = () =>
+  process.env.NODE_ENV !== 'development' && process.env.NODE_ENV !== 'test';
 
-/** A save needn't wait for the new location's previews. */
-export function prepareVenueMaps(venue: Location) {
-  if (!stored || venue.latitude === null || venue.longitude === null || mapPreviewPath(venue)) {
-    return;
-  }
-  return enqueue(() => drawMissing([venue]));
+/** Prepares a saved venue's previews, which its save needn't wait for. */
+export function prepareVenueMaps(venue: VenuePlace) {
+  if (!publishesVenueMaps()) return;
+  return enqueue(() => prepare([venue]));
 }
