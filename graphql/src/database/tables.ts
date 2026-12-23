@@ -72,6 +72,8 @@ export const venues = table({
     // `double precision`, which has no column type here. The driver reads it as a number.
     latitude: c.decimal(53, 0).nullable(),
     longitude: c.decimal(53, 0).nullable(),
+    // The folder its map previews are in, once they're saved. Read it with `mapPreviewPath()`.
+    mapPreviewPath: c.text().nullable(),
     website: c.text().nullable(),
     listingsUrl: c.text().nullable(),
     excludeFromSearch: c.boolean(),

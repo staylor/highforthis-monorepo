@@ -5,7 +5,7 @@ import { SITE_TIME_ZONE } from '@highforthis/shared/time';
 import logger from '#/logger.ts';
 
 import showsData from './shows.ts';
-import { backfillVenueMaps, pendingVenueMaps } from './venue-maps.ts';
+import { pendingVenueMaps, prepareMissingVenueMaps, publishesVenueMaps } from './venue-maps.ts';
 import youtubeData from './youtube.ts';
 
 function schedule(name: string, cronTime: string, run: () => Promise<void>) {
@@ -28,10 +28,10 @@ function jobs(): () => Promise<void> {
     schedule('shows', '0 0 * * *', showsData),
   ];
   const venueMaps = new AbortController();
-  // A local copy of the production database mustn't publish previews to the live bucket.
-  if (process.env.NODE_ENV !== 'development' && process.env.NODE_ENV !== 'test') {
-    void backfillVenueMaps(venueMaps.signal);
-    scheduled.push(schedule('venue-maps', '15 3 * * *', () => backfillVenueMaps(venueMaps.signal)));
+  if (publishesVenueMaps()) {
+    const prepare = () => prepareMissingVenueMaps(venueMaps.signal);
+    void prepare();
+    scheduled.push(schedule('venue-maps', '15 3 * * *', prepare));
   }
   return async () => {
     venueMaps.abort();

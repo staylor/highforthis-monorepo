@@ -1,149 +1,155 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { backfillVenueMaps, mapPreviewPath, prepareVenueMaps } from '../venue-maps.ts';
+import { venues } from '#/database/tables.ts';
 
-const { all, draw, getFiles, save } = vi.hoisted(() => ({
+import { mapPreviewPath, prepareMissingVenueMaps, prepareVenueMaps } from '../venue-maps.ts';
+
+const { all, draw, exists, getBucket, save, update } = vi.hoisted(() => ({
   all: vi.fn(),
   draw: vi.fn(),
-  getFiles: vi.fn(),
+  exists: vi.fn(),
+  getBucket: vi.fn(),
   save: vi.fn(),
+  update: vi.fn(),
 }));
 
 vi.mock('#/database/db.ts', () => ({
-  default: { query: () => ({ select: () => ({ all }) }) },
+  default: { query: () => ({ select: () => ({ all }) }), update },
 }));
-vi.mock('#/uploads/adapter.ts', () => ({
-  getBucket: async () => ({
-    getFiles,
-    file: (name: string) => ({ save: (...args: unknown[]) => save(name, ...args) }),
-  }),
-}));
+vi.mock('#/uploads/adapter.ts', () => ({ getBucket }));
 vi.mock('@highforthis/shared/venue-map', async (original) => ({
   ...(await original<typeof import('@highforthis/shared/venue-map')>()),
   venueMapRenderer: () => draw,
 }));
 
-const place = { latitude: 40.72, longitude: -73.99 };
 const path = 'maps/venue/v1/40.72000,-73.99000';
-const light = `${path}/light.webp`;
-const dark = `${path}/dark.webp`;
+const venue = { id: 'venue-1', latitude: 40.72, longitude: -73.99, mapPreviewPath: null };
+const saved = { ...venue, mapPreviewPath: path };
 const bytes = Buffer.from('webp');
 
-describe('venue map previews', () => {
+describe('mapPreviewPath', () => {
+  it('is the saved folder while the venue is still there', () => {
+    expect(mapPreviewPath(saved)).toBe(path);
+    expect(mapPreviewPath(venue)).toBeNull();
+    expect(mapPreviewPath({ ...saved, latitude: 40.75 })).toBeNull();
+    expect(mapPreviewPath({ ...saved, longitude: null })).toBeNull();
+  });
+
+  it('keeps an older drawing of the same place until the new one is saved', () => {
+    const older = 'maps/venue/v0/40.72000,-73.99000';
+    expect(mapPreviewPath({ ...venue, mapPreviewPath: older })).toBe(older);
+  });
+});
+
+describe('preparing venue maps', () => {
+  let files: Set<string>;
+
   beforeEach(() => {
     vi.resetAllMocks();
-    getFiles.mockResolvedValue([[]]);
-    all.mockResolvedValue([place]);
+    vi.stubEnv('NODE_ENV', 'production');
+    files = new Set();
+    getBucket.mockResolvedValue({
+      file: (name: string) => ({
+        exists: async () => {
+          exists(name);
+          return [files.has(name)];
+        },
+        save: async (...args: unknown[]) => {
+          await save(name, ...args);
+          files.add(name);
+        },
+      }),
+    });
     draw.mockResolvedValue(bytes);
   });
 
-  it('draws each missing theme once, sharing a pair across venues and deployments', async () => {
-    all.mockResolvedValue([place, { ...place, latitude: 40.720001 }, { ...place, latitude: null }]);
-    await backfillVenueMaps();
-    expect(getFiles).toHaveBeenCalledWith(expect.objectContaining({ prefix: 'maps/venue/v1/' }));
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('draws both themes and records them, once for the venues in one place', async () => {
+    all.mockResolvedValue([
+      venue,
+      { ...venue, id: 'venue-2', latitude: 40.720001 },
+      { ...venue, id: 'venue-3', latitude: null },
+    ]);
+    await prepareMissingVenueMaps();
     expect(draw.mock.calls).toEqual([
       [40.72, -73.99, 'light'],
       [40.72, -73.99, 'dark'],
     ]);
-    for (const file of [light, dark]) {
-      expect(save).toHaveBeenCalledWith(file, bytes, {
+    for (const theme of ['light', 'dark']) {
+      expect(save).toHaveBeenCalledWith(`${path}/${theme}.webp`, bytes, {
         resumable: false,
         metadata: {
           contentType: 'image/webp',
           cacheControl: 'public, max-age=31536000, immutable',
         },
-        preconditionOpts: { ifGenerationMatch: 0 },
       });
     }
-    expect(mapPreviewPath(place)).toBe(path);
-    expect(mapPreviewPath({ ...place, longitude: null })).toBeNull();
-
-    getFiles.mockResolvedValue([[{ name: light }, { name: dark }]]);
-    await backfillVenueMaps();
-    await prepareVenueMaps(place);
-    expect(draw).toHaveBeenCalledTimes(2);
-    expect(save).toHaveBeenCalledTimes(2);
+    expect(update.mock.calls).toEqual(
+      ['venue-1', 'venue-2'].map((id) => [venues, id, { mapPreviewPath: path }, { touch: false }])
+    );
   });
 
-  it('does not publish a partial pair and retries only the missing theme', async () => {
-    save.mockRejectedValueOnce(new Error('Bucket unavailable'));
-    await backfillVenueMaps();
-    expect(mapPreviewPath(place)).toBeNull();
-    getFiles.mockResolvedValue([[{ name: dark }]]);
-    await backfillVenueMaps();
-    expect(draw).toHaveBeenCalledTimes(3);
-    expect(draw).toHaveBeenLastCalledWith(40.72, -73.99, 'light');
-    expect(mapPreviewPath(place)).toBe(path);
-  });
-
-  it('prepares a move once across concurrent saves and keeps the previous images', async () => {
-    getFiles.mockResolvedValue([[{ name: light }, { name: dark }]]);
-    await backfillVenueMaps();
-    const moved = { ...place, latitude: 40.75 };
-    expect(mapPreviewPath(moved)).toBeNull();
-    // Another instance wrote the first image while this one was drawing it.
-    save.mockRejectedValueOnce(Object.assign(new Error('Already exists'), { code: 412 }));
-    await Promise.all([prepareVenueMaps(moved), prepareVenueMaps(moved)]);
-    expect(draw).toHaveBeenCalledTimes(2);
-    expect(mapPreviewPath(moved)).toBe('maps/venue/v1/40.75000,-73.99000');
-    expect(mapPreviewPath(place)).toBe(path);
-  });
-
-  it('keeps known previews if the bucket cannot be listed and skips unplaced venues', async () => {
-    getFiles.mockResolvedValueOnce([[{ name: light }, { name: dark }]]);
-    await backfillVenueMaps();
-    getFiles.mockRejectedValueOnce(new Error('No connection'));
-    await backfillVenueMaps();
-    await prepareVenueMaps({ latitude: null, longitude: null });
+  it('records previews that are in the bucket already without drawing them', async () => {
+    files = new Set([`${path}/light.webp`, `${path}/dark.webp`]);
+    all.mockResolvedValue([venue]);
+    await prepareMissingVenueMaps();
     expect(draw).not.toHaveBeenCalled();
-    expect(mapPreviewPath(place)).toBe(path);
+    expect(update).toHaveBeenCalledOnce();
   });
 
-  it('stops between images when aborted during a backfill', async () => {
-    const first = { latitude: 40.71, longitude: -73.99 };
-    const second = { latitude: 40.76, longitude: -73.98 };
-    all.mockResolvedValue([first, second]);
+  it('leaves storage alone when every venue has its previews', async () => {
+    all.mockResolvedValue([saved, { ...venue, latitude: null, longitude: null }]);
+    await prepareMissingVenueMaps();
+    expect(getBucket).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('records nothing for a venue that failed, carries on, and retries only what is missing', async () => {
+    const other = { ...venue, id: 'venue-2', latitude: 40.75 };
+    all.mockResolvedValue([venue, other]);
+    draw.mockResolvedValueOnce(bytes).mockRejectedValueOnce(new Error('No tiles'));
+    await prepareMissingVenueMaps();
+    expect(update.mock.calls.map(([, id]) => id)).toEqual(['venue-2']);
+
+    draw.mockClear();
+    all.mockResolvedValue([venue]);
+    await prepareMissingVenueMaps();
+    expect(draw.mock.calls).toEqual([[40.72, -73.99, 'dark']]);
+    expect(update.mock.calls.map(([, id]) => id)).toEqual(['venue-2', 'venue-1']);
+  });
+
+  it('draws the new place of a venue that moved, and forgets the old when it has none', async () => {
+    await prepareVenueMaps({ ...saved, latitude: 40.75 });
+    const moved = 'maps/venue/v1/40.75000,-73.99000';
+    expect(update).toHaveBeenLastCalledWith(
+      venues,
+      'venue-1',
+      { mapPreviewPath: moved },
+      { touch: false }
+    );
+    await prepareVenueMaps({ ...saved, latitude: null });
+    expect(update.mock.lastCall?.[2]).toEqual({ mapPreviewPath: null });
+    expect(draw).toHaveBeenCalledTimes(2);
+  });
+
+  it('stops between pictures on shutdown, with nothing recorded', async () => {
     const stop = new AbortController();
+    all.mockResolvedValue([venue]);
     draw.mockImplementationOnce(async () => {
       stop.abort();
       return bytes;
     });
-    await backfillVenueMaps(stop.signal);
-    expect(draw).toHaveBeenCalledTimes(1);
-    expect(draw).toHaveBeenCalledWith(40.71, -73.99, 'light');
-    expect(save).toHaveBeenCalledTimes(1);
+    await prepareMissingVenueMaps(stop.signal);
+    expect(draw).toHaveBeenCalledOnce();
+    expect(update).not.toHaveBeenCalled();
   });
 
-  it('retries after a startup bucket listing failure and cancels retries on abort', async () => {
-    vi.useFakeTimers();
-    try {
-      vi.resetModules();
-      const fresh = await import('../venue-maps.ts');
-      const stop = new AbortController();
-      getFiles
-        .mockRejectedValueOnce(new Error('Transient GCS failure'))
-        .mockResolvedValueOnce([[{ name: light }, { name: dark }]]);
-
-      await fresh.backfillVenueMaps(stop.signal);
-      expect(fresh.mapPreviewPath(place)).toBeNull();
-      expect(getFiles).toHaveBeenCalledTimes(1);
-
-      await vi.advanceTimersByTimeAsync(30_000);
-      await fresh.pendingVenueMaps();
-      expect(getFiles).toHaveBeenCalledTimes(2);
-      expect(fresh.mapPreviewPath(place)).toBe(path);
-
-      // A failure that is aborted before its backoff expires does not retry again
-      vi.resetModules();
-      const aborted = await import('../venue-maps.ts');
-      const cancel = new AbortController();
-      getFiles.mockRejectedValueOnce(new Error('Still down'));
-      await aborted.backfillVenueMaps(cancel.signal);
-      cancel.abort();
-      await vi.advanceTimersByTimeAsync(60_000);
-      expect(getFiles).toHaveBeenCalledTimes(3);
-    } finally {
-      vi.useRealTimers();
-    }
+  it("doesn't publish a venue saved in development", async () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    await prepareVenueMaps(venue);
+    expect(getBucket).not.toHaveBeenCalled();
   });
 });

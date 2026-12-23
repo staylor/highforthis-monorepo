@@ -2,11 +2,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import jobs from '../index.ts';
 import shows from '../shows.ts';
-import { backfillVenueMaps, pendingVenueMaps } from '../venue-maps.ts';
+import { pendingVenueMaps, prepareMissingVenueMaps } from '../venue-maps.ts';
 import youtube from '../youtube.ts';
 
 vi.mock('../shows.ts', () => ({ default: vi.fn() }));
-vi.mock('../venue-maps.ts', () => ({ backfillVenueMaps: vi.fn(), pendingVenueMaps: vi.fn() }));
+vi.mock('../venue-maps.ts', async (original) => ({
+  ...(await original<typeof import('../venue-maps.ts')>()),
+  prepareMissingVenueMaps: vi.fn(),
+  pendingVenueMaps: vi.fn(),
+}));
 vi.mock('../youtube.ts', () => ({ default: vi.fn() }));
 
 describe('scheduled jobs', () => {
@@ -16,19 +20,19 @@ describe('scheduled jobs', () => {
     vi.resetAllMocks();
   });
 
-  it('starts the preview backfill on production startup and retries at 3:15 in New York', async () => {
+  it('prepares missing venue maps on production startup and retries at 3:15 in New York', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-01-01T08:14:59Z'));
-    vi.mocked(backfillVenueMaps).mockResolvedValue();
+    vi.mocked(prepareMissingVenueMaps).mockResolvedValue();
     const stop = jobs();
-    expect(backfillVenueMaps).toHaveBeenCalledOnce();
-    const signal = vi.mocked(backfillVenueMaps).mock.calls[0][0];
+    expect(prepareMissingVenueMaps).toHaveBeenCalledOnce();
+    const signal = vi.mocked(prepareMissingVenueMaps).mock.calls[0][0];
     expect(signal).toBeInstanceOf(AbortSignal);
     expect(signal?.aborted).toBe(false);
     await vi.advanceTimersByTimeAsync(1_000);
-    expect(backfillVenueMaps).toHaveBeenCalledTimes(2);
-    expect(vi.mocked(backfillVenueMaps).mock.calls[1][0]).toBe(signal);
+    expect(prepareMissingVenueMaps).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(prepareMissingVenueMaps).mock.calls[1][0]).toBe(signal);
 
     const running = Promise.withResolvers<void>();
     vi.mocked(pendingVenueMaps).mockReturnValue(running.promise);
@@ -47,7 +51,7 @@ describe('scheduled jobs', () => {
     vi.useFakeTimers();
     const stop = jobs();
     await vi.advanceTimersByTimeAsync(24 * 60 * 60 * 1_000);
-    expect(backfillVenueMaps).not.toHaveBeenCalled();
+    expect(prepareMissingVenueMaps).not.toHaveBeenCalled();
     await stop();
   });
 

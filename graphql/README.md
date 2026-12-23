@@ -113,11 +113,11 @@ The server keeps 10 connections to Postgres open between requests and opens up t
 
 ## Venue map previews
 
-After the production server starts listening, `src/jobs/venue-maps.ts` lists the previews in the uploads bucket and checks the venues' coordinates. It draws only the missing images, one at a time. Saving a venue checks its location too. The job runs again at 3:15 a.m. site time to retry failures and pick up changes made outside the admin. Development and tests skip the job.
+Saving a venue in production draws the map at its coordinates (`src/jobs/venue-maps.ts`), saves it in the uploads bucket, and then records its folder in `Venue.mapPreviewPath`. When the server starts, and at 3:15 a.m. site time, one database query finds the venues without a current preview and prepares them. That covers failures, a server that stopped halfway and changes made outside the admin. Development and tests never write to the bucket.
 
-Each location has a `light.webp` and a `dark.webp` under `maps/venue/v<version>/<latitude>,<longitude>/`. Coordinates are rounded to five decimal places, so venues at the same location share previews. Images are immutable. Bump `VENUE_MAP_VERSION` in `shared/src/venue-map.ts` when changing how they're drawn.
+Each location has a `light.webp` and a `dark.webp` under `maps/venue/v<version>/<latitude>,<longitude>/`. Coordinates are rounded to five decimal places, so venues at the same location share previews. Images are immutable. Bump `VENUE_MAP_VERSION` in `shared/src/venue-map.ts` when changing how they're drawn: each venue keeps its old preview until the new one is saved.
 
-The server keeps the file names in memory so `Venue.mapPreviewPath` can return the directory without a storage request. Until both files are ready it returns null and [web](../web/README.md) can render a preview locally.
+GraphQL answers null for a venue without a preview, or whose preview is of somewhere it has moved from, and [web](../web/README.md) draws one itself.
 
 ## Search
 
