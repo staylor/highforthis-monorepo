@@ -32,8 +32,8 @@ export function uploadUrl(destination: string, fileName: string, site?: string) 
   return site ? new URL(url, site).href : url;
 }
 
-/** A crop's file name, which ends with the size it was asked for, 0 being either side's own */
-const cropFile = /-\d+x\d+\.(?:jpe?g|png|gif|webp|avif)$/i;
+/** A crop's file name, which ends with the size it was asked for (`-640x0.jpg`), or a tile's */
+const cropFile = /-(?:\d+x\d+|\d+w)\.(?:jpe?g|png|gif|webp|avif)$/i;
 
 /**
  * A crop as the site sends it, from this origin (`/img/u/` in actions/image.ts). The CMS makes
@@ -45,6 +45,27 @@ export const uploadImageUrl = (destination: string, fileName: string) =>
   cropFile.test(fileName) && /^https?:\/\//.test(uploadsBase())
     ? `/img/u/${uploadPath(destination, fileName.replace(/\.(?:jpe?g|png|gif)$/i, '.webp'))}`
     : uploadUrl(destination, fileName);
+
+/** The width of the tile the CMS makes of each upload (graphql/src/uploads/webpCrops.ts) */
+const TILE_WIDTH = 220;
+
+/** An uploaded picture for a box of a width: its tile when that's enough, or a crop. */
+export function uploadPictureUrl(
+  upload: {
+    destination: string;
+    fileName: string;
+    crops?: readonly { fileName: string; width: number }[] | null;
+  },
+  width: number
+) {
+  const { fileName, width: cropWidth = 0 } = cropFor(upload, width);
+  // The CMS makes no tile of an upload narrower than one
+  const tile = width <= TILE_WIDTH && cropWidth >= TILE_WIDTH;
+  return uploadImageUrl(
+    upload.destination,
+    tile ? fileName.replace(cropFile, `-${TILE_WIDTH}w.webp`) : fileName
+  );
+}
 
 const youtubeThumbnail = /^https:\/\/i\.ytimg\.com\/vi\/([A-Za-z0-9_-]{11})\/(\w+)\.jpg$/;
 
