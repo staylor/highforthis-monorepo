@@ -1207,6 +1207,8 @@ export type Video = {
   dataPlaylistId: Scalars['String']['output'];
   dataType: Scalars['String']['output'];
   id: Scalars['String']['output'];
+  /** The uploads bucket's folder of its poster in WebP, by width. Null until it's saved. */
+  posterPath?: Maybe<Scalars['String']['output']>;
   publishedAt: Scalars['Float']['output'];
   publishedISO: Scalars['String']['output'];
   slug: Scalars['String']['output'];
@@ -2589,6 +2591,7 @@ export type VideoResolvers<
   dataPlaylistId?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   dataType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   id?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  posterPath?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   publishedAt?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
   publishedISO?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   slug?: Resolver<ResolversTypes['String'], ParentType, ContextType>;

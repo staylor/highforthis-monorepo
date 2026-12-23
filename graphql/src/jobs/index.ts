@@ -3,9 +3,11 @@ import { CronJob } from 'cron';
 import { SITE_TIME_ZONE } from '@highforthis/shared/time';
 
 import logger from '#/logger.ts';
+import { publishesPictures } from '#/uploads/adapter.ts';
 
 import showsData from './shows.ts';
-import { pendingVenueMaps, prepareMissingVenueMaps, publishesVenueMaps } from './venue-maps.ts';
+import { pendingVenueMaps, prepareMissingVenueMaps } from './venue-maps.ts';
+import { prepareVideoPosters } from './video-posters.ts';
 import youtubeData from './youtube.ts';
 
 function schedule(name: string, cronTime: string, run: () => Promise<void>) {
@@ -23,20 +25,31 @@ function schedule(name: string, cronTime: string, run: () => Promise<void>) {
 
 /** Starts the scheduled imports, and answers how to stop them once the runs going have finished */
 function jobs(): () => Promise<void> {
+  const publishes = publishesPictures();
+  const pictures = new AbortController();
+  const videoPosters = async () => {
+    if (publishes) await prepareVideoPosters(pictures.signal);
+  };
   const scheduled = [
-    schedule('youtube', '0 */4 * * *', youtubeData),
+    schedule('youtube', '0 */4 * * *', async () => {
+      await youtubeData();
+      await videoPosters();
+    }),
     schedule('shows', '0 0 * * *', showsData),
   ];
-  const venueMaps = new AbortController();
-  if (publishesVenueMaps()) {
-    const prepare = () => prepareMissingVenueMaps(venueMaps.signal);
-    void prepare();
-    scheduled.push(schedule('venue-maps', '15 3 * * *', prepare));
+  // Whatever's missing is made now, rather than at the next run
+  const firstPosters = videoPosters().catch((error: unknown) =>
+    logger.error({ err: error }, "Could not prepare videos' posters")
+  );
+  if (publishes) {
+    const venueMaps = () => prepareMissingVenueMaps(pictures.signal);
+    void venueMaps();
+    scheduled.push(schedule('venue-maps', '15 3 * * *', venueMaps));
   }
   return async () => {
-    venueMaps.abort();
+    pictures.abort();
     await Promise.all(scheduled.map((job) => job.stop()));
-    await pendingVenueMaps();
+    await Promise.all([firstPosters, pendingVenueMaps()]);
   };
 }
 

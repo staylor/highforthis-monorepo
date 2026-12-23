@@ -12,6 +12,8 @@ const Video = `#graphql
     thumbnails: [VideoThumbnail!]!
     """Width over height: 0.5625 for a video shot upright. Null until YouTube has said."""
     aspectRatio: Float
+    """The uploads bucket's folder of its poster in WebP, by width. Null until it's saved."""
+    posterPath: String
     updatedAt: Float!
   }
 

@@ -445,6 +445,8 @@ export const videos = table({
     position: c.integer(),
     // Its width over its height, a `double precision`: null until the import has asked YouTube
     aspectRatio: c.decimal(53, 0).nullable(),
+    // The folder its posters are in, once they're saved. Read it with `posterPath()`.
+    posterPath: c.text().nullable(),
     createdAt: timestamp(),
     updatedAt: timestamp(),
   },

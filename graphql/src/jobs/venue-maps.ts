@@ -1,4 +1,3 @@
-import type { File as BucketFile } from '@google-cloud/storage';
 import { and, eq, isNull } from 'remix/data-table';
 
 import { VENUE_MAP_VERSION, venueMapPlace, venueMapRenderer } from '@highforthis/shared/venue-map';
@@ -6,7 +5,7 @@ import { VENUE_MAP_VERSION, venueMapPlace, venueMapRenderer } from '@highforthis
 import db from '#/database/db.ts';
 import { venues } from '#/database/tables.ts';
 import logger from '#/logger.ts';
-import { getBucket } from '#/uploads/adapter.ts';
+import { getBucket, publishesPictures, saveWebp } from '#/uploads/adapter.ts';
 
 const themes = ['light', 'dark'] as const;
 
@@ -60,23 +59,6 @@ function enqueue(work: () => Promise<void>) {
   return pending;
 }
 
-async function savePreview(file: BucketFile, bytes: Buffer) {
-  try {
-    await file.save(bytes, {
-      resumable: false,
-      preconditionOpts: { ifGenerationMatch: 0 },
-      metadata: {
-        contentType: 'image/webp',
-        cacheControl: 'public, max-age=31536000, immutable',
-      },
-    });
-  } catch (error) {
-    // Another server can finish the same preview while this one is drawing it.
-    if (error instanceof Error && 'code' in error && error.code === 412) return;
-    throw error;
-  }
-}
-
 /** Saves the previews these venues are missing, and then where they are. */
 async function prepare(places: VenuePlace[], signal?: AbortSignal) {
   const missing = places.filter((venue) => currentPath(venue) !== venue.mapPreviewPath);
@@ -99,7 +81,7 @@ async function prepare(places: VenuePlace[], signal?: AbortSignal) {
           if (signal?.aborted) return;
           const bytes = await draw(latitude, longitude, theme);
           if (signal?.aborted) return;
-          await savePreview(file, bytes);
+          await saveWebp(file, bytes);
         }
       }
       // Record only while the venue is still at these coordinates, and leave `updatedAt` alone
@@ -127,16 +109,12 @@ export function prepareMissingVenueMaps(signal?: AbortSignal) {
   });
 }
 
-/** Whether this server may publish: a local copy of the database mustn't write to the live bucket. */
-export const publishesVenueMaps = () =>
-  process.env.NODE_ENV !== 'development' && process.env.NODE_ENV !== 'test';
-
 /**
  * Prepares a saved venue's previews, which its save needn't wait for. The venue is read when its
  * turn comes, as it can have moved again, or back, while another was being drawn.
  */
 export function prepareVenueMaps(id: string) {
-  if (!publishesVenueMaps()) return;
+  if (!publishesPictures()) return;
   return enqueue(async () => {
     const venue = await db.find(venues, id);
     if (venue) await prepare([venue]);

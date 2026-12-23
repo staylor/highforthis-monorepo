@@ -3,11 +3,12 @@ import { eq } from 'remix/data-table';
 import db from '#/database/db.ts';
 import { imageUploadCrops, mediaUploads } from '#/database/tables.ts';
 import env from '#/env.ts';
-import { getBucket } from '#/uploads/adapter.ts';
+import { getBucket, saveWebp } from '#/uploads/adapter.ts';
 import { TILE_WIDTH, tileName, tileSource, toWebp, webpBeside } from '#/uploads/webpCrops.ts';
 
 // Saves a WebP beside each JPEG, PNG or GIF crop of the older uploads, and a tile for each upload
-// that has none. It's needed once: an upload now gets both as it's saved. Without --write it only reads, and says what it would save:
+// that has none. It's needed once: an upload now gets both as it's saved. Without --write it only
+// reads, and says what it would save:
 //   pnpm --filter @highforthis/graphql tools:script:dev tools/webp-crops.ts [--write]
 // It never changes a file or a record that's there, so it can be run again.
 
@@ -24,15 +25,6 @@ const total = { made: 0, there: 0, failed: 0, before: 0, after: 0 };
 
 const urlOf = (name: string) =>
   `https://storage.googleapis.com/${bucketName}/${name.split('/').map(encodeURIComponent).join('/')}`;
-
-async function save(name: string, webp: Buffer) {
-  const bucket = await getBucket();
-  await bucket.file(name).save(webp, {
-    resumable: false,
-    metadata: { contentType: 'image/webp', cacheControl: 'public, max-age=31536000, immutable' },
-    preconditionOpts: { ifGenerationMatch: 0 },
-  });
-}
 
 async function convert({ source, name, width }: { source: string; name: string; width?: number }) {
   const existing = await fetch(urlOf(name), {
@@ -51,7 +43,7 @@ async function convert({ source, name, width }: { source: string; name: string; 
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const crop = await response.bytes();
   const webp = await toWebp(crop, width);
-  if (write) await save(name, webp);
+  if (write) await saveWebp((await getBucket()).file(name), webp);
   total.made++;
   total.before += crop.byteLength;
   total.after += webp.byteLength;

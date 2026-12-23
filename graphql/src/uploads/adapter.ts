@@ -1,6 +1,6 @@
 import path from 'node:path';
 
-import type { Bucket } from '@google-cloud/storage';
+import type { Bucket, File } from '@google-cloud/storage';
 
 import env from '#/env.ts';
 import logger from '#/logger.ts';
@@ -50,6 +50,27 @@ export function getBucket(): Promise<Bucket> {
     bucketPromise = bucket;
   }
   return bucketPromise;
+}
+
+/** Whether this server may publish: a local copy of the database mustn't write to the live bucket. */
+export const publishesPictures = () =>
+  process.env.NODE_ENV !== 'development' && process.env.NODE_ENV !== 'test';
+
+/** Saves a WebP that never changes, unless another server or an earlier run has saved it. */
+export async function saveWebp(file: File, bytes: Buffer) {
+  try {
+    await file.save(bytes, {
+      resumable: false,
+      preconditionOpts: { ifGenerationMatch: 0 },
+      metadata: {
+        contentType: 'image/webp',
+        cacheControl: 'public, max-age=31536000, immutable',
+      },
+    });
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 412) return;
+    throw error;
+  }
 }
 
 class StorageAdapter {
