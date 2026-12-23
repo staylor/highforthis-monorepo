@@ -21,6 +21,12 @@
             "state" : "translated",
             "value" : "Album sur Apple Music"
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Álbum no Apple Music"
+          }
         }
       }
     },
@@ -43,6 +49,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Toutes les années"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos os anos"
           }
         }
       }
@@ -68,6 +80,12 @@
             "state" : "translated",
             "value" : "Aussi à l’affiche"
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Também no line-up"
+          }
         }
       }
     },
@@ -91,6 +109,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apparence"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aparência"
           }
         }
       }
@@ -128,6 +152,12 @@
             "state" : "translated",
             "value" : "Artiste"
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Artista"
+          }
         }
       }
     },
@@ -152,6 +182,12 @@
             "state" : "translated",
             "value" : "Artistes"
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Artistas"
+          }
         }
       }
     },
@@ -174,6 +210,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Site web de l’artiste"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Site do artista"
           }
         }
       }
@@ -199,6 +241,12 @@
             "state" : "translated",
             "value" : "Concerts vus"
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows que vimos"
+          }
         }
       }
     },
@@ -221,6 +269,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "L’audio de cet épisode n’est pas disponible."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O áudio deste episódio não está disponível."
           }
         }
       }
@@ -245,6 +299,12 @@
             "state" : "translated",
             "value" : "Capacité : %@"
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capacidade: %@"
+          }
         }
       }
     },
@@ -268,6 +328,12 @@
             "state" : "translated",
             "value" : "Chargement impossible"
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível carregar"
+          }
         }
       }
     },
@@ -290,6 +356,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Impossible de charger la page suivante. Veuillez réessayer."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível carregar a próxima página. Tente de novo."
           }
         }
       }
@@ -315,6 +387,12 @@
             "state" : "translated",
             "value" : "Sombre"
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escuro"
+          }
         }
       }
     },
@@ -335,6 +413,12 @@
           }
         },
         "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
+        },
+        "pt" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ · %2$@"
@@ -363,6 +447,12 @@
             "state" : "translated",
             "value" : "%1$@ · %2$@"
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
         }
       }
     },
@@ -383,6 +473,12 @@
           }
         },
         "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
+        },
+        "pt" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ · %2$@"
@@ -411,6 +507,12 @@
             "state" : "translated",
             "value" : "Impossible d’ouvrir l’itinéraire vers cette salle."
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Mapas não conseguiu abrir a rota até este local."
+          }
         }
       }
     },
@@ -430,6 +532,12 @@
           }
         },
         "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        },
+        "pt" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "OK"
@@ -457,6 +565,12 @@
             "state" : "translated",
             "value" : "Site web de l’événement"
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Site do evento"
+          }
         }
       }
     },
@@ -481,6 +595,12 @@
             "state" : "translated",
             "value" : "Et partout ailleurs"
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E todos os outros"
+          }
         }
       }
     },
@@ -503,6 +623,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Filtrer par année"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtrar por ano"
           }
         }
       }
@@ -528,6 +654,12 @@
             "state" : "translated",
             "value" : "Système"
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sistema"
+          }
         }
       }
     },
@@ -551,6 +683,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Langue"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idioma"
           }
         }
       }
@@ -576,6 +714,12 @@
             "state" : "translated",
             "value" : "Clair"
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claro"
+          }
         }
       }
     },
@@ -598,6 +742,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Écouter sur Apple Music"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvir no Apple Music"
           }
         }
       }
@@ -622,6 +772,12 @@
             "state" : "translated",
             "value" : "Chargement…"
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carregando…"
+          }
         }
       }
     },
@@ -645,6 +801,12 @@
             "state" : "translated",
             "value" : "Afficher plus"
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carregar mais"
+          }
         }
       }
     },
@@ -667,6 +829,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le serveur n’a rien envoyé à afficher."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O servidor não enviou nada para mostrar."
           }
         }
       }
@@ -692,6 +860,12 @@
             "state" : "translated",
             "value" : "Les plus vus"
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mais vistos"
+          }
         }
       }
     },
@@ -716,6 +890,12 @@
             "state" : "translated",
             "value" : "Les plus visitées"
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mais visitados"
+          }
         }
       }
     },
@@ -738,6 +918,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Prochain concert"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Próximo show"
           }
         }
       }
@@ -763,6 +949,12 @@
             "state" : "translated",
             "value" : "Consultez le prochain concert recommandé et ouvrez ses détails."
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veja o próximo show recomendado e abra os detalhes."
+          }
         }
       }
     },
@@ -785,6 +977,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun épisode du podcast."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum episódio do podcast."
           }
         }
       }
@@ -809,6 +1007,12 @@
             "state" : "translated",
             "value" : "Aucun article."
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum post."
+          }
         }
       }
     },
@@ -831,6 +1035,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Il n’y a aucun concert à recommander pour le moment."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No momento, não há shows para recomendar."
           }
         }
       }
@@ -855,6 +1065,12 @@
             "state" : "translated",
             "value" : "Aucun concert."
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum show."
+          }
         }
       }
     },
@@ -877,6 +1093,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Introuvable"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não encontrado"
           }
         }
       }
@@ -901,6 +1123,12 @@
             "state" : "translated",
             "value" : "Aucune vidéo."
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum vídeo."
+          }
         }
       }
     },
@@ -923,6 +1151,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lecture en cours"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tocando agora"
           }
         }
       }
@@ -948,6 +1182,12 @@
             "state" : "translated",
             "value" : "Une fois"
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma vez"
+          }
         }
       }
     },
@@ -970,6 +1210,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Voir sur la carte"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir no Mapas"
           }
         }
       }
@@ -994,6 +1240,12 @@
             "state" : "translated",
             "value" : "Ouvrir les commandes de lecture"
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir os controles de reprodução"
+          }
         }
       }
     },
@@ -1016,6 +1268,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ouvrir les concerts"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir shows"
           }
         }
       }
@@ -1040,6 +1298,12 @@
             "state" : "translated",
             "value" : "S’ouvre sur YouTube"
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre no YouTube"
+          }
         }
       }
     },
@@ -1063,6 +1327,12 @@
             "state" : "translated",
             "value" : "Pause"
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausar"
+          }
         }
       }
     },
@@ -1083,6 +1353,12 @@
           }
         },
         "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
+        },
+        "pt" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ · %2$@"
@@ -1110,6 +1386,12 @@
             "state" : "translated",
             "value" : "Lire"
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reproduzir"
+          }
         }
       }
     },
@@ -1132,6 +1414,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Position de lecture"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Posição da reprodução"
           }
         }
       }
@@ -1156,6 +1444,12 @@
             "state" : "translated",
             "value" : "Impossible de lire cet épisode. Vérifiez votre connexion et réessayez."
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível reproduzir este episódio. Verifique sua conexão e tente de novo."
+          }
         }
       }
     },
@@ -1175,6 +1469,12 @@
           }
         },
         "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Podcast"
+          }
+        },
+        "pt" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Podcast"
@@ -1202,6 +1502,12 @@
             "state" : "translated",
             "value" : "Épisodes du podcast"
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Episódios do podcast"
+          }
         }
       }
     },
@@ -1225,6 +1531,12 @@
             "state" : "translated",
             "value" : "Articles"
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Posts"
+          }
         }
       }
     },
@@ -1247,6 +1559,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Préparation de la lecture…"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparando a reprodução…"
           }
         }
       }
@@ -1272,6 +1590,12 @@
             "state" : "translated",
             "value" : "Numéro %lld"
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Número %lld"
+          }
         }
       }
     },
@@ -1295,6 +1619,12 @@
             "state" : "translated",
             "value" : "Concerts recommandés"
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows recomendados"
+          }
         }
       }
     },
@@ -1317,6 +1647,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Actualiser"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atualizar"
           }
         }
       }
@@ -1342,6 +1678,12 @@
             "state" : "translated",
             "value" : "Rechercher"
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar"
+          }
         }
       }
     },
@@ -1365,6 +1707,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rien ne correspond à « %@ ». Voici les noms les plus proches."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada corresponde a “%@”. Estes são os nomes mais parecidos."
           }
         }
       }
@@ -1390,6 +1738,12 @@
             "state" : "translated",
             "value" : "Trouvez un artiste, une salle, une ville ou une année."
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encontre um artista, um local, uma cidade ou um ano."
+          }
         }
       }
     },
@@ -1412,6 +1766,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun résultat pour « %@ ». Essayez un artiste, une salle, une ville ou une année."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada encontrado para “%@”. Tente um artista, um local, uma cidade ou um ano."
           }
         }
       }
@@ -1436,6 +1796,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Paramètres"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajustes"
           }
         }
       }
@@ -1509,6 +1875,30 @@
               }
             }
           }
+        },
+        "pt" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld de shows"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld show"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld shows"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1531,6 +1921,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Historique"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Histórico"
           }
         }
       }
@@ -1556,6 +1952,12 @@
             "state" : "translated",
             "value" : "Historique des concerts"
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Histórico de shows"
+          }
         }
       }
     },
@@ -1578,6 +1980,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Concerts"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows"
           }
         }
       }
@@ -1603,6 +2011,12 @@
             "state" : "translated",
             "value" : "Statistiques des concerts"
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estatísticas de shows"
+          }
         }
       }
     },
@@ -1627,6 +2041,12 @@
             "state" : "translated",
             "value" : "Depuis"
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desde"
+          }
         }
       }
     },
@@ -1650,6 +2070,12 @@
             "state" : "translated",
             "value" : "Reculer de 15 secondes"
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voltar 15 segundos"
+          }
         }
       }
     },
@@ -1672,6 +2098,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Avancer de 15 secondes"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avançar 15 segundos"
           }
         }
       }
@@ -1697,6 +2129,12 @@
             "state" : "translated",
             "value" : "Statistiques"
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estatísticas"
+          }
         }
       }
     },
@@ -1720,6 +2158,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nous y étions"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nós estivemos lá"
           }
         }
       }
@@ -1745,6 +2189,12 @@
             "state" : "translated",
             "value" : "Statistiques des concerts par"
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estatísticas de shows por"
+          }
         }
       }
     },
@@ -1767,6 +2217,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Arrêter la lecture"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parar a reprodução"
           }
         }
       }
@@ -1840,6 +2296,30 @@
               }
             }
           }
+        },
+        "pt" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld de vezes"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld vez"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld vezes"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1862,6 +2342,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Réessayer"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tentar de novo"
           }
         }
       }
@@ -1887,6 +2373,12 @@
             "state" : "translated",
             "value" : "Deux fois"
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duas vezes"
+          }
         }
       }
     },
@@ -1910,6 +2402,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Salle"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Local"
           }
         }
       }
@@ -1935,6 +2433,12 @@
             "state" : "translated",
             "value" : "Salles"
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Locais"
+          }
         }
       }
     },
@@ -1957,6 +2461,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Site web de la salle"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Site do local"
           }
         }
       }
@@ -1981,6 +2491,12 @@
             "state" : "translated",
             "value" : "Vidéos"
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vídeos"
+          }
         }
       }
     },
@@ -2004,6 +2520,12 @@
             "state" : "translated",
             "value" : "Tout voir"
           }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver tudo"
+          }
         }
       }
     },
@@ -2026,6 +2548,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Voir tous les concerts"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver todos os shows"
           }
         }
       }

@@ -77,6 +77,19 @@
                 <data android:pathPrefix="/fr/podcast/" />
                 <data android:path="/fr/videos" />
                 <data android:pathPrefix="/fr/videos/" />
+
+                <data android:path="/pt" />
+                <data android:path="/pt/" />
+                <data android:path="/pt/shows" />
+                <data android:pathPrefix="/pt/shows/" />
+                <data android:pathPrefix="/pt/artist/" />
+                <data android:pathPrefix="/pt/venue/" />
+                <data android:path="/pt/posts" />
+                <data android:pathPrefix="/pt/post/" />
+                <data android:path="/pt/podcast" />
+                <data android:pathPrefix="/pt/podcast/" />
+                <data android:path="/pt/videos" />
+                <data android:pathPrefix="/pt/videos/" />
             </intent-filter>
         </activity>
 

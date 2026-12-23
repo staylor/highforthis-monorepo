@@ -49,6 +49,7 @@ export const routes = route({
   // `pagesIn` doesn't compile until it is.
   es: route('/es', pages),
   fr: route('/fr', pages),
+  pt: route('/pt', pages),
   podcastFeed: get('/podcast.xml'),
   og: get('/og/:locale/:card.png'),
   showsMap: get('/maps/shows/:frame/:theme.avif'),

@@ -190,6 +190,7 @@ class ShowsAndDatesTests {
         // Regionless codes from locales_config.xml resolve to their catalog format locales
         val spanish = Locale.forLanguageTag("es")
         val french = Locale.forLanguageTag("fr")
+        val portuguese = Locale.forLanguageTag("pt")
         val day = VenueDay.parse("2025-12-03")!!
 
         assertEquals("Miércoles, 3 de diciembre de 2025", day.fullDate(spanish))
@@ -209,6 +210,14 @@ class ShowsAndDatesTests {
             "Mercredi 3 décembre 2025 à 20:00",
             DateFormats.venueScheduleLabel("2025-12-03", "20:00", french),
         )
+
+        assertEquals("Dezembro de 2025", day.monthHeading(portuguese))
+        assertEquals("Quarta-feira, 3 de dezembro de 2025", day.fullDate(portuguese))
+        assertEquals(
+            "Quarta-feira, 3 de dezembro de 2025 às 20:00",
+            DateFormats.venueScheduleLabel("2025-12-03", "20:00", portuguese),
+        )
+        assertEquals("1.234", LocaleFormats.integerFormat(portuguese).format(1234))
     }
 
     @Test

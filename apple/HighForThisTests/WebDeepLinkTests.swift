@@ -35,6 +35,7 @@ struct WebDeepLinkTests {
             ("https://highforthis.com/videos", .videos()),
             ("https://highforthis.com/videos/2024", .videos(year: 2024)),
             ("https://highforthis.com/fr/videos/2019", .videos(year: 2019)),
+            ("https://highforthis.com/pt/shows/history/2024", .history(year: 2024)),
         ] as [(String, WebDeepLink)]
     )
     func `Maps public web paths in every language`(raw: String, expected: WebDeepLink) throws {

@@ -1,6 +1,6 @@
 # Translations
 
-The site and the Apple and Android apps are in English, Spanish and French. Every string is written once, in [`shared/strings/catalog.json`](./shared/strings/catalog.json). The site reads the catalog directly, and `pnpm strings` generates the files the apps read from it.
+The site and the Apple and Android apps are in English, Spanish, French and Portuguese. Every string is written once, in [`shared/strings/catalog.json`](./shared/strings/catalog.json). The site reads the catalog directly, and `pnpm strings` generates the files the apps read from it.
 
 ## What is translated
 
@@ -49,7 +49,7 @@ A few fields say where an app string goes, for the ones that aren't in every app
 
 | Platform | Files | Who picks the language |
 | --- | --- | --- |
-| Site | Reads `shared/strings/catalog.json` directly | The address: `/shows` is English, `/es/shows` Spanish and `/fr/shows` French |
+| Site | Reads `shared/strings/catalog.json` directly | The address: `/shows` is English, `/es/shows` Spanish, `/fr/shows` French and `/pt/shows` Portuguese |
 | Apple apps | `apple/HighForThis/Localizable.xcstrings` | The device, or the reader in [the app's settings](#the-apps-language) |
 | Android apps | `android/<module>/src/main/res/values[-<language>]/strings.xml` | The device, or the reader in [the app's settings](#the-apps-language) |
 
@@ -72,29 +72,30 @@ Headings and buttons are in sentence case in every language but English: "Concie
 
 - **Spanish** (`es`): neutral Latin American Spanish, speaking to the reader as "tú". Dates, times and numbers follow `es-MX`, which orders dates day-first and keeps the 12-hour clock a show's time is given in.
 - **French** (`fr`): speaking to the reader as "vous", with typographic apostrophes (’). Dates, times and numbers follow `fr-FR`, which reads a time on the 24-hour clock: 20:00. Write a plain space before `:`, `;`, `!`, `?` and `%`: the site and `pnpm strings` make it one that a line doesn't break at.
+- **Portuguese** (`pt`): Brazilian Portuguese, speaking to the reader as "você". Dates, times and numbers follow `pt-BR`, which orders dates day-first and reads a time on the 24-hour clock: 20:00. Its `one` form is for 0 as well as 1.
 
-| English | Spanish | French |
-| --- | --- | --- |
-| show | concierto | concert |
-| venue | recinto | salle |
-| artist | artista | artiste |
-| post | artículo | article |
-| podcast, episode | podcast, episodio | podcast, épisode |
-| videos | videos | vidéos |
-| home | inicio | accueil |
-| calendar | calendario | calendrier |
-| history | historial | historique |
-| stats | estadísticas | statistiques |
-| attended | asistimos | concerts vus |
-| We were there | Estuvimos ahí | Nous y étions |
-| tickets | boletos | billets |
-| capacity | capacidad | capacité |
-| website | sitio web | site web |
-| now playing | reproduciendo | lecture en cours |
-| Load More | Cargar más | Afficher plus |
-| Try Again | Reintentar | Réessayer |
-| Done | Listo | OK |
-| Back | Atrás | Retour |
+| English | Spanish | French | Portuguese |
+| --- | --- | --- | --- |
+| show | concierto | concert | show |
+| venue | recinto | salle | local |
+| artist | artista | artiste | artista |
+| post | artículo | article | post |
+| podcast, episode | podcast, episodio | podcast, épisode | podcast, episódio |
+| videos | videos | vidéos | vídeos |
+| home | inicio | accueil | início |
+| calendar | calendario | calendrier | calendário |
+| history | historial | historique | histórico |
+| stats | estadísticas | statistiques | estatísticas |
+| attended | asistimos | concerts vus | shows que vimos |
+| We were there | Estuvimos ahí | Nous y étions | Nós estivemos lá |
+| tickets | boletos | billets | ingressos |
+| capacity | capacidad | capacité | capacidade |
+| website | sitio web | site web | site |
+| now playing | reproduciendo | lecture en cours | tocando agora |
+| Load More | Cargar más | Afficher plus | Carregar mais |
+| Try Again | Reintentar | Réessayer | Tentar de novo |
+| Done | Listo | OK | OK |
+| Back | Atrás | Retour | Voltar |
 
 ## Adding a string
 
@@ -117,11 +118,12 @@ A page is in the language of its address, and everything on it follows from that
 
 The apps have no addresses. They take the device's language until the reader chooses another in the app: from the settings menu in the bar of each tab's first screen on a phone, a tablet or a Mac, and from the Settings tab on a TV. The watch apps follow the device. Their dates go through `DateFormats.swift` and `LocalizedDates` (`android/core`), which order a date as the language does.
 
-- **Android** keeps an app's language itself from Android 13, and offers the same choice in the system's settings. Before that, `AppLanguage` (`android/core`) keeps it, and each activity takes it in `attachBaseContext`. On upgrade the app transfers that choice once, keeping any language already chosen in system settings. The activity restarts when the language changes, and `LocaleFormats` gives regionless language codes (`es`, `fr`) their catalog format locales (`es-MX`, `fr-FR`) for dates, times and numbers.
+- **Android** keeps an app's language itself from Android 13, and offers the same choice in the system's settings. Before that, `AppLanguage` (`android/core`) keeps it, and each activity takes it in `attachBaseContext`. On upgrade the app transfers that choice once, keeping any language already chosen in system settings. The activity restarts when the language changes, and `LocaleFormats` gives regionless language codes (`es`, `fr`, `pt`) their catalog format locales (`es-MX`, `fr-FR`, `pt-BR`) for dates, times and numbers.
 - On **Apple** devices `AppSettings` keeps the choice (with its catalog format locale, such as `es-MX` or `fr-FR`) where the system reads an app's language when it opens it, and gives the app's views and CarPlay their locale at once. Choosing System restores the device's preferred language and region. Code that looks a string up itself uses `String(inAppLanguage:)`, never `String(localized:)`, which is always in the language the app was opened in. What the system draws, such as the Share sheet, changes the next time the app opens.
 
 ## Adding a language
 
 1. Add its code and format locale to the catalog's `languages` and run `pnpm strings`: it lists every string still to translate. Translate them, add the language and its words to [the words](#the-words), and run it again to write the apps' files.
 2. Mount the site's pages in `web/app/routes.ts` with a line like `de: route('/de', pages)`. The site takes its languages and format locales from the catalog. The router, language menus and sitemap follow that list.
-3. Run `pnpm --filter @highforthis/shared test`, `pnpm typecheck` and `pnpm test:web`. TypeScript checks that each language has a route.
+3. Give the Android app its links: a copy of another language's `<data>` lines in `android/app/src/main/AndroidManifest.xml`, under the new code.
+4. Run `pnpm --filter @highforthis/shared test`, `pnpm typecheck` and `pnpm test:web`. TypeScript checks that each language has a route.

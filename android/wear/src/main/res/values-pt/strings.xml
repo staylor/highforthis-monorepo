@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from shared/strings/catalog.json by `pnpm strings`. Edit the catalog, not this file. -->
+<resources>
+    <string name="no_recommended_shows">Nenhum show recomendado.</string>
+    <string name="filter_by_year">Ano</string>
+    <string name="skip_backward">Voltar 15 s</string>
+    <string name="skip_forward">Avançar 15 s</string>
+    <string name="preparing_playback">Preparando…</string>
+    <string name="playback_unavailable">Não foi possível reproduzir.</string>
+    <string name="stats_for">Estatísticas por</string>
+</resources>

@@ -107,17 +107,20 @@ struct SettingsTests {
         #expect(settings.appearance.colorScheme == .light)
     }
 
-    @Test(arguments: [("en", "en-US"), ("es", "es-MX"), ("fr", "fr-FR")])
+    @Test(arguments: [("en", "en-US"), ("es", "es-MX"), ("fr", "fr-FR"), ("pt", "pt-BR")])
     func `A language uses its format locale from the string catalog`(language: String, locale: String) {
         #expect(AppLanguage.locale(for: language) == Locale(identifier: locale))
     }
 
-    @Test(arguments: [("en", "English"), ("es", "Español"), ("fr", "Français")])
+    @Test(arguments: [("en", "English"), ("es", "Español"), ("fr", "Français"), ("pt", "Português")])
     func `Languages are named in themselves`(language: String, name: String) {
         #expect(AppLanguage.name(of: language) == name)
     }
 
-    @Test(arguments: [("en_US", "Podcast Episodes"), ("es_US", "Episodios del podcast"), ("fr_FR", "Épisodes du podcast")])
+    @Test(arguments: [
+        ("en_US", "Podcast Episodes"), ("es_US", "Episodios del podcast"), ("fr_FR", "Épisodes du podcast"),
+        ("pt_BR", "Episódios do podcast"),
+    ])
     func `Strings are in the language asked for`(locale: String, words: String) {
         #expect(String(inAppLanguage: "podcastEpisodes", locale: Locale(identifier: locale)) == words)
     }

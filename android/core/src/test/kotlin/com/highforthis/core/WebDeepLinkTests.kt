@@ -46,6 +46,7 @@ class WebDeepLinkTests {
                 "https://highforthis.com/videos" to WebDeepLinkDestination.Videos(),
                 "https://highforthis.com/videos/2025" to WebDeepLinkDestination.Videos(2025),
                 "https://highforthis.com/es/videos/2019" to WebDeepLinkDestination.Videos(2019),
+                "https://highforthis.com/pt/shows/history/2025" to WebDeepLinkDestination.History(2025),
             )
 
         for ((url, expected) in cases) {

@@ -14,6 +14,8 @@ describe('site translations', () => {
     assert.equal(getT('en')('videos.count', { count: 1 }), '1 video');
     assert.equal(getT('en')('videos.count', { count: 1234 }), '1,234 videos');
     assert.equal(getT('es')('videos.count', { count: 1_000_000 }), '1,000,000 de videos');
+    assert.equal(getT('pt')('videos.count', { count: 1234 }), '1.234 vídeos');
+    assert.equal(getT('pt')('videos.count', { count: 1_000_000 }), '1.000.000 de vídeos');
     assert.equal(getT('fr')('entity.stats.rank', { rank: 1234 }), 'Numéro 1\u202f234');
     // Years stay ungrouped while counts format as numbers
     assert.equal(
