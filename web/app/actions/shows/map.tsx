@@ -1,19 +1,13 @@
 import { gql } from 'graphql-tag';
 import { css, type Handle } from 'remix/component';
 
-import {
-  areasOf,
-  pointOf,
-  showsMapSnapshot,
-  viewOf,
-  type MapBounds,
-} from '@highforthis/shared/areas';
+import { areasOf, pointOf, viewOf, type MapBounds } from '@highforthis/shared/areas';
 import { SHOWS_MAP_FRAMES, type MapView, type ShowsMapFrame } from '@highforthis/shared/shows-map';
 
-import { showsMapPreviewUrls } from '#/actions/shows-map.ts';
 import type { GraphQLClient } from '#/lib/graphql.ts';
 import { mapLibrary, mapWords } from '#/lib/maplibre-bundle.ts';
 import { everyPage } from '#/lib/paging.ts';
+import { routes } from '#/routes.ts';
 import type { ShowsMapQuery } from '#/types/graphql.ts';
 import { getApp } from '#/ui/app-context.tsx';
 import { Link } from '#/ui/link.tsx';
@@ -60,6 +54,14 @@ const showsMapQuery = gql`
     }
   }
 `;
+
+const picturesIn = (theme: 'light' | 'dark') =>
+  Object.fromEntries(
+    SHOWS_MAP_FRAMES.map((frame) => [frame, routes.showsMap.href({ frame, theme })])
+  ) as Record<ShowsMapFrame, string>;
+
+/** The pictures the map starts with, which GraphQL saves (graphql/src/jobs/shows-map.ts) */
+export const showsMapPictures = { light: picturesIn('light'), dark: picturesIn('dark') };
 
 type Show = NonNullable<ShowsMapQuery['shows']>['edges'][number]['node'];
 
@@ -120,7 +122,6 @@ export function MapPage(handle: Handle<{ venues: VenueWithShows[]; dark?: boolea
         },
       ];
     });
-    const snapshot = showsMapSnapshot(handle.props.venues);
 
     return (
       <article>
@@ -131,12 +132,12 @@ export function MapPage(handle: Handle<{ venues: VenueWithShows[]; dark?: boolea
           nav={<ShowsNav />}
         />
         {areas.length === 0 && <p mix={detail}>{t('shows.noRecommended')}</p>}
-        {snapshot && (
+        {onTheMap.length > 0 && (
           <ShowsMap
             library={mapLibrary}
             venues={pins}
             areas={onTheMap.map(({ label, bounds }) => ({ label, views: viewsOf(bounds) }))}
-            preview={showsMapPreviewUrls(snapshot)}
+            preview={showsMapPictures}
             dark={handle.props.dark}
             words={{
               ...mapWords(t, t('map.label')),

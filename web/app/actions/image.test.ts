@@ -1,34 +1,41 @@
 import * as assert from 'remix/assert';
 import { describe, it } from 'remix/test';
-import sharp from 'sharp';
 
 import { videoPicture } from '#/ui/public/media.ts';
 
 import {
-  loadCrop,
-  loadWatchPicture,
+  loadShowsMap,
   parseArtworkPath,
   parseCropPath,
   parseWatchPath,
   pictureLoader,
+  SHOWS_MAP_MAX_AGE,
   UseOriginal,
 } from './image.ts';
 
+const loadCrop = (path: string) => pictureLoader(`/img/u/${path}`)!();
+
 describe('parseWatchPath', () => {
-  it('takes uploads at the width the watch app asks for', () => {
+  it('takes the JPEG beside a crop that the watch app asks for', () => {
+    // As GraphQL names it (graphql/src/uploads/webpCrops.ts)
     assert.equal(
-      parseWatchPath('/img/jpeg/440/2023/12/cover-640x640.webp'),
-      '2023/12/cover-640x640.webp'
+      parseWatchPath('/img/jpeg/440/2023/12/cover-640x0.webp'),
+      '2023/12/cover-640x0-440w.jpg'
+    );
+    assert.equal(
+      parseWatchPath('/img/jpeg/440/2023/12/cover-300x300.avif'),
+      '2023/12/cover-300x300-440w.jpg'
     );
     for (const bad of [
-      '/img/jpeg/440/../etc/passwd',
-      '/img/jpeg/440/2024/%2E%2E/cover.jpg',
-      '/img/jpeg/440/2024/03%2Fother/cover.jpg',
-      '/img/jpeg/440/2024/03/%00cover.jpg',
-      '/img/jpeg/440/2024/03/%zz.jpg',
-      '/img/jpeg/440/https://evil.example/a.jpg',
-      '/img/jpeg/640/2024/03/cover.jpg',
-      '/img/jpeg/0440/2024/03/cover.jpg',
+      '/img/jpeg/440/../etc/passwd.webp',
+      '/img/jpeg/440/2024/%2E%2E/cover.webp',
+      '/img/jpeg/440/2024/03%2Fother/cover.webp',
+      '/img/jpeg/440/2024/03/%00cover.webp',
+      '/img/jpeg/440/2024/03/%zz.webp',
+      '/img/jpeg/440/https://evil.example/a.webp',
+      '/img/jpeg/440/2024/03/cover.jpg',
+      '/img/jpeg/640/2024/03/cover.webp',
+      '/img/jpeg/0440/2024/03/cover.webp',
       '/img/other/440/foo.webp',
     ]) {
       assert.equal(parseWatchPath(bad), null, bad);
@@ -100,7 +107,7 @@ describe('parseCropPath', () => {
   });
 });
 
-describe('loadCrop', () => {
+describe('stored pictures', () => {
   it('buffers four crops at a time and shares a queued download', async (t) => {
     const finish = Promise.withResolvers<void>();
     const fetched = t.mock.method(globalThis, 'fetch', async () => {
@@ -174,55 +181,6 @@ describe('loadCrop', () => {
     await assert.rejects(loadCrop('2026/12/oversized-crop-640x0.webp'), UseOriginal);
     assert.equal(cancelled, true);
   });
-});
-
-describe('loadWatchPicture', () => {
-  it('fetches, resizes, and caches identical requests', async (t) => {
-    const png = await sharp({
-      create: { width: 800, height: 600, channels: 3, background: { r: 229, g: 0, b: 130 } },
-    })
-      .png()
-      .toBuffer();
-
-    let fetches = 0;
-    t.mock.method(globalThis, 'fetch', async () => {
-      fetches++;
-      return new Response(new Uint8Array(png), { headers: { 'content-type': 'image/png' } });
-    });
-
-    const first = await loadWatchPicture('2026/12/test-image-cache-check.png');
-    assert.equal(first?.type, 'image/jpeg');
-    const meta = await sharp(first.bytes).metadata();
-    assert.equal(meta.format, 'jpeg');
-    assert.equal(meta.width, 440);
-    assert.equal(fetches, 1);
-
-    const second = await loadWatchPicture('2026/12/test-image-cache-check.png');
-    assert.deepEqual(second, first);
-    assert.equal(fetches, 1);
-  });
-
-  it('stops reading an oversized stream without a Content-Length header', async (t) => {
-    let cancelled = false;
-    let sent = 0;
-    const chunk = new Uint8Array(1024 * 1024);
-    const body = new ReadableStream({
-      pull(controller) {
-        if (++sent <= 14) controller.enqueue(chunk);
-        else controller.close();
-      },
-      cancel() {
-        cancelled = true;
-      },
-    });
-    t.mock.method(
-      globalThis,
-      'fetch',
-      async () => new Response(body, { headers: { 'content-type': 'image/png' } })
-    );
-    await assert.rejects(loadWatchPicture('2026/12/oversized.png'), UseOriginal);
-    assert.equal(cancelled, true);
-  });
 
   it('gives a picture up to its original when too many are waiting', async (t) => {
     const { promise: answered, resolve: answer } = Promise.withResolvers<void>();
@@ -230,35 +188,46 @@ describe('loadWatchPicture', () => {
       await answered;
       return new Response('missing', { status: 404 });
     });
-    const waiting = Array.from({ length: 110 }, (_, at) =>
-      loadWatchPicture(`2026/12/waiting-${at}.jpg`)
-    );
-    await assert.rejects(loadWatchPicture('2026/12/busy.jpg'), (error: unknown) => {
+    const waiting = Array.from({ length: 110 }, (_, at) => loadCrop(`2026/12/waiting-${at}.webp`));
+    await assert.rejects(loadCrop('2026/12/busy.webp'), (error: unknown) => {
       assert.ok(error instanceof UseOriginal);
-      assert.equal(error.url, 'https://storage.googleapis.com/wonderboymusic/2026/12/busy.jpg');
+      assert.equal(error.url, 'https://storage.googleapis.com/wonderboymusic/2026/12/busy.webp');
       return true;
     });
     answer();
     await Promise.all(waiting);
-    assert.equal(await loadWatchPicture('2026/12/busy.jpg'), null);
+    assert.equal(await loadCrop('2026/12/busy.webp'), null);
   });
 
-  it('returns null for a missing file and rejects other upstream failures', async (t) => {
+  it('are null when missing, and reject when the bucket fails', async (t) => {
     // The bucket can't be listed, so it answers 403 for a file it doesn't have
     for (const status of [404, 403]) {
       t.mock.method(globalThis, 'fetch', async () => new Response('missing', { status }));
-      assert.equal(await loadWatchPicture('2026/12/missing-test.jpg'), null);
+      assert.equal(await loadCrop('2026/12/missing-test.webp'), null);
     }
-
     t.mock.method(globalThis, 'fetch', async () => new Response('down', { status: 503 }));
-    await assert.rejects(loadWatchPicture('2026/12/down-test.jpg'), /503/);
+    await assert.rejects(loadCrop('2026/12/down-test.webp'), /503/);
+  });
+});
 
-    t.mock.method(
+describe('loadShowsMap', () => {
+  it('keeps a picture for a few minutes, as the next map is saved over it', async (t) => {
+    const timers = t.useFakeTimers();
+    let map = 1;
+    const fetched = t.mock.method(
       globalThis,
       'fetch',
-      async () =>
-        new Response('<html>not image</html>', { headers: { 'content-type': 'text/html' } })
+      async () => new Response(new Uint8Array([map]), { headers: { 'content-type': 'image/avif' } })
     );
-    await assert.rejects(loadWatchPicture('2026/12/html-test.jpg'));
+    const drawn = async () => (await loadShowsMap('phone', 'dark'))?.bytes[0];
+    assert.equal(await drawn(), 1);
+    map = 2;
+    assert.equal(await drawn(), 1);
+    timers.advance(SHOWS_MAP_MAX_AGE * 1000);
+    assert.equal(await drawn(), 2);
+    assert.deepEqual(
+      fetched.mock.calls.map((call) => call.arguments[0]),
+      Array(2).fill('https://storage.googleapis.com/wonderboymusic/maps/shows/phone/dark.avif')
+    );
   });
 });

@@ -10,8 +10,11 @@ interface VenueMapProps {
   library: MapLibrary;
   latitude: number;
   longitude: number;
-  /** Server-rendered OpenFreeMap previews shown until MapLibre draws its first frame. */
-  preview: { light: string; dark: string };
+  /**
+   * The CMS's pictures of the map, shown until MapLibre draws its first frame. A venue without them
+   * has no map yet, just the link.
+   */
+  preview?: { light: string; dark: string };
   dark?: boolean;
   /** Without a venue picture above it, the map opens the page. */
   priority?: boolean;
@@ -82,14 +85,14 @@ const openLink = css({
 });
 
 /**
- * A venue's location: a crisp OpenFreeMap preview the server drew, which MapLibre takes the place of
+ * A venue's location: a crisp OpenFreeMap picture GraphQL drew, which MapLibre takes the place of
  * once the reader goes to use it. Always includes an "Open in Maps" link under the map.
  */
 export const VenueMap = clientEntry(
   import.meta.url,
   function VenueMap(handle: Handle<VenueMapProps>) {
     const map = previewedMap(handle, {
-      preview: (dark) => handle.props.preview[dark ? 'dark' : 'light'],
+      preview: (dark) => handle.props.preview?.[dark ? 'dark' : 'light'] ?? '',
       camera: () => ({ center: [handle.props.longitude, handle.props.latitude], zoom: 15 }),
       setUp(drawn) {
         const { latitude, longitude } = handle.props;
@@ -101,18 +104,19 @@ export const VenueMap = clientEntry(
       const { latitude, longitude, preview, priority, mapsUrl, words } = handle.props;
       return (
         <div mix={wrapper}>
-          {map.render(box, `${latitude},${longitude},${words.map}`, (dark, mix) => (
-            <img
-              src={dark ? preview.dark : preview.light}
-              width={300}
-              height={300}
-              alt={words.map}
-              fetchPriority={priority ? 'high' : undefined}
-              loading={priority ? undefined : 'lazy'}
-              decoding={priority ? 'sync' : 'async'}
-              mix={[previewImage, mix]}
-            />
-          ))}
+          {preview &&
+            map.render(box, `${latitude},${longitude},${words.map}`, (dark, mix) => (
+              <img
+                src={dark ? preview.dark : preview.light}
+                width={300}
+                height={300}
+                alt={words.map}
+                fetchPriority={priority ? 'high' : undefined}
+                loading={priority ? undefined : 'lazy'}
+                decoding={priority ? 'sync' : 'async'}
+                mix={[previewImage, mix]}
+              />
+            ))}
           <a href={mapsUrl} mix={openLink}>
             {words.openInMaps} →
           </a>

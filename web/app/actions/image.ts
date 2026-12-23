@@ -1,20 +1,21 @@
-import { createHash } from 'node:crypto';
+import { createRedirectResponse } from 'remix/response/redirect';
 
-import { makePicture } from '#/lib/pictures.ts';
+import type { MapTheme } from '@highforthis/shared/map-style';
+import type { ShowsMapFrame } from '@highforthis/shared/shows-map';
+
+import { logger } from '#/lib/logger.ts';
 import { turns } from '#/lib/turns.ts';
 import { ARTWORK_SIZES, uploadsBase } from '#/ui/public/media.ts';
 
 // Serves the site's pictures from its own origin, which saves the browser a connection to where
-// they are. The CMS's crops and video posters are sent as they're stored, and Apple Music's artwork
-// as Apple sends it. The Apple Watch app gets a crop as a JPEG, since a watch can't decode WebP or
-// AVIF.
+// they are. They're all sent as they came: the CMS's crops, video posters and maps from its bucket,
+// and Apple Music's artwork from Apple.
 
 const MAX_CACHE_BYTES = 16 * 1024 * 1024;
 const MAX_UPSTREAM_BYTES = 10 * 1024 * 1024;
 const FETCH_TIMEOUT_MS = 10_000;
 export const IMMUTABLE_CACHE_CONTROL = 'public, max-age=31536000, immutable';
-const resizing = turns(4);
-// Each picture can take up to 10 MiB while it downloads. Keep those reads separate from resizes.
+// Each picture can take up to 10 MiB while it downloads.
 const loading = turns(4);
 // Twice what /posts asks for. Something that asks for more would keep readers waiting for seconds,
 // so past this they get the originals.
@@ -29,14 +30,12 @@ const cache = new Map<string, StoredPicture>();
 const pending = new Map<string, Promise<StoredPicture | null>>();
 let cachedBytes = 0;
 
-/** The only width the watch app asks for (apple/HighForThis/API/AppConfiguration.swift) */
-const WATCH_WIDTH = 440;
-const WATCH_PATH = /^\/img\/jpeg\/440\/(.+)$/;
+// The Apple Watch app asks for a crop's own name (apple/HighForThis/API/AppConfiguration.swift)
+const WATCH_PATH = /^\/img\/jpeg\/440\/(.+)\.(?:webp|avif)$/i;
 // The size is in the file's name
 const ARTWORK_PATH =
   /^\/img\/am\/(is[1-5]-ssl)\/(image\/thumb\/(?:[A-Za-z0-9_.,%-]+\/)*([1-9]\d*)x\3(?!\d)[A-Za-z0-9_.,%-]*\.webp)$/;
 const CROP_PATH = /^\/img\/u\/(.+\.(?:webp|avif))$/i;
-const CROP_TYPES = new Set(['image/webp', 'image/avif']);
 
 function isSafeRelativePath(raw: string): boolean {
   if (raw.length > 400 || /[?#]/.test(raw)) return false;
@@ -51,10 +50,13 @@ function isSafeRelativePath(raw: string): boolean {
   }
 }
 
-/** The path in the bucket of the upload that a `/img/jpeg/440/...` pathname names */
+/**
+ * The path in the bucket of the JPEG beside the crop that a `/img/jpeg/440/...` pathname names. The
+ * CMS makes it for the watch, which can't decode WebP or AVIF (graphql/src/uploads/webpCrops.ts).
+ */
 export function parseWatchPath(pathname: string): string | null {
-  const [, path] = WATCH_PATH.exec(pathname) ?? [];
-  return path && isSafeRelativePath(path) ? path : null;
+  const [, crop] = WATCH_PATH.exec(pathname) ?? [];
+  return crop && isSafeRelativePath(crop) ? `${crop}-440w.jpg` : null;
 }
 
 /** The path in the bucket of the crop a `/img/u/...` pathname names */
@@ -78,10 +80,6 @@ function bucketUrl(path: string): string | null {
 
 function mediaType(header: string | null): string {
   return (header ?? '').split(';', 1)[0].trim().toLowerCase();
-}
-
-function cacheKey(kind: 'artwork' | 'crop' | 'watch', path: string): string {
-  return createHash('sha256').update(`${kind}:${path}`).digest('base64url');
 }
 
 function remember(key: string, picture: StoredPicture) {
@@ -132,11 +130,7 @@ async function readImageBytes(response: Response, url: string): Promise<Uint8Arr
   return Buffer.concat(chunks, size);
 }
 
-/** A picture as it's stored in the bucket or at Apple, if its type is one that's asked for */
-async function fetchStored(
-  url: string,
-  takes: (type: string) => boolean
-): Promise<StoredPicture | null> {
+async function fetchStored(url: string, types: string[]): Promise<StoredPicture | null> {
   const stored = await fetch(url, {
     redirect: 'error',
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
@@ -148,26 +142,32 @@ async function fetchStored(
     throw new Error(`${url} answered ${stored.status}`);
   }
   const type = mediaType(stored.headers.get('content-type'));
-  if (!takes(type) || !stored.body) {
+  if (!types.includes(type) || !stored.body) {
     await stored.body?.cancel();
     throw new Error(`${url} answered ${stored.status} with ${type || 'no type'}`);
   }
   return { bytes: await readImageBytes(stored, url), type };
 }
 
-/** Loads a picture into memory once for everyone who asks while it loads, and keeps it there. */
-async function load(
-  key: string,
-  url: string,
-  make: () => Promise<StoredPicture | null>
+/**
+ * Loads a picture as it's stored in the bucket or at Apple, if its type is one that's asked for. It's
+ * loaded into memory, once for everyone who asks meanwhile, and kept there by its key: the upstream
+ * timeout then finishes on datacenter links and never cuts off a slow client mid-stream.
+ */
+async function loadStored(
+  url: string | null,
+  types: string[],
+  key = url
 ): Promise<StoredPicture | null> {
+  if (!url || !key) return null;
   const hit = getCached(key);
   if (hit) return hit;
 
   let inflight = pending.get(key);
   if (!inflight) {
     if (pending.size >= MAX_PENDING) throw new UseOriginal(url);
-    inflight = make()
+    inflight = loading
+      .take(() => fetchStored(url, types))
       .then((picture) => {
         if (picture) remember(key, picture);
         return picture;
@@ -178,46 +178,60 @@ async function load(
   return inflight;
 }
 
-/**
- * Loads a stored WebP or AVIF crop into memory, so the upstream timeout finishes on datacenter
- * links and never cuts off a slow client mid-stream.
- */
-export async function loadCrop(path: string): Promise<StoredPicture | null> {
-  const url = bucketUrl(path);
-  if (!url) return null;
-  return load(cacheKey('crop', path), url, () =>
-    loading.take(() => fetchStored(url, (type) => CROP_TYPES.has(type)))
-  );
-}
-
-/** Loads Apple Music's artwork as Apple sends it. */
-const loadArtwork = (url: string) =>
-  load(cacheKey('artwork', url), url, () =>
-    loading.take(() => fetchStored(url, (type) => type === 'image/webp'))
-  );
-
-async function makeWatchPicture(url: string): Promise<StoredPicture | null> {
-  const upload = await fetchStored(url, (type) => type.startsWith('image/'));
-  return (
-    upload && { bytes: await makePicture('jpeg', upload.bytes, WATCH_WIDTH), type: 'image/jpeg' }
-  );
-}
-
-/** Makes an upload into a JPEG for the watch app. */
-export async function loadWatchPicture(path: string): Promise<StoredPicture | null> {
-  const url = bucketUrl(path);
-  if (!url) return null;
-  return load(cacheKey('watch', path), url, () => resizing.take(() => makeWatchPicture(url)));
-}
-
 /** What loads the picture that a `/img/...` pathname names, or null when it names none of them */
 export function pictureLoader(pathname: string) {
   const crop = parseCropPath(pathname);
-  if (crop) return () => loadCrop(crop);
+  if (crop) return () => loadStored(bucketUrl(crop), ['image/webp', 'image/avif']);
   const artwork = parseArtworkPath(pathname);
-  if (artwork) return () => loadArtwork(artwork);
-  const upload = parseWatchPath(pathname);
-  return upload ? () => loadWatchPicture(upload) : null;
+  if (artwork) return () => loadStored(artwork, ['image/webp']);
+  const jpeg = parseWatchPath(pathname);
+  return jpeg ? () => loadStored(bucketUrl(jpeg), ['image/jpeg']) : null;
+}
+
+/** How long the shows map's pictures are kept, here and then by browsers and the CDN */
+export const SHOWS_MAP_MAX_AGE = 300;
+
+/**
+ * Loads a picture the shows map starts with. GraphQL saves the next map's in its place
+ * (graphql/src/jobs/shows-map.ts), so it's loaded again every few minutes.
+ */
+export function loadShowsMap(frame: ShowsMapFrame, theme: MapTheme) {
+  const url = bucketUrl(`maps/shows/${frame}/${theme}.avif`);
+  const period = Math.floor(Date.now() / 1000 / SHOWS_MAP_MAX_AGE);
+  return loadStored(url, ['image/avif'], `${url} ${period}`);
+}
+
+/** Answers a request with a picture, or with where it is when it can't be sent through here */
+export async function sendPicture(
+  path: string,
+  load: () => Promise<StoredPicture | null>,
+  cacheControl: string
+) {
+  try {
+    const picture = await load();
+    if (!picture) {
+      return new Response('Not Found', {
+        status: 404,
+        headers: { 'Cache-Control': 'no-store' },
+      });
+    }
+    return new Response(Buffer.from(picture.bytes), {
+      headers: {
+        'Cache-Control': cacheControl,
+        'Content-Length': String(picture.bytes.byteLength),
+        'Content-Type': picture.type,
+      },
+    });
+  } catch (error) {
+    if (error instanceof UseOriginal) {
+      return createRedirectResponse(error.url, { headers: { 'Cache-Control': 'no-store' } });
+    }
+    logger.warn({ err: error, path }, 'Could not serve image');
+    return new Response('Image unavailable', {
+      status: 502,
+      headers: { 'Cache-Control': 'no-store' },
+    });
+  }
 }
 
 /**

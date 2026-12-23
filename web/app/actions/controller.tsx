@@ -1,12 +1,12 @@
 import { createRedirectResponse } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
-import { pointOf, showsMapSnapshot } from '@highforthis/shared/areas';
+import { pointOf } from '@highforthis/shared/areas';
+import { SHOWS_MAP_FRAMES } from '@highforthis/shared/shows-map';
 
 import { assets } from '#/assets.ts';
 import type { Variables } from '#/lib/graphql.ts';
 import { DEFAULT_LOCALE } from '#/lib/locales.ts';
-import { logger } from '#/lib/logger.ts';
 import { isAndroid } from '#/lib/maps-link.ts';
 import { everyPage } from '#/lib/paging.ts';
 import { artworkImage, ogCardImage, uploadImage, videoImage } from '#/lib/shared-images.ts';
@@ -30,7 +30,6 @@ import type {
   PostQuery,
   PostsQuery,
   SearchQuery,
-  VenueMapQuery,
   VenueQuery,
   VideoQuery,
   VideosQuery,
@@ -49,7 +48,14 @@ import { firstPicture, VIDEOS_PER_PAGE } from '#/ui/videos.tsx';
 
 import { ArtistPage, artistQuery, VenuePage, venueQuery } from './entities/page.tsx';
 import { HomePage, homeQuery } from './home/page.tsx';
-import { IMMUTABLE_CACHE_CONTROL, pictureLoader, UseOriginal, warmPicture } from './image.ts';
+import {
+  IMMUTABLE_CACHE_CONTROL,
+  loadShowsMap,
+  pictureLoader,
+  sendPicture,
+  SHOWS_MAP_MAX_AGE,
+  warmPicture,
+} from './image.ts';
 import { llmsQuery, llmsTemplate } from './llms.ts';
 import { ALL_EPISODES, feedQuery, feedTemplate } from './podcast/feed.ts';
 import { PostPage, postQuery, PostsPage, postsQuery } from './posts/page.tsx';
@@ -62,22 +68,9 @@ import {
   siteUrl,
 } from './render-page.tsx';
 import { parseSearch, SearchPage, searchQuery, searchVariables } from './search/page.tsx';
-import {
-  keptShowsMap,
-  namesShowsMap,
-  parseShowsMapFrame,
-  renderShowsMapImage,
-} from './shows-map.ts';
 import { withEveryShow } from './shows/lists.ts';
-import { venuesWithShows } from './shows/map.tsx';
 import { robotsTemplate, sitemapEntries, sitemapTemplate } from './sitemap.ts';
-import {
-  parseVenueMapTheme,
-  readerMapTheme,
-  renderVenueMapImage,
-  venueMapQuery,
-  venueMapUrl,
-} from './venue-map.ts';
+import { readerMapTheme, venueMapPictures } from './venue-map.ts';
 import { VideoPage, VideosPage, videoQuery, videosQuery } from './videos/page.tsx';
 import { androidAssetLinks, appleAppSiteAssociation } from './well-known.ts';
 
@@ -311,7 +304,7 @@ export default createController(routes, {
         const preloadSrc = photo
           ? uploadImageUrl(photo.destination, cropFor(photo, 640).fileName)
           : point
-            ? venueMapUrl(venue.slug, mapTheme, venue.mapPreviewPath)
+            ? venueMapPictures(venue)?.[mapTheme]
             : undefined;
         const venuePage = (
           <VenuePage data={every} dark={mapTheme === 'dark'} android={isAndroid(context.request)} />
@@ -489,102 +482,25 @@ export default createController(routes, {
       });
     },
 
-    async showsMap(context) {
-      const frame = parseShowsMapFrame(context.params.frame);
-      const theme = parseVenueMapTheme(context.params.theme);
-      if (!frame || !theme) {
+    showsMap(context) {
+      const { theme } = context.params;
+      const frame = SHOWS_MAP_FRAMES.find((name) => name === context.params.frame);
+      if (!frame || (theme !== 'light' && theme !== 'dark')) {
         return new Response('Not Found', { status: 404 });
       }
-      const search = context.url.searchParams;
-      let preview = keptShowsMap(frame, theme, search);
-      let lasting = Boolean(preview);
-      if (!preview) {
-        const snapshot = showsMapSnapshot(await venuesWithShows(context.gql));
-        if (!snapshot) {
-          return new Response('Not Found', { status: 404 });
-        }
-        lasting = namesShowsMap(search, snapshot);
-        preview = renderShowsMapImage(snapshot, theme, frame);
-      }
-      try {
-        const avif = await preview;
-        return new Response(Buffer.from(avif), {
-          headers: {
-            'Cache-Control': lasting
-              ? 'public, max-age=31536000, immutable'
-              : 'public, max-age=300',
-            'Content-Type': 'image/avif',
-          },
-        });
-      } catch (error) {
-        logger.warn({ err: error, frame, theme }, 'Could not render shows map');
-        return new Response('Map unavailable', {
-          status: 503,
-          headers: { 'Cache-Control': 'no-store' },
-        });
-      }
+      return sendPicture(
+        context.url.pathname,
+        () => loadShowsMap(frame, theme),
+        `public, max-age=${SHOWS_MAP_MAX_AGE}`
+      );
     },
 
-    async venueMap(context) {
-      const theme = parseVenueMapTheme(context.params.theme);
-      if (!theme) {
-        return new Response('Not Found', { status: 404 });
-      }
-      const { slug } = context.params;
-      const { venue } = await context.gql.query<VenueMapQuery>(venueMapQuery, { slug });
-      const point = venue && pointOf(venue);
-      if (!point) {
-        return new Response('Not Found', { status: 404 });
-      }
-      // A page opened before the preview was stored still has this URL
-      if (venue.mapPreviewPath) {
-        return createRedirectResponse(venueMapUrl(slug, theme, venue.mapPreviewPath));
-      }
-      try {
-        const webp = await renderVenueMapImage(point.latitude, point.longitude, theme);
-        return new Response(Buffer.from(webp), {
-          // Not for long: the stored preview takes its place, and the venue can move
-          headers: { 'Cache-Control': 'public, max-age=300', 'Content-Type': 'image/webp' },
-        });
-      } catch (error) {
-        logger.warn({ err: error, slug, theme }, 'Could not render venue map');
-        return new Response('Map unavailable', {
-          status: 503,
-          headers: { 'Cache-Control': 'no-store' },
-        });
-      }
-    },
-
-    async image(context) {
+    image(context) {
       const load = pictureLoader(context.url.pathname);
       if (!load) {
         return new Response('Not Found', { status: 404 });
       }
-      try {
-        const picture = await load();
-        if (!picture) {
-          return new Response('Not Found', {
-            status: 404,
-            headers: { 'Cache-Control': 'no-store' },
-          });
-        }
-        return new Response(Buffer.from(picture.bytes), {
-          headers: {
-            'Cache-Control': IMMUTABLE_CACHE_CONTROL,
-            'Content-Length': String(picture.bytes.byteLength),
-            'Content-Type': picture.type,
-          },
-        });
-      } catch (error) {
-        if (error instanceof UseOriginal) {
-          return createRedirectResponse(error.url, { headers: { 'Cache-Control': 'no-store' } });
-        }
-        logger.warn({ err: error, path: context.url.pathname }, 'Could not serve image');
-        return new Response('Image unavailable', {
-          status: 502,
-          headers: { 'Cache-Control': 'no-store' },
-        });
-      }
+      return sendPicture(context.url.pathname, load, IMMUTABLE_CACHE_CONTROL);
     },
 
     appleAppSiteAssociation() {

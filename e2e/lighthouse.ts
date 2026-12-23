@@ -477,8 +477,8 @@ async function main() {
             logLevel: 'error',
           };
           // Each page is loaded once before its audit, so the audit is of a browser with nothing
-          // kept, on a server that has served the page before. What the server draws or optimizes
-          // on a page's first request and keeps takes a real connection no longer: the request for
+          // kept, on a server that has served the page before. What the server fetches on
+          // a page's first request and keeps takes a real connection no longer: the request for
           // it arrives after it's ready. Match the audited form factor so responsive srcset choices
           // are warmed too.
           const warm = await browser.newPage(

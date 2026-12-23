@@ -3,7 +3,7 @@ import { css } from 'remix/component';
 import { createRedirectResponse } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
-import { showsMapSnapshot } from '@highforthis/shared/areas';
+import { pointOf } from '@highforthis/shared/areas';
 import { SHOWS_MAP_FRAMES, showsMapFrames } from '@highforthis/shared/shows-map';
 import { calendarDate } from '@highforthis/shared/time';
 
@@ -14,7 +14,6 @@ import {
   renderPage,
   siteUrl,
 } from '#/actions/render-page.tsx';
-import { showsMapPreviewUrls } from '#/actions/shows-map.ts';
 import { readerMapTheme } from '#/actions/venue-map.ts';
 import type { SiteTFunction } from '#/lib/i18n.ts';
 import { monthFrom } from '#/lib/month.ts';
@@ -53,7 +52,7 @@ import {
   showsHistoryQuery,
 } from './history.tsx';
 import { everyUpcomingShow } from './lists.ts';
-import { MapPage, venuesWithShows } from './map.tsx';
+import { MapPage, showsMapPictures, venuesWithShows } from './map.tsx';
 import { LEADERS, StatsPage, showStatsQuery } from './stats.tsx';
 
 const showQuery = gql`
@@ -200,14 +199,13 @@ export default createController(routes.shows, {
         const site = siteUrl(context, root);
         const title = t('shows.map');
         const mapTheme = readerMapTheme(context.request);
-        const snapshot = showsMapSnapshot(venues);
-        const preview = snapshot && showsMapPreviewUrls(snapshot)[mapTheme];
+        const pictures = venues.some(pointOf) ? showsMapPictures[mapTheme] : undefined;
         return renderPage(context, <MapPage venues={venues} dark={mapTheme === 'dark'} />, {
           title,
           description: t('shows.mapDescription'),
           image: ogCardImage(site, locale, 'shows', title),
           preloads: SHOWS_MAP_FRAMES.map((frame) => ({
-            src: preview?.[frame],
+            src: pictures?.[frame],
             media: showsMapFrames[frame].media,
           })),
           data: [trail(context, site, { name: t('shows.nav.map'), path: pages.shows.map.href() })],

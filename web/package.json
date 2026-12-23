@@ -30,8 +30,7 @@
     "graphql-tag": "2.12.7",
     "lexical": "0.54.0",
     "maplibre-gl": "6.22.0",
-    "remix": "3.4.0",
-    "sharp": "0.35.6"
+    "remix": "3.4.0"
   },
   "scripts": {
     "dev": "pnpm --filter @highforthis/shared build && pnpm dev:service",
@@ -45,6 +44,7 @@
     "typecheck": "tsgo"
   },
   "devDependencies": {
-    "schema-dts": "2.1.0"
+    "schema-dts": "2.1.0",
+    "sharp": "0.35.6"
   }
 }

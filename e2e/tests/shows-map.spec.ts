@@ -5,6 +5,10 @@ test.use({ storageState: { cookies: [], origins: [] } });
 
 test.beforeEach(({ page }) => stubShowsPreview(page));
 
+// A venue whose map the seed names, and that has no photo, so its page starts with the map's picture
+const venue = 'Terminal 5';
+const venuePath = '/venue/terminal-5';
+
 const previewImage = {
   contentType: 'image/svg+xml',
   body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"/>',
@@ -64,7 +68,7 @@ test('loads the interactive shows map when only its preview fails', async ({ pag
   ).toBeVisible();
 });
 
-test('shows the server-rendered preview first, upgrades to MapLibre on interaction, and switches language', async ({
+test('shows the preview first, upgrades to MapLibre on interaction, and switches language', async ({
   page,
   upcoming,
 }) => {
@@ -134,15 +138,10 @@ test('keeps the preview when MapLibre fails, and lists the venues when the previ
 
 test('upgrades a venue page map to interactive MapLibre for a reader who goes to it, and falls back to the preview if the style fails', async ({
   page,
-  upcoming,
 }) => {
-  const venue = upcoming.venues[0];
   await stubMap(page);
   await page.route('**/maps/venue/**', (route) => route.fulfill(previewImage));
-  await page.goto('/shows/map');
-  await hydrated(page);
-  await page.getByRole('main').getByRole('link', { name: venue }).click();
-  await expect(page).toHaveURL(/\/venue\//);
+  await page.goto(venuePath);
   await hydrated(page);
   // The map is drawn for a reader who goes to use it: here, one whose mouse is over it
   await page.getByRole('img', { name: `Map of ${venue}` }).hover();
@@ -195,14 +194,10 @@ test('upgrades a venue page map to interactive MapLibre for a reader who goes to
 
 test('keeps the preview when the style loads but its vector source fails, then retries', async ({
   page,
-  upcoming,
 }) => {
-  const venue = upcoming.venues[0];
   await stubMap(page);
-  await page.goto('/shows/map');
-  const href = await page.getByRole('main').getByRole('link', { name: venue }).getAttribute('href');
   await page.route('**/maps/venue/**', (route) => route.fulfill(previewImage));
-  await page.goto(href!);
+  await page.goto(venuePath);
   await hydrated(page);
 
   const source = 'https://tiles.openfreemap.org/planet';
@@ -235,12 +230,7 @@ test('keeps the preview when the style loads but its vector source fails, then r
 
 test("leaves out a venue's map when its preview failed before the page's scripts ran", async ({
   page,
-  upcoming,
 }) => {
-  const venue = upcoming.venues[0];
-  await page.goto('/shows/map');
-  const href = await page.getByRole('main').getByRole('link', { name: venue }).getAttribute('href');
-
   await page.route('**/maps/venue/**', (route) =>
     route.fulfill({ status: 503, body: 'Map unavailable' })
   );
@@ -250,7 +240,7 @@ test("leaves out a venue's map when its preview failed before the page's scripts
     if (route.request().resourceType() === 'script') await scripts.promise;
     await route.continue();
   });
-  await page.goto(href!, { waitUntil: 'commit' });
+  await page.goto(venuePath, { waitUntil: 'commit' });
   const preview = page.locator(`img[alt="Map of ${venue}"]`);
   await expect(preview).toHaveJSProperty('complete', true);
   await expect(preview).toHaveJSProperty('naturalWidth', 0);
@@ -262,20 +252,16 @@ test("leaves out a venue's map when its preview failed before the page's scripts
   await expect(page.getByRole('link', { name: /Open in Maps/ })).toBeVisible();
 });
 
-test("sends a reader in the dark only a venue's dark map", async ({ page, upcoming }) => {
-  const venue = upcoming.venues[0];
+test("sends a reader in the dark only a venue's dark map", async ({ page }) => {
   const asked: string[] = [];
-  // The preview normally comes from a separate server-side OpenFreeMap request.
   await page.route('**/maps/venue/**', (route) => {
     asked.push(new URL(route.request().url()).pathname.split('/').at(-1)!);
     return route.fulfill(previewImage);
   });
   await stubMap(page);
-  await page.goto('/shows/map');
-  const href = await page.getByRole('main').getByRole('link', { name: venue }).getAttribute('href');
   const preview = page.getByRole('img', { name: `Map of ${venue}` });
 
-  await page.goto(href!);
+  await page.goto(venuePath);
   await hydrated(page);
   await expect(preview).toHaveJSProperty('complete', true);
   expect(asked).toEqual(['light.webp']);

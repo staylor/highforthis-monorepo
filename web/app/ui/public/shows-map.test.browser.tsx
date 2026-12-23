@@ -31,7 +31,7 @@ const inEachFrame = <T,>(of: (frame: ShowsMapFrame) => T) =>
     ShowsMapFrame,
     T
   >;
-/** A picture as the server draws it: at twice its frame's size */
+/** A picture as GraphQL draws it: at twice its frame's size */
 const picture = (theme: string) =>
   inEachFrame((frame) => {
     const { width, height } = showsMapFrames[frame];
@@ -96,7 +96,7 @@ const pin = (properties: object) => ({
 });
 
 describe('ShowsMap', () => {
-  it('shows the server-rendered preview until interacted with, then upgrades to MapLibre', async (t) => {
+  it('shows the preview until interacted with, then upgrades to MapLibre', async (t) => {
     const view = renderMap(t, map());
     assert.equal(asked(view), false);
     assert.equal(view.$('img')?.getAttribute('src'), preview.light.desktop);
