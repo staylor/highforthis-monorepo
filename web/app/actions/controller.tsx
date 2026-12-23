@@ -59,7 +59,6 @@ import {
   warmOptimizedImage,
 } from './image.ts';
 import { llmsQuery, llmsTemplate } from './llms.ts';
-import { parseOgParams, renderOgCard } from './og.ts';
 import { ALL_EPISODES, feedQuery, feedTemplate } from './podcast/feed.ts';
 import { PostPage, postQuery, PostsPage, postsQuery } from './posts/page.tsx';
 import {
@@ -495,20 +494,6 @@ export default createController(routes, {
         headers: {
           'Cache-Control': summary ? crawlerCacheControl(root) : 'no-store',
           'Content-Type': 'text/markdown; charset=utf-8',
-        },
-      });
-    },
-
-    async og(context) {
-      const parsed = parseOgParams(context.params.locale, context.params.card);
-      if (!parsed) {
-        return new Response('Not Found', { status: 404 });
-      }
-      const png = await renderOgCard(parsed.locale, parsed.card);
-      return new Response(Buffer.from(png), {
-        headers: {
-          'Cache-Control': 'public, max-age=86400',
-          'Content-Type': 'image/png',
         },
       });
     },

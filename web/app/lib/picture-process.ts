@@ -1,9 +1,8 @@
-import { fileURLToPath } from 'node:url';
-
 import sharp, { type ResizeOptions } from 'sharp';
 
 import { venueMapRenderer, type MapTheme } from '@highforthis/shared/venue-map';
 
+import { DRAWING_FONTS } from './drawing-fonts.ts';
 import { drawShowsMap } from './shows-map-drawing.ts';
 
 // No picture is made from the same pixels twice, and libvips' operation cache holds on to hundreds
@@ -23,7 +22,6 @@ const makers = {
       ? image.jpeg({ quality: 80, mozjpeg: true }).toBuffer()
       : image.webp({ quality: 75, effort: 4 }).toBuffer();
   },
-  card: (svg: string) => sharp(Buffer.from(svg)).png({ compressionLevel: 9 }).toBuffer(),
   venueMap: (latitude: number, longitude: number, theme: MapTheme) =>
     (process.env.NODE_ENV === 'test' ? venueMapRenderer() : drawVenueMap)(
       latitude,
@@ -42,15 +40,8 @@ interface PictureRequest {
 }
 
 export async function make(name: keyof Makers, parts: unknown[]) {
-  // Words are drawn in the fonts fontconfig finds, and a server's image may have none: each letter
-  // then comes out as an empty box. So the share cards and the shows map's previews bring their own
-  // font, the site's Inter in `og-fonts`, and are drawn with it alone on every machine. Without the
-  // second setting, a Mac would look among its own fonts with Core Text. Both are read once, when
-  // the process first draws words (and are already set in the worker's env before sharp loads).
-  process.env.FONTCONFIG_FILE ??= fileURLToPath(
-    new URL('../actions/og-fonts/fonts.conf', import.meta.url)
-  );
-  process.env.PANGOCAIRO_BACKEND ??= 'fontconfig';
+  // For the words on the shows map's previews. The worker has these before sharp loads.
+  Object.assign(process.env, DRAWING_FONTS);
   return (makers[name] as (...parts: unknown[]) => Promise<Uint8Array>)(...parts);
 }
 

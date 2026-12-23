@@ -1630,10 +1630,8 @@ describe('the map', () => {
     assert.equal(outdated.headers.get('cache-control'), 'public, max-age=300');
   });
 
-  // fontconfig reads its fonts once, when the process first draws words. A preview drawn before
-  // any share card without the cards' font would leave both with empty boxes for letters, on a
-  // server that has no fonts of its own.
-  it("draws the shows map's words in the font the share cards bring", async (t) => {
+  // On a server that has no fonts of its own, each letter would be an empty box
+  it("draws the shows map's words in the site's font", async (t) => {
     const keys = ['FONTCONFIG_FILE', 'PANGOCAIRO_BACKEND'] as const;
     const saved = keys.map((key) => [key, process.env[key]] as const);
     t.after(() => {
@@ -2308,7 +2306,7 @@ describe('what a search engine finds', () => {
     assert.doesNotMatch(html, /application\/ld\+json/);
   });
 
-  it("serves the site's picture and generated Open Graph cards at the size their pages declare", async (t) => {
+  it("serves the site's picture and its sections' cards at the size their pages declare", async (t) => {
     stubGraphQL(t, {
       App,
       Home: { videos, posts, shows },
@@ -2332,39 +2330,6 @@ describe('what a search engine finds', () => {
       assert.equal(String(file.getUint32(16)), meta(html, 'og:image:width'), picture.pathname);
       assert.equal(String(file.getUint32(20)), meta(html, 'og:image:height'), picture.pathname);
     }
-
-    assert.equal((await router.fetch(new URL('/og/en/unknown.png', origin))).status, 404);
-    assert.equal((await router.fetch(new URL('/og/de/shows.png', origin))).status, 404);
-  });
-
-  it("draws a card's words in the font it brings, which a server without fonts has too", async () => {
-    const response = await router.fetch(new URL('/og/en/posts.png', origin));
-    const { default: sharp } = await import('sharp');
-    const { data, info } = await sharp(Buffer.from(await response.arrayBuffer()))
-      .removeAlpha()
-      .raw()
-      .toBuffer({ resolveWithObject: true });
-
-    // The ink on the title's line, and the box around it
-    let ink = 0;
-    const box = { left: info.width, right: 0, top: info.height, bottom: 0 };
-    for (let y = 280; y < 400; y++) {
-      for (let x = 0; x < info.width; x++) {
-        const pixel = (y * info.width + x) * info.channels;
-        if (data[pixel] < 96 && data[pixel + 1] < 96 && data[pixel + 2] < 96) {
-          ink++;
-          box.left = Math.min(box.left, x);
-          box.right = Math.max(box.right, x);
-          box.top = Math.min(box.top, y);
-          box.bottom = Math.max(box.bottom, y);
-        }
-      }
-    }
-    assert.ok(ink > 0, 'the title is drawn');
-    // "Posts" in the heaviest weight fills half of its line. Without a font each letter is drawn
-    // as an empty box, and they fill a fifth of it.
-    const filled = ink / ((box.right - box.left + 1) * (box.bottom - box.top + 1));
-    assert.ok(filled > 0.4, `the title is letters, not empty boxes: ${filled.toFixed(2)} filled`);
   });
 
   it('serves home-screen icons, the web app manifest, and theme-color metadata', async (t) => {

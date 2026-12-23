@@ -5,8 +5,10 @@ import { afterEach, beforeEach, describe, it } from 'remix/test';
 
 import { makePicture } from './pictures.ts';
 
-const card = (side = 8) =>
-  makePicture('card', `<svg xmlns="http://www.w3.org/2000/svg" width="${side}" height="${side}"/>`);
+const square = (width = 8) => {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${width}"/>`;
+  return makePicture('resize', Buffer.from(svg), { width });
+};
 
 /** The processes this one has started that still run */
 const processes = () =>
@@ -30,13 +32,13 @@ describe('makePicture', () => {
 
   it('makes pictures in one process, and ends it when there are no more', async (t) => {
     const timers = t.useFakeTimers();
-    const [png] = await Promise.all([card(), card(9)]);
-    assert.equal(new TextDecoder().decode(png.subarray(1, 4)), 'PNG');
+    const [webp] = await Promise.all([square(), square(9)]);
+    assert.equal(new TextDecoder().decode(webp.subarray(8, 12)), 'WEBP');
     const started = processes();
     assert.equal(started.length, 1);
 
     timers.advance(59_000);
-    await card();
+    await square();
     timers.advance(59_000);
     assert.deepEqual(processes(), started);
     timers.advance(1_000);
@@ -45,24 +47,24 @@ describe('makePicture', () => {
 
   it('still ends an idle process after an unsendable picture fails', async (t) => {
     const timers = t.useFakeTimers();
-    await card();
+    await square();
     assert.equal(processes().length, 1);
 
-    await assert.rejects(makePicture('card', (() => {}) as never), /could not be cloned/);
+    await assert.rejects(makePicture('resize', (() => {}) as never, {}), /could not be cloned/);
     timers.advance(60_000);
     await t.waitFor(() => assert.deepEqual(processes(), []));
   });
 
   it('does not crash when an idle process exits before its idle timer fires', async (t) => {
     const timers = t.useFakeTimers();
-    await card();
+    await square();
     const [first] = processes();
     process.kill(Number(first), 'SIGKILL');
     await t.waitFor(() => assert.deepEqual(processes(), []));
 
     // Would throw ERR_IPC_DISCONNECTED if the dead child's idle timer was left armed
     timers.advance(60_000);
-    assert.ok((await card()).length > 0);
+    assert.ok((await square()).length > 0);
     assert.equal(processes().length, 1);
     assert.notEqual(processes()[0], first);
     timers.advance(60_000);
@@ -72,14 +74,14 @@ describe('makePicture', () => {
   it("says why a picture can't be made, and goes on with the others", async () => {
     const resize = (length: number) =>
       makePicture('resize', new Uint8Array(length), { width: 8 }).catch(String);
-    const [empty, broken, png] = await Promise.all([resize(0), resize(8), card()]);
+    const [empty, broken, webp] = await Promise.all([resize(0), resize(8), square()]);
     assert.match(String(empty), /empty/);
     assert.match(String(broken), /unsupported image format/);
-    assert.ok(png.length > 0);
+    assert.ok(webp.length > 0);
   });
 
   it('rejects an unfinished picture even when another process starts before the first exits', async (t) => {
-    await card();
+    await square();
     // Hold one request so there's no reply before the channel closes.
     let disconnect!: () => void;
     const ref = ChildProcess.prototype.ref;
@@ -90,26 +92,26 @@ describe('makePicture', () => {
       disconnect = () => this.disconnect();
     });
     let failure = '';
-    void card().catch((error) => {
+    void square().catch((error) => {
       failure = String(error);
     });
     disconnect();
-    const next = card();
+    const next = square();
 
     await t.waitFor(() => assert.match(failure, /process .* ended/));
     assert.ok((await next).length > 0);
   });
 
   it('gives up the pictures of a process that breaks down, and starts another', async () => {
-    await card();
+    await square();
     const [first] = processes();
     // One that can't be sent to the process isn't waited for when that ends
-    await assert.rejects(makePicture('card', (() => {}) as never), /could not be cloned/);
-    const lost = [card(4000), card(4001)].map((picture) => picture.catch(String));
+    await assert.rejects(makePicture('resize', (() => {}) as never, {}), /could not be cloned/);
+    const lost = [square(4000), square(4001)].map((picture) => picture.catch(String));
     process.kill(Number(first), 'SIGKILL');
     for (const reason of await Promise.all(lost)) assert.match(String(reason), /process .* ended/);
 
-    assert.ok((await card()).length > 0);
+    assert.ok((await square()).length > 0);
     assert.equal(processes().length, 1);
     assert.notEqual(processes()[0], first);
   });

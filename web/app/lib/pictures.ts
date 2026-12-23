@@ -1,10 +1,9 @@
 import { fork, type ChildProcess } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 
+import { DRAWING_FONTS } from './drawing-fonts.ts';
 import type { Makers } from './picture-process.ts';
 
 const IDLE_MS = 60_000;
-const FONTCONFIG_FILE = fileURLToPath(new URL('../actions/og-fonts/fonts.conf', import.meta.url));
 const waiting = new Map<number, PromiseWithResolvers<Uint8Array>>();
 let lastId = 0;
 let running: ChildProcess | undefined;
@@ -33,8 +32,7 @@ function idleWhenFree(child: ChildProcess) {
 function start() {
   const child = fork(new URL('./picture-process.ts', import.meta.url), {
     execArgv: ['--import', 'remix/node-tsx'],
-    // Set before sharp loads in the worker; see picture-process.ts
-    env: { ...process.env, FONTCONFIG_FILE, PANGOCAIRO_BACKEND: 'fontconfig' },
+    env: { ...process.env, ...DRAWING_FONTS },
     serialization: 'advanced',
   });
   const lost = () => stop(child);
