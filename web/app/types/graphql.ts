@@ -903,7 +903,7 @@ export type HomeQuery = { posts: { edges: Array<{ node: { id: string, slug: stri
              | null> | null } | null } | null, featuredMedia: Array<
           | { id: string, destination: string }
           | { fileName: string, id: string, destination: string, crops: Array<{ fileName: string, width: number }> }
-        > | null } }> } | null, shows: { edges: Array<{ node: { id: string, title: string | null, url: string | null, artists: Array<{ id: string, name: string, slug: string, appleMusic: { id: string | null, artwork: { url: string | null } | null } | null }>, schedule: { localDate: string }, venue: { id: string, name: string, slug: string } } }> } | null, videos: { count: number, edges: Array<{ cursor: string, node: { id: string, aspectRatio: number | null, dataId: string, slug: string, title: string, thumbnails: Array<{ height: number, url: string, width: number }> } }>, pageInfo: { hasNextPage: boolean | null, hasPreviousPage: boolean | null } } | null };
+        > | null } }> } | null, shows: { edges: Array<{ node: { id: string, title: string | null, url: string | null, artists: Array<{ id: string, name: string, slug: string, appleMusic: { id: string | null, artwork: { url: string | null } | null } | null }>, schedule: { localDate: string }, venue: { id: string, name: string, slug: string } } }> } | null, videos: { count: number, edges: Array<{ cursor: string, node: { id: string, aspectRatio: number | null, dataId: string, posterPath: string | null, slug: string, title: string, thumbnails: Array<{ height: number, url: string, width: number }> } }>, pageInfo: { hasNextPage: boolean | null, hasPreviousPage: boolean | null } } | null };
 
 export type LlmsSummaryQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -977,7 +977,7 @@ export type PostQuery = { post: { id: string, date: number | null, slug: string,
               | { type: string | null }
               | { format: number | null, text: string | null, type: string | null }
               | Record<PropertyKey, never>
-             | null> | null, video: { id: string, aspectRatio: number | null, dataId: string, slug: string, title: string, thumbnails: Array<{ height: number, url: string, width: number }> } | null }
+             | null> | null, video: { id: string, aspectRatio: number | null, dataId: string, posterPath: string | null, slug: string, title: string, thumbnails: Array<{ height: number, url: string, width: number }> } | null }
           | Record<PropertyKey, never>
          | null> | null } | null } | null, featuredMedia: Array<
       | { id: string, destination: string }
@@ -1001,7 +1001,7 @@ export type SearchQueryVariables = Exact<{
 }>;
 
 
-export type SearchQuery = { search: { fuzzy: boolean, artists: { count: number, edges: Array<{ cursor: string, node: { id: string, name: string, slug: string, appleMusic: { id: string | null, artwork: { url: string | null } | null } | null } }>, pageInfo: { hasNextPage: boolean | null } }, podcasts: { count: number, edges: Array<{ cursor: string, node: { id: string, description: string, title: string } }>, pageInfo: { hasNextPage: boolean | null } }, posts: { count: number, edges: Array<{ cursor: string, node: { id: string, slug: string, summary: string | null, title: string } }>, pageInfo: { hasNextPage: boolean | null } }, shows: { count: number | null, edges: Array<{ cursor: string, node: { id: string, title: string | null, url: string | null, artists: Array<{ id: string, name: string, slug: string, appleMusic: { id: string | null, artwork: { url: string | null } | null } | null }>, schedule: { localDate: string }, venue: { id: string, city: string | null, name: string } } }>, pageInfo: { hasNextPage: boolean | null } }, venues: { count: number, edges: Array<{ cursor: string, node: { id: string, city: string | null, name: string, slug: string, state: string | null } }>, pageInfo: { hasNextPage: boolean | null } }, videos: { count: number, edges: Array<{ cursor: string, node: { id: string, slug: string, title: string, thumbnails: Array<{ url: string, width: number }> } }>, pageInfo: { hasNextPage: boolean | null } } } };
+export type SearchQuery = { search: { fuzzy: boolean, artists: { count: number, edges: Array<{ cursor: string, node: { id: string, name: string, slug: string, appleMusic: { id: string | null, artwork: { url: string | null } | null } | null } }>, pageInfo: { hasNextPage: boolean | null } }, podcasts: { count: number, edges: Array<{ cursor: string, node: { id: string, description: string, title: string } }>, pageInfo: { hasNextPage: boolean | null } }, posts: { count: number, edges: Array<{ cursor: string, node: { id: string, slug: string, summary: string | null, title: string } }>, pageInfo: { hasNextPage: boolean | null } }, shows: { count: number | null, edges: Array<{ cursor: string, node: { id: string, title: string | null, url: string | null, artists: Array<{ id: string, name: string, slug: string, appleMusic: { id: string | null, artwork: { url: string | null } | null } | null }>, schedule: { localDate: string }, venue: { id: string, city: string | null, name: string } } }>, pageInfo: { hasNextPage: boolean | null } }, venues: { count: number, edges: Array<{ cursor: string, node: { id: string, city: string | null, name: string, slug: string, state: string | null } }>, pageInfo: { hasNextPage: boolean | null } }, videos: { count: number, edges: Array<{ cursor: string, node: { id: string, posterPath: string | null, slug: string, title: string, thumbnails: Array<{ url: string, width: number }> } }>, pageInfo: { hasNextPage: boolean | null } } } };
 
 export type ShowQueryVariables = Exact<{
   id?: string | null | undefined;
@@ -1137,14 +1137,14 @@ export type VideosQueryVariables = Exact<{
 }>;
 
 
-export type VideosQuery = { videos: { years: Array<number> | null, count: number, edges: Array<{ cursor: string, node: { id: string, aspectRatio: number | null, dataId: string, slug: string, title: string, thumbnails: Array<{ height: number, url: string, width: number }> } }>, pageInfo: { hasNextPage: boolean | null, hasPreviousPage: boolean | null } } | null };
+export type VideosQuery = { videos: { years: Array<number> | null, count: number, edges: Array<{ cursor: string, node: { id: string, aspectRatio: number | null, dataId: string, posterPath: string | null, slug: string, title: string, thumbnails: Array<{ height: number, url: string, width: number }> } }>, pageInfo: { hasNextPage: boolean | null, hasPreviousPage: boolean | null } } | null };
 
 export type VideoQueryVariables = Exact<{
   slug?: string | null | undefined;
 }>;
 
 
-export type VideoQuery = { video: { publishedISO: string, id: string, aspectRatio: number | null, dataId: string, slug: string, title: string, thumbnails: Array<{ height: number, url: string, width: number }> } | null };
+export type VideoQuery = { video: { publishedISO: string, id: string, aspectRatio: number | null, dataId: string, posterPath: string | null, slug: string, title: string, thumbnails: Array<{ height: number, url: string, width: number }> } | null };
 
 export type PostArtwork_PostFragment = { id: string, editorState: { root: { children: Array<
         | { album: { id: string, artwork: { url: string | null } } | null }
@@ -1159,6 +1159,6 @@ export type ShowsGrid_ShowsFragment = { edges: Array<{ cursor: string, node: { i
 
 export type Attended_ShowsFragment = { count: number | null, edges: Array<{ cursor: string, node: { id: string, title: string | null, url: string | null, artists: Array<{ id: string, name: string, slug: string }>, schedule: { localDate: string, localTime: string | null }, venue: { id: string, city: string | null, name: string, slug: string, state: string | null } } }>, pageInfo: { hasNextPage: boolean | null } };
 
-export type Video_VideoFragment = { id: string, aspectRatio: number | null, dataId: string, slug: string, title: string, thumbnails: Array<{ height: number, url: string, width: number }> };
+export type Video_VideoFragment = { id: string, aspectRatio: number | null, dataId: string, posterPath: string | null, slug: string, title: string, thumbnails: Array<{ height: number, url: string, width: number }> };
 
-export type Videos_VideosFragment = { videos: { count: number, edges: Array<{ cursor: string, node: { id: string, aspectRatio: number | null, dataId: string, slug: string, title: string, thumbnails: Array<{ height: number, url: string, width: number }> } }>, pageInfo: { hasNextPage: boolean | null, hasPreviousPage: boolean | null } } | null };
+export type Videos_VideosFragment = { videos: { count: number, edges: Array<{ cursor: string, node: { id: string, aspectRatio: number | null, dataId: string, posterPath: string | null, slug: string, title: string, thumbnails: Array<{ height: number, url: string, width: number }> } }>, pageInfo: { hasNextPage: boolean | null, hasPreviousPage: boolean | null } } | null };

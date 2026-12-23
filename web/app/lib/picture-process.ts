@@ -18,18 +18,7 @@ const drawVenueMap = venueMapRenderer();
 const makers = {
   resize: async (source: Uint8Array, size: ResizeOptions, jpeg = false) => {
     const image = sharp(source).autoOrient();
-    let { width, height } = size;
-    if (width && height) {
-      // Keep the target crop ratio on smaller sources instead of letting withoutEnlargement clamp
-      // only one side and pull blurred edges back in.
-      const meta = await image.metadata();
-      if (meta.width && meta.height) {
-        const scale = Math.min(1, meta.width / width, meta.height / height);
-        width = Math.max(1, Math.floor(width * scale));
-        height = Math.max(1, Math.floor(height * scale));
-      }
-    }
-    image.resize({ ...size, width, height, withoutEnlargement: true });
+    image.resize({ ...size, withoutEnlargement: true });
     return jpeg
       ? image.jpeg({ quality: 80, mozjpeg: true }).toBuffer()
       : image.webp({ quality: 75, effort: 4 }).toBuffer();

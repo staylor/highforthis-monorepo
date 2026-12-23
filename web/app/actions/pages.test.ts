@@ -484,31 +484,6 @@ describe('search', () => {
 });
 
 describe('the image optimizer', () => {
-  it('refreshes YouTube thumbnails even when the video ID stays the same', async (t) => {
-    const { default: sharp } = await import('sharp');
-    const image = await sharp({
-      create: { width: 320, height: 180, channels: 3, background: '#123456' },
-    })
-      .webp()
-      .toBuffer();
-    let now = Date.now();
-    t.mock.method(Date, 'now', () => now);
-    let requests = 0;
-    t.mock.method(globalThis, 'fetch', async () => {
-      requests++;
-      return new Response(new Uint8Array(image), { headers: { 'content-type': 'image/webp' } });
-    });
-    const url = new URL('/img/yt/nfwphs2wlBQ/mqdefault/320.webp', origin);
-    const first = await router.fetch(url);
-    assert.equal(first.status, 200);
-    assert.equal(first.headers.get('cache-control'), 'public, max-age=86400');
-    await router.fetch(url);
-    assert.equal(requests, 1);
-    now += 86_400_000;
-    await router.fetch(url);
-    assert.equal(requests, 2);
-  });
-
   it("makes a JPEG of an upload's first frame for the watch", async (t) => {
     const { default: sharp } = await import('sharp');
     const frames = ['#f00', '#00f'].map((background) =>
