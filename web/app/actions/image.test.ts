@@ -4,7 +4,15 @@ import sharp from 'sharp';
 
 import { videoPicture } from '#/ui/public/media.ts';
 
-import { loadCrop, loadWatchPicture, parseCropPath, parseWatchPath, UseOriginal } from './image.ts';
+import {
+  loadCrop,
+  loadWatchPicture,
+  parseArtworkPath,
+  parseCropPath,
+  parseWatchPath,
+  pictureLoader,
+  UseOriginal,
+} from './image.ts';
 
 describe('parseWatchPath', () => {
   it('takes uploads at the width the watch app asks for', () => {
@@ -25,6 +33,43 @@ describe('parseWatchPath', () => {
     ]) {
       assert.equal(parseWatchPath(bad), null, bad);
     }
+  });
+});
+
+describe('parseArtworkPath', () => {
+  it("takes Apple Music's pictures alone, at the sizes pages ask for", () => {
+    assert.equal(
+      parseArtworkPath('/img/am/is1-ssl/image/thumb/Music115/v4/64/cover.jpg/600x600bb.webp'),
+      'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/64/cover.jpg/600x600bb.webp'
+    );
+    for (const bad of [
+      '/img/am/evil.com/image/thumb/600x600bb.webp',
+      '/img/am/is1-ssl/image/thumb/../600x600bb.webp',
+      '/img/am/is1-ssl/other/600x600bb.webp',
+      '/img/am/is1-ssl/image/thumb/777x777bb.webp',
+      '/img/am/is1-ssl/image/thumb/a/064x064bb.webp',
+      '/img/am/is1-ssl/image/thumb/a/64x6400bb.webp',
+      '/img/am/is1-ssl/image/thumb/64x64bb/a.webp',
+      '/img/am/is1-ssl/image/thumb/a/64x64bb.jpg',
+    ]) {
+      assert.equal(parseArtworkPath(bad), null, bad);
+    }
+  });
+
+  it('sends what Apple sent, without changing it', async (t) => {
+    const bytes = new Uint8Array([1, 2, 3, 4]);
+    const fetched = t.mock.method(
+      globalThis,
+      'fetch',
+      async () => new Response(bytes, { headers: { 'content-type': 'image/webp' } })
+    );
+    const picture = await pictureLoader('/img/am/is1-ssl/image/thumb/sent/300x300bb.webp')!();
+    assert.deepEqual(new Uint8Array(picture!.bytes), bytes);
+    assert.equal(picture!.type, 'image/webp');
+    assert.equal(
+      fetched.mock.calls[0].arguments[0],
+      'https://is1-ssl.mzstatic.com/image/thumb/sent/300x300bb.webp'
+    );
   });
 });
 

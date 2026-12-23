@@ -79,7 +79,7 @@ The `/img/` routes in `app/actions/image.ts` send pictures from the site's own a
 
 A video's posters are stored too, in the video's own shape (`videoPicture()`, and [how they're made](../graphql/README.md#video-posters)). Until a new video has them, its picture comes from YouTube.
 
-Apple Music artwork comes from Apple, which sends a WebP at any size (`artworkUrl()`). Apple's terms don't let the site keep or change it.
+Apple Music's artwork is Apple's own WebP, sent as it came at the sizes pages ask for (`/img/am/<host>/<path>`, from `artworkUrl()`). It goes through this origin because an artist's page that gets it from Apple scores 99 on a phone in Lighthouse, where every page has to score 100.
 
 The Apple Watch app can't decode WebP or AVIF, so the server makes it a JPEG of an upload on request (`/img/jpeg/440/<path>`). It sends the browser to the original when that's over 10 MiB, or when 110 pictures are already waiting. Stored pictures and the watch's JPEGs have immutable URLs.
 

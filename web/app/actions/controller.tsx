@@ -48,15 +48,7 @@ import { firstPicture, VIDEOS_PER_PAGE } from '#/ui/videos.tsx';
 
 import { ArtistPage, artistQuery, VenuePage, venueQuery } from './entities/page.tsx';
 import { HomePage, homeQuery } from './home/page.tsx';
-import {
-  IMMUTABLE_CACHE_CONTROL,
-  loadCrop,
-  loadWatchPicture,
-  parseCropPath,
-  parseWatchPath,
-  UseOriginal,
-  warmCrop,
-} from './image.ts';
+import { IMMUTABLE_CACHE_CONTROL, pictureLoader, UseOriginal, warmPicture } from './image.ts';
 import { llmsQuery, llmsTemplate } from './llms.ts';
 import { ALL_EPISODES, feedQuery, feedTemplate } from './podcast/feed.ts';
 import { PostPage, postQuery, PostsPage, postsQuery } from './posts/page.tsx';
@@ -401,7 +393,7 @@ export default createController(routes, {
         const description = context.t('videos.watch', { title: video.title });
         const preload = videoPicture(video, true, videoPageSizes(video.aspectRatio));
         const mobileThumb = videoPicture(video).src;
-        if (mobileThumb && mobileThumb !== preload.src) warmCrop(mobileThumb);
+        if (mobileThumb && mobileThumb !== preload.src) warmPicture(mobileThumb);
         return renderPage(context, <VideoPage video={video} />, {
           title: video.title,
           description,
@@ -563,13 +555,12 @@ export default createController(routes, {
     },
 
     async image(context) {
-      const crop = parseCropPath(context.url.pathname);
-      const upload = parseWatchPath(context.url.pathname);
-      if (!crop && !upload) {
+      const load = pictureLoader(context.url.pathname);
+      if (!load) {
         return new Response('Not Found', { status: 404 });
       }
       try {
-        const picture = await (crop ? loadCrop(crop) : loadWatchPicture(upload!));
+        const picture = await load();
         if (!picture) {
           return new Response('Not Found', {
             status: 404,

@@ -272,8 +272,7 @@ describe('the home page', () => {
     assert.match(link(html, '/shows/s3') ?? '', /Fourth of July Jam/);
 
     // Each show has its main artist's picture, the first artist's, or their initials without one
-    const picture =
-      /<img [^>]*src="https:\/\/is1-ssl\.mzstatic\.com\/image\/thumb\/wilco\/96x96bb\.webp"/;
+    const picture = /<img [^>]*src="\/img\/am\/is1-ssl\/image\/thumb\/wilco\/96x96bb\.webp"/;
     assert.match(link(html, '/artist/wilco') ?? '', picture);
     assert.match(link(html, '/shows/s2') ?? '', picture);
     assert.match(link(html, '/shows/s3') ?? '', /<span [^>]*aria-hidden="true"[^>]*>S<\/span>/);
@@ -1952,7 +1951,7 @@ describe('shows', () => {
     assert.match(body, /Show Stats .*Shows 458 Artists 249 Venues 65 Since 2005/);
     // The winner wears its artwork's colors, in front of its rank
     assert.match(html, /style="--bg: #1c160c; --fg: #eae9ed; --fg2: #cdcdcf;/);
-    assert.ok(html.includes('src="https://is1-ssl.mzstatic.com/image/thumb/440x440bb.webp"'));
+    assert.ok(html.includes('src="/img/am/is1-ssl/image/thumb/440x440bb.webp"'));
     assert.match(body, /Number 1 Wilco 12 shows 2009–2025 .*Number 2 Low 9 shows/);
     // Spoon ties Low, and the leaderboard's ties share a rank too. Without artwork, a place has
     // initials.
