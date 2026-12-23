@@ -272,7 +272,8 @@ describe('the home page', () => {
     assert.match(link(html, '/shows/s3') ?? '', /Fourth of July Jam/);
 
     // Each show has its main artist's picture, the first artist's, or their initials without one
-    const picture = /<img [^>]*src="\/img\/am\/is1-ssl\/96\/image\/thumb\/wilco\/96x96bb\.webp"/;
+    const picture =
+      /<img [^>]*src="https:\/\/is1-ssl\.mzstatic\.com\/image\/thumb\/wilco\/96x96bb\.webp"/;
     assert.match(link(html, '/artist/wilco') ?? '', picture);
     assert.match(link(html, '/shows/s2') ?? '', picture);
     assert.match(link(html, '/shows/s3') ?? '', /<span [^>]*aria-hidden="true"[^>]*>S<\/span>/);
@@ -483,7 +484,7 @@ describe('search', () => {
   });
 });
 
-describe('the image optimizer', () => {
+describe("the watch app's pictures", () => {
   it("makes a JPEG of an upload's first frame for the watch", async (t) => {
     const { default: sharp } = await import('sharp');
     const frames = ['#f00', '#00f'].map((background) =>
@@ -505,7 +506,7 @@ describe('the image optimizer', () => {
     assert.deepEqual({ format, width, height }, { format: 'jpeg', width: 300, height: 200 });
   });
 
-  it('sends the watch to the original upload when it exceeds the optimizer limit', async (t) => {
+  it('sends the watch to the original upload when it is too large to convert', async (t) => {
     t.mock.method(
       globalThis,
       'fetch',
@@ -514,7 +515,7 @@ describe('the image optimizer', () => {
           headers: { 'content-type': 'image/gif', 'content-length': String(11 * 1024 * 1024) },
         })
     );
-    const response = await router.fetch(new URL('/img/jpeg/640/2026/12/large.gif', origin));
+    const response = await router.fetch(new URL('/img/jpeg/440/2026/12/large.gif', origin));
     assert.equal(response.status, 302);
     assert.equal(response.headers.get('location'), `${storage}/2026/12/large.gif`);
     assert.equal(response.headers.get('cache-control'), 'no-store');
@@ -1951,7 +1952,7 @@ describe('shows', () => {
     assert.match(body, /Show Stats .*Shows 458 Artists 249 Venues 65 Since 2005/);
     // The winner wears its artwork's colors, in front of its rank
     assert.match(html, /style="--bg: #1c160c; --fg: #eae9ed; --fg2: #cdcdcf;/);
-    assert.ok(html.includes('src="/img/am/is1-ssl/440/image/thumb/440x440bb.webp"'));
+    assert.ok(html.includes('src="https://is1-ssl.mzstatic.com/image/thumb/440x440bb.webp"'));
     assert.match(body, /Number 1 Wilco 12 shows 2009–2025 .*Number 2 Low 9 shows/);
     // Spoon ties Low, and the leaderboard's ties share a rank too. Without artwork, a place has
     // initials.

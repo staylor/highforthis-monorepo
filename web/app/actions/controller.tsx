@@ -38,7 +38,6 @@ import { postsHeroTarget } from '#/ui/post-artwork.tsx';
 import { postExcerpt, postMediaPreload, postPicture } from '#/ui/post-content.tsx';
 import {
   artistArtworkPicture,
-  artworkUrl,
   cropFor,
   uploadImageUrl,
   videoPageSizes,
@@ -52,11 +51,11 @@ import { HomePage, homeQuery } from './home/page.tsx';
 import {
   IMMUTABLE_CACHE_CONTROL,
   loadCrop,
+  loadWatchPicture,
   parseCropPath,
-  parseImagePath,
-  renderOptimizedImage,
+  parseWatchPath,
   UseOriginal,
-  warmOptimizedImage,
+  warmCrop,
 } from './image.ts';
 import { llmsQuery, llmsTemplate } from './llms.ts';
 import { ALL_EPISODES, feedQuery, feedTemplate } from './podcast/feed.ts';
@@ -268,7 +267,6 @@ export default createController(routes, {
         const site = siteUrl(context, root);
         const image = artworkImage(artist.appleMusic?.artwork, name);
         const artwork = artist.appleMusic?.artwork?.url;
-        if (artwork) warmOptimizedImage(artworkUrl(artwork, 525));
         return renderPage(context, <ArtistPage data={every} />, {
           title: name,
           description: description.filter(Boolean).join(' '),
@@ -403,7 +401,7 @@ export default createController(routes, {
         const description = context.t('videos.watch', { title: video.title });
         const preload = videoPicture(video, true, videoPageSizes(video.aspectRatio));
         const mobileThumb = videoPicture(video).src;
-        if (mobileThumb && mobileThumb !== preload.src) warmOptimizedImage(mobileThumb);
+        if (mobileThumb && mobileThumb !== preload.src) warmCrop(mobileThumb);
         return renderPage(context, <VideoPage video={video} />, {
           title: video.title,
           description,
@@ -566,16 +564,12 @@ export default createController(routes, {
 
     async image(context) {
       const crop = parseCropPath(context.url.pathname);
-      const target = crop ? null : parseImagePath(context.url.pathname);
-      if (!crop && !target) {
+      const upload = parseWatchPath(context.url.pathname);
+      if (!crop && !upload) {
         return new Response('Not Found', { status: 404 });
       }
       try {
-        const picture = crop
-          ? await loadCrop(crop)
-          : await renderOptimizedImage(target!).then((bytes) =>
-              bytes ? { bytes, type: target!.kind === 'jpeg' ? 'image/jpeg' : 'image/webp' } : null
-            );
+        const picture = await (crop ? loadCrop(crop) : loadWatchPicture(upload!));
         if (!picture) {
           return new Response('Not Found', {
             status: 404,
