@@ -16,8 +16,8 @@ const drawVenueMap = venueMapRenderer();
 
 /** Everything the server makes with sharp */
 const makers = {
-  resize: async (source: Uint8Array, animated: boolean, size: ResizeOptions, jpeg = false) => {
-    const image = sharp(source, { animated }).autoOrient();
+  resize: async (source: Uint8Array, size: ResizeOptions, jpeg = false) => {
+    const image = sharp(source).autoOrient();
     let { width, height } = size;
     if (width && height) {
       // Keep the target crop ratio on smaller sources instead of letting withoutEnlargement clamp

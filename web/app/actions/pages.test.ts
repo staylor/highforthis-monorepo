@@ -178,7 +178,7 @@ const text = (value: string, format = 0) => ({ type: 'text', text: value, format
 const cover = {
   id: 'm1',
   destination: '2024/05',
-  crops: [{ fileName: 'cover-640.jpg', height: 360, width: 640 }],
+  crops: [{ fileName: 'cover-640x0.jpg', height: 360, width: 640 }],
 };
 
 const post = {
@@ -288,7 +288,7 @@ describe('the home page', () => {
       /Latest Posts .*Featured .*Best of 2024 .*The year in records .*Second Post/
     );
     assert.ok(link(html, '/post/best-of-2024'));
-    assert.ok(html.includes('/img/u/640/2024/05/cover-640.jpg'));
+    assert.ok(html.includes('/img/u/2024/05/cover-640x0.webp'));
 
     // The shows are the home page's own, not something every page asks for
     assert.deepEqual(operations.map(({ operationName }) => operationName).sort(), ['App', 'Home']);
@@ -530,7 +530,7 @@ describe('the image optimizer', () => {
     assert.deepEqual({ format, width, height }, { format: 'jpeg', width: 300, height: 200 });
   });
 
-  it('sends the browser to the original upload when it exceeds the optimizer limit', async (t) => {
+  it('sends the watch to the original upload when it exceeds the optimizer limit', async (t) => {
     t.mock.method(
       globalThis,
       'fetch',
@@ -539,10 +539,41 @@ describe('the image optimizer', () => {
           headers: { 'content-type': 'image/gif', 'content-length': String(11 * 1024 * 1024) },
         })
     );
-    const response = await router.fetch(new URL('/img/u/640/2026/12/large.gif', origin));
+    const response = await router.fetch(new URL('/img/jpeg/640/2026/12/large.gif', origin));
     assert.equal(response.status, 302);
     assert.equal(response.headers.get('location'), `${storage}/2026/12/large.gif`);
     assert.equal(response.headers.get('cache-control'), 'no-store');
+  });
+});
+
+describe('stored crops', () => {
+  const crop = new URL('/img/u/2026/12/cover-640x0.webp', origin);
+
+  it('sends a crop as it is stored, to keep for good', async (t) => {
+    const stored = new Uint8Array([1, 2, 3]);
+    const fetched = t.mock.method(
+      globalThis,
+      'fetch',
+      async () => new Response(stored, { headers: { 'content-type': 'image/webp' } })
+    );
+    const response = await router.fetch(crop);
+    assert.equal(response.headers.get('content-type'), 'image/webp');
+    assert.equal(response.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+    assert.deepEqual(new Uint8Array(await response.arrayBuffer()), stored);
+    assert.equal(fetched.mock.calls[0].arguments[0], `${storage}/2026/12/cover-640x0.webp`);
+  });
+
+  it("doesn't keep an answer for a crop that is missing or can't be loaded", async (t) => {
+    let answer = () => new Response('denied', { status: 403 });
+    t.mock.method(globalThis, 'fetch', async () => answer());
+    // The bucket's answer for a file it doesn't have
+    const missing = await router.fetch(crop);
+    assert.equal(missing.status, 404);
+    assert.equal(missing.headers.get('cache-control'), 'no-store');
+    answer = () => new Response('down', { status: 503 });
+    const failed = await router.fetch(crop);
+    assert.equal(failed.status, 502);
+    assert.equal(failed.headers.get('cache-control'), 'no-store');
   });
 });
 
@@ -584,7 +615,7 @@ describe('posts', () => {
     assert.match(html, /<h2[^>]*>Records<\/h2>/);
     assert.match(html, /<p[^>]*>Start with <strong>this one<\/strong>\.<\/p>/);
     assert.match(html, /<li>One more<\/li>/);
-    assert.ok(html.includes('<img alt="" src="/img/u/640/2024/05/cover-640.jpg"'));
+    assert.ok(html.includes('<img alt="" src="/img/u/2024/05/cover-640x0.webp"'));
     // The video is in the post: its picture plays it, over its title, which links to its page
     assert.match(html, /<a href="\/video\/video-9" aria-label="Play Video 9"/);
     assert.match(html, /<h3[^>]*><a [^>]*href="\/video\/video-9"[^>]*>Video 9<\/a><\/h3>/);
@@ -598,7 +629,7 @@ describe('posts', () => {
     assert.equal(meta(html, 'og:url'), 'https://highforthis.com/post/best-of-2024');
     assert.equal(canonical(html), 'https://highforthis.com/post/best-of-2024');
     // The picture it features, which is wide, so it's shown large
-    assert.equal(meta(html, 'og:image'), `${storage}/2024/05/cover-640.jpg`);
+    assert.equal(meta(html, 'og:image'), `${storage}/2024/05/cover-640x0.jpg`);
     assert.equal(meta(html, 'og:image:width'), '640');
     assert.equal(meta(html, 'og:image:height'), '360');
     assert.equal(meta(html, 'twitter:card'), 'summary_large_image');
@@ -609,7 +640,7 @@ describe('posts', () => {
     assert.equal(BlogPosting.description, 'The year in records');
     assert.equal(BlogPosting.datePublished, '2024-12-26T01:00:00.000Z');
     assert.equal(BlogPosting.dateModified, '2024-12-28T15:30:00.000Z');
-    assert.equal(BlogPosting.image, `${storage}/2024/05/cover-640.jpg`);
+    assert.equal(BlogPosting.image, `${storage}/2024/05/cover-640x0.jpg`);
     assert.equal(BlogPosting.mainEntityOfPage, 'https://highforthis.com/post/best-of-2024');
     assert.equal(Organization.name, 'High for This');
     assert.deepEqual(BlogPosting.author, { '@id': Organization['@id'] });
@@ -891,7 +922,7 @@ describe('artists and venues', () => {
         {
           id: 'm2',
           destination: '2024/02',
-          crops: [{ fileName: 'room.jpg', height: 427, width: 640 }],
+          crops: [{ fileName: 'room-640x0.jpg', height: 427, width: 640 }],
         },
       ],
     };
@@ -928,10 +959,10 @@ describe('artists and venues', () => {
       "Bowery Ballroom in New York, NY. Next: Wilco on June 14, 2030. We've been to one show there."
     );
     assert.equal(canonical(html), 'https://highforthis.com/venue/bowery-ballroom');
-    assert.equal(meta(html, 'og:image'), `${storage}/2024/02/room.jpg`);
+    assert.equal(meta(html, 'og:image'), `${storage}/2024/02/room-640x0.jpg`);
     assert.match(
       html,
-      /<img [^>]*width="640" height="427" fetchpriority="high" decoding="sync" src="\/img\/u\/640\/2024\/02\/room\.jpg"/
+      /<img [^>]*width="640" height="427" fetchpriority="high" decoding="sync" src="\/img\/u\/2024\/02\/room-640x0\.webp"/
     );
     assert.equal(meta(html, 'twitter:card'), 'summary_large_image');
     assert.deepEqual(structured(html).MusicVenue, {
@@ -946,7 +977,7 @@ describe('artists and venues', () => {
         postalCode: '10002',
       },
       geo: { '@type': 'GeoCoordinates', latitude: 40.72, longitude: -73.99 },
-      image: `${storage}/2024/02/room.jpg`,
+      image: `${storage}/2024/02/room-640x0.jpg`,
       maximumAttendeeCapacity: 575,
       sameAs: 'https://boweryballroom.com',
     });

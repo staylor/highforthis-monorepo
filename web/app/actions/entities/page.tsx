@@ -177,7 +177,7 @@ export function VenuePage(
               fetchPriority={priority ? 'high' : undefined}
               loading={priority ? undefined : 'lazy'}
               decoding={priority ? 'sync' : 'async'}
-              src={uploadImageUrl(media.destination, crop.fileName, 640)}
+              src={uploadImageUrl(media.destination, crop.fileName)}
             />
           );
         })}
