@@ -3,7 +3,7 @@ import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 
 import { mediaExtension, UploadError } from '../mediaTypes.ts';
-import { CROP_WEBP } from '../webpCrops.ts';
+import { CROP_WEBP, TILE_WIDTH, tileName, tileSource, toWebp } from '../webpCrops.ts';
 
 import Upload, { type FileData, type IncomingFile, type StoredImage } from './Upload.ts';
 
@@ -34,6 +34,7 @@ function cropSize(
 
 export default class Image extends Upload {
   crops: StoredImage[] = [];
+  private tile?: string;
 
   constructor(
     uploadDir: string,
@@ -66,8 +67,8 @@ export default class Image extends Upload {
   }
 
   /**
-   * Makes the image's crops, into `crops`, one at a time so an animated image's frames aren't
-   * decoded many times at once. When one fails, the ones already written stay in `crops` so they're
+   * Makes the image's crops, into `crops`, and then its tile, one at a time so an animated image's
+   * frames aren't decoded many times at once. When one fails, the ones already written stay in `crops` so they're
    * removed with the image.
    */
   async makeCrops(src: string, image: { width: number; height: number }) {
@@ -80,6 +81,14 @@ export default class Image extends Upload {
     this.crops = [];
     for (const size of sizes.values()) {
       this.crops.push(await this.handleCrop(src, size));
+    }
+    const source = tileSource(this.crops);
+    if (source) {
+      this.tile = tileName(source.fileName);
+      await fs.promises.writeFile(
+        path.join(this.destination, this.tile),
+        await toWebp(path.join(this.destination, source.fileName), TILE_WIDTH)
+      );
     }
   }
 
@@ -150,11 +159,10 @@ export default class Image extends Upload {
   }
 
   toArray() {
-    return super.toArray().concat(
-      this.crops.map((image) => ({
-        destination: this.destination,
-        fileName: image.fileName,
-      }))
-    );
+    const names = this.crops.map(({ fileName }) => fileName);
+    if (this.tile) names.push(this.tile);
+    return super
+      .toArray()
+      .concat(names.map((fileName) => ({ destination: this.destination, fileName })));
   }
 }

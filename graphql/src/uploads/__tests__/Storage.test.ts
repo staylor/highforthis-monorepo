@@ -105,8 +105,14 @@ describe('storeFile', () => {
       ['1024x0.webp', 500, 300],
       ['0x900.webp', 500, 300],
     ]);
-    // The image and its three sizes
-    await expect(filesIn(uploadDir)).resolves.toHaveLength(4);
+    // The image, its three sizes and its tile, which the record doesn't name
+    const files = await filesIn(uploadDir);
+    expect(files).toHaveLength(5);
+    const tile = files.find(({ name }) => name.endsWith('-220w.webp'))!;
+    await expect(sharp(path.join(tile.parentPath, tile.name)).metadata()).resolves.toMatchObject({
+      width: 220,
+      height: 132,
+    });
   });
 
   it('turns down a file that is not an image, and removes what it wrote', async () => {
