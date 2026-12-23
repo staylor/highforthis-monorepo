@@ -1,9 +1,7 @@
 import type { SVGMapRenderer, SVGMapRendererOptions } from '@versatiles/svg-renderer';
 
-export type MapTheme = 'light' | 'dark';
+import { PINK, styleFor, type MapTheme } from './map-style.ts';
 
-const STYLES = 'https://tiles.openfreemap.org/styles';
-const PINK = '#c20070';
 const SIZE = 300;
 const ZOOM = 15;
 const TILE_CACHE_BYTES = 32 * 1024 * 1024;
@@ -18,7 +16,7 @@ const timedFetch = (url: string) =>
   globalThis.fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
 
 async function rendererFor(theme: MapTheme) {
-  const response = await timedFetch(`${STYLES}/${theme === 'dark' ? 'dark' : 'positron'}`);
+  const response = await timedFetch(styleFor(theme === 'dark'));
   if (!response.ok) {
     throw new Error(`OpenFreeMap style ${theme} returned ${response.status}`);
   }

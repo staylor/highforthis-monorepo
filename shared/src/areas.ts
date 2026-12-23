@@ -1,3 +1,14 @@
+import { showsMapFrames, type MapView, type ShowsMapFrame, type ShowsMapPin } from './shows-map.ts';
+
+/** West, south, east and north */
+export type MapBounds = readonly [west: number, south: number, east: number, north: number];
+
+/** What the shows map's picture is drawn from: where it opens, and the pins */
+export interface ShowsMapSnapshot {
+  bounds: MapBounds;
+  pins: ShowsMapPin[];
+}
+
 /** What an area needs of a venue: where it is, and how many shows it has */
 interface Located {
   city?: string | null;
@@ -10,11 +21,8 @@ export interface Area<TVenue> {
   name: string;
   venues: TVenue[];
   shows: number;
-  /**
-   * Where most of its shows are: west, south, east and north. There when any of its venues is on
-   * the map.
-   */
-  bounds?: [number, number, number, number];
+  /** Where most of its shows are. There when any of its venues is on the map. */
+  bounds?: MapBounds;
 }
 
 /** How near another of an area's venues one has to be, in kilometers: a drive to a show */
@@ -22,6 +30,15 @@ const NEAR = 80;
 /** How much of an area is in view at first, in kilometers each way: a city, not all around it */
 const IN_VIEW = 25;
 const KM_PER_DEGREE = 111;
+
+/** The width of the world at zoom 0, in pixels, as MapLibre has it */
+export const WORLD = 512;
+const MAX_ZOOM = 13;
+/**
+ * Room around the middles of the pins: at the sides for half of a venue's name, above for half of a
+ * pin, and below for a name and the map's credits.
+ */
+const MARGIN = { side: 44, top: 40, bottom: 72 };
 
 export function pointOf({ coordinates }: Pick<Located, 'coordinates'>) {
   const { latitude, longitude } = coordinates ?? {};
@@ -107,4 +124,42 @@ export function areasOf<TVenue extends Located & { name: string }>(venues: reado
       };
     })
     .toSorted((a, b) => b.shows - a.shows || a.name.localeCompare(b.name));
+}
+
+/**
+ * What the shows map's picture is drawn from, for the venues with shows coming up. There's none
+ * without a venue on the map.
+ */
+export function showsMapSnapshot(
+  venues: readonly (Located & { name: string })[]
+): ShowsMapSnapshot | undefined {
+  const bounds = areasOf(venues).find((area) => area.bounds)?.bounds;
+  if (!bounds) return undefined;
+  const pins = venues.flatMap((venue) => {
+    const point = pointOf(venue);
+    return point ? [{ ...point, shows: venue.shows.length, name: venue.name }] : [];
+  });
+  return { bounds, pins };
+}
+
+/** How far down the world a latitude is, from 0 to 1 */
+function mercatorY(latitude: number) {
+  const sin = Math.sin((latitude * Math.PI) / 180);
+  return 0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI);
+}
+
+const latitudeAt = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
+
+/** Where to look from to have all of `bounds` in a frame, however narrow the page makes it */
+export function viewOf([west, south, east, north]: MapBounds, frame: ShowsMapFrame): MapView {
+  const { narrowest, height } = showsMapFrames[frame];
+  const [top, bottom] = [mercatorY(north), mercatorY(south)];
+  // Dividing by the nothing between a single venue's edges leaves it to the furthest zoom in
+  const zoom = Math.min(
+    MAX_ZOOM,
+    Math.log2((narrowest - MARGIN.side * 2) / (((east - west) / 360) * WORLD)),
+    Math.log2((height - MARGIN.top - MARGIN.bottom) / ((bottom - top) * WORLD))
+  );
+  const lower = (MARGIN.bottom - MARGIN.top) / 2 / (WORLD * 2 ** zoom);
+  return { center: [(west + east) / 2, latitudeAt((top + bottom) / 2 + lower)], zoom };
 }

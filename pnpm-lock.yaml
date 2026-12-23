@@ -170,6 +170,9 @@ importers:
       '@js-temporal/polyfill':
         specifier: 0.5.1
         version: 0.5.1
+      '@maplibre/geojson-vt':
+        specifier: 7.1.1
+        version: 7.1.1
       '@opentelemetry/api':
         specifier: 1.10.0
         version: 1.10.0
@@ -233,6 +236,10 @@ importers:
       sharp:
         specifier: 0.35.6
         version: 0.35.6(@types/node@26.6.11)
+    devDependencies:
+      maplibre-gl:
+        specifier: 6.22.0
+        version: 6.22.0
 
   web:
     dependencies:
@@ -272,9 +279,6 @@ importers:
       '@lexical/utils':
         specifier: 0.54.0
         version: 0.54.0(typescript@7.0.2)
-      '@maplibre/geojson-vt':
-        specifier: 7.1.1
-        version: 7.1.1
       '@openobserve/browser-rum-slim':
         specifier: 0.4.3
         version: 0.4.3
@@ -284,9 +288,6 @@ importers:
       '@simplewebauthn/browser':
         specifier: 14.0.0
         version: 14.0.0
-      '@versatiles/svg-renderer':
-        specifier: 2.10.0
-        version: 2.10.0
       graphql:
         specifier: 16.15.0
         version: 16.15.0

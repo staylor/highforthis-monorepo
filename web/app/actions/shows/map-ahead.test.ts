@@ -1,10 +1,11 @@
 import * as assert from 'remix/assert';
 import { describe, it, type TestContext } from 'remix/test';
 
+import { SHOWS_MAP_FRAMES } from '@highforthis/shared/shows-map';
+
 import { keptShowsMap, showsMapPreviewUrls } from '#/actions/shows-map.ts';
 import type { GraphQLClient } from '#/lib/graphql.ts';
 import { logger } from '#/lib/logger.ts';
-import { SHOWS_MAP_FRAMES } from '#/ui/public/shows-map-pins.ts';
 
 import { drawShowsMapAhead, keepShowsMapDrawn } from './map-ahead.ts';
 

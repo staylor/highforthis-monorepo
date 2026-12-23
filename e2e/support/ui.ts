@@ -58,7 +58,7 @@ export async function hydrated(page: Page) {
   await expect(page.locator('html[data-hydrated]')).toHaveCount(1);
 }
 
-/** The shows map's frame, in pixels, at each width of the page (web/app/ui/public/shows-map-pins.ts) */
+/** The shows map's frame, in pixels, at each width of the page (shared/src/shows-map.ts) */
 export const showsMapFrames = {
   small: { width: 312, height: 448 },
   phone: { width: 432, height: 448 },

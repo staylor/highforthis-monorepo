@@ -1,7 +1,9 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { clientEntry, css, type Handle } from 'remix/component';
 
-import { isDark, mapBox, PINK, previewedMap, type MapLibrary, type MapWords } from './map.tsx';
+import { PINK } from '@highforthis/shared/map-style';
+
+import { isDark, mapBox, previewedMap, type MapLibrary, type MapWords } from './map.tsx';
 import { merge, text, textLink } from './styles.ts';
 
 interface VenueMapProps {

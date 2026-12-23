@@ -1,16 +1,14 @@
-import * as assert from 'remix/assert';
-import { describe, it, type TestContext } from 'remix/test';
+import assert from 'node:assert/strict';
+import { describe, it, type TestContext } from 'node:test';
+
+import type { SVGMapRendererOptions } from '@versatiles/svg-renderer';
 import sharp from 'sharp';
 
-import { renderShowsMapImage } from '#/actions/shows-map.ts';
-import {
-  pinLayers,
-  SHOWS_MAP_FRAMES,
-  showsMapFrames,
-  type ShowsMapPin,
-} from '#/ui/public/shows-map-pins.ts';
+import { viewOf } from './areas.ts';
+import { clustersAt, drawShowsMap } from './shows-map-drawing.ts';
+import { pinLayers, SHOWS_MAP_FRAMES, showsMapFrames, type ShowsMapPin } from './shows-map.ts';
 
-import { clustersAt, drawShowsMap, viewOf } from './shows-map-drawing.ts';
+type Style = SVGMapRendererOptions['style'];
 
 const bowery = { name: 'Bowery Ballroom', latitude: 40.7204, longitude: -73.9934, shows: 3 };
 const mercury = { name: 'Mercury Lounge', latitude: 40.7222, longitude: -73.9867, shows: 2 };
@@ -34,7 +32,7 @@ const radiusOf = (shows: number) => 13 + (15 * (Math.sqrt(shows) - 1)) / 9;
 
 /** A map with nothing on it but the pins, whose letters are all blank */
 function stubMap(t: TestContext, glyphs = () => new Response(new Uint8Array())) {
-  t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL) =>
+  t.mock.method(globalThis, 'fetch', async (input: string | URL | Request) =>
     String(input).startsWith('https://tiles.openfreemap.org/styles/')
       ? Response.json({
           version: 8,
@@ -163,20 +161,11 @@ describe('drawShowsMap', () => {
     assert.ok(Math.abs(pink / area - 1) < 0.05, `${pink} pixels of a pin of ${area}`);
   });
 
-  it('is drawn for each frame from its own view', async (t) => {
-    stubMap(t);
-    for (const name of SHOWS_MAP_FRAMES) {
-      const asked = await renderShowsMapImage({ bounds, pins: [kings, metLife] }, 'light', name);
-      const drawn = await drawShowsMap([kings, metLife], viewOf(bounds, name), name, 'light');
-      assert.ok(drawn.equals(asked), name);
-    }
-  });
-
   it("draws see-through roads, without the words that aren't where MapLibre has them", async (t) => {
     const view = viewOf(bounds, 'small');
     const [longitude, latitude] = view.center;
     const road = [longitude - 1, longitude + 1].map((end) => [end, latitude]);
-    const wordsAlong = (id: string) => ({
+    const wordsAlong = (id: string): Style['layers'][number] => ({
       id,
       type: 'symbol',
       source: 'roads',
@@ -185,14 +174,14 @@ describe('drawShowsMap', () => {
     stubMap(t);
     const stubbed = globalThis.fetch;
     const fonts = new Set<string>();
-    t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL) => {
+    t.mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
       const response = await stubbed(input);
       const [, font] = /\/fonts\/([^/]+)/.exec(String(input)) ?? [];
       if (font) {
         fonts.add(font);
         return response;
       }
-      const style = await response.json();
+      const style = (await response.json()) as Style;
       style.sources.roads = { type: 'geojson', data: { type: 'LineString', coordinates: road } };
       style.layers.push(
         {
@@ -234,7 +223,7 @@ describe('drawShowsMap', () => {
     stubMap(t);
     const styles: string[] = [];
     const stubbed = globalThis.fetch;
-    t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL) => {
+    t.mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
       if (String(input).includes('/styles/')) styles.push(String(input));
       return stubbed(input);
     });

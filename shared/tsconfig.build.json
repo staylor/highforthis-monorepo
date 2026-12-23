@@ -2,15 +2,20 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "allowImportingTsExtensions": false,
+    "rewriteRelativeImportExtensions": true,
     "declarationMap": false,
     "noEmit": false,
     "sourceMap": true
   },
   "include": [
+    "src/areas.ts",
     "src/logger.ts",
+    "src/map-style.ts",
     "src/observability.ts",
     "src/probes.ts",
     "src/rate-limit.ts",
+    "src/shows-map-drawing.ts",
+    "src/shows-map.ts",
     "src/strings.ts",
     "src/time.ts",
     "src/venue-map.ts"

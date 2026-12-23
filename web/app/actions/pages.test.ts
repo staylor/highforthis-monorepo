@@ -2,6 +2,8 @@
 import * as assert from 'remix/assert';
 import { describe, it, type TestContext } from 'remix/test';
 
+import { viewOf } from '@highforthis/shared/areas';
+import { SHOWS_MAP_FRAMES, showsMapFrames } from '@highforthis/shared/shows-map';
 import { calendarDate } from '@highforthis/shared/time';
 
 import { venueMapUrl } from '#/actions/venue-map.ts';
@@ -14,10 +16,8 @@ import {
   withoutLocale,
 } from '#/lib/locales.ts';
 import { mapLibrary } from '#/lib/maplibre-bundle.ts';
-import { viewOf } from '#/lib/shows-map-drawing.ts';
 import { router } from '#/router.ts';
 import { routes } from '#/routes.ts';
-import { SHOWS_MAP_FRAMES, showsMapFrames } from '#/ui/public/shows-map-pins.ts';
 
 const origin = 'http://localhost';
 const storage = 'https://storage.googleapis.com/wonderboymusic';

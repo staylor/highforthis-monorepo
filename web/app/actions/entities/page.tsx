@@ -1,8 +1,9 @@
 import { gql } from 'graphql-tag';
 import { css, type Handle } from 'remix/component';
 
+import { pointOf } from '@highforthis/shared/areas';
+
 import { venueMapUrl } from '#/actions/venue-map.ts';
-import { pointOf } from '#/lib/areas.ts';
 import { FORMATS } from '#/lib/locales.ts';
 import { mapLibrary, mapWords } from '#/lib/maplibre-bundle.ts';
 import { mapsLink } from '#/lib/maps-link.ts';

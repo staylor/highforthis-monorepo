@@ -1,7 +1,7 @@
 import { gql } from 'graphql-tag';
 import { Cookie } from 'remix/headers';
 
-import type { MapTheme } from '@highforthis/shared/venue-map';
+import type { MapTheme } from '@highforthis/shared/map-style';
 
 import { makePicture } from '#/lib/pictures.ts';
 import { turns } from '#/lib/turns.ts';

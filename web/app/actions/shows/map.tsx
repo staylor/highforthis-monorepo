@@ -1,17 +1,23 @@
 import { gql } from 'graphql-tag';
 import { css, type Handle } from 'remix/component';
 
-import { showsMapPreviewUrls, type ShowsMapSnapshot } from '#/actions/shows-map.ts';
-import { areasOf, pointOf } from '#/lib/areas.ts';
+import {
+  areasOf,
+  pointOf,
+  showsMapSnapshot,
+  viewOf,
+  type MapBounds,
+} from '@highforthis/shared/areas';
+import { SHOWS_MAP_FRAMES, type MapView, type ShowsMapFrame } from '@highforthis/shared/shows-map';
+
+import { showsMapPreviewUrls } from '#/actions/shows-map.ts';
 import type { GraphQLClient } from '#/lib/graphql.ts';
 import { mapLibrary, mapWords } from '#/lib/maplibre-bundle.ts';
 import { everyPage } from '#/lib/paging.ts';
-import { viewOf } from '#/lib/shows-map-drawing.ts';
 import type { ShowsMapQuery } from '#/types/graphql.ts';
 import { getApp } from '#/ui/app-context.tsx';
 import { Link } from '#/ui/link.tsx';
 import { PageHeader } from '#/ui/page-header.tsx';
-import { SHOWS_MAP_FRAMES, type MapView, type ShowsMapFrame } from '#/ui/public/shows-map-pins.ts';
 import { ShowsMap, type MapVenue } from '#/ui/public/shows-map.tsx';
 import { cardGrid, text, textLink } from '#/ui/public/styles.ts';
 import { SectionHeader } from '#/ui/section-header.tsx';
@@ -74,19 +80,8 @@ export async function venuesWithShows(gql: GraphQLClient) {
 
 type VenueWithShows = Awaited<ReturnType<typeof venuesWithShows>>[number];
 
-/** What the preview is drawn from: its area, and the pins. There's none without a venue on the map. */
-export function showsMapSnapshot(venues: readonly VenueWithShows[]): ShowsMapSnapshot | undefined {
-  const bounds = areasOf(venues).find((area) => area.bounds)?.bounds;
-  if (!bounds) return undefined;
-  const pins = venues.flatMap((venue) => {
-    const point = pointOf(venue);
-    return point ? [{ ...point, shows: venue.shows.length, name: venue.name }] : [];
-  });
-  return { bounds, pins };
-}
-
 /** Where the map looks from to have an area in it, in each of its frames */
-const viewsOf = (bounds: [number, number, number, number]) =>
+const viewsOf = (bounds: MapBounds) =>
   Object.fromEntries(SHOWS_MAP_FRAMES.map((frame) => [frame, viewOf(bounds, frame)])) as Record<
     ShowsMapFrame,
     MapView

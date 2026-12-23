@@ -1,28 +1,18 @@
 import { createHash } from 'node:crypto';
 
-import type { MapTheme } from '@highforthis/shared/venue-map';
+import { viewOf, type ShowsMapSnapshot } from '@highforthis/shared/areas';
+import type { MapTheme } from '@highforthis/shared/map-style';
+import { SHOWS_MAP_FRAMES, type ShowsMapFrame } from '@highforthis/shared/shows-map';
 
 import { makePicture } from '#/lib/pictures.ts';
-import { viewOf, type MapBounds } from '#/lib/shows-map-drawing.ts';
 import { turns } from '#/lib/turns.ts';
 import { routes } from '#/routes.ts';
-import {
-  SHOWS_MAP_FRAMES,
-  type ShowsMapFrame,
-  type ShowsMapPin,
-} from '#/ui/public/shows-map-pins.ts';
 
 /** Part of a preview's URL, which it's kept under for good: another way of drawing has another. */
 const DRAWING = '2';
 // Light and dark × each of the frames, for the last few sets of shows
 const MAX_CACHED = 24;
 const drawing = turns(2);
-
-/** What a preview is drawn from */
-export interface ShowsMapSnapshot {
-  bounds: MapBounds;
-  pins: ShowsMapPin[];
-}
 
 const renderedMaps = new Map<string, Promise<Uint8Array>>();
 

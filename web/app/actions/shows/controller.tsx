@@ -3,6 +3,8 @@ import { css } from 'remix/component';
 import { createRedirectResponse } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
+import { showsMapSnapshot } from '@highforthis/shared/areas';
+import { SHOWS_MAP_FRAMES, showsMapFrames } from '@highforthis/shared/shows-map';
 import { calendarDate } from '@highforthis/shared/time';
 
 import {
@@ -30,7 +32,6 @@ import { Billing } from '#/ui/artist.tsx';
 import { Link } from '#/ui/link.tsx';
 import { PageHeader } from '#/ui/page-header.tsx';
 import { artistArtworkPicture, externalUrl } from '#/ui/public/media.ts';
-import { SHOWS_MAP_FRAMES, showsMapFrames } from '#/ui/public/shows-map-pins.ts';
 import { colorTransition, pinkButton, text } from '#/ui/public/styles.ts';
 import { ShowsNav } from '#/ui/shows/nav.tsx';
 import { Shows } from '#/ui/shows/shows.tsx';
@@ -52,7 +53,7 @@ import {
   showsHistoryQuery,
 } from './history.tsx';
 import { everyUpcomingShow } from './lists.ts';
-import { MapPage, showsMapSnapshot, venuesWithShows } from './map.tsx';
+import { MapPage, venuesWithShows } from './map.tsx';
 import { LEADERS, StatsPage, showStatsQuery } from './stats.tsx';
 
 const showQuery = gql`
