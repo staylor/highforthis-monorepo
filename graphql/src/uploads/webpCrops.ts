@@ -16,11 +16,17 @@ export function webpBeside(fileName: string): string | null {
 /** The width of the site's small tiles, at two pixels to a point */
 export const TILE_WIDTH = 220;
 
+const CROP_SUFFIX = /-\d+x\d+\.(?:jpe?g|png|gif|webp|avif)$/i;
+
 /**
- * The name of an upload's tile, from any of its crops' names. The site asks for it by this name
- * (web/app/ui/public/media.ts): it isn't in the media record, as only the site uses it.
+ * The name of an upload's tile, from any of its crops' names, or null when the file name is not a
+ * crop. The site asks for it by this name (web/app/ui/public/media.ts): it isn't in the media
+ * record, as only the site uses it.
  */
-export const tileName = (crop: string) => crop.replace(/-\d+x\d+\.\w+$/, `-${TILE_WIDTH}w.webp`);
+export function tileName(crop: string): string | null {
+  const name = crop.replace(CROP_SUFFIX, `-${TILE_WIDTH}w.webp`);
+  return name === crop ? null : name;
+}
 
 /** The crop an upload's tile is made from: the narrowest that's wide enough, if there is one. */
 export function tileSource<Crop extends { width: number }>(crops: readonly Crop[]) {

@@ -12,12 +12,18 @@ import { TILE_WIDTH, tileName, tileSource, toWebp, webpBeside } from '#/uploads/
 // It never changes a file or a record that's there, so it can be run again.
 
 const AT_ONCE = 4;
+const FETCH_TIMEOUT_MS = 30_000;
 const write = process.argv.includes('--write');
+
+if (!env.GCS_BUCKET) {
+  throw new Error('Set GCS_BUCKET to run webp-crops.');
+}
+const bucketName = env.GCS_BUCKET;
 
 const total = { made: 0, there: 0, failed: 0, before: 0, after: 0 };
 
 const urlOf = (name: string) =>
-  `https://storage.googleapis.com/${env.GCS_BUCKET}/${name.split('/').map(encodeURIComponent).join('/')}`;
+  `https://storage.googleapis.com/${bucketName}/${name.split('/').map(encodeURIComponent).join('/')}`;
 
 async function save(name: string, webp: Buffer) {
   const bucket = await getBucket();
@@ -29,7 +35,10 @@ async function save(name: string, webp: Buffer) {
 }
 
 async function convert({ source, name, width }: { source: string; name: string; width?: number }) {
-  const existing = await fetch(urlOf(name), { method: 'HEAD' });
+  const existing = await fetch(urlOf(name), {
+    method: 'HEAD',
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
   if (existing.ok) {
     total.there++;
     return;
@@ -38,7 +47,7 @@ async function convert({ source, name, width }: { source: string; name: string; 
   if (existing.status !== 403 && existing.status !== 404) {
     throw new Error(`HTTP ${existing.status} for ${name}`);
   }
-  const response = await fetch(urlOf(source));
+  const response = await fetch(urlOf(source), { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const crop = await response.bytes();
   const webp = await toWebp(crop, width);
@@ -70,10 +79,12 @@ try {
       const crop = tileSource(ofUpload);
       if (!crop) return [];
       const { destination, fileName } = crop;
+      const tile = tileName(fileName);
+      if (!tile) return [];
       return [
         {
           source: pathOf(destination, fileName),
-          name: pathOf(destination, tileName(fileName)),
+          name: pathOf(destination, tile),
           width: TILE_WIDTH,
         },
       ];
