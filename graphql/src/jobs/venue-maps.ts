@@ -1,3 +1,5 @@
+import { and, eq, isNull } from 'remix/data-table';
+
 import { VENUE_MAP_VERSION, venueMapPlace, venueMapRenderer } from '@highforthis/shared/venue-map';
 
 import db from '#/database/db.ts';
@@ -12,6 +14,15 @@ interface VenuePlace {
   latitude: number | null;
   longitude: number | null;
   mapPreviewPath: string | null;
+}
+
+/** Matches a venue row only while it is still at the coordinates that were prepared. */
+function atCoordinates(id: string, latitude: number | null, longitude: number | null) {
+  return and(
+    eq('id', id),
+    latitude === null ? isNull('latitude') : eq('latitude', latitude),
+    longitude === null ? isNull('longitude') : eq('longitude', longitude)
+  );
 }
 
 /** The folder of the previews at a venue's coordinates, as they're drawn now */
@@ -51,13 +62,16 @@ function enqueue(work: () => Promise<void>) {
 /** Saves the previews these venues are missing, and then where they are. */
 async function prepare(places: VenuePlace[], signal?: AbortSignal) {
   const missing = places.filter((venue) => currentPath(venue) !== venue.mapPreviewPath);
-  if (missing.length === 0) return;
-  const bucket = await getBucket();
-  const draw = venueMapRenderer();
+  if (missing.length === 0 || signal?.aborted) return;
+  const needsBucket = missing.some((venue) => currentPath(venue) !== null);
+  const bucket = needsBucket ? await getBucket() : undefined;
+  if (signal?.aborted) return;
+  const draw = needsBucket ? venueMapRenderer() : undefined;
   for (const { id, latitude, longitude } of missing) {
+    if (signal?.aborted) return;
     const path = currentPath({ latitude, longitude });
     try {
-      if (path && latitude !== null && longitude !== null) {
+      if (path && latitude !== null && longitude !== null && bucket && draw) {
         for (const theme of themes) {
           if (signal?.aborted) return;
           const file = bucket.file(`${path}/${theme}.webp`);
@@ -73,8 +87,12 @@ async function prepare(places: VenuePlace[], signal?: AbortSignal) {
           });
         }
       }
-      // It isn't an edit, so the venue's `updatedAt` stays
-      await db.update(venues, id, { mapPreviewPath: path }, { touch: false });
+      // Record only while the venue is still at these coordinates, and leave `updatedAt` alone
+      await db.updateMany(
+        venues,
+        { mapPreviewPath: path },
+        { where: atCoordinates(id, latitude, longitude), touch: false }
+      );
     } catch (error) {
       logger.warn({ err: error, venue: id, path }, 'Could not save venue map');
     }

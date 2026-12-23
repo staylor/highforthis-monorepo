@@ -1,3 +1,4 @@
+import { and, eq, isNull, type Predicate } from 'remix/data-table';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { venues } from '#/database/tables.ts';
@@ -9,23 +10,43 @@ import {
   prepareVenueMaps,
 } from '../venue-maps.ts';
 
-const { all, draw, find, getBucket, save, update } = vi.hoisted(() => ({
+const { all, draw, find, getBucket, save, updateMany } = vi.hoisted(() => ({
   all: vi.fn(),
   draw: vi.fn(),
   find: vi.fn(),
   getBucket: vi.fn(),
   save: vi.fn(),
-  update: vi.fn(),
+  updateMany: vi.fn(),
 }));
 
 vi.mock('#/database/db.ts', () => ({
-  default: { query: () => ({ select: () => ({ all }) }), find, update },
+  default: { query: () => ({ select: () => ({ all }) }), find, updateMany },
 }));
 vi.mock('#/uploads/adapter.ts', () => ({ getBucket }));
 vi.mock('@highforthis/shared/venue-map', async (original) => ({
   ...(await original<typeof import('@highforthis/shared/venue-map')>()),
   venueMapRenderer: () => draw,
 }));
+
+function matchesWhere(row: Record<string, unknown>, predicate: Predicate<string>): boolean {
+  if (predicate.type === 'logical' && predicate.operator === 'and') {
+    return predicate.predicates.every((child) => matchesWhere(row, child));
+  }
+  if (predicate.type === 'comparison' && predicate.operator === 'eq') {
+    return row[predicate.column] === predicate.value;
+  }
+  if (predicate.type === 'null' && predicate.operator === 'isNull') {
+    return row[predicate.column] === null;
+  }
+  return false;
+}
+
+function updatedIds() {
+  return updateMany.mock.calls.map(([, , options]) => {
+    const predicate = options.where as { predicates: { column: string; value: unknown }[] };
+    return predicate.predicates.find(({ column }) => column === 'id')?.value;
+  });
+}
 
 const path = 'maps/venue/v1/40.72000,-73.99000';
 const venue = { id: 'venue-1', latitude: 40.72, longitude: -73.99, mapPreviewPath: null };
@@ -89,9 +110,24 @@ describe('preparing venue maps', () => {
         },
       });
     }
-    expect(update.mock.calls).toEqual(
-      ['venue-1', 'venue-2'].map((id) => [venues, id, { mapPreviewPath: path }, { touch: false }])
-    );
+    expect(updateMany.mock.calls).toEqual([
+      [
+        venues,
+        { mapPreviewPath: path },
+        {
+          where: and(eq('id', 'venue-1'), eq('latitude', 40.72), eq('longitude', -73.99)),
+          touch: false,
+        },
+      ],
+      [
+        venues,
+        { mapPreviewPath: path },
+        {
+          where: and(eq('id', 'venue-2'), eq('latitude', 40.720001), eq('longitude', -73.99)),
+          touch: false,
+        },
+      ],
+    ]);
   });
 
   it('records previews that are in the bucket already without drawing them', async () => {
@@ -99,14 +135,14 @@ describe('preparing venue maps', () => {
     all.mockResolvedValue([venue]);
     await prepareMissingVenueMaps();
     expect(draw).not.toHaveBeenCalled();
-    expect(update).toHaveBeenCalledOnce();
+    expect(updateMany).toHaveBeenCalledOnce();
   });
 
   it('leaves storage alone when every venue has its previews', async () => {
     all.mockResolvedValue([saved, { ...venue, latitude: null, longitude: null }]);
     await prepareMissingVenueMaps();
     expect(getBucket).not.toHaveBeenCalled();
-    expect(update).not.toHaveBeenCalled();
+    expect(updateMany).not.toHaveBeenCalled();
   });
 
   it('records nothing for a venue that failed, carries on, and retries only what is missing', async () => {
@@ -114,37 +150,47 @@ describe('preparing venue maps', () => {
     all.mockResolvedValue([venue, other]);
     draw.mockResolvedValueOnce(bytes).mockRejectedValueOnce(new Error('No tiles'));
     await prepareMissingVenueMaps();
-    expect(update.mock.calls.map(([, id]) => id)).toEqual(['venue-2']);
+    expect(updatedIds()).toEqual(['venue-2']);
 
     draw.mockClear();
     all.mockResolvedValue([venue]);
     await prepareMissingVenueMaps();
     expect(draw.mock.calls).toEqual([[40.72, -73.99, 'dark']]);
-    expect(update.mock.calls.map(([, id]) => id)).toEqual(['venue-2', 'venue-1']);
+    expect(updatedIds()).toEqual(['venue-2', 'venue-1']);
   });
 
   it('draws the new place of a venue that moved, and forgets the old when it has none', async () => {
     find.mockResolvedValueOnce({ ...saved, latitude: 40.75 });
     await prepareVenueMaps('venue-1');
     const moved = 'maps/venue/v1/40.75000,-73.99000';
-    expect(update).toHaveBeenLastCalledWith(
+    expect(updateMany).toHaveBeenLastCalledWith(
       venues,
-      'venue-1',
       { mapPreviewPath: moved },
-      { touch: false }
+      {
+        where: and(eq('id', 'venue-1'), eq('latitude', 40.75), eq('longitude', -73.99)),
+        touch: false,
+      }
     );
+    getBucket.mockClear();
     find.mockResolvedValueOnce({ ...saved, latitude: null });
     await prepareVenueMaps('venue-1');
-    expect(update.mock.lastCall?.[2]).toEqual({ mapPreviewPath: null });
+    expect(getBucket).not.toHaveBeenCalled();
+    expect(updateMany).toHaveBeenLastCalledWith(
+      venues,
+      { mapPreviewPath: null },
+      { where: and(eq('id', 'venue-1'), isNull('latitude'), eq('longitude', -73.99)), touch: false }
+    );
     expect(draw).toHaveBeenCalledTimes(2);
   });
 
-  it('ends with the right place when a venue moves back while its map is drawn', async () => {
+  it('keeps the original path without overwriting when a venue moves back while its map is drawn', async () => {
     files = new Set([`${path}/light.webp`, `${path}/dark.webp`]);
     let row = { ...saved, latitude: 40.75 };
     find.mockImplementation(async () => row);
-    update.mockImplementation(async (_table, _id, changes) => {
-      row = { ...row, ...changes };
+    updateMany.mockImplementation(async (_table, changes, { where }) => {
+      if (matchesWhere(row, where)) {
+        row = { ...row, ...changes };
+      }
     });
     draw.mockImplementationOnce(async () => {
       row = { ...row, latitude: 40.72 };
@@ -152,6 +198,8 @@ describe('preparing venue maps', () => {
       return bytes;
     });
     await prepareVenueMaps('venue-1');
+    // The stale render never overwrote the row's path, even before the second queued run settles
+    expect(mapPreviewPath(row)).toBe(path);
     await pendingVenueMaps();
     expect(mapPreviewPath(row)).toBe(path);
   });
@@ -165,7 +213,16 @@ describe('preparing venue maps', () => {
     });
     await prepareMissingVenueMaps(stop.signal);
     expect(draw).toHaveBeenCalledOnce();
-    expect(update).not.toHaveBeenCalled();
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it('skips storage and database updates when already aborted', async () => {
+    const stop = new AbortController();
+    stop.abort();
+    all.mockResolvedValue([venue, { ...saved, id: 'venue-2', latitude: null }]);
+    await prepareMissingVenueMaps(stop.signal);
+    expect(getBucket).not.toHaveBeenCalled();
+    expect(updateMany).not.toHaveBeenCalled();
   });
 
   it("doesn't publish a venue saved in development", async () => {
