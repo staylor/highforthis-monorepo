@@ -10,8 +10,8 @@ import { graphqlFetch } from './graphql.ts';
  */
 export const newFields = `{
   __typename
-  venue(slug: "") @skip(if: true) {
-    mapPreviewPath
+  video(slug: "") @skip(if: true) {
+    posterPath
   }
 }`;
 

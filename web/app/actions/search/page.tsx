@@ -141,6 +141,7 @@ export const searchQuery = gql`
           cursor
           node {
             id
+            posterPath
             slug
             title
             thumbnails {
@@ -308,12 +309,7 @@ function ResultList(handle: Handle<{ kind: Kind; results: Results }>) {
           href={pages.video.href({ slug: node.slug })}
           title={node.title}
           picture={
-            <img
-              alt=""
-              loading="lazy"
-              mix={frame}
-              {...videoPicture(node.thumbnails, false, '5.5rem')}
-            />
+            <img alt="" loading="lazy" mix={frame} {...videoPicture(node, false, '5.5rem')} />
           }
         />
       )),

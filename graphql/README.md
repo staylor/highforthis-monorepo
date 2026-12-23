@@ -125,7 +125,7 @@ Every four hours, after the YouTube import (`src/jobs/youtube.ts`), `src/jobs/vi
 
 A folder is `posters/v<version>/<YouTube ID>/<shape>/<picture>-<ETag>/`, with a WebP for each width. The shape is `upright` for a video that's 9:16 or narrower, and otherwise `wide-` and the video's width over its height, such as `wide-1.78`. A poster is the middle of YouTube's picture in the video's own shape, without the black bars or blurred sides around it. The images are immutable: a replaced picture gets a folder of its own. Bump `VERSION` in `video-posters.ts` when changing how they're made.
 
-GraphQL answers null for a video without a poster, or whose posters are of another YouTube ID or shape.
+GraphQL answers null for a video without a poster, or whose posters are of another YouTube ID or shape, and [web](../web/README.md) shows YouTube's own picture. The apps always do.
 
 ## Search
 

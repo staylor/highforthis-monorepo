@@ -50,7 +50,6 @@ import { firstPicture, VIDEOS_PER_PAGE } from '#/ui/videos.tsx';
 import { ArtistPage, artistQuery, VenuePage, venueQuery } from './entities/page.tsx';
 import { HomePage, homeQuery } from './home/page.tsx';
 import {
-  imageCacheControl,
   IMMUTABLE_CACHE_CONTROL,
   loadCrop,
   parseCropPath,
@@ -403,9 +402,8 @@ export default createController(routes, {
         }
         const site = siteUrl(context, await loadRootData(context));
         const description = context.t('videos.watch', { title: video.title });
-        const { thumbnails, aspectRatio } = video;
-        const preload = videoPicture(thumbnails, true, videoPageSizes(aspectRatio), aspectRatio);
-        const mobileThumb = videoPicture(thumbnails, false, undefined, aspectRatio).src;
+        const preload = videoPicture(video, true, videoPageSizes(video.aspectRatio));
+        const mobileThumb = videoPicture(video).src;
         if (mobileThumb && mobileThumb !== preload.src) warmOptimizedImage(mobileThumb);
         return renderPage(context, <VideoPage video={video} />, {
           title: video.title,
@@ -601,7 +599,7 @@ export default createController(routes, {
         }
         return new Response(Buffer.from(picture.bytes), {
           headers: {
-            'Cache-Control': target ? imageCacheControl(target) : IMMUTABLE_CACHE_CONTROL,
+            'Cache-Control': IMMUTABLE_CACHE_CONTROL,
             'Content-Length': String(picture.bytes.byteLength),
             'Content-Type': picture.type,
           },

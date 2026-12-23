@@ -3,20 +3,8 @@ export const ALLOWED_IMAGE_WIDTHS = new Set([
   44, 64, 80, 96, 160, 176, 220, 300, 320, 440, 450, 480, 525, 600, 640, 960, 1280,
 ]);
 
-// The widest is all there is of an upright video in YouTube's widest picture
-const UPRIGHT_WIDTHS = [260, 320, 400];
-
-/**
- * The YouTube pictures it accepts, each at its own width, and the upright middle of the widest a
- * video has.
- */
-export const youtubeWidths = new Map([
-  ['mqdefault', [320]],
-  ['hqdefault', [480]],
-  ['sddefault', [640]],
-  ['maxresdefault', [1280]],
-  ['upright', UPRIGHT_WIDTHS],
-]);
+/** The widths the CMS saves of a video's poster, by its shape (graphql/src/jobs/video-posters.ts) */
+const POSTER_WIDTHS = { wide: [320, 480, 640, 1280], upright: [260, 320, 400] };
 
 /** The public mount for relative upload paths, also compiled into the post editor's browser module. */
 export const uploadsBase = () =>
@@ -35,15 +23,21 @@ export function uploadUrl(destination: string, fileName: string, site?: string) 
 /** A crop's file name, which ends with the size it was asked for (`-640x0.jpg`), or a tile's */
 const cropFile = /-(?:\d+x\d+|\d+w)\.(?:jpe?g|png|gif|webp|avif)$/i;
 
+/** A stored WebP or AVIF as the site sends it, from this origin (`/img/u/` in actions/image.ts). */
+const storedUrl = (destination: string, fileName: string) =>
+  /^https?:\/\//.test(uploadsBase())
+    ? `/img/u/${uploadPath(destination, fileName)}`
+    : uploadUrl(destination, fileName);
+
 /**
- * A crop as the site sends it, from this origin (`/img/u/` in actions/image.ts). The CMS makes
- * crops in WebP, or AVIF from an AVIF. Beside an older one, which kept its upload's format, there's
- * a WebP of the same name (graphql/src/uploads/webpCrops.ts). A picture with no crops is sent as it
- * was uploaded, and so is everything from a relative mount.
+ * A crop as the site sends it. The CMS makes crops in WebP, or AVIF from an AVIF. Beside an older
+ * one, which kept its upload's format, there's a WebP of the same name
+ * (graphql/src/uploads/webpCrops.ts). A picture with no crops is sent as it was uploaded, and so is
+ * everything from a relative mount.
  */
 export const uploadImageUrl = (destination: string, fileName: string) =>
   cropFile.test(fileName) && /^https?:\/\//.test(uploadsBase())
-    ? `/img/u/${uploadPath(destination, fileName.replace(/\.(?:jpe?g|png|gif)$/i, '.webp'))}`
+    ? storedUrl(destination, fileName.replace(/\.(?:jpe?g|png|gif)$/i, '.webp'))
     : uploadUrl(destination, fileName);
 
 /** The width of the tile the CMS makes of each upload (graphql/src/uploads/webpCrops.ts) */
@@ -67,15 +61,6 @@ export function uploadPictureUrl(
   );
 }
 
-const youtubeThumbnail = /^https:\/\/i\.ytimg\.com\/vi\/([A-Za-z0-9_-]{11})\/(\w+)\.jpg$/;
-
-/** Rewrites a YouTube thumbnail URL to the same-origin WebP optimizer when its ID/variant match. */
-function youtubeOptimizedUrl(url: string) {
-  const [, id, variant] = youtubeThumbnail.exec(url) ?? ['', '', ''];
-  const [width] = youtubeWidths.get(variant) ?? [];
-  return width ? `/img/yt/${id}/${variant}/${width}.webp` : url;
-}
-
 /**
  * The thumbnail to show for a video: the widest of the sizes that fit a grid, or, for a video on
  * its own page (`large`), the widest there is.
@@ -89,41 +74,29 @@ export const findThumbnail = <T extends { width: number }>(
     .find(Boolean);
 
 /**
- * A video's picture, as an `<img>` asks for it: every width YouTube gave us (`srcset` + `sizes`)
- * served same-origin as WebP so phones load the 320–640px frame that fits while wider Retina
- * screens still get 1280px. In a box of the video's own shape (`aspectRatio`), an upright one has
- * only the middle of YouTube's wide frame.
+ * A video's picture, as an `<img>` asks for it: its saved poster, in the video's own shape, at
+ * every width. A video just added has none for a few minutes. Until then it's YouTube's thumbnail,
+ * which has black bars or blurred sides around some videos, for the page's box to cut off.
  */
-export function videoPicture<T extends { url: string; width: number }>(
-  thumbnails: readonly T[],
+export function videoPicture(
+  {
+    posterPath,
+    thumbnails,
+  }: { posterPath?: string | null; thumbnails: readonly { url: string; width: number }[] },
   large = false,
-  sizes?: string,
-  aspectRatio?: number | null
+  sizes?: string
 ): { src?: string; srcset?: string; sizes?: string } {
-  const picture = findThumbnail(thumbnails, large);
-  if (!picture) {
-    return {};
+  if (!posterPath) {
+    return { src: findThumbnail(thumbnails, large)?.url };
   }
-  const [, id] = youtubeThumbnail.exec(picture.url) ?? [];
-  if (id && fillsPhone(aspectRatio)) {
-    const upright = (width: number) => `/img/yt/${id}/upright/${width}.webp`;
-    return {
-      src: upright(400),
-      srcset: UPRIGHT_WIDTHS.map((width) => `${upright(width)} ${width}w`).join(', '),
-      sizes,
-    };
-  }
-  const candidates = [320, 480, 640, 1280]
-    .map((width) => thumbnails.find((t) => t.width === width))
-    .filter((t): t is T => Boolean(t));
-  const srcset =
-    candidates.length > 1
-      ? candidates.map((t) => `${youtubeOptimizedUrl(t.url)} ${t.width}w`).join(', ')
-      : undefined;
+  const upright = posterPath.includes('/upright/');
+  const poster = (width: number) => storedUrl(posterPath, `${width}.webp`);
   return {
-    src: youtubeOptimizedUrl(picture.url),
-    srcset,
-    sizes: srcset ? sizes : undefined,
+    src: poster(upright ? 400 : large ? 1280 : 640),
+    srcset: POSTER_WIDTHS[upright ? 'upright' : 'wide']
+      .map((width) => `${poster(width)} ${width}w`)
+      .join(', '),
+    sizes,
   };
 }
 

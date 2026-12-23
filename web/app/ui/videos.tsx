@@ -33,6 +33,7 @@ export const videoFragment = gql`
     id
     aspectRatio
     dataId
+    posterPath
     slug
     title
     thumbnails {
@@ -94,12 +95,9 @@ export function Video(
         aspectRatio={video.aspectRatio}
         priority={!embed}
         {...videoPicture(
-          video.thumbnails,
+          video,
           !embed,
-          embed
-            ? '(min-width: 43rem) 40rem, calc(100vw - 3rem)'
-            : videoPageSizes(video.aspectRatio),
-          video.aspectRatio
+          embed ? '(min-width: 43rem) 40rem, calc(100vw - 3rem)' : videoPageSizes(video.aspectRatio)
         )}
       />
     );
@@ -220,8 +218,8 @@ const posterCell = css({
   },
 });
 
-const tilePicture = ({ thumbnails, aspectRatio }: Video_VideoFragment) =>
-  videoPicture(thumbnails, false, videoTileSizes(aspectRatio), aspectRatio);
+const tilePicture = (video: Video_VideoFragment) =>
+  videoPicture(video, false, videoTileSizes(video.aspectRatio));
 
 /** The first picture of a grid of videos, for its page to preload. */
 export function firstPicture(edges: NonNullable<Videos_VideosFragment['videos']>['edges']) {

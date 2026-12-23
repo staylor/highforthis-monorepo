@@ -13,13 +13,7 @@ import {
 } from './image.ts';
 
 describe('parseImagePath', () => {
-  it('accepts allowlisted YouTube, Apple Music, and watch image paths', () => {
-    assert.deepEqual(parseImagePath('/img/yt/nfwphs2wlBQ/sddefault/640.webp'), {
-      kind: 'yt',
-      id: 'nfwphs2wlBQ',
-      variant: 'sddefault',
-      width: 640,
-    });
+  it('accepts allowlisted Apple Music and watch image paths', () => {
     assert.deepEqual(
       parseImagePath('/img/am/is1-ssl/600/image/thumb/Music115/v4/64/600x600bb.webp'),
       {
@@ -36,17 +30,9 @@ describe('parseImagePath', () => {
     });
   });
 
-  it('accepts every picture of videos, artists and albums that pages ask for', () => {
-    const thumbnails = [
-      { url: 'https://i.ytimg.com/vi/nfwphs2wlBQ/mqdefault.jpg', width: 320 },
-      { url: 'https://i.ytimg.com/vi/nfwphs2wlBQ/hqdefault.jpg', width: 480 },
-      { url: 'https://i.ytimg.com/vi/nfwphs2wlBQ/sddefault.jpg', width: 640 },
-      { url: 'https://i.ytimg.com/vi/nfwphs2wlBQ/maxresdefault.jpg', width: 1280 },
-    ];
+  it('accepts every picture of artists and albums that pages ask for', () => {
     const artwork = 'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/64/cover.jpg';
     for (const { srcset } of [
-      videoPicture(thumbnails, false, '100vw'),
-      videoPicture(thumbnails, false, '100vw', 9 / 16),
       artistArtworkPicture(`${artwork}/{w}x{h}bb.jpg`),
       albumCoverPicture(`${artwork}/600x600bb.jpg`),
     ]) {
@@ -59,15 +45,8 @@ describe('parseImagePath', () => {
     }
   });
 
-  it('rejects disallowed hosts, widths, variants, traversal, and non-image paths', () => {
+  it('rejects disallowed hosts, widths, traversal, and non-image paths', () => {
     for (const bad of [
-      '/img/yt/short/sddefault/640.webp',
-      '/img/yt/nfwphs2wlBQ/custom/640.webp',
-      '/img/yt/nfwphs2wlBQ/sddefault/9999.webp',
-      '/img/yt/nfwphs2wlBQ/sddefault/320.webp',
-      '/img/yt/nfwphs2wlBQ/sddefault/0640.webp',
-      '/img/yt/nfwphs2wlBQ/maxresdefault/400.webp',
-      '/img/yt/nfwphs2wlBQ/upright/640.webp',
       '/img/am/evil.com/600/image/thumb/600x600bb.webp',
       '/img/am/is1-ssl/600/image/thumb/../600x600bb.webp',
       '/img/am/is1-ssl/600/other/600x600bb.webp',
@@ -98,6 +77,13 @@ describe('parseCropPath', () => {
     assert.equal(parseCropPath('/img/u/2024/03/a-640x0.avif'), '2024/03/a-640x0.avif');
     assert.equal(parseCropPath('/img/u/2024/03/a-640x0.WEBP'), '2024/03/a-640x0.WEBP');
     assert.equal(parseCropPath('/img/u/2024/03/a-640x0.AVIF'), '2024/03/a-640x0.AVIF');
+    for (const shape of ['wide-1.78', 'upright']) {
+      const posterPath = `posters/v1/nfwphs2wlBQ/${shape}/maxresdefault-1797531467`;
+      const { src, srcset } = videoPicture({ posterPath, thumbnails: [] });
+      for (const poster of [src!, ...srcset!.split(', ').map((source) => source.split(' ')[0])]) {
+        assert.ok(parseCropPath(poster)?.startsWith(`${posterPath}/`), poster);
+      }
+    }
     for (const bad of [
       '/img/u/2024/03/a.jpg',
       '/img/u/2024/03/episode.mp3',
@@ -215,56 +201,6 @@ describe('renderOptimizedImage', () => {
     assert.equal(fetches, 1);
   });
 
-  it("cuts an upright video from the middle of YouTube's widest picture", async (t) => {
-    const makeFrame = async (width: number, height: number) => {
-      const middle = {
-        create: {
-          width: Math.round((height * 9) / 16),
-          height,
-          channels: 3 as const,
-          background: '#fff',
-        },
-      };
-      return sharp({ create: { width, height, channels: 3, background: '#000' } })
-        .composite([{ input: await sharp(middle).png().toBuffer() }])
-        .png()
-        .toBuffer();
-    };
-    const frames = {
-      sddefault: await makeFrame(640, 480),
-      hqdefault: await makeFrame(480, 360),
-      mqdefault: await makeFrame(320, 180),
-    };
-    let fallback: keyof typeof frames = 'sddefault';
-    t.mock.method(globalThis, 'fetch', async (url: string) =>
-      url.includes(`/${fallback}.`)
-        ? new Response(new Uint8Array(frames[fallback]), {
-            headers: { 'content-type': 'image/png' },
-          })
-        : new Response('missing', { status: 404 })
-    );
-    // On smaller fallbacks, wider requests still keep the 5:9 crop instead of pulling in the sides
-    for (const [variant, id, requested, expected] of [
-      ['sddefault', 'nfwphs2wlBQ', 260, [260, 468]],
-      ['sddefault', 'nfwphs2wlBQ', 320, [266, 480]],
-      ['sddefault', 'nfwphs2wlBQ', 400, [266, 480]],
-      ['hqdefault', 'nfwphs2wlBR', 260, [200, 360]],
-      ['hqdefault', 'nfwphs2wlBR', 400, [200, 360]],
-      ['mqdefault', 'nfwphs2wlBS', 400, [100, 180]],
-    ] as const) {
-      fallback = variant;
-      const target = parseImagePath(`/img/yt/${id}/upright/${requested}.webp`)!;
-      const picture = sharp((await renderOptimizedImage(target))!);
-      const { width, height } = await picture.metadata();
-      assert.deepEqual([width, height], expected, `${variant} ${requested}`);
-      const { channels } = await picture.stats();
-      assert.ok(
-        channels.every(({ mean }) => mean > 250),
-        `${variant} ${requested}`
-      );
-    }
-  });
-
   it('stops reading an oversized stream without a Content-Length header', async (t) => {
     let cancelled = false;
     let sent = 0;
@@ -297,15 +233,15 @@ describe('renderOptimizedImage', () => {
     const waiting = Array.from({ length: 110 }, (_, at) =>
       renderOptimizedImage(parseImagePath(`/img/jpeg/640/2026/12/waiting-${at}.jpg`)!)
     );
-    const video = parseImagePath('/img/yt/nfwphs2wlBQ/hqdefault/480.webp')!;
-    await assert.rejects(renderOptimizedImage(video), (error: unknown) => {
+    const artwork = parseImagePath('/img/am/is1-ssl/300/image/thumb/busy/300x300bb.webp')!;
+    await assert.rejects(renderOptimizedImage(artwork), (error: unknown) => {
       assert.ok(error instanceof UseOriginal);
-      assert.equal(error.url, 'https://i.ytimg.com/vi/nfwphs2wlBQ/hqdefault.jpg');
+      assert.equal(error.url, 'https://is1-ssl.mzstatic.com/image/thumb/busy/300x300bb.webp');
       return true;
     });
     answer();
     await Promise.all(waiting);
-    assert.equal(await renderOptimizedImage(video), null);
+    assert.equal(await renderOptimizedImage(artwork), null);
   });
 
   it('returns null for a missing file and rejects other upstream failures', async (t) => {

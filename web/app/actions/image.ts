@@ -2,18 +2,16 @@ import { createHash } from 'node:crypto';
 
 import { makePicture } from '#/lib/pictures.ts';
 import { turns } from '#/lib/turns.ts';
-import { ALLOWED_IMAGE_WIDTHS, uploadsBase, youtubeWidths } from '#/ui/public/media.ts';
+import { ALLOWED_IMAGE_WIDTHS, uploadsBase } from '#/ui/public/media.ts';
 
-// Serves the site's pictures from its own origin. The CMS's crops are sent as they're stored.
-// YouTube thumbnails and Apple Music artwork are made into smaller WebP first. Serving the images
-// from the same origin lets LCP images avoid cross-origin TLS handshakes, short upstream TTLs, and
+// Serves the site's pictures from its own origin. The CMS's crops and video posters are sent as
+// they're stored. Apple Music artwork is made into smaller WebP first. Serving the images from the
+// same origin lets LCP images avoid cross-origin TLS handshakes, short upstream TTLs, and
 // oversized/legacy JPEG/PNG payloads.
 
 const MAX_CACHE_BYTES = 16 * 1024 * 1024;
 const MAX_UPSTREAM_BYTES = 10 * 1024 * 1024;
 const FETCH_TIMEOUT_MS = 10_000;
-// A channel can replace a video's thumbnail without changing the video ID or file name.
-const THUMBNAIL_TTL_SECONDS = 24 * 60 * 60;
 export const IMMUTABLE_CACHE_CONTROL = 'public, max-age=31536000, immutable';
 const optimizing = turns(4);
 // Each crop can take up to 10 MiB while it downloads. Keep those reads separate from resizes.
@@ -27,11 +25,10 @@ export interface StoredPicture {
   type: string;
 }
 
-const cache = new Map<string, StoredPicture & { expiresAt: number }>();
+const cache = new Map<string, StoredPicture>();
 const pending = new Map<string, Promise<StoredPicture | null>>();
 let cachedBytes = 0;
 
-const YT_PATH = /^\/img\/yt\/([A-Za-z0-9_-]{11})\/([a-z]+)\/([1-9]\d*)\.webp$/;
 // Apple sends the size in the file's name, so that has to be the width asked for
 const AM_PATH =
   /^\/img\/am\/(is[1-5]-ssl)\/([1-9]\d*)\/(image\/thumb\/(?:[A-Za-z0-9_.,%-]+\/)*\2x\2(?!\d)[A-Za-z0-9_.,%-]*\.webp)$/;
@@ -41,7 +38,6 @@ const CROP_PATH = /^\/img\/u\/(.+\.(?:webp|avif))$/i;
 const CROP_TYPES = new Set(['image/webp', 'image/avif']);
 
 export type ImageTarget =
-  | { kind: 'yt'; id: string; variant: string; width: number }
   | { kind: 'am'; host: string; width: number; path: string }
   | { kind: 'jpeg'; width: number; path: string };
 
@@ -61,17 +57,10 @@ function isSafeRelativePath(raw: string): boolean {
 /** Parses and validates a `/img/...` pathname into a strictly allowlisted upstream target. */
 export function parseImagePath(pathname: string): ImageTarget | null {
   const target = matchTarget(pathname);
-  return target && (target.kind === 'yt' || ALLOWED_IMAGE_WIDTHS.has(target.width)) ? target : null;
+  return target && ALLOWED_IMAGE_WIDTHS.has(target.width) ? target : null;
 }
 
 function matchTarget(pathname: string): ImageTarget | null {
-  const yt = YT_PATH.exec(pathname);
-  if (yt) {
-    const [, id, variant, width] = yt;
-    return youtubeWidths.get(variant)?.includes(Number(width))
-      ? { kind: 'yt', id, variant, width: Number(width) }
-      : null;
-  }
   const am = AM_PATH.exec(pathname);
   if (am) {
     const [, host, width, path] = am;
@@ -96,35 +85,16 @@ function mediaType(header: string | null): string {
   return (header ?? '').split(';', 1)[0].trim().toLowerCase();
 }
 
-function upstreamUrls(target: ImageTarget): string[] {
-  if (target.kind === 'yt') {
-    const variants =
-      target.variant === 'upright'
-        ? ['maxresdefault', 'sddefault', 'hqdefault', 'mqdefault']
-        : [target.variant];
-    return variants.flatMap((variant) => [
-      `https://i.ytimg.com/vi_webp/${target.id}/${variant}.webp`,
-      `https://i.ytimg.com/vi/${target.id}/${variant}.jpg`,
-    ]);
-  }
-  if (target.kind === 'am') {
-    return [`https://${target.host}.mzstatic.com/${target.path}`];
-  }
-  const url = bucketUrl(target.path);
-  return url ? [url] : [];
-}
+const upstreamUrl = (target: ImageTarget) =>
+  target.kind === 'am'
+    ? `https://${target.host}.mzstatic.com/${target.path}`
+    : bucketUrl(target.path);
 
 function cacheKey(target: ImageTarget | { kind: 'crop'; path: string }): string {
   return createHash('sha256').update(JSON.stringify(target)).digest('base64url');
 }
 
-export function imageCacheControl(target: ImageTarget) {
-  return target.kind === 'yt'
-    ? `public, max-age=${THUMBNAIL_TTL_SECONDS}`
-    : IMMUTABLE_CACHE_CONTROL;
-}
-
-function remember(key: string, picture: StoredPicture, ttlSeconds?: number) {
+function remember(key: string, picture: StoredPicture) {
   const { bytes } = picture;
   if (bytes.byteLength > MAX_CACHE_BYTES) return;
   for (const [oldest, entry] of cache) {
@@ -132,21 +102,17 @@ function remember(key: string, picture: StoredPicture, ttlSeconds?: number) {
     cachedBytes -= entry.bytes.byteLength;
     cache.delete(oldest);
   }
-  const expiresAt = ttlSeconds ? Date.now() + ttlSeconds * 1000 : Infinity;
-  cache.set(key, { ...picture, expiresAt });
+  cache.set(key, picture);
   cachedBytes += bytes.byteLength;
 }
 
 function getCached(key: string): StoredPicture | undefined {
   const entry = cache.get(key);
   if (!entry) return undefined;
+  // To the end of the line for making room
   cache.delete(key);
-  if (entry.expiresAt <= Date.now()) {
-    cachedBytes -= entry.bytes.byteLength;
-    return undefined;
-  }
   cache.set(key, entry);
-  return { bytes: entry.bytes, type: entry.type };
+  return entry;
 }
 
 /** Thrown for a picture that's too large to serve through here, or when too many are waiting. */
@@ -241,20 +207,12 @@ export async function loadCrop(path: string): Promise<StoredPicture | null> {
 }
 
 async function optimizeTarget(target: ImageTarget): Promise<StoredPicture | null> {
-  const urls = upstreamUrls(target);
-  if (urls.length === 0) return null;
-
-  let source: Uint8Array | null = null;
-  for (const url of urls) {
-    source = await fetchImageBytes(url, target.kind);
-    if (source) break;
-  }
+  const url = upstreamUrl(target);
+  const source = url && (await fetchImageBytes(url, target.kind));
   if (!source) return null;
 
   const { width } = target;
-  // Narrower than 9:16 by a hair, which leaves out the edge of YouTube's blurred sides
-  const height = target.kind === 'yt' && target.variant === 'upright' ? (width * 9) / 5 : undefined;
-  const bytes = await makePicture('resize', source, { width, height }, target.kind === 'jpeg');
+  const bytes = await makePicture('resize', source, { width }, target.kind === 'jpeg');
   return { bytes, type: target.kind === 'jpeg' ? 'image/jpeg' : 'image/webp' };
 }
 
@@ -266,13 +224,12 @@ export async function renderOptimizedImage(target: ImageTarget): Promise<Uint8Ar
 
   let inflight = pending.get(key);
   if (!inflight) {
-    const original = upstreamUrls(target).at(-1);
+    const original = upstreamUrl(target);
     if (original && pending.size >= MAX_PENDING) throw new UseOriginal(original);
-    const ttl = target.kind === 'yt' ? THUMBNAIL_TTL_SECONDS : undefined;
     inflight = optimizing
       .take(() => optimizeTarget(target))
       .then((picture) => {
-        if (picture) remember(key, picture, ttl);
+        if (picture) remember(key, picture);
         return picture;
       })
       .finally(() => pending.delete(key));

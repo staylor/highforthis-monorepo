@@ -31,7 +31,15 @@ it('keeps the player visible when rotation hides its poster in the home preview'
     const id = String(index);
     return {
       cursor: id,
-      node: { id, dataId: id, slug: id, title: id, thumbnails: [], aspectRatio: 3 / 4 },
+      node: {
+        id,
+        dataId: id,
+        slug: id,
+        title: id,
+        thumbnails: [],
+        posterPath: null,
+        aspectRatio: 3 / 4,
+      },
     };
   });
   const view = render(

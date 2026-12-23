@@ -23,7 +23,8 @@ const UPRIGHT = 9 / 16;
 const WIDE = 16 / 9;
 const onePage = { hasNextPage: false, hasPreviousPage: false };
 
-const youtubeId = (id: string) => `video-${id.padStart(5, '0')}`;
+const posterOf = (id: string, shape: 'upright' | 'wide-1.78') =>
+  `posters/v1/youtube-${id}/${shape}/maxresdefault-0`;
 
 // A video YouTube hasn't said the shape of, unless it's given one
 const video = (id: string, aspectRatio: number | null = null): Connection['edges'][number] => ({
@@ -34,13 +35,10 @@ const video = (id: string, aspectRatio: number | null = null): Connection['edges
     slug: `video-${id}`,
     title: `Video ${id}`,
     aspectRatio,
+    posterPath: posterOf(id, aspectRatio === UPRIGHT ? 'upright' : 'wide-1.78'),
     thumbnails: [
-      { height: 480, url: `https://i.ytimg.com/vi/${youtubeId(id)}/sddefault.jpg`, width: 640 },
-      {
-        height: 720,
-        url: `https://i.ytimg.com/vi/${youtubeId(id)}/maxresdefault.jpg`,
-        width: 1280,
-      },
+      { height: 480, url: `https://i.ytimg.com/vi/youtube-${id}/sddefault.jpg`, width: 640 },
+      { height: 720, url: `https://i.ytimg.com/vi/youtube-${id}/maxresdefault.jpg`, width: 1280 },
     ],
   },
 });
@@ -171,14 +169,13 @@ describe('Videos', () => {
 
   it('asks for each picture at the size of a tile, and sharper for a sharper screen', async () => {
     const [first, second] = cells(await render([video('1', WIDE), video('2', UPRIGHT)]));
-    const wide = '/img/yt/video-00001';
+    const wide = `/img/u/${posterOf('1', 'wide-1.78')}`;
     assert.ok(
       first.inside.includes(
-        `<img src="${wide}/sddefault/640.webp" srcset="${wide}/sddefault/640.webp 640w, ${wide}/maxresdefault/1280.webp 1280w" sizes="(min-width: 64rem) 25rem, `
+        `<img src="${wide}/640.webp" srcset="${wide}/320.webp 320w, ${wide}/480.webp 480w, ${wide}/640.webp 640w, ${wide}/1280.webp 1280w" sizes="(min-width: 64rem) 25rem, `
       )
     );
-    // Only the middle of YouTube's wide picture has the upright video in it
-    const middle = '/img/yt/video-00002/upright';
+    const middle = `/img/u/${posterOf('2', 'upright')}`;
     assert.ok(
       second.inside.includes(
         `<img src="${middle}/400.webp" srcset="${middle}/260.webp 260w, ${middle}/320.webp 320w, ${middle}/400.webp 400w" sizes="(min-width: 64rem) 13rem, `
@@ -186,12 +183,14 @@ describe('Videos', () => {
     );
   });
 
-  it('asks for the whole picture of a video between upright and square', async () => {
-    const [first] = cells(await render([video('1', 3 / 4)]));
+  it("has YouTube's own picture of a video whose poster isn't saved yet", async () => {
+    const { node, cursor } = video('1', UPRIGHT);
+    const [first] = cells(await render([{ cursor, node: { ...node, posterPath: null } }]));
     assert.match(
       first.inside,
-      /srcset="[^"]*640w, [^"]*1280w" sizes="\(min-width: 64rem\) 25rem, /
+      /<img src="https:\/\/i\.ytimg\.com\/vi\/youtube-1\/sddefault\.jpg" /
     );
+    assert.doesNotMatch(first.inside, /srcset|sizes=/);
   });
 
   it("loads the pictures in a page's first row with the page, and the rest later", async () => {
