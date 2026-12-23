@@ -14,7 +14,7 @@ import { Link } from '#/ui/link.tsx';
 import { pinkButton, quietButton } from '#/ui/public/styles.ts';
 
 import { Document, type ImagePreload, type PageMeta } from './document.tsx';
-import { warmOptimizedImage } from './image.ts';
+import { warmCrop } from './image.ts';
 
 const SITE_TITLE = 'High for This';
 const SITE_TAGLINE = 'Music as it happens.';
@@ -113,7 +113,7 @@ interface PageOptions {
   noindex?: boolean;
   /** What the page is about, in schema.org's terms. */
   data?: Thing[];
-  /** Its pictures above the fold: preloaded, once the server has started on the ones it makes. */
+  /** Its pictures above the fold: preloaded, once the server has started to load its own. */
   preloads?: (ImagePreload | undefined)[];
   layout?: 'app' | 'bare';
   status?: number;
@@ -158,7 +158,7 @@ const reusable = { 'Cache-Control': 'private, max-age=30', Vary: 'Cookie' };
 export async function renderPage(context: AppContext, page: RemixNode, options: PageOptions = {}) {
   const preloads =
     options.preloads?.flatMap((image) => (image?.src || image?.srcset ? [image] : [])) ?? [];
-  for (const { src } of preloads) warmOptimizedImage(src);
+  for (const { src } of preloads) warmCrop(src);
   const root = await loadRootData(context);
   const { t, locale, pages } = context;
   const app = {

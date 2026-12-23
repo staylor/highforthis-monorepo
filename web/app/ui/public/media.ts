@@ -1,8 +1,3 @@
-/** Widths the same-origin `/img/` optimizer accepts of artwork, or of a JPEG for the watch. */
-export const ALLOWED_IMAGE_WIDTHS = new Set([
-  44, 64, 80, 96, 160, 176, 220, 300, 320, 440, 450, 480, 525, 600, 640, 960, 1280,
-]);
-
 /** The widths the CMS saves of a video's poster, by its shape (graphql/src/jobs/video-posters.ts) */
 const POSTER_WIDTHS = { wide: [320, 480, 640, 1280], upright: [260, 320, 400] };
 
@@ -138,24 +133,16 @@ export function cropFor<Crop extends { fileName: string; width: number }>(
   return crops.find((crop) => crop.width >= width) ?? crops.at(-1) ?? { fileName: upload.fileName };
 }
 
-const mzstaticThumb =
-  /^https:\/\/(is[1-5]-ssl)\.mzstatic\.com\/(image\/thumb\/[A-Za-z0-9/_.,%-]+)$/;
+/** A picture on Apple's servers, which send each one in the format its name ends with. */
+const appleArtwork = /^(https:\/\/is[1-5]-ssl\.mzstatic\.com\/image\/thumb\/.+)\.(?:jpe?g|png)$/i;
 
 /**
- * Apple Music's artwork URL at a size: it has {w} and {h} placeholders.
- * Routes `mzstatic.com` artwork through the same-origin WebP optimizer unless `'original'` is
- * requested (for Open Graph / social sharing metadata).
+ * Apple Music's artwork at a size, from Apple: its URL has {w} and {h} for it. Pages show it in
+ * WebP. A shared link's picture is the `'original'`, because some places can't show a WebP.
  */
 export function artworkUrl(url: string, size: number, format: 'webp' | 'original' = 'webp') {
   const sized = url.replace(/\{[wh]\}/g, String(size));
-  if (format !== 'webp' || !ALLOWED_IMAGE_WIDTHS.has(size)) {
-    return sized;
-  }
-  const match = mzstaticThumb.exec(sized);
-  if (!match) return sized;
-  const [, host, path] = match;
-  const webpPath = path.replace(/\.(?:jpe?g|png)$/i, '.webp');
-  return webpPath.endsWith('.webp') ? `/img/am/${host}/${size}/${webpPath}` : sized;
+  return format === 'webp' ? sized.replace(appleArtwork, '$1.webp') : sized;
 }
 
 /** Responsive WebP srcset/src for an artist's 300px square billing artwork. */
@@ -172,12 +159,11 @@ export function albumCoverPicture(cover: string): {
   sizes?: string;
 } {
   const url = cover.replace(/\/\d+x\d+([^/.]*\.\w+)$/, '/{w}x{h}$1');
-  const src = artworkUrl(url, 640);
-  if (url === cover || !src.startsWith('/img/')) {
+  if (url === cover || !appleArtwork.test(cover)) {
     return { src: cover };
   }
   return {
-    src,
+    src: artworkUrl(url, 640),
     srcset: [320, 480, 640].map((width) => `${artworkUrl(url, width)} ${width}w`).join(', '),
     sizes: '(min-width: 43rem) 40rem, calc(100vw - 3rem)',
   };

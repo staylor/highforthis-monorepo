@@ -5,7 +5,6 @@ import { createController } from 'remix/router';
 
 import { calendarDate } from '@highforthis/shared/time';
 
-import { warmOptimizedImage } from '#/actions/image.ts';
 import {
   loadRootData,
   prefetchRootData,
@@ -30,7 +29,7 @@ import type {
 import { Billing } from '#/ui/artist.tsx';
 import { Link } from '#/ui/link.tsx';
 import { PageHeader } from '#/ui/page-header.tsx';
-import { artistArtworkPicture, artworkUrl, externalUrl } from '#/ui/public/media.ts';
+import { artistArtworkPicture, externalUrl } from '#/ui/public/media.ts';
 import { SHOWS_MAP_FRAMES, showsMapFrames } from '#/ui/public/shows-map-pins.ts';
 import { colorTransition, pinkButton, text } from '#/ui/public/styles.ts';
 import { ShowsNav } from '#/ui/shows/nav.tsx';
@@ -396,7 +395,6 @@ export default createController(routes.shows, {
           : t('shows.described', described);
         const image = artworkImage(artist?.appleMusic?.artwork, artist?.name ?? name);
         const artwork = artist?.appleMusic?.artwork?.url;
-        if (artwork) warmOptimizedImage(artworkUrl(artwork, 525));
         const ticketUrl = externalUrl(show.url);
 
         return renderPage(

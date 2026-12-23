@@ -2,71 +2,28 @@ import * as assert from 'remix/assert';
 import { describe, it } from 'remix/test';
 import sharp from 'sharp';
 
-import { albumCoverPicture, artistArtworkPicture, videoPicture } from '#/ui/public/media.ts';
+import { videoPicture } from '#/ui/public/media.ts';
 
-import {
-  loadCrop,
-  parseCropPath,
-  parseImagePath,
-  renderOptimizedImage,
-  UseOriginal,
-} from './image.ts';
+import { loadCrop, loadWatchPicture, parseCropPath, parseWatchPath, UseOriginal } from './image.ts';
 
-describe('parseImagePath', () => {
-  it('accepts allowlisted Apple Music and watch image paths', () => {
-    assert.deepEqual(
-      parseImagePath('/img/am/is1-ssl/600/image/thumb/Music115/v4/64/600x600bb.webp'),
-      {
-        kind: 'am',
-        host: 'is1-ssl',
-        width: 600,
-        path: 'image/thumb/Music115/v4/64/600x600bb.webp',
-      }
+describe('parseWatchPath', () => {
+  it('takes uploads at the width the watch app asks for', () => {
+    assert.equal(
+      parseWatchPath('/img/jpeg/440/2023/12/cover-640x640.webp'),
+      '2023/12/cover-640x640.webp'
     );
-    assert.deepEqual(parseImagePath('/img/jpeg/440/2023/12/cover-640x640.webp'), {
-      kind: 'jpeg',
-      width: 440,
-      path: '2023/12/cover-640x640.webp',
-    });
-  });
-
-  it('accepts every picture of artists and albums that pages ask for', () => {
-    const artwork = 'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/64/cover.jpg';
-    for (const { srcset } of [
-      artistArtworkPicture(`${artwork}/{w}x{h}bb.jpg`),
-      albumCoverPicture(`${artwork}/600x600bb.jpg`),
-    ]) {
-      const sources = srcset!.split(', ').map((source) => source.split(' ')[0]);
-      assert.ok(sources.length >= 3);
-      for (const src of sources) {
-        assert.match(src, /^\/img\//);
-        assert.ok(parseImagePath(src), src);
-      }
-    }
-  });
-
-  it('rejects disallowed hosts, widths, traversal, and non-image paths', () => {
     for (const bad of [
-      '/img/am/evil.com/600/image/thumb/600x600bb.webp',
-      '/img/am/is1-ssl/600/image/thumb/../600x600bb.webp',
-      '/img/am/is1-ssl/600/other/600x600bb.webp',
-      '/img/am/is1-ssl/777/image/thumb/777x777bb.webp',
-      '/img/am/is1-ssl/064/image/thumb/a/064x064bb.webp',
-      '/img/am/is1-ssl/64/image/thumb/a/064x064bb.webp',
-      '/img/am/is1-ssl/64/image/thumb/a/2400x2400bb.webp',
-      '/img/am/is1-ssl/64/image/thumb/a/64x6400bb.webp',
-      '/img/am/is1-ssl/64/image/thumb/64x64bb/a.webp',
-      '/img/jpeg/640/../etc/passwd',
-      '/img/jpeg/640/2024/%2E%2E/cover.jpg',
-      '/img/jpeg/640/2024/03%2Fother/cover.jpg',
-      '/img/jpeg/640/2024/03/%00cover.jpg',
-      '/img/jpeg/640/2024/03/%zz.jpg',
-      '/img/jpeg/640/https://evil.example/a.jpg',
-      '/img/jpeg/777/2024/03/cover.jpg',
-      '/img/jpeg/0640/2024/03/cover.jpg',
-      '/img/other/640/foo.webp',
+      '/img/jpeg/440/../etc/passwd',
+      '/img/jpeg/440/2024/%2E%2E/cover.jpg',
+      '/img/jpeg/440/2024/03%2Fother/cover.jpg',
+      '/img/jpeg/440/2024/03/%00cover.jpg',
+      '/img/jpeg/440/2024/03/%zz.jpg',
+      '/img/jpeg/440/https://evil.example/a.jpg',
+      '/img/jpeg/640/2024/03/cover.jpg',
+      '/img/jpeg/0440/2024/03/cover.jpg',
+      '/img/other/440/foo.webp',
     ]) {
-      assert.equal(parseImagePath(bad), null, bad);
+      assert.equal(parseWatchPath(bad), null, bad);
     }
   });
 });
@@ -174,7 +131,7 @@ describe('loadCrop', () => {
   });
 });
 
-describe('renderOptimizedImage', () => {
+describe('loadWatchPicture', () => {
   it('fetches, resizes, and caches identical requests', async (t) => {
     const png = await sharp({
       create: { width: 800, height: 600, channels: 3, background: { r: 229, g: 0, b: 130 } },
@@ -188,15 +145,14 @@ describe('renderOptimizedImage', () => {
       return new Response(new Uint8Array(png), { headers: { 'content-type': 'image/png' } });
     });
 
-    const target = parseImagePath('/img/jpeg/220/2026/12/test-image-cache-check.png')!;
-    const first = await renderOptimizedImage(target);
-    assert.ok(first);
-    const meta = await sharp(first).metadata();
+    const first = await loadWatchPicture('2026/12/test-image-cache-check.png');
+    assert.equal(first?.type, 'image/jpeg');
+    const meta = await sharp(first.bytes).metadata();
     assert.equal(meta.format, 'jpeg');
-    assert.equal(meta.width, 220);
+    assert.equal(meta.width, 440);
     assert.equal(fetches, 1);
 
-    const second = await renderOptimizedImage(target);
+    const second = await loadWatchPicture('2026/12/test-image-cache-check.png');
     assert.deepEqual(second, first);
     assert.equal(fetches, 1);
   });
@@ -219,8 +175,7 @@ describe('renderOptimizedImage', () => {
       'fetch',
       async () => new Response(body, { headers: { 'content-type': 'image/png' } })
     );
-    const target = parseImagePath('/img/jpeg/640/2026/12/oversized.png')!;
-    await assert.rejects(renderOptimizedImage(target), UseOriginal);
+    await assert.rejects(loadWatchPicture('2026/12/oversized.png'), UseOriginal);
     assert.equal(cancelled, true);
   });
 
@@ -231,30 +186,27 @@ describe('renderOptimizedImage', () => {
       return new Response('missing', { status: 404 });
     });
     const waiting = Array.from({ length: 110 }, (_, at) =>
-      renderOptimizedImage(parseImagePath(`/img/jpeg/640/2026/12/waiting-${at}.jpg`)!)
+      loadWatchPicture(`2026/12/waiting-${at}.jpg`)
     );
-    const artwork = parseImagePath('/img/am/is1-ssl/300/image/thumb/busy/300x300bb.webp')!;
-    await assert.rejects(renderOptimizedImage(artwork), (error: unknown) => {
+    await assert.rejects(loadWatchPicture('2026/12/busy.jpg'), (error: unknown) => {
       assert.ok(error instanceof UseOriginal);
-      assert.equal(error.url, 'https://is1-ssl.mzstatic.com/image/thumb/busy/300x300bb.webp');
+      assert.equal(error.url, 'https://storage.googleapis.com/wonderboymusic/2026/12/busy.jpg');
       return true;
     });
     answer();
     await Promise.all(waiting);
-    assert.equal(await renderOptimizedImage(artwork), null);
+    assert.equal(await loadWatchPicture('2026/12/busy.jpg'), null);
   });
 
   it('returns null for a missing file and rejects other upstream failures', async (t) => {
-    const missing = parseImagePath('/img/jpeg/300/2026/12/missing-test.jpg')!;
-    const artwork = parseImagePath('/img/am/is1-ssl/300/image/thumb/a/300x300bb.webp')!;
-    t.mock.method(globalThis, 'fetch', async () => new Response('missing', { status: 404 }));
-    assert.equal(await renderOptimizedImage(missing), null);
-    assert.equal(await renderOptimizedImage(artwork), null);
+    // The bucket can't be listed, so it answers 403 for a file it doesn't have
+    for (const status of [404, 403]) {
+      t.mock.method(globalThis, 'fetch', async () => new Response('missing', { status }));
+      assert.equal(await loadWatchPicture('2026/12/missing-test.jpg'), null);
+    }
 
-    // The media bucket's answer for a missing file, which from Apple is a refusal
-    t.mock.method(globalThis, 'fetch', async () => new Response('denied', { status: 403 }));
-    assert.equal(await renderOptimizedImage(missing), null);
-    await assert.rejects(renderOptimizedImage(artwork), /403/);
+    t.mock.method(globalThis, 'fetch', async () => new Response('down', { status: 503 }));
+    await assert.rejects(loadWatchPicture('2026/12/down-test.jpg'), /503/);
 
     t.mock.method(
       globalThis,
@@ -262,8 +214,6 @@ describe('renderOptimizedImage', () => {
       async () =>
         new Response('<html>not image</html>', { headers: { 'content-type': 'text/html' } })
     );
-    await assert.rejects(
-      renderOptimizedImage(parseImagePath('/img/jpeg/300/2026/12/html-test.jpg')!)
-    );
+    await assert.rejects(loadWatchPicture('2026/12/html-test.jpg'));
   });
 });

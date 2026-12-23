@@ -1,4 +1,4 @@
-import sharp, { type ResizeOptions } from 'sharp';
+import sharp from 'sharp';
 
 import { venueMapRenderer, type MapTheme } from '@highforthis/shared/venue-map';
 
@@ -15,13 +15,12 @@ const drawVenueMap = venueMapRenderer();
 
 /** Everything the server makes with sharp */
 const makers = {
-  resize: async (source: Uint8Array, size: ResizeOptions, jpeg = false) => {
-    const image = sharp(source).autoOrient();
-    image.resize({ ...size, withoutEnlargement: true });
-    return jpeg
-      ? image.jpeg({ quality: 80, mozjpeg: true }).toBuffer()
-      : image.webp({ quality: 75, effort: 4 }).toBuffer();
-  },
+  jpeg: (source: Uint8Array, width: number) =>
+    sharp(source)
+      .autoOrient()
+      .resize({ width, withoutEnlargement: true })
+      .jpeg({ quality: 80, mozjpeg: true })
+      .toBuffer(),
   venueMap: (latitude: number, longitude: number, theme: MapTheme) =>
     (process.env.NODE_ENV === 'test' ? venueMapRenderer() : drawVenueMap)(
       latitude,
