@@ -3,6 +3,7 @@ import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 
 import { mediaExtension, UploadError } from '../mediaTypes.ts';
+import { CROP_WEBP } from '../webpCrops.ts';
 
 import Upload, { type FileData, type IncomingFile, type StoredImage } from './Upload.ts';
 
@@ -49,10 +50,12 @@ export default class Image extends Upload {
     const cropExt = this.ext === '.avif' ? '.avif' : '.webp';
     const cropName = `${this.basename}-${width || 0}x${height || 0}${cropExt}`;
     // Every frame of an animation, the right way up
-    const info = await sharp(src, { animated: true })
+    const crop = sharp(src, { animated: true })
       .autoOrient()
-      .resize(width || undefined, height || undefined, { withoutEnlargement: true })
-      .toFile(path.join(this.destination, cropName));
+      .resize(width || undefined, height || undefined, { withoutEnlargement: true });
+    const info = await (cropExt === '.webp' ? crop.webp(CROP_WEBP) : crop).toFile(
+      path.join(this.destination, cropName)
+    );
     // An animation's frames are stacked one above another, each pageHeight high
     return {
       fileName: cropName,
