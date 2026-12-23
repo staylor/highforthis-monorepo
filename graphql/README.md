@@ -177,7 +177,7 @@ src/
 tools/
 ├── database/         # Seed dump, reset, production refresh, the tables.ts check, and admin passwords
 ├── apple-music.ts    # Looks up Apple Music's data for the artists that have none
-├── webp-crops.ts     # Saves a WebP beside each JPEG, PNG or GIF crop of the older uploads, once
+├── webp-crops.ts     # Saves the older uploads' WebP crops and tiles, once
 ├── websites/         # A browser snippet that reads setlists from setlist.fm
 ├── youtube.ts        # Runs the YouTube import
 ├── shows.ts          # Runs the cleanup of old shows

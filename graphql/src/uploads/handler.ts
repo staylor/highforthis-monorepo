@@ -17,7 +17,7 @@ import { storeFile } from './Storage.ts';
 import mediaAdapter, { type FileInfo } from './adapter.ts';
 import { assertMedia, UploadError } from './mediaTypes.ts';
 import type { FileData } from './types/Upload.ts';
-import { webpBeside } from './webpCrops.ts';
+import { tileName, webpBeside } from './webpCrops.ts';
 
 // An image's crop, or a cover image in an audio file, as it was stored
 const storedImageSchema = z.object({
@@ -52,7 +52,7 @@ const uploadFileSchema = z.object({
 
 /**
  * Every stored file in the bucket for a media record: the original, any audio covers, and any
- * crops, with the WebP beside each older one
+ * crops, with the WebP beside each older one and the tile made from them
  */
 export function storedFilesOf(file: {
   destination: string;
@@ -65,6 +65,8 @@ export function storedFilesOf(file: {
     const webp = webpBeside(fileName);
     return webp ? [fileName, webp] : [fileName];
   });
+  // An upload too narrow for a tile has none, which deleting it doesn't mind
+  if (file.crops?.length) crops.push(tileName(file.crops[0].fileName));
   const covers = [...(file.images ?? []), ...(file.audioImages ?? [])].map(
     ({ fileName }) => fileName
   );
