@@ -199,7 +199,7 @@ app/
 server.ts              # Node HTTP server and logging
 hmr.ts                 # `pnpm hmr`: the server with hot module reload
 await-api.ts           # `pnpm await-api`: Railway's pre-deploy wait for GraphQL
-tools/                 # `pnpm lint:fields`: finds the GraphQL fields nothing reads
+tools/oxlint/          # Our own lint rules, and the types they ask about
 railway.toml           # Railway's build, pre-deploy and start commands
 public/                # Static files
 ```
