@@ -41,7 +41,7 @@
     "await-api": "NODE_ENV=production node --import remix/node-tsx await-api.ts",
     "share-cards": "node --import remix/node-tsx app/lib/share-cards.ts",
     "test": "NODE_ENV=test LOG_LEVEL=silent remix test --type server",
-    "typecheck": "tsgo"
+    "typecheck": "tsc"
   },
   "devDependencies": {
     "@oxlint/plugins": "1.97.0",
