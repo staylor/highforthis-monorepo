@@ -79,7 +79,6 @@ export const attendedFragment = gql`
         }
         schedule {
           localDate
-          localTime
         }
         venue {
           id

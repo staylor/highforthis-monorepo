@@ -80,9 +80,11 @@ jobs:
             echo "::error::The generated GraphQL types are out of date. Run pnpm codegen and commit the result."
             exit 1
           fi
-      # the root knip and typecheck scripts build @highforthis/shared first, so
+      # the root knip, lint:fields and typecheck scripts build @highforthis/shared first, so
       # packages importing its subpath exports (logger, observability) resolve
       - run: pnpm knip
+      # Fails when web's code doesn't read a field its queries ask for
+      - run: pnpm lint:fields
       - run: pnpm typecheck
       - run: pnpm -r test
 

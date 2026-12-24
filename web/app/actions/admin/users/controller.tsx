@@ -12,13 +12,15 @@ import type { SaveFailure } from '#/lib/admin/forms.ts';
 import { getAdminT } from '#/lib/i18n.ts';
 import { adminController } from '#/middleware/admin.ts';
 import { routes } from '#/routes.ts';
-import type { User } from '#/types/graphql.ts';
+import type { UsersAdminQuery } from '#/types/graphql.ts';
 import type { Field } from '#/ui/admin/form.tsx';
 import { TitleCell } from '#/ui/admin/list-table.tsx';
 
 import { createUser, deleteUsers, loadUser, loadUsers, updateUser } from './data.ts';
 
 const users = routes.admin.users;
+
+type UserRow = NonNullable<UsersAdminQuery['users']>['edges'][number]['node'];
 
 function userFields(): Field[] {
   const t = getAdminT();
@@ -56,7 +58,7 @@ export const usersList = adminController(users.list, {
     const columns = [
       {
         label: t('users.name'),
-        render: (user: User) => (
+        render: (user: UserRow) => (
           <TitleCell href={users.edit.index.href({ id: user.id })} title={user.name} id={user.id} />
         ),
       },

@@ -129,7 +129,6 @@ export const venueQuery = gql`
         id
         destination
         fileName
-        type
         ... on ImageUpload {
           altText
           crops {
