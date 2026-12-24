@@ -7,9 +7,8 @@ import { getApp } from '#/ui/app-context.tsx';
 import { Link } from '#/ui/link.tsx';
 import { PageHeader } from '#/ui/page-header.tsx';
 import { PostArtwork, postArtworkFragment, postsHeroTarget } from '#/ui/post-artwork.tsx';
-import { PostContent } from '#/ui/post-content.tsx';
+import { PostContent, postContentFragment } from '#/ui/post-content.tsx';
 import { card, cardGrid, cardSummary, cardTitle, merge, text } from '#/ui/public/styles.ts';
-import { videoFragment } from '#/ui/videos.tsx';
 
 export const postsQuery = gql`
   query Posts($after: String, $first: Int) {
@@ -94,72 +93,7 @@ export const postQuery = gql`
       title
       updatedAt
       editorState {
-        root {
-          children {
-            ... on ElementNodeType {
-              type
-              children {
-                ... on LinebreakNode {
-                  type
-                }
-                ... on TextNode {
-                  format
-                  text
-                  type
-                }
-              }
-            }
-            ... on HeadingNode {
-              tag
-            }
-            ... on AlbumNode {
-              albumId
-              artistName
-              name
-              type
-              url
-              album {
-                id
-                artistName
-                cover(size: 640)
-                name
-                url
-              }
-            }
-            ... on ImageNode {
-              image {
-                id
-                altText
-                destination
-                fileName
-                height
-                width
-                crops {
-                  fileName
-                  height
-                  width
-                }
-              }
-            }
-            ... on VideoNode {
-              video {
-                ...Video_video
-              }
-            }
-            ... on ListNode {
-              listType
-              start
-              entries {
-                format
-                listType
-                parentIndex
-                start
-                text
-                type
-              }
-            }
-          }
-        }
+        ...PostContent_editorState
       }
       featuredMedia {
         id
@@ -178,7 +112,7 @@ export const postQuery = gql`
       }
     }
   }
-  ${videoFragment}
+  ${postContentFragment}
 `;
 
 export function PostPage(handle: Handle<{ post: NonNullable<PostQuery['post']> }>) {

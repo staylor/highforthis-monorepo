@@ -40,6 +40,8 @@ const operations = {
     // Web interpolates fragments into its gql tags, and Apollo iOS / Apollo Kotlin read every file
     // at once, so nothing imports them with #import
     '@graphql-eslint/require-import-fragment': 'off',
+    // A component's fragment stays beside it, even when only one page shows the component
+    '@graphql-eslint/no-one-place-fragments': 'off',
     // Web has no normalized client cache, and AppleMusicData/settings aren't normalized by `id`
     '@graphql-eslint/require-selections': 'off',
     // Post lists read album covers from each post's editor state, eight levels down
@@ -69,7 +71,6 @@ export default defineConfig([
     rules: {
       ...operations.rules,
       '@graphql-eslint/match-document-filename': 'off',
-      '@graphql-eslint/no-one-place-fragments': 'off',
     },
   },
 ]);

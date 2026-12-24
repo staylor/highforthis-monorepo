@@ -1,17 +1,39 @@
+import { gql } from 'graphql-tag';
 import { css, type Handle, type RemixNode } from 'remix/component';
 
-import type { AppleMusicData } from '#/types/graphql.ts';
+import type { ArtistLinks_ArtistFragment, Billing_ArtistFragment } from '#/types/graphql.ts';
 
 import { getApp } from './app-context.tsx';
 import { artistArtworkPicture, externalUrl } from './public/media.ts';
 import { md, pinkButton } from './public/styles.ts';
 
+export const billingFragment = gql`
+  fragment Billing_artist on Artist {
+    id
+    name
+    appleMusic {
+      id
+      url
+      artwork {
+        url
+      }
+    }
+  }
+`;
+
+export const artistLinksFragment = gql`
+  fragment ArtistLinks_artist on Artist {
+    id
+    website
+    appleMusic {
+      id
+      url
+    }
+  }
+`;
+
 // The picture is this wide, in a frame that's narrower on a screen that is
 const IMAGE_SIZE = 300;
-
-type AppleMusic = Partial<Pick<AppleMusicData, 'url'>> & {
-  artwork?: { url?: string | null } | null;
-};
 
 // Square and rounded, and tinted until the picture loads
 const frame = css({
@@ -29,16 +51,16 @@ const frame = css({
 const picture = css({ width: '100%', height: '100%', objectFit: 'cover' });
 
 /** An artist's Apple Music artwork, which links to them there when their link is known. */
-function Artwork(handle: Handle<{ name: string; data: AppleMusic }>) {
+function Artwork(handle: Handle<{ artist: Billing_ArtistFragment }>) {
   return () => {
-    const { name, data } = handle.props;
-    if (!data.artwork?.url) {
+    const { name, appleMusic } = handle.props.artist;
+    if (!appleMusic?.artwork?.url) {
       return null;
     }
     const image = (
       <img
         mix={picture}
-        {...artistArtworkPicture(data.artwork.url)}
+        {...artistArtworkPicture(appleMusic.artwork.url)}
         alt={name}
         width={IMAGE_SIZE}
         height={IMAGE_SIZE}
@@ -46,7 +68,7 @@ function Artwork(handle: Handle<{ name: string; data: AppleMusic }>) {
         decoding="sync"
       />
     );
-    const href = externalUrl(data.url);
+    const href = externalUrl(appleMusic.url);
     return href ? (
       <a href={href} target="_blank" rel="noreferrer" mix={frame}>
         {image}
@@ -61,11 +83,9 @@ function Artwork(handle: Handle<{ name: string; data: AppleMusic }>) {
  * How an artist's page and a show's open: the artist's picture beside the page's header and what
  * goes with it, or over them on a narrow screen. Without a picture, they have the row.
  */
-export function Billing(
-  handle: Handle<{ name?: string; data?: AppleMusic | null; children?: RemixNode }>
-) {
+export function Billing(handle: Handle<{ artist?: Billing_ArtistFragment; children?: RemixNode }>) {
   return () => {
-    const { name, data, children } = handle.props;
+    const { artist, children } = handle.props;
     return (
       <div
         mix={css({
@@ -75,7 +95,7 @@ export function Billing(
           [md]: { flexDirection: 'row', alignItems: 'center', gap: '2rem' },
         })}
       >
-        {name && data && <Artwork name={name} data={data} />}
+        {artist && <Artwork artist={artist} />}
         <div mix={css({ minWidth: 0 })}>{children}</div>
       </div>
     );
@@ -85,14 +105,14 @@ export function Billing(
 const externalLink = css(pinkButton);
 
 /** An artist's links: to their own site, and to them on Apple Music. */
-export function ArtistLinks(handle: Handle<{ website?: string | null; data: AppleMusic }>) {
+export function ArtistLinks(handle: Handle<{ artist: ArtistLinks_ArtistFragment }>) {
   const { t } = getApp(handle);
 
   return () => {
-    const { website, data } = handle.props;
+    const { website, appleMusic } = handle.props.artist;
     const links = [
       { href: externalUrl(website), label: t('artists.website') },
-      { href: externalUrl(data.url), label: t('artists.listen') },
+      { href: externalUrl(appleMusic?.url), label: t('artists.listen') },
     ].filter(({ href }) => href);
     if (links.length === 0) {
       return null;

@@ -10,7 +10,7 @@ import { mapsLink } from '#/lib/maps-link.ts';
 import { venueCapacity } from '#/lib/structured-data.ts';
 import type { ArtistQuery, ShowsGrid_ShowsFragment, VenueQuery } from '#/types/graphql.ts';
 import { getApp } from '#/ui/app-context.tsx';
-import { ArtistLinks, Billing } from '#/ui/artist.tsx';
+import { ArtistLinks, artistLinksFragment, Billing, billingFragment } from '#/ui/artist.tsx';
 import { lines } from '#/ui/lines.tsx';
 import { PageHeader } from '#/ui/page-header.tsx';
 import { cropFor, externalUrl, uploadImageUrl } from '#/ui/public/media.ts';
@@ -23,6 +23,8 @@ import { trans } from '#/ui/trans.tsx';
 export const artistQuery = gql`
   query Artist($first: Int, $slug: String!) {
     artist(slug: $slug) {
+      ...ArtistLinks_artist
+      ...Billing_artist
       id
       name
       slug
@@ -42,7 +44,9 @@ export const artistQuery = gql`
       ...ShowsGrid_shows
     }
   }
+  ${artistLinksFragment}
   ${attendedFragment}
+  ${billingFragment}
   ${showsGridFragment}
 `;
 
@@ -81,13 +85,13 @@ export function ArtistPage(handle: Handle<{ data: ArtistQuery }>) {
     }
     return (
       <>
-        <Billing name={artist.name} data={artist.appleMusic}>
+        <Billing artist={artist}>
           <PageHeader
             eyebrow={t('artists.label')}
             title={artist.name}
             styles={{ marginBottom: '1.25rem' }}
           />
-          <ArtistLinks website={artist.website} data={artist.appleMusic || {}} />
+          <ArtistLinks artist={artist} />
         </Billing>
         <Upcoming shows={shows} />
         {attended && <Attended shows={attended} relation="artist" />}

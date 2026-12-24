@@ -27,7 +27,7 @@ import type {
   ShowsHistoryQuery,
   ShowStatsQuery,
 } from '#/types/graphql.ts';
-import { Billing } from '#/ui/artist.tsx';
+import { Billing, billingFragment } from '#/ui/artist.tsx';
 import { Link } from '#/ui/link.tsx';
 import { PageHeader } from '#/ui/page-header.tsx';
 import { artistArtworkPicture, externalUrl } from '#/ui/public/media.ts';
@@ -62,6 +62,7 @@ const showQuery = gql`
       title
       url
       artists {
+        ...Billing_artist
         id
         name
         slug
@@ -95,6 +96,7 @@ const showQuery = gql`
       }
     }
   }
+  ${billingFragment}
 `;
 
 // The pages start the App query before running their own, so the two run together. The history's
@@ -399,7 +401,7 @@ export default createController(routes.shows, {
         return renderPage(
           context,
           <article>
-            <Billing name={artist?.name} data={artist?.appleMusic}>
+            <Billing artist={artist}>
               <PageHeader
                 eyebrow={[formatShowDay(show.schedule, locale), time].filter(Boolean).join(' · ')}
                 title={show.title || (artists.length > 0 ? artists : venue)}
