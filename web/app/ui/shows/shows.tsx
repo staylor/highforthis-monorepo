@@ -70,6 +70,12 @@ export const attendedFragment = gql`
           id
           name
           slug
+          appleMusic {
+            id
+            artwork {
+              url
+            }
+          }
         }
         schedule {
           localDate
@@ -322,7 +328,10 @@ const borderedRow = css({
   '&:last-child': { borderBottom: 0 },
 });
 
-/** The shows we've been to by an artist or at a venue, under a link to the stats for all of them. */
+/**
+ * The shows we've been to by an artist or at a venue, under a link to the stats for all of them.
+ * A venue's have each show's main artist's picture. An artist's don't, as every show's is the same.
+ */
 export function Attended(
   handle: Handle<{
     shows: Attended_ShowsFragment;
@@ -363,17 +372,21 @@ export function Attended(
                 <tr key={node.id} mix={borderedRow}>
                   <td mix={dateCell}>{formatNumericDay(node.schedule, locale)}</td>
                   <td mix={cellStyle}>
-                    <Link
-                      mix={showLink}
-                      href={
-                        relation === 'artist'
-                          ? pages.venue.href({ slug: node.venue.slug })
-                          : formatShowLink(node, locale)
-                      }
-                    >
-                      {relation === 'artist' ? node.venue.name : formatArtists(node)}
-                    </Link>
-                    {relation === 'artist' && <span mix={venueBelow}>{place}</span>}
+                    {relation === 'artist' ? (
+                      <>
+                        <Link mix={showLink} href={pages.venue.href({ slug: node.venue.slug })}>
+                          {node.venue.name}
+                        </Link>
+                        <span mix={venueBelow}>{place}</span>
+                      </>
+                    ) : (
+                      <div mix={showCell}>
+                        <Headliner show={node} size="sm" />
+                        <Link mix={showLink} href={formatShowLink(node, locale)}>
+                          {formatArtists(node)}
+                        </Link>
+                      </div>
+                    )}
                   </td>
                   {relation === 'artist' && <td mix={venueCell}>{place}</td>}
                 </tr>
