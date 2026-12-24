@@ -185,6 +185,29 @@ describe('Attended', () => {
     );
     assert.match(html, /<span class="[^"]+">120 Shows<\/span> we have attended at this venue/);
   });
+
+  it("puts the main artist's picture beside a venue's shows, but not an artist's own", async () => {
+    const wilco = 'https://is1-ssl.mzstatic.com/image/thumb/wilco/{w}x{h}bb.jpg';
+    const shows = {
+      count: 2,
+      edges: [
+        show('1', '2024-01-01', 'Wilco', undefined, wilco),
+        show('2', '2024-02-01', 'The Hold Steady'),
+      ],
+      pageInfo: { hasNextPage: false },
+    };
+    const render = (relation: 'artist' | 'venue') =>
+      renderToString(
+        <AppProvider value={app}>
+          <Attended relation={relation} shows={shows} />
+        </AppProvider>
+      );
+
+    const venue = await render('venue');
+    assert.match(venue, /<img [^>]*src="\/img\/am\/is1-ssl\/image\/thumb\/wilco\/64x64bb\.webp"/);
+    assert.match(venue, /<span [^>]*aria-hidden="true"[^>]*>HS<\/span>/);
+    assert.doesNotMatch(await render('artist'), /<img |>HS</);
+  });
 });
 
 describe('trans', () => {
