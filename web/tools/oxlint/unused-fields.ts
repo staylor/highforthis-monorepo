@@ -1,18 +1,20 @@
 import type { FieldNode, SelectionSetNode } from 'graphql';
 import * as ast from 'typescript/ast';
 import {
+  all,
   ObjectFlags,
   SignatureKind,
   TypeFlags,
   type Checker,
   type NodeHandle,
+  type Signature,
   type Symbol as Property,
   type Type,
   type TypeReference,
 } from 'typescript/sync';
 
 import { documentsIn, fieldsIn, responseName, type Document } from './documents.ts';
-import { remember, type AppTypes } from './types.ts';
+import { remember, type AppTypes, type Asking, type Call } from './types.ts';
 
 // Finds the fields that web's queries and fragments ask for and no code reads. A field's own name
 // isn't enough to go by: a page's query is often in another file from what reads it, and many
@@ -34,6 +36,8 @@ const MAX_DEPTH = 14;
 
 const OBJECT = TypeFlags.Object | TypeFlags.Intersection;
 const UNTYPED = TypeFlags.Any | TypeFlags.Unknown;
+/** The types whose data can be followed, or have members that can */
+const MAY_HOLD_DATA = OBJECT | TypeFlags.Union | TypeFlags.TypeParameter;
 
 /** The unused fields of an app, whose generated types are in its `types/graphql.ts` */
 export function findUnusedFields(app: AppTypes): UnusedFields {
@@ -43,52 +47,125 @@ export function findUnusedFields(app: AppTypes): UnusedFields {
     throw new Error(`${app.folder}types/graphql.ts is missing. Run pnpm codegen.`);
   }
   const code = files.filter(({ fileName }) => !fileName.startsWith(`${app.folder}types/`));
-  return unusedIn(app.checker, code, generated, usedDeclarations(app, code));
+  const documents = documentsInCode(code);
+  const used = usedDeclarations(app, placesIn(code));
+  return unusedIn(app.checker, documents, generated, used);
 }
 
-const members = (type: Type) => (type.isUnionType() ? type.getTypes() : [type]);
+const members = function* (type: Type): Asking<readonly Type[]> {
+  return type.isUnionType() ? yield* type.getTypes.gen() : [type];
+};
 
 /** A declaration's own name, since TypeScript answers with a new object for it each time */
 const idOf = ({ sourceFileId, index }: NodeHandle) => `${sourceFileId} ${index}`;
 
+/** The places in the code that may read a field, or pass data on */
+interface Places {
+  /** A name read from a value: `show.title`, `{ title } = show` or `'title' in show` */
+  reads: { from: ast.Node; name: string }[];
+  /** `row[key]` */
+  elements: ast.ElementAccessExpression[];
+  /** A value that's given to something of another type: `a = b` or `b as A` */
+  passed: { from: ast.Expression; to: ast.Node }[];
+  calls: Call[];
+  /** Values that may be expected to be of a type: an argument, a prop, an answer, a variable */
+  values: ast.Expression[];
+}
+
+/** Finds them from the code alone, so that TypeScript can be asked about them all at once */
+function placesIn(code: readonly ast.SourceFile[]): Places {
+  const places: Places = { reads: [], elements: [], passed: [], calls: [], values: [] };
+  const addRead = (from: ast.Node, name: string) => places.reads.push({ from, name });
+
+  const visit = (node: ast.Node) => {
+    if (ast.isTypeNode(node)) return;
+    if (ast.isPropertyAccessExpression(node)) {
+      addRead(node.expression, node.name.text);
+    } else if (ast.isElementAccessExpression(node)) {
+      places.elements.push(node);
+    } else if (ast.isBindingElement(node) && ast.isObjectBindingPattern(node.parent)) {
+      const name = node.propertyName ?? node.name;
+      if (!node.dotDotDotToken && name && (ast.isIdentifier(name) || ast.isStringLiteral(name))) {
+        addRead(node.parent, name.text);
+      }
+    } else if (ast.isBinaryExpression(node)) {
+      const { left, operatorToken, right } = node;
+      if (operatorToken.kind === ast.SyntaxKind.InKeyword && ast.isStringLiteral(left)) {
+        addRead(right, left.text);
+      } else if (operatorToken.kind === ast.SyntaxKind.EqualsToken) {
+        places.passed.push({ from: right, to: left });
+      }
+    } else if (ast.isAsExpression(node) || ast.isSatisfiesExpression(node)) {
+      if (!ast.isConstTypeReference(node.type)) {
+        places.passed.push({ from: node.expression, to: node.type });
+      }
+    } else if (
+      ast.isCallExpression(node) ||
+      ast.isNewExpression(node) ||
+      ast.isJsxOpeningLikeElement(node)
+    ) {
+      places.calls.push(node);
+    }
+    if (ast.isExpression(node) && mayPassData(node)) places.values.push(node);
+    node.forEachChild(visit);
+  };
+  code.forEach(visit);
+  return places;
+}
+
 /** Every property declaration in the app that code reads, or whose value ends up in one that is */
 function usedDeclarations(
-  { checker, declares, contextualTypes, nodeTypes, signatures }: AppTypes,
-  code: readonly ast.SourceFile[]
+  { checker, declares, ...app }: AppTypes,
+  { reads, elements, passed, calls, values }: Places
 ) {
+  const types = app.nodeTypes(
+    new Set([
+      ...reads.map(({ from }) => from),
+      ...elements.flatMap((node) => [node.expression, node.argumentExpression]),
+      ...passed.flatMap(({ from, to }) => [from, to]),
+      ...values,
+    ])
+  );
+  const typeAt = (node: ast.Node) => types.get(node) as Type;
+
   const used = new Set<string>();
   /** For each declaration, those whose values are passed on to it */
   const sources = new Map<string, Set<string>>();
   const allRead = new Set<number>();
   const followed = new Set<string>();
 
-  const typeOf = remember((property: Property) => checker.getTypeOfSymbol(property));
-  const properties = remember(
-    (type: Type) =>
-      new Map(checker.getPropertiesOfType(type).map((property) => [property.name, property]))
-  );
-  const stringIndex = remember((type: Type) => type.getStringIndexType());
-  const numberIndex = remember((type: Type) => type.getNumberIndexType());
+  const typeOf = remember((property: Property) => checker.getTypeOfSymbol.gen(property));
+  const properties = remember(function* (type: Type) {
+    const found = yield* checker.getPropertiesOfType.gen(type);
+    return new Map(found.map((property) => [property.name, property]));
+  });
+  const membersOf = remember(members);
+  const stringIndex = remember((type: Type) => type.getStringIndexType.gen());
+  const numberIndex = remember((type: Type) => type.getNumberIndexType.gen());
   const callSignatures = remember((type: Type) =>
-    checker.getSignaturesOfType(type, SignatureKind.Call)
+    checker.getSignaturesOfType.gen(type, SignatureKind.Call)
   );
-  const nameOf = remember((type: Type) => type.getSymbol()?.name ?? '');
-  const targetOf = remember((type: Type) => (isReference(type) ? type.getTarget().id : undefined));
-  const typeArguments = remember((type: Type): readonly Type[] =>
-    isReference(type) ? checker.getTypeArguments(type) : []
-  );
+  const nameOf = remember(function* (type: Type) {
+    return (yield* type.getSymbol.gen())?.name ?? '';
+  });
+  const targetOf = remember(function* (type: Type) {
+    return isReference(type) ? (yield* type.getTarget.gen()).id : undefined;
+  });
+  const typeArguments = remember(function* (type: Type): Asking<readonly Type[]> {
+    return isReference(type) ? yield* checker.getTypeArguments.gen(type) : [];
+  });
   /** What an array or a tuple holds */
-  const itemTypes = remember((type: Type) =>
-    isReference(type) && (checker.isArrayType(type) || checker.isTupleType(type))
-      ? typeArguments(type)
-      : undefined
-  );
+  const itemTypes = remember(function* (type: Type) {
+    return isReference(type) &&
+      ((yield* checker.isArrayType.gen(type)) || (yield* checker.isTupleType.gen(type)))
+      ? yield* typeArguments(type)
+      : undefined;
+  });
 
-  const isAppProperty = remember((property: Property) => property.declarations.some(declares));
-
-  const appProperties = remember((type: Type) =>
-    [...properties(type).values()].filter(isAppProperty)
-  );
+  const appProperties = remember(function* (type: Type) {
+    const named = yield* properties(type);
+    return [...named.values()].filter((property) => property.declarations.some(declares));
+  });
 
   const read = (property?: Property) => {
     for (const declaration of property?.declarations ?? []) {
@@ -96,131 +173,159 @@ function usedDeclarations(
     }
   };
 
-  const readNamed = (type: Type, name: string) => {
-    for (const member of members(checker.getApparentType(type))) {
-      read(properties(member).get(name));
-    }
+  const readNamed = function* (type: Type, name: string): Asking {
+    const apparent = yield* members(yield* checker.getApparentType.gen(type));
+    const found = yield* all(...apparent.map((member) => properties(member)));
+    found.forEach((named) => read(named.get(name)));
   };
 
   /** A type's members, with a promise's result in place of the promise */
-  const settled = remember((type: Type): Type[] =>
-    members(type).flatMap((member) => {
-      const [result] =
-        isReference(member) && /^Promise(Like)?$/.test(nameOf(member)) ? typeArguments(member) : [];
-      return result ? settled(result) : [member];
-    })
-  );
+  const settled = remember(function* (type: Type): Asking<Type[]> {
+    const settling = (yield* membersOf(type)).map(function* (member): Asking<Type[]> {
+      if (!isReference(member) || !/^Promise(Like)?$/.test(yield* nameOf(member))) return [member];
+      const [result] = yield* typeArguments(member);
+      return result ? yield* settled(result) : [member];
+    });
+    return (yield* all(...settling)).flat();
+  });
 
   /** Counts everything in a type as read, for data that goes where it can't be followed */
-  const readAll = (type: Type) => {
-    for (const member of settled(type)) {
-      if (allRead.has(member.id) || !(member.flags & OBJECT)) continue;
-      allRead.add(member.id);
-      const items = itemTypes(member);
-      if (items) {
-        items.forEach(readAll);
-        continue;
-      }
-      for (const property of appProperties(member)) {
-        read(property);
-        readAll(typeOf(property));
-      }
-    }
+  const readAll = function* (type: Type): Asking {
+    const unread = (yield* settled(type)).filter(
+      ({ id, flags }) => flags & OBJECT && !allRead.has(id)
+    );
+    unread.forEach(({ id }) => allRead.add(id));
+    yield* all(
+      ...unread.map(function* (member): Asking {
+        const items = yield* itemTypes(member);
+        if (items) {
+          yield* all(...items.map(readAll));
+          return;
+        }
+        const inside = yield* appProperties(member);
+        inside.forEach(read);
+        yield* all(
+          ...inside.map(function* (property): Asking {
+            yield* readAll(yield* typeOf(property));
+          })
+        );
+      })
+    );
   };
 
   /** Follows data of one type to where it's used as another */
-  const follow = (from: Type, to: Type, depth = 0) => {
+  const follow = function* (from: Type, to: Type, depth = 0): Asking {
     if (from.id === to.id || depth > MAX_DEPTH) return;
     if (from.flags & (TypeFlags.Any | TypeFlags.Never) || to.flags & TypeFlags.Never) return;
+    if (!(from.flags & MAY_HOLD_DATA)) return;
     const key = `${from.id} ${to.id} ${depth === 0}`;
     if (followed.has(key)) return;
     followed.add(key);
     // A component's handle goes to helpers that take any component's, and don't read its props
-    if (nameOf(from) === 'Handle') return;
+    if ((yield* nameOf(from)) === 'Handle') return;
 
-    for (const source of settled(from)) {
-      if (!(source.flags & (OBJECT | TypeFlags.TypeParameter))) continue;
-      for (const target of settled(to)) {
-        if (source.id !== target.id) followMember(source, target, depth);
-      }
-    }
+    const [source, target] = yield* all(settled(from), settled(to));
+    yield* all(
+      ...source
+        .filter(({ flags }) => flags & (OBJECT | TypeFlags.TypeParameter))
+        .flatMap((member) =>
+          target
+            .filter(({ id }) => id !== member.id)
+            .map((into) => followMember(member, into, depth))
+        )
+    );
   };
 
-  const followMember = (source: Type, target: Type, depth: number) => {
+  const followMember = function* (source: Type, target: Type, depth: number): Asking {
     if (target.flags & (UNTYPED | TypeFlags.NonPrimitive)) {
-      readAll(source);
+      yield* readAll(source);
       return;
     }
     if (target.flags & TypeFlags.TypeParameter) {
-      const constraint = checker.getBaseConstraintOfType(target);
+      const constraint = yield* checker.getBaseConstraintOfType.gen(target);
       if (constraint && !(constraint.flags & TypeFlags.Unknown)) {
-        follow(source, constraint, depth + 1);
+        yield* follow(source, constraint, depth + 1);
       }
       return;
     }
     if (!(target.flags & OBJECT)) return;
 
-    const sourceItems = itemTypes(source);
-    const targetItems = itemTypes(target);
+    const [sourceItems, targetItems] = yield* all(itemTypes(source), itemTypes(target));
     if (sourceItems) {
-      const numbered = numberIndex(target);
-      const into = targetItems ?? (numbered ? [numbered] : typeArguments(target));
-      sourceItems.forEach((item, index) => {
-        const slot = into[index] ?? into[0];
-        if (slot) follow(item, slot, depth + 1);
-      });
+      const numbered = targetItems ? undefined : yield* numberIndex(target);
+      const into = targetItems ?? (numbered ? [numbered] : yield* typeArguments(target));
+      yield* all(
+        ...sourceItems.flatMap((item, index) => {
+          const slot = into[index] ?? into[0];
+          return slot ? [follow(item, slot, depth + 1)] : [];
+        })
+      );
       return;
     }
     if (targetItems) return;
 
     // Two of the same generic type, such as Map
-    const sourceArguments = typeArguments(source);
-    if (sourceArguments.length > 0 && targetOf(source) === targetOf(target)) {
-      const into = typeArguments(target);
-      sourceArguments.forEach((argument, index) => follow(argument, into[index], depth + 1));
+    const sourceArguments = yield* typeArguments(source);
+    if (sourceArguments.length > 0 && (yield* targetOf(source)) === (yield* targetOf(target))) {
+      const into = yield* typeArguments(target);
+      yield* all(
+        ...sourceArguments.map((argument, index) => follow(argument, into[index], depth + 1))
+      );
       return;
     }
 
     // A function passed as a callback is given the callback's arguments, and answers its caller
-    const [callback] = callSignatures(source);
-    const [caller] = callSignatures(target);
+    const [[callback], [caller]] = yield* all(callSignatures(source), callSignatures(target));
     if (callback && caller) {
-      const given = caller.getParameters();
-      callback.getParameters().forEach((parameter, index) => {
-        if (given[index]) follow(typeOf(given[index]), typeOf(parameter), depth + 1);
-      });
-      const answer = caller.getReturnType();
-      if (!(answer.flags & (UNTYPED | TypeFlags.Void))) {
-        follow(callback.getReturnType(), answer, depth + 1);
-      }
-      return;
+      yield* followCallback(callback, caller, depth);
+    } else {
+      yield* followProperties(source, target, depth, Boolean(caller));
     }
-
-    followProperties(source, target, depth, Boolean(caller));
   };
 
-  const followProperties = (source: Type, target: Type, depth: number, isFunction: boolean) => {
-    const passed = appProperties(source);
+  const followCallback = function* (callback: Signature, caller: Signature, depth: number): Asking {
+    const [given, taken] = yield* all(caller.getParameters.gen(), callback.getParameters.gen());
+    const parameters = taken.slice(0, given.length).map(function* (parameter, index): Asking {
+      const [from, to] = yield* all(typeOf(given[index]), typeOf(parameter));
+      yield* follow(from, to, depth + 1);
+    });
+    const followAnswer = function* (): Asking {
+      const answer = yield* caller.getReturnType.gen();
+      if (!(answer.flags & (UNTYPED | TypeFlags.Void))) {
+        yield* follow(yield* callback.getReturnType.gen(), answer, depth + 1);
+      }
+    };
+    yield* all(...parameters, followAnswer());
+  };
+
+  const followProperties = function* (
+    source: Type,
+    target: Type,
+    depth: number,
+    isFunction: boolean
+  ): Asking {
+    const passed = yield* appProperties(source);
     if (passed.length === 0) return;
-    const targets = properties(target);
-    const indexed = stringIndex(target);
+    const [targets, indexed] = yield* all(properties(target), stringIndex(target));
     if (targets.size === 0 && !indexed && !isFunction) {
       // `{}` takes anything and says nothing of what's read
-      if (depth === 0) readAll(source);
+      if (depth === 0) yield* readAll(source);
       return;
     }
-    for (const property of passed) {
-      const into = targets.get(property.name);
-      if (into) {
-        if (into.id !== property.id) {
+    yield* all(
+      ...passed.map(function* (property): Asking {
+        const into = targets.get(property.name);
+        if (into) {
+          if (into.id === property.id) return;
           passOn(property, into);
-          follow(typeOf(property), typeOf(into), depth + 1);
+          const [from, to] = yield* all(typeOf(property), typeOf(into));
+          yield* follow(from, to, depth + 1);
+        } else if (indexed) {
+          read(property);
+          yield* follow(yield* typeOf(property), indexed, depth + 1);
         }
-      } else if (indexed) {
-        read(property);
-        follow(typeOf(property), indexed, depth + 1);
-      }
-    }
+      })
+    );
   };
 
   const passOn = (property: Property, into: Property) => {
@@ -238,15 +343,18 @@ function usedDeclarations(
   };
 
   /** `row[key]`: the properties the key's type names, or all of them when it doesn't say */
-  const readElement = (node: ast.ElementAccessExpression) => {
-    const type = nodeTypes(node.expression);
-    const key = nodeTypes(node.argumentExpression);
-    if (itemTypes(checker.getNonNullableType(type)) || key.flags & TypeFlags.NumberLike) return;
-    const names = members(key).map((name) => (name.isStringLiteralType() ? name.value : undefined));
+  const readElement = function* (node: ast.ElementAccessExpression): Asking {
+    const type = typeAt(node.expression);
+    const key = typeAt(node.argumentExpression);
+    if (key.flags & TypeFlags.NumberLike) return;
+    if (yield* itemTypes(yield* checker.getNonNullableType.gen(type))) return;
+    const names = (yield* members(key)).map((name) =>
+      name.isStringLiteralType() ? name.value : undefined
+    );
     if (names.includes(undefined)) {
-      readAll(type);
+      yield* readAll(type);
     } else {
-      names.forEach((name) => name !== undefined && readNamed(type, name));
+      yield* all(...names.flatMap((name) => (name === undefined ? [] : [readNamed(type, name)])));
     }
   };
 
@@ -254,69 +362,45 @@ function usedDeclarations(
    * A generic function reads what its type parameters' constraints say it does, and the property
    * a `keyof` parameter is given the name of
    */
-  const followTypeArguments = (
-    node: ast.CallExpression | ast.NewExpression | ast.JsxOpeningLikeElement
-  ) => {
-    const signature = signatures(node);
+  const followTypeArguments = function* (node: Call, signature?: Signature): Asking {
     if (!signature?.declaration || !declares(signature.declaration)) return;
     const declaration = signature.declaration.resolve();
     if (!declaration || !ast.isFunctionLike(declaration)) return;
     const parameters = declaration.typeParameters ?? [];
     if (parameters.length === 0) return;
-    const given = checker.getTypeArgumentsForResolvedSignature(signature);
-    parameters.forEach(({ constraint }, index) => {
-      if (constraint && given[index]) follow(given[index], checker.getTypeAtLocation(constraint));
-    });
+    const given = yield* checker.getTypeArgumentsForResolvedSignature.gen(signature);
+    yield* all(
+      ...parameters.map(function* ({ constraint }, index): Asking {
+        if (constraint && given[index]) {
+          yield* follow(given[index], yield* checker.getTypeAtLocation.gen(constraint));
+        }
+      })
+    );
 
     const values = ast.isJsxOpeningLikeElement(node) ? [] : (node.arguments ?? []);
-    declaration.parameters.forEach((parameter, index) => {
+    for (const [index, parameter] of declaration.parameters.entries()) {
       const type = 'type' in parameter ? parameter.type : undefined;
       const value = values[index];
       const keyed = type && value && ast.isStringLiteralLikeNode(value) && keyOf(type);
       const of =
         given[parameters.findIndex((typed) => 'name' in typed && typed.name.text === keyed)];
-      if (keyed && of) readNamed(of, value.text);
-    });
+      if (keyed && of) yield* readNamed(of, value.text);
+    }
   };
 
-  const visit = (node: ast.Node) => {
-    if (ast.isTypeNode(node)) return;
-    if (ast.isPropertyAccessExpression(node)) {
-      readNamed(nodeTypes(node.expression), node.name.text);
-    } else if (ast.isElementAccessExpression(node)) {
-      readElement(node);
-    } else if (ast.isBindingElement(node) && ast.isObjectBindingPattern(node.parent)) {
-      const name = node.propertyName ?? node.name;
-      if (!node.dotDotDotToken && name && (ast.isIdentifier(name) || ast.isStringLiteral(name))) {
-        readNamed(nodeTypes(node.parent), name.text);
-      }
-    } else if (ast.isBinaryExpression(node)) {
-      const { left, operatorToken, right } = node;
-      if (operatorToken.kind === ast.SyntaxKind.InKeyword && ast.isStringLiteral(left)) {
-        readNamed(nodeTypes(right), left.text);
-      } else if (operatorToken.kind === ast.SyntaxKind.EqualsToken) {
-        follow(nodeTypes(right), nodeTypes(left));
-      }
-    } else if (ast.isAsExpression(node) || ast.isSatisfiesExpression(node)) {
-      if (!ast.isConstTypeReference(node.type)) {
-        follow(nodeTypes(node.expression), nodeTypes(node.type));
-      }
-    } else if (
-      ast.isCallExpression(node) ||
-      ast.isNewExpression(node) ||
-      ast.isJsxOpeningLikeElement(node)
-    ) {
-      followTypeArguments(node);
-    }
-
-    // Wherever a value is expected to be of a type: an argument, a prop, an answer, a variable
-    if (ast.isExpression(node) && !isPropertyName(node) && !isDestructured(node)) {
-      const expected = contextualTypes(node);
-      if (expected) follow(nodeTypes(node), expected);
-    }
-    node.forEachChild(visit);
-  };
-  code.forEach(visit);
+  const called = app.signatures(calls);
+  const data = values.filter((node) => typeAt(node).flags & MAY_HOLD_DATA);
+  const expected = app.contextualTypes(data);
+  app.batch([
+    ...reads.map(({ from, name }) => readNamed(typeAt(from), name)),
+    ...elements.map(readElement),
+    ...passed.map(({ from, to }) => follow(typeAt(from), typeAt(to))),
+    ...calls.map((node) => followTypeArguments(node, called.get(node))),
+    ...data.flatMap((node) => {
+      const type = expected.get(node);
+      return type ? [follow(typeAt(node), type)] : [];
+    }),
+  ]);
 
   // A Set goes on to what's added to it while it's being gone through
   for (const declaration of used) {
@@ -335,8 +419,42 @@ function keyOf(node: ast.Node): string | undefined {
     : node.forEachChild(keyOf);
 }
 
-const isPropertyName = (node: ast.Node) =>
-  ast.isPropertyAccessExpression(node.parent) && node.parent.name === node;
+/** Whether an expression's value may be data that lands somewhere, going by the code alone */
+function mayPassData(node: ast.Expression) {
+  const { parent } = node;
+  if (
+    ast.isTemplateExpression(node) ||
+    ast.isJsxElement(node) ||
+    ast.isJsxSelfClosingElement(node) ||
+    ast.isJsxFragment(node) ||
+    ast.isLiteralExpression(node)
+  ) {
+    return false;
+  }
+  // The name of something, rather than its value. In `{ show }` it's both.
+  if ('name' in parent && parent.name === node && !ast.isShorthandPropertyAssignment(parent)) {
+    return false;
+  }
+  if (
+    ast.isBindingElement(parent) ||
+    ast.isImportSpecifier(parent) ||
+    ast.isExportSpecifier(parent) ||
+    ast.isJsxOpeningLikeElement(parent) ||
+    ast.isJsxClosingElement(parent)
+  ) {
+    return ast.isBindingElement(parent) && parent.initializer === node;
+  }
+  // What's read from or called, which goes nowhere itself
+  if (
+    (ast.isPropertyAccessExpression(parent) ||
+      ast.isElementAccessExpression(parent) ||
+      ast.isCallExpression(parent)) &&
+    parent.expression === node
+  ) {
+    return false;
+  }
+  return !isDestructured(node);
+}
 
 /**
  * Whether a value is taken apart where it lands, as in `const { shows } = await load()`. TypeScript
@@ -375,11 +493,10 @@ function documentsInCode(code: readonly ast.SourceFile[]) {
 
 function unusedIn(
   checker: Checker,
-  code: readonly ast.SourceFile[],
+  documents: ReturnType<typeof documentsInCode>,
   generated: ast.SourceFile,
   used: ReadonlySet<string>
 ): UnusedFields {
-  const documents = documentsInCode(code);
   const fragments = new Map(
     documents.flatMap(({ document }) =>
       document.type === 'Fragment' ? [[document.name, document.selectionSet] as const] : []
@@ -412,7 +529,7 @@ function unusedIn(
       } else {
         const name = responseName(selection);
         const properties = parents
-          .flatMap(members)
+          .flatMap((parent) => (parent.isUnionType() ? parent.getTypes() : [parent]))
           .flatMap((parent) => checker.getPropertyOfType(parent, name) ?? []);
         if (properties.some(isUsed)) usedFields.add(selection);
         if (selection.selectionSet) {

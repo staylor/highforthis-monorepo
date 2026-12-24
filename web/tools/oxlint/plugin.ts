@@ -6,6 +6,7 @@ import { definePlugin, defineRule } from '@oxlint/plugins';
 import { API } from 'typescript/sync';
 
 import type { Found } from './background.ts';
+import { readCache, web } from './cache.ts';
 import { documentsIn, fieldsIn, type Field } from './documents.ts';
 import { loadTypes } from './types.ts';
 import { findUnusedFields, type UnusedFields } from './unused-fields.ts';
@@ -16,9 +17,15 @@ import { findUnusedFields, type UnusedFields } from './unused-fields.ts';
 /** An editor's oxlint, which stays open while the app changes */
 const inEditor = process.argv.includes('--lsp');
 
+// Lint runs in the repository or in web. The rule's own tests run it on apps in other folders.
+const cache =
+  inEditor || path.relative(path.dirname(web), process.cwd()).startsWith('..')
+    ? undefined
+    : readCache();
+
 // Both start with the plugin, before there's a file to lint. Once oxlint has set aside the memory
 // it lints in, many times what most computers have, the system won't let it start a program.
-const typescript = inEditor ? undefined : new API();
+const typescript = inEditor || cache?.unused ? undefined : new API();
 const background = inEditor
   ? fork(path.join(import.meta.dirname, 'background.ts'), {
       // Sends the Map as it is, rather than as JSON
@@ -41,9 +48,7 @@ const unusedFields = defineRule({
     return {
       TaggedTemplateExpression({ quasi, tag }) {
         if (tag.type !== 'Identifier' || tag.name !== 'gql') return;
-        const unused = (typescript ? analyze(typescript, root) : latest(root)).get(
-          context.filename
-        );
+        const unused = (inEditor ? latest(root) : analyze(root)).get(context.filename);
         if (!unused) return;
         const { sourceCode } = context;
         const start = quasi.range[0] + 1;
@@ -87,14 +92,22 @@ function rootOf(file: string) {
   return inside && existsSync(path.join(root, 'tsconfig.json')) ? root : undefined;
 }
 
+function look(root: string): UnusedFields {
+  if (root === web && cache?.unused) return cache.unused;
+  if (!typescript) throw new Error(`${root} isn't the app this run started for`);
+  const unused = findUnusedFields(loadTypes(typescript, root));
+  if (root === web) cache?.save(unused);
+  return unused;
+}
+
 const analyses = new Map<string, () => UnusedFields>();
 
 /** The app's unused fields, or the error there was in finding them, for each file that asks */
-function analyze(api: API, root: string) {
+function analyze(root: string) {
   let analysis = analyses.get(root);
   if (!analysis) {
     try {
-      const unused = findUnusedFields(loadTypes(api, root));
+      const unused = look(root);
       analysis = () => unused;
     } catch (error) {
       analysis = () => {
