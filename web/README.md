@@ -83,7 +83,7 @@ Apple Music's artwork is Apple's own WebP, sent as it came at the sizes pages as
 
 The Apple Watch app can't decode WebP or AVIF, so it asks for a crop at `/img/jpeg/440/<path>` and gets the JPEG that the CMS saved beside it.
 
-The server makes no pictures of its own: sharp is only here for `pnpm share-cards` and the tests. These URLs are immutable. A picture that's over 10 MiB, or that's asked for when 110 are already waiting, is a redirect to where it's stored.
+The server makes no pictures of its own: sharp is only here for `pnpm share-cards` and the tests. These URLs are immutable. The server loads four at a time. A picture is a redirect to where it's stored when it's over 10 MiB, when 110 are already waiting, or when it has waited five seconds for its turn.
 
 For post images, the preload and the image use the same set of widths. A square thumbnail and a landscape crop of the same upload have different framing, so they never appear together in a resolution `srcset`.
 

@@ -5,6 +5,7 @@ import { videoPicture } from '#/ui/public/media.ts';
 
 import {
   loadShowsMap,
+  MAX_WAIT_MS,
   parseArtworkPath,
   parseCropPath,
   parseWatchPath,
@@ -197,6 +198,30 @@ describe('stored pictures', () => {
     answer();
     await Promise.all(waiting);
     assert.equal(await loadCrop('2026/12/busy.webp'), null);
+  });
+
+  it('gives a picture up to its original when its turn is too long coming', async (t) => {
+    const timers = t.useFakeTimers();
+    const { promise: answered, resolve: answer } = Promise.withResolvers<void>();
+    const fetched = t.mock.method(globalThis, 'fetch', async () => {
+      await answered;
+      return new Response('missing', { status: 404 });
+    });
+    const loading = Array.from({ length: 4 }, (_, at) => loadCrop(`2026/12/stalled-${at}.webp`));
+    const late = assert.rejects(loadCrop('2026/12/late.webp'), (error: unknown) => {
+      assert.ok(error instanceof UseOriginal);
+      assert.equal(error.url, 'https://storage.googleapis.com/wonderboymusic/2026/12/late.webp');
+      return true;
+    });
+    timers.advance(MAX_WAIT_MS);
+    await late;
+    assert.equal(fetched.mock.calls.length, 4);
+
+    // It's loaded the next time it's asked for, once the bucket answers again
+    answer();
+    await Promise.all(loading);
+    assert.equal(await loadCrop('2026/12/late.webp'), null);
+    assert.equal(fetched.mock.calls.length, 5);
   });
 
   it('are null when missing, and reject when the bucket fails', async (t) => {
