@@ -4,7 +4,7 @@ import type { MapTheme } from '@highforthis/shared/map-style';
 import type { ShowsMapFrame } from '@highforthis/shared/shows-map';
 
 import { logger } from '#/lib/logger.ts';
-import { turns } from '#/lib/turns.ts';
+import { turns, WaitedTooLong } from '#/lib/turns.ts';
 import { ARTWORK_SIZES, uploadsBase } from '#/ui/public/media.ts';
 
 // Serves the site's pictures from its own origin, which saves the browser a connection to where
@@ -20,6 +20,9 @@ const loading = turns(4);
 // Twice what /posts asks for. Something that asks for more would keep readers waiting for seconds,
 // so past this they get the originals.
 const MAX_PENDING = 110;
+// A full line takes two or three seconds. It would take minutes if the bucket stalled, since
+// FETCH_TIMEOUT_MS only starts with a picture's turn, so a picture waits no longer than this for it.
+export const MAX_WAIT_MS = 5_000;
 
 export interface StoredPicture {
   bytes: Uint8Array;
@@ -103,7 +106,7 @@ function getCached(key: string): StoredPicture | undefined {
   return entry;
 }
 
-/** Thrown for a picture that's too large to serve through here, or when too many are waiting. */
+/** Thrown for a picture that's too large to serve through here, or when the line is too long. */
 export class UseOriginal extends Error {
   constructor(readonly url: string) {
     super(`Not buffering ${url}`);
@@ -167,10 +170,13 @@ async function loadStored(
   if (!inflight) {
     if (pending.size >= MAX_PENDING) throw new UseOriginal(url);
     inflight = loading
-      .take(() => fetchStored(url, types))
+      .take(() => fetchStored(url, types), MAX_WAIT_MS)
       .then((picture) => {
         if (picture) remember(key, picture);
         return picture;
+      })
+      .catch((error: unknown) => {
+        throw error instanceof WaitedTooLong ? new UseOriginal(url) : error;
       })
       .finally(() => pending.delete(key));
     pending.set(key, inflight);
