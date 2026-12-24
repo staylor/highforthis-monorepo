@@ -1,10 +1,12 @@
-import { spawnSync } from 'node:child_process';
+import { fork, spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { MessageChannel, receiveMessageOnPort, Worker } from 'node:worker_threads';
 
 import * as assert from 'remix/assert';
 import { describe, it } from 'remix/test';
 
+import type { Found, WorkerAnswer, WorkerJob } from './background.ts';
 import { makeApp } from './test-app.ts';
 
 const repository = path.join(import.meta.dirname, '../../..');
@@ -57,5 +59,36 @@ describe('highforthis/unused-fields', () => {
 
   it('leaves the fields in one with a keep-unused comment above it', () => {
     assert.deepEqual(lint(code, { above: '# keep-unused: for the app' }), []);
+  });
+
+  it('finds unused fields in the background worker and editor process', async () => {
+    using made = makeApp(code, { fields: 'title\nurl' });
+    const backgroundFile = path.join(import.meta.dirname, 'background.ts');
+    const page = path.join(made.root, 'app/page.ts');
+
+    const state = new Int32Array(new SharedArrayBuffer(4));
+    const { port1, port2 } = new MessageChannel();
+    const workerData: WorkerJob = { root: made.root, state, port: port2 };
+    const worker = new Worker(backgroundFile, { workerData, transferList: [port2] });
+    const done = Atomics.waitAsync(state, 0, 0);
+    if (done.async) await done.value;
+    const finished = Atomics.waitAsync(state, 0, 1);
+    if (finished.async) await finished.value;
+    const workerAnswer = receiveMessageOnPort(port1)?.message as WorkerAnswer | undefined;
+    port1.close();
+    await worker.terminate();
+    assert.deepEqual([...(workerAnswer?.unused?.get(page) ?? [])], ['Shows: shows.edges.node.url']);
+
+    const child = fork(backgroundFile, { execArgv: [], serialization: 'advanced' });
+    try {
+      const found = await new Promise<Found>((resolve) => {
+        child.once('message', (message: Found) => resolve(message));
+        child.send(made.root);
+      });
+      assert.equal(found.root, made.root);
+      assert.deepEqual([...(found.unused?.get(page) ?? [])], ['Shows: shows.edges.node.url']);
+    } finally {
+      child.kill();
+    }
   });
 });

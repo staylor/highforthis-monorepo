@@ -15,28 +15,39 @@ type Cached = { key: string; unused: [file: string, fields: string[]][] }[];
 
 const KEPT = 8;
 
+const codeFolders = [
+  path.join(web, 'app'),
+  path.join(shared, 'src'),
+  path.join(shared, 'strings'),
+  import.meta.dirname,
+];
+
+const configFiles = [
+  path.join(web, 'tsconfig.json'),
+  path.join(web, 'package.json'),
+  path.join(shared, 'tsconfig.json'),
+  path.join(shared, 'package.json'),
+  path.join(repository, 'pnpm-lock.yaml'),
+];
+
 /** A hash of all that the answer depends on: web's code, the types it uses, and the rule itself */
 function keyOf() {
   const hash = createHash('sha256');
   const add = (file: string) => hash.update(`${file}\0`).update(readFileSync(file)).update('\0');
-  for (const folder of [path.join(web, 'app'), shared, import.meta.dirname]) {
+  for (const folder of codeFolders) {
     readdirSync(folder, { recursive: true, withFileTypes: true })
       .filter(isCode)
       .map(({ name, parentPath }) => path.join(parentPath, name))
       .toSorted()
       .forEach(add);
   }
-  [
-    path.join(web, 'tsconfig.json'),
-    path.join(web, 'package.json'),
-    path.join(repository, 'pnpm-lock.yaml'),
-  ].forEach(add);
+  configFiles.forEach(add);
   return hash.digest('hex');
 }
 
-/** Whether TypeScript may read a file. What's installed is covered by the lockfile. */
-const isCode = ({ name, parentPath }: Dirent) =>
-  /\.(tsx?|json)$/.test(name) && !/\/(node_modules|dist)(\/|$)/.test(parentPath);
+/** Whether TypeScript may read a file for the check. Tests and fixtures aren't part of it. */
+const isCode = (entry: Dirent) =>
+  entry.isFile() && /\.(tsx?|json)$/.test(entry.name) && !/\.(test|fixtures)\./.test(entry.name);
 
 /** Web's unused fields as they were found for this code before, if they have been */
 export function readCache() {
@@ -53,9 +64,10 @@ export function readCache() {
   return {
     unused: found && new Map(found.unused.map(([file, fields]) => [file, new Set(fields)])),
     save(unused: UnusedFields) {
+      const rest = cached.filter((entry) => entry.key !== key);
       const entry = { key, unused: [...unused].map(([file, fields]) => [file, [...fields]]) };
       mkdirSync(path.dirname(cache), { recursive: true });
-      writeFileSync(cache, JSON.stringify([entry, ...cached].slice(0, KEPT)));
+      writeFileSync(cache, JSON.stringify([entry, ...rest].slice(0, KEPT)));
     },
   };
 }

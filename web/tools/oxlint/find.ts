@@ -10,5 +10,6 @@ import { shared, web } from './web.ts';
  */
 export function findIn(api: API, root: string) {
   const paths = root === web ? { '@highforthis/shared/*': [`${shared}/src/*.ts`] } : undefined;
-  return findUnusedFields(loadTypes(api, root, paths));
+  using app = loadTypes(api, root, { paths, exclude: /\.(test|fixtures)\./ });
+  return findUnusedFields(app);
 }

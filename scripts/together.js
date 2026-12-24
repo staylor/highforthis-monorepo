@@ -36,10 +36,20 @@ function withoutPnpm(command) {
   return Object.hasOwn(scripts, name) ? scripts[name] + rest : command;
 }
 
+const NEEDS_SHELL = /[|&;<>()$`\\"'*?\n]/;
+
+function spawnCommand(command) {
+  if (NEEDS_SHELL.test(command)) {
+    return spawn(command, { shell: true, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  }
+  const [file, ...args] = command.trim().split(/\s+/);
+  return spawn(file, args, { env, stdio: ['ignore', 'pipe', 'pipe'] });
+}
+
 const run = (command) =>
   new Promise((resolve) => {
     const output = [];
-    const child = spawn(command, { shell: true, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawnCommand(command);
     child.stdout.on('data', (chunk) => output.push(chunk));
     child.stderr.on('data', (chunk) => output.push(chunk));
     child.on('close', (code) => {
