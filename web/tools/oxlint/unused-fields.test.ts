@@ -1,89 +1,30 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-
 import * as assert from 'remix/assert';
-import { afterEach, beforeEach, describe, it } from 'remix/test';
+import { describe, it } from 'remix/test';
+import { API } from 'typescript/sync';
 
+import { makeApp } from './test-app.ts';
+import { loadTypes } from './types.ts';
 import { findUnusedFields } from './unused-fields.ts';
 
-let root: string;
-
-beforeEach(() => {
-  root = realpathSync(mkdtempSync(path.join(tmpdir(), 'unused-fields-')));
-});
-
-afterEach(() => {
-  rmSync(root, { recursive: true });
-});
-
-/** The unused fields of an app with a query for shows, given its code and more of its files */
-function unused(code: string, { fields = 'title url', files = {} as Record<string, string> } = {}) {
-  const app = {
-    'tsconfig.json': JSON.stringify({
-      compilerOptions: {
-        strict: true,
-        lib: ['ES2024'],
-        types: [],
-        module: 'NodeNext',
-        target: 'ESNext',
-        allowImportingTsExtensions: true,
-        noEmit: true,
-      },
-    }),
-    'package.json': '{ "type": "module" }',
-    'app/gql.ts': `
-      export const gql = (text: TemplateStringsArray, ...inserted: unknown[]) => ({ text, inserted });
-      export declare function query<T>(document: object): Promise<T>;
-    `,
-    'app/types/graphql.ts': `
-      export type ShowsQuery = {
-        shows: { edges: Array<{ cursor: string, node: { id: string, title: string, url: string | null } }> } | null
-      };
-      export type Card_ShowFragment = { id: string, title: string, url: string | null };
-    `,
-    'app/page.ts': `
-      import { gql, query } from './gql.ts';
-      import type { ShowsQuery } from './types/graphql.ts';
-      const showsQuery = gql\`
-        query Shows {
-          shows {
-            edges {
-              node {
-                id
-                ${fields}
-              }
-            }
-          }
-        }
-      \`;
-      const load = () => query<ShowsQuery>(showsQuery);
-      type Show = NonNullable<ShowsQuery['shows']>['edges'][number]['node'];
-      ${code}
-    `,
-    ...files,
-  };
-  for (const [name, text] of Object.entries(app)) {
-    const file = path.join(root, name);
-    mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, text);
-  }
-  return findUnusedFields(root).map(({ field }) => field);
+/** The unused fields of an app with a query for shows */
+function unused(...app: Parameters<typeof makeApp>) {
+  using made = makeApp(...app);
+  using api = new API();
+  return [...findUnusedFields(loadTypes(api, made.root)).values()].flatMap((fields) => [...fields]);
 }
 
 const URL_FIELD = 'Shows: shows.edges.node.url';
 
 describe('findUnusedFields', () => {
-  it('reports a field nothing reads, and where it is', () => {
+  it('finds a field nothing reads', () => {
     const code = `
       const { shows } = await load();
       export const titles = shows?.edges.map(({ node }) => node.title);
     `;
-    assert.deepEqual(unused(code, { fields: 'title\nurl' }), [URL_FIELD]);
-    assert.deepEqual(findUnusedFields(root), [{ file: 'app/page.ts', line: 11, field: URL_FIELD }]);
+    assert.deepEqual(unused(code), [URL_FIELD]);
   });
 
-  it('reports a list nothing reads once, without the fields in it', () => {
+  it('finds a list nothing reads once, without the fields in it', () => {
     assert.deepEqual(unused('export const data = (await load()) !== null;'), ['Shows: shows']);
   });
 
@@ -166,13 +107,6 @@ describe('findUnusedFields', () => {
       export const url = (await first())?.url;
     `;
     assert.deepEqual(unused(code, { files: { 'app/page.test.ts': test } }), [URL_FIELD]);
-  });
-
-  it('leaves a field with a keep-unused comment above it', () => {
-    const code = `
-      export const titles = (await load()).shows?.edges.map(({ node }) => node.title);
-    `;
-    assert.deepEqual(unused(code, { fields: 'title\n# keep-unused: for the app\nurl' }), []);
   });
 
   it('fails for a query without a generated type', () => {

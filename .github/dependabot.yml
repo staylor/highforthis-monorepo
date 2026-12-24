@@ -51,6 +51,7 @@ updates:
       lint:
         patterns:
           - 'oxlint'
+          - '@oxlint/*'
           - 'oxfmt'
           - '@wonderboymusic/oxc-config'
           - 'eslint'
