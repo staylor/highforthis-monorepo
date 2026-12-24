@@ -44,6 +44,48 @@ describe('findUnusedFields', () => {
     assert.deepEqual(unused(code), [URL_FIELD]);
   });
 
+  it('follows a callback that says what it takes', () => {
+    const code = `
+      type Titled = { node: { title: string } };
+      export const titles = (await load()).shows?.edges.map((edge: Titled) => edge.node.title);
+    `;
+    assert.deepEqual(unused(code), [URL_FIELD]);
+  });
+
+  it('follows what a callback answers with', () => {
+    const code = `
+      const pick = <Row>(rows: Row[], by: (row: Row) => { title: string }) =>
+        rows.map((row) => by(row).title);
+      export const titles = pick((await load()).shows?.edges ?? [], (edge) => edge.node);
+    `;
+    assert.deepEqual(unused(code), [URL_FIELD]);
+  });
+
+  it('follows a record in a value that is written out where it goes', () => {
+    const code = `
+      const label = (card: { kind: string; shows: { title: string }[] }) => card.shows[0].title;
+      export const labels = (await load()).shows?.edges.map(({ node }) =>
+        label({ kind: 'show', shows: [node] })
+      );
+    `;
+    assert.deepEqual(unused(code), [URL_FIELD]);
+  });
+
+  it("doesn't take a function's own name for a field's", () => {
+    const types = `
+      export type ShowsQuery = {
+        shows: { edges: Array<{ node: { id: string, title: string, name: string } }> } | null
+      };
+    `;
+    const code = `
+      const label = (show: (() => string) | { title: string }) =>
+        typeof show === 'function' ? show() : show.title;
+      export const labels = (await load()).shows?.edges.map(({ node }) => label(node));
+    `;
+    const app = { fields: 'title name', files: { 'app/types/graphql.ts': types } };
+    assert.deepEqual(unused(code, app), ['Shows: shows.edges.node.name']);
+  });
+
   it('follows a record through a spread', () => {
     const code = `
       const shows = (await load()).shows?.edges.map(({ node }) => ({ ...node, seen: true }));

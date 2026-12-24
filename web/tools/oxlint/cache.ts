@@ -1,35 +1,27 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync, type Dirent } from 'node:fs';
 import path from 'node:path';
 
 import type { UnusedFields } from './unused-fields.ts';
+import { repository, shared, web } from './web.ts';
 
 // Keeps what web's unused fields were, since looking for them takes a few seconds and most runs of
-// lint are over the same code as the last. It's beside ESLint's cache, and just as safe to delete.
+// lint are over code they've been found for. It's beside ESLint's cache, and just as safe to delete.
 
-export const web = path.join(import.meta.dirname, '../..');
-const repository = path.dirname(web);
 const cache = path.join(repository, 'node_modules/.cache/highforthis/unused-fields.json');
 
-interface Cached {
-  key: string;
-  /** Each file and its unused fields */
-  unused: [string, string[]][];
-}
+/** The answers for the last few states of the code, newest first, so going back to a branch is quick */
+type Cached = { key: string; unused: [file: string, fields: string[]][] }[];
+
+const KEPT = 8;
 
 /** A hash of all that the answer depends on: web's code, the types it uses, and the rule itself */
 function keyOf() {
   const hash = createHash('sha256');
   const add = (file: string) => hash.update(`${file}\0`).update(readFileSync(file)).update('\0');
-  for (const folder of [
-    path.join(web, 'app'),
-    path.join(repository, 'shared/dist'),
-    import.meta.dirname,
-  ]) {
-    // Without a build of shared, its types are missing for TypeScript too
-    if (!existsSync(folder)) continue;
+  for (const folder of [path.join(web, 'app'), shared, import.meta.dirname]) {
     readdirSync(folder, { recursive: true, withFileTypes: true })
-      .filter((entry) => entry.isFile() && /\.tsx?$/.test(entry.name))
+      .filter(isCode)
       .map(({ name, parentPath }) => path.join(parentPath, name))
       .toSorted()
       .forEach(add);
@@ -42,27 +34,28 @@ function keyOf() {
   return hash.digest('hex');
 }
 
-/** Web's unused fields as of the last run, if nothing they depend on has changed */
+/** Whether TypeScript may read a file. What's installed is covered by the lockfile. */
+const isCode = ({ name, parentPath }: Dirent) =>
+  /\.(tsx?|json)$/.test(name) && !/\/(node_modules|dist)(\/|$)/.test(parentPath);
+
+/** Web's unused fields as they were found for this code before, if they have been */
 export function readCache() {
   const key = keyOf();
-  let unused: UnusedFields | undefined;
+  let cached: Cached = [];
   try {
-    const cached = JSON.parse(readFileSync(cache, 'utf8')) as Cached;
-    if (cached.key === key) {
-      unused = new Map(cached.unused.map(([file, fields]) => [file, new Set(fields)]));
-    }
+    const kept: unknown = JSON.parse(readFileSync(cache, 'utf8'));
+    // An earlier version of this kept one answer, not a list of them
+    if (Array.isArray(kept)) cached = kept as Cached;
   } catch {
     // There's no cache yet, or a run was stopped while it wrote one
   }
+  const found = cached.find((entry) => entry.key === key);
   return {
-    unused,
-    save(found: UnusedFields) {
-      const saved: Cached = {
-        key,
-        unused: [...found].map(([file, fields]) => [file, [...fields]]),
-      };
+    unused: found && new Map(found.unused.map(([file, fields]) => [file, new Set(fields)])),
+    save(unused: UnusedFields) {
+      const entry = { key, unused: [...unused].map(([file, fields]) => [file, [...fields]]) };
       mkdirSync(path.dirname(cache), { recursive: true });
-      writeFileSync(cache, JSON.stringify(saved));
+      writeFileSync(cache, JSON.stringify([entry, ...cached].slice(0, KEPT)));
     },
   };
 }
