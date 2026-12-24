@@ -56,9 +56,9 @@
     "strings"
   ],
   "scripts": {
-    "build": "tsgo -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json",
     "test": "node --test 'src/**/*.test.ts'",
-    "typecheck": "tsgo"
+    "typecheck": "tsc"
   },
   "dependencies": {
     "@js-temporal/polyfill": "0.5.1",

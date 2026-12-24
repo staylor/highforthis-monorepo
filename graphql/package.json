@@ -54,6 +54,6 @@
     "db:e2e-admin": "node --env-file-if-exists=.env --import remix/node-tsx tools/database/e2e-admin.ts",
     "tools:script:dev": "node --env-file-if-exists=.env --import remix/node-tsx",
     "test": "vitest run",
-    "typecheck": "tsgo"
+    "typecheck": "tsc"
   }
 }
