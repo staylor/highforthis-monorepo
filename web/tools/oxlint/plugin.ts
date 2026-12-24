@@ -6,7 +6,7 @@ import { definePlugin, defineRule } from '@oxlint/plugins';
 import { API } from 'typescript/sync';
 
 import type { Found } from './background.ts';
-import { documentsIn, fieldsIn } from './documents.ts';
+import { documentsIn, fieldsIn, type Field } from './documents.ts';
 import { loadTypes } from './types.ts';
 import { findUnusedFields, type UnusedFields } from './unused-fields.ts';
 
@@ -48,18 +48,19 @@ const unusedFields = defineRule({
         const { sourceCode } = context;
         const start = quasi.range[0] + 1;
         const text = sourceCode.text.slice(start, quasi.range[1] - 1);
+        const placeOf = ({ node }: Field) => ({
+          start: sourceCode.getLocFromIndex(start + (node.loc?.start ?? 0)),
+          end: sourceCode.getLocFromIndex(start + (node.name.loc?.end ?? 0)),
+        });
+        // A field that's kept keeps the fields in it
+        const isKept = (field: Field) => KEEP.test(sourceCode.lines[placeOf(field).start.line - 2]);
         for (const document of parsed(text)) {
-          for (const { node, path: field } of fieldsIn(document, () => true)) {
-            const at = start + (node.loc?.start ?? 0);
-            const loc = {
-              start: sourceCode.getLocFromIndex(at),
-              end: sourceCode.getLocFromIndex(start + (node.name.loc?.end ?? 0)),
-            };
-            if (unused.has(field) && !KEEP.test(sourceCode.lines[loc.start.line - 2])) {
+          for (const field of fieldsIn(document, (parent) => !isKept(parent))) {
+            if (unused.has(field.path) && !isKept(field)) {
               context.report({
-                loc,
+                loc: placeOf(field),
                 message:
-                  `Nothing reads ${field}. Take it out and run pnpm codegen, or say why it ` +
+                  `Nothing reads ${field.path}. Take it out and run pnpm codegen, or say why it ` +
                   'stays in a comment above it: # keep-unused: …',
               });
             }

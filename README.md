@@ -108,7 +108,7 @@ The lint rule `highforthis/unused-fields` reports each field that web's queries 
 - It leaves out `id`, `__typename` and what mutations answer with, and doesn't count what only tests read.
 - Data that goes where it can't be followed, as into `JSON.stringify()` or an `any`, all counts as read, so it can miss a field.
 - Type a list's rows from the query (`UsersAdminQuery`), not the schema (`User`), or it can't tell that they're read.
-- To keep a field it's wrong about, put a comment on the line above: `# keep-unused: why it stays`.
+- To keep a field it's wrong about, put a comment on the line above: `# keep-unused: why it stays`. It covers the fields inside that one too.
 - The editor shows what was unused when the app was last saved. It looks at the whole app again in the background after each save, which takes about 10 seconds.
 
 The rule is in our own oxlint plugin ([`web/tools/oxlint`](./web/tools/oxlint)). oxlint gives a plugin one file at a time and no types, so [`types.ts`](./web/tools/oxlint/types.ts) gets the whole app's from TypeScript 7.1's API. Another rule that needs types can use it too.

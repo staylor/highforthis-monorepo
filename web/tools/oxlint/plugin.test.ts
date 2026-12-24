@@ -54,4 +54,8 @@ describe('highforthis/unused-fields', () => {
   it('leaves a field with a keep-unused comment above it', () => {
     assert.deepEqual(lint(code, { fields: 'title\n# keep-unused: for the app\nurl' }), []);
   });
+
+  it('leaves the fields in one with a keep-unused comment above it', () => {
+    assert.deepEqual(lint(code, { above: '# keep-unused: for the app' }), []);
+  });
 });

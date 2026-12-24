@@ -8,7 +8,7 @@ import path from 'node:path';
  */
 export function makeApp(
   code: string,
-  { fields = 'title url', files = {} as Record<string, string> } = {}
+  { above = '', fields = 'title url', files = {} as Record<string, string> } = {}
 ) {
   const app = {
     'tsconfig.json': JSON.stringify({
@@ -40,7 +40,7 @@ export function makeApp(
         query Shows {
           shows {
             edges {
-              node {
+              ${above && `${above}\n`}node {
                 id
                 ${fields}
               }
