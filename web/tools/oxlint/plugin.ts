@@ -3,13 +3,12 @@ import { existsSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 import { definePlugin, defineRule } from '@oxlint/plugins';
-import { API } from 'typescript/sync';
 
 import type { Found } from './background.ts';
-import { readCache, web } from './cache.ts';
+import { readCache } from './cache.ts';
 import { documentsIn, fieldsIn, type Field } from './documents.ts';
-import { loadTypes } from './types.ts';
-import { findUnusedFields, type UnusedFields } from './unused-fields.ts';
+import type { UnusedFields } from './unused-fields.ts';
+import { repository, web } from './web.ts';
 
 // Our own rules for oxlint. Its plugins see one file at a time and no types, so what a rule needs
 // of the whole app comes from TypeScript (types.ts), once for all of the app's files.
@@ -19,19 +18,27 @@ const inEditor = process.argv.includes('--lsp');
 
 // Lint runs in the repository or in web. The rule's own tests run it on apps in other folders.
 const cache =
-  inEditor || path.relative(path.dirname(web), process.cwd()).startsWith('..')
-    ? undefined
-    : readCache();
+  inEditor || path.relative(repository, process.cwd()).startsWith('..') ? undefined : readCache();
 
 // Both start with the plugin, before there's a file to lint. Once oxlint has set aside the memory
 // it lints in, many times what most computers have, the system won't let it start a program.
-const typescript = inEditor || cache?.unused ? undefined : new API();
+const find = inEditor || cache?.unused ? undefined : await startTypeScript();
 const background = inEditor
   ? fork(path.join(import.meta.dirname, 'background.ts'), {
       // Sends the Map as it is, rather than as JSON
       serialization: 'advanced',
     })
   : undefined;
+
+/**
+ * TypeScript and the code that asks it about an app are loaded only by a run that has to look at
+ * one. Most runs are over code that's been looked at before, and loading these takes a while.
+ */
+async function startTypeScript() {
+  const [{ API }, { findIn }] = await Promise.all([import('typescript/sync'), import('./find.ts')]);
+  const api = new API();
+  return (root: string) => findIn(api, root);
+}
 
 /** The comment, on a line of its own above a field, that keeps one the rule is wrong about */
 const KEEP = /^\s*#\s*keep-unused\b/;
@@ -94,8 +101,8 @@ function rootOf(file: string) {
 
 function look(root: string): UnusedFields {
   if (root === web && cache?.unused) return cache.unused;
-  if (!typescript) throw new Error(`${root} isn't the app this run started for`);
-  const unused = findUnusedFields(loadTypes(typescript, root));
+  if (!find) throw new Error(`${root} isn't the app this run started for`);
+  const unused = find(root);
   if (root === web) cache?.save(unused);
   return unused;
 }

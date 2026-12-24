@@ -35,25 +35,28 @@ export interface AppTypes {
 
 export type Call = ast.CallExpression | ast.NewExpression | ast.JsxOpeningLikeElement;
 
-/** The types of the app at `root`, which has a tsconfig.json and its code in `app/` */
-export function loadTypes(api: API, root: string): AppTypes {
+/**
+ * The types of the app at `root`, which has a tsconfig.json and its code in `app/`. `paths` says
+ * where to read a package's types from, where that isn't where its package.json says.
+ */
+export function loadTypes(api: API, root: string, paths?: Record<string, string[]>): AppTypes {
   const { fileNames, options, errors } = api.parseConfigFile(`${root}/tsconfig.json`);
   if (errors.length > 0) {
     throw new Error(errors.map(({ text }) => text).join('\n'));
   }
-  const program = api.createProgram(fileNames, options);
+  const program = api.createProgram(fileNames, paths ? { ...options, paths } : options);
   const { checker } = program.getProject();
   const folder = `${root}/app/`;
   const files = filesIn(program, folder);
   // A declaration has its file's path as TypeScript compares it, in lower case on a Mac
-  const paths = new Set<string>(files.map(({ path }) => path));
+  const appPaths = new Set<string>(files.map(({ path }) => path));
 
   return {
     folder,
     files,
     checker,
     batch: (asking) => void api.batch(...asking),
-    declares: ({ path }) => paths.has(path),
+    declares: ({ path }) => appPaths.has(path),
     nodeTypes: askAll((nodes) => checker.getTypeAtLocation(nodes)),
     contextualTypes: askAll((nodes) =>
       api.batch(...nodes.map((node) => checker.getContextualType.gen(node)))
@@ -85,20 +88,24 @@ const askAll =
  */
 export type Asking<Answer = void> = APIRequestGenerator<Answer>;
 
-/** Keeps a question's answer for each type or property it's asked of */
-export function remember<Subject extends { id: number }, Answer>(
-  ask: (subject: Subject) => Asking<Answer>
+/**
+ * Keeps a question's answer for each type or property it's asked of. A question that takes more
+ * than the one thing says what its `keyOf` is.
+ */
+export function remember<Asked extends [{ id: number }, ...unknown[]], Answer>(
+  ask: (...asked: Asked) => Asking<Answer>,
+  keyOf: (...asked: Asked) => number | string = (...[subject]) => subject.id
 ) {
-  const answers = new Map<number, Answer>();
-  const asked = new Set<number>();
-  return function* (subject: Subject): Asking<Answer> {
-    const { id } = subject;
-    if (!asked.has(id)) {
-      asked.add(id);
-      answers.set(id, yield* ask(subject));
+  const answers = new Map<number | string, Answer>();
+  const asking = new Set<number | string>();
+  return function* (...asked: Asked): Asking<Answer> {
+    const key = keyOf(...asked);
+    if (!asking.has(key)) {
+      asking.add(key);
+      answers.set(key, yield* ask(...asked));
     }
     // Something else in the batch has asked, so this sits out until the answer is in
-    while (!answers.has(id)) yield [];
-    return answers.get(id) as Answer;
+    while (!answers.has(key)) yield [];
+    return answers.get(key) as Answer;
   };
 }

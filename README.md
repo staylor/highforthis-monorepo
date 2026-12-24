@@ -109,8 +109,9 @@ The lint rule `highforthis/unused-fields` reports each field that web's queries 
 - Data that goes where it can't be followed, as into `JSON.stringify()` or an `any`, all counts as read, so it can miss a field.
 - Type a list's rows from the query (`UsersAdminQuery`), not the schema (`User`), or it can't tell that they're read.
 - To keep a field it's wrong about, put a comment on the line above: `# keep-unused: why it stays`. It covers the fields inside that one too.
-- The editor shows what was unused when the app was last saved. It looks at the whole app again in the background after each save, which takes about 5 seconds.
-- `pnpm lint` keeps the answer in `node_modules/.cache/highforthis`, and only looks again when web's code, its dependencies or the rule has changed.
+- The editor shows what was unused when the app was last saved. It looks at the whole app again in the background after each save, which takes about 4 seconds.
+- `pnpm lint` keeps its last few answers in `node_modules/.cache/highforthis`. It only looks again at code it hasn't seen, which is after a change to web's code, shared's code, what's installed or the rule. Going back to a branch it has seen doesn't count.
+- It reads shared's types from `shared/src`, so it doesn't need a build of shared.
 
 The rule is in our own oxlint plugin ([`web/tools/oxlint`](./web/tools/oxlint)). oxlint gives a plugin one file at a time and no types, so [`types.ts`](./web/tools/oxlint/types.ts) gets the whole app's from TypeScript 7.1's API. Another rule that needs types can use it too.
 

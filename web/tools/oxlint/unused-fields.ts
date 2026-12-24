@@ -1,9 +1,10 @@
-import type { FieldNode, SelectionSetNode } from 'graphql';
+import type { FieldNode, SelectionNode, SelectionSetNode } from 'graphql';
 import * as ast from 'typescript/ast';
 import {
   all,
   ObjectFlags,
   SignatureKind,
+  SymbolFlags,
   TypeFlags,
   type Checker,
   type NodeHandle,
@@ -38,6 +39,8 @@ const OBJECT = TypeFlags.Object | TypeFlags.Intersection;
 const UNTYPED = TypeFlags.Any | TypeFlags.Unknown;
 /** The types whose data can be followed, or have members that can */
 const MAY_HOLD_DATA = OBJECT | TypeFlags.Union | TypeFlags.TypeParameter;
+/** The kinds of type that say what all of their properties are, where they're declared */
+const DECLARED_WHOLE = SymbolFlags.Interface | SymbolFlags.Class;
 
 /** The unused fields of an app, whose generated types are in its `types/graphql.ts` */
 export function findUnusedFields(app: AppTypes): UnusedFields {
@@ -49,7 +52,7 @@ export function findUnusedFields(app: AppTypes): UnusedFields {
   const code = files.filter(({ fileName }) => !fileName.startsWith(`${app.folder}types/`));
   const documents = documentsInCode(code);
   const used = usedDeclarations(app, placesIn(code));
-  return unusedIn(app.checker, documents, generated, used);
+  return unusedIn(app, documents, generated, used);
 }
 
 const members = function* (type: Type): Asking<readonly Type[]> {
@@ -135,19 +138,33 @@ function usedDeclarations(
   const followed = new Set<string>();
 
   const typeOf = remember((property: Property) => checker.getTypeOfSymbol.gen(property));
+  /** The types whose every property is known */
+  const listed = new Map<number, Map<string, Property>>();
+  /** Every property of a type. A library's type can have hundreds, so this is for the app's. */
   const properties = remember(function* (type: Type) {
     const found = yield* checker.getPropertiesOfType.gen(type);
-    return new Map(found.map((property) => [property.name, property]));
+    const named = new Map(found.map((property) => [property.name, property]));
+    listed.set(type.id, named);
+    return named;
   });
+  /** One property of a type, without asking for the rest of them */
+  const propertyOf = remember(
+    function* (type: Type, name: string) {
+      const named = listed.get(type.id);
+      return named ? named.get(name) : yield* checker.getPropertyOfType.gen(type, name);
+    },
+    (type, name) => `${type.id} ${name}`
+  );
   const membersOf = remember(members);
   const stringIndex = remember((type: Type) => type.getStringIndexType.gen());
   const numberIndex = remember((type: Type) => type.getNumberIndexType.gen());
   const callSignatures = remember((type: Type) =>
     checker.getSignaturesOfType.gen(type, SignatureKind.Call)
   );
-  const nameOf = remember(function* (type: Type) {
-    return (yield* type.getSymbol.gen())?.name ?? '';
-  });
+  const symbolOf = remember((type: Type) => type.getSymbol.gen());
+  const nameOf = function* (type: Type) {
+    return (yield* symbolOf(type))?.name ?? '';
+  };
   const targetOf = remember(function* (type: Type) {
     return isReference(type) ? (yield* type.getTarget.gen()).id : undefined;
   });
@@ -162,7 +179,10 @@ function usedDeclarations(
       : undefined;
   });
 
+  /** The properties of a type that the app declares. A library's own interface or class has none. */
   const appProperties = remember(function* (type: Type) {
+    const symbol = yield* symbolOf(type);
+    if (symbol && symbol.flags & DECLARED_WHOLE && !symbol.declarations.some(declares)) return [];
     const named = yield* properties(type);
     return [...named.values()].filter((property) => property.declarations.some(declares));
   });
@@ -173,10 +193,14 @@ function usedDeclarations(
     }
   };
 
+  /** The members of the type that a value's properties are read from, such as `String` for a string */
+  const apparent = remember(function* (type: Type) {
+    return yield* members(yield* checker.getApparentType.gen(type));
+  });
+
   const readNamed = function* (type: Type, name: string): Asking {
-    const apparent = yield* members(yield* checker.getApparentType.gen(type));
-    const found = yield* all(...apparent.map((member) => properties(member)));
-    found.forEach((named) => read(named.get(name)));
+    const from = yield* apparent(type);
+    (yield* all(...from.map((member) => propertyOf(member, name)))).forEach(read);
   };
 
   /** A type's members, with a promise's result in place of the promise */
@@ -306,15 +330,22 @@ function usedDeclarations(
   ): Asking {
     const passed = yield* appProperties(source);
     if (passed.length === 0) return;
-    const [targets, indexed] = yield* all(properties(target), stringIndex(target));
-    if (targets.size === 0 && !indexed && !isFunction) {
+    const indexed = yield* stringIndex(target);
+    // Asked for by name, a function answers with every function's `name` and `length` too
+    const listing = isFunction ? yield* properties(target) : undefined;
+    const taking = listing
+      ? passed.map(({ name }) => listing.get(name))
+      : yield* all(...passed.map(({ name }) => propertyOf(target, name)));
+    if (!indexed && !taking.some(Boolean)) {
       // `{}` takes anything and says nothing of what's read
-      if (depth === 0) yield* readAll(source);
+      if (depth === 0 && !isFunction && (yield* properties(target)).size === 0) {
+        yield* readAll(source);
+      }
       return;
     }
     yield* all(
-      ...passed.map(function* (property): Asking {
-        const into = targets.get(property.name);
+      ...passed.map(function* (property, index): Asking {
+        const into = taking[index];
         if (into) {
           if (into.id === property.id) return;
           passOn(property, into);
@@ -389,7 +420,21 @@ function usedDeclarations(
   };
 
   const called = app.signatures(calls);
-  const data = values.filter((node) => typeAt(node).flags & MAY_HOLD_DATA);
+  /** Whether a value that's written out where it's passed has data in it. Text and numbers aren't. */
+  const holdsData = (node: ast.Node): boolean => {
+    if (ast.isParenthesizedExpression(node)) return holdsData(node.expression);
+    if (ast.isObjectLiteralExpression(node)) {
+      return node.properties.some(
+        (property) => !ast.isPropertyAssignment(property) || holdsData(property.initializer)
+      );
+    }
+    if (ast.isArrayLiteralExpression(node)) return node.elements.some(holdsData);
+    if (ast.isLiteralExpression(node) || ast.isTemplateExpression(node)) return false;
+    if (isUntypedFunction(node)) return false;
+    const type = types.get(node);
+    return !type || Boolean(type.flags & MAY_HOLD_DATA);
+  };
+  const data = values.filter((node) => typeAt(node).flags & MAY_HOLD_DATA && holdsData(node));
   const expected = app.contextualTypes(data);
   app.batch([
     ...reads.map(({ from, name }) => readNamed(typeAt(from), name)),
@@ -411,6 +456,17 @@ function usedDeclarations(
 
 const isReference = (type: Type): type is TypeReference =>
   type.isObjectType() && Boolean(type.objectFlags & ObjectFlags.Reference);
+
+/**
+ * Whether a function takes its types from where it's passed to. Then there's nothing to follow into
+ * it: what it's given is already of the type it takes, and what it answers with is a value that's
+ * expected to be of a type itself.
+ */
+const isUntypedFunction = (node: ast.Node) =>
+  (ast.isArrowFunction(node) || ast.isFunctionExpression(node)) &&
+  !node.type &&
+  !node.typeParameters &&
+  node.parameters.every(({ type }) => !type);
 
 /** The type parameter a parameter takes a key of: `Row`, for `keyof Row & string` */
 function keyOf(node: ast.Node): string | undefined {
@@ -492,7 +548,7 @@ function documentsInCode(code: readonly ast.SourceFile[]) {
 }
 
 function unusedIn(
-  checker: Checker,
+  { checker, batch }: AppTypes,
   documents: ReturnType<typeof documentsInCode>,
   generated: ast.SourceFile,
   used: ReadonlySet<string>
@@ -518,37 +574,46 @@ function unusedIn(
    * Matches fields to their generated types. A fragment's fields are in the types of everything
    * that spreads it too, and any of those being read is the field being used.
    */
-  const match = ({ selections }: SelectionSetNode, parents: Type[]) => {
-    for (const selection of selections) {
-      if (selection.kind === 'InlineFragment') {
-        match(selection.selectionSet, parents);
-      } else if (selection.kind === 'FragmentSpread') {
-        const fragment = fragments.get(selection.name.value);
-        if (!fragment) throw new Error(`No fragment is called ${selection.name.value}`);
-        match(fragment, parents);
-      } else {
-        const name = responseName(selection);
-        const properties = parents
-          .flatMap((parent) => (parent.isUnionType() ? parent.getTypes() : [parent]))
-          .flatMap((parent) => checker.getPropertyOfType(parent, name) ?? []);
-        if (properties.some(isUsed)) usedFields.add(selection);
-        if (selection.selectionSet) {
-          match(
-            selection.selectionSet,
-            properties.map((property) => recordType(checker, checker.getTypeOfSymbol(property)))
-          );
-        }
-      }
+  const match = function* ({ selections }: SelectionSetNode, parents: readonly Type[]): Asking {
+    yield* all(...selections.map((selection) => matchSelection(selection, parents)));
+  };
+
+  const matchSelection = function* (selection: SelectionNode, parents: readonly Type[]): Asking {
+    if (selection.kind === 'InlineFragment') {
+      yield* match(selection.selectionSet, parents);
+      return;
+    }
+    if (selection.kind === 'FragmentSpread') {
+      const fragment = fragments.get(selection.name.value);
+      if (!fragment) throw new Error(`No fragment is called ${selection.name.value}`);
+      yield* match(fragment, parents);
+      return;
+    }
+    const name = responseName(selection);
+    const from = (yield* all(...parents.map(members))).flat();
+    const found = yield* all(...from.map((parent) => checker.getPropertyOfType.gen(parent, name)));
+    const properties = found.flatMap((property) => property ?? []);
+    if (properties.some(isUsed)) usedFields.add(selection);
+    if (selection.selectionSet) {
+      const records = yield* all(
+        ...properties.map(function* (property) {
+          return yield* recordType(checker, yield* checker.getTypeOfSymbol.gen(property));
+        })
+      );
+      yield* match(selection.selectionSet, records);
     }
   };
-  for (const { file, document } of documents) {
-    const name = `${document.name}${document.type}`;
-    const type = types.get(plain(name));
-    if (!type) {
-      throw new Error(`${file}: ${name} has no generated type. Run pnpm codegen.`);
-    }
-    match(document.selectionSet, [checker.getDeclaredTypeOfSymbol(type)]);
-  }
+
+  batch(
+    documents.map(function* ({ file, document }): Asking {
+      const name = `${document.name}${document.type}`;
+      const type = types.get(plain(name));
+      if (!type) {
+        throw new Error(`${file}: ${name} has no generated type. Run pnpm codegen.`);
+      }
+      yield* match(document.selectionSet, [yield* checker.getDeclaredTypeOfSymbol.gen(type)]);
+    })
+  );
 
   const unused: UnusedFields = new Map();
   for (const { file, document } of documents) {
@@ -563,9 +628,9 @@ function unusedIn(
 }
 
 /** The type of a field's records, without the lists they're in or the null there may be instead */
-function recordType(checker: Checker, type: Type): Type {
-  const record = checker.getNonNullableType(type);
-  return isReference(record) && checker.isArrayType(record)
-    ? recordType(checker, checker.getTypeArguments(record)[0])
+function* recordType(checker: Checker, type: Type): Asking<Type> {
+  const record = yield* checker.getNonNullableType.gen(type);
+  return isReference(record) && (yield* checker.isArrayType.gen(record))
+    ? yield* recordType(checker, (yield* checker.getTypeArguments.gen(record))[0])
     : record;
 }

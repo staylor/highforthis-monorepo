@@ -1,7 +1,7 @@
 import { API } from 'typescript/sync';
 
-import { loadTypes } from './types.ts';
-import { findUnusedFields, type UnusedFields } from './unused-fields.ts';
+import { findIn } from './find.ts';
+import type { UnusedFields } from './unused-fields.ts';
 
 // Finds an app's unused fields for the editor, in a process of its own (plugin.ts)
 
@@ -20,7 +20,7 @@ process.on('message', (root: string) => {
 function find(root: string) {
   using api = new API();
   try {
-    return findUnusedFields(loadTypes(api, root));
+    return findIn(api, root);
   } catch {
     return undefined;
   }
