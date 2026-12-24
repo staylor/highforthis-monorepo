@@ -106,16 +106,21 @@ describe('storeFile', () => {
       ['1024x0.webp', 500, 300],
       ['0x900.webp', 500, 300],
     ]);
-    // The image and its three sizes, and what the record doesn't name: its tile, and each size as a
-    // JPEG for the watch
+    // The image and its three sizes, and what the record doesn't name: its two tiles, and each size
+    // as a JPEG for the watch
     const files = await filesIn(uploadDir);
-    expect(files).toHaveLength(8);
+    expect(files).toHaveLength(9);
     expect(files.filter(({ name }) => name.endsWith('-440w.jpg'))).toHaveLength(3);
-    const tile = files.find(({ name }) => name.endsWith('-220w.webp'))!;
-    await expect(sharp(path.join(tile.parentPath, tile.name)).metadata()).resolves.toMatchObject({
-      width: 220,
-      height: 132,
-    });
+    for (const [suffix, width, height] of [
+      ['-220w.webp', 220, 132],
+      ['-440w.webp', 440, 264],
+    ] as const) {
+      const tile = files.find(({ name }) => name.endsWith(suffix))!;
+      await expect(sharp(path.join(tile.parentPath, tile.name)).metadata()).resolves.toMatchObject({
+        width,
+        height,
+      });
+    }
   });
 
   it('turns down a file that is not an image, and removes what it wrote', async () => {

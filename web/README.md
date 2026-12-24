@@ -75,7 +75,7 @@ Signing in is at `/login`, and the admin's pages are under `/admin`.
 
 ### Pictures
 
-The `/img/` routes in `app/actions/image.ts` send pictures from the site's own address, which saves the browser a connection. An upload's crops are sent as they're stored (`/img/u/<path>`). The CMS makes them in WebP. Beside a crop from before that, in JPEG, PNG or GIF, there's a WebP of the same name, which `uploadImageUrl()` asks for. Small pictures use the 220-pixel tile the CMS makes of each upload (`uploadPictureUrl()`). `graphql/tools/older-uploads.ts` made the older uploads' files once.
+The `/img/` routes in `app/actions/image.ts` send pictures from the site's own address, which saves the browser a connection. An upload's crops are sent as they're stored (`/img/u/<path>`). The CMS makes them in WebP. Beside a crop from before that, in JPEG, PNG or GIF, there's a WebP of the same name, which `uploadImageUrl()` asks for. Smaller pictures use the 220- and 440-pixel tiles the CMS makes of each upload (`uploadPictureUrl()`). `graphql/tools/older-uploads.ts` made the older uploads' files once.
 
 A video's posters are stored too, in the video's own shape (`videoPicture()`, and [how they're made](../graphql/README.md#video-posters)). Until a new video has them, its picture comes from YouTube.
 

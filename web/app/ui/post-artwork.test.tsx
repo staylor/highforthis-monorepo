@@ -107,5 +107,12 @@ describe('PostArtwork', () => {
     assert.ok(rest.every((src) => src.startsWith('/img/u/') && src.endsWith('-220w.webp')));
     assert.equal(priorityHtml.match(/fetchpriority="high"/g)?.length, 1);
     assert.doesNotMatch(priorityHtml, /loading="lazy"/);
+
+    const [ofFive] = sources(
+      await renderToString(
+        <PostArtwork post={post(5)} seed="collage-seed" variant="collage" priority lazy={false} />
+      )
+    );
+    assert.match(ofFive, /^\/img\/u\/posts\/editor-\d-440w\.webp$/);
   });
 });

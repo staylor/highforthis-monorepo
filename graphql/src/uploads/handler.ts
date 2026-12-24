@@ -17,7 +17,7 @@ import { storeFile } from './Storage.ts';
 import mediaAdapter, { type FileInfo } from './adapter.ts';
 import { assertMedia, UploadError } from './mediaTypes.ts';
 import type { FileData } from './types/Upload.ts';
-import { tileName, watchName, webpBeside } from './webpCrops.ts';
+import { TILE_WIDTHS, tileName, watchName, webpBeside } from './webpCrops.ts';
 
 // An image's crop, or a cover image in an audio file, as it was stored
 const storedImageSchema = z.object({
@@ -52,7 +52,7 @@ const uploadFileSchema = z.object({
 
 /**
  * Every stored file in the bucket for a media record: the original, any audio covers, and any
- * crops, with the WebP beside each older one, the tile made from them and the watch's JPEGs
+ * crops, with the WebP beside each older one, the tiles made from them and the watch's JPEGs
  */
 export function storedFilesOf(file: {
   destination: string;
@@ -65,9 +65,9 @@ export function storedFilesOf(file: {
     const webp = webpBeside(fileName);
     return webp ? [fileName, webp] : [fileName];
   });
-  // An upload too narrow for a tile has none, which deleting it doesn't mind
-  const tile = file.crops?.[0] ? tileName(file.crops[0].fileName) : null;
-  if (tile) crops.push(tile);
+  // An upload too narrow for a tile doesn't have it, which deleting it doesn't mind
+  const [crop] = file.crops ?? [];
+  if (crop) crops.push(...TILE_WIDTHS.flatMap((width) => tileName(crop.fileName, width) ?? []));
   const shown = file.crops?.length ? file.crops : [file];
   crops.push(...shown.flatMap(({ fileName }) => watchName(fileName) ?? []));
   const covers = [...(file.images ?? []), ...(file.audioImages ?? [])].map(
