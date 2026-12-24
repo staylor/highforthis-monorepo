@@ -61,6 +61,7 @@ Run `pnpm skills:refresh` to update both. The command replaces the selected skil
 | `pnpm db:admin`                 | Create an admin to sign in with locally, or reset it       |
 | `pnpm lint`                     | Lint with oxlint and ESLint (GraphQL), check formatting    |
 | `pnpm lint-fix`                 | Lint, auto-fix and format                                  |
+| `pnpm lint:fields`              | Find fields web's queries ask for and nothing reads        |
 | `pnpm knip`                     | Find unused files, exports, and dependencies               |
 | `pnpm test:graphql`             | Run GraphQL workspace tests                                |
 | `pnpm test:web`                 | Run web workspace tests                                    |
@@ -100,6 +101,16 @@ pnpm codegen
 ```
 
 CI fails when the schema or an operation changed without regenerating the TypeScript types. `pnpm codegen:ios` regenerates only `apple/HighForThisAPI/`, from the committed schema and `shared/graphql/`. Android (`android/core`) generates its Apollo Kotlin types at Gradle build time from `graphql/schema.graphql` and `shared/graphql/`. See [`apple/README.md`](./apple/README.md) and [`android/README.md`](./android/README.md).
+
+### Unused fields
+
+`pnpm lint:fields` lists each field that web's queries and fragments ask for and web's code never reads, and CI fails when there is one. It uses TypeScript to follow data from a query to the components and helpers it's passed to ([`web/tools/unused-fields.ts`](./web/tools/unused-fields.ts)), so a query can be in another file from the code that reads it. Take the field out and run `pnpm codegen`.
+
+- It leaves out `id`, `__typename` and what mutations answer with, and doesn't count what only tests read.
+- Data that goes where it can't be followed, as into `JSON.stringify()` or an `any`, all counts as read, so it can miss a field.
+- Type a list's rows from the query (`UsersAdminQuery`), not the schema (`User`), or it can't tell that they're read.
+- To keep a field it's wrong about, put a comment on the line above: `# keep-unused: why it stays`.
+- It has its own TypeScript 6 (`typescript-6` in web's `package.json`), since TypeScript 7.0 has no API for this.
 
 ## Dates and times
 

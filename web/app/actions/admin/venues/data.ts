@@ -57,7 +57,6 @@ const venuesQuery = gql`
             ... on ImageUpload {
               id
               destination
-              type
               crops {
                 fileName
                 width

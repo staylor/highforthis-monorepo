@@ -24,11 +24,13 @@
       "entry": [
         "app/actions/public/entry.ts",
         "app/**/*.test.{ts,tsx}",
-        "app/**/*.test.browser.{ts,tsx}"
+        "app/**/*.test.browser.{ts,tsx}",
+        "tools/**/*.test.ts"
       ],
       "project": [
         "*.ts",
-        "app/**/*.{ts,tsx}"
+        "app/**/*.{ts,tsx}",
+        "tools/**/*.ts"
       ],
       "ignoreDependencies": [
         "@lexical/a11y",

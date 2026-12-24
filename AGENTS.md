@@ -6,7 +6,7 @@
 
 ## Code Quality
 
-- **Run lint, knip, test, and typecheck after making code changes.** Use `pnpm lint`, `pnpm knip`, `pnpm test:graphql`, `pnpm test:web`, `pnpm test:browser` (web's in-browser tests, such as the post editor's), and `pnpm typecheck` as appropriate for the workspaces affected.
+- **Run lint, knip, test, and typecheck after making code changes.** Use `pnpm lint`, `pnpm lint:fields` (fields web's queries ask for and nothing reads), `pnpm knip`, `pnpm test:graphql`, `pnpm test:web`, `pnpm test:browser` (web's in-browser tests, such as the post editor's), and `pnpm typecheck` as appropriate for the workspaces affected.
 
 ## Translations
 
