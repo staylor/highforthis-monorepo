@@ -3,7 +3,7 @@ import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 
 import { mediaExtension, UploadError } from '../mediaTypes.ts';
-import { CROP_WEBP, TILE_WIDTH, tileSource, toWatchJpeg, toWebp, watchName } from '../webpCrops.ts';
+import { CROP_WEBP, tilesOf, toWatchJpeg, toWebp, watchName } from '../webpCrops.ts';
 
 import Upload, { type FileData, type IncomingFile, type StoredImage } from './Upload.ts';
 
@@ -68,7 +68,7 @@ export default class Image extends Upload {
   }
 
   /**
-   * Makes the image's crops, into `crops`, and then its tile and the watch's JPEGs, one at a time so
+   * Makes the image's crops, into `crops`, and then its tiles and the watch's JPEGs, one at a time so
    * an animated image's frames aren't decoded many times at once. When one fails, the ones already
    * written stay listed so they're removed with the image.
    */
@@ -84,12 +84,8 @@ export default class Image extends Upload {
     for (const size of sizes.values()) {
       this.crops.push(await this.handleCrop(src, size));
     }
-    const source = tileSource(this.crops);
-    if (source) {
-      await this.saveExtra(
-        `${this.basename}-${TILE_WIDTH}w.webp`,
-        await toWebp(path.join(this.destination, source.fileName), TILE_WIDTH)
-      );
+    for (const { crop, name, width } of tilesOf(this.crops)) {
+      await this.saveExtra(name, await toWebp(path.join(this.destination, crop.fileName), width));
     }
     // Without crops, the watch asks for the image itself
     const shown = this.crops.length ? this.crops.map(({ fileName }) => fileName) : [this.fileName];

@@ -38,10 +38,10 @@ export const uploadImageUrl = (destination: string, fileName: string) =>
     ? storedUrl(destination, fileName.replace(/\.(?:jpe?g|png|gif)$/i, '.webp'))
     : uploadUrl(destination, fileName);
 
-/** The width of the tile the CMS makes of each upload (graphql/src/uploads/webpCrops.ts) */
-const TILE_WIDTH = 220;
+/** The widths of the tiles the CMS makes of each upload (graphql/src/uploads/webpCrops.ts) */
+const TILE_WIDTHS = [220, 440];
 
-/** An uploaded picture for a box of a width: its tile when that's enough, or a crop. */
+/** An uploaded picture for a box of a width: the first tile that's wide enough, or a crop. */
 export function uploadPictureUrl(
   upload: {
     destination: string;
@@ -52,10 +52,10 @@ export function uploadPictureUrl(
 ) {
   const { fileName, width: cropWidth = 0 } = cropFor(upload, width);
   // The CMS makes no tile of an upload narrower than one
-  const tile = width <= TILE_WIDTH && cropWidth >= TILE_WIDTH;
+  const tile = TILE_WIDTHS.find((tileWidth) => tileWidth >= width && tileWidth <= cropWidth);
   return uploadImageUrl(
     upload.destination,
-    tile ? fileName.replace(cropFile, `-${TILE_WIDTH}w.webp`) : fileName
+    tile ? fileName.replace(cropFile, `-${tile}w.webp`) : fileName
   );
 }
 

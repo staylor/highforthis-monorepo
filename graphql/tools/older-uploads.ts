@@ -4,18 +4,10 @@ import db from '#/database/db.ts';
 import { imageUploadCrops, mediaUploads } from '#/database/tables.ts';
 import env from '#/env.ts';
 import { getBucket, savePicture } from '#/uploads/adapter.ts';
-import {
-  TILE_WIDTH,
-  tileName,
-  tileSource,
-  toWatchJpeg,
-  toWebp,
-  watchName,
-  webpBeside,
-} from '#/uploads/webpCrops.ts';
+import { tilesOf, toWatchJpeg, toWebp, watchName, webpBeside } from '#/uploads/webpCrops.ts';
 
 // Saves the pictures that older uploads don't have: a WebP beside each JPEG, PNG or GIF crop, a JPEG
-// for the Apple Watch beside each WebP or AVIF one, and a tile for each upload. It's needed once: an
+// for the Apple Watch beside each WebP or AVIF one, and each upload's tiles. It's needed once: an
 // upload now gets them all as it's saved. Without --write it only reads, and says what it would save:
 //   pnpm --filter @highforthis/graphql tools:script:dev tools/older-uploads.ts [--write]
 // It never changes a file or a record that's there, so it can be run again.
@@ -103,25 +95,17 @@ try {
       : [];
   });
   const tiles = Array.from(Map.groupBy(crops, ({ mediaId }) => mediaId).values()).flatMap(
-    (ofUpload): Picture[] => {
-      const crop = tileSource(ofUpload);
-      if (!crop) return [];
-      const { destination, fileName } = crop;
-      const tile = tileName(fileName);
-      if (!tile) return [];
-      return [
-        {
-          source: pathOf(destination, fileName),
-          name: pathOf(destination, tile),
-          make: (crop) => toWebp(crop, TILE_WIDTH),
-        },
-      ];
-    }
+    (ofUpload): Picture[] =>
+      tilesOf(ofUpload).map(({ crop, name, width }) => ({
+        source: pathOf(crop.destination, crop.fileName),
+        name: pathOf(crop.destination, name),
+        make: (bytes) => toWebp(bytes, width),
+      }))
   );
   const work = [...older, ...watch, ...tiles];
   console.log(`${older.length} of ${crops.length} crops are JPEG, PNG or GIF.`);
   console.log(`${watch.length} are WebP or AVIF, which the watch can't show.`);
-  console.log(`${tiles.length} uploads are wide enough for a tile.`);
+  console.log(`${tiles.length} tiles fit in the uploads they're for.`);
 
   const queue = work.values();
   await Promise.all(

@@ -2,7 +2,7 @@ import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 
 import { storedFilesOf } from '../handler.ts';
-import { tileName, tileSource, toWatchJpeg, toWebp, watchName, webpBeside } from '../webpCrops.ts';
+import { tileName, tilesOf, toWatchJpeg, toWebp, watchName, webpBeside } from '../webpCrops.ts';
 
 describe('webpBeside', () => {
   it('names the WebP beside an older crop, and none for one the site can send as it is', () => {
@@ -16,16 +16,23 @@ describe('webpBeside', () => {
 
 describe('tiles', () => {
   it('are named for the upload, whichever crop they come from, and null for non-crop names', () => {
-    expect(tileName('a-300x300.jpg')).toBe('a-220w.webp');
-    expect(tileName('a-640x0.avif')).toBe('a-220w.webp');
-    expect(tileName('a.jpg')).toBeNull();
-    expect(tileName('a-220w.webp')).toBeNull();
+    expect(tileName('a-300x300.jpg', 220)).toBe('a-220w.webp');
+    expect(tileName('a-640x0.avif', 440)).toBe('a-440w.webp');
+    expect(tileName('a.jpg', 220)).toBeNull();
+    expect(tileName('a-220w.webp', 220)).toBeNull();
   });
 
   it('come from the narrowest crop that is wide enough', () => {
-    const crops = [{ width: 640 }, { width: 150 }, { width: 300 }];
-    expect(tileSource(crops)).toEqual({ width: 300 });
-    expect(tileSource([{ width: 150 }])).toBeUndefined();
+    const [large, small, medium] = [640, 150, 300].map((width) => ({
+      fileName: `a-${width}x0.jpg`,
+      width,
+    }));
+    expect(tilesOf([large, small, medium])).toEqual([
+      { crop: medium, name: 'a-220w.webp', width: 220 },
+      { crop: large, name: 'a-440w.webp', width: 440 },
+    ]);
+    expect(tilesOf([small, medium])).toEqual([{ crop: medium, name: 'a-220w.webp', width: 220 }]);
+    expect(tilesOf([small])).toEqual([]);
   });
 });
 
@@ -90,13 +97,14 @@ describe('storedFilesOf', () => {
       'a-640x0.webp',
       'a-300x300.webp',
       'a-220w.webp',
+      'a-440w.webp',
       'a-300x300-440w.jpg',
       'cover.jpg',
     ]);
     expect(new Set(files.map(({ destination }) => destination))).toEqual(new Set(['2020/01']));
   });
 
-  it('does not duplicate a non-crop file name when deriving the tile', () => {
+  it('does not duplicate a non-crop file name when deriving the tiles', () => {
     const files = storedFilesOf({
       destination: '2020/01',
       fileName: 'a.jpg',

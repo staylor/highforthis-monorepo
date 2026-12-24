@@ -47,6 +47,7 @@ describe('removeMediaUpload', () => {
       { destination: '2026/12', fileName: 'cover-150x150.jpg' },
       { destination: '2026/12', fileName: 'cover-150x150.webp' },
       { destination: '2026/12', fileName: 'cover-220w.webp' },
+      { destination: '2026/12', fileName: 'cover-440w.webp' },
     ]);
     expect(db.deleteMany.mock.invocationCallOrder[0]).toBeLessThan(
       remove.mock.invocationCallOrder[0]

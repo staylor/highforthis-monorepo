@@ -13,8 +13,8 @@ export function webpBeside(fileName: string): string | null {
   return name === fileName ? null : name;
 }
 
-/** The width of the site's small tiles, at two pixels to a point */
-export const TILE_WIDTH = 220;
+/** The widths of the site's tiles: its small ones, and the large one of a post's five */
+export const TILE_WIDTHS = [220, 440];
 
 const CROP_SUFFIX = /-\d+x\d+\.(?:jpe?g|png|gif|webp|avif)$/i;
 
@@ -23,17 +23,22 @@ const CROP_SUFFIX = /-\d+x\d+\.(?:jpe?g|png|gif|webp|avif)$/i;
  * crop. The site asks for it by this name (web/app/ui/public/media.ts): it isn't in the media
  * record, as only the site uses it.
  */
-export function tileName(crop: string): string | null {
-  const name = crop.replace(CROP_SUFFIX, `-${TILE_WIDTH}w.webp`);
+export function tileName(crop: string, width: number): string | null {
+  const name = crop.replace(CROP_SUFFIX, `-${width}w.webp`);
   return name === crop ? null : name;
 }
 
-/** The crop an upload's tile is made from: the narrowest that's wide enough, if there is one. */
-export function tileSource<Crop extends { width: number }>(crops: readonly Crop[]) {
-  return crops
-    .filter(({ width }) => width >= TILE_WIDTH)
-    .toSorted((a, b) => a.width - b.width)
-    .at(0);
+/**
+ * The tiles an upload gets, each with the crop it's made from: the narrowest that's wide enough. An
+ * upload has none that's wider than its crops.
+ */
+export function tilesOf<Crop extends { fileName: string; width: number }>(crops: readonly Crop[]) {
+  const byWidth = crops.toSorted((a, b) => a.width - b.width);
+  return TILE_WIDTHS.flatMap((width) => {
+    const crop = byWidth.find((candidate) => candidate.width >= width);
+    const name = crop && tileName(crop.fileName, width);
+    return name ? [{ crop, name, width }] : [];
+  });
 }
 
 /** As wide as the Apple Watch app shows a picture, in pixels */

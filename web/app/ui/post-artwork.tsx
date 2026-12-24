@@ -185,7 +185,7 @@ const leadWidth = (tiles: number) => (tiles === 1 || tiles === 3 ? 640 : 440);
 function Collage(sources: ImageSource[], options: { lazy: boolean; priority: boolean }) {
   const visible = sources.slice(0, 5);
   // A priority five-tile lead renders ~424px tall on mobile, and smaller cells fit 220w. Artwork comes
-  // at these widths, and an upload in its tile or its next wider crop
+  // at these widths, and an upload in its next wider tile or crop
   const lead = leadWidth(visible.length);
   const visibleImages: DisplayImage[] = visible.map(({ id, src }, index) => ({
     id,
