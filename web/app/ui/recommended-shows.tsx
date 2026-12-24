@@ -1,7 +1,8 @@
+import { gql } from 'graphql-tag';
 import { css, type Handle } from 'remix/component';
 
 import { monthOf } from '#/lib/month.ts';
-import type { HomeQuery } from '#/types/graphql.ts';
+import type { RecommendedShows_ShowsFragment } from '#/types/graphql.ts';
 
 import { getApp } from './app-context.tsx';
 import { Link } from './link.tsx';
@@ -10,7 +11,35 @@ import { SectionHeader } from './section-header.tsx';
 import { Headliner } from './shows/headliner.tsx';
 import { formatArtists, formatMonth, formatShowLink, formatSchedule } from './shows/utils.ts';
 
-type Shows = NonNullable<HomeQuery['shows']>;
+export const recommendedShowsFragment = gql`
+  fragment RecommendedShows_shows on ShowConnection {
+    edges {
+      node {
+        id
+        title
+        url
+        artists {
+          id
+          name
+          slug
+          appleMusic {
+            id
+            artwork {
+              url
+            }
+          }
+        }
+        schedule {
+          localDate
+        }
+        venue {
+          id
+          name
+        }
+      }
+    }
+  }
+`;
 
 const monthHeading = css({ marginBottom: '0.75rem', ...label });
 
@@ -40,7 +69,7 @@ const showCard = css(
 );
 
 /** The home page's recommended shows, by month. */
-export function RecommendedShows(handle: Handle<{ shows: Shows }>) {
+export function RecommendedShows(handle: Handle<{ shows: RecommendedShows_ShowsFragment }>) {
   const { t, locale, pages } = getApp(handle);
 
   return () => {

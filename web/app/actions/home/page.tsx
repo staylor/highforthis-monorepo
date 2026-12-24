@@ -16,7 +16,7 @@ import {
   srOnly,
   text,
 } from '#/ui/public/styles.ts';
-import { RecommendedShows } from '#/ui/recommended-shows.tsx';
+import { RecommendedShows, recommendedShowsFragment } from '#/ui/recommended-shows.tsx';
 import { AccentLine, SectionHeader } from '#/ui/section-header.tsx';
 import { Videos, videosFragment } from '#/ui/videos.tsx';
 
@@ -35,35 +35,11 @@ export const homeQuery = gql`
       }
     }
     shows(first: 30, latest: true) {
-      edges {
-        node {
-          id
-          title
-          url
-          artists {
-            id
-            name
-            slug
-            appleMusic {
-              id
-              artwork {
-                url
-              }
-            }
-          }
-          schedule {
-            localDate
-          }
-          venue {
-            id
-            name
-            slug
-          }
-        }
-      }
+      ...RecommendedShows_shows
     }
   }
   ${postArtworkFragment}
+  ${recommendedShowsFragment}
   ${videosFragment}
 `;
 

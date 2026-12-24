@@ -903,7 +903,7 @@ export type HomeQuery = { posts: { edges: Array<{ node: { id: string, slug: stri
              | null> | null } | null } | null, featuredMedia: Array<
           | { id: string, destination: string }
           | { fileName: string, id: string, destination: string, crops: Array<{ fileName: string, width: number }> }
-        > | null } }> } | null, shows: { edges: Array<{ node: { id: string, title: string | null, url: string | null, artists: Array<{ id: string, name: string, slug: string, appleMusic: { id: string | null, artwork: { url: string | null } | null } | null }>, schedule: { localDate: string }, venue: { id: string, name: string, slug: string } } }> } | null, videos: { count: number, edges: Array<{ cursor: string, node: { id: string, aspectRatio: number | null, dataId: string, posterPath: string | null, slug: string, title: string, thumbnails: Array<{ height: number, url: string, width: number }> } }>, pageInfo: { hasNextPage: boolean | null, hasPreviousPage: boolean | null } } | null };
+        > | null } }> } | null, shows: { edges: Array<{ node: { id: string, title: string | null, url: string | null, artists: Array<{ id: string, name: string, slug: string, appleMusic: { id: string | null, artwork: { url: string | null } | null } | null }>, schedule: { localDate: string }, venue: { id: string, name: string } } }> } | null, videos: { count: number, edges: Array<{ cursor: string, node: { id: string, aspectRatio: number | null, dataId: string, posterPath: string | null, slug: string, title: string, thumbnails: Array<{ height: number, url: string, width: number }> } }>, pageInfo: { hasNextPage: boolean | null, hasPreviousPage: boolean | null } } | null };
 
 export type LlmsSummaryQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -1139,6 +1139,10 @@ export type VideoQueryVariables = Exact<{
 
 export type VideoQuery = { video: { publishedISO: string, id: string, aspectRatio: number | null, dataId: string, posterPath: string | null, slug: string, title: string, thumbnails: Array<{ height: number, url: string, width: number }> } | null };
 
+export type Billing_ArtistFragment = { id: string, name: string, appleMusic: { id: string | null, url: string | null, artwork: { url: string | null } | null } | null };
+
+export type ArtistLinks_ArtistFragment = { id: string, website: string | null, appleMusic: { id: string | null, url: string | null } | null };
+
 export type PostArtwork_PostFragment = { id: string, editorState: { root: { children: Array<
         | { album: { id: string, artwork: { url: string | null } } | null }
         | { image: { id: string, destination: string, fileName: string, crops: Array<{ fileName: string, width: number }> } | null }
@@ -1147,6 +1151,38 @@ export type PostArtwork_PostFragment = { id: string, editorState: { root: { chil
     | { id: string, destination: string }
     | { fileName: string, id: string, destination: string, crops: Array<{ fileName: string, width: number }> }
   > | null };
+
+export type PostContent_EditorStateFragment = { root: { children: Array<
+      | { albumId: string | null, artistName: string | null, name: string | null, type: string | null, url: string | null, album: { id: string, artistName: string, cover: string, name: string, url: string | null } | null }
+      | { type: string | null, children: Array<
+          | { type: string | null }
+          | { format: number | null, text: string | null, type: string | null }
+          | Record<PropertyKey, never>
+         | null> | null }
+      | { type: string | null, tag: Types.HeadingTag | null, children: Array<
+          | { type: string | null }
+          | { format: number | null, text: string | null, type: string | null }
+          | Record<PropertyKey, never>
+         | null> | null }
+      | { type: string | null, children: Array<
+          | { type: string | null }
+          | { format: number | null, text: string | null, type: string | null }
+          | Record<PropertyKey, never>
+         | null> | null, image: { id: string, altText: string | null, destination: string, fileName: string, height: number | null, width: number | null, crops: Array<{ fileName: string, height: number, width: number }> } | null }
+      | { type: string | null, listType: Types.ListType | null, start: number | null, children: Array<
+          | { type: string | null }
+          | { format: number | null, text: string | null, type: string | null }
+          | Record<PropertyKey, never>
+         | null> | null, entries: Array<{ format: number | null, listType: Types.ListType | null, parentIndex: number | null, start: number | null, text: string | null, type: string }> }
+      | { type: string | null, children: Array<
+          | { type: string | null }
+          | { format: number | null, text: string | null, type: string | null }
+          | Record<PropertyKey, never>
+         | null> | null, video: { id: string, aspectRatio: number | null, dataId: string, posterPath: string | null, slug: string, title: string, thumbnails: Array<{ height: number, url: string, width: number }> } | null }
+      | Record<PropertyKey, never>
+     | null> | null } | null };
+
+export type RecommendedShows_ShowsFragment = { edges: Array<{ node: { id: string, title: string | null, url: string | null, artists: Array<{ id: string, name: string, slug: string, appleMusic: { id: string | null, artwork: { url: string | null } | null } | null }>, schedule: { localDate: string }, venue: { id: string, name: string } } }> };
 
 export type ShowsGrid_ShowsFragment = { edges: Array<{ cursor: string, node: { id: string, title: string | null, url: string | null, artists: Array<{ id: string, name: string, slug: string, appleMusic: { id: string | null, artwork: { url: string | null } | null } | null }>, schedule: { localDate: string, localTime: string | null }, venue: { id: string, name: string, slug: string } } }>, pageInfo: { hasNextPage: boolean | null } };
 

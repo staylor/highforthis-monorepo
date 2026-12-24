@@ -1,27 +1,108 @@
+import { gql } from 'graphql-tag';
 import { css, type Handle, type RemixNode } from 'remix/component';
 
 import { DEFAULT_LOCALE, englishIn, type Locale } from '#/lib/locales.ts';
 import { uploadImage, type SharedImage } from '#/lib/shared-images.ts';
-import type {
-  AlbumNode,
-  CodeNode,
-  EditorState,
-  ElementNode,
-  HeadingNode,
-  ImageNode,
-  ImageUpload,
-  ListEntry,
-  ListNode,
-  QuoteNode,
-  TextNode,
-  Video_VideoFragment,
-  VideoNode,
-} from '#/types/graphql.ts';
+import type { PostContent_EditorStateFragment } from '#/types/graphql.ts';
 import { ListType } from '#/types/graphql.ts';
 
 import { headingLooks, PostHeading, type HeadingLook } from './heading.tsx';
 import { albumCoverPicture, uploadImageUrl } from './public/media.ts';
-import { Video } from './videos.tsx';
+import { Video, videoFragment } from './videos.tsx';
+
+export const postContentFragment = gql`
+  fragment PostContent_editorState on EditorState {
+    root {
+      children {
+        ... on ElementNodeType {
+          type
+          children {
+            ... on LinebreakNode {
+              type
+            }
+            ... on TextNode {
+              format
+              text
+              type
+            }
+          }
+        }
+        ... on HeadingNode {
+          tag
+        }
+        ... on AlbumNode {
+          albumId
+          artistName
+          name
+          type
+          url
+          album {
+            id
+            artistName
+            cover(size: 640)
+            name
+            url
+          }
+        }
+        ... on ImageNode {
+          image {
+            id
+            altText
+            destination
+            fileName
+            height
+            width
+            crops {
+              fileName
+              height
+              width
+            }
+          }
+        }
+        ... on VideoNode {
+          video {
+            ...Video_video
+          }
+        }
+        ... on ListNode {
+          listType
+          start
+          entries {
+            format
+            listType
+            parentIndex
+            start
+            text
+            type
+          }
+        }
+      }
+    }
+  }
+  ${videoFragment}
+`;
+
+// A node of a kind the fragment doesn't select comes back empty, and is left out with the nulls.
+// `in` can then tell the kinds apart by their fields, so reading one that isn't selected
+// doesn't compile.
+type Selected<T> = Exclude<NonNullable<T>, Record<PropertyKey, never>>;
+
+function selected<T extends object | null>(nodes?: readonly T[] | null) {
+  return (nodes ?? []).filter((node): node is Selected<T> => node !== null && 'type' in node);
+}
+
+type EditorState = PostContent_EditorStateFragment;
+type Block = Selected<NonNullable<NonNullable<EditorState['root']>['children']>[number]>;
+type AlbumBlock = Extract<Block, { album: unknown }>;
+type ListBlock = Extract<Block, { entries: unknown }>;
+type ListEntry = ListBlock['entries'][number];
+type Image = NonNullable<Extract<Block, { image: unknown }>['image']>;
+type Inline = Selected<NonNullable<Extract<Block, { children: unknown }>['children']>[number]>;
+
+const blocksOf = (editorState?: EditorState | null) => selected(editorState?.root?.children);
+
+/** The text runs and line breaks of a block of text. */
+const inlinesOf = (block: Block): Inline[] => ('children' in block ? selected(block.children) : []);
 
 // The bits of Lexical's text format that the editor's toolbar sets, each with the element that
 // shows it. Text with several is wrapped in each, the first innermost.
@@ -36,9 +117,12 @@ const FORMATS: [bit: number, wrap: (children: RemixNode) => RemixNode][] = [
 ];
 
 /** Text runs with their Lexical formatting. */
-function textRun(node: Pick<TextNode, 'type' | 'format' | 'text'>): RemixNode {
+function textRun(node: Inline | ListEntry): RemixNode {
   if (node.type === 'linebreak') {
     return <br />;
+  }
+  if (!('text' in node)) {
+    return null;
   }
   const format = node.format ?? 0;
   return FORMATS.reduce<RemixNode>(
@@ -47,9 +131,7 @@ function textRun(node: Pick<TextNode, 'type' | 'format' | 'text'>): RemixNode {
   );
 }
 
-function isEmptyText(nodes: TextNode[]) {
-  return nodes.length === 0 || nodes.filter(({ text }) => text?.trim()).length === 0;
-}
+const isEmptyText = (nodes: Inline[]) => !nodes.some((node) => 'text' in node && node.text?.trim());
 
 const contentImage = css({ marginBlock: '0.625rem', borderRadius: '0.5rem' });
 const orderedList = css({
@@ -84,18 +166,15 @@ const code = css({
   lineHeight: 1.625,
 });
 
-type Block = NonNullable<NonNullable<EditorState['root']>['children']>[number];
-
 /** How a block's heading looks, if it shows one: an album's title looks like the third size. */
 function headingLook(block: Block): HeadingLook | null {
-  if (block?.type === 'album') {
-    return (block as AlbumNode).albumId ? 'h3' : null;
+  if ('album' in block) {
+    return block.albumId ? 'h3' : null;
   }
-  if (block?.type !== 'heading' || isEmptyText((block as HeadingNode).children as TextNode[])) {
+  if (!('tag' in block) || isEmptyText(inlinesOf(block))) {
     return null;
   }
-  const tag = (block as HeadingNode).tag as HeadingLook;
-  return headingLooks.includes(tag) ? tag : 'h3';
+  return headingLooks.find((look) => look === block.tag) ?? 'h3';
 }
 
 /**
@@ -124,18 +203,17 @@ function headingLevels(blocks: Block[]) {
 
 /** What a block of text says, without its formatting. A line break is a space. */
 function plainText(block: Block) {
-  if (!block || !('children' in block)) return '';
-  return (block.children ?? [])
+  return inlinesOf(block)
     .map((node) => {
-      if (node?.type === 'linebreak') return ' ';
-      return node && 'text' in node ? node.text : '';
+      if (node.type === 'linebreak') return ' ';
+      return 'text' in node ? node.text : '';
     })
     .join('')
     .trim();
 }
 
 /** An album's block as its heading says it: who it's by and what it's called. */
-function albumName({ album, ...saved }: AlbumNode) {
+function albumName({ album, ...saved }: AlbumBlock) {
   const artistName = album?.artistName ?? saved.artistName;
   const name = album?.name ?? saved.name;
   return artistName && name ? `${artistName} – ${name}` : '';
@@ -156,7 +234,7 @@ function listChildren(entries: ListEntry[]) {
 }
 
 function renderList(
-  list: Pick<ListNode, 'listType' | 'start'>,
+  list: Pick<ListEntry, 'listType' | 'start'>,
   children: ListBranch[],
   lang?: string
 ): RemixNode {
@@ -207,10 +285,10 @@ const A_SENTENCE = 40;
  * Describe a post without a summary using its prose, or its headings, albums and list items
  * in reading order.
  */
-export function postExcerpt(editorState?: Partial<EditorState> | null) {
-  const blocks = editorState?.root?.children ?? [];
+export function postExcerpt(editorState?: EditorState | null) {
+  const blocks = blocksOf(editorState);
   const prose = blocks
-    .filter((block) => block?.type === 'paragraph' || block?.type === 'quote')
+    .filter((block) => block.type === 'paragraph' || block.type === 'quote')
     .map(plainText)
     .filter(Boolean)
     .join(' ');
@@ -218,35 +296,24 @@ export function postExcerpt(editorState?: Partial<EditorState> | null) {
     return prose;
   }
   const entries = blocks.flatMap((block) => {
-    switch (block?.type) {
-      case 'heading':
-        return plainText(block);
-      case 'album':
-        return albumName(block as AlbumNode);
-      case 'list':
-        return listExcerpt((block as ListNode).entries);
-      default:
-        return [];
-    }
+    if ('tag' in block) return plainText(block);
+    if ('album' in block) return albumName(block);
+    return 'entries' in block ? listExcerpt(block.entries) : [];
   });
   return entries.filter(Boolean).join('; ') || prose || undefined;
 }
 
 /** The first picture in a post, to share it with: an album's cover, or a picture. */
 export function postPicture(
-  editorState?: Partial<EditorState> | null,
+  editorState?: EditorState | null,
   site?: string
 ): SharedImage | undefined {
-  for (const block of editorState?.root?.children ?? []) {
-    if (block?.type === 'album') {
-      const album = block as AlbumNode;
-      if (album.album?.cover) {
-        // The cover is asked for at the size the post shows it
-        return { url: album.album.cover, width: 640, height: 640, alt: albumName(album) };
-      }
+  for (const block of blocksOf(editorState)) {
+    if ('album' in block && block.album?.cover) {
+      // The cover is asked for at the size the post shows it
+      return { url: block.album.cover, width: 640, height: 640, alt: albumName(block) };
     }
-    const image =
-      block?.type === 'image' && uploadImage((block as ImageNode).image, undefined, site);
+    const image = 'image' in block && uploadImage(block.image, undefined, site);
     if (image) {
       return image;
     }
@@ -254,7 +321,7 @@ export function postPicture(
   return undefined;
 }
 
-function postImagePicture(image: ImageUpload) {
+function postImagePicture(image: Image) {
   const crop = image.crops.find(({ width }) => width === 640) ?? image.crops[0] ?? image;
   const src = uploadImageUrl(image.destination, crop.fileName);
   // Uploads can have independent crops, including square thumbnails. Only offer the
@@ -286,18 +353,15 @@ function postImagePicture(image: ImageUpload) {
 
 /** The first image rendered in a post, for `<link rel="preload">` in `<head>`. */
 export function postMediaPreload(
-  editorState?: Partial<EditorState> | null
+  editorState?: EditorState | null
 ): { src?: string; srcset?: string; sizes?: string } | undefined {
-  for (const block of editorState?.root?.children ?? []) {
-    if (block?.type === 'album') {
-      const cover = (block as AlbumNode).album?.cover;
-      if (cover) return albumCoverPicture(cover);
-    } else if (block?.type === 'image') {
-      const image = (block as ImageNode).image as ImageUpload | null | undefined;
-      if (image) {
-        const { src, srcset, sizes } = postImagePicture(image);
-        return { src, srcset, sizes };
-      }
+  for (const block of blocksOf(editorState)) {
+    if ('album' in block && block.album?.cover) {
+      return albumCoverPicture(block.album.cover);
+    }
+    if ('image' in block && block.image) {
+      const { src, srcset, sizes } = postImagePicture(block.image);
+      return { src, srcset, sizes };
     }
   }
   return undefined;
@@ -306,7 +370,7 @@ export function postMediaPreload(
 /** Renders a post's Lexical JSON from GraphQL, without Lexical. */
 export function PostContent(
   handle: Handle<{
-    editorState: Partial<EditorState> | null;
+    editorState: EditorState | null;
     listenLabel: string;
     /** What a video's picture does, for screen readers: "Play" and the video's title. */
     playLabel: (title: string) => string;
@@ -315,126 +379,120 @@ export function PostContent(
   }>
 ) {
   return () => {
-    const blocks = handle.props.editorState?.root?.children ?? [];
+    const blocks = blocksOf(handle.props.editorState);
     const english = englishIn(handle.props.locale);
     const levels = headingLevels(blocks);
     // The first image shown can be on the screen as the post opens, so it loads right away
     const firstImage = blocks.findIndex(
-      (elem) =>
-        (elem?.type === 'album' && (elem as AlbumNode).album?.cover) ||
-        (elem?.type === 'image' && (elem as ImageNode).image)
+      (elem) => ('album' in elem && elem.album?.cover) || ('image' in elem && elem.image)
     );
     return blocks.map((elem, idx) => {
-      switch (elem?.type) {
-        case 'album': {
-          const { albumId, album, ...saved } = elem as AlbumNode;
-          if (!albumId) return null;
-          // What Apple Music has for the album now, or what the post saved when it can't be asked
-          const artistName = album?.artistName ?? saved.artistName;
-          const name = album?.name ?? saved.name;
-          const url =
-            album?.url ||
-            saved.url ||
-            `https://music.apple.com/us/album/${encodeURIComponent(albumId)}`;
-          return (
-            <a key={`album-${idx}`} href={url} mix={css({ display: 'block' })}>
-              <PostHeading look="h3" level={levels[idx]}>
-                {artistName && name ? (
-                  <>
-                    {`${artistName} – `}
-                    <em>{name}</em>
-                  </>
-                ) : (
-                  handle.props.listenLabel
-                )}
-              </PostHeading>
-              {album?.cover && (
-                <img
-                  mix={contentImage}
-                  {...albumCoverPicture(album.cover)}
-                  alt=""
-                  width={640}
-                  height={640}
-                  fetchPriority={idx === firstImage ? 'high' : undefined}
-                  loading={idx === firstImage ? undefined : 'lazy'}
-                  decoding={idx === firstImage ? 'sync' : 'async'}
-                />
+      if ('album' in elem) {
+        const { albumId, album, ...saved } = elem;
+        if (!albumId) return null;
+        // What Apple Music has for the album now, or what the post saved when it can't be asked
+        const artistName = album?.artistName ?? saved.artistName;
+        const name = album?.name ?? saved.name;
+        const url =
+          album?.url ||
+          saved.url ||
+          `https://music.apple.com/us/album/${encodeURIComponent(albumId)}`;
+        return (
+          <a key={`album-${idx}`} href={url} mix={css({ display: 'block' })}>
+            <PostHeading look="h3" level={levels[idx]}>
+              {artistName && name ? (
+                <>
+                  {`${artistName} – `}
+                  <em>{name}</em>
+                </>
+              ) : (
+                handle.props.listenLabel
               )}
-            </a>
-          );
+            </PostHeading>
+            {album?.cover && (
+              <img
+                mix={contentImage}
+                {...albumCoverPicture(album.cover)}
+                alt=""
+                width={640}
+                height={640}
+                fetchPriority={idx === firstImage ? 'high' : undefined}
+                loading={idx === firstImage ? undefined : 'lazy'}
+                decoding={idx === firstImage ? 'sync' : 'async'}
+              />
+            )}
+          </a>
+        );
+      }
+      if ('tag' in elem) {
+        const look = headingLook(elem);
+        return look ? (
+          <PostHeading key={`heading-${idx}`} look={look} level={levels[idx]} lang={english}>
+            {inlinesOf(elem).map(textRun)}
+          </PostHeading>
+        ) : null;
+      }
+      if ('image' in elem) {
+        const { image } = elem;
+        if (!image) {
+          return null;
         }
-        case 'code': {
-          const children = (elem as CodeNode).children as TextNode[];
-          return isEmptyText(children) ? null : (
+        const pic = postImagePicture(image);
+        // Its size holds its place, so the text below doesn't jump down once it loads. The rest
+        // load as they near the screen, rather than all at once.
+        return (
+          <img
+            key={image.id}
+            lang={image.altText ? english : undefined}
+            mix={contentImage}
+            alt={image.altText ?? ''}
+            {...pic}
+            fetchPriority={idx === firstImage ? 'high' : undefined}
+            loading={idx === firstImage ? undefined : 'lazy'}
+            decoding={idx === firstImage ? 'sync' : 'async'}
+          />
+        );
+      }
+      if ('entries' in elem) {
+        return renderList(elem, listChildren(elem.entries), english);
+      }
+      if ('video' in elem) {
+        // a video that was deleted, or a node saved without one, loads as null
+        const { video } = elem;
+        return video ? (
+          <Video
+            key={video.id}
+            video={video}
+            playLabel={handle.props.playLabel(video.title)}
+            locale={handle.props.locale ?? DEFAULT_LOCALE}
+            embed
+          />
+        ) : null;
+      }
+      const children = inlinesOf(elem);
+      if (isEmptyText(children)) return null;
+      switch (elem.type) {
+        case 'code':
+          return (
             <pre key={`pre-${idx}`} mix={code}>
               {children.map(textRun)}
             </pre>
           );
-        }
-        case 'heading': {
-          const look = headingLook(elem);
-          return look ? (
-            <PostHeading key={`heading-${idx}`} look={look} level={levels[idx]} lang={english}>
-              {((elem as HeadingNode).children as TextNode[]).map(textRun)}
-            </PostHeading>
-          ) : null;
-        }
-        case 'image': {
-          const image = (elem as ImageNode).image as ImageUpload;
-          if (!image) {
-            return null;
-          }
-          const pic = postImagePicture(image);
-          // Its size holds its place, so the text below doesn't jump down once it loads. The rest
-          // load as they near the screen, rather than all at once.
+        case 'paragraph':
           return (
-            <img
-              key={image.id}
-              lang={image.altText ? english : undefined}
-              mix={contentImage}
-              alt={image.altText ?? ''}
-              {...pic}
-              fetchPriority={idx === firstImage ? 'high' : undefined}
-              loading={idx === firstImage ? undefined : 'lazy'}
-              decoding={idx === firstImage ? 'sync' : 'async'}
-            />
-          );
-        }
-        case 'list': {
-          const list = elem as ListNode;
-          return renderList(list, listChildren(list.entries), english);
-        }
-        case 'paragraph': {
-          const children = (elem as ElementNode).children as TextNode[];
-          return isEmptyText(children) ? null : (
             <p key={`paragraph-${idx}`} lang={english} mix={paragraph}>
               {children.map(textRun)}
             </p>
           );
-        }
-        case 'quote': {
-          const children = (elem as QuoteNode).children as TextNode[];
-          return isEmptyText(children) ? null : (
+        case 'quote':
+          return (
             <blockquote key={`quote-${idx}`} lang={english} mix={quote}>
               {children.map(textRun)}
             </blockquote>
           );
-        }
-        case 'video': {
-          // a video that was deleted, or a node saved without one, loads as null
-          const video = (elem as VideoNode).video as Video_VideoFragment | null;
-          return video ? (
-            <Video
-              key={video.id}
-              video={video}
-              playLabel={handle.props.playLabel(video.title)}
-              locale={handle.props.locale ?? DEFAULT_LOCALE}
-              embed
-            />
-          ) : null;
-        }
+        default:
+          return null;
       }
-      return null;
     });
   };
 }

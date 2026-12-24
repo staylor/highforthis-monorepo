@@ -2,7 +2,7 @@ import * as assert from 'remix/assert';
 import { renderToString } from 'remix/component/server';
 import { describe, it } from 'remix/test';
 
-import { ListType, type EditorState } from '#/types/graphql.ts';
+import { ListType, type PostContent_EditorStateFragment } from '#/types/graphql.ts';
 
 import { PostContent, postMediaPreload } from './post-content.tsx';
 
@@ -22,7 +22,7 @@ const render = (...blocks: object[]) =>
     <PostContent
       listenLabel="Listen on Apple Music"
       playLabel={(title) => `Play ${title}`}
-      editorState={{ root: { children: blocks } } as EditorState}
+      editorState={{ root: { children: blocks } } as PostContent_EditorStateFragment}
     />
   );
 
@@ -217,7 +217,10 @@ describe('PostContent', () => {
         ],
       },
     };
-    const preload = () => postMediaPreload({ root: { children: [image] } } as EditorState);
+    const preload = () =>
+      postMediaPreload({
+        root: { children: [image] },
+      } as unknown as PostContent_EditorStateFragment);
     assert.doesNotMatch(await render(image), /300x300|srcset=|sizes=/);
     assert.equal(preload()?.src, '/img/u/2024/05/stage-640x0.webp');
     assert.equal(preload()?.srcset, undefined);
