@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { definePlugin, defineRule } from '@oxlint/plugins';
 
-import type { Found } from './background.ts';
+import type { Found, WorkerAnswer, WorkerJob } from './background.ts';
 import { readCache } from './cache.ts';
 import { documentsIn, fieldsIn, type Field } from './documents.ts';
 import type { UnusedFields } from './unused-fields.ts';
@@ -17,18 +17,59 @@ import { repository, web } from './web.ts';
 const inEditor = process.argv.includes('--lsp');
 
 // Lint runs in the repository or in web. The rule's own tests run it on apps in other folders.
-const cache =
-  inEditor || path.relative(repository, process.cwd()).startsWith('..') ? undefined : readCache();
+const inRepository = !path.relative(repository, process.cwd()).startsWith('..');
+const cache = !inEditor && inRepository ? readCache() : undefined;
 
 // Both start with the plugin, before there's a file to lint. Once oxlint has set aside the memory
 // it lints in, many times what most computers have, the system won't let it start a program.
-const find = inEditor || cache?.unused ? undefined : await startTypeScript();
+const find = inEditor
+  ? undefined
+  : cache
+    ? cache.unused
+      ? undefined
+      : await startWebWorker()
+    : await startTypeScript();
 const background = inEditor
   ? fork(path.join(import.meta.dirname, 'background.ts'), {
+      execArgv: [],
       // Sends the Map as it is, rather than as JSON
       serialization: 'advanced',
     })
   : undefined;
+
+/**
+ * Starts checking `web` in a worker thread right away so TypeScript analyzes the app while oxlint
+ * loads the other plugins and lints the rest of the repository. Waits for the TypeScript child
+ * process to spawn before returning, while oxlint's memory reservation hasn't happened yet.
+ */
+async function startWebWorker() {
+  const { MessageChannel, receiveMessageOnPort, Worker } = await import('node:worker_threads');
+  const state = new Int32Array(new SharedArrayBuffer(4));
+  const { port1, port2 } = new MessageChannel();
+  const workerData: WorkerJob = { root: web, state, port: port2 };
+  const worker = new Worker(path.join(import.meta.dirname, 'background.ts'), {
+    workerData,
+    transferList: [port2],
+  });
+  worker.unref();
+  port1.unref();
+  const spawned = Atomics.waitAsync(state, 0, 0);
+  if (spawned.async) await spawned.value;
+
+  let finished: UnusedFields | undefined;
+  return (root: string): UnusedFields => {
+    if (root !== web) throw new Error(`${root} isn't the app this run started for`);
+    if (finished) return finished;
+    Atomics.wait(state, 0, 1);
+    const answer = receiveMessageOnPort(port1)?.message as WorkerAnswer | undefined;
+    port1.close();
+    if (!answer || answer.error !== undefined) {
+      throw new Error(answer?.error ?? 'Unused fields worker exited without an answer');
+    }
+    finished = answer.unused;
+    return finished;
+  };
+}
 
 /**
  * TypeScript and the code that asks it about an app are loaded only by a run that has to look at
@@ -42,6 +83,7 @@ async function startTypeScript() {
 
 /** The comment, on a line of its own above a field, that keeps one the rule is wrong about */
 const KEEP = /^\s*#\s*keep-unused\b/;
+const IGNORED_FILES = /\.(test|fixtures)\./;
 
 const unusedFields = defineRule({
   meta: {
@@ -49,9 +91,17 @@ const unusedFields = defineRule({
     docs: { description: 'Disallow fields in gql queries and fragments that no code reads' },
   },
   create(context) {
+    if (IGNORED_FILES.test(context.filename)) return {};
     const root = rootOf(context.filename);
     if (!root) return {};
     if (background) refresh(background, root);
+    if (
+      inEditor
+        ? !latest(root).has(context.filename)
+        : analyses.has(root) && !analyze(root).has(context.filename)
+    ) {
+      return {};
+    }
     return {
       TaggedTemplateExpression({ quasi, tag }) {
         if (tag.type !== 'Identifier' || tag.name !== 'gql') return;
@@ -93,10 +143,18 @@ function parsed(text: string) {
   }
 }
 
+const knownRoots = new Map<string, boolean>();
+
 /** The folder of the app a file is in, which has its tsconfig.json */
 function rootOf(file: string) {
   const [root, inside] = file.split(`${path.sep}app${path.sep}`, 2);
-  return inside && existsSync(path.join(root, 'tsconfig.json')) ? root : undefined;
+  if (!inside) return undefined;
+  let hasConfig = knownRoots.get(root);
+  if (hasConfig === undefined) {
+    hasConfig = existsSync(path.join(root, 'tsconfig.json'));
+    knownRoots.set(root, hasConfig);
+  }
+  return hasConfig ? root : undefined;
 }
 
 function look(root: string): UnusedFields {
@@ -108,6 +166,10 @@ function look(root: string): UnusedFields {
 }
 
 const analyses = new Map<string, () => UnusedFields>();
+if (cache?.unused) {
+  const cachedUnused = cache.unused;
+  analyses.set(web, () => cachedUnused);
+}
 
 /** The app's unused fields, or the error there was in finding them, for each file that asks */
 function analyze(root: string) {
@@ -132,20 +194,33 @@ function analyze(root: string) {
 interface Look {
   /** When the app last changed, as of this look at it */
   changed: number;
+  /** When `lastChange` was last checked, so linting many open files at once doesn't re-stat all of `app/` */
+  checkedAt: number;
   isOver: boolean;
   unused: UnusedFields;
 }
 
 const looks = new Map<string, Look>();
+if (inEditor && inRepository) {
+  const cached = readCache().unused;
+  if (cached) {
+    looks.set(web, { changed: 0, checkedAt: 0, isOver: true, unused: cached });
+  }
+}
 
 const latest = (root: string): UnusedFields => looks.get(root)?.unused ?? new Map();
 
 function refresh(process: ChildProcess, root: string) {
   const last = looks.get(root);
   if (last && !last.isOver) return;
+  const now = performance.now();
+  if (last && now - last.checkedAt < 250) return;
   const changed = lastChange(path.join(root, 'app'));
-  if (changed === last?.changed) return;
-  looks.set(root, { changed, isOver: false, unused: latest(root) });
+  if (last && changed === last.changed) {
+    last.checkedAt = now;
+    return;
+  }
+  looks.set(root, { changed, checkedAt: now, isOver: false, unused: latest(root) });
   process.send(root);
 }
 
@@ -157,13 +232,16 @@ background?.on('message', ({ root, unused }: Found) => {
 background?.unref();
 background?.channel?.unref();
 
-/** When a file in a folder was last saved */
-const lastChange = (folder: string) =>
-  Math.max(
-    ...readdirSync(folder, { recursive: true, withFileTypes: true }).map(
-      ({ name, parentPath }) => statSync(path.join(parentPath, name)).mtimeMs
-    )
-  );
+/** When a checked file in a folder was last saved */
+function lastChange(folder: string) {
+  let latestTime = 0;
+  for (const entry of readdirSync(folder, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile() || IGNORED_FILES.test(entry.name)) continue;
+    const { mtimeMs } = statSync(path.join(entry.parentPath, entry.name));
+    if (mtimeMs > latestTime) latestTime = mtimeMs;
+  }
+  return latestTime;
+}
 
 export default definePlugin({
   meta: { name: 'highforthis' },

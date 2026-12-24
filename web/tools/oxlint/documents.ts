@@ -1,4 +1,13 @@
-import { parse, type DefinitionNode, type FieldNode, type SelectionSetNode } from 'graphql';
+import { createRequire } from 'node:module';
+
+import type {
+  DefinitionNode,
+  DocumentNode,
+  FieldNode,
+  parse as ParseGraphql,
+  ParseOptions,
+  SelectionSetNode,
+} from 'graphql';
 
 /** A query or a fragment. What a mutation answers with is often there only because one must be. */
 export interface Document {
@@ -13,13 +22,24 @@ export interface Field {
   path: string;
 }
 
+let parseGraphql: ((source: string, options?: ParseOptions) => DocumentNode) | undefined;
+
+/** Loads `graphql` only on runs that actually parse a document. Warm runs with none to report skip it. */
+function parseDocument(source: string, options?: ParseOptions) {
+  if (!parseGraphql) {
+    const require = createRequire(import.meta.url);
+    ({ parse: parseGraphql } = require('graphql') as { parse: typeof ParseGraphql });
+  }
+  return parseGraphql(source, options);
+}
+
 /**
  * The queries and fragments in the text of a gql tag. Spaces take the place of the fragments it
  * has as `${…}`, so what's in it stays where it is in the file.
  */
-export function documentsIn(text: string): Document[] {
+export function documentsIn(text: string, options?: ParseOptions): Document[] {
   const source = text.replace(/\$\{[^}]*\}/g, (inserted) => inserted.replace(/[^\n]/g, ' '));
-  return parse(source).definitions.flatMap(toDocument);
+  return parseDocument(source, options).definitions.flatMap(toDocument);
 }
 
 function toDocument(definition: DefinitionNode): Document[] {

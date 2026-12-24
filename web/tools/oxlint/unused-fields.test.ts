@@ -1,21 +1,25 @@
 import * as assert from 'remix/assert';
-import { describe, it } from 'remix/test';
+import { after, describe, it } from 'remix/test';
 import { API } from 'typescript/sync';
 
 import { makeApp } from './test-app.ts';
 import { loadTypes } from './types.ts';
 import { findUnusedFields } from './unused-fields.ts';
 
+const api = new API();
+
 /** The unused fields of an app with a query for shows */
 function unused(...app: Parameters<typeof makeApp>) {
   using made = makeApp(...app);
-  using api = new API();
-  return [...findUnusedFields(loadTypes(api, made.root)).values()].flatMap((fields) => [...fields]);
+  using types = loadTypes(api, made.root);
+  return [...findUnusedFields(types).values()].flatMap((fields) => [...fields]);
 }
 
 const URL_FIELD = 'Shows: shows.edges.node.url';
 
 describe('findUnusedFields', () => {
+  after(() => api.close());
+
   it('finds a field nothing reads', () => {
     const code = `
       const { shows } = await load();
