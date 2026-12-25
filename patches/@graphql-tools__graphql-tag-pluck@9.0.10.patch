@@ -1,0 +1,26 @@
+diff --git a/esm/index.js b/esm/index.js
+--- a/esm/index.js
++++ b/esm/index.js
+@@ -158,7 +158,8 @@
+     const out = { returnValue: null };
+     const ast = parse(code, generateConfig(filePath, code, options));
+     const visitor = createVisitor(code, out, options);
+-    traverse(ast, visitor);
++    // Pluck only reads syntax. It never looks up bindings.
++    traverse(ast, { ...visitor, noScope: true });
+     return out.returnValue || [];
+ }
+ function validate({ code, options }) {
+diff --git a/cjs/index.js b/cjs/index.js
+--- a/cjs/index.js
++++ b/cjs/index.js
+@@ -163,7 +163,8 @@
+     const out = { returnValue: null };
+     const ast = (0, parser_1.parse)(code, (0, config_js_1.default)(filePath, code, options));
+     const visitor = (0, visitor_js_1.default)(code, out, options);
+-    traverse(ast, visitor);
++    // Pluck only reads syntax. It never looks up bindings.
++    traverse(ast, { ...visitor, noScope: true });
+     return out.returnValue || [];
+ }
+ function validate({ code, options }) {

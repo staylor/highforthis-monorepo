@@ -19,7 +19,10 @@ it('resolves fragments outside the ESLint target and reports a missing spread in
             }
           }
         \`;
+        export const standalone = gql\`fragment Orphan_show on Show { title }\`;
+        export const used = gql\`fragment Summary_show on Show { title }\`;
       `,
+      'app/other.ts': 'export const other = gql`query Other { show { ...Summary_show } }`;',
       'app/card.ts': `
         import tag from 'graphql-tag';
         export const title = tag\`fragment Title_show on Show { title }\`;
@@ -59,5 +62,11 @@ it('resolves fragments outside the ESLint target and reports a missing spread in
       .filter(({ ruleId }) => ruleId === '@graphql-eslint/known-fragment-names')
       .map(({ message, line }) => [message, line]),
     [['Unknown fragment "Missing_show".', 6]]
+  );
+  assert.deepEqual(
+    messages
+      .filter(({ ruleId }) => ruleId === '@graphql-eslint/no-unused-fragments')
+      .map(({ message }) => message),
+    ['Fragment "Orphan_show" is never used.']
   );
 });

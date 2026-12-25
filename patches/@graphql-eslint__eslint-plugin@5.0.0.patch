@@ -1,0 +1,72 @@
+diff --git a/esm/rules/graphql-js-validation.js b/esm/rules/graphql-js-validation.js
+--- a/esm/rules/graphql-js-validation.js
++++ b/esm/rules/graphql-js-validation.js
+@@ -90,7 +90,7 @@
+     });
+   }
+ }
+-const getFragmentDefsAndFragmentSpreads = (node) => {
++const scanFragments = (node) => {
+   const fragmentDefs = /* @__PURE__ */ new Set();
+   const fragmentSpreads = /* @__PURE__ */ new Set();
+   const visitor = {
+@@ -102,6 +102,23 @@
+     }
+   };
+   visit(node, visitor);
++  return { fragmentDefs, fragmentSpreads };
++};
++
++// Definitions are shared between operations. Only scan each sibling definition once.
++const fragmentsByDefinition = new WeakMap();
++const getFragmentDefsAndFragmentSpreads = (node) => {
++  const fragmentDefs = new Set();
++  const fragmentSpreads = new Set();
++  for (const definition of node.definitions) {
++    let names = fragmentsByDefinition.get(definition);
++    if (!names) {
++      names = scanFragments(definition);
++      fragmentsByDefinition.set(definition, names);
++    }
++    for (const name of names.fragmentDefs) fragmentDefs.add(name);
++    for (const name of names.fragmentSpreads) fragmentSpreads.add(name);
++  }
+   return { fragmentDefs, fragmentSpreads };
+ };
+ const getMissingFragments = (node) => {
+diff --git a/cjs/rules/graphql-js-validation.js b/cjs/rules/graphql-js-validation.js
+--- a/cjs/rules/graphql-js-validation.js
++++ b/cjs/rules/graphql-js-validation.js
+@@ -90,7 +90,7 @@
+     });
+   }
+ }
+-const getFragmentDefsAndFragmentSpreads = (node) => {
++const scanFragments = (node) => {
+   const fragmentDefs = /* @__PURE__ */ new Set();
+   const fragmentSpreads = /* @__PURE__ */ new Set();
+   const visitor = {
+@@ -102,6 +102,23 @@
+     }
+   };
+   _graphql.visit.call(void 0, node, visitor);
++  return { fragmentDefs, fragmentSpreads };
++};
++
++// Definitions are shared between operations. Only scan each sibling definition once.
++const fragmentsByDefinition = new WeakMap();
++const getFragmentDefsAndFragmentSpreads = (node) => {
++  const fragmentDefs = new Set();
++  const fragmentSpreads = new Set();
++  for (const definition of node.definitions) {
++    let names = fragmentsByDefinition.get(definition);
++    if (!names) {
++      names = scanFragments(definition);
++      fragmentsByDefinition.set(definition, names);
++    }
++    for (const name of names.fragmentDefs) fragmentDefs.add(name);
++    for (const name of names.fragmentSpreads) fragmentSpreads.add(name);
++  }
+   return { fragmentDefs, fragmentSpreads };
+ };
+ const getMissingFragments = (node) => {

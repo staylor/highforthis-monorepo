@@ -70,7 +70,9 @@ Run `pnpm skills:refresh` to update both. The command replaces the selected skil
 | `pnpm e2e:admin`                | Create the local test admin, or reset its password         |
 | `pnpm typecheck`                | Type-check all workspaces                                  |
 
-`node --run lint` runs the same checks without starting pnpm. The two short-lived lint processes use a larger young generation and skip V8’s final optimization tier to spend less time collecting garbage and compiling code. Recheck the flags when upgrading Node.
+`node --run lint` runs the same checks without starting pnpm. The lint processes start with more heap space and skip V8’s final optimization tier to spend less time collecting garbage and compiling code. Recheck the flags when upgrading Node.
+
+For a cold lint benchmark, clear both `node_modules/.cache/eslint` and `node_modules/.cache/highforthis/unused-fields.json` before each `pnpm lint`. The two pnpm patches in `patches/` let GraphQL Tools extract templates without building Babel scopes and GraphQL ESLint reuse fragment names while checking sibling documents. Recheck the patches when updating those packages.
 
 ## End-to-end tests
 
