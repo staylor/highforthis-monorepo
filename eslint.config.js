@@ -1,5 +1,26 @@
+import { readFileSync } from 'node:fs';
+
 import graphql from '@graphql-eslint/eslint-plugin';
+import { CodeFileLoader } from '@graphql-tools/code-file-loader';
+import { freeText } from '@graphql-tools/graphql-tag-pluck/utils';
 import { defineConfig, globalIgnores } from 'eslint/config';
+import { parse } from 'graphql';
+
+import config from './graphql.config.json' with { type: 'json' };
+
+// The processor and the cross-file fragment loader would otherwise both parse the same
+// TypeScript with Babel. ESLint can run either one first, or give us new text after a fix.
+const extracted = new Map();
+function blocksFor(code, filePath) {
+  if (!code.includes('`')) return [];
+  const prior = extracted.get(filePath);
+  if (prior?.code === code) return prior.blocks;
+  const blocks = graphql.processor
+    .preprocess(code, filePath)
+    .filter((block) => typeof block !== 'string');
+  extracted.set(filePath, { code, blocks });
+  return blocks;
+}
 
 /**
  * graphql-eslint's processor hands ESLint each gql document in a file as a .graphql file of its
@@ -9,15 +30,52 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 const gqlDocuments = {
   meta: { name: 'gql-documents' },
   supportsAutofix: true,
-  preprocess: (code, filePath) =>
-    graphql.processor.preprocess(code, filePath).filter((block) => typeof block !== 'string'),
+  preprocess: blocksFor,
   postprocess: graphql.processor.postprocess,
+};
+
+// Keep GraphQL Tools in charge of globs, virtual filenames, invalid documents and the
+// shared .graphql files. Reuse the processor's templates only for the default web tags.
+class WebDocuments extends CodeFileLoader {
+  handleSinglePathSync(location, options) {
+    const code = readFileSync(location, 'utf8');
+    if (!code.includes('`')) return [];
+    if (Object.keys(options.pluckConfig ?? {}).length) {
+      return super.handleSinglePathSync(location, options);
+    }
+    // The processor only looks for these three spellings. The loader also recognizes
+    // mixed-case magic comments, CommonJS imports and escaped identifiers.
+    if (!/gql|graphql|GraphQL/.test(code)) {
+      return /graphql|require|\\/i.test(code) ? super.handleSinglePathSync(location, options) : [];
+    }
+    const blocks = blocksFor(code, location);
+    // The processor preserves indentation for fixes. The loader strips it. Let the
+    // loader handle pluck's special indentation markers, which must be expanded once.
+    if (blocks.some(({ text }) => text.includes('==>'))) {
+      return super.handleSinglePathSync(location, options);
+    }
+    return blocks.map(({ text }) => {
+      const rawSDL = freeText(text);
+      return { location, rawSDL, document: parse(rawSDL) };
+    });
+  }
+}
+
+const webSources = 'web/app/**/*.{ts,tsx}';
+const graphQLConfig = {
+  ...config,
+  documents: config.documents.map((pattern) =>
+    pattern === `./${webSources}` ? { [pattern]: { loaders: [new WebDocuments()] } } : pattern
+  ),
 };
 
 // The rules for web's and the app's operations
 const operations = {
   languageOptions: {
     parser: graphql.parser,
+    // Programmatic paths are relative to the working directory. Editors opened in web/
+    // can use graphql-eslint's usual on-disk config lookup.
+    parserOptions: process.cwd() === import.meta.dirname ? { graphQLConfig } : {},
   },
   plugins: { '@graphql-eslint': graphql },
   rules: {
@@ -55,7 +113,7 @@ export default defineConfig([
   // oxlint lints JavaScript and TypeScript; ESLint only covers GraphQL, which oxlint cannot parse
   globalIgnores(['**/*.{js,cjs,mjs}']),
   {
-    files: ['web/app/**/*.{ts,tsx}'],
+    files: [webSources],
     // Tests define stand-in operations against fields the schema doesn't have
     ignores: ['web/app/**/*.test.*'],
     processor: gqlDocuments,

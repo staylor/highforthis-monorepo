@@ -70,6 +70,8 @@ Run `pnpm skills:refresh` to update both. The command replaces the selected skil
 | `pnpm e2e:admin`                | Create the local test admin, or reset its password         |
 | `pnpm typecheck`                | Type-check all workspaces                                  |
 
+`node --run lint` runs the same checks without starting pnpm. The two short-lived lint processes use a larger young generation and skip V8’s final optimization tier to spend less time collecting garbage and compiling code. Recheck the flags when upgrading Node.
+
 ## End-to-end tests
 
 [`e2e`](./e2e) is a [Playwright](https://playwright.dev) suite that signs in to the admin and drives it, as production does. It finds things by URL, role, label and visible text. With Postgres running and `graphql/.env` in place (`pnpm bootstrap` does both):

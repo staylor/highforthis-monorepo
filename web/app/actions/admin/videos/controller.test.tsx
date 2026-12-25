@@ -1,7 +1,7 @@
 import * as assert from 'remix/assert';
 import { describe, it } from 'remix/test';
 
-import { acceptTestSession, get, post, stubGraphQL } from '#/actions/admin/test-support.ts';
+import { acceptTestSession, get, post, stubGraphQL } from '#/actions/admin/controller.fixtures.ts';
 
 const videos = {
   count: 1,

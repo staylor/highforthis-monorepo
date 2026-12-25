@@ -7,7 +7,7 @@ import {
   invalid,
   post,
   stubGraphQL,
-} from '#/actions/admin/test-support.ts';
+} from '#/actions/admin/controller.fixtures.ts';
 
 // 8 PM on May 10 in the site's editorial calendar
 const postTime = Date.UTC(2024, 4, 11, 0);

@@ -190,6 +190,18 @@ function scanCode(code: readonly ast.SourceFile[]): Scanned {
   return { documents, reads, elements, passed, calls, genericNames, values, subValueNodes };
 }
 
+// A builder like thing('VideoObject', {...}) can make TypeScript instantiate a whole
+// schema to infer one callback parameter or the type expected of a value in the object.
+// Defer those contextual types. Direct property reads still count on the first pass.
+function inBuilder(node: ast.Node): boolean {
+  for (let parent = node.parent; parent; parent = parent.parent) {
+    if (ast.isObjectLiteralExpression(parent) && ast.isCallExpression(parent.parent)) {
+      return ast.isStringLiteral(parent.parent.arguments[0]);
+    }
+  }
+  return false;
+}
+
 /**
  * Try to establish a read for every field before asking TypeScript about the rest of the app.
  * Names only choose which expressions to try first. The same checker still has to connect each
@@ -205,7 +217,9 @@ function likelyReads(scanned: Scanned): Scanned {
       if (node.selectionSet) records.add(responseName(node));
     }
   }
-  const reads = scanned.reads.filter(({ name }) => names.has(name));
+  const reads = scanned.reads.filter(
+    ({ from, name }) => names.has(name) && !(ast.isObjectBindingPattern(from) && inBuilder(from))
+  );
   const receivers = new Set(records);
   for (const { from } of reads) {
     if (ast.isIdentifier(from)) receivers.add(from.text);
@@ -237,7 +251,15 @@ function likelyReads(scanned: Scanned): Scanned {
     }
     return ast.isElementAccessExpression(node) && ast.isNumericLiteral(node.argumentExpression);
   });
-  return { ...scanned, reads, calls, values, passed: [], elements: [], subValueNodes: [] };
+  return {
+    ...scanned,
+    reads,
+    calls,
+    values: values.filter((node) => !inBuilder(node)),
+    passed: [],
+    elements: [],
+    subValueNodes: [],
+  };
 }
 
 function analyzeCode(

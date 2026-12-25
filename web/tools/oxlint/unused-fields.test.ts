@@ -114,6 +114,28 @@ describe('findUnusedFields', () => {
     assert.deepEqual(unused('', { files }), ['Shows: id.url']);
   });
 
+  it('revisits a builder when a callback is the only reader of a field', () => {
+    const code = `
+      const build = (kind: string, options: { labels: string[] }) => options.labels;
+      const edges = (await load()).shows?.edges ?? [];
+      export const labels = build('List', {
+        labels: edges.map(({ node: { title } }) => title)
+      });
+    `;
+    assert.deepEqual(unused(code), [URL_FIELD]);
+  });
+
+  it('follows a value passed through a builder even when all fields are read', () => {
+    const code = `
+      const build = (kind: string, options: { show: { title: string; url: string | null } }) =>
+        [options.show.title, options.show.url];
+      export const cards = (await load()).shows?.edges.map(({ node }) =>
+        build('Card', { show: node })
+      );
+    `;
+    assert.deepEqual(unused(code), []);
+  });
+
   it('finds a field nothing reads', () => {
     const code = `
       const { shows } = await load();

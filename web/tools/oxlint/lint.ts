@@ -1,4 +1,5 @@
 import { fork } from 'node:child_process';
+import { availableParallelism } from 'node:os';
 import path from 'node:path';
 
 import { readCache } from './cache.ts';
@@ -12,7 +13,10 @@ const args = ['--report-unused-disable-directives-severity=error', '--deny-warni
 
 function lint(checking: boolean) {
   return new Promise<{ output: Buffer[]; code: number }>((resolve, reject) => {
-    const child = fork(cli, args, {
+    // The speculative run shares the machine with TypeScript, GraphQL and the formatter.
+    // It finishes first even with a quarter of the CPUs. A warm run uses them all.
+    const threads = Math.max(1, Math.floor(availableParallelism() / 4));
+    const child = fork(cli, checking ? [...args, `--threads=${threads}`] : args, {
       silent: true,
       env: checking
         ? { ...process.env, HIGHFORTHIS_CHECKING_FIELDS: String(process.pid) }
@@ -36,6 +40,9 @@ async function check() {
 
 async function checkFields() {
   const [{ API }, { findIn }] = await Promise.all([import('typescript/sync'), import('./find.ts')]);
+  // The native TypeScript process builds one large program and exits. Let it collect
+  // less often while building it, respecting any Go runtime budget set by the caller.
+  process.env.GOGC ??= '200';
   using api = new API();
   return findIn(api, web);
 }
