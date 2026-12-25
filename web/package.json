@@ -24,13 +24,13 @@
     "@lexical/selection": "0.54.0",
     "@lexical/utils": "0.54.0",
     "@openobserve/browser-rum-slim": "0.4.3",
-    "@preact/signals-core": "1.14.5",
+    "@preact/signals-core": "1.15.0",
     "@simplewebauthn/browser": "14.0.0",
     "graphql": "16.15.0",
-    "graphql-tag": "2.12.7",
+    "graphql-tag": "2.13.0",
     "lexical": "0.54.0",
     "maplibre-gl": "6.22.0",
-    "remix": "3.4.0"
+    "remix": "3.5.0"
   },
   "scripts": {
     "dev": "pnpm --filter @highforthis/shared build && pnpm dev:service",
