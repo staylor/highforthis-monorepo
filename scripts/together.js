@@ -11,6 +11,10 @@ const env = {
   ...process.env,
   // pnpm adds this for a script, and one of these may be run without it
   PATH: [path.join(folder, 'node_modules/.bin'), process.env.PATH].join(path.delimiter),
+  // Node keeps each module it loads here as it compiled it, and each TypeScript file with its
+  // types taken out, so that a command starts sooner the next time
+  NODE_COMPILE_CACHE:
+    process.env.NODE_COMPILE_CACHE ?? path.join(folder, 'node_modules/.cache/node-compile-cache'),
   // A command that writes to this script, not the terminal, would leave its colors out
   ...(process.stdout.isTTY && { FORCE_COLOR: '1' }),
 };

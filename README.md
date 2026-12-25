@@ -70,9 +70,11 @@ Run `pnpm skills:refresh` to update both. The command replaces the selected skil
 | `pnpm e2e:admin`                | Create the local test admin, or reset its password         |
 | `pnpm typecheck`                | Type-check all workspaces                                  |
 
-`node --run lint` runs the same checks without starting pnpm. The lint processes start with more heap space and skip V8’s final optimization tier to spend less time collecting garbage and compiling code. Recheck the flags when upgrading Node.
+`node --run lint` runs the same checks without starting pnpm. The lint processes start with more heap space and skip V8’s final optimization tier to spend less time collecting garbage and compiling code. Recheck the flags when upgrading Node. They keep what Node compiled in `node_modules/.cache/node-compile-cache`, so that the next run starts sooner.
 
 For a cold lint benchmark, clear both `node_modules/.cache/eslint` and `node_modules/.cache/highforthis/unused-fields.json` before each `pnpm lint`. The two pnpm patches in `patches/` let GraphQL Tools extract templates by walking Babel syntax nodes directly and GraphQL ESLint reuse fragment names while checking sibling documents. Recheck the patches when updating those packages.
+
+oxlint hands a file to JavaScript only when a JS rule is on for it, so those rules are on for as few files as they can be. Lexical's rule runs in the post editor's folder alone, and importing Lexical anywhere else in web is a lint error. The unused fields rule is left out of a `pnpm lint` run that has none to report.
 
 ## End-to-end tests
 
