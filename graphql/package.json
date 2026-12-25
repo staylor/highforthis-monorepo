@@ -12,7 +12,7 @@
     "@apollo/server": "5.5.2",
     "@google-cloud/storage": "9.0.0",
     "@highforthis/shared": "workspace:*",
-    "@simplewebauthn/server": "14.1.0",
+    "@simplewebauthn/server": "14.2.1",
     "bcryptjs": "3.0.3",
     "cron": "4.4.2",
     "file-type": "22.3.0",
