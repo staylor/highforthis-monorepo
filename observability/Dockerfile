@@ -1,4 +1,4 @@
-FROM public.ecr.aws/zinclabs/openobserve:v1.2.0
+FROM public.ecr.aws/zinclabs/openobserve:v1.3.0
 
 ENV PORT=5080 \
     ZO_DATA_DIR=/data \
