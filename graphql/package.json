@@ -17,7 +17,7 @@
     "cron": "4.4.2",
     "file-type": "22.3.0",
     "google-auth-library": "11.3.4",
-    "graphql": "16.15.0",
+    "graphql": "17.1.0",
     "ipaddr.js": "2.5.0",
     "jsonwebtoken": "9.0.3",
     "music-metadata": "13.1.0",
