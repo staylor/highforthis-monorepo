@@ -1,26 +1,76 @@
 diff --git a/esm/index.js b/esm/index.js
 --- a/esm/index.js
 +++ b/esm/index.js
-@@ -158,7 +158,8 @@
+@@ -3,15 +3,11 @@
+ /* eslint-disable @typescript-eslint/no-require-imports */
+ import { Source } from 'graphql';
+ import { parse } from '@babel/parser';
+-import traversePkg from '@babel/traverse';
++import { traverse } from '@babel/types';
+ import generateConfig from './config.js';
+ import { getExtNameFromFilePath } from './libs/extname.js';
+ import { freeText } from './utils.js';
+ import createVisitor from './visitor.js';
+-function getDefault(module) {
+-    return module.default || module;
+-}
+-const traverse = getDefault(traversePkg);
+ /** Babel parser columns are 0-based; GraphQL `Source` requires 1-based columns. */
+ function toGraphQLSourceLocation(start) {
+     return {
+@@ -158,7 +154,16 @@
      const out = { returnValue: null };
      const ast = parse(code, generateConfig(filePath, code, options));
      const visitor = createVisitor(code, out, options);
 -    traverse(ast, visitor);
-+    // Pluck only reads syntax. It never looks up bindings.
-+    traverse(ast, { ...visitor, noScope: true });
++    // The pluck handlers only use the node and its parent.
++    traverse(ast, {
++        enter(node, ancestors) {
++            visitor[node.type]?.enter?.({ node, parent: ancestors.at(-1)?.node });
++        },
++        exit(node, ancestors) {
++            visitor[node.type]?.exit?.({ node, parent: ancestors.at(-1)?.node });
++        },
++    });
++    visitor.exit();
      return out.returnValue || [];
  }
  function validate({ code, options }) {
 diff --git a/cjs/index.js b/cjs/index.js
 --- a/cjs/index.js
 +++ b/cjs/index.js
-@@ -163,7 +163,8 @@
+@@ -6,15 +6,11 @@
+ /* eslint-disable @typescript-eslint/no-require-imports */
+ const graphql_1 = require("graphql");
+ const parser_1 = require("@babel/parser");
+-const traverse_1 = tslib_1.__importDefault(require("@babel/traverse"));
++const { traverse } = require("@babel/types");
+ const config_js_1 = tslib_1.__importDefault(require("./config.js"));
+ const extname_js_1 = require("./libs/extname.js");
+ const utils_js_1 = require("./utils.js");
+ const visitor_js_1 = tslib_1.__importDefault(require("./visitor.js"));
+-function getDefault(module) {
+-    return module.default || module;
+-}
+-const traverse = getDefault(traverse_1.default);
+ /** Babel parser columns are 0-based; GraphQL `Source` requires 1-based columns. */
+ function toGraphQLSourceLocation(start) {
+     return {
+@@ -163,7 +159,16 @@
      const out = { returnValue: null };
      const ast = (0, parser_1.parse)(code, (0, config_js_1.default)(filePath, code, options));
      const visitor = (0, visitor_js_1.default)(code, out, options);
 -    traverse(ast, visitor);
-+    // Pluck only reads syntax. It never looks up bindings.
-+    traverse(ast, { ...visitor, noScope: true });
++    // The pluck handlers only use the node and its parent.
++    traverse(ast, {
++        enter(node, ancestors) {
++            visitor[node.type]?.enter?.({ node, parent: ancestors.at(-1)?.node });
++        },
++        exit(node, ancestors) {
++            visitor[node.type]?.exit?.({ node, parent: ancestors.at(-1)?.node });
++        },
++    });
++    visitor.exit();
      return out.returnValue || [];
  }
  function validate({ code, options }) {

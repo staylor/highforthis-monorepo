@@ -105,7 +105,10 @@ describe('findUnusedFields', () => {
       },
     });
     assert.equal(result.size, 0);
-    assert.ok(queries.includes('node'));
+    // Destructuring still needs the type of the pattern. Both direct reads
+    // should resolve by symbol without requesting the type of their receiver.
+    assert.ok(queries.includes('{ node }'));
+    assert.ok(!queries.includes('node'));
     assert.ok(!queries.includes('unrelated()'));
   });
 
@@ -300,6 +303,28 @@ describe('findUnusedFields', () => {
     assert.deepEqual(unused(code, { fields: '...Card_show', files: { 'app/card.ts': card } }), [
       'Card_show: url',
     ]);
+  });
+
+  it('checks browser code when it contains the only read of a field', () => {
+    const code = `
+      export const first = async () => (await load()).shows?.edges[0].node;
+      export const title = (await first())?.title;
+    `;
+    const browser = `
+      import { first } from '../page.ts';
+      export const url = (await first())?.url;
+    `;
+    assert.deepEqual(unused(code, { files: { 'app/public/card.ts': browser } }), []);
+  });
+
+  it('checks an escaped gql tag in browser code even when all other fields are read', () => {
+    const code =
+      'export const cards = (await load()).shows?.edges.map(({ node }) => [node.title, node.url]);';
+    const other = 'export const other = g\\u0071l`query Other { shows { edges { cursor } } }`;';
+    assert.throws(
+      () => unused(code, { files: { 'app/public/other.ts': other } }),
+      /OtherQuery has no generated type/
+    );
   });
 
   it("doesn't count what only a test reads", () => {

@@ -42,7 +42,7 @@ async function checkFields() {
   const [{ API }, { findIn }] = await Promise.all([import('typescript/sync'), import('./find.ts')]);
   // The native TypeScript process builds one large program and exits. Let it collect
   // less often while building it, respecting any Go runtime budget set by the caller.
-  process.env.GOGC ??= '200';
+  process.env.GOGC ??= '400';
   using api = new API();
   return findIn(api, web);
 }
