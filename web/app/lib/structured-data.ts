@@ -48,7 +48,7 @@ const organizationId = (site: string) => `${site}/#organization`;
  * The site as who publishes it, with its accounts elsewhere. A page that says who published it
  * has this beside it, and refers to it.
  */
-export const organization = (site: string, name: string) =>
+export const organization = (site: string, name: string): Thing =>
   thing('Organization', {
     '@id': organizationId(site),
     name,
@@ -61,7 +61,7 @@ export const organization = (site: string, name: string) =>
 export const website = (
   site: string,
   { name, description, language }: { name: string; description?: string; language?: string | null }
-) =>
+): Thing =>
   thing('WebSite', {
     '@id': `${site}/#website`,
     name,
@@ -75,7 +75,7 @@ export const website = (
  * The way to a page from its section, which a search result shows in place of the page's address:
  * Videos, then the video. The last is the page itself.
  */
-export const breadcrumbs = (site: string, crumbs: { name: string; path: string }[]) =>
+export const breadcrumbs = (site: string, crumbs: { name: string; path: string }[]): Thing =>
   thing('BreadcrumbList', {
     itemListElement: crumbs.map(({ name, path }, index) => ({
       '@type': 'ListItem' as const,
@@ -108,7 +108,7 @@ export function venueCapacity(value?: string | null) {
  * A venue, as a show's place or on its own page. Its `url` is its page here, and its own site is
  * another page about the same place. The country isn't known, so it isn't said.
  */
-export function musicVenue(site: string, pages: Pages, venue: Venue, image?: string) {
+export function musicVenue(site: string, pages: Pages, venue: Venue, image?: string): Thing {
   const { streetAddress, city, state, postalCode, coordinates } = venue;
   const hasAddress = Boolean(streetAddress || city || state || postalCode);
   const hasPlace =
@@ -144,7 +144,7 @@ interface Artist {
 }
 
 /** An artist, as who's playing a show or on their own page. A group can be one musician. */
-export const musicGroup = (site: string, pages: Pages, artist: Artist, image?: string) =>
+export const musicGroup = (site: string, pages: Pages, artist: Artist, image?: string): Thing =>
   thing('MusicGroup', {
     name: artist.name,
     url: `${site}${pages.artist.href({ slug: artist.slug })}`,
@@ -197,7 +197,7 @@ export const musicEvent = (
   pages: Pages,
   show: Show,
   { name, description, image }: { name: string; description?: string; image?: string }
-) =>
+): Thing =>
   thing('MusicEvent', {
     name,
     description,
@@ -228,7 +228,7 @@ export function blogPosting(
   pages: Pages,
   post: Post,
   { description, image }: { description?: string; image?: string }
-) {
+): Thing {
   const url = `${site}${pages.post.href({ slug: post.slug })}`;
   const publisher = { '@id': organizationId(site) };
   return thing('BlogPosting', {
@@ -254,7 +254,12 @@ interface Video {
 }
 
 /** A video: its pictures, widest first, when it was published, and its player on YouTube. */
-export const videoObject = (site: string, pages: Pages, video: Video, description?: string) =>
+export const videoObject = (
+  site: string,
+  pages: Pages,
+  video: Video,
+  description?: string
+): Thing =>
   thing('VideoObject', {
     name: video.title,
     description,
@@ -271,7 +276,7 @@ interface Series {
 }
 
 /** The podcast: its name, what it's about, and its feed. */
-export const podcastSeries = (site: string, pages: Pages, series: Series, image?: string) =>
+export const podcastSeries = (site: string, pages: Pages, series: Series, image?: string): Thing =>
   thing('PodcastSeries', {
     name: series.title,
     description: series.description,
@@ -297,7 +302,7 @@ export function podcastEpisode(
     audioUrl,
     series,
   }: { description?: string; audioUrl?: string; series?: Series | null }
-) {
+): Thing {
   const duration = episode.audio?.duration;
   return thing('PodcastEpisode', {
     name: episode.title,

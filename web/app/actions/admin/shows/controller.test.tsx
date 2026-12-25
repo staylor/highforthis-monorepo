@@ -7,7 +7,7 @@ import {
   invalid,
   post,
   stubGraphQL,
-} from '#/actions/admin/test-support.ts';
+} from '#/actions/admin/controller.fixtures.ts';
 
 const ryman = { id: 'v1', name: 'Ryman', slug: 'ryman' };
 

@@ -8,7 +8,7 @@ import {
   post,
   storage,
   stubGraphQL,
-} from '#/actions/admin/test-support.ts';
+} from '#/actions/admin/controller.fixtures.ts';
 
 const artists = {
   count: 2,

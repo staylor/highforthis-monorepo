@@ -181,7 +181,7 @@ A merge that changes web and GraphQL deploys both at once, and web can be ready 
 | `pnpm test`      | Run tests with Remix's test runner            |
 | `pnpm typecheck` | Type-check                                    |
 
-The admin's controller tests share a stand-in for GraphQL and requests from a signed-in admin, from `app/actions/admin/test-support.ts`.
+The admin's controller tests share a stand-in for GraphQL and requests from a signed-in admin, from `app/actions/admin/controller.fixtures.ts`.
 
 ## Project Structure
 

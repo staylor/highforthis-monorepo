@@ -2,7 +2,7 @@ import * as assert from 'remix/assert';
 import { createRouter } from 'remix/router';
 import { afterEach, beforeEach, describe, it, type TestContext } from 'remix/test';
 
-import { get, post } from '#/actions/admin/test-support.ts';
+import { get, post } from '#/actions/admin/controller.fixtures.ts';
 import { testSecret, testSession, testToken } from '#/lib/admin/session.fixtures.ts';
 import { routes } from '#/routes.ts';
 

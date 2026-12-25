@@ -46,6 +46,12 @@ importers:
       '@graphql-eslint/eslint-plugin':
         specifier: 5.0.0
         version: 5.0.0(@types/node@26.6.11)(eslint@10.16.0(jiti@2.7.0))(graphql@16.15.0)(typescript@7.1.2)
+      '@graphql-tools/code-file-loader':
+        specifier: 9.1.2
+        version: 9.1.2(graphql@16.15.0)
+      '@graphql-tools/graphql-tag-pluck':
+        specifier: 9.0.10
+        version: 9.0.10(graphql@16.15.0)
       '@lexical/eslint-plugin':
         specifier: 0.54.0
         version: 0.54.0(eslint@10.16.0(jiti@2.7.0))(typescript@7.1.2)
