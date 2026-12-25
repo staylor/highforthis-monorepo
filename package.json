@@ -54,7 +54,7 @@
     "knip": "pnpm --filter @highforthis/shared build && knip",
     "lint": "node scripts/together.js 'node --no-turbofan --max-semi-space-size=32 --initial-old-space-size=192 --min-semi-space-size=32 web/tools/oxlint/lint.ts' 'oxfmt --check' 'pnpm lint:graphql --max-warnings 0'",
     "lint-fix": "oxlint --fix && oxfmt && pnpm lint:graphql --fix",
-    "lint:graphql": "node --no-turbofan --max-semi-space-size=32 --initial-old-space-size=192 --min-semi-space-size=32 node_modules/eslint/bin/eslint.js --cache --cache-strategy content --cache-location ./node_modules/.cache/eslint --report-unused-disable-directives web/app shared/graphql",
+    "lint:graphql": "node --no-turbofan --max-semi-space-size=32 --initial-old-space-size=192 --min-semi-space-size=32 scripts/lint-graphql.js",
     "test:graphql": "pnpm --filter @highforthis/graphql test",
     "test:web": "pnpm --filter @highforthis/web test",
     "test:browser": "pnpm --filter @highforthis/shared build && NODE_ENV=test node web/node_modules/remix/dist/cli-entry.js test --type browser 'web/app/**/*.test.browser.{ts,tsx}'",

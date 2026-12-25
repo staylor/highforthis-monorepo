@@ -72,9 +72,14 @@ Run `pnpm skills:refresh` to update both. The command replaces the selected skil
 
 `node --run lint` runs the same checks without starting pnpm. The lint processes start with more heap space and skip V8’s final optimization tier to spend less time collecting garbage and compiling code. Recheck the flags when upgrading Node. They keep what Node compiled in `node_modules/.cache/node-compile-cache`, so that the next run starts sooner.
 
-For a cold lint benchmark, clear both `node_modules/.cache/eslint` and `node_modules/.cache/highforthis/unused-fields.json` before each `pnpm lint`. The two pnpm patches in `patches/` let GraphQL Tools extract templates by walking Babel syntax nodes directly and GraphQL ESLint reuse fragment names while checking sibling documents. Recheck the patches when updating those packages.
+For a cold lint benchmark, clear both `node_modules/.cache/eslint` and `node_modules/.cache/highforthis` before each `pnpm lint`. The two pnpm patches in `patches/` let GraphQL Tools extract templates by walking Babel syntax nodes directly and GraphQL ESLint reuse fragment names while checking sibling documents. Recheck the patches when updating those packages.
 
 oxlint hands a file to JavaScript only when a JS rule is on for it, so those rules are on for as few files as they can be. Lexical's rule runs in the post editor's folder alone, and importing Lexical anywhere else in web is a lint error. The unused fields rule is left out of a `pnpm lint` run that has none to report.
+
+Lint also keeps two things in `node_modules/.cache/highforthis` that let it do less the next time. Both are hashes of all that a check reads, so neither can outlast a change to it, and both are safe to delete:
+
+- **Files that a JS rule had nothing to say about** ([`remember.ts`](./web/tools/oxlint/remember.ts)). The translation and Lexical rules aren't run on such a file again until the file, the rule's options or what's installed changes. A file with a report is never kept, so reports, the comments that suppress them and fixes all still come from the rule.
+- **Passes of the GraphQL check** ([`lint-graphql.js`](./scripts/lint-graphql.js)). ESLint isn't started when web's code, the shared documents, the schema, the two configs and what's installed are all as they were when it last passed. `pnpm lint-fix` always starts it.
 
 ## End-to-end tests
 

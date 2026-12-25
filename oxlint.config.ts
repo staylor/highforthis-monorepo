@@ -10,8 +10,8 @@ const reportsUnusedFields = ![process.pid, process.ppid].includes(
 export default createConfig({
   jsPlugins: [
     ...(reportsUnusedFields ? ['./web/tools/oxlint/plugin.ts'] : []),
-    'eslint-plugin-i18next',
-    '@lexical/eslint-plugin',
+    './web/tools/oxlint/i18next.ts',
+    './web/tools/oxlint/lexical.ts',
   ],
   ignorePatterns: [
     'graphql/public/**',
@@ -57,7 +57,7 @@ export default createConfig({
           {
             patterns: [
               {
-                group: ['lexical', '@lexical/*'],
+                group: ['lexical', '@lexical/*', '!@lexical/eslint-plugin'],
                 message: 'Use Lexical only in the post editor, where its lint rule is on.',
               },
             ],
