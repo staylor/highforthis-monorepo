@@ -20,11 +20,27 @@ const URL_FIELD = 'Shows: shows.edges.node.url';
 describe('findUnusedFields', () => {
   after(() => api.close());
 
+  it('checks query data with the same names as the route helpers', () => {
+    const code = `
+      const context = await load();
+      export const titles = context.shows?.edges.map(({ node: pages }) => pages.title);
+    `;
+    assert.deepEqual(unused(code), [URL_FIELD]);
+  });
+
   it('follows the annotation on a destructured query result', () => {
     const code = `
       type Result = { shows: { edges: { node: { title: string } }[] } | null };
       const { shows }: Result = await load();
       export const titles = shows?.edges.map(({ node }) => node.title);
+    `;
+    assert.deepEqual(unused(code), [URL_FIELD]);
+  });
+
+  it('checks data passed after a label to a generic helper', () => {
+    const code = `
+      const label = <T extends { title: string }>(prefix: string, row: T) => prefix + row.title;
+      export const titles = (await load()).shows?.edges.map(({ node }) => label('Live: ', node));
     `;
     assert.deepEqual(unused(code), [URL_FIELD]);
   });

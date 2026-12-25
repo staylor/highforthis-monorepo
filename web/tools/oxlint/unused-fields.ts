@@ -96,7 +96,7 @@ interface Scanned {
   passed: { from: ast.Expression; to: ast.Node }[];
   calls: Call[];
   genericNames: Set<string>;
-  /** Values that may be expected to be of a type: an argument, a prop, an answer, a variable */
+  /** Expressions to check for a contextual type after choosing likely reads */
   values: ast.Expression[];
   /** Expressions inside shorthand or spread object properties that `holdsData` checks */
   subValueNodes: ast.Node[];
@@ -179,9 +179,7 @@ function scanCode(code: readonly ast.SourceFile[]): Scanned {
           subValueNodes.push(node.expression);
         }
       }
-      if (ast.isExpression(node) && mayPassData(node) && mayHoldDataAst(node)) {
-        values.push(node);
-      }
+      if (ast.isExpression(node)) values.push(node);
       node.forEachChild(visit);
     };
     visit(file);
@@ -217,24 +215,55 @@ function likelyReads(scanned: Scanned): Scanned {
       if (node.selectionSet) records.add(responseName(node));
     }
   }
+
+  // These usually refer to Remix's route tree. Asking about pages.shows or context.params
+  // can instantiate every route. A query result with the same name is checked on the full pass.
+  const isRouteAccess = (node: ast.Node): boolean => {
+    while (ast.isPropertyAccessExpression(node)) node = node.expression;
+    return (
+      ast.isIdentifier(node) &&
+      (node.text === 'pages' || node.text === 'routes' || node.text === 'context')
+    );
+  };
   const reads = scanned.reads.filter(
-    ({ from, name }) => names.has(name) && !(ast.isObjectBindingPattern(from) && inBuilder(from))
+    ({ from, name }) =>
+      names.has(name) &&
+      !isRouteAccess(from) &&
+      !(ast.isObjectBindingPattern(from) && inBuilder(from))
   );
-  const receivers = new Set(records);
+  const receivers = new Set<string>();
   for (const { from } of reads) {
     if (ast.isIdentifier(from)) receivers.add(from.text);
   }
 
-  const calls = scanned.calls.filter(
-    (node) =>
-      ast.isCallExpression(node) &&
-      ast.isIdentifier(node.expression) &&
-      scanned.genericNames.has(node.expression.text)
-  );
+  // For a generic helper, try a field passed by value or by name before a call like
+  // adminController(users.edit, ...), whose constraint is the route map.
+  const calls = scanned.calls.filter((node) => {
+    if (
+      !ast.isCallExpression(node) ||
+      !ast.isIdentifier(node.expression) ||
+      !scanned.genericNames.has(node.expression.text)
+    ) {
+      return false;
+    }
+    const [first] = node.arguments;
+    if (!first) return true;
+    if (ast.isStringLiteral(first)) return names.has(first.text);
+    return !ast.isPropertyAccessExpression(first) || names.has(first.name.text);
+  });
   const values = scanned.values.filter((node) => {
     if (ast.isIdentifier(node)) {
-      if (receivers.has(node.text)) return true;
+      if (records.has(node.text)) return true;
       const prop = node.parent;
+      // For other names, try the main argument of a helper, leaving methods and
+      // subsequent arguments to the full pass.
+      if (
+        ast.isCallExpression(prop) &&
+        (prop.arguments[0] !== node || ast.isPropertyAccessExpression(prop.expression))
+      ) {
+        return false;
+      }
+      if (receivers.has(node.text)) return true;
       return (
         ast.isJsxExpression(prop) &&
         ast.isJsxAttribute(prop.parent) &&
@@ -255,7 +284,7 @@ function likelyReads(scanned: Scanned): Scanned {
     ...scanned,
     reads,
     calls,
-    values: values.filter((node) => !inBuilder(node)),
+    values: values.filter((node) => !isRouteAccess(node)),
     passed: [],
     elements: [],
     subValueNodes: [],
@@ -300,6 +329,10 @@ function analyzeCode(
     [promiseTarget?.id, promiseLikeTarget?.id].filter((id): id is number => id !== undefined)
   );
 
+  // Only check how an expression is passed on if this pass needs its type.
+  const values = scanned.values.filter(
+    (node) => mayPassData(node) && mayHoldDataAst(node) && (!firstPass || !inBuilder(node))
+  );
   const nodeSet = new Set<ast.Node>();
   for (const { from } of scanned.reads) nodeSet.add(from);
   for (const node of scanned.elements) {
@@ -310,7 +343,7 @@ function analyzeCode(
     nodeSet.add(from);
     nodeSet.add(to);
   }
-  for (const node of scanned.values) nodeSet.add(node);
+  for (const node of values) nodeSet.add(node);
   for (const node of scanned.subValueNodes) nodeSet.add(node);
 
   const types = app.nodeTypes(nodeSet);
@@ -341,7 +374,7 @@ function analyzeCode(
       node.elements.forEach(markInlineLiterals);
     }
   };
-  scanned.values.forEach(markInlineLiterals);
+  values.forEach(markInlineLiterals);
 
   const used = new Set<string>();
   /** For each declaration, those whose values are passed on to it */
@@ -504,14 +537,16 @@ function analyzeCode(
     return resolved.flat();
   });
 
-  const readNamed = function* (type: Type, name: string): Asking {
+  const readNamed = function* (type: Type, names: readonly string[]): Asking {
     if (!(type.flags & MAY_HAVE_APP_PROPERTY)) return;
     const from = yield* apparent(type);
     if (from.length === 0) return;
     const libraryFlags = yield* all(...from.map(isPureLibraryObject));
     const appMembers = from.filter((_, index) => !libraryFlags[index]);
     if (appMembers.length === 0) return;
-    (yield* all(...appMembers.map((member) => propertyOf(member, name)))).forEach(read);
+    (yield* all(
+      ...appMembers.flatMap((member) => names.map((name) => propertyOf(member, name)))
+    )).forEach(read);
   };
 
   /** A type's members, with a promise's result in place of the promise */
@@ -835,10 +870,10 @@ function analyzeCode(
     const names = (yield* membersOf(key)).map((name) =>
       name.isStringLiteralType() ? name.value : undefined
     );
-    if (names.includes(undefined)) {
-      yield* readAll(type);
+    if (names.every((name) => name !== undefined)) {
+      yield* readNamed(type, names);
     } else {
-      yield* all(...names.flatMap((name) => (name === undefined ? [] : [readNamed(type, name)])));
+      yield* readAll(type);
     }
   };
 
@@ -872,7 +907,7 @@ function analyzeCode(
       const keyed = type && value && ast.isStringLiteralLikeNode(value) && keyOf(type);
       const of =
         given[parameters.findIndex((typed) => 'name' in typed && typed.name.text === keyed)];
-      if (keyed && of) yield* readNamed(of, value.text);
+      if (keyed && of) yield* readNamed(of, [value.text]);
     }
   };
 
@@ -897,7 +932,7 @@ function analyzeCode(
     return !type || Boolean(type.flags & MAY_HOLD_DATA);
   };
 
-  const data = scanned.values.filter(
+  const data = values.filter(
     (node) => Boolean(typeAt(node).flags & MAY_HOLD_DATA) && holdsData(node)
   );
 
@@ -940,7 +975,8 @@ function analyzeCode(
    * that spreads it too, and any of those being read is the field being used.
    */
   const match = function* ({ selections }: SelectionSetNode, parents: readonly Type[]): Asking {
-    yield* all(...selections.map((selection) => matchSelection(selection, parents)));
+    const from = (yield* all(...parents.map(membersOf))).flat();
+    yield* all(...selections.map((selection) => matchSelection(selection, from)));
   };
 
   const matchSelection = function* (selection: SelectionNode, parents: readonly Type[]): Asking {
@@ -955,8 +991,7 @@ function analyzeCode(
       return;
     }
     const name = responseName(selection);
-    const from = (yield* all(...parents.map(membersOf))).flat();
-    const found = yield* all(...from.map((parent) => propertyOf(parent, name)));
+    const found = yield* all(...parents.map((parent) => propertyOf(parent, name)));
     const props = found.flatMap((property) => property ?? []);
     if (props.length > 0) {
       const existing = fieldProperties.get(selection);
@@ -980,17 +1015,20 @@ function analyzeCode(
     })();
   });
 
-  const seenReads = new Set<string>();
+  // Resolve each receiver and its union members once for all the fields read from it.
+  const readsByType = new Map<Type, Set<string>>();
   const rootTasks: Asking[] = [];
   for (const { from, name } of scanned.reads) {
     const type = typeAt(from);
     if (!(type.flags & MAY_HAVE_APP_PROPERTY)) continue;
-    const key = `${type.id} ${name}`;
-    if (!seenReads.has(key)) {
-      seenReads.add(key);
-      rootTasks.push(readNamed(type, name));
+    let names = readsByType.get(type);
+    if (!names) {
+      names = new Set();
+      readsByType.set(type, names);
     }
+    names.add(name);
   }
+  for (const [type, names] of readsByType) rootTasks.push(readNamed(type, [...names]));
   for (const element of scanned.elements) rootTasks.push(readElement(element));
   const seenRootFollows = new Set<string>();
   const addRootFollow = (from: Type, to?: Type) => {
