@@ -13,15 +13,20 @@ export interface Thing {
   [property: string]: unknown;
 }
 
+// Index schema.org once. Extract would search the entire union for every call to thing().
+type ThingsByType = {
+  [Schema in Exclude<SchemaThing, string> as Schema['@type']]: Schema;
+};
+
 /** A type's properties, each of which can be a thing made here, or nothing for `thing()` to drop. */
 type Properties<Schema> = {
   [K in Exclude<keyof Schema, '@type'>]?: Schema[K] | Thing | Thing[] | null | false | '';
 };
 
 /** A thing of a type, without the properties nothing is known for: no value, or an empty one. */
-function thing<Type extends Exclude<SchemaThing, string>['@type']>(
+function thing<Type extends keyof ThingsByType>(
   type: Type,
-  properties: Properties<Extract<SchemaThing, { '@type': Type }>>
+  properties: Properties<ThingsByType[Type]>
 ): Thing {
   const known = Object.entries(properties as Record<string, unknown>).filter(
     ([, value]) =>
