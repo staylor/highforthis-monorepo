@@ -5,22 +5,30 @@ import path from 'node:path';
 import { readCache } from './cache.ts';
 import { repository, web } from './web.ts';
 
-// This command only checks, never fixes. Let oxlint run its other rules while we find unused
-// fields. Keep its output only if there really are no field reports. Otherwise run it again
-// with the findings so locations, suppression comments and exit status come from oxlint.
+// This command only checks, never fixes. With no unused fields to report, oxlint runs without the
+// rule (oxlint.config.ts). When it isn't known whether there are any, oxlint runs that way while
+// the fields are looked for, and its output is kept if none are found. Otherwise it runs again
+// with the rule, so that places, suppression comments and exit status come from oxlint.
 const cli = path.join(repository, 'node_modules/oxlint/bin/oxlint');
 const args = ['--report-unused-disable-directives-severity=error', '--deny-warnings'];
 
-function lint(checking: boolean) {
+interface Run {
+  /** Whether there are unused fields for the rule to report */
+  reports: boolean;
+  /** Whether the fields are being looked for while this runs */
+  alongside?: boolean;
+}
+
+function lint({ reports, alongside = false }: Run) {
   return new Promise<{ output: Buffer[]; code: number }>((resolve, reject) => {
-    // The speculative run shares the machine with TypeScript, GraphQL and the formatter.
-    // It finishes first even with a quarter of the CPUs. A warm run uses them all.
+    // A run alongside shares the machine with TypeScript, GraphQL and the formatter.
+    // It finishes first even with a quarter of the CPUs. Any other run uses them all.
     const threads = Math.max(1, Math.floor(availableParallelism() / 4));
-    const child = fork(cli, checking ? [...args, `--threads=${threads}`] : args, {
+    const child = fork(cli, alongside ? [...args, `--threads=${threads}`] : args, {
       silent: true,
-      env: checking
-        ? { ...process.env, HIGHFORTHIS_CHECKING_FIELDS: String(process.pid) }
-        : process.env,
+      env: reports
+        ? process.env
+        : { ...process.env, HIGHFORTHIS_NO_UNUSED_FIELDS: String(process.pid) },
     });
     const output: Buffer[] = [];
     child.stdout?.on('data', (data) => output.push(data));
@@ -30,12 +38,25 @@ function lint(checking: boolean) {
   });
 }
 
+/**
+ * Runs oxlint in this process. A run over code that's been looked at has nothing else to do here,
+ * and starting another process for oxlint would only add to it.
+ */
+async function lintHere(reports: boolean) {
+  if (!reports) process.env.HIGHFORTHIS_NO_UNUSED_FIELDS = String(process.pid);
+  process.argv.splice(2, Infinity, ...args);
+  await import(path.join(repository, 'node_modules/oxlint/dist/cli.js'));
+}
+
 async function check() {
   const cache = readCache();
-  if (cache.unused) return lint(false);
-  const [result, unused] = await Promise.all([lint(true), checkFields()]);
+  if (cache.unused) return lintHere(cache.unused.size > 0);
+  const [result, unused] = await Promise.all([
+    lint({ reports: false, alongside: true }),
+    checkFields(),
+  ]);
   cache.save(unused);
-  return unused.size ? lint(false) : result;
+  return unused.size ? lint({ reports: true }) : result;
 }
 
 async function checkFields() {
@@ -47,6 +68,8 @@ async function checkFields() {
   return findIn(api, web);
 }
 
-const { output, code } = await check();
-process.stdout.write(Buffer.concat(output));
-process.exitCode = code;
+const ran = await check();
+if (ran) {
+  process.stdout.write(Buffer.concat(ran.output));
+  process.exitCode = ran.code;
+}

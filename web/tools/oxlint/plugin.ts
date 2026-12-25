@@ -19,16 +19,6 @@ const inEditor = process.argv.includes('--lsp');
 // Lint runs in the repository or in web. The rule's own tests run it on apps in other folders.
 const inRepository = !path.relative(repository, process.cwd()).startsWith('..');
 const cache = !inEditor && inRepository ? readCache() : undefined;
-// Only the child of lint.ts can use its provisional empty result. The parent checks the whole
-// app and discards this run if it finds anything. Direct invocations always wait for the worker.
-if (
-  cache &&
-  !cache.unused &&
-  process.send &&
-  process.env.HIGHFORTHIS_CHECKING_FIELDS === String(process.ppid)
-) {
-  cache.unused = new Map();
-}
 
 // Both start with the plugin, before there's a file to lint. Once oxlint has set aside the memory
 // it lints in, many times what most computers have, the system won't let it start a program.
