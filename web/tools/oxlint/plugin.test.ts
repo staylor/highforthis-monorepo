@@ -1,5 +1,5 @@
 import { fork, spawnSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { MessageChannel, receiveMessageOnPort, Worker } from 'node:worker_threads';
 
@@ -7,6 +7,7 @@ import * as assert from 'remix/assert';
 import { describe, it } from 'remix/test';
 
 import type { Found, WorkerAnswer, WorkerJob } from './background.ts';
+import { readCache } from './cache.ts';
 import { makeApp } from './test-app.ts';
 
 const repository = path.join(import.meta.dirname, '../../..');
@@ -59,6 +60,23 @@ describe('highforthis/unused-fields', () => {
 
   it('leaves the fields in one with a keep-unused comment above it', () => {
     assert.deepEqual(lint(code, { above: '# keep-unused: for the app' }), []);
+  });
+
+  it('invalidates a cached result when a JavaScript consumer changes', () => {
+    using made = makeApp(code);
+    const root = path.dirname(made.root);
+    mkdirSync(path.join(root, 'shared/src'), { recursive: true });
+    mkdirSync(path.join(root, 'shared/strings'));
+    for (const file of ['shared/tsconfig.json', 'shared/package.json', 'pnpm-lock.yaml']) {
+      writeFileSync(path.join(root, file), '{}');
+    }
+
+    const consumer = path.join(made.root, 'app/consumer.js');
+    writeFileSync(consumer, 'export const label = show => show.title;');
+    readCache(root).save(new Map());
+    assert.deepEqual(readCache(root).unused, new Map());
+    writeFileSync(consumer, 'export const label = show => show.url;');
+    assert.equal(readCache(root).unused, undefined);
   });
 
   it('finds unused fields in the background worker and editor process', async () => {

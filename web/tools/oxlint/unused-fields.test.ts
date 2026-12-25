@@ -20,6 +20,57 @@ const URL_FIELD = 'Shows: shows.edges.node.url';
 describe('findUnusedFields', () => {
   after(() => api.close());
 
+  it('follows the annotation on a destructured query result', () => {
+    const code = `
+      type Result = { shows: { edges: { node: { title: string } }[] } | null };
+      const { shows }: Result = await load();
+      export const titles = shows?.edges.map(({ node }) => node.title);
+    `;
+    assert.deepEqual(unused(code), [URL_FIELD]);
+  });
+
+  it('follows a generic helper through a renamed default import', () => {
+    const label = `
+      export default function label<T extends { title: string }>(show: T) {
+        return show.title;
+      }
+    `;
+    const code = `
+      import render from './label.ts';
+      export const titles = (await load()).shows?.edges.map(({ node }) => render(node));
+    `;
+    assert.deepEqual(unused(code, { files: { 'app/label.ts': label } }), [URL_FIELD]);
+  });
+
+  it('follows a generic helper called by its property name', () => {
+    const code = `
+      const label = <T extends { title: string }>(show: T) => show.title;
+      const helpers = { render: label };
+      export const titles = (await load()).shows?.edges.map(({ node }) => helpers.render(node));
+    `;
+    assert.deepEqual(unused(code), [URL_FIELD]);
+  });
+
+  it('follows a record inside a const assertion passed to a helper', () => {
+    const code = `
+      const label = (card: { show: { title: string } }) => card.show.title;
+      export const titles = (await load()).shows?.edges.map(({ node }) =>
+        label({ show: node } as const)
+      );
+    `;
+    assert.deepEqual(unused(code), [URL_FIELD]);
+  });
+
+  it('follows a record returned by a getter inside a const assertion', () => {
+    const code = `
+      const label = (card: { show: { title: string } }) => card.show.title;
+      export const titles = (await load()).shows?.edges.map(({ node }) =>
+        label({ get show() { return node; } } as const)
+      );
+    `;
+    assert.deepEqual(unused(code), [URL_FIELD]);
+  });
+
   it('finds a field nothing reads', () => {
     const code = `
       const { shows } = await load();

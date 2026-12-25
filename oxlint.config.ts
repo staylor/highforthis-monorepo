@@ -15,6 +15,13 @@ export default createConfig({
   },
   overrides: [
     {
+      // i18next's default jsx-text-only mode has nothing to check in plain TypeScript.
+      files: ['**/*.ts'],
+      rules: {
+        'i18next/no-literal-string': 'off',
+      },
+    },
+    {
       // describe() blocks are named after the component they test, e.g. describe('ListTable').
       // The shared vitest preset turns this on for the same glob, so it's turned off here.
       files: ['**/*.test.*'],

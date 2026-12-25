@@ -54,11 +54,13 @@ export function makeApp(
     `,
     ...files,
   };
-  const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'unused-fields-')));
+  const folder = realpathSync(mkdtempSync(path.join(tmpdir(), 'unused-fields-')));
+  // The checkout itself can be under an app/ folder, as in /app/web/app/page.ts.
+  const root = path.join(folder, 'app', 'web');
   for (const [name, text] of Object.entries(app)) {
     const file = path.join(root, name);
     mkdirSync(path.dirname(file), { recursive: true });
     writeFileSync(file, text);
   }
-  return { root, [Symbol.dispose]: () => rmSync(root, { recursive: true }) };
+  return { root, [Symbol.dispose]: () => rmSync(folder, { recursive: true }) };
 }
