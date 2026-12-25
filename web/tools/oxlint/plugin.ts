@@ -238,11 +238,15 @@ background?.on('message', ({ root, unused }: Found) => {
 background?.unref();
 background?.channel?.unref();
 
-/** When a checked file in a folder was last saved */
+/**
+ * When a checked file in a folder was last saved, or a file was last added to it, taken out of it
+ * or renamed. Those three leave the other files' times alone, and change the time of the folder
+ * the file is in.
+ */
 function lastChange(folder: string) {
-  let latestTime = 0;
+  let latestTime = statSync(folder).mtimeMs;
   for (const entry of readdirSync(folder, { recursive: true, withFileTypes: true })) {
-    if (!entry.isFile() || IGNORED_FILES.test(entry.name)) continue;
+    if (entry.isFile() ? IGNORED_FILES.test(entry.name) : !entry.isDirectory()) continue;
     const { mtimeMs } = statSync(path.join(entry.parentPath, entry.name));
     if (mtimeMs > latestTime) latestTime = mtimeMs;
   }
