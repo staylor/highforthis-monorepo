@@ -104,64 +104,13 @@ function scanCode(code: readonly ast.SourceFile[]): Scanned {
   const reads: { from: ast.Node; name: string }[] = [];
   const elements: ast.ElementAccessExpression[] = [];
   const passed: { from: ast.Expression; to: ast.Node }[] = [];
-  const allCalls: Call[] = [];
+  const calls: Call[] = [];
   const values: ast.Expression[] = [];
   const subValueNodes: ast.Node[] = [];
 
-  const genericNames = new Set<string>();
-  const aliases: [from: string, to: string][] = [];
-  let hasUnnamedGeneric = false;
-
-  const recordGeneric = (node: ast.Node) => {
-    if (!ast.isFunctionLike(node)) return;
-    const parameters = node.typeParameters;
-    if (!parameters || parameters.length === 0) return;
-    const isRelevant =
-      parameters.some((parameter) => Boolean(parameter.constraint)) ||
-      node.parameters.some(
-        (parameter) => 'type' in parameter && parameter.type && hasKeyOf(parameter.type)
-      );
-    if (!isRelevant) return;
-    const nodeName = 'name' in node ? node.name : undefined;
-    const name =
-      (nodeName && (ast.isIdentifier(nodeName) || ast.isStringLiteral(nodeName))
-        ? nodeName.text
-        : undefined) ??
-      (ast.isVariableDeclaration(node.parent) && ast.isIdentifier(node.parent.name)
-        ? node.parent.name.text
-        : ast.isPropertyAssignment(node.parent) &&
-            (ast.isIdentifier(node.parent.name) || ast.isStringLiteral(node.parent.name))
-          ? node.parent.name.text
-          : undefined);
-    if (name) genericNames.add(name);
-    else hasUnnamedGeneric = true;
-  };
-
-  const scanTypesForGenerics = (node: ast.Node) => {
-    recordGeneric(node);
-    node.forEachChild(scanTypesForGenerics);
-  };
-
   for (const file of code) {
-    const hasGenericSyntax =
-      /<[A-Za-z_$][\w$]*\s*(?:extends\b|,|=|>)/.test(file.text) || /\bkeyof\b/.test(file.text);
     const visit = (node: ast.Node) => {
-      if (ast.isTypeNode(node)) {
-        if (hasGenericSyntax) scanTypesForGenerics(node);
-        return;
-      }
-      if (hasGenericSyntax) recordGeneric(node);
-
-      if (ast.isImportSpecifier(node) || ast.isExportSpecifier(node)) {
-        aliases.push([(node.propertyName ?? node.name).text, node.name.text]);
-      } else if (
-        ast.isVariableDeclaration(node) &&
-        ast.isIdentifier(node.name) &&
-        node.initializer &&
-        ast.isIdentifier(node.initializer)
-      ) {
-        aliases.push([node.initializer.text, node.name.text]);
-      }
+      if (ast.isTypeNode(node)) return;
 
       if (
         ast.isTaggedTemplateExpression(node) &&
@@ -184,14 +133,6 @@ function scanCode(code: readonly ast.SourceFile[]): Scanned {
         const name = node.propertyName ?? node.name;
         if (!node.dotDotDotToken && name && (ast.isIdentifier(name) || ast.isStringLiteral(name))) {
           reads.push({ from: node.parent, name: name.text });
-          if (
-            node.propertyName &&
-            ast.isIdentifier(node.propertyName) &&
-            node.name &&
-            ast.isIdentifier(node.name)
-          ) {
-            aliases.push([node.propertyName.text, node.name.text]);
-          }
         }
       } else if (ast.isBinaryExpression(node)) {
         const { left, operatorToken, right } = node;
@@ -207,9 +148,10 @@ function scanCode(code: readonly ast.SourceFile[]): Scanned {
       } else if (
         ast.isCallExpression(node) ||
         ast.isNewExpression(node) ||
-        ast.isJsxOpeningLikeElement(node)
+        (ast.isJsxOpeningLikeElement(node) && !isIntrinsicJsxTag(node))
       ) {
-        allCalls.push(node);
+        // Imports and object properties can give a generic helper any name. Use its signature.
+        calls.push(node);
       }
       if (ast.isShorthandPropertyAssignment(node)) {
         if (mayPassData(node.parent as ast.ObjectLiteralExpression)) subValueNodes.push(node.name);
@@ -225,41 +167,6 @@ function scanCode(code: readonly ast.SourceFile[]): Scanned {
     };
     visit(file);
   }
-
-  if (!hasUnnamedGeneric && genericNames.size > 0) {
-    let changed = true;
-    while (changed) {
-      changed = false;
-      for (const [from, to] of aliases) {
-        if (genericNames.has(from) && !genericNames.has(to)) {
-          genericNames.add(to);
-          changed = true;
-        }
-      }
-    }
-  }
-
-  // Only calls that may resolve to an app-declared generic with a constraint or `keyof` parameter
-  // need their signatures looked up
-  const calls = allCalls.filter((node) => {
-    if (ast.isJsxOpeningLikeElement(node)) {
-      const tag = node.tagName;
-      if (ast.isIdentifier(tag)) {
-        if (isIntrinsicJsxTag(node)) return false;
-        return hasUnnamedGeneric || genericNames.has(tag.text);
-      }
-      if (ast.isPropertyAccessExpression(tag)) {
-        return hasUnnamedGeneric || genericNames.has(tag.name.text);
-      }
-      return hasUnnamedGeneric || genericNames.size > 0;
-    }
-    if (hasUnnamedGeneric) return true;
-    if (genericNames.size === 0) return false;
-    const callee = node.expression;
-    if (ast.isIdentifier(callee)) return genericNames.has(callee.text);
-    if (ast.isPropertyAccessExpression(callee)) return genericNames.has(callee.name.text);
-    return true;
-  });
 
   return { documents, reads, elements, passed, calls, values, subValueNodes };
 }
@@ -1026,13 +933,6 @@ const isUntypedFunction = (node: ast.Node) =>
   !node.typeParameters &&
   node.parameters.every(({ type }) => !type);
 
-function hasKeyOf(node: ast.Node): boolean {
-  return (
-    (ast.isTypeOperatorNode(node) && node.operator === ast.SyntaxKind.KeyOfKeyword) ||
-    Boolean(node.forEachChild(hasKeyOf))
-  );
-}
-
 /** The type parameter a parameter takes a key of: `Row`, for `keyof Row & string` */
 function keyOf(node: ast.Node): string | undefined {
   if (ast.isTypeOperatorNode(node) && node.operator === ast.SyntaxKind.KeyOfKeyword) {
@@ -1070,13 +970,15 @@ function mayHoldDataAst(node: ast.Node): boolean {
     return mayHoldDataAst(node.expression);
   }
   if (ast.isAsExpression(node) || ast.isSatisfiesExpression(node)) {
-    return !ast.isConstTypeReference(node.type) && mayHoldDataAst(node.expression);
+    return mayHoldDataAst(node.expression);
   }
   if (ast.isObjectLiteralExpression(node)) {
     return node.properties.some((property) =>
       ast.isPropertyAssignment(property)
         ? mayHoldDataAst(property.initializer)
-        : ast.isShorthandPropertyAssignment(property) || ast.isSpreadAssignment(property)
+        : ast.isShorthandPropertyAssignment(property) ||
+          ast.isSpreadAssignment(property) ||
+          ast.isGetAccessorDeclaration(property)
     );
   }
   if (ast.isArrayLiteralExpression(node)) return node.elements.some(mayHoldDataAst);
@@ -1190,7 +1092,8 @@ function mayPassData(node: ast.Expression): boolean {
     }
   }
   if (ast.isVariableDeclaration(parent)) {
-    return Boolean(parent.type) && ast.isIdentifier(parent.name);
+    // An explicit annotation also supplies a contextual type to a destructured initializer.
+    return Boolean(parent.type);
   }
   if (ast.isAsExpression(parent) || ast.isSatisfiesExpression(parent)) {
     return false;

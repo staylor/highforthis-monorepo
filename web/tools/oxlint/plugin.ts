@@ -147,14 +147,20 @@ const knownRoots = new Map<string, boolean>();
 
 /** The folder of the app a file is in, which has its tsconfig.json */
 function rootOf(file: string) {
-  const [root, inside] = file.split(`${path.sep}app${path.sep}`, 2);
-  if (!inside) return undefined;
-  let hasConfig = knownRoots.get(root);
-  if (hasConfig === undefined) {
-    hasConfig = existsSync(path.join(root, 'tsconfig.json'));
-    knownRoots.set(root, hasConfig);
+  const marker = `${path.sep}app${path.sep}`;
+  // Work outwards: both the checkout and a subfolder of the app could be called app.
+  let end = file.lastIndexOf(marker);
+  while (end > 0) {
+    const root = file.slice(0, end);
+    let hasConfig = knownRoots.get(root);
+    if (hasConfig === undefined) {
+      hasConfig = existsSync(path.join(root, 'tsconfig.json'));
+      knownRoots.set(root, hasConfig);
+    }
+    if (hasConfig) return root;
+    end = file.lastIndexOf(marker, end - 1);
   }
-  return hasConfig ? root : undefined;
+  return undefined;
 }
 
 function look(root: string): UnusedFields {
