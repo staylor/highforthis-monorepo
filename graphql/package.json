@@ -14,7 +14,7 @@
     "@highforthis/shared": "workspace:*",
     "@simplewebauthn/server": "14.1.0",
     "bcryptjs": "3.0.3",
-    "cron": "4.4.2",
+    "cron": "5.0.0",
     "file-type": "22.3.0",
     "google-auth-library": "11.3.4",
     "graphql": "16.15.0",
