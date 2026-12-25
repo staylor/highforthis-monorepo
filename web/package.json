@@ -25,7 +25,7 @@
     "@lexical/utils": "0.54.0",
     "@openobserve/browser-rum-slim": "0.4.3",
     "@preact/signals-core": "1.14.5",
-    "@simplewebauthn/browser": "14.0.0",
+    "@simplewebauthn/browser": "14.2.0",
     "graphql": "16.15.0",
     "graphql-tag": "2.12.7",
     "lexical": "0.54.0",
