@@ -71,6 +71,49 @@ describe('findUnusedFields', () => {
     assert.deepEqual(unused(code), [URL_FIELD]);
   });
 
+  it('can establish every read without resolving unrelated calls', () => {
+    using made = makeApp(`
+      const unrelated = () => 1;
+      export const cards = (await load()).shows?.edges.map(({ node }) =>
+        [node.title, node.url, unrelated()]
+      );
+    `);
+    using types = loadTypes(api, made.root);
+    const queries: string[] = [];
+    const result = findUnusedFields({
+      ...types,
+      nodeTypes(nodes) {
+        const asked = [...nodes];
+        queries.push(...asked.map((node) => node.getText()));
+        return types.nodeTypes(asked);
+      },
+    });
+    assert.equal(result.size, 0);
+    assert.ok(queries.includes('node'));
+    assert.ok(!queries.includes('unrelated()'));
+  });
+
+  it('does not count the same property on a different record as a read', () => {
+    const code = `
+      const other = { url: 'elsewhere' };
+      export const links = (await load()).shows?.edges.map(({ node }) => [node.title, other.url]);
+    `;
+    assert.deepEqual(unused(code), [URL_FIELD]);
+  });
+
+  it('checks children of an ignored alias read through a computed key', () => {
+    const types = 'export type ShowsQuery = { id: { title: string; url: string } };';
+    const page = `
+      import { gql, query } from './gql.ts';
+      import type { ShowsQuery } from './types/graphql.ts';
+      const result = await query<ShowsQuery>(gql\`query Shows { id: show { title url } }\`);
+      const key = 'id';
+      export const label = result[key].title;
+    `;
+    const files = { 'app/types/graphql.ts': types, 'app/page.ts': page };
+    assert.deepEqual(unused('', { files }), ['Shows: id.url']);
+  });
+
   it('finds a field nothing reads', () => {
     const code = `
       const { shows } = await load();

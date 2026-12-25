@@ -79,7 +79,10 @@ export function findUnusedFields(app: AppTypes): UnusedFields {
   const code = app.sourceFiles(
     (name) => !name.startsWith(`${app.folder}types/`) && !/\.(test|fixtures)\./.test(name)
   );
-  return analyzeCode(app, generatedPath, scanCode(code));
+  const scanned = scanCode(code);
+  if (!scanned.documents.length) return new Map();
+  const first = analyzeCode(app, generatedPath, likelyReads(scanned), true);
+  return first.size === 0 ? first : analyzeCode(app, generatedPath, scanned);
 }
 
 /** The GraphQL documents and places in the code that may read a field, or pass data on */
@@ -92,6 +95,7 @@ interface Scanned {
   /** A value that's given to something of another type: `a = b` or `b as A` */
   passed: { from: ast.Expression; to: ast.Node }[];
   calls: Call[];
+  genericNames: Set<string>;
   /** Values that may be expected to be of a type: an argument, a prop, an answer, a variable */
   values: ast.Expression[];
   /** Expressions inside shorthand or spread object properties that `holdsData` checks */
@@ -105,6 +109,7 @@ function scanCode(code: readonly ast.SourceFile[]): Scanned {
   const elements: ast.ElementAccessExpression[] = [];
   const passed: { from: ast.Expression; to: ast.Node }[] = [];
   const calls: Call[] = [];
+  const genericNames = new Set<string>();
   const values: ast.Expression[] = [];
   const subValueNodes: ast.Node[] = [];
 
@@ -123,6 +128,20 @@ function scanCode(code: readonly ast.SourceFile[]): Scanned {
           documents.push({ file: file.fileName, document });
         }
         return;
+      }
+
+      if (
+        ast.isFunctionLike(node) &&
+        node.typeParameters?.some(
+          ({ constraint }) =>
+            constraint && (ast.isTypeLiteralNode(constraint) || ast.isTypeReferenceNode(constraint))
+        )
+      ) {
+        const named =
+          ast.isArrowFunction(node) && ast.isVariableDeclaration(node.parent) ? node.parent : node;
+        if ('name' in named && named.name && ast.isIdentifier(named.name)) {
+          genericNames.add(named.name.text);
+        }
       }
 
       if (ast.isPropertyAccessExpression(node)) {
@@ -168,10 +187,65 @@ function scanCode(code: readonly ast.SourceFile[]): Scanned {
     visit(file);
   }
 
-  return { documents, reads, elements, passed, calls, values, subValueNodes };
+  return { documents, reads, elements, passed, calls, genericNames, values, subValueNodes };
 }
 
-function analyzeCode(app: AppTypes, generatedPath: string, scanned: Scanned): UnusedFields {
+/**
+ * Try to establish a read for every field before asking TypeScript about the rest of the app.
+ * Names only choose which expressions to try first. The same checker still has to connect each
+ * read to a generated declaration. One unanswered field means we try everything, including
+ * renamed helpers, computed keys and values passed through object literals.
+ */
+function likelyReads(scanned: Scanned): Scanned {
+  const names = new Set<string>();
+  const records = new Set<string>();
+  for (const { document } of scanned.documents) {
+    for (const { node } of fieldsIn(document, () => true)) {
+      names.add(responseName(node));
+      if (node.selectionSet) records.add(responseName(node));
+    }
+  }
+  const reads = scanned.reads.filter(({ name }) => names.has(name));
+  const receivers = new Set(records);
+  for (const { from } of reads) {
+    if (ast.isIdentifier(from)) receivers.add(from.text);
+  }
+
+  const calls = scanned.calls.filter(
+    (node) =>
+      ast.isCallExpression(node) &&
+      ast.isIdentifier(node.expression) &&
+      scanned.genericNames.has(node.expression.text)
+  );
+  const values = scanned.values.filter((node) => {
+    if (ast.isIdentifier(node)) {
+      if (receivers.has(node.text)) return true;
+      const prop = node.parent;
+      return (
+        ast.isJsxExpression(prop) &&
+        ast.isJsxAttribute(prop.parent) &&
+        ast.isIdentifier(prop.parent.name) &&
+        records.has(prop.parent.name.text)
+      );
+    }
+    if (ast.isPropertyAccessExpression(node)) return records.has(node.name.text);
+    if (ast.isCallExpression(node)) {
+      return (
+        Boolean(node.typeArguments?.length) ||
+        (ast.isCallExpression(node.parent) && ast.isPropertyAccessExpression(node.expression))
+      );
+    }
+    return ast.isElementAccessExpression(node) && ast.isNumericLiteral(node.argumentExpression);
+  });
+  return { ...scanned, reads, calls, values, passed: [], elements: [], subValueNodes: [] };
+}
+
+function analyzeCode(
+  app: AppTypes,
+  generatedPath: string,
+  scanned: Scanned,
+  firstPass = false
+): UnusedFields {
   const { checker, declares } = app;
 
   // Pre-resolve global generic targets once so `type.getTarget` hits the client registry locally,
@@ -639,7 +713,9 @@ function analyzeCode(app: AppTypes, generatedPath: string, scanned: Scanned): Un
     let passed = yield* appProperties(source);
     if (passed.length === 0) return;
     let fromTypes = yield* typesOf(passed);
-    if (isFreshObjectLiteral(source)) {
+    // The first pass hasn't classified inline literals. Leave their own leaf properties
+    // out of the proof until we know whether they can receive a field from elsewhere.
+    if (firstPass || isFreshObjectLiteral(source)) {
       // An inline object literal's own primitive properties can never receive a field from elsewhere
       const deepFlags = yield* all(...fromTypes.map(hasDeepData));
       const keptProps: Property[] = [];
@@ -924,7 +1000,8 @@ function analyzeCode(app: AppTypes, generatedPath: string, scanned: Scanned): Un
 
   const unused: UnusedFields = new Map();
   for (const { file, document } of scanned.documents) {
-    const paths = fieldsIn(document, ({ node }) => usedFields.has(node))
+    // Even an ignored alias like `id` can have reportable children in the full analysis.
+    const paths = fieldsIn(document, ({ node }) => firstPass || usedFields.has(node))
       .filter(({ node }) => !usedFields.has(node) && !IGNORED.has(responseName(node)))
       .map(({ path }) => path);
     if (paths.length > 0) {

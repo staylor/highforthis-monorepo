@@ -25,6 +25,7 @@
         "app/actions/public/entry.ts",
         "app/**/*.test.{ts,tsx}",
         "app/**/*.test.browser.{ts,tsx}",
+        "tools/oxlint/lint.ts",
         "tools/**/*.test.ts"
       ],
       "project": [
