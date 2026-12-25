@@ -15,6 +15,8 @@ it('resolves fragments outside the ESLint target and reports a missing spread in
           query Page {
             show {
               ...Card_show
+              ...FromCall_show
+              ...FromComment_show
               ...Missing_show
             }
           }
@@ -27,6 +29,11 @@ it('resolves fragments outside the ESLint target and reports a missing spread in
         import tag from 'graphql-tag';
         export const title = tag\`fragment Title_show on Show { title }\`;
         export const card = tag\`fragment Card_show on Show { id ...Title_show }\`;
+      `,
+      'app/helpers.ts': `
+        const tag = require('graphql-tag');
+        export const fromCall = tag(\`fragment FromCall_show on Show { id }\` as const);
+        export const fromComment = /* GraphQL */ \`fragment FromComment_show on Show { title }\`;
       `,
       'app/page.test.ts': 'const mock = gql`fragment Missing_show on Show { id }`;',
     },
@@ -61,7 +68,7 @@ it('resolves fragments outside the ESLint target and reports a missing spread in
     messages
       .filter(({ ruleId }) => ruleId === '@graphql-eslint/known-fragment-names')
       .map(({ message, line }) => [message, line]),
-    [['Unknown fragment "Missing_show".', 6]]
+    [['Unknown fragment "Missing_show".', 8]]
   );
   assert.deepEqual(
     messages

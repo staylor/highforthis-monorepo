@@ -79,10 +79,19 @@ export function findUnusedFields(app: AppTypes): UnusedFields {
   const code = app.sourceFiles(
     (name) => !name.startsWith(`${app.folder}types/`) && !/\.(test|fixtures)\./.test(name)
   );
-  const scanned = scanCode(code);
+  // Defer browser code except likely generic helpers and files mentioning GraphQL.
+  // Every gql tag must be checked, even when the identifier contains a Unicode escape.
+  // All files stay in the program. A single unproven read triggers the full scan.
+  const likely = code.filter(
+    (file) =>
+      !file.fileName.includes('/public/', app.folder.length - 1) ||
+      /gql|graphql|\\u| extends /.test(file.text)
+  );
+  const scanned = scanCode(likely);
   if (!scanned.documents.length) return new Map();
   const first = analyzeCode(app, generatedPath, likelyReads(scanned), true);
-  return first.size === 0 ? first : analyzeCode(app, generatedPath, scanned);
+  if (first.size === 0) return first;
+  return analyzeCode(app, generatedPath, likely.length === code.length ? scanned : scanCode(code));
 }
 
 /** The GraphQL documents and places in the code that may read a field, or pass data on */
@@ -115,6 +124,10 @@ function scanCode(code: readonly ast.SourceFile[]): Scanned {
 
   for (const file of code) {
     const visit = (node: ast.Node) => {
+      if (ast.isIdentifier(node) || ast.isLiteralExpression(node)) {
+        values.push(node);
+        return;
+      }
       if (ast.isTypeNode(node)) return;
 
       if (
@@ -334,7 +347,22 @@ function analyzeCode(
     (node) => mayPassData(node) && mayHoldDataAst(node) && (!firstPass || !inBuilder(node))
   );
   const nodeSet = new Set<ast.Node>();
-  for (const { from } of scanned.reads) nodeSet.add(from);
+
+  // For a direct read, TypeScript already knows the symbol at the name in show.title.
+  // Ask for those symbols together. Patterns and `in` still need the receiver's type,
+  // as does the full pass, which checks each member of a union separately.
+  const direct: ast.Node[] = [];
+  const reads: Scanned['reads'] = [];
+  for (const read of scanned.reads) {
+    const { from } = read;
+    const access = from.parent;
+    if (firstPass && ast.isPropertyAccessExpression(access) && access.expression === from) {
+      direct.push(access.name);
+    } else {
+      reads.push(read);
+      nodeSet.add(from);
+    }
+  }
   for (const node of scanned.elements) {
     nodeSet.add(node.expression);
     nodeSet.add(node.argumentExpression);
@@ -346,6 +374,7 @@ function analyzeCode(
   for (const node of values) nodeSet.add(node);
   for (const node of scanned.subValueNodes) nodeSet.add(node);
 
+  const symbols = direct.length ? checker.getSymbolAtLocation(direct) : [];
   const types = app.nodeTypes(nodeSet);
   const typeAt = (node: ast.Node) => types.get(node) as Type;
 
@@ -387,6 +416,8 @@ function analyzeCode(
       used.add(idOf(declaration));
     }
   };
+
+  symbols.forEach(read);
 
   const typeOf = remember((property: Property) => checker.getTypeOfSymbol.gen(property));
   /** Asks for the types of many properties in one `getTypesOfSymbols` request */
@@ -964,7 +995,7 @@ function analyzeCode(
 
   /** The type of a field's records, without the lists they're in or the null there may be instead */
   const recordType = remember(function* (type: Type): Asking<Type> {
-    const record = yield* type.getNonNullableType.gen();
+    const record = type.isObjectType() ? type : yield* type.getNonNullableType.gen();
     return (yield* isArrayType(record))
       ? yield* recordType((yield* typeArguments(record))[0])
       : record;
@@ -976,6 +1007,9 @@ function analyzeCode(
    */
   const match = function* ({ selections }: SelectionSetNode, parents: readonly Type[]): Asking {
     const from = (yield* all(...parents.map(membersOf))).flat();
+    // Generated records usually spell out all the selected fields. Ask for the
+    // whole record once, including when several fragments select from it.
+    if (firstPass) yield* all(...from.map(properties));
     yield* all(...selections.map((selection) => matchSelection(selection, from)));
   };
 
@@ -991,7 +1025,9 @@ function analyzeCode(
       return;
     }
     const name = responseName(selection);
-    const found = yield* all(...parents.map((parent) => propertyOf(parent, name)));
+    const found = firstPass
+      ? parents.map((parent) => listed.get(parent.id)?.get(name))
+      : yield* all(...parents.map((parent) => propertyOf(parent, name)));
     const props = found.flatMap((property) => property ?? []);
     if (props.length > 0) {
       const existing = fieldProperties.get(selection);
@@ -1018,7 +1054,7 @@ function analyzeCode(
   // Resolve each receiver and its union members once for all the fields read from it.
   const readsByType = new Map<Type, Set<string>>();
   const rootTasks: Asking[] = [];
-  for (const { from, name } of scanned.reads) {
+  for (const { from, name } of reads) {
     const type = typeAt(from);
     if (!(type.flags & MAY_HAVE_APP_PROPERTY)) continue;
     let names = readsByType.get(type);

@@ -23,7 +23,7 @@ patchedDependencies:
     hash: cd20383ebfa07a1ffb58edf61f40bb6577d79e62af66c678d90be3ef9bd210a6
     path: patches/@graphql-eslint__eslint-plugin@5.0.0.patch
   '@graphql-tools/graphql-tag-pluck@9.0.10':
-    hash: f2545cfd3d4fc26b14ee31e8770ed4d3528574499cbe9241a5d458f9268a380d
+    hash: ff64d975804c3ee2e719475c2f07b6224ebb9f6d4978150c584be5b748b4b3d9
     path: patches/@graphql-tools__graphql-tag-pluck@9.0.10.patch
 
 importers:
@@ -59,7 +59,7 @@ importers:
         version: 9.1.2(graphql@16.15.0)
       '@graphql-tools/graphql-tag-pluck':
         specifier: 9.0.10
-        version: 9.0.10(patch_hash=f2545cfd3d4fc26b14ee31e8770ed4d3528574499cbe9241a5d458f9268a380d)(graphql@16.15.0)
+        version: 9.0.10(patch_hash=ff64d975804c3ee2e719475c2f07b6224ebb9f6d4978150c584be5b748b4b3d9)(graphql@16.15.0)
       '@lexical/eslint-plugin':
         specifier: 0.54.0
         version: 0.54.0(eslint@10.16.0(jiti@2.7.0))(typescript@7.1.2)
@@ -6410,7 +6410,7 @@ snapshots:
   '@graphql-eslint/eslint-plugin@5.0.0(patch_hash=cd20383ebfa07a1ffb58edf61f40bb6577d79e62af66c678d90be3ef9bd210a6)(@types/node@26.6.11)(eslint@10.16.0(jiti@2.7.0))(graphql@16.15.0)(typescript@7.1.2)':
     dependencies:
       '@graphql-tools/code-file-loader': 9.1.2(graphql@16.15.0)
-      '@graphql-tools/graphql-tag-pluck': 9.0.10(patch_hash=f2545cfd3d4fc26b14ee31e8770ed4d3528574499cbe9241a5d458f9268a380d)(graphql@16.15.0)
+      '@graphql-tools/graphql-tag-pluck': 9.0.10(patch_hash=ff64d975804c3ee2e719475c2f07b6224ebb9f6d4978150c584be5b748b4b3d9)(graphql@16.15.0)
       '@graphql-tools/utils': 13.2.2(graphql@16.15.0)
       debug: 4.4.3
       eslint: 10.16.0(jiti@2.7.0)
@@ -6449,7 +6449,7 @@ snapshots:
 
   '@graphql-tools/code-file-loader@9.1.2(graphql@16.15.0)':
     dependencies:
-      '@graphql-tools/graphql-tag-pluck': 9.0.10(patch_hash=f2545cfd3d4fc26b14ee31e8770ed4d3528574499cbe9241a5d458f9268a380d)(graphql@16.15.0)
+      '@graphql-tools/graphql-tag-pluck': 9.0.10(patch_hash=ff64d975804c3ee2e719475c2f07b6224ebb9f6d4978150c584be5b748b4b3d9)(graphql@16.15.0)
       '@graphql-tools/load-files': 8.0.9(graphql@16.15.0)
       '@graphql-tools/utils': 13.2.2(graphql@16.15.0)
       graphql: 16.15.0
@@ -6533,7 +6533,7 @@ snapshots:
 
   '@graphql-tools/git-loader@9.0.10(graphql@16.15.0)':
     dependencies:
-      '@graphql-tools/graphql-tag-pluck': 9.0.10(patch_hash=f2545cfd3d4fc26b14ee31e8770ed4d3528574499cbe9241a5d458f9268a380d)(graphql@16.15.0)
+      '@graphql-tools/graphql-tag-pluck': 9.0.10(patch_hash=ff64d975804c3ee2e719475c2f07b6224ebb9f6d4978150c584be5b748b4b3d9)(graphql@16.15.0)
       '@graphql-tools/utils': 13.2.2(graphql@16.15.0)
       graphql: 16.15.0
       is-glob: 4.0.3
@@ -6544,7 +6544,7 @@ snapshots:
   '@graphql-tools/github-loader@10.0.10(@types/node@26.6.11)(graphql@16.15.0)':
     dependencies:
       '@graphql-tools/executor-http': 3.6.2(@types/node@26.6.11)(graphql@16.15.0)
-      '@graphql-tools/graphql-tag-pluck': 9.0.10(patch_hash=f2545cfd3d4fc26b14ee31e8770ed4d3528574499cbe9241a5d458f9268a380d)(graphql@16.15.0)
+      '@graphql-tools/graphql-tag-pluck': 9.0.10(patch_hash=ff64d975804c3ee2e719475c2f07b6224ebb9f6d4978150c584be5b748b4b3d9)(graphql@16.15.0)
       '@graphql-tools/utils': 13.2.2(graphql@16.15.0)
       '@whatwg-node/fetch': 0.12.1
       '@whatwg-node/promise-helpers': 2.0.2
@@ -6563,7 +6563,7 @@ snapshots:
       tslib: 2.9.1
       unixify: 1.0.0
 
-  '@graphql-tools/graphql-tag-pluck@9.0.10(patch_hash=f2545cfd3d4fc26b14ee31e8770ed4d3528574499cbe9241a5d458f9268a380d)(graphql@16.15.0)':
+  '@graphql-tools/graphql-tag-pluck@9.0.10(patch_hash=ff64d975804c3ee2e719475c2f07b6224ebb9f6d4978150c584be5b748b4b3d9)(graphql@16.15.0)':
     dependencies:
       '@babel/core': 8.1.2
       '@babel/parser': 8.1.2

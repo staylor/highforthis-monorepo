@@ -72,7 +72,7 @@ Run `pnpm skills:refresh` to update both. The command replaces the selected skil
 
 `node --run lint` runs the same checks without starting pnpm. The lint processes start with more heap space and skip V8’s final optimization tier to spend less time collecting garbage and compiling code. Recheck the flags when upgrading Node.
 
-For a cold lint benchmark, clear both `node_modules/.cache/eslint` and `node_modules/.cache/highforthis/unused-fields.json` before each `pnpm lint`. The two pnpm patches in `patches/` let GraphQL Tools extract templates without building Babel scopes and GraphQL ESLint reuse fragment names while checking sibling documents. Recheck the patches when updating those packages.
+For a cold lint benchmark, clear both `node_modules/.cache/eslint` and `node_modules/.cache/highforthis/unused-fields.json` before each `pnpm lint`. The two pnpm patches in `patches/` let GraphQL Tools extract templates by walking Babel syntax nodes directly and GraphQL ESLint reuse fragment names while checking sibling documents. Recheck the patches when updating those packages.
 
 ## End-to-end tests
 
