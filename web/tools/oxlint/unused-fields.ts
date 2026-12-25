@@ -251,7 +251,7 @@ function analyzeCode(app: AppTypes, generatedPath: string, scanned: Scanned): Un
   /** For each declaration, those whose values are passed on to it */
   const sources = new Map<string, Set<string>>();
   const allRead = new Set<number>();
-  const followed = new Set<string>();
+  const followed = new Map<string, number>();
 
   const read = (property?: Property) => {
     for (const declaration of property?.declarations ?? []) {
@@ -463,9 +463,11 @@ function analyzeCode(app: AppTypes, generatedPath: string, scanned: Scanned): Un
   /** Follows data of one type to where it's used as another */
   const follow = function* (from: Type, to: Type, depth = 0): Asking {
     if (!canFollow(from, to, depth)) return;
-    const key = `${from.id} ${to.id} ${depth === 0}`;
-    if (followed.has(key)) return;
-    followed.add(key);
+    // A shallower visit has more depth left and covers the same work, including cycles.
+    const key = `${from.id} ${to.id}`;
+    const previous = followed.get(key);
+    if (previous !== undefined && previous <= depth) return;
+    followed.set(key, depth);
     // A component's handle goes to helpers that take any component's, and don't read its props
     if ((from.isClassOrInterface() || isReference(from)) && (yield* nameOf(from)) === 'Handle') {
       return;
@@ -480,19 +482,7 @@ function analyzeCode(app: AppTypes, generatedPath: string, scanned: Scanned): Un
     );
     if (activeSources.length === 0 || target.length === 0) return;
     if (target.length > 8) {
-      // Check the first member before fanning out across huge library unions (such as schema-dts),
-      // so leaf properties already marked read can skip the remaining hundreds of library members
-      const [first, ...rest] = target;
-      yield* all(
-        ...activeSources
-          .filter(({ id }) => id !== first.id)
-          .map((member) => followMember(member, first, depth))
-      );
-      yield* all(
-        ...activeSources.flatMap((member) =>
-          rest.filter(({ id }) => id !== member.id).map((into) => followMember(member, into, depth))
-        )
-      );
+      yield* all(...activeSources.map((member) => followUnion(member, target, depth)));
       return;
     }
     yield* all(
@@ -500,6 +490,36 @@ function analyzeCode(app: AppTypes, generatedPath: string, scanned: Scanned): Un
         target.filter(({ id }) => id !== member.id).map((into) => followMember(member, into, depth))
       )
     );
+  };
+
+  /** A plain record can only pass on its properties. Check callbacks and generic types in full. */
+  const isReadRecord = function* (source: Type): Asking<boolean> {
+    if (!source.isObjectType() || isReference(source)) return false;
+    if ((yield* callSignatures(source)).length > 0) return false;
+    const props = yield* appProperties(source);
+    const types = yield* typesOf(props);
+    return props.every((prop, index) => isFullyReadLeaf(prop, types[index]));
+  };
+
+  /** Try like shapes first. One array match can settle every field before we try a thousand records. */
+  const followUnion = function* (source: Type, target: Type[], depth: number): Asking {
+    const items = yield* itemTypes(source);
+    const early: Type[] = [];
+    const rest: Type[] = [];
+    for (const into of target) {
+      if (into.id === source.id) continue;
+      // settled() already resolved each reference. This only decides the order of work.
+      const id = targetOf.answers.get(into);
+      const tryFirst = items ? id !== undefined && arrayTargets.has(id) : early.length === 0;
+      if (tryFirst) early.push(into);
+      else rest.push(into);
+    }
+    yield* all(...early.map((into) => followMember(source, into, depth)));
+    if (!rest.length) return;
+    // Unread fields, nested records, callbacks and generic arguments still need every branch.
+    const read = yield* all(...(items ?? [source]).map(isReadRecord));
+    if (read.every(Boolean)) return;
+    yield* all(...rest.map((into) => followMember(source, into, depth)));
   };
 
   const signatureParameters = remember((signature: Signature) => signature.getParameters.gen());

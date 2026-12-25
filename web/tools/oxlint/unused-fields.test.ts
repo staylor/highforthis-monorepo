@@ -91,6 +91,33 @@ describe('findUnusedFields', () => {
     assert.deepEqual(unused(code), [URL_FIELD]);
   });
 
+  it('follows an array into an indexed record even after checking the array branch', () => {
+    const code = `
+      type Other = { kind: 1 } | { kind: 2 } | { kind: 3 } | { kind: 4 }
+        | { kind: 5 } | { kind: 6 } | { kind: 7 };
+      type Rows = Other | { id: string }[] | { [i: number]: { title: string } };
+      const label = (rows: Rows) => {
+        if ('kind' in rows) return '';
+        const row = rows[0];
+        return 'title' in row ? row.title : row.id;
+      };
+      export const title = label((await load()).shows?.edges.map(({ node }) => node) ?? []);
+    `;
+    assert.deepEqual(unused(code), [URL_FIELD]);
+  });
+
+  it('follows callback arguments across a large union even when the function has no fields', () => {
+    const code = `
+      type Other = { kind: 1 } | { kind: 2 } | { kind: 3 } | { kind: 4 }
+        | { kind: 5 } | { kind: 6 } | { kind: 7 } | { kind: 8 };
+      const render = (show: Show, label: Other | ((row: Show) => string)) =>
+        typeof label === 'function' ? label(show) : '';
+      const title = (row: { title: string }) => row.title;
+      export const titles = (await load()).shows?.edges.map(({ node }) => render(node, title));
+    `;
+    assert.deepEqual(unused(code), [URL_FIELD]);
+  });
+
   it('follows a helper that is itself the callback', () => {
     const code = `
       const label = (edge: { node: { title: string } }) => edge.node.title;

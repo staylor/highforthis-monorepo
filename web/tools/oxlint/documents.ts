@@ -28,7 +28,9 @@ let parseGraphql: ((source: string, options?: ParseOptions) => DocumentNode) | u
 function parseDocument(source: string, options?: ParseOptions) {
   if (!parseGraphql) {
     const require = createRequire(import.meta.url);
-    ({ parse: parseGraphql } = require('graphql') as { parse: typeof ParseGraphql });
+    ({ parse: parseGraphql } = require('graphql/language/parser.js') as {
+      parse: typeof ParseGraphql;
+    });
   }
   return parseGraphql(source, options);
 }
