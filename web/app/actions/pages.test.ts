@@ -1377,6 +1377,20 @@ describe('the calendar', () => {
     assert.equal(daysOf(french.html).length, 35);
   });
 
+  it('starts this month at the week it is, and a later one at its first', async (t) => {
+    t.useFakeTimers({ now: new Date('2030-06-12T16:00:00Z') });
+    stubGraphQL(t, { App, Shows: { shows } });
+    const { html } = await page(routes.shows.calendar.href());
+    const days = daysOf(html);
+    assert.equal(days.length, 28);
+    assert.deepEqual(days.slice(0, 4), ['9', '10', '11', '12']);
+    assert.match(days[5], /14 .*Wilco Bowery Ballroom$/);
+    assert.match(html, /<td[^>]* aria-current="date"[^>]*><span[^>]*>12<\/span>/);
+
+    const july = await page(routes.shows.calendar.href({ year: '2030', month: '07' }));
+    assert.deepEqual(daysOf(july.html).slice(0, 3), ['', '1', '2']);
+  });
+
   it('marks today, and says so when there are no shows at all', async (t) => {
     const today = calendarDate(Date.now()).toString();
     const now = { edges: [show('s1', { localDate: today }, [wilco])], pageInfo: {} };
