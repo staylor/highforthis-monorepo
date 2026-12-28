@@ -1318,15 +1318,18 @@ describe('the calendar', () => {
     // June 1, 2030 is a Saturday, and 30 days fill six weeks
     const days = daysOf(html);
     assert.equal(days.length, 42);
-    assert.deepEqual(days.slice(0, 7), ['', '', '', '', '', '', '1']);
+    assert.match(days[0], /May 26$/);
+    assert.equal(days[6], '1');
     assert.match(days[19], /14 .*Wilco Bowery Ballroom$/);
-    assert.equal(days.filter((day) => day.includes('Wilco')).length, 1);
+    assert.equal(days.filter((day) => day.includes('Wilco Bowery')).length, 1);
 
     // On a phone the day leads to its shows, in the list under the calendar
     assert.match(html, /<a href="#day-2030-06-14" aria-label="Fri, June 14, 2030: 1 show"[^>]*>/);
     assert.equal(html.match(/<tr id="day-2030-06-14"/g)?.length, 1);
-    // July's are on July's page
-    assert.doesNotMatch(html, /Fourth of July Jam/);
+    // The last week goes on into July, with its shows on the days and in the list
+    assert.match(days[36], /Jul 1$/);
+    assert.match(days[39], /Jul 4 ?Fourth of July Jam Bowery Ballroom/);
+    assert.equal(html.match(/<tr id="day-2030-07-04"/g)?.length, 1);
   });
 
   it('has a page for each later month, up to the one with the last show', async (t) => {
@@ -1373,7 +1376,7 @@ describe('the calendar', () => {
     const spanish = await page(routes.es.shows.calendar.href());
     assert.match(textOf(spanish.html), /Junio de 2030 Julio → Dom Lun Mar Mié Jue Vie Sáb /);
     const french = await page(routes.fr.shows.calendar.href());
-    assert.match(textOf(french.html), /Juin 2030 Juillet → Lun\. Mar\. .*Dim\. 1 2 3 /);
+    assert.match(textOf(french.html), /Juin 2030 Juillet → Lun\. Mar\. .*Dim\. .*31 mai 1 2 3 /);
     assert.equal(daysOf(french.html).length, 35);
   });
 
@@ -1388,7 +1391,8 @@ describe('the calendar', () => {
     assert.match(html, /<td[^>]* aria-current="date"[^>]*><span[^>]*>12<\/span>/);
 
     const july = await page(routes.shows.calendar.href({ year: '2030', month: '07' }));
-    assert.deepEqual(daysOf(july.html).slice(0, 3), ['', '1', '2']);
+    assert.match(daysOf(july.html)[0], /Jun 30$/);
+    assert.deepEqual(daysOf(july.html).slice(1, 3), ['1', '2']);
   });
 
   it('marks today, and says so when there are no shows at all', async (t) => {

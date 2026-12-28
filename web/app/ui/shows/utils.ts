@@ -109,6 +109,12 @@ export function formatMonth(schedule: { localDate: string }, locale: Locale) {
   return heading(format(locale, fields, utcDay(plainDate(schedule.localDate))), locale);
 }
 
+/** A day with its month, short: Jun 14 */
+export function formatMonthDay(schedule: { localDate: string }, locale: Locale) {
+  const fields = { month: 'short', day: 'numeric' } as const;
+  return heading(format(locale, fields, utcDay(plainDate(schedule.localDate))), locale);
+}
+
 // Newer than TypeScript's own types
 interface WeekInfo {
   getWeekInfo(): { firstDay: number };
