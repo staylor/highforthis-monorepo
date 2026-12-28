@@ -21,18 +21,15 @@ export const addMonths = (month: string, months: number) =>
 
 /**
  * A month's days by week, as a calendar has them: seven to a week from the day the week starts on,
- * which is 1 for Monday to 7 for Sunday, with nothing where another month's days would be. The weeks
- * that are over by `today` are left out, and the one it's in is whole.
+ * which is 1 for Monday to 7 for Sunday. Its first and last weeks are whole, with the days they have
+ * of the months around it. The weeks that are over by `today` are left out.
  */
 export function weeksOf(month: string, firstDayOfWeek: number, today = '') {
   const first = plainDate(`${month}-01`);
   const before = (first.dayOfWeek - firstDayOfWeek + 7) % 7;
   return Array.from({ length: Math.ceil((before + first.daysInMonth) / 7) }, (_, week) =>
-    Array.from({ length: 7 }, (__, weekday) => {
-      const day = week * 7 + weekday - before + 1;
-      return day >= 1 && day <= first.daysInMonth
-        ? `${month}-${String(day).padStart(2, '0')}`
-        : undefined;
-    })
-  ).filter((week) => week.some((day) => day && day >= today));
+    Array.from({ length: 7 }, (__, weekday) =>
+      first.add({ days: week * 7 + weekday - before }).toString()
+    )
+  ).filter((week) => week[6] >= today);
 }

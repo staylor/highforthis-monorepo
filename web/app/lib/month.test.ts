@@ -34,13 +34,21 @@ describe('months', () => {
     // June 1, 2030 is a Saturday
     const sunday = weeksOf('2030-06', 7);
     assert.equal(sunday.length, 6);
-    assert.deepEqual(sunday[0], [...Array.from({ length: 6 }, () => undefined), '2030-06-01']);
-    assert.deepEqual(sunday[5].slice(0, 2), ['2030-06-30', undefined]);
+    // Its first and last weeks go on into the months around it
+    assert.deepEqual([sunday[0][0], sunday[0][6]], ['2030-05-26', '2030-06-01']);
+    assert.deepEqual(
+      [sunday[5][0], sunday[5][1], sunday[5][6]],
+      ['2030-06-30', '2030-07-01', '2030-07-06']
+    );
     const monday = weeksOf('2030-06', 1);
     assert.equal(monday.length, 5);
     assert.deepEqual(monday[0].slice(5), ['2030-06-01', '2030-06-02']);
     // Every day once, with a leap year's 29th
-    assert.equal(weeksOf('2028-02', 7).flat().filter(Boolean).length, 29);
+    const leap = weeksOf('2028-02', 7).flat();
+    assert.equal(leap.filter((day) => day.startsWith('2028-02')).length, 29);
+    assert.equal(new Set(leap).size, leap.length);
+    // Over the end of a year
+    assert.deepEqual(weeksOf('2026-12', 7)[4].slice(4), ['2026-12-31', '2027-01-01', '2027-01-02']);
     // Four whole weeks, with nothing around them
     assert.equal(weeksOf('2027-02', 1).flat().length, 28);
   });

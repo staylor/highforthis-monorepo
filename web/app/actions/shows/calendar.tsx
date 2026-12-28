@@ -21,6 +21,7 @@ import {
   firstDayOfWeek,
   formatArtists,
   formatMonth,
+  formatMonthDay,
   formatSchedule,
   formatShowDay,
   formatShowLink,
@@ -70,8 +71,6 @@ const dayCell = {
   [md]: { height: '7rem', padding: '0.5rem', textAlign: 'start', verticalAlign: 'top' },
 } as const;
 const styles = {
-  // Another month's, on either side of this one's
-  none: css(merge(dayCell, { backgroundColor: 'light-dark(var(--neutral-50), transparent)' })),
   quiet: css(merge(dayCell, { color: 'var(--muted)' })),
   shows: css(merge(dayCell, { backgroundColor: 'var(--card)', fontWeight: 700 })),
 };
@@ -110,6 +109,7 @@ const dot = css({
   backgroundColor: 'currentColor',
 });
 const wideDay = css({ display: 'none', [md]: { display: 'inline' } });
+const narrowDay = css(narrowOnly);
 const dayShows = css({
   display: 'none',
   [md]: { display: 'grid', gap: '0.5rem', marginTop: '0.375rem' },
@@ -134,7 +134,8 @@ const nothing = css({ marginBottom: '1rem', ...text.sm, color: 'var(--muted)' })
 /**
  * The shows coming up, a month at a time, and this month from the week it is. On a wide screen each
  * is on its day. On a narrow one the days that have any lead to them in a list under the calendar,
- * which the wide one leaves out.
+ * which the wide one leaves out. A month's first and last weeks have the days, and the shows, that
+ * they share with the months around it.
  */
 export function CalendarPage(
   handle: Handle<{
@@ -150,10 +151,13 @@ export function CalendarPage(
   return () => {
     const { shows, month, today } = handle.props;
     const { first, last } = calendarMonths(shows, today);
-    const inMonth = shows
-      .filter(({ node }) => monthOf(node.schedule.localDate) === month)
+    const isEmpty = !shows.some(({ node }) => monthOf(node.schedule.localDate) === month);
+    const weeks = weeksOf(month, firstDayOfWeek(locale), today);
+    const shown = new Set(weeks.flat());
+    const inWeeks = shows
+      .filter(({ node }) => shown.has(node.schedule.localDate))
       .toSorted(byDate(false));
-    const days = Map.groupBy(inMonth, ({ node }) => node.schedule.localDate);
+    const days = Map.groupBy(inWeeks, ({ node }) => node.schedule.localDate);
 
     // The first month is the calendar's own page
     const monthHref = (to: string) =>
@@ -163,17 +167,26 @@ export function CalendarPage(
     const previous = month > first ? addMonths(month, -1) : undefined;
     const next = month < last ? addMonths(month, 1) : undefined;
 
-    const dayOf = (day: string | undefined) => {
-      if (!day) return <td mix={styles.none} />;
+    const dayOf = (day: string) => {
       const on = days.get(day);
       const number = String(Number(day.slice(8)));
       const isToday = day === today;
       const current = isToday ? 'date' : undefined;
       const marked = isToday ? <span mix={todayMark}>{number}</span> : number;
+      // Another month's day says which month's it is, where there's room
+      const wide =
+        !isToday && monthOf(day) !== month ? formatMonthDay({ localDate: day }, locale) : marked;
       if (!on) {
         return (
           <td mix={styles.quiet} aria-current={current}>
-            {marked}
+            {wide === marked ? (
+              marked
+            ) : (
+              <>
+                <span mix={narrowDay}>{marked}</span>
+                <span mix={wideDay}>{wide}</span>
+              </>
+            )}
           </td>
         );
       }
@@ -188,7 +201,7 @@ export function CalendarPage(
             {marked}
             <span mix={dot} />
           </a>
-          <span mix={wideDay}>{marked}</span>
+          <span mix={wideDay}>{wide}</span>
           <ul mix={dayShows}>
             {on.map(({ node }) => (
               <li>
@@ -239,7 +252,7 @@ export function CalendarPage(
                 </nav>
               )}
             </div>
-            {inMonth.length === 0 && <p mix={nothing}>{t('shows.monthEmpty')}</p>}
+            {isEmpty && <p mix={nothing}>{t('shows.monthEmpty')}</p>}
             <table aria-labelledby="month" mix={grid}>
               <thead>
                 <tr>
@@ -251,15 +264,15 @@ export function CalendarPage(
                 </tr>
               </thead>
               <tbody>
-                {weeksOf(month, firstDayOfWeek(locale), today).map((week) => (
+                {weeks.map((week) => (
                   <tr>{week.map(dayOf)}</tr>
                 ))}
               </tbody>
             </table>
-            {inMonth.length > 0 && (
+            {inWeeks.length > 0 && (
               <div mix={listUnder}>
                 <ShowsTable
-                  shows={{ edges: inMonth, pageInfo: { hasNextPage: false } }}
+                  shows={{ edges: inWeeks, pageInfo: { hasNextPage: false } }}
                   t={t}
                   locale={locale}
                   showMonths={false}
