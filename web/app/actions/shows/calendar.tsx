@@ -132,8 +132,9 @@ const listUnder = css(merge({ marginTop: '2rem' }, narrowOnly));
 const nothing = css({ marginBottom: '1rem', ...text.sm, color: 'var(--muted)' });
 
 /**
- * The shows coming up, a month at a time. On a wide screen each is on its day. On a narrow one the
- * days that have any lead to them in a list under the calendar, which the wide one leaves out.
+ * The shows coming up, a month at a time, and this month from the week it is. On a wide screen each
+ * is on its day. On a narrow one the days that have any lead to them in a list under the calendar,
+ * which the wide one leaves out.
  */
 export function CalendarPage(
   handle: Handle<{
@@ -250,7 +251,7 @@ export function CalendarPage(
                 </tr>
               </thead>
               <tbody>
-                {weeksOf(month, firstDayOfWeek(locale)).map((week) => (
+                {weeksOf(month, firstDayOfWeek(locale), today).map((week) => (
                   <tr>{week.map(dayOf)}</tr>
                 ))}
               </tbody>

@@ -44,4 +44,16 @@ describe('months', () => {
     // Four whole weeks, with nothing around them
     assert.equal(weeksOf('2027-02', 1).flat().length, 28);
   });
+
+  it("leaves out a month's weeks that are over, and keeps the whole of the one it is", () => {
+    // June 15, 2030 is a Saturday, the last day of a week that starts on Sunday
+    assert.equal(weeksOf('2030-06', 7, '2030-06-15')[0][0], '2030-06-09');
+    assert.equal(weeksOf('2030-06', 7, '2030-06-16')[0][0], '2030-06-16');
+    // It's in the middle of one that starts on Monday
+    assert.equal(weeksOf('2030-06', 1, '2030-06-16')[0][0], '2030-06-10');
+    // The month's last day is a week of its own
+    assert.equal(weeksOf('2030-06', 7, '2030-06-30').length, 1);
+    // A later month has all of its weeks
+    assert.deepEqual(weeksOf('2030-07', 7, '2030-06-16'), weeksOf('2030-07', 7));
+  });
 });
