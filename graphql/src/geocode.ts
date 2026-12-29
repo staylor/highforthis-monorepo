@@ -5,6 +5,9 @@ import logger from '#/logger.ts';
 
 const API = 'https://maps.googleapis.com/maps/api/geocode/json';
 
+// New York City's five boroughs, used to bias lookups that omit a city, state and ZIP
+const NEW_YORK_BOUNDS = '40.4774,-74.2591|40.9176,-73.7004';
+
 // A result no more precise than these would pin a place in the middle of its town
 const COARSE_TYPES: Record<string, true> = {
   administrative_area_level_1: true,
@@ -70,18 +73,22 @@ function addressOf(components: z.infer<typeof componentSchema>[]) {
 // its town, or when the lookup fails.
 export async function geocodePlace(place: Place) {
   const apiKey = env.GOOGLE_MAPS_GEOLOCATION_API_KEY;
-  if (!apiKey || !(place.streetAddress || place.city || place.neighborhood)) {
+  const street = place.streetAddress?.trim();
+  const neighborhood = place.neighborhood?.trim();
+  const city = place.city?.trim();
+  if (!apiKey || !(street || city || neighborhood)) {
     return null;
   }
 
-  const region = [place.state, place.postalCode].filter(Boolean).join(' ');
+  const region = [place.state?.trim(), place.postalCode?.trim()].filter(Boolean).join(' ');
   const url = new URL(API);
   url.searchParams.set(
     'address',
-    [place.name, place.streetAddress?.trim() || place.neighborhood, place.city, region]
-      .filter(Boolean)
-      .join(', ')
+    [place.name, street, !(street && city) && neighborhood, city, region].filter(Boolean).join(', ')
   );
+  if (!(city || region)) {
+    url.searchParams.set('bounds', NEW_YORK_BOUNDS);
+  }
   url.searchParams.set('key', apiKey);
 
   try {

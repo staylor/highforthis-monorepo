@@ -111,12 +111,19 @@ export const updateTermSchema = z.object({
   slug: z.string().min(1).optional(),
 });
 
+// An optional ID, where an empty value clears what was picked
+const optionalId = z
+  .string()
+  .trim()
+  .nullish()
+  .transform((value) => (value === '' ? null : value));
+
 const establishmentType = z.enum(['BAR', 'RESTAURANT']);
 
 export const createEstablishmentSchema = z.object({
   city: z.string().nullish(),
-  cuisine: z.string().nullish(),
-  neighborhood: z.string().nullish(),
+  cuisine: optionalId,
+  neighborhood: optionalId,
   postalCode: z.string().nullish(),
   state: z.string().nullish(),
   streetAddress: z.string().nullish(),

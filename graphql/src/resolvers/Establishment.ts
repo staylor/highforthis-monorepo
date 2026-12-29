@@ -1,4 +1,4 @@
-import type { TableRow } from 'remix/data-table';
+import { inList, or, type TableRow } from 'remix/data-table';
 
 import db from '#/database/db.ts';
 import { anyContaining } from '#/database/search.ts';
@@ -34,6 +34,18 @@ const withTerms = {
 const cuisineTerms = termResolvers(cuisines, 'cuisineId', 'cuisine');
 const neighborhoodTerms = termResolvers(neighborhoods, 'neighborhoodId', 'neighborhood');
 
+function cleanAddress(
+  input: Partial<Record<(typeof ADDRESS_FIELDS)[number], string | null | undefined>>
+) {
+  const cleaned: Partial<Record<(typeof ADDRESS_FIELDS)[number], string | null>> = {};
+  for (const field of ADDRESS_FIELDS) {
+    if (input[field] !== undefined) {
+      cleaned[field] = input[field]?.trim() || null;
+    }
+  }
+  return cleaned;
+}
+
 /**
  * An establishment that was just saved, with its coordinates and whichever parts of its address were
  * left empty, when it has no coordinates yet and Google can find it
@@ -63,7 +75,31 @@ const resolvers = {
     async establishments(_, { search, type, ...connectionArgs }) {
       let query = db.query(establishments);
       if (search) {
-        query = query.where(anyContaining(search, ['title', 'slug', 'streetAddress', 'city']));
+        const termMatch = anyContaining(search, ['name', 'slug']);
+        const [cuisineMatches, neighborhoodMatches] = await Promise.all([
+          db.query(cuisines).where(termMatch).select('id').all(),
+          db.query(neighborhoods).where(termMatch).select('id').all(),
+        ]);
+        query = query.where(
+          or(
+            anyContaining(search, [
+              'title',
+              'slug',
+              'streetAddress',
+              'city',
+              'state',
+              'postalCode',
+            ]),
+            inList(
+              'cuisineId',
+              cuisineMatches.map((match) => match.id)
+            ),
+            inList(
+              'neighborhoodId',
+              neighborhoodMatches.map((match) => match.id)
+            )
+          )
+        );
       }
       if (type) {
         query = query.where({ type });
@@ -86,11 +122,13 @@ const resolvers = {
 
     async createEstablishment(_, { input }) {
       const { cuisine, neighborhood, ...data } = parseInput(createEstablishmentSchema, input);
+      const address = cleanAddress(data);
       const id = newId();
       await db.transaction(async (tx) => {
         const slug = await uniqueSlug(tx, establishments, data.title);
         await tx.create(establishments, {
           ...data,
+          ...address,
           id,
           slug,
           cuisineId: cuisine,
@@ -105,9 +143,18 @@ const resolvers = {
       const { cuisine, neighborhood, ...data } = parseInput(updateEstablishmentSchema, input);
       const before = await db.find(establishments, id);
       if (!before) throw badInput('Record not found');
+      const address = cleanAddress(data);
+      // Emptying a saved street address asks to look the place up again, without the old city or ZIP
+      if (before.streetAddress && address.streetAddress === null) {
+        for (const field of ADDRESS_FIELDS) {
+          if (address[field] === before[field]) {
+            address[field] = null;
+          }
+        }
+      }
       // The coordinates are the address's, so another address is looked up again
       const moved = ADDRESS_FIELDS.some(
-        (field) => data[field] !== undefined && (data[field] || null) !== before[field]
+        (field) => address[field] !== undefined && address[field] !== before[field]
       );
       const establishment = await updateRow(() =>
         db.update(
@@ -115,6 +162,7 @@ const resolvers = {
           id,
           {
             ...data,
+            ...address,
             ...(moved && { latitude: null, longitude: null }),
             cuisineId: cuisine,
             neighborhoodId: neighborhood,
