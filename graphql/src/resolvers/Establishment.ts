@@ -1,4 +1,4 @@
-import { inList, or, type TableRow } from 'remix/data-table';
+import { inList, or, sql, type TableRow } from 'remix/data-table';
 
 import db from '#/database/db.ts';
 import { anyContaining } from '#/database/search.ts';
@@ -72,29 +72,36 @@ async function locate(
     }
   }
   const location = await geocodePlace(place);
-  if (!location) return establishment;
+  // Coordinates alone can't replace a missing street. Keep the locality and allow another lookup.
+  if (!location || !(place.streetAddress || location.streetAddress?.trim())) return establishment;
 
   // The lookup can finish after another edit, so it's saved only while the establishment still has
   // what was looked up. Otherwise, return what's there now.
   const { id, title, neighborhoodId, streetAddress, city, state, postalCode, latitude, longitude } =
     establishment;
-  await db.updateMany(
-    establishments,
-    { ...replaced, ...location },
-    {
-      where: {
-        id,
-        title,
-        neighborhoodId,
-        streetAddress,
-        city,
-        state,
-        postalCode,
-        latitude,
-        longitude,
-      },
+  const where = {
+    id,
+    title,
+    neighborhoodId,
+    streetAddress,
+    city,
+    state,
+    postalCode,
+    latitude,
+    longitude,
+  };
+  await db.transaction(async (tx) => {
+    // A neighborhood can be renamed without changing its ID. When its name was in the search,
+    // hold it steady from the check through the write, after the network request has finished.
+    if (place.neighborhood && !(place.streetAddress && place.city)) {
+      const lock = tx.dialect === 'postgres' ? sql`for share` : sql``;
+      const { rows } = await tx.exec(sql`
+        select name from "Neighborhood" where id = ${neighborhoodId} ${lock}
+      `);
+      if (rows?.[0]?.name !== place.neighborhood) return;
     }
-  );
+    await tx.updateMany(establishments, { ...replaced, ...location }, { where });
+  });
   return db.find(establishments, id, withTerms);
 }
 
@@ -200,6 +207,15 @@ const resolvers = {
           withTerms
         )
       );
+      // The form submits every field. A description edit mustn't start a second lookup with
+      // the old locality while a cleared street is being looked up by neighborhood.
+      if (
+        !moved &&
+        establishment.title === before.title &&
+        establishment.neighborhoodId === before.neighborhoodId
+      ) {
+        return establishment;
+      }
       return locate(establishment, before);
     },
 
