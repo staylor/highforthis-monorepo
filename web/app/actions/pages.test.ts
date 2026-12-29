@@ -246,7 +246,7 @@ describe('the home page', () => {
     assert.equal(meta(html, 'og:title'), 'High for This');
     assert.equal(meta(html, 'og:site_name'), 'High for This');
     assert.equal(meta(html, 'og:type'), 'website');
-    assert.equal(meta(html, 'twitter:site'), '@highforthisss');
+    assert.equal(meta(html, 'twitter:site'), undefined);
     assert.equal(meta(html, 'robots'), undefined);
     // The site's own picture, not its latest video's: a link to the home page is one to the site
     assert.equal(meta(html, 'og:image'), 'https://highforthis.com/share.png');
@@ -259,7 +259,7 @@ describe('the home page', () => {
     assert.deepEqual(WebSite.publisher, { '@id': Organization['@id'] });
     assert.equal(Organization.url, 'https://highforthis.com/');
     assert.equal(Organization.logo, 'https://highforthis.com/favicon.png');
-    assert.ok(Organization.sameAs.includes('https://www.tiktok.com/@highforthisnyc'));
+    assert.deepEqual(Organization.sameAs, ['https://youtube.com/highforthisnyc']);
 
     const body = textOf(html);
     assert.match(body, /Recommended Shows .*June 2030 .*14 .*Wilco .*Bowery Ballroom/);

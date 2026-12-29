@@ -8,7 +8,6 @@ import type { Thing } from '#/lib/structured-data.ts';
 import { AppProvider, type AppValue } from '#/ui/app-context.tsx';
 import { Layout, Wrapper } from '#/ui/layout.tsx';
 import { externalUrl } from '#/ui/public/media.ts';
-import { TWITTER_USERNAME } from '#/ui/social-icons.tsx';
 
 import { Announcer, Fonts, Scripts } from './document-parts.tsx';
 
@@ -90,8 +89,6 @@ function Meta(handle: Handle<{ meta: PageMeta; siteName: string }>) {
         ) : null}
         {image.alt && <meta property="og:image:alt" content={image.alt} />}
         <meta name="twitter:card" content={isWide(image) ? 'summary_large_image' : 'summary'} />
-        <meta name="twitter:site" content={`@${TWITTER_USERNAME}`} />
-        <meta name="twitter:creator" content={`@${TWITTER_USERNAME}`} />
         {data && data.length > 0 && (
           <script type="application/ld+json" innerHTML={unsafeHTML(jsonLd(data))} />
         )}
