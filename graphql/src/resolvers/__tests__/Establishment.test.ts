@@ -25,6 +25,14 @@ const ADDRESS = {
   postalCode: '11231',
 };
 const COORDINATES = { latitude: 40.6818, longitude: -74.0003 };
+const WEST_VILLAGE = {
+  streetAddress: '7 Carmine St',
+  city: 'New York',
+  state: 'NY',
+  postalCode: '10014',
+  latitude: 40.7306,
+  longitude: -74.0021,
+};
 const restaurant = {
   id: 'r1',
   type: EstablishmentType.Restaurant,
@@ -37,7 +45,8 @@ const restaurant = {
   ...COORDINATES,
 };
 
-const { createEstablishment, updateEstablishment, removeCuisine } = resolvers.Mutation;
+const { createEstablishment, updateEstablishment, updateNeighborhood, removeCuisine } =
+  resolvers.Mutation;
 
 describe('establishment resolvers', () => {
   beforeAll(async () => {
@@ -45,14 +54,15 @@ describe('establishment resolvers', () => {
       const columns = Object.keys(getTableColumns(table)).map((name) => `"${name}"`);
       await db.exec(`create table "${getTableName(table)}" (${columns}, primary key ("id"))`);
     }
-    await db.create(neighborhoods, { id: 'n1', name: 'Carroll Gardens', slug: 'carroll-gardens' });
   });
 
   beforeEach(async () => {
     geocodePlace.mockReset().mockResolvedValue(null);
     await db.exec('delete from "Establishment"');
     await db.exec('delete from "Cuisine"');
+    await db.exec('delete from "Neighborhood"');
     await db.create(cuisines, { id: 'c1', name: 'Pizza', slug: 'pizza' });
+    await db.create(neighborhoods, { id: 'n1', name: 'Carroll Gardens', slug: 'carroll-gardens' });
   });
 
   afterAll(() => db.close());
@@ -124,15 +134,7 @@ describe('establishment resolvers', () => {
     });
 
     it('leaves the old locality out of a neighborhood lookup and saves its replacement', async () => {
-      const westVillage = {
-        streetAddress: '7 Carmine St',
-        city: 'New York',
-        state: 'NY',
-        postalCode: '10014',
-        latitude: 40.7306,
-        longitude: -74.0021,
-      };
-      geocodePlace.mockResolvedValue(westVillage);
+      geocodePlace.mockResolvedValue(WEST_VILLAGE);
 
       const saved = await updateEstablishment(
         {},
@@ -147,7 +149,7 @@ describe('establishment resolvers', () => {
           postalCode: null,
         })
       );
-      expect(saved).toMatchObject(westVillage);
+      expect(saved).toMatchObject(WEST_VILLAGE);
     });
 
     it('clears old locality parts that a replacement lookup does not return', async () => {
@@ -188,6 +190,18 @@ describe('establishment resolvers', () => {
         expect.objectContaining({ city: 'New York', state: null, postalCode: null })
       );
       expect(saved).toMatchObject({ ...input, latitude: null, longitude: null });
+    });
+
+    it('keeps the locality and allows another lookup when Google returns only coordinates', async () => {
+      geocodePlace.mockResolvedValueOnce(COORDINATES);
+      const input = { ...ADDRESS, streetAddress: null };
+      const saved = await updateEstablishment({}, { id: 'r1', input });
+
+      expect(saved).toMatchObject({ ...input, latitude: null, longitude: null });
+
+      geocodePlace.mockResolvedValueOnce({ ...ADDRESS, ...COORDINATES });
+      const retry = await updateEstablishment({}, { id: 'r1', input: { title: "Lucali's" } });
+      expect(retry).toMatchObject({ ...ADDRESS, ...COORDINATES });
     });
 
     it('discards a lookup that finishes after another address was saved', async () => {
@@ -233,6 +247,7 @@ describe('establishment resolvers', () => {
       await updateEstablishment({}, { id: 'r1', input: { description } });
       delayed.resolve();
 
+      expect(geocodePlace).toHaveBeenCalledTimes(1);
       const expected = {
         streetAddress: '1 Court St',
         city: 'Brooklyn',
@@ -241,6 +256,64 @@ describe('establishment resolvers', () => {
       };
       await expect(first).resolves.toMatchObject(expected);
       await expect(db.find(establishments, 'r1')).resolves.toMatchObject(expected);
+    });
+
+    it('does not start a competing lookup with the old locality when the form saves a description', async () => {
+      const input = { ...ADDRESS, streetAddress: '' };
+      const description = 'Cash only.';
+      geocodePlace.mockImplementationOnce(async () => {
+        await updateEstablishment(
+          {},
+          {
+            id: 'r1',
+            input: { ...input, title: restaurant.title, neighborhood: 'n1', description },
+          }
+        );
+        return WEST_VILLAGE;
+      });
+
+      const saved = await updateEstablishment({}, { id: 'r1', input });
+
+      const expected = { ...WEST_VILLAGE, description };
+      expect(geocodePlace).toHaveBeenCalledTimes(1);
+      expect(saved).toMatchObject(expected);
+      await expect(db.find(establishments, 'r1')).resolves.toMatchObject(expected);
+    });
+
+    it('discards a lookup made with a neighborhood name that has since changed', async () => {
+      geocodePlace.mockImplementationOnce(async () => {
+        await updateNeighborhood({}, { id: 'n1', input: { name: 'West Village' } });
+        return { ...ADDRESS, ...COORDINATES };
+      });
+
+      const input = { ...ADDRESS, streetAddress: null };
+      const saved = await updateEstablishment({}, { id: 'r1', input });
+
+      expect(geocodePlace).toHaveBeenCalledWith(
+        expect.objectContaining({ neighborhood: 'Carroll Gardens' })
+      );
+      expect(saved).toMatchObject({
+        ...input,
+        neighborhood: { name: 'West Village' },
+        latitude: null,
+        longitude: null,
+      });
+    });
+
+    it('keeps a street and city lookup when an unused neighborhood name changes', async () => {
+      geocodePlace.mockImplementationOnce(async () => {
+        await updateNeighborhood({}, { id: 'n1', input: { name: 'West Village' } });
+        return COORDINATES;
+      });
+
+      const input = { ...ADDRESS, streetAddress: '1 Court St' };
+      const saved = await updateEstablishment({}, { id: 'r1', input });
+
+      expect(saved).toMatchObject({
+        ...input,
+        ...COORDINATES,
+        neighborhood: { name: 'West Village' },
+      });
     });
 
     it("turns down an establishment that isn't there", async () => {
