@@ -141,7 +141,16 @@ const resolvers = {
       const addressSaved = ADDRESS_FIELDS.some((field) => data[field] !== undefined);
       const needsLocation = venue.latitude === null || venue.longitude === null;
       const location = addressSaved && needsLocation ? await geocodePlace(venue) : null;
-      const saved = location ? await db.update(venues, id, location, withMedia) : venue;
+      let saved: VenueSource | null = venue;
+      if (location) {
+        // The lookup can finish after another edit, so it's saved only while the venue still has
+        // what was looked up. Otherwise, return what's there now.
+        const { name, streetAddress, city, state, postalCode, latitude, longitude } = venue;
+        await db.updateMany(venues, location, {
+          where: { id, name, streetAddress, city, state, postalCode, latitude, longitude },
+        });
+        saved = await db.find(venues, id, withMedia);
+      }
       void prepareVenueMaps(id);
       return saved;
     },

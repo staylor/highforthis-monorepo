@@ -1,30 +1,20 @@
-import { inList, type TableRow } from 'remix/data-table';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { getTableColumns, getTableName, type TableRow } from 'remix/data-table';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { shows, type venues } from '#/database/tables.ts';
+import db from '#/database/db.ts';
+import { mediaUploads, shows, venueFeaturedMedia, venues } from '#/database/tables.ts';
 import { prepareVenueMaps } from '#/jobs/venue-maps.ts';
 
 import resolvers from '../Venue.ts';
 
 type Venue = TableRow<typeof venues>;
 
-const { count, deleteMany, update, geocodePlace } = vi.hoisted(() => ({
-  count: vi.fn(),
-  deleteMany: vi.fn(),
-  update: vi.fn(),
-  geocodePlace: vi.fn(),
-}));
-
-vi.mock('#/database/db.ts', () => {
-  // The featured media and the venue are saved in a transaction
-  const db = {
-    count,
-    deleteMany,
-    update,
-    transaction: (save: (tx: unknown) => unknown) => save(db),
-  };
-  return { default: db };
+// Run the conditional writes against a database so a late lookup has to match the saved row.
+vi.mock('#/database/db.ts', async () => {
+  const { createSqliteDatabase } = await import('remix/data-table/sqlite');
+  return { default: createSqliteDatabase({ filename: ':memory:' }) };
 });
+const geocodePlace = vi.hoisted(() => vi.fn());
 vi.mock('#/geocode.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#/geocode.ts')>()),
   geocodePlace,
@@ -73,63 +63,120 @@ describe('venue.address', () => {
   });
 });
 
-describe('updateVenue', () => {
-  const saved = { streetAddress: '319 Frost St', city: 'Brooklyn', state: 'NY' };
+describe('saved venues', () => {
+  const { updateVenue, removeVenue } = resolvers.Mutation;
+  const ADDRESS = { streetAddress: '319 Frost St', city: 'Brooklyn', state: 'NY' };
+  const COORDINATES = { latitude: 40.7193, longitude: -73.9389 };
 
-  beforeEach(() => {
-    update.mockReset();
-    geocodePlace.mockReset();
+  beforeAll(async () => {
+    for (const table of [mediaUploads, shows, venueFeaturedMedia, venues]) {
+      const columns = Object.keys(getTableColumns(table)).map((name) => `"${name}"`);
+      await db.exec(`create table "${getTableName(table)}" (${columns})`);
+    }
   });
 
-  it('looks up coordinates when an address is saved without them', async () => {
-    update.mockImplementation(async (_table, _id, changes) => venue({ ...saved, ...changes }));
-    geocodePlace.mockResolvedValue({ latitude: 40.7193, longitude: -73.9389 });
-
-    const result = await resolvers.Mutation.updateVenue({}, { id: 'venue-1', input: saved });
-
-    expect(result).toMatchObject({ latitude: 40.7193, longitude: -73.9389 });
-    expect(prepareVenueMaps).toHaveBeenCalledWith('venue-1');
+  beforeEach(async () => {
+    vi.mocked(prepareVenueMaps).mockReset();
+    geocodePlace.mockReset().mockResolvedValue(null);
+    await db.exec('delete from "Show"');
+    await db.exec('delete from "Venue"');
+    await db.create(venues, { id: 'venue-1', name: 'Brooklyn Steel', slug: 'brooklyn-steel' });
   });
 
-  it('keeps the coordinates a venue has', async () => {
-    update.mockResolvedValue(venue({ ...saved, latitude: 40.7, longitude: -73.9 }));
+  afterAll(() => db.close());
 
-    await resolvers.Mutation.updateVenue({}, { id: 'venue-1', input: saved });
+  describe('updateVenue', () => {
+    /** Saves a venue whose lookup waits, and lets it answer once `meanwhile` is done */
+    async function saveDuring(meanwhile: () => Promise<unknown>) {
+      const started = Promise.withResolvers<void>();
+      const delayed = Promise.withResolvers<void>();
+      geocodePlace.mockImplementationOnce(async () => {
+        started.resolve();
+        await delayed.promise;
+        return { ...COORDINATES, postalCode: '11222' };
+      });
+      const save = updateVenue({}, { id: 'venue-1', input: ADDRESS });
+      await started.promise;
+      await meanwhile();
+      delayed.resolve();
+      return save;
+    }
 
-    expect(geocodePlace).not.toHaveBeenCalled();
-  });
+    it('looks up coordinates when an address is saved without them', async () => {
+      geocodePlace.mockResolvedValue({ ...COORDINATES, postalCode: '11222' });
 
-  it("doesn't look anything up when the address wasn't saved", async () => {
-    update.mockResolvedValue(venue({}));
+      const saved = await updateVenue({}, { id: 'venue-1', input: ADDRESS });
 
-    await resolvers.Mutation.updateVenue({}, { id: 'venue-1', input: { excludeFromSearch: true } });
-
-    expect(geocodePlace).not.toHaveBeenCalled();
-  });
-});
-
-// A show needs its venue, which the database holds to, so deleting one with shows failed
-// without saying why
-describe('removeVenue', () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-  });
-
-  it('turns down a venue with shows, saying what to do first', async () => {
-    count.mockResolvedValue(2);
-
-    await expect(resolvers.Mutation.removeVenue({}, { ids: ['venue-1'] })).rejects.toMatchObject({
-      message:
-        "A venue with shows can't be deleted. Move its shows to another venue, or delete them, first.",
+      expect(saved).toMatchObject({ ...ADDRESS, ...COORDINATES, postalCode: '11222' });
+      expect(prepareVenueMaps).toHaveBeenCalledWith('venue-1');
     });
-    expect(count).toHaveBeenCalledWith(shows, { where: inList('venueId', ['venue-1']) });
-    expect(deleteMany).not.toHaveBeenCalled();
+
+    it('keeps the coordinates a venue has', async () => {
+      await db.update(venues, 'venue-1', COORDINATES);
+
+      const saved = await updateVenue({}, { id: 'venue-1', input: ADDRESS });
+
+      expect(geocodePlace).not.toHaveBeenCalled();
+      expect(saved).toMatchObject(COORDINATES);
+    });
+
+    it("doesn't look anything up when the address wasn't saved", async () => {
+      await updateVenue({}, { id: 'venue-1', input: { website: 'https://example.com/' } });
+
+      expect(geocodePlace).not.toHaveBeenCalled();
+    });
+
+    it('discards a lookup that finishes after another address was saved', async () => {
+      const latest = {
+        streetAddress: '66 N 6th St',
+        city: 'New York',
+        postalCode: '11249',
+        latitude: 40.7196,
+        longitude: -73.9615,
+      };
+      const first = await saveDuring(async () => {
+        const { latitude, longitude, ...input } = latest;
+        geocodePlace.mockResolvedValueOnce({ latitude, longitude });
+        await updateVenue({}, { id: 'venue-1', input });
+      });
+
+      expect(first).toMatchObject(latest);
+      await expect(db.find(venues, 'venue-1')).resolves.toMatchObject(latest);
+    });
+
+    it('discards a lookup that finishes after coordinates were entered', async () => {
+      const coordinates = { latitude: 40.7, longitude: -73.9 };
+      const first = await saveDuring(() =>
+        updateVenue({}, { id: 'venue-1', input: { coordinates } })
+      );
+
+      expect(first).toMatchObject({ ...coordinates, postalCode: null });
+    });
+
+    it('keeps a lookup that finishes after a change to something else', async () => {
+      const website = 'https://example.com/';
+      const first = await saveDuring(() => updateVenue({}, { id: 'venue-1', input: { website } }));
+
+      expect(first).toMatchObject({ ...ADDRESS, ...COORDINATES, website });
+    });
   });
 
-  it('deletes venues without shows', async () => {
-    count.mockResolvedValue(0);
+  // A show needs its venue, which the database holds to, so deleting one with shows failed
+  // without saying why
+  describe('removeVenue', () => {
+    it('turns down a venue with shows, saying what to do first', async () => {
+      await db.create(shows, { id: 'show-1', venueId: 'venue-1' });
 
-    await expect(resolvers.Mutation.removeVenue({}, { ids: ['venue-1'] })).resolves.toBeTruthy();
-    expect(deleteMany).toHaveBeenCalledOnce();
+      await expect(removeVenue({}, { ids: ['venue-1'] })).rejects.toMatchObject({
+        message:
+          "A venue with shows can't be deleted. Move its shows to another venue, or delete them, first.",
+      });
+      await expect(db.find(venues, 'venue-1')).resolves.not.toBeNull();
+    });
+
+    it('deletes venues without shows', async () => {
+      await expect(removeVenue({}, { ids: ['venue-1'] })).resolves.toBeTruthy();
+      await expect(db.find(venues, 'venue-1')).resolves.toBeNull();
+    });
   });
 });
