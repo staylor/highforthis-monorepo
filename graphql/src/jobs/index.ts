@@ -5,7 +5,7 @@ import { SITE_TIME_ZONE } from '@highforthis/shared/time';
 import logger from '#/logger.ts';
 import { publishesPictures } from '#/uploads/adapter.ts';
 
-import { prepareShowsMap } from './shows-map.ts';
+import { preparePlacesMaps, prepareShowsMap } from './shows-map.ts';
 import showsData from './shows.ts';
 import { pendingVenueMaps, prepareMissingVenueMaps } from './venue-maps.ts';
 import { prepareVideoPosters } from './video-posters.ts';
@@ -48,8 +48,17 @@ function jobs(): () => Promise<void> {
     void venueMaps();
     scheduled.push(
       schedule('venue-maps', '15 3 * * *', venueMaps),
-      // It only looks at what's on the map, unless that has changed
-      schedule('shows-map', '*/5 * * * *', () => prepareShowsMap(pictures.signal), true)
+      // It only looks at what's on the maps, unless that has changed. They're one job because
+      // drawing two at once would take twice the memory.
+      schedule(
+        'maps',
+        '*/5 * * * *',
+        async () => {
+          await prepareShowsMap(pictures.signal);
+          await preparePlacesMaps(pictures.signal);
+        },
+        true
+      )
     );
   }
   return async () => {

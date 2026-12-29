@@ -2,7 +2,12 @@ import { gql } from 'graphql-tag';
 import { css, type Handle } from 'remix/component';
 
 import { areasOf, pointOf, viewOf, type MapBounds } from '@highforthis/shared/areas';
-import { SHOWS_MAP_FRAMES, type MapView, type ShowsMapFrame } from '@highforthis/shared/shows-map';
+import {
+  SHOWS_MAP_FRAMES,
+  showsMapFrames,
+  type MapView,
+  type ShowsMapFrame,
+} from '@highforthis/shared/shows-map';
 
 import type { GraphQLClient } from '#/lib/graphql.ts';
 import { mapLibrary, mapWords } from '#/lib/maplibre-bundle.ts';
@@ -55,13 +60,24 @@ const showsMapQuery = gql`
   }
 `;
 
-const picturesIn = (theme: 'light' | 'dark') =>
-  Object.fromEntries(
-    SHOWS_MAP_FRAMES.map((frame) => [frame, routes.showsMap.href({ frame, theme })])
-  ) as Record<ShowsMapFrame, string>;
+/** The pictures a map starts with, which GraphQL saves (graphql/src/jobs/shows-map.ts) */
+export function mapPictures(href: (picture: { frame: string; theme: string }) => string) {
+  const picturesIn = (theme: 'light' | 'dark') =>
+    Object.fromEntries(SHOWS_MAP_FRAMES.map((frame) => [frame, href({ frame, theme })])) as Record<
+      ShowsMapFrame,
+      string
+    >;
+  return { light: picturesIn('light'), dark: picturesIn('dark') };
+}
 
-/** The pictures the map starts with, which GraphQL saves (graphql/src/jobs/shows-map.ts) */
-export const showsMapPictures = { light: picturesIn('light'), dark: picturesIn('dark') };
+/** What a page has the browser fetch ahead: the picture its map starts with, in its own frame */
+export const mapPreloads = (pictures?: Record<ShowsMapFrame, string>) =>
+  SHOWS_MAP_FRAMES.map((frame) => ({
+    src: pictures?.[frame],
+    media: showsMapFrames[frame].media,
+  }));
+
+export const showsMapPictures = mapPictures((picture) => routes.showsMap.href(picture));
 
 type Show = NonNullable<ShowsMapQuery['shows']>['edges'][number]['node'];
 
@@ -83,7 +99,7 @@ export async function venuesWithShows(gql: GraphQLClient) {
 type VenueWithShows = Awaited<ReturnType<typeof venuesWithShows>>[number];
 
 /** Where the map looks from to have an area in it, in each of its frames */
-const viewsOf = (bounds: MapBounds) =>
+export const viewsOf = (bounds: MapBounds) =>
   Object.fromEntries(SHOWS_MAP_FRAMES.map((frame) => [frame, viewOf(bounds, frame)])) as Record<
     ShowsMapFrame,
     MapView

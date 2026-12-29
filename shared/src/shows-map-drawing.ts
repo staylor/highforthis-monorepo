@@ -45,7 +45,12 @@ const fetchInTime = (url: string) => fetch(url, { signal: AbortSignal.timeout(FE
  * The map's style, with the pins on it. It's without the names along water and the shields on
  * roads, which the renderer puts in other places than MapLibre does: they'd move when it takes over.
  */
-async function styleWith(pins: readonly ShowsMapPin[], view: MapView, theme: MapTheme) {
+async function styleWith(
+  pins: readonly ShowsMapPin[],
+  view: MapView,
+  theme: MapTheme,
+  plain?: boolean
+) {
   const response = await fetchInTime(styleFor(theme === 'dark'));
   if (!response.ok) {
     throw new Error(`The ${theme} map's style returned ${response.status}`);
@@ -66,7 +71,7 @@ async function styleWith(pins: readonly ShowsMapPin[], view: MapView, theme: Map
     },
     layers: [
       ...style.layers.filter((layer) => !moves(layer)),
-      ...(pinLayers(SOURCE, theme === 'dark') as Style['layers']),
+      ...(pinLayers(SOURCE, theme === 'dark', plain) as Style['layers']),
     ],
   } satisfies Style;
 }
@@ -80,11 +85,12 @@ export async function drawShowsMap(
   pins: readonly ShowsMapPin[],
   view: MapView,
   frame: ShowsMapFrame,
-  theme: MapTheme
+  theme: MapTheme,
+  plain?: boolean
 ) {
   // Loaded here so that idle processes and other tests don't have them in memory
   const [style, { renderToSVG }, { default: sharp }] = await Promise.all([
-    styleWith(pins, view, theme),
+    styleWith(pins, view, theme, plain),
     import('@versatiles/svg-renderer'),
     import('sharp'),
   ]);
@@ -147,11 +153,11 @@ export function drawShowsMaps(snapshot: ShowsMapSnapshot, signal?: AbortSignal) 
 
 // What `drawShowsMaps` starts
 if (import.meta.main) {
-  process.once('message', async ({ bounds, pins }: ShowsMapSnapshot) => {
+  process.once('message', async ({ bounds, pins, plain }: ShowsMapSnapshot) => {
     const pictures: ShowsMapPicture[] = [];
     for (const frame of SHOWS_MAP_FRAMES) {
       for (const theme of ['light', 'dark'] as const) {
-        const avif = await drawShowsMap(pins, viewOf(bounds, frame), frame, theme);
+        const avif = await drawShowsMap(pins, viewOf(bounds, frame), frame, theme, plain);
         pictures.push({ frame, theme, avif });
       }
     }

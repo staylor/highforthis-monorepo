@@ -7,9 +7,11 @@ import { getApp } from './app-context.tsx';
 import { LanguageMenu } from './language-menu.tsx';
 import { Link } from './link.tsx';
 import { MobileMenu } from './mobile-menu.tsx';
-import { NavLink } from './nav-link.tsx';
+import { NavLink, type SiteLink } from './nav-link.tsx';
+import { NavMenu } from './nav-menu.tsx';
+import { placesLinks } from './places/nav.tsx';
 import { DarkMode } from './public/dark-mode.tsx';
-import { colorTransition, lg, md, skipLink, text, xl } from './public/styles.ts';
+import { colorTransition, lg, md, skipLink, text } from './public/styles.ts';
 import { SearchIcon } from './search-icon.tsx';
 import { SocialIcons } from './social-icons.tsx';
 
@@ -94,12 +96,26 @@ export function Layout(handle: Handle<{ children?: RemixNode }>) {
   return () => {
     const { siteSettings } = root;
     const path = withoutLocale(pathname);
+    const link = (href: string, label: string) => ({
+      href,
+      label,
+      current: isActive(withoutLocale(href), path),
+    });
+    const section = (id: string, label: string, links: SiteLink[]) => ({
+      id,
+      label,
+      links,
+      current: links.some(({ current }) => current),
+    });
     const links = [
-      { href: pages.home.href(), label: t('nav.home') },
-      { href: pages.podcast.index.href(), label: t('nav.podcast') },
-      { href: pages.shows.index.href(), label: t('nav.shows') },
-      { href: pages.videos.href(), label: t('nav.videos') },
-    ].map((link) => ({ ...link, current: isActive(withoutLocale(link.href), path) }));
+      link(pages.home.href(), t('nav.home')),
+      section('music-menu', t('nav.music'), [
+        link(pages.podcast.index.href(), t('nav.podcast')),
+        link(pages.shows.index.href(), t('nav.shows')),
+        link(pages.videos.href(), t('nav.videos')),
+      ]),
+      section('places-menu', t('nav.places'), placesLinks({ t, pathname, pages })),
+    ];
     const searching = {
       href: pages.search.href(),
       label: t('nav.search'),
@@ -154,18 +170,19 @@ export function Layout(handle: Handle<{ children?: RemixNode }>) {
               mix={css({
                 display: 'none',
                 alignItems: 'center',
-                // As far apart as leaves room for French's, the longest, on the narrowest screen
-                // that has them
-                gap: '1.5rem',
+                gap: '2rem',
                 [lg]: { display: 'flex' },
-                [xl]: { gap: '2rem' },
               })}
             >
-              {links.map(({ href, label, current }) => (
-                <NavLink href={href} current={current}>
-                  {label}
-                </NavLink>
-              ))}
+              {links.map((item) =>
+                'links' in item ? (
+                  <NavMenu {...item} />
+                ) : (
+                  <NavLink href={item.href} current={item.current}>
+                    {item.label}
+                  </NavLink>
+                )
+              )}
             </nav>
 
             <div mix={css({ display: 'flex', alignItems: 'center', gap: '1rem' })}>

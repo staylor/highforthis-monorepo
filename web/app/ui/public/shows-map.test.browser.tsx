@@ -237,4 +237,73 @@ describe('ShowsMap', () => {
     assert.equal(unavailable.$('[role="status"]')?.textContent, words.failed);
     assert.equal(unavailable.$$('button').length, 0);
   });
+
+  const placesMap = (names: string[], pictures?: typeof preview) => (
+    <ShowsMap
+      library={library}
+      preview={pictures}
+      plain
+      venues={names.map((name, index) => ({
+        name,
+        href: `#place-${index}`,
+        place: 'Bar',
+        latitude: 40.7,
+        longitude: -73.9 - index,
+      }))}
+      areas={[{ label: 'New York', views: names.length > 1 ? newYork : vegas }]}
+      words={{ ...words, map: 'Map of the places' }}
+    />
+  );
+
+  it("draws the places at once when there's no picture of them", async (t) => {
+    const view = renderMap(t, placesMap(['Tavern']));
+    const drawn = await drawnMap();
+    assert.equal(view.$('img'), null);
+    await finish(view, drawn);
+    assert.equal(asked(view), false);
+    assert.deepEqual(
+      callsTo(drawn, 'addLayer').map(([, layer]) => layer),
+      pinLayers('venues', false, true)
+    );
+    const [[, , source]] = callsTo(drawn, 'addSource');
+    assert.equal(source.data.features[0].properties.shows, 1);
+    drawn.fire('click', pin({ index: 0 }));
+    await until(() => callsTo(drawn, 'card').length === 1);
+    assert.equal(callsTo(drawn, 'card')[0][1].textContent, 'TavernBar');
+  });
+
+  it("says so when a map without a picture can't be drawn", async (t) => {
+    t.mock.method(console, 'error', () => {});
+    const view = renderMap(t, placesMap(['Tavern']));
+    const drawn = await drawnMap();
+    await view.act(() => drawn.fire('error', { error: new Error('No style') }));
+    assert.equal(view.$('[role="status"]')?.textContent, words.failed);
+  });
+
+  it('keeps the map when a filter changes its places, and goes to those left', async (t) => {
+    const view = await renderReady(t, placesMap(['Tavern', 'Diner'], preview));
+    const { drawn } = view;
+    drawn.fire('click', pin({ index: 0 }));
+    await until(() => callsTo(drawn, 'card').length === 1);
+    const card: HTMLElement = callsTo(drawn, 'card')[0][1];
+    await view.act(() => view.root.render(placesMap(['Diner'])));
+    await until(() => callsTo(drawn, 'setData').length === 1);
+    const [[, data]] = callsTo(drawn, 'setData');
+    assert.deepEqual(
+      data.features.map((feature: any) => feature.properties.name),
+      ['Diner']
+    );
+    assert.equal(card.isConnected, false);
+    assert.deepEqual(callsTo(drawn, 'flyTo')[0][1], vegas[frame]);
+    assert.equal(window.fakeMaps.length, 1);
+    assert.equal(drawn.removed, false);
+  });
+
+  it('draws the map when a filter leaves places there is no picture of', async (t) => {
+    const view = renderMap(t, placesMap(['Tavern', 'Diner'], preview));
+    assert.ok(view.$('img'));
+    await view.act(() => view.root.render(placesMap(['Diner'])));
+    const drawn = await drawnMap();
+    assert.deepEqual(drawn.options.center, vegas[frame].center);
+  });
 });

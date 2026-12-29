@@ -80,6 +80,7 @@ test.describe('public site accessibility', () => {
       '/shows/history',
       '/shows/stats/artist',
       '/shows/stats/venue',
+      '/places',
       '/posts',
       '/videos',
       '/podcast',
@@ -107,6 +108,7 @@ test.describe('public site accessibility', () => {
       '/shows/calendar',
       '/shows/map',
       '/shows/stats/artist',
+      '/places',
       '/posts',
       '/videos',
       '/podcast',
@@ -121,6 +123,10 @@ test.describe('public site accessibility', () => {
     await hydrated(page);
     await page.getByRole('button', { name: 'Language' }).click();
     await expectAccessible(page, '/shows (language menu open)');
+
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Music' }).click();
+    await expectAccessible(page, '/shows (music menu open)');
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/shows');
@@ -185,6 +191,7 @@ test.describe('public site accessibility', () => {
       '/shows/history',
       '/shows/stats/artist',
       '/shows/stats/venue',
+      '/places',
       '/posts',
       '/videos',
       '/podcast',
@@ -294,6 +301,7 @@ test.describe('public site accessibility', () => {
       '/shows/map',
       '/shows/stats/artist',
       '/shows/stats/venue',
+      '/places',
       '/posts',
       '/videos',
       '/podcast',

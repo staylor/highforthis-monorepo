@@ -119,9 +119,11 @@ Each location has a `light.webp` and a `dark.webp` under `maps/venue/v<version>/
 
 GraphQL answers null for a venue without a preview, or whose preview is of somewhere it has moved from. Until it has one, its page on the [site](../web/README.md) has a link to the maps app and no map.
 
-## Shows map
+## The shows' and places' maps
 
 The site's map of the shows starts with a picture of it, for each of four widths of the page in light and dark. In production, `src/jobs/shows-map.ts` looks every five minutes, and as the server starts, at which venues have shows coming up. When that's another map than the saved one, it draws the eight pictures again and saves them over the last ones, at `maps/shows/<frame>/<theme>.avif` in the uploads bucket. Each file's metadata has a hash of the map it's of, so a restarted server knows what's there. That covers the admin's changes, days that go by and failures. Development and tests never write to the bucket.
+
+The maps of the restaurants and bars are made the same way, after the shows': all of them, the restaurants and the bars, at `maps/places/<all, eats or drinks>/<frame>/<theme>.avif`.
 
 They're drawn in a process of their own, as drawing takes hundreds of megabytes that a process keeps. Raise `SHOWS_MAP_VERSION` in `shared/src/shows-map-drawing.ts` when changing how they're drawn.
 

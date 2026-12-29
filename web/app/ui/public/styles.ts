@@ -164,6 +164,27 @@ export const quietButton = merge(button, {
   },
 });
 
+/** A menu of choices, such as the years. */
+export const select = {
+  height: '2.25rem',
+  borderRadius: '0.5rem',
+  borderColor: 'light-dark(var(--neutral-300), rgb(255 255 255 / 0.1))',
+  backgroundColor: 'light-dark(#fff, var(--surface-dark-elevated))',
+  paddingBlock: 0,
+  paddingRight: '2.25rem',
+  ...text.sm,
+  boxShadow: 'var(--shadow-xs)',
+  cursor: 'pointer',
+  ...colorTransition,
+  '&:hover': {
+    borderColor: 'light-dark(var(--neutral-400), rgb(255 255 255 / 0.25))',
+  },
+  '&:focus': {
+    borderColor: 'var(--pink)',
+    boxShadow: '0 0 0 3px rgb(229 0 130 / 0.25), var(--shadow-xs)',
+  },
+} satisfies Styles;
+
 /** Hidden, except from screen readers: the styles, to use under a breakpoint or a selector. */
 export const visuallyHidden = {
   position: 'absolute',

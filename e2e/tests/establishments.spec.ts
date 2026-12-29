@@ -1,5 +1,5 @@
 import { expect, test } from '../support/test.ts';
-import { addedId, deleteRow, field, hydrated } from '../support/ui.ts';
+import { addedId, deleteRow, field, hydrated, stubMap } from '../support/ui.ts';
 
 test('adds an establishment with a new cuisine and neighborhood, edits it and deletes it', async ({
   page,
@@ -9,6 +9,7 @@ test('adds an establishment with a new cuisine and neighborhood, edits it and de
   const cuisine = `${prefix} Pizza`;
   const neighborhood = `${prefix} Carroll Gardens`;
   const title = `${prefix} Lucali`;
+  await stubMap(page);
 
   await page.goto('/admin/establishment/cuisine/add');
   await field(page, 'Name').fill(cuisine);
@@ -57,6 +58,14 @@ test('adds an establishment with a new cuisine and neighborhood, edits it and de
   await expect(row.getByRole('link', { name: 'https://www.lucali.com/' })).toBeVisible();
   await expect(row).toContainText(cuisine);
   await expect(row).not.toContainText(neighborhood);
+
+  // The site has it among the bars, and not among the restaurants
+  await page.goto(`/places/drinks?cuisine=${cuisine.toLowerCase().replaceAll(' ', '-')}`);
+  await expect(page.getByRole('heading', { name: title })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Map of the places' })).toBeVisible();
+  await page.goto('/places/eats');
+  await expect(page.getByRole('heading', { name: 'Eats' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: title })).toHaveCount(0);
 
   // A cuisine that an establishment has stays
   await page.goto(`/admin/establishment/cuisine?search=${encodeURIComponent(prefix)}`);

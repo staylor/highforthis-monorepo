@@ -3,24 +3,15 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { graphqlFetch } from './graphql.ts';
 
 /**
- * What this build asks GraphQL for that the GraphQL release before it doesn't answer. Every field
- * is skipped, so GraphQL checks that it knows them and runs nothing. A change that has web ask
- * for something new names it here, and web's deploy then waits for the GraphQL release that has
- * it (`await-api.ts`): live before that release, each page that asks would fail.
+ * What this build asks GraphQL for that the GraphQL release before it doesn't answer. A new field is
+ * skipped, so GraphQL checks that it knows it and runs nothing. One that only admins could read has
+ * to run to say so, and asks for no records. A change that has web ask for something new names it
+ * here, and web's deploy then waits for the GraphQL release that has it (`await-api.ts`): live
+ * before that release, each page that asks would fail.
  */
 export const newFields = `{
   __typename
-  establishments(type: BAR) @skip(if: true) { count }
-  establishment(id: "") @skip(if: true) {
-    description
-    updatedAt
-    website
-    coordinates { latitude longitude }
-  }
-  cuisines @skip(if: true) { count }
-  cuisine(id: "") @skip(if: true) { id }
-  neighborhoods @skip(if: true) { count }
-  neighborhood(id: "") @skip(if: true) { id }
+  establishments(first: 0) { count }
 }`;
 
 interface Answer {

@@ -138,8 +138,8 @@ const frame = css({
 export function previewedMap(
   handle: Handle<PreviewedMapProps>,
   options: {
-    /** The address of the picture for a theme */
-    preview: (dark: boolean) => string;
+    /** The address of the picture for a theme. Without one, the map is drawn at once. */
+    preview: (dark: boolean) => string | undefined;
     /** Where the map opens */
     camera: () => CameraOptions;
     /** Puts on a new map what's its own. A style brings its layers, so they go on after each. */
@@ -160,9 +160,12 @@ export function previewedMap(
   let current: string | undefined;
   let resting: number | undefined;
 
-  const previewFailed = () => failedPreview === options.preview(dark);
+  const hasPreview = () => options.preview(dark) !== undefined;
+  const previewFailed = () => hasPreview() && failedPreview === options.preview(dark);
   /** Whether there's neither a picture nor a map */
-  const missing = () => previewFailed() && (state === 'idle' || state === 'failed');
+  const missing = () =>
+    (previewFailed() && state === 'idle') ||
+    ((previewFailed() || !hasPreview()) && state === 'failed');
 
   function become(next: typeof state) {
     state = next;
@@ -234,6 +237,7 @@ export function previewedMap(
       handle.update();
     };
     follow();
+    if (!hasPreview()) activate();
     const theme = new MutationObserver(follow);
     theme.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     signal.addEventListener('abort', () => {
@@ -243,7 +247,7 @@ export function previewedMap(
   });
 
   function previewError() {
-    failedPreview = options.preview(dark);
+    failedPreview = options.preview(dark) ?? null;
     if (options.drawnWithoutPreview) activate();
     handle.update();
   }
@@ -274,6 +278,16 @@ export function previewedMap(
       if (state === 'ready') map?.flyTo(options.camera());
       else map?.jumpTo(options.camera());
       activate(true);
+    },
+    /** Has a map that's there show what the page has on it now, from where `camera` says. */
+    refresh(show: (map: MapLibreMap) => void) {
+      if (map) {
+        show(map);
+        if (state === 'ready') map.flyTo(options.camera());
+        else map.jumpTo(options.camera());
+      } else if (!hasPreview()) {
+        activate();
+      }
     },
     missing,
     /** The map in its box. One keeps the words and the place it was made with, so `key` has them. */
@@ -323,7 +337,8 @@ export function previewedMap(
         >
           {state !== 'ready' && (
             <>
-              {!previewFailed() &&
+              {hasPreview() &&
+                !previewFailed() &&
                 picture(dark, [checkPreview, on<HTMLImageElement>('error', previewError)])}
               <div mix={attribution}>
                 <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">

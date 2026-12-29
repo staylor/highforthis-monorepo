@@ -1,4 +1,4 @@
-import type { GeoJSONSource, Map as MapLibreMap, MapLayerMouseEvent } from 'maplibre-gl';
+import type { GeoJSONSource, Map as MapLibreMap, MapLayerMouseEvent, Popup } from 'maplibre-gl';
 import { clientEntry, css, on, type Handle } from 'remix/component';
 
 import {
@@ -15,14 +15,14 @@ import {
 import { isDark, mapBox, previewedMap, type MapLibrary, type MapWords } from './map.tsx';
 import { merge, quietButton, text, type Styles } from './styles.ts';
 
-/** A venue's pin, and what it opens */
+/** A venue's pin, and what it opens. A place's is the same, without shows, and counts as one. */
 export interface MapVenue {
   name: string;
   href: string;
   place: string;
   latitude: number;
   longitude: number;
-  shows: { date: string; name: string; href: string }[];
+  shows?: { date: string; name: string; href: string }[];
 }
 
 interface ShowsMapProps {
@@ -30,8 +30,13 @@ interface ShowsMapProps {
   venues: MapVenue[];
   /** The parts of the country to go between, and where from. The map opens at the first. */
   areas: { label: string; views: Record<ShowsMapFrame, MapView> }[];
-  /** The CMS's pictures of the first area, which the page has until MapLibre has drawn it */
-  preview: Record<'light' | 'dark', Record<ShowsMapFrame, string>>;
+  /** Whether a pin has a number only when it's several, as the places' do */
+  plain?: boolean;
+  /**
+   * The CMS's pictures of the first area, which the page has until MapLibre has drawn it. There are
+   * none of the places that are left by a filter, so MapLibre draws those at once.
+   */
+  preview?: Record<'light' | 'dark', Record<ShowsMapFrame, string>>;
   dark?: boolean;
   words: MapWords & { areas: string; failed: string };
 }
@@ -56,6 +61,8 @@ function venueCard({ name, href, place, shows }: MapVenue) {
   heading.append(link(href, name));
   const where = document.createElement('p');
   where.textContent = place;
+  card.append(heading, where);
+  if (!shows) return card;
   const list = document.createElement('ul');
   for (const show of shows) {
     const item = document.createElement('li');
@@ -64,21 +71,24 @@ function venueCard({ name, href, place, shows }: MapVenue) {
     item.append(date, link(show.href, show.name));
     list.append(item);
   }
-  card.append(heading, where, list);
+  card.append(list);
   return card;
 }
 
+const featuresOf = (venues: MapVenue[]) =>
+  pinFeatures(venues.map((venue) => ({ ...venue, shows: venue.shows?.length ?? 1 })));
+
 /** Puts the venues on the map. A style brings its own layers, so it's done again after each. */
-function addPins(map: MapLibreMap, venues: MapVenue[], dark: boolean) {
+function addPins(map: MapLibreMap, { venues, plain }: ShowsMapProps, dark: boolean) {
   map.addSource(SOURCE, {
     type: 'geojson',
-    data: pinFeatures(venues.map((venue) => ({ ...venue, shows: venue.shows.length }))),
+    data: featuresOf(venues),
     cluster: true,
     clusterRadius: pinClusters.radius,
     clusterMaxZoom: pinClusters.maxZoom,
     clusterProperties: { shows: ['+', ['get', 'shows']] },
   });
-  for (const layer of pinLayers(SOURCE, dark)) map.addLayer(layer);
+  for (const layer of pinLayers(SOURCE, dark, plain)) map.addLayer(layer);
 }
 
 const bar = css({
@@ -104,6 +114,9 @@ const box = css(
     inEachFrame(({ width, height }) => ({ height: `${height}px`, maxWidth: `${width + 2}px` }))
   )
 );
+
+// Without a picture there's nothing in the box until a script draws it
+const scripted = css({ '@media (scripting: none)': { display: 'none' } });
 
 const cards = css({
   // A card is measured against the map it's on
@@ -163,7 +176,7 @@ const previewImage = css({
 const failure = css({ ...text.sm, color: 'var(--muted)' });
 
 /**
- * The venues with shows coming up, each a pin with how many it has. It starts as a picture that
+ * The venues with shows coming up, each a pin with how many it has, or the places. It starts as a picture that
  * GraphQL drew, without any of MapLibre, which takes its place once the reader goes to use the map or
  * picks an area. MapLibre draws the same pins (shared/src/shows-map.ts) from the same place, so nothing
  * moves when it does.
@@ -174,16 +187,33 @@ export const ShowsMap = clientEntry(
   import.meta.url,
   function ShowsMap(handle: Handle<ShowsMapProps>) {
     let target: ShowsMapProps['areas'][number] | undefined;
+    let popup: Popup | undefined;
+    /** What the map has on it, to tell when a filter has changed it */
+    let shown = JSON.stringify(handle.props.venues);
+
+    /** Puts what a filter leaves on a map that's already there. */
+    function follow() {
+      const { venues } = handle.props;
+      const next = JSON.stringify(venues);
+      if (next === shown) return;
+      shown = next;
+      target = undefined;
+      handle.queueTask(() =>
+        map.refresh((drawn) => {
+          popup?.remove();
+          drawn.getSource<GeoJSONSource>(SOURCE)?.setData(featuresOf(venues));
+        })
+      );
+    }
 
     const map = previewedMap(handle, {
-      preview: (dark) => handle.props.preview[dark ? 'dark' : 'light'].desktop,
+      preview: (dark) => handle.props.preview?.[dark ? 'dark' : 'light'].desktop,
       camera: () => (target ?? handle.props.areas[0]).views[currentFrame()],
       // The server can fail to draw a preview even when the browser can load the tiles
       drawnWithoutPreview: true,
       styles: cards,
       setUp(drawn, maplibre) {
-        const { venues } = handle.props;
-        drawn.on('style.load', () => addPins(drawn, venues, isDark()));
+        drawn.on('style.load', () => addPins(drawn, handle.props, isDark()));
 
         const canvas = drawn.getCanvas();
         drawn.on('mouseenter', PINS, () => (canvas.style.cursor = 'pointer'));
@@ -201,16 +231,18 @@ export const ShowsMap = clientEntry(
           }
           // In the middle of the map there's room for its card
           drawn.easeTo({ center: [longitude, latitude] });
-          const popup = new maplibre.Popup({ offset: 20, maxWidth: 'min(18rem, 90cqw)' })
+          const opened = new maplibre.Popup({ offset: 20, maxWidth: 'min(18rem, 90cqw)' })
             .setLngLat([longitude, latitude])
-            .setDOMContent(venueCard(venues[pin.properties.index]))
+            .setDOMContent(venueCard(handle.props.venues[pin.properties.index]))
             .addTo(drawn);
+          popup = opened;
           // The keyboard goes to the card, so Escape closes it, and however it's closed the keyboard
           // goes back to the map, unless it has somewhere else to be
-          popup.getElement().addEventListener('keydown', ({ key }) => {
-            if (key === 'Escape') popup.remove();
+          opened.getElement().addEventListener('keydown', ({ key }) => {
+            if (key === 'Escape') opened.remove();
           });
-          popup.on('close', () => {
+          opened.on('close', () => {
+            if (popup === opened) popup = undefined;
             if (document.activeElement === document.body) canvas.focus({ preventScroll: true });
           });
         });
@@ -219,6 +251,7 @@ export const ShowsMap = clientEntry(
 
     return () => {
       const { areas, preview, words } = handle.props;
+      follow();
       return (
         <>
           {areas.length > 1 && !map.missing() && (
@@ -239,7 +272,8 @@ export const ShowsMap = clientEntry(
               ))}
             </div>
           )}
-          {map.render(box, words.map, (dark, mix) => {
+          {map.render(preview ? box : [box, scripted], words.map, (dark, mix) => {
+            if (!preview) return null;
             const pictures = dark ? preview.dark : preview.light;
             return (
               <picture mix={previewPicture}>

@@ -4,13 +4,13 @@ import { describe, it } from 'remix/test';
 import { videoPicture } from '#/ui/public/media.ts';
 
 import {
-  loadShowsMap,
+  loadMap,
+  MAP_MAX_AGE,
   MAX_WAIT_MS,
   parseArtworkPath,
   parseCropPath,
   parseWatchPath,
   pictureLoader,
-  SHOWS_MAP_MAX_AGE,
   UseOriginal,
 } from './image.ts';
 
@@ -235,7 +235,7 @@ describe('stored pictures', () => {
   });
 });
 
-describe('loadShowsMap', () => {
+describe('loadMap', () => {
   it('keeps a picture for a few minutes, as the next map is saved over it', async (t) => {
     const timers = t.useFakeTimers();
     let map = 1;
@@ -244,11 +244,11 @@ describe('loadShowsMap', () => {
       'fetch',
       async () => new Response(new Uint8Array([map]), { headers: { 'content-type': 'image/avif' } })
     );
-    const drawn = async () => (await loadShowsMap('phone', 'dark'))?.bytes[0];
+    const drawn = async () => (await loadMap('shows', 'phone', 'dark'))?.bytes[0];
     assert.equal(await drawn(), 1);
     map = 2;
     assert.equal(await drawn(), 1);
-    timers.advance(SHOWS_MAP_MAX_AGE * 1000);
+    timers.advance(MAP_MAX_AGE * 1000);
     assert.equal(await drawn(), 2);
     assert.deepEqual(
       fetched.mock.calls.map((call) => call.arguments[0]),

@@ -59,14 +59,13 @@ function forAdmins<TFields extends { [Name in keyof TFields]?: AnyResolver }>(
 }
 
 // Every mutation, and any query listed here, requires an admin. `uploads` and `media` expose the
-// media library, with each file's original name, including images for posts not yet published. The
-// establishments aren't on the site yet.
+// media library, with each file's original name, including images for posts not yet published. The site
+// lists the establishments, each with its cuisine and neighborhood, and the rest is for their forms.
 const adminQueries: (keyof QueryResolvers)[] = [
   'appleMusicAlbums',
   'cuisine',
   'cuisines',
   'establishment',
-  'establishments',
   'media',
   'mediaSettings',
   'neighborhood',

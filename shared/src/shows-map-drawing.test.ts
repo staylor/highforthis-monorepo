@@ -112,6 +112,13 @@ describe('pinLayers', () => {
   });
 });
 
+describe('pinLayers for the places', () => {
+  it('numbers only a pin that is several places', () => {
+    const counts = pinLayers('venues', false, true).find(({ id }) => id === 'venue-counts');
+    assert.deepEqual(counts && 'filter' in counts && counts.filter, ['has', 'point_count']);
+  });
+});
+
 describe('drawShowsMap', () => {
   it("draws the pins at twice the frame's size, each where it is and as big as MapLibre has it", async (t) => {
     stubMap(t);

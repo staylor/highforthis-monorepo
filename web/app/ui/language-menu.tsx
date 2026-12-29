@@ -2,31 +2,15 @@ import { css, type Handle } from 'remix/component';
 
 import { getApp } from './app-context.tsx';
 import { GlobeIcon } from './globe-icon.tsx';
+import { menuChoice, menuPanel, menuRow } from './menu-panel.ts';
 import type { LanguageChoice } from './nav-link.tsx';
-import { colorTransition, text, type Styles } from './public/styles.ts';
+import { colorTransition } from './public/styles.ts';
 
 const ID = 'languages';
 const ANCHOR = '--languages';
 
-const row = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: '1rem',
-  borderRadius: '0.5rem',
-  padding: '0.5rem 0.75rem',
-  ...text.sm,
-  fontWeight: 500,
-  whiteSpace: 'nowrap',
-} satisfies Styles;
-
-const other = css({
-  ...row,
-  ...colorTransition,
-  '&:hover': { backgroundColor: 'light-dark(var(--neutral-100), rgb(255 255 255 / 0.05))' },
-});
-
-const current = css({ ...row, color: 'var(--pink-text)' });
+const other = css(menuChoice);
+const current = css({ ...menuRow, color: 'var(--pink-text)' });
 
 /**
  * The header's choice of language: a globe that opens a list of the languages, each under its own
@@ -67,27 +51,10 @@ export function LanguageMenu(handle: Handle<{ languages: LanguageChoice[] }>) {
         popover="auto"
         data-rmx-key={`${pathname}${search}`}
         mix={css({
-          // A popover is centered on the screen until it's told where to go. This one hangs
-          // under its button, their right edges in line. A browser that can't tie the two
-          // together yet puts it under the header, at the right of the page's width.
-          inset: '4.5rem max(1.5rem, calc(50vw - 38.5rem)) auto auto',
-          margin: 0,
-          '@supports (position-area: block-end)': {
-            inset: 'auto',
-            marginTop: '0.5rem',
-            positionAnchor: ANCHOR,
-            positionArea: 'block-end span-inline-start',
-            positionTryFallbacks: 'flip-block, flip-inline, flip-block flip-inline',
-          },
+          // Its right edge is in line with its button's, or the page's width without anchors
+          ...menuPanel(ANCHOR, 'end', '4.5rem max(1.5rem, calc(50vw - 38.5rem)) auto auto'),
           minWidth: '10rem',
-          maxHeight: 'calc(100dvh - 5rem)',
-          overflowY: 'auto',
-          borderRadius: '0.75rem',
-          border: '1px solid light-dark(var(--neutral-200), rgb(255 255 255 / 0.1))',
-          backgroundColor: 'light-dark(#fff, var(--surface-dark))',
-          boxShadow: 'var(--shadow-lg)',
           padding: '0.375rem',
-          color: 'inherit',
         })}
       >
         {handle.props.languages.map(({ locale: language, current: selected, label, href }) => (

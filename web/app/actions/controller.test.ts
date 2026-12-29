@@ -101,6 +101,8 @@ describe('root controller', () => {
       '/shows/map',
       '/es/shows/map',
       '/pt/shows/map',
+      '/places',
+      '/fr/places/eats',
       '/video/live-set',
       '/es/video/live-set',
       '/admin',

@@ -78,6 +78,9 @@ Headings and buttons are in sentence case in every language but English: "Concie
 | --- | --- | --- | --- |
 | show | concierto | concert | show |
 | venue | recinto | salle | local |
+| place | lugar | adresse | lugar |
+| neighborhood | barrio | quartier | bairro |
+| cuisine | cocina | cuisine | culinária |
 | artist | artista | artiste | artista |
 | post | artículo | article | post |
 | podcast, episode | podcast, episodio | podcast, épisode | podcast, episódio |

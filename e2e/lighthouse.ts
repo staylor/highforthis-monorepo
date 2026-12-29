@@ -28,6 +28,7 @@ const CORE_PATHS = [
   '/shows/history',
   '/shows/stats/artist',
   '/shows/stats/venue',
+  '/places',
   '/posts',
   '/videos',
   '/podcast',

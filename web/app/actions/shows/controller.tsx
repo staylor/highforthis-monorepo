@@ -4,7 +4,6 @@ import { createRedirectResponse } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
 import { pointOf } from '@highforthis/shared/areas';
-import { SHOWS_MAP_FRAMES, showsMapFrames } from '@highforthis/shared/shows-map';
 import { calendarDate } from '@highforthis/shared/time';
 
 import {
@@ -52,7 +51,7 @@ import {
   showsHistoryQuery,
 } from './history.tsx';
 import { everyUpcomingShow } from './lists.ts';
-import { MapPage, showsMapPictures, venuesWithShows } from './map.tsx';
+import { MapPage, mapPreloads, showsMapPictures, venuesWithShows } from './map.tsx';
 import { LEADERS, StatsPage, showStatsQuery } from './stats.tsx';
 
 const showQuery = gql`
@@ -206,10 +205,7 @@ export default createController(routes.shows, {
           title,
           description: t('shows.mapDescription'),
           image: ogCardImage(site, locale, 'shows', title),
-          preloads: SHOWS_MAP_FRAMES.map((frame) => ({
-            src: pictures?.[frame],
-            media: showsMapFrames[frame].media,
-          })),
+          preloads: mapPreloads(pictures),
           data: [trail(context, site, { name: t('shows.nav.map'), path: pages.shows.map.href() })],
         });
       },

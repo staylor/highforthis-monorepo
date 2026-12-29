@@ -1108,6 +1108,15 @@ export type LlmsSummaryQueryVariables = Exact<{ [key: string]: never; }>;
 
 export type LlmsSummaryQuery = { posts: { edges: Array<{ node: { id: string, slug: string, summary: string | null, title: string } }> } | null, shows: { edges: Array<{ node: { id: string, title: string | null, url: string | null, artists: Array<{ id: string, name: string, slug: string }>, schedule: { localDate: string }, venue: { id: string, city: string | null, name: string, state: string | null } } }> } | null };
 
+export type PlacesQueryVariables = Exact<{
+  after?: string | null | undefined;
+  first?: number | null | undefined;
+  type?: Types.EstablishmentType | null | undefined;
+}>;
+
+
+export type PlacesQuery = { establishments: { edges: Array<{ cursor: string, node: { id: string, address: string | null, city: string | null, description: string | null, slug: string, title: string, type: Types.EstablishmentType, website: string | null, coordinates: { latitude: number | null, longitude: number | null } | null, cuisine: { id: string, name: string, slug: string } | null, neighborhood: { id: string, name: string, slug: string } | null } }>, pageInfo: { hasNextPage: boolean | null } } | null };
+
 export type PodcastsQueryVariables = Exact<{
   first?: number | null | undefined;
 }>;

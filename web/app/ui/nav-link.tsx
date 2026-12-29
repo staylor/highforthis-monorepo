@@ -1,8 +1,9 @@
 import { css, type Handle, type RemixNode } from 'remix/component';
 
-import { colorTransition, text } from './public/styles.ts';
+import { colorTransition, text, type Styles } from './public/styles.ts';
 
-const navLinkStyle = css({
+/** How the header's links and its menus' buttons look */
+export const navLink = {
   ...text.sm,
   fontWeight: 500,
   letterSpacing: '0.025em',
@@ -19,7 +20,16 @@ const navLinkStyle = css({
       textUnderlineOffset: '0.35em',
     },
   },
-});
+} satisfies Styles;
+
+const navLinkStyle = css(navLink);
+
+/** A link to one of the site's pages, and whether it's the page the reader is on */
+export interface SiteLink {
+  href: string;
+  label: string;
+  current: boolean;
+}
 
 /** A nav link, marked as the current page's when the page is in its section. */
 export function NavLink(handle: Handle<{ href: string; current: boolean; children?: RemixNode }>) {

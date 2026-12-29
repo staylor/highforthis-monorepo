@@ -942,6 +942,24 @@
       "fr": "Activer le mode sombre !",
       "pt": "Ativar o modo escuro!"
     },
+    "nav.allPlaces": {
+      "en": "All Places",
+      "es": "Todos los lugares",
+      "fr": "Toutes les adresses",
+      "pt": "Todos os lugares"
+    },
+    "nav.drinks": {
+      "en": "Drinks",
+      "es": "Beber",
+      "fr": "Boire",
+      "pt": "Beber"
+    },
+    "nav.eats": {
+      "en": "Eats",
+      "es": "Comer",
+      "fr": "Manger",
+      "pt": "Comer"
+    },
     "nav.home": {
       "en": "Home",
       "es": "Inicio",
@@ -960,6 +978,18 @@
       "es": "Menú",
       "fr": "Menu",
       "pt": "Menu"
+    },
+    "nav.music": {
+      "en": "Music",
+      "es": "Música",
+      "fr": "Musique",
+      "pt": "Música"
+    },
+    "nav.places": {
+      "en": "Places",
+      "es": "Lugares",
+      "fr": "Adresses",
+      "pt": "Lugares"
     },
     "nav.podcast": {
       "sameAs": "podcast"
@@ -993,6 +1023,129 @@
     },
     "nav.years": {
       "sameAs": "allYears"
+    },
+    "places.allCuisines": {
+      "en": "All Cuisines",
+      "es": "Todas las cocinas",
+      "fr": "Toutes les cuisines",
+      "pt": "Todas as culinárias"
+    },
+    "places.allNeighborhoods": {
+      "en": "All Neighborhoods",
+      "es": "Todos los barrios",
+      "fr": "Tous les quartiers",
+      "pt": "Todos os bairros"
+    },
+    "places.bar": {
+      "en": "Bar",
+      "es": "Bar",
+      "fr": "Bar",
+      "pt": "Bar"
+    },
+    "places.clear": {
+      "en": "Clear Filters",
+      "es": "Quitar filtros",
+      "fr": "Effacer les filtres",
+      "pt": "Limpar filtros"
+    },
+    "places.count": {
+      "en": {
+        "one": "{count} place",
+        "other": "{count} places"
+      },
+      "es": {
+        "one": "{count} lugar",
+        "many": "{count} de lugares",
+        "other": "{count} lugares"
+      },
+      "fr": {
+        "one": "{count} adresse",
+        "many": "{count} d’adresses",
+        "other": "{count} adresses"
+      },
+      "pt": {
+        "one": "{count} lugar",
+        "many": "{count} de lugares",
+        "other": "{count} lugares"
+      }
+    },
+    "places.cuisine": {
+      "en": "Cuisine",
+      "es": "Cocina",
+      "fr": "Cuisine",
+      "pt": "Culinária"
+    },
+    "places.description": {
+      "en": "Restaurants and bars we like, on a map, by cuisine and neighborhood.",
+      "es": "Restaurantes y bares que nos gustan, en un mapa, por cocina y barrio.",
+      "fr": "Les restaurants et les bars que nous aimons, sur une carte, par cuisine et par quartier.",
+      "pt": "Restaurantes e bares de que gostamos, em um mapa, por culinária e bairro."
+    },
+    "places.drinksDescription": {
+      "en": "Bars we like, on a map, by neighborhood.",
+      "es": "Bares que nos gustan, en un mapa, por barrio.",
+      "fr": "Les bars que nous aimons, sur une carte, par quartier.",
+      "pt": "Bares de que gostamos, em um mapa, por bairro."
+    },
+    "places.eatsDescription": {
+      "en": "Restaurants we like, on a map, by cuisine and neighborhood.",
+      "es": "Restaurantes que nos gustan, en un mapa, por cocina y barrio.",
+      "fr": "Les restaurants que nous aimons, sur une carte, par cuisine et par quartier.",
+      "pt": "Restaurantes de que gostamos, em um mapa, por culinária e bairro."
+    },
+    "places.filter": {
+      "en": "Filter",
+      "es": "Filtrar",
+      "fr": "Filtrer",
+      "pt": "Filtrar"
+    },
+    "places.filterHint": {
+      "en": "Choosing one filters the places",
+      "es": "Al elegir una opción se filtran los lugares",
+      "fr": "Choisir une option filtre les adresses",
+      "pt": "Escolher uma opção filtra os lugares"
+    },
+    "places.map": {
+      "en": "Map of the places",
+      "es": "Mapa de los lugares",
+      "fr": "Carte des adresses",
+      "pt": "Mapa dos lugares"
+    },
+    "places.mapFailed": {
+      "en": "The map couldn't load. The places are listed below.",
+      "es": "No se pudo cargar el mapa. Los lugares están en la lista de abajo.",
+      "fr": "Impossible de charger la carte. Les adresses sont dans la liste ci-dessous.",
+      "pt": "Não foi possível carregar o mapa. Os lugares estão na lista abaixo."
+    },
+    "places.neighborhood": {
+      "en": "Neighborhood",
+      "es": "Barrio",
+      "fr": "Quartier",
+      "pt": "Bairro"
+    },
+    "places.none": {
+      "en": "No places yet. Please check back soon.",
+      "es": "Aún no hay lugares. Vuelve pronto.",
+      "fr": "Pas encore d’adresses. Revenez bientôt.",
+      "pt": "Ainda não há lugares. Volte em breve."
+    },
+    "places.noMatch": {
+      "en": "No places match these filters.",
+      "es": "Ningún lugar coincide con estos filtros.",
+      "fr": "Aucune adresse ne correspond à ces filtres.",
+      "pt": "Nenhum lugar corresponde a estes filtros."
+    },
+    "places.restaurant": {
+      "en": "Restaurant",
+      "es": "Restaurante",
+      "fr": "Restaurant",
+      "pt": "Restaurante"
+    },
+    "places.website": {
+      "en": "Website",
+      "es": "Sitio web",
+      "fr": "Site web",
+      "pt": "Site"
     },
     "podcast.apple": {
       "en": "Listen on Apple Podcasts",

@@ -46,6 +46,7 @@ import { usersAdd, usersEdit, usersList } from './actions/admin/users/controller
 import { venuesAdd, venuesEdit, venuesList } from './actions/admin/venues/controller.tsx';
 import { videosEdit, videosList } from './actions/admin/videos/controller.tsx';
 import controller from './actions/controller.tsx';
+import placesController from './actions/places/controller.tsx';
 import podcastController from './actions/podcast/controller.tsx';
 import showsController from './actions/shows/controller.tsx';
 import { assets } from './assets.ts';
@@ -114,6 +115,7 @@ declare module 'remix' {
 }
 
 router.map(routes, controller);
+router.map(routes.places, placesController);
 router.map(routes.podcast, podcastController);
 router.map(routes.shows, showsController);
 // The same pages in each other language, under its code: /es. The actions are the English pages'
@@ -125,6 +127,7 @@ for (const locale of TRANSLATED_LOCALES) {
   router.map(pages, {
     actions: { home, manifest, posts, post, artist, venue, videos, video, search },
   });
+  router.map(pages.places, { ...placesController });
   router.map(pages.podcast, { ...podcastController });
   router.map(pages.shows, { ...showsController });
 }
