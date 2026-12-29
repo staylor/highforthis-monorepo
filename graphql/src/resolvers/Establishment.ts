@@ -208,9 +208,12 @@ const resolvers = {
         )
       );
       // The form submits every field. A description edit mustn't start a second lookup with
-      // the old locality while a cleared street is being looked up by neighborhood.
+      // the old locality while a cleared street is being looked up by neighborhood. Without an
+      // old locality, saving again tries a failed lookup again.
       if (
         !moved &&
+        !establishment.streetAddress &&
+        ADDRESS_FIELDS.some((field) => establishment[field]) &&
         establishment.title === before.title &&
         establishment.neighborhoodId === before.neighborhoodId
       ) {
