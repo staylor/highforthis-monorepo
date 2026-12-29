@@ -22,9 +22,12 @@ patchedDependencies:
   '@graphql-eslint/eslint-plugin@5.0.0':
     hash: cd20383ebfa07a1ffb58edf61f40bb6577d79e62af66c678d90be3ef9bd210a6
     path: patches/@graphql-eslint__eslint-plugin@5.0.0.patch
-  '@graphql-tools/graphql-tag-pluck@9.0.10':
+  '@graphql-tools/graphql-tag-pluck@9.0.x':
     hash: ff64d975804c3ee2e719475c2f07b6224ebb9f6d4978150c584be5b748b4b3d9
-    path: patches/@graphql-tools__graphql-tag-pluck@9.0.10.patch
+    path: patches/@graphql-tools__graphql-tag-pluck@9.0.x.patch
+  graphql-tag@2.13.0:
+    hash: 5297e6ef3b4c0415d7d9c098d7cc0e94d672c117aeb719f3de55c525c08db694
+    path: patches/graphql-tag@2.13.0.patch
 
 importers:
 
@@ -59,7 +62,7 @@ importers:
         version: 9.1.4(graphql@16.15.0)
       '@graphql-tools/graphql-tag-pluck':
         specifier: 9.0.12
-        version: 9.0.12(graphql@16.15.0)
+        version: 9.0.12(patch_hash=ff64d975804c3ee2e719475c2f07b6224ebb9f6d4978150c584be5b748b4b3d9)(graphql@16.15.0)
       '@lexical/eslint-plugin':
         specifier: 0.54.0
         version: 0.54.0(eslint@10.17.0(jiti@2.7.0))(typescript@7.1.2)
@@ -304,7 +307,7 @@ importers:
         version: 16.15.0
       graphql-tag:
         specifier: 2.13.0
-        version: 2.13.0(graphql@16.15.0)
+        version: 2.13.0(patch_hash=5297e6ef3b4c0415d7d9c098d7cc0e94d672c117aeb719f3de55c525c08db694)(graphql@16.15.0)
       lexical:
         specifier: 0.54.0
         version: 0.54.0(typescript@7.1.2)
@@ -6339,7 +6342,7 @@ snapshots:
       change-case-all: 2.2.0
       dependency-graph: 1.0.0
       graphql: 16.15.0
-      graphql-tag: 2.13.0(graphql@16.15.0)
+      graphql-tag: 2.13.0(patch_hash=5297e6ef3b4c0415d7d9c098d7cc0e94d672c117aeb719f3de55c525c08db694)(graphql@16.15.0)
       parse-filepath: 1.0.2
       tslib: 2.9.1
 
@@ -6353,14 +6356,14 @@ snapshots:
       change-case-all: 2.2.0
       dependency-graph: 1.0.0
       graphql: 16.15.0
-      graphql-tag: 2.13.0(graphql@16.15.0)
+      graphql-tag: 2.13.0(patch_hash=5297e6ef3b4c0415d7d9c098d7cc0e94d672c117aeb719f3de55c525c08db694)(graphql@16.15.0)
       parse-filepath: 1.0.2
       tslib: 2.9.1
 
   '@graphql-eslint/eslint-plugin@5.0.0(patch_hash=cd20383ebfa07a1ffb58edf61f40bb6577d79e62af66c678d90be3ef9bd210a6)(@types/node@26.6.12)(eslint@10.17.0(jiti@2.7.0))(graphql@16.15.0)(typescript@7.1.2)':
     dependencies:
       '@graphql-tools/code-file-loader': 9.1.4(graphql@16.15.0)
-      '@graphql-tools/graphql-tag-pluck': 9.0.12(graphql@16.15.0)
+      '@graphql-tools/graphql-tag-pluck': 9.0.12(patch_hash=ff64d975804c3ee2e719475c2f07b6224ebb9f6d4978150c584be5b748b4b3d9)(graphql@16.15.0)
       '@graphql-tools/utils': 13.2.2(graphql@16.15.0)
       debug: 4.4.3
       eslint: 10.17.0(jiti@2.7.0)
@@ -6407,7 +6410,7 @@ snapshots:
 
   '@graphql-tools/code-file-loader@9.1.4(graphql@16.15.0)':
     dependencies:
-      '@graphql-tools/graphql-tag-pluck': 9.0.12(graphql@16.15.0)
+      '@graphql-tools/graphql-tag-pluck': 9.0.12(patch_hash=ff64d975804c3ee2e719475c2f07b6224ebb9f6d4978150c584be5b748b4b3d9)(graphql@16.15.0)
       '@graphql-tools/load-files': 8.0.11(graphql@16.15.0)
       '@graphql-tools/utils': 13.2.4(graphql@16.15.0)
       graphql: 16.15.0
@@ -6502,7 +6505,7 @@ snapshots:
   '@graphql-tools/github-loader@10.0.10(@types/node@26.6.12)(graphql@16.15.0)':
     dependencies:
       '@graphql-tools/executor-http': 3.6.2(@types/node@26.6.12)(graphql@16.15.0)
-      '@graphql-tools/graphql-tag-pluck': 9.0.12(graphql@16.15.0)
+      '@graphql-tools/graphql-tag-pluck': 9.0.12(patch_hash=ff64d975804c3ee2e719475c2f07b6224ebb9f6d4978150c584be5b748b4b3d9)(graphql@16.15.0)
       '@graphql-tools/utils': 13.2.4(graphql@16.15.0)
       '@whatwg-node/fetch': 0.12.1
       '@whatwg-node/promise-helpers': 2.0.2
@@ -6531,7 +6534,7 @@ snapshots:
       graphql: 16.15.0
       tslib: 2.9.1
 
-  '@graphql-tools/graphql-tag-pluck@9.0.12(graphql@16.15.0)':
+  '@graphql-tools/graphql-tag-pluck@9.0.12(patch_hash=ff64d975804c3ee2e719475c2f07b6224ebb9f6d4978150c584be5b748b4b3d9)(graphql@16.15.0)':
     dependencies:
       '@babel/core': 8.1.9
       '@babel/parser': 8.1.9
@@ -9290,7 +9293,7 @@ snapshots:
       - typescript
       - utf-8-validate
 
-  graphql-tag@2.13.0(graphql@16.15.0):
+  graphql-tag@2.13.0(patch_hash=5297e6ef3b4c0415d7d9c098d7cc0e94d672c117aeb719f3de55c525c08db694)(graphql@16.15.0):
     dependencies:
       graphql: 16.15.0
       tslib: 2.9.1

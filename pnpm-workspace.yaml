@@ -25,7 +25,10 @@ overrides:
   source-map-js@1: 1.2.4
   ws@8: 8.23.0
 
-# Avoid walking every sibling operation again for each fragment in no-unused-fragments.
 patchedDependencies:
+  # Reuse sibling fragment names in no-unused-fragments.
   '@graphql-eslint/eslint-plugin@5.0.0': patches/@graphql-eslint__eslint-plugin@5.0.0.patch
-  '@graphql-tools/graphql-tag-pluck@9.0.10': patches/@graphql-tools__graphql-tag-pluck@9.0.10.patch
+  # The code and Git loaders use different patch releases. Keep the faster traversal in both.
+  '@graphql-tools/graphql-tag-pluck@9.0.x': patches/@graphql-tools__graphql-tag-pluck@9.0.x.patch
+  # Browsers need the file extension when Remix serves the ES module directly.
+  graphql-tag@2.13.0: patches/graphql-tag@2.13.0.patch
