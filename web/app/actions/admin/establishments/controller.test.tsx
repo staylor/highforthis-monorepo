@@ -26,6 +26,7 @@ const establishment = {
   type: 'BAR',
   title: 'Lucali',
   slug: 'lucali',
+  description: 'Candlelit pies.\nCash only.',
   streetAddress: '575 Henry St',
   city: 'Brooklyn',
   state: 'NY',
@@ -80,7 +81,7 @@ describe('admin establishments', () => {
 
     const response = await post(
       '/admin/establishment/add',
-      'type=RESTAURANT&title=886&cuisine=c2&neighborhood=&streetAddress=&city=&state=&postalCode=10003&website='
+      'type=RESTAURANT&title=886&description=Taiwanese+American&cuisine=c2&neighborhood=&streetAddress=&city=&state=&postalCode=10003&website='
     );
     assert.equal(
       response.headers.get('location'),
@@ -90,6 +91,7 @@ describe('admin establishments', () => {
       type: 'RESTAURANT',
       // Digits, but text
       title: '886',
+      description: 'Taiwanese American',
       cuisine: 'c2',
       neighborhood: null,
       streetAddress: null,
@@ -145,6 +147,10 @@ describe('admin establishments', () => {
     assert.match(html, /<option value="c1" selected>Pizza<\/option>/);
     assert.match(html, /<option value="n1" selected>Carroll Gardens<\/option>/);
     assert.match(html, /name="streetAddress" value="575 Henry St"/);
+    assert.match(
+      html,
+      /<textarea name="description"[^>]*>Candlelit pies\.\nCash only\.<\/textarea>/
+    );
     assert.match(html, /<input type="url" name="website" value="https:\/\/www\.lucali\.com\/"/);
 
     const failed = await post(

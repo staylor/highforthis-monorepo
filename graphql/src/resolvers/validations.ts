@@ -123,6 +123,7 @@ const establishmentType = z.enum(['BAR', 'RESTAURANT']);
 export const createEstablishmentSchema = z.object({
   city: z.string().nullish(),
   cuisine: optionalId,
+  description: z.string().nullish(),
   neighborhood: optionalId,
   postalCode: z.string().nullish(),
   state: z.string().nullish(),

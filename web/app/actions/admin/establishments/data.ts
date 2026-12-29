@@ -125,6 +125,7 @@ const establishmentQuery = gql`
     establishment(id: $id) {
       id
       city
+      description
       postalCode
       slug
       state
@@ -170,6 +171,7 @@ const deleteEstablishmentMutation = gql`
 const textFields = [
   'title',
   'slug',
+  'description',
   'cuisine',
   'neighborhood',
   'streetAddress',

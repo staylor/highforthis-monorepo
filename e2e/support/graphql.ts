@@ -101,6 +101,7 @@ interface Establishment {
   type: string;
   title: string;
   slug: string;
+  description: string | null;
   city: string | null;
   website: string | null;
   cuisine: Entity | null;
@@ -378,6 +379,7 @@ export class GraphQL {
           type
           title
           slug
+          description
           city
           website
           cuisine { id name }

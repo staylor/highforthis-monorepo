@@ -35,13 +35,17 @@ test('adds an establishment with a new cuisine and neighborhood, edits it and de
   // The empty choice clears the neighborhood
   await hydrated(page);
   await field(page, 'Type').selectOption({ label: 'Bar' });
+  await field(page, 'Description').fill('Candlelit pies.');
   await field(page, 'City').fill('  Brooklyn  ');
   await field(page, 'Website').fill('https://www.lucali.com/');
   await field(page, 'Neighborhood').selectOption('');
   await page.getByRole('button', { name: 'Update Establishment' }).click();
   // The form should show the address the server returned, including any corrections or lookups.
   await expect(field(page, 'City')).toHaveValue('Brooklyn');
-  expect((await graphql.establishment(id))?.city).toBe('Brooklyn');
+  expect(await graphql.establishment(id)).toMatchObject({
+    city: 'Brooklyn',
+    description: 'Candlelit pies.',
+  });
 
   await page.goto(`/admin/establishment?search=${encodeURIComponent(cuisine)}`);
   const row = page.getByRole('row').filter({ hasText: title });
