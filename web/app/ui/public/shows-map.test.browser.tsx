@@ -183,8 +183,13 @@ describe('ShowsMap', () => {
   it("opens a venue's card from its pin, with links to it and its shows", async (t) => {
     const { drawn } = await renderReady(t, map());
     const [[, , source]] = callsTo(drawn, 'addSource');
-    assert.deepEqual(source.data.features[0].properties, { index: 0, name: 'Sphere', shows: 1 });
-    drawn.fire('click', pin({ index: 0 }));
+    assert.deepEqual(source.data.features[0].properties, {
+      href: '/venue/sphere',
+      revision: 0,
+      name: 'Sphere',
+      shows: 1,
+    });
+    drawn.fire('click', { features: source.data.features });
     await until(() => callsTo(drawn, 'card').length === 1);
     const card: HTMLElement = callsTo(drawn, 'card')[0][1];
     // A name is words, whatever is in it
@@ -197,7 +202,7 @@ describe('ShowsMap', () => {
 
   it('closes the card with Escape, and puts the keyboard back on the map', async (t) => {
     const { drawn } = await renderReady(t, map());
-    drawn.fire('click', pin({ index: 0 }));
+    drawn.fire('click', pin({ href: '/venue/sphere' }));
     await until(() => callsTo(drawn, 'card').length === 1);
     const card: HTMLElement = callsTo(drawn, 'card')[0][1];
     const press = (key: string) =>
@@ -212,7 +217,7 @@ describe('ShowsMap', () => {
 
   it('goes nearer to take apart the venues in one pin', async (t) => {
     const { drawn } = await renderReady(t, map());
-    drawn.fire('click', pin({ cluster: true, cluster_id: 1 }));
+    drawn.fire('click', pin({ cluster: true, cluster_id: 1, revision: 0 }));
     await until(() => callsTo(drawn, 'easeTo').length === 1);
     assert.deepEqual(callsTo(drawn, 'easeTo')[0][1], { center: [-115.16, 36.12], zoom: 11.5 });
     assert.equal(callsTo(drawn, 'card').length, 0);
@@ -245,7 +250,7 @@ describe('ShowsMap', () => {
       plain
       venues={names.map((name, index) => ({
         name,
-        href: `#place-${index}`,
+        href: `#place-${name.toLowerCase()}`,
         place: 'Bar',
         latitude: 40.7,
         longitude: -73.9 - index,
@@ -267,7 +272,7 @@ describe('ShowsMap', () => {
     );
     const [[, , source]] = callsTo(drawn, 'addSource');
     assert.equal(source.data.features[0].properties.shows, 1);
-    drawn.fire('click', pin({ index: 0 }));
+    drawn.fire('click', { features: source.data.features });
     await until(() => callsTo(drawn, 'card').length === 1);
     assert.equal(callsTo(drawn, 'card')[0][1].textContent, 'TavernBar');
   });
@@ -280,10 +285,64 @@ describe('ShowsMap', () => {
     assert.equal(view.$('[role="status"]')?.textContent, words.failed);
   });
 
+  it('tries a failed map again on the next filter, even if it leaves the same pins', async (t) => {
+    t.mock.method(console, 'error', () => {});
+    const view = renderMap(t, placesMap(['Tavern', 'Diner']));
+    const drawn = await drawnMap();
+    await view.act(() => drawn.fire('error', { error: new Error('No style') }));
+
+    await view.act(() => view.root.render(placesMap(['Diner'])));
+    await until(() => window.fakeMaps.length === 2);
+    const next = window.fakeMaps[1];
+    assert.deepEqual(next.options.center, vegas[frame].center);
+    await view.act(() => next.fire('error', { error: new Error('No style') }));
+    assert.equal(view.$('[role="status"]')?.textContent, words.failed);
+
+    await view.act(() => view.root.render(placesMap(['Diner'])));
+    await until(() => window.fakeMaps.length === 3);
+    await finish(view, window.fakeMaps[2]);
+    assert.equal(view.$('[role="status"]'), null);
+    assert.equal(asked(view), false);
+  });
+
+  it('ignores removed pins while MapLibre still shows the previous filter', async (t) => {
+    const view = await renderReady(t, placesMap(['Tavern', 'Diner', 'Cafe'], preview));
+    const { drawn } = view;
+    const [[, , source]] = callsTo(drawn, 'addSource');
+    const [tavern, diner, cafe] = source.data.features;
+    await view.act(() => view.root.render(placesMap(['Diner'])));
+    await until(() => callsTo(drawn, 'setData').length === 1);
+
+    // One old position has been taken by the diner, the other no longer exists.
+    drawn.fire('click', { features: [tavern] });
+    drawn.fire('click', { features: [cafe] });
+    assert.equal(callsTo(drawn, 'card').length, 0);
+    assert.equal(callsTo(drawn, 'easeTo').length, 0);
+
+    drawn.fire('click', { features: [diner] });
+    await until(() => callsTo(drawn, 'card').length === 1);
+    const card: HTMLElement = callsTo(drawn, 'card')[0][1];
+    assert.equal(card.querySelector('a')?.getAttribute('href'), '#place-diner');
+  });
+
+  it('only zooms into clusters made from the current filter', async (t) => {
+    const view = await renderReady(t, placesMap(['Tavern', 'Diner', 'Cafe'], preview));
+    const { drawn } = view;
+    const [[, , source]] = callsTo(drawn, 'addSource');
+    const cluster = (revision: number) => pin({ cluster: true, cluster_id: 1, revision });
+    await view.act(() => view.root.render(placesMap(['Tavern', 'Diner'])));
+    await until(() => callsTo(drawn, 'setData').length === 1);
+    const [[, data]] = callsTo(drawn, 'setData');
+    await view.act(() => drawn.fire('click', cluster(source.data.features[0].properties.revision)));
+    assert.equal(callsTo(drawn, 'easeTo').length, 0);
+    await view.act(() => drawn.fire('click', cluster(data.features[0].properties.revision)));
+    assert.equal(callsTo(drawn, 'easeTo').length, 1);
+  });
+
   it('keeps the map when a filter changes its places, and goes to those left', async (t) => {
     const view = await renderReady(t, placesMap(['Tavern', 'Diner'], preview));
     const { drawn } = view;
-    drawn.fire('click', pin({ index: 0 }));
+    drawn.fire('click', pin({ href: '#place-tavern' }));
     await until(() => callsTo(drawn, 'card').length === 1);
     const card: HTMLElement = callsTo(drawn, 'card')[0][1];
     await view.act(() => view.root.render(placesMap(['Diner'])));

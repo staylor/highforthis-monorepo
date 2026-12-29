@@ -75,20 +75,21 @@ function venueCard({ name, href, place, shows }: MapVenue) {
   return card;
 }
 
-const featuresOf = (venues: MapVenue[]) =>
-  pinFeatures(venues.map((venue) => ({ ...venue, shows: venue.shows?.length ?? 1 })));
-
 /** Puts the venues on the map. A style brings its own layers, so it's done again after each. */
-function addPins(map: MapLibreMap, { venues, plain }: ShowsMapProps, dark: boolean) {
+function addPins(map: MapLibreMap, data: ReturnType<typeof pinFeatures>, plain?: boolean) {
   map.addSource(SOURCE, {
     type: 'geojson',
-    data: featuresOf(venues),
+    data,
     cluster: true,
     clusterRadius: pinClusters.radius,
     clusterMaxZoom: pinClusters.maxZoom,
-    clusterProperties: { shows: ['+', ['get', 'shows']] },
+    clusterProperties: {
+      shows: ['+', ['get', 'shows']],
+      // All the pins in a cluster belong to the same revision of the source.
+      revision: ['max', ['get', 'revision']],
+    },
   });
-  for (const layer of pinLayers(SOURCE, dark, plain)) map.addLayer(layer);
+  for (const layer of pinLayers(SOURCE, isDark(), plain)) map.addLayer(layer);
 }
 
 const bar = css({
@@ -188,20 +189,28 @@ export const ShowsMap = clientEntry(
   function ShowsMap(handle: Handle<ShowsMapProps>) {
     let target: ShowsMapProps['areas'][number] | undefined;
     let popup: Popup | undefined;
-    /** What the map has on it, to tell when a filter has changed it */
-    let shown = JSON.stringify(handle.props.venues);
+    let shown = handle.props.venues;
+    let revision = 0;
+    const pins = () =>
+      pinFeatures(
+        shown.map((venue) => ({ ...venue, shows: venue.shows?.length ?? 1 })),
+        revision
+      );
 
     /** Puts what a filter leaves on a map that's already there. */
     function follow() {
       const { venues } = handle.props;
-      const next = JSON.stringify(venues);
-      if (next === shown) return;
-      shown = next;
+      // Only a new page's results should retry a failed map. A filter can leave the same pins.
+      if (venues === shown) return;
+      const changed = JSON.stringify(venues) !== JSON.stringify(shown);
+      shown = venues;
+      if (!changed && !map.missing()) return;
+      revision++;
       target = undefined;
       handle.queueTask(() =>
         map.refresh((drawn) => {
           popup?.remove();
-          drawn.getSource<GeoJSONSource>(SOURCE)?.setData(featuresOf(venues));
+          drawn.getSource<GeoJSONSource>(SOURCE)?.setData(pins());
         })
       );
     }
@@ -213,7 +222,7 @@ export const ShowsMap = clientEntry(
       drawnWithoutPreview: true,
       styles: cards,
       setUp(drawn, maplibre) {
-        drawn.on('style.load', () => addPins(drawn, handle.props, isDark()));
+        drawn.on('style.load', () => addPins(drawn, pins(), handle.props.plain));
 
         const canvas = drawn.getCanvas();
         drawn.on('mouseenter', PINS, () => (canvas.style.cursor = 'pointer'));
@@ -223,17 +232,24 @@ export const ShowsMap = clientEntry(
           if (pin?.geometry.type !== 'Point') return;
           const [longitude, latitude] = pin.geometry.coordinates;
           if (pin.properties.cluster) {
+            // Cluster IDs are local to a set of pins, which can change even during the zoom lookup.
+            const before = pin.properties.revision;
+            if (before !== revision) return;
             const source = drawn.getSource<GeoJSONSource>(SOURCE);
             const zoom = await source?.getClusterExpansionZoom(pin.properties.cluster_id);
-            if (zoom !== undefined)
+            if (zoom !== undefined && before === revision)
               drawn.easeTo({ center: [longitude, latitude], zoom: zoom + 0.5 });
             return;
           }
+          // MapLibre can still show the old pins while it applies setData. A filter can move
+          // a venue in the list or leave it out entirely.
+          const venue = shown.find(({ href }) => href === pin.properties.href);
+          if (!venue) return;
           // In the middle of the map there's room for its card
           drawn.easeTo({ center: [longitude, latitude] });
           const opened = new maplibre.Popup({ offset: 20, maxWidth: 'min(18rem, 90cqw)' })
             .setLngLat([longitude, latitude])
-            .setDOMContent(venueCard(handle.props.venues[pin.properties.index]))
+            .setDOMContent(venueCard(venue))
             .addTo(drawn);
           popup = opened;
           // The keyboard goes to the card, so Escape closes it, and however it's closed the keyboard

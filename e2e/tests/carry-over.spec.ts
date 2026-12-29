@@ -5,6 +5,22 @@ import { hydrated, search } from '../support/ui.ts';
 // holds on to what was typed, ticked or chosen in it. So these go from page to page by the links
 // and forms on them, as a person does: a page that's loaded afresh never shows any of it.
 
+test('closes the header menu even when its link goes to the current page', async ({ page }) => {
+  for (const [width, button] of [
+    [1280, 'Places'],
+    [390, 'Menu'],
+  ] as const) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/places');
+    await hydrated(page);
+    await page.getByRole('button', { name: button, exact: true }).click();
+    const link = page.getByRole('banner').getByRole('link', { name: 'All Places' });
+    await link.click();
+    await expect(link).toBeHidden();
+    await expect(page).toHaveURL('/places');
+  }
+});
+
 test("opens a form with its own values, not the last page's", async ({ page, prefix }) => {
   await page.goto('/admin/settings/site');
   await hydrated(page);
