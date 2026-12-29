@@ -1,7 +1,8 @@
-import { inList } from 'remix/data-table';
+import { inList, or } from 'remix/data-table';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { cuisines, establishments } from '#/database/tables.ts';
+import { anyContaining } from '#/database/search.ts';
+import { cuisines, establishments, neighborhoods } from '#/database/tables.ts';
 import { EstablishmentType } from '#types/graphql.ts';
 
 import resolvers, { type EstablishmentSource } from '../Establishment.ts';
@@ -12,6 +13,7 @@ const { db, geocodePlace } = vi.hoisted(() => {
     create: vi.fn(),
     deleteMany: vi.fn(),
     find: vi.fn(),
+    query: vi.fn(),
     update: vi.fn(),
   };
   return {
@@ -87,8 +89,12 @@ describe('createEstablishment', () => {
     db.find.mockResolvedValue(establishment());
     geocodePlace.mockResolvedValue(null);
 
-    const input = { type: EstablishmentType.Bar, title: 'Lucali' };
+    const input = { type: EstablishmentType.Bar, title: 'Lucali', cuisine: '', neighborhood: '  ' };
     await expect(createEstablishment({}, { input })).resolves.toEqual(establishment());
+    expect(db.create).toHaveBeenCalledWith(
+      establishments,
+      expect.objectContaining({ cuisineId: null, neighborhoodId: null })
+    );
     expect(db.update).not.toHaveBeenCalled();
   });
 });
@@ -123,6 +129,34 @@ describe('updateEstablishment', () => {
     expect(saved).toMatchObject({ latitude: null, longitude: null });
   });
 
+  it('drops the old city, state and ZIP when the street address is cleared for a fresh lookup', async () => {
+    db.find.mockResolvedValue(located);
+    const westVillage = {
+      streetAddress: '7 Carmine St',
+      city: 'New York',
+      state: 'NY',
+      postalCode: '10014',
+      latitude: 40.7306,
+      longitude: -74.0021,
+    };
+    geocodePlace.mockResolvedValue(westVillage);
+
+    const saved = await updateEstablishment(
+      {},
+      { id: 'r1', input: { ...ADDRESS, streetAddress: '' } }
+    );
+
+    expect(geocodePlace).toHaveBeenCalledWith(
+      expect.objectContaining({
+        streetAddress: null,
+        city: null,
+        state: null,
+        postalCode: null,
+      })
+    );
+    expect(saved).toMatchObject(westVillage);
+  });
+
   it("turns down an establishment that isn't there", async () => {
     db.find.mockResolvedValue(null);
 
@@ -142,7 +176,7 @@ describe('removeCuisine', () => {
 
     await expect(removeCuisine({}, { ids: ['c1'] })).rejects.toMatchObject({
       message:
-        "A cuisine that a restaurant or bar has can't be deleted. Pick another for it first.",
+        "A cuisine that a restaurant or bar has can't be deleted. Pick another for it, or clear it, first.",
     });
     expect(db.count).toHaveBeenCalledWith(establishments, { where: inList('cuisineId', ['c1']) });
     expect(db.deleteMany).not.toHaveBeenCalled();
@@ -153,5 +187,39 @@ describe('removeCuisine', () => {
 
     await expect(removeCuisine({}, { ids: ['c1'] })).resolves.toBeTruthy();
     expect(db.deleteMany).toHaveBeenCalledWith(cuisines, { where: inList('id', ['c1']) });
+  });
+});
+
+describe('establishments', () => {
+  it('searches by cuisine and neighborhood as well as title and address', async () => {
+    const establishmentsQuery = {
+      where: vi.fn().mockReturnThis(),
+      with: vi.fn().mockReturnThis(),
+      orderBy: vi.fn().mockReturnThis(),
+      count: vi.fn().mockResolvedValue(1),
+      offset: vi.fn().mockReturnThis(),
+      limit: vi.fn().mockReturnThis(),
+      all: vi.fn().mockResolvedValue([establishment()]),
+    };
+    const termQuery = (ids: string[]) => ({
+      where: vi.fn().mockReturnThis(),
+      select: vi.fn().mockReturnThis(),
+      all: vi.fn().mockResolvedValue(ids.map((id) => ({ id }))),
+    });
+    db.query.mockImplementation((table) => {
+      if (table === cuisines) return termQuery(['c1']);
+      if (table === neighborhoods) return termQuery(['n1']);
+      return establishmentsQuery;
+    });
+
+    await resolvers.Query.establishments({}, { search: 'Pizza' });
+
+    expect(establishmentsQuery.where).toHaveBeenCalledWith(
+      or(
+        anyContaining('Pizza', ['title', 'slug', 'streetAddress', 'city', 'state', 'postalCode']),
+        inList('cuisineId', ['c1']),
+        inList('neighborhoodId', ['n1'])
+      )
+    );
   });
 });

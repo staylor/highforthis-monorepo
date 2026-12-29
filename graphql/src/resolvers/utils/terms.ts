@@ -59,7 +59,7 @@ export function termResolvers(
     async remove(ids: string[]) {
       if (ids.length && (await db.count(establishments, { where: inList(column, ids) }))) {
         throw badInput(
-          `A ${kind} that a restaurant or bar has can't be deleted. Pick another for it first.`
+          `A ${kind} that a restaurant or bar has can't be deleted. Pick another for it, or clear it, first.`
         );
       }
       return removeRows(terms, ids);

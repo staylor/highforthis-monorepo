@@ -164,6 +164,9 @@ describe('admin establishments', () => {
     const response = await post('/admin/establishment/cuisine', 'intent=delete&ids=c1');
     const location = new URL(response.headers.get('location') ?? '');
     const html = await (await get(location.pathname + location.search)).text();
-    assert.match(html, /Couldn't delete the cuisine: a restaurant or bar has it\./);
+    assert.match(
+      html,
+      /Couldn't delete the cuisine: a restaurant or bar has it\. Pick another cuisine, or clear it, there first\./
+    );
   });
 });

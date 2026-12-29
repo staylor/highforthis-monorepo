@@ -73,6 +73,7 @@ describe('geocodePlace', () => {
     expect(requests[0].searchParams.get('address')).toBe(
       'Ryman Auditorium, 116 Rep. John Lewis Way N, Nashville, TN 37219'
     );
+    expect(requests[0].searchParams.has('bounds')).toBe(false);
   });
 
   it('fills in the parts of the address the venue left empty', async () => {
@@ -88,7 +89,7 @@ describe('geocodePlace', () => {
     });
   });
 
-  it('finds a place by its neighborhood when it has no street address', async () => {
+  it('uses the neighborhood until both street address and city are known, biasing to New York without a city or region', async () => {
     const requests = brooklynSteel();
     const place = { name: 'Brooklyn Steel', neighborhood: 'East Williamsburg' };
 
@@ -99,10 +100,13 @@ describe('geocodePlace', () => {
       postalCode: '11222',
     });
     await geocodePlace({ ...place, streetAddress: '319 Frost St' });
+    await geocodePlace({ ...place, streetAddress: '319 Frost St', city: 'Brooklyn' });
     expect(requests.map((url) => url.searchParams.get('address'))).toEqual([
       'Brooklyn Steel, East Williamsburg',
-      'Brooklyn Steel, 319 Frost St',
+      'Brooklyn Steel, 319 Frost St, East Williamsburg',
+      'Brooklyn Steel, 319 Frost St, Brooklyn',
     ]);
+    expect(requests.map((url) => url.searchParams.has('bounds'))).toEqual([true, true, false]);
   });
 
   it('takes the city from the borough when Google has no town', async () => {
@@ -131,6 +135,9 @@ describe('geocodePlace', () => {
     const requests = respond({ status: 'OK', results: [] });
 
     await expect(geocodePlace({ name: 'Somewhere' })).resolves.toBeNull();
+    await expect(
+      geocodePlace({ name: 'Somewhere', streetAddress: '   ', neighborhood: '  ', city: ' ' })
+    ).resolves.toBeNull();
     env.GOOGLE_MAPS_GEOLOCATION_API_KEY = undefined;
     await expect(geocodePlace(RYMAN)).resolves.toBeNull();
     expect(requests).toHaveLength(0);

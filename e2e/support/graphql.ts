@@ -96,6 +96,17 @@ interface Artist extends Entity {
   featuredMedia: { id: string }[] | null;
 }
 
+interface Establishment {
+  id: string;
+  type: string;
+  title: string;
+  slug: string;
+  city: string | null;
+  website: string | null;
+  cuisine: Entity | null;
+  neighborhood: Entity | null;
+}
+
 export class GraphQL {
   constructor(
     private readonly request: APIRequestContext,
@@ -359,74 +370,115 @@ export class GraphQL {
     return user;
   }
 
+  async establishment(id: string) {
+    const { establishment } = await this.query<{ establishment: Establishment | null }>(
+      `query ($id: String!) {
+        establishment(id: $id) {
+          id
+          type
+          title
+          slug
+          city
+          website
+          cuisine { id name }
+          neighborhood { id name }
+        }
+      }`,
+      { id }
+    );
+    return establishment;
+  }
+
   /**
-   * Removes the posts, shows, venues, artists, users, podcasts and videos whose title or name
-   * starts with `prefix`.
-   * Shows go first, since a venue can't be removed while a show is at it. Passkeys named with
-   * `prefix` go too, and with `unnamedPasskeys`, those added without a name.
+   * Removes the records whose title or name starts with `prefix`.
+   * Records that hold on to another go before it: shows before venues, and establishments before
+   * cuisines and neighborhoods. Passkeys named with `prefix` go too, and with `unnamedPasskeys`,
+   * those added without a name.
    */
   async removeMatching(prefix: string, { unnamedPasskeys = false } = {}) {
-    const found = await this.query<{
-      posts: Connection<Pick<Post, 'id' | 'title'>>;
-      shows: Connection<Pick<Show, 'id' | 'title' | 'venue'>>;
-      venues: Connection<Entity>;
-      artists: Connection<Entity>;
-      users: Connection<Pick<User, 'id' | 'name'>>;
-      podcasts: Connection<Pick<Podcast, 'id' | 'title'>>;
-      videos: Connection<Pick<Video, 'id' | 'title'>>;
-      establishments: Connection<{ id: string; title: string }>;
-      cuisines: Connection<Entity>;
-      neighborhoods: Connection<Entity>;
-    }>(
-      `query ($search: String) {
-        posts(search: $search, first: 500) { count edges { node { id title } } }
-        shows(search: $search, first: 500) { count edges { node { id title venue { name } } } }
-        venues(search: $search, first: 500) { count edges { node { id name } } }
-        artists(search: $search, first: 500) { count edges { node { id name } } }
-        users(search: $search, first: 500) { count edges { node { id name } } }
-        podcasts(search: $search, first: 500) { count edges { node { id title } } }
-        videos(search: $search, first: 500) { count edges { node { id title } } }
-        establishments(search: $search, first: 500) { count edges { node { id title } } }
-        cuisines(search: $search, first: 500) { count edges { node { id name } } }
-        neighborhoods(search: $search, first: 500) { count edges { node { id name } } }
-      }`,
-      { search: prefix }
-    );
-    const ids = <T extends { id: string }>(
-      connection: Connection<T>,
+    const target = <T extends { id: string }>(
+      field: string,
+      selection: string,
+      mutation: string,
       matches: (node: T) => boolean
-    ) =>
-      connection.edges
-        .map(({ node }) => node)
-        .filter(matches)
-        .map(({ id }) => id);
+    ) => ({
+      field,
+      selection,
+      mutation,
+      ids: (connection: Connection<unknown>) =>
+        (connection as Connection<T>).edges
+          .map(({ node }) => node)
+          .filter(matches)
+          .map(({ id }) => id),
+    });
 
-    const removals: [string, string[]][] = [
-      [
+    const targets = [
+      target<Pick<Show, 'id' | 'title' | 'venue'>>(
+        'shows',
+        'id title venue { name }',
         'removeShow',
-        ids(
-          found.shows,
-          (show) => Boolean(show.title?.startsWith(prefix)) || show.venue.name.startsWith(prefix)
-        ),
-      ],
-      ['removeVenue', ids(found.venues, (venue) => venue.name.startsWith(prefix))],
-      ['removeArtist', ids(found.artists, (artist) => artist.name.startsWith(prefix))],
-      ['removePost', ids(found.posts, (post) => post.title.startsWith(prefix))],
-      ['removeUser', ids(found.users, (user) => Boolean(user.name?.startsWith(prefix)))],
-      ['removePodcast', ids(found.podcasts, (podcast) => podcast.title.startsWith(prefix))],
-      ['removeVideo', ids(found.videos, (video) => video.title.startsWith(prefix))],
+        (show) => Boolean(show.title?.startsWith(prefix)) || show.venue.name.startsWith(prefix)
+      ),
+      target<Entity>('venues', 'id name', 'removeVenue', (venue) => venue.name.startsWith(prefix)),
+      target<Entity>('artists', 'id name', 'removeArtist', (artist) =>
+        artist.name.startsWith(prefix)
+      ),
+      target<Pick<Post, 'id' | 'title'>>('posts', 'id title', 'removePost', (post) =>
+        post.title.startsWith(prefix)
+      ),
+      target<Pick<User, 'id' | 'name'>>('users', 'id name', 'removeUser', (user) =>
+        Boolean(user.name?.startsWith(prefix))
+      ),
+      target<Pick<Podcast, 'id' | 'title'>>('podcasts', 'id title', 'removePodcast', (podcast) =>
+        podcast.title.startsWith(prefix)
+      ),
+      target<Pick<Video, 'id' | 'title'>>('videos', 'id title', 'removeVideo', (video) =>
+        video.title.startsWith(prefix)
+      ),
       // The establishments go first, as what one has can't be deleted
-      [
+      target<Pick<Establishment, 'id' | 'title' | 'cuisine' | 'neighborhood'>>(
+        'establishments',
+        'id title cuisine { name } neighborhood { name }',
         'removeEstablishment',
-        ids(found.establishments, (establishment) => establishment.title.startsWith(prefix)),
-      ],
-      ['removeCuisine', ids(found.cuisines, (cuisine) => cuisine.name.startsWith(prefix))],
-      [
-        'removeNeighborhood',
-        ids(found.neighborhoods, (neighborhood) => neighborhood.name.startsWith(prefix)),
-      ],
+        (establishment) =>
+          establishment.title.startsWith(prefix) ||
+          Boolean(establishment.cuisine?.name.startsWith(prefix)) ||
+          Boolean(establishment.neighborhood?.name.startsWith(prefix))
+      ),
+      target<Entity>('cuisines', 'id name', 'removeCuisine', (cuisine) =>
+        cuisine.name.startsWith(prefix)
+      ),
+      target<Entity>('neighborhoods', 'id name', 'removeNeighborhood', (neighborhood) =>
+        neighborhood.name.startsWith(prefix)
+      ),
     ];
-    for (const [mutation, removing] of removals) {
+
+    // GraphQL caps how many root and paged fields one operation can ask for, so the search runs in
+    // batches under the limit no matter how many kinds of records are added here
+    const batchSize = 8;
+    const batches: (typeof targets)[] = [];
+    for (let i = 0; i < targets.length; i += batchSize) {
+      batches.push(targets.slice(i, i + batchSize));
+    }
+    const results = await Promise.all(
+      batches.map((batch) =>
+        this.query<Record<string, Connection<unknown>>>(
+          `query ($search: String) {
+            ${batch
+              .map(
+                ({ field, selection }) =>
+                  `${field}(search: $search, first: 500) { count edges { node { ${selection} } } }`
+              )
+              .join('\n')}
+          }`,
+          { search: prefix }
+        )
+      )
+    );
+    const found: Record<string, Connection<unknown>> = Object.assign({}, ...results);
+
+    for (const { field, mutation, ids } of targets) {
+      const removing = ids(found[field]);
       if (removing.length === 0) {
         continue;
       }

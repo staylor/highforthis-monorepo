@@ -1,9 +1,10 @@
 import { expect, test } from '../support/test.ts';
-import { deleteRow, field } from '../support/ui.ts';
+import { addedId, deleteRow, field } from '../support/ui.ts';
 
 test('adds an establishment with a new cuisine and neighborhood, edits it and deletes it', async ({
   page,
   prefix,
+  graphql,
 }) => {
   const cuisine = `${prefix} Pizza`;
   const neighborhood = `${prefix} Carroll Gardens`;
@@ -26,6 +27,8 @@ test('adds an establishment with a new cuisine and neighborhood, edits it and de
   await field(page, 'Street Address').fill('575 Henry St');
   await page.getByRole('button', { name: 'Add Establishment' }).click();
   await expect(page.getByRole('heading', { name: 'Edit Establishment' })).toBeVisible();
+  await expect(page.getByText('Establishment updated.')).toBeVisible();
+  const id = await addedId(page, 'establishment');
   await expect(field(page, 'Slug')).toHaveValue(/lucali$/);
   await expect(field(page, 'Cuisine').locator('option:checked')).toHaveText(cuisine);
 
@@ -35,13 +38,12 @@ test('adds an establishment with a new cuisine and neighborhood, edits it and de
   await field(page, 'Website').fill('https://www.lucali.com/');
   await field(page, 'Neighborhood').selectOption('');
   await page.getByRole('button', { name: 'Update Establishment' }).click();
-  await expect(async () => {
-    await page.goto(`/admin/establishment?search=${encodeURIComponent(prefix)}`);
-    await expect(page.getByRole('row').filter({ hasText: title })).toContainText('Brooklyn', {
-      timeout: 500,
-    });
-  }).toPass();
+  // The message is already showing from the add, so wait for the save itself
+  await expect.poll(async () => (await graphql.establishment(id))?.city).toBe('Brooklyn');
+
+  await page.goto(`/admin/establishment?search=${encodeURIComponent(cuisine)}`);
   const row = page.getByRole('row').filter({ hasText: title });
+  await expect(row).toContainText('Brooklyn');
   await expect(row).toContainText('Bar');
   await expect(row.getByRole('link', { name: 'https://www.lucali.com/' })).toBeVisible();
   await expect(row).toContainText(cuisine);
