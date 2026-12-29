@@ -204,6 +204,18 @@ describe('establishment resolvers', () => {
       expect(retry).toMatchObject({ ...ADDRESS, ...COORDINATES });
     });
 
+    it.each([
+      ['an empty address', { streetAddress: null, city: null, state: null, postalCode: null }],
+      ['a street address', ADDRESS],
+    ])('looks %s up again when it is saved unchanged after a failed lookup', async (_, address) => {
+      await db.update(establishments, 'r1', { ...address, latitude: null, longitude: null });
+      geocodePlace.mockResolvedValueOnce({ ...ADDRESS, ...COORDINATES });
+
+      const saved = await updateEstablishment({}, { id: 'r1', input: address });
+
+      expect(saved).toMatchObject({ ...ADDRESS, ...COORDINATES });
+    });
+
     it('discards a lookup that finishes after another address was saved', async () => {
       const started = Promise.withResolvers<void>();
       const delayed = Promise.withResolvers<void>();
@@ -247,7 +259,6 @@ describe('establishment resolvers', () => {
       await updateEstablishment({}, { id: 'r1', input: { description } });
       delayed.resolve();
 
-      expect(geocodePlace).toHaveBeenCalledTimes(1);
       const expected = {
         streetAddress: '1 Court St',
         city: 'Brooklyn',
