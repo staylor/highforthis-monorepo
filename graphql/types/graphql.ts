@@ -178,6 +178,7 @@ export type CreateCuisineInput = {
 export type CreateEstablishmentInput = {
   city?: InputMaybe<Scalars['String']['input']>;
   cuisine?: InputMaybe<Scalars['String']['input']>;
+  description?: InputMaybe<Scalars['String']['input']>;
   neighborhood?: InputMaybe<Scalars['String']['input']>;
   postalCode?: InputMaybe<Scalars['String']['input']>;
   state?: InputMaybe<Scalars['String']['input']>;
@@ -353,6 +354,7 @@ export type Establishment = {
   address?: Maybe<Scalars['String']['output']>;
   city?: Maybe<Scalars['String']['output']>;
   cuisine?: Maybe<Cuisine>;
+  description?: Maybe<Scalars['String']['output']>;
   id: Scalars['String']['output'];
   neighborhood?: Maybe<Neighborhood>;
   postalCode?: Maybe<Scalars['String']['output']>;
@@ -1243,6 +1245,7 @@ export type UpdateCuisineInput = {
 export type UpdateEstablishmentInput = {
   city?: InputMaybe<Scalars['String']['input']>;
   cuisine?: InputMaybe<Scalars['String']['input']>;
+  description?: InputMaybe<Scalars['String']['input']>;
   neighborhood?: InputMaybe<Scalars['String']['input']>;
   postalCode?: InputMaybe<Scalars['String']['input']>;
   slug?: InputMaybe<Scalars['String']['input']>;
@@ -2041,6 +2044,7 @@ export type EstablishmentResolvers<
   address?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   city?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   cuisine?: Resolver<Maybe<ResolversTypes['Cuisine']>, ParentType, ContextType>;
+  description?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   id?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   neighborhood?: Resolver<Maybe<ResolversTypes['Neighborhood']>, ParentType, ContextType>;
   postalCode?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;

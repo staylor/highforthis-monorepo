@@ -374,6 +374,7 @@ export const establishments = table({
     type: c.text() as ColumnBuilder<'BAR' | 'RESTAURANT'>,
     title: c.text(),
     slug: c.text(),
+    description: c.text().nullable(),
     streetAddress: c.text().nullable(),
     city: c.text().nullable(),
     state: c.text().nullable(),

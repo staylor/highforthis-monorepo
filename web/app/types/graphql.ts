@@ -42,6 +42,7 @@ export type CreateCuisineInput = {
 export type CreateEstablishmentInput = {
   city?: string | null | undefined;
   cuisine?: string | null | undefined;
+  description?: string | null | undefined;
   neighborhood?: string | null | undefined;
   postalCode?: string | null | undefined;
   state?: string | null | undefined;
@@ -271,6 +272,7 @@ export type UpdateCuisineInput = {
 export type UpdateEstablishmentInput = {
   city?: string | null | undefined;
   cuisine?: string | null | undefined;
+  description?: string | null | undefined;
   neighborhood?: string | null | undefined;
   postalCode?: string | null | undefined;
   slug?: string | null | undefined;
@@ -472,7 +474,7 @@ export type EstablishmentEditQueryVariables = Exact<{
 }>;
 
 
-export type EstablishmentEditQuery = { establishment: { id: string, city: string | null, postalCode: string | null, slug: string, state: string | null, streetAddress: string | null, title: string, type: Types.EstablishmentType, updatedAt: number, website: string | null, cuisine: { id: string } | null, neighborhood: { id: string } | null } | null, cuisines: { edges: Array<{ cursor: string, node: { id: string, name: string } }>, pageInfo: { hasNextPage: boolean | null } } | null, neighborhoods: { edges: Array<{ cursor: string, node: { id: string, name: string } }>, pageInfo: { hasNextPage: boolean | null } } | null };
+export type EstablishmentEditQuery = { establishment: { id: string, city: string | null, description: string | null, postalCode: string | null, slug: string, state: string | null, streetAddress: string | null, title: string, type: Types.EstablishmentType, updatedAt: number, website: string | null, cuisine: { id: string } | null, neighborhood: { id: string } | null } | null, cuisines: { edges: Array<{ cursor: string, node: { id: string, name: string } }>, pageInfo: { hasNextPage: boolean | null } } | null, neighborhoods: { edges: Array<{ cursor: string, node: { id: string, name: string } }>, pageInfo: { hasNextPage: boolean | null } } | null };
 
 export type CreateEstablishmentMutationVariables = Exact<{
   input: Types.CreateEstablishmentInput;

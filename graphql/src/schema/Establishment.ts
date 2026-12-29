@@ -43,6 +43,7 @@ const Establishment = `#graphql
     type: EstablishmentType!
     title: String!
     slug: String!
+    description: String
     address: String
     streetAddress: String
     city: String
@@ -88,6 +89,7 @@ const Establishment = `#graphql
   input CreateEstablishmentInput {
     type: EstablishmentType!
     title: String!
+    description: String
     streetAddress: String
     city: String
     state: String
@@ -101,6 +103,7 @@ const Establishment = `#graphql
     type: EstablishmentType
     title: String
     slug: String
+    description: String
     streetAddress: String
     city: String
     state: String

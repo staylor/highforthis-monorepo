@@ -62,6 +62,7 @@ function establishmentFields(
     { label: t('establishments.title'), prop: 'title', required: true },
     // The slug comes from the title when the establishment is added
     ...(edit ? [{ label: t('entity.slug'), prop: 'slug', required: true }] : []),
+    { label: t('entity.description'), prop: 'description', type: 'textarea' },
     {
       label: t('establishments.cuisine'),
       prop: 'cuisine',

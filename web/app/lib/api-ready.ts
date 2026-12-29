@@ -11,7 +11,7 @@ import { graphqlFetch } from './graphql.ts';
 export const newFields = `{
   __typename
   establishments(type: BAR) @skip(if: true) { count }
-  establishment(id: "") @skip(if: true) { updatedAt website }
+  establishment(id: "") @skip(if: true) { description updatedAt website }
   cuisines @skip(if: true) { count }
   cuisine(id: "") @skip(if: true) { id }
   neighborhoods @skip(if: true) { count }

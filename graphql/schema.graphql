@@ -126,6 +126,7 @@ input CreateCuisineInput {
 input CreateEstablishmentInput {
   city: String
   cuisine: String
+  description: String
   neighborhood: String
   postalCode: String
   state: String
@@ -283,6 +284,7 @@ type Establishment {
   address: String
   city: String
   cuisine: Cuisine
+  description: String
   id: String!
   neighborhood: Neighborhood
   postalCode: String
@@ -796,6 +798,7 @@ input UpdateCuisineInput {
 input UpdateEstablishmentInput {
   city: String
   cuisine: String
+  description: String
   neighborhood: String
   postalCode: String
   slug: String
