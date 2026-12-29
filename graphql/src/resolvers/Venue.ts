@@ -18,7 +18,7 @@ import { ADDRESS_FIELDS, geocodePlace } from '#/geocode.ts';
 import { mapPreviewPath, prepareVenueMaps } from '#/jobs/venue-maps.ts';
 import type { Resolvers } from '#types/graphql.ts';
 
-import { formatAddress } from './utils/address.ts';
+import { formatAddress, pointCoordinates } from './utils/address.ts';
 import { parseConnection } from './utils/collection.ts';
 import {
   addList,
@@ -55,10 +55,7 @@ const loadVenueMedia = batchManyBy('venueId', (ids: string[]) =>
 const resolvers = {
   Venue: {
     address: formatAddress,
-    coordinates(venue) {
-      if (venue.latitude === null && venue.longitude === null) return null;
-      return { latitude: venue.latitude, longitude: venue.longitude };
-    },
+    coordinates: pointCoordinates,
     mapPreviewPath,
     excludeFromSearch: requireAdmin((venue) => venue.excludeFromSearch),
     featuredMedia(venue) {

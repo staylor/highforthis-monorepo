@@ -103,6 +103,7 @@ interface Establishment {
   slug: string;
   description: string | null;
   city: string | null;
+  coordinates: { latitude: number | null; longitude: number | null } | null;
   website: string | null;
   cuisine: Entity | null;
   neighborhood: Entity | null;
@@ -381,6 +382,7 @@ export class GraphQL {
           slug
           description
           city
+          coordinates { latitude longitude }
           website
           cuisine { id name }
           neighborhood { id name }

@@ -37,6 +37,8 @@ test('adds an establishment with a new cuisine and neighborhood, edits it and de
   await field(page, 'Type').selectOption({ label: 'Bar' });
   await field(page, 'Description').fill('Candlelit pies.');
   await field(page, 'City').fill('  Brooklyn  ');
+  await field(page, 'Latitude').fill('40.6818');
+  await field(page, 'Longitude').fill('-74.0003');
   await field(page, 'Website').fill('https://www.lucali.com/');
   await field(page, 'Neighborhood').selectOption('');
   await page.getByRole('button', { name: 'Update Establishment' }).click();
@@ -45,6 +47,7 @@ test('adds an establishment with a new cuisine and neighborhood, edits it and de
   expect(await graphql.establishment(id)).toMatchObject({
     city: 'Brooklyn',
     description: 'Candlelit pies.',
+    coordinates: { latitude: 40.6818, longitude: -74.0003 },
   });
 
   await page.goto(`/admin/establishment?search=${encodeURIComponent(cuisine)}`);

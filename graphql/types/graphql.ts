@@ -177,6 +177,7 @@ export type CreateCuisineInput = {
 
 export type CreateEstablishmentInput = {
   city?: InputMaybe<Scalars['String']['input']>;
+  coordinates?: InputMaybe<EstablishmentCoordinatesInput>;
   cuisine?: InputMaybe<Scalars['String']['input']>;
   description?: InputMaybe<Scalars['String']['input']>;
   neighborhood?: InputMaybe<Scalars['String']['input']>;
@@ -353,6 +354,7 @@ export type Establishment = {
   __typename?: 'Establishment';
   address?: Maybe<Scalars['String']['output']>;
   city?: Maybe<Scalars['String']['output']>;
+  coordinates?: Maybe<EstablishmentCoordinates>;
   cuisine?: Maybe<Cuisine>;
   description?: Maybe<Scalars['String']['output']>;
   id: Scalars['String']['output'];
@@ -372,6 +374,17 @@ export type EstablishmentConnection = {
   count: Scalars['Int']['output'];
   edges: Array<EstablishmentEdge>;
   pageInfo: PageInfo;
+};
+
+export type EstablishmentCoordinates = {
+  __typename?: 'EstablishmentCoordinates';
+  latitude?: Maybe<Scalars['Float']['output']>;
+  longitude?: Maybe<Scalars['Float']['output']>;
+};
+
+export type EstablishmentCoordinatesInput = {
+  latitude?: InputMaybe<Scalars['Float']['input']>;
+  longitude?: InputMaybe<Scalars['Float']['input']>;
 };
 
 export type EstablishmentEdge = {
@@ -1244,6 +1257,7 @@ export type UpdateCuisineInput = {
 
 export type UpdateEstablishmentInput = {
   city?: InputMaybe<Scalars['String']['input']>;
+  coordinates?: InputMaybe<EstablishmentCoordinatesInput>;
   cuisine?: InputMaybe<Scalars['String']['input']>;
   description?: InputMaybe<Scalars['String']['input']>;
   neighborhood?: InputMaybe<Scalars['String']['input']>;
@@ -1597,6 +1611,8 @@ export type ResolversTypes = {
   EntityArg: EntityArg;
   Establishment: ResolverTypeWrapper<EstablishmentSource>;
   EstablishmentConnection: ResolverTypeWrapper<Connection<EstablishmentSource>>;
+  EstablishmentCoordinates: ResolverTypeWrapper<EstablishmentCoordinates>;
+  EstablishmentCoordinatesInput: EstablishmentCoordinatesInput;
   EstablishmentEdge: ResolverTypeWrapper<
     Omit<EstablishmentEdge, 'node'> & { node: ResolversTypes['Establishment'] }
   >;
@@ -1732,6 +1748,8 @@ export type ResolversParentTypes = {
   EntityArg: EntityArg;
   Establishment: EstablishmentSource;
   EstablishmentConnection: Connection<EstablishmentSource>;
+  EstablishmentCoordinates: EstablishmentCoordinates;
+  EstablishmentCoordinatesInput: EstablishmentCoordinatesInput;
   EstablishmentEdge: Omit<EstablishmentEdge, 'node'> & {
     node: ResolversParentTypes['Establishment'];
   };
@@ -2043,6 +2061,11 @@ export type EstablishmentResolvers<
 > = {
   address?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   city?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  coordinates?: Resolver<
+    Maybe<ResolversTypes['EstablishmentCoordinates']>,
+    ParentType,
+    ContextType
+  >;
   cuisine?: Resolver<Maybe<ResolversTypes['Cuisine']>, ParentType, ContextType>;
   description?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   id?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
@@ -2065,6 +2088,15 @@ export type EstablishmentConnectionResolvers<
   count?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   edges?: Resolver<Array<ResolversTypes['EstablishmentEdge']>, ParentType, ContextType>;
   pageInfo?: Resolver<ResolversTypes['PageInfo'], ParentType, ContextType>;
+};
+
+export type EstablishmentCoordinatesResolvers<
+  ContextType = AppContext,
+  ParentType extends ResolversParentTypes['EstablishmentCoordinates'] =
+    ResolversParentTypes['EstablishmentCoordinates'],
+> = {
+  latitude?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
+  longitude?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
 };
 
 export type EstablishmentEdgeResolvers<
@@ -3106,6 +3138,7 @@ export type Resolvers<ContextType = AppContext> = {
   ElementNodeType?: ElementNodeTypeResolvers<ContextType>;
   Establishment?: EstablishmentResolvers<ContextType>;
   EstablishmentConnection?: EstablishmentConnectionResolvers<ContextType>;
+  EstablishmentCoordinates?: EstablishmentCoordinatesResolvers<ContextType>;
   EstablishmentEdge?: EstablishmentEdgeResolvers<ContextType>;
   HeadingNode?: HeadingNodeResolvers<ContextType>;
   ImageNode?: ImageNodeResolvers<ContextType>;

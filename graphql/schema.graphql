@@ -125,6 +125,7 @@ input CreateCuisineInput {
 
 input CreateEstablishmentInput {
   city: String
+  coordinates: EstablishmentCoordinatesInput
   cuisine: String
   description: String
   neighborhood: String
@@ -283,6 +284,7 @@ input EntityArg {
 type Establishment {
   address: String
   city: String
+  coordinates: EstablishmentCoordinates
   cuisine: Cuisine
   description: String
   id: String!
@@ -301,6 +303,16 @@ type EstablishmentConnection {
   count: Int!
   edges: [EstablishmentEdge!]!
   pageInfo: PageInfo!
+}
+
+type EstablishmentCoordinates {
+  latitude: Float
+  longitude: Float
+}
+
+input EstablishmentCoordinatesInput {
+  latitude: Float
+  longitude: Float
 }
 
 type EstablishmentEdge {
@@ -797,6 +809,7 @@ input UpdateCuisineInput {
 
 input UpdateEstablishmentInput {
   city: String
+  coordinates: EstablishmentCoordinatesInput
   cuisine: String
   description: String
   neighborhood: String

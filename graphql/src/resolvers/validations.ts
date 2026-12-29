@@ -111,6 +111,11 @@ export const updateTermSchema = z.object({
   slug: z.string().min(1).optional(),
 });
 
+const coordinatesInput = z.object({
+  latitude: z.number().nullish(),
+  longitude: z.number().nullish(),
+});
+
 // An optional ID, where an empty value clears what was picked
 const optionalId = z
   .string()
@@ -122,6 +127,7 @@ const establishmentType = z.enum(['BAR', 'RESTAURANT']);
 
 export const createEstablishmentSchema = z.object({
   city: z.string().nullish(),
+  coordinates: coordinatesInput.nullish(),
   cuisine: optionalId,
   description: z.string().nullish(),
   neighborhood: optionalId,
@@ -226,11 +232,6 @@ export const updateUserSchema = z.object({
 
 // --- Venue ---
 
-const venueCoordinatesInput = z.object({
-  latitude: z.number().nullish(),
-  longitude: z.number().nullish(),
-});
-
 // An empty form field clears the listings page
 const listingsUrl = z
   .union([
@@ -244,7 +245,7 @@ const listingsUrl = z
 export const createVenueSchema = z.object({
   capacity: z.string().nullish(),
   city: z.string().nullish(),
-  coordinates: venueCoordinatesInput.nullish(),
+  coordinates: coordinatesInput.nullish(),
   description: z.string().nullish(),
   excludeFromSearch: z.boolean().optional(),
   featuredMedia: z.array(z.string()).nullish(),
@@ -260,7 +261,7 @@ export const createVenueSchema = z.object({
 export const updateVenueSchema = z.object({
   capacity: z.string().nullish(),
   city: z.string().nullish(),
-  coordinates: venueCoordinatesInput.nullish(),
+  coordinates: coordinatesInput.nullish(),
   description: z.string().nullish(),
   excludeFromSearch: z.boolean().optional(),
   featuredMedia: z.array(z.string()).nullish(),

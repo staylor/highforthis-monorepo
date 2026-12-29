@@ -15,7 +15,7 @@ import {
 import { ADDRESS_FIELDS, geocodePlace } from '#/geocode.ts';
 import type { Resolvers } from '#types/graphql.ts';
 
-import { formatAddress } from './utils/address.ts';
+import { formatAddress, pointCoordinates } from './utils/address.ts';
 import { parseConnection } from './utils/collection.ts';
 import { badInput, parseInput, removeRows, timestampResolver, updateRow } from './utils/helpers.ts';
 import { termResolvers } from './utils/terms.ts';
@@ -44,6 +44,20 @@ function cleanAddress(
     }
   }
   return cleaned;
+}
+
+/**
+ * The coordinates an input sets: a pair that was entered, or none, which has the address looked up.
+ * Undefined when it leaves them to the address.
+ */
+function enteredCoordinates(
+  coordinates: { latitude?: number | null; longitude?: number | null } | null | undefined
+) {
+  if (coordinates === undefined) return undefined;
+  const { latitude = null, longitude = null } = coordinates ?? {};
+  return latitude === null || longitude === null
+    ? { latitude: null, longitude: null }
+    : { latitude, longitude };
 }
 
 /**
@@ -108,6 +122,7 @@ async function locate(
 const resolvers = {
   Establishment: {
     address: formatAddress,
+    coordinates: pointCoordinates,
     updatedAt: timestampResolver('updatedAt'),
   },
   Query: {
@@ -166,7 +181,10 @@ const resolvers = {
     removeNeighborhood: (_, { ids }) => neighborhoodTerms.remove(ids),
 
     async createEstablishment(_, { input }) {
-      const { cuisine, neighborhood, ...data } = parseInput(createEstablishmentSchema, input);
+      const { cuisine, neighborhood, coordinates, ...data } = parseInput(
+        createEstablishmentSchema,
+        input
+      );
       const address = cleanAddress(data);
       const id = newId();
       await db.transaction(async (tx) => {
@@ -174,6 +192,7 @@ const resolvers = {
         await tx.create(establishments, {
           ...data,
           ...address,
+          ...enteredCoordinates(coordinates),
           id,
           slug,
           cuisineId: cuisine,
@@ -185,11 +204,16 @@ const resolvers = {
     },
 
     async updateEstablishment(_, { id, input }) {
-      const { cuisine, neighborhood, ...data } = parseInput(updateEstablishmentSchema, input);
+      const { cuisine, neighborhood, coordinates, ...data } = parseInput(
+        updateEstablishmentSchema,
+        input
+      );
       const before = await db.find(establishments, id);
       if (!before) throw badInput('Record not found');
       const address = cleanAddress(data);
-      // The coordinates are the address's, so another address is looked up again
+      const entered = enteredCoordinates(coordinates);
+      // Unless they were entered, the coordinates are the address's, so another address is looked
+      // up again
       const moved = ADDRESS_FIELDS.some(
         (field) => address[field] !== undefined && address[field] !== before[field]
       );
@@ -201,6 +225,7 @@ const resolvers = {
             ...data,
             ...address,
             ...(moved && { latitude: null, longitude: null }),
+            ...entered,
             cuisineId: cuisine,
             neighborhoodId: neighborhood,
           },
@@ -212,6 +237,7 @@ const resolvers = {
       // old locality, saving again tries a failed lookup again.
       if (
         !moved &&
+        !entered &&
         !establishment.streetAddress &&
         ADDRESS_FIELDS.some((field) => establishment[field]) &&
         establishment.title === before.title &&

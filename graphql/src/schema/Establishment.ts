@@ -38,6 +38,11 @@ const Establishment = `#graphql
     RESTAURANT
   }
 
+  type EstablishmentCoordinates {
+    latitude: Float
+    longitude: Float
+  }
+
   type Establishment {
     id: String!
     type: EstablishmentType!
@@ -49,6 +54,7 @@ const Establishment = `#graphql
     city: String
     state: String
     postalCode: String
+    coordinates: EstablishmentCoordinates
     website: String
     cuisine: Cuisine
     neighborhood: Neighborhood
@@ -85,6 +91,12 @@ const Establishment = `#graphql
     slug: String
   }
 
+  # A pair to save, which isn't looked up. Without both, the address is looked up instead.
+  input EstablishmentCoordinatesInput {
+    latitude: Float
+    longitude: Float
+  }
+
   # The cuisine and the neighborhood are IDs. The empty parts of the address are looked up.
   input CreateEstablishmentInput {
     type: EstablishmentType!
@@ -94,6 +106,7 @@ const Establishment = `#graphql
     city: String
     state: String
     postalCode: String
+    coordinates: EstablishmentCoordinatesInput
     website: String
     cuisine: String
     neighborhood: String
@@ -108,6 +121,7 @@ const Establishment = `#graphql
     city: String
     state: String
     postalCode: String
+    coordinates: EstablishmentCoordinatesInput
     website: String
     cuisine: String
     neighborhood: String

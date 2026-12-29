@@ -147,6 +147,7 @@ export type CreateCuisineInput = {
 
 export type CreateEstablishmentInput = {
   city?: InputMaybe<Scalars['String']['input']>;
+  coordinates?: InputMaybe<EstablishmentCoordinatesInput>;
   cuisine?: InputMaybe<Scalars['String']['input']>;
   description?: InputMaybe<Scalars['String']['input']>;
   neighborhood?: InputMaybe<Scalars['String']['input']>;
@@ -312,6 +313,7 @@ export type Establishment = {
   __typename?: 'Establishment';
   address?: Maybe<Scalars['String']['output']>;
   city?: Maybe<Scalars['String']['output']>;
+  coordinates?: Maybe<EstablishmentCoordinates>;
   cuisine?: Maybe<Cuisine>;
   description?: Maybe<Scalars['String']['output']>;
   id: Scalars['String']['output'];
@@ -331,6 +333,17 @@ export type EstablishmentConnection = {
   count: Scalars['Int']['output'];
   edges: Array<EstablishmentEdge>;
   pageInfo: PageInfo;
+};
+
+export type EstablishmentCoordinates = {
+  __typename?: 'EstablishmentCoordinates';
+  latitude?: Maybe<Scalars['Float']['output']>;
+  longitude?: Maybe<Scalars['Float']['output']>;
+};
+
+export type EstablishmentCoordinatesInput = {
+  latitude?: InputMaybe<Scalars['Float']['input']>;
+  longitude?: InputMaybe<Scalars['Float']['input']>;
 };
 
 export type EstablishmentEdge = {
@@ -1275,6 +1288,7 @@ export type UpdateCuisineInput = {
 
 export type UpdateEstablishmentInput = {
   city?: InputMaybe<Scalars['String']['input']>;
+  coordinates?: InputMaybe<EstablishmentCoordinatesInput>;
   cuisine?: InputMaybe<Scalars['String']['input']>;
   description?: InputMaybe<Scalars['String']['input']>;
   neighborhood?: InputMaybe<Scalars['String']['input']>;
