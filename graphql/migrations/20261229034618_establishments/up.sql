@@ -25,6 +25,7 @@ CREATE TABLE "Establishment" (
   "type" TEXT NOT NULL,
   "title" TEXT NOT NULL,
   "slug" TEXT NOT NULL,
+  "description" TEXT,
   "streetAddress" TEXT,
   "city" TEXT,
   "state" TEXT,
