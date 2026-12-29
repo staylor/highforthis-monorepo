@@ -30,6 +30,12 @@ const pages = {
     stats: get('/stats/:entity'),
     show: get('/:id'),
   }),
+  // The restaurants and bars we like, on a map: all of them, and each kind
+  places: route('/places', {
+    index: get('/'),
+    eats: get('/eats'),
+    drinks: get('/drinks'),
+  }),
   videos: get('/videos(/:year)'),
   video: get('/video/:slug'),
   // What's typed is in the query string, with a kind of result to see more of: ?q=wilco&type=shows
@@ -52,6 +58,7 @@ export const routes = route({
   pt: route('/pt', pages),
   podcastFeed: get('/podcast.xml'),
   showsMap: get('/maps/shows/:frame/:theme.avif'),
+  placesMap: get('/maps/places/:map/:frame/:theme.avif'),
   image: get('/img/*path'),
   // For search engines and AI agents: what not to crawl, every page there is, and a Markdown overview
   robots: get('/robots.txt'),

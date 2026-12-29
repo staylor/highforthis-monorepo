@@ -7,6 +7,8 @@ export type MapBounds = readonly [west: number, south: number, east: number, nor
 export interface ShowsMapSnapshot {
   bounds: MapBounds;
   pins: ShowsMapPin[];
+  /** Whether a pin has a number only when it's several, as the places' do */
+  plain?: boolean;
 }
 
 /** What an area needs of a venue: where it is, and how many shows it has */
@@ -141,6 +143,17 @@ export function showsMapSnapshot(
   });
   return { bounds, pins };
 }
+
+/** What a map of the places is drawn from, as `showsMapSnapshot` is for the venues */
+export function placesMapSnapshot(
+  places: readonly (Omit<Located, 'shows'> & { name: string })[]
+): ShowsMapSnapshot | undefined {
+  const snapshot = showsMapSnapshot(places.map(asVenue));
+  return snapshot && { ...snapshot, plain: true };
+}
+
+/** A place as the maps count it: once, where a venue counts for each of its shows */
+export const asVenue = <TPlace extends object>(place: TPlace) => ({ ...place, shows: [place] });
 
 /** How far down the world a latitude is, from 0 to 1 */
 function mercatorY(latitude: number) {

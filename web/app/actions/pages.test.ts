@@ -3,7 +3,7 @@ import * as assert from 'remix/assert';
 import { describe, it, type TestContext } from 'remix/test';
 
 import { viewOf } from '@highforthis/shared/areas';
-import { SHOWS_MAP_FRAMES, showsMapFrames } from '@highforthis/shared/shows-map';
+import { PLACES_MAPS, SHOWS_MAP_FRAMES, showsMapFrames } from '@highforthis/shared/shows-map';
 import { calendarDate } from '@highforthis/shared/time';
 
 import {
@@ -311,7 +311,16 @@ describe('the frame around every page', () => {
   it('has the navigation, the podcast feed, and a footer with only safe markup', async (t) => {
     stubGraphQL(t, { App, Posts: { posts } });
     const { html } = await page(routes.posts.href());
-    for (const href of ['/', '/podcast', '/shows', '/videos', '/search']) {
+    for (const href of [
+      '/',
+      '/podcast',
+      '/shows',
+      '/videos',
+      '/places',
+      '/places/eats',
+      '/places/drinks',
+      '/search',
+    ]) {
       assert.ok(link(html, href) !== undefined, `a link to ${href}`);
     }
     assert.match(
@@ -320,6 +329,41 @@ describe('the frame around every page', () => {
     );
     assert.ok(html.includes('&copy; 2026 <a href="https://example.com/us">Us</a>alert(1)'));
     assert.doesNotMatch(html, /<script>alert/);
+  });
+
+  it('says which section of the menus a page is in, and which page of it', async (t) => {
+    stubGraphQL(t, {
+      App,
+      Posts: { posts },
+      Places: { establishments: { edges: [] } },
+      Shows: { shows },
+    });
+    const sections = async (path: string) => {
+      const { html } = await page(path);
+      return Array.from(
+        html.matchAll(/<button [^>]*popovertarget="(music|places)-menu"[^>]*>/g),
+        ([button, name]) => [name, button.includes('aria-current="true"')]
+      );
+    };
+    assert.deepEqual(await sections(routes.posts.href()), [
+      ['music', false],
+      ['places', false],
+    ]);
+    assert.deepEqual(await sections(routes.es.shows.index.href()), [
+      ['music', true],
+      ['places', false],
+    ]);
+    assert.deepEqual(await sections(routes.places.eats.href()), [
+      ['music', false],
+      ['places', true],
+    ]);
+    const { html } = await page(routes.places.eats.href());
+    // In the header, the phone's menu and the page's own tabs
+    const current = html.match(/<a (?=[^>]*aria-current="page")[^>]*>[^<]*/g) ?? [];
+    assert.deepEqual(
+      current.map((each) => each.split('>')[1]),
+      ['Eats', 'Eats', 'Eats']
+    );
   });
 
   // The history's and a video's titles were h2s, and the home page had no heading of its own
@@ -1567,6 +1611,151 @@ describe('the map', () => {
   });
 });
 
+describe('the places', () => {
+  const pizza = { id: 'c1', name: 'Pizza', slug: 'pizza' };
+  const thai = { id: 'c2', name: 'Thai', slug: 'thai' };
+  const nolita = { id: 'n1', name: 'Nolita', slug: 'nolita' };
+  const redHook = { id: 'n2', name: 'Red Hook', slug: 'red-hook' };
+  const place = (type: string, title: string, fields: object = {}) => {
+    const slug = title.toLowerCase().replaceAll(' ', '-');
+    return {
+      cursor: `cursor-${slug}`,
+      node: { id: slug, slug, type, title, cuisine: null, neighborhood: null, ...fields },
+    };
+  };
+  const diner = place('RESTAURANT', 'Thai Diner', {
+    description: 'Breakfast all day.',
+    address: '186 Mott St\nNew York, NY 10012',
+    city: 'New York',
+    website: 'https://diner.example/',
+    coordinates: { latitude: 40.72, longitude: -73.99 },
+    cuisine: thai,
+    neighborhood: nolita,
+  });
+  const slice = place('RESTAURANT', 'Slice', {
+    website: 'ftp://slice.example/',
+    cuisine: pizza,
+    neighborhood: redHook,
+  });
+  const tavern = place('BAR', 'Tavern', {
+    city: 'New York',
+    coordinates: { latitude: 40.67, longitude: -74.01 },
+    neighborhood: redHook,
+  });
+  const answer = (...edges: object[]) => ({ establishments: { edges, pageInfo: {} } });
+  const Places = ({ type }: { type?: string }) =>
+    answer(...[slice, tavern, diner].filter(({ node }) => !type || node.type === type));
+  const headings = (html: string) =>
+    Array.from(html.matchAll(/<h2[^>]*>([^<]*)<\/h2>/g), ([, title]) => title);
+  const choices = (html: string, name: string) =>
+    Array.from(
+      (html.match(new RegExp(`<select name="${name}"[\\s\\S]*?</select>`))?.[0] ?? '').matchAll(
+        /<option [^>]*>([^<]*)/g
+      ),
+      ([, choice]) => choice
+    );
+
+  it('lists every place under a map of them', async (t) => {
+    stubGraphQL(t, { App, Places });
+    const { status, html } = await page(routes.places.index.href());
+    assert.equal(status, 200);
+    assert.match(html, /<title>Places » High for This<\/title>/);
+    assert.deepEqual(titles(html), ['Places']);
+    assert.equal(canonical(html), 'https://highforthis.com/places');
+    assert.equal(meta(html, 'og:image'), 'https://highforthis.com/og/en/places.png');
+    assert.deepEqual(headings(html), ['Slice', 'Tavern', 'Thai Diner']);
+    assert.match(
+      textOf(html),
+      /3 places .*Restaurant · Thai · Nolita Thai Diner Breakfast all day\. 186 Mott St New York, NY 10012 Website →/
+    );
+    assert.ok(link(html, 'https://diner.example/'));
+    assert.doesNotMatch(html, /href="ftp:/);
+    // Its picture is of all of them, and a pin leads to its place on the page
+    assert.match(html, /<img [^>]*src="\/maps\/places\/all\/desktop\/light\.avif"/);
+    assert.match(html, /rel="preload" as="image" href="\/maps\/places\/all\/phone\/light\.avif"/);
+    assert.ok(html.includes('"#place-thai-diner"'));
+    assert.match(html, /<li id="place-thai-diner"/);
+  });
+
+  it('has the restaurants and the bars on pages of their own', async (t) => {
+    stubGraphQL(t, { App, Places });
+    const eats = (await page(routes.places.eats.href())).html;
+    assert.deepEqual(titles(eats), ['Eats']);
+    assert.deepEqual(headings(eats), ['Slice', 'Thai Diner']);
+    assert.match(eats, /src="\/maps\/places\/eats\/desktop\/light\.avif"/);
+    assert.deepEqual(trailOf(eats), [
+      ['Places', 'https://highforthis.com/places'],
+      ['Eats', 'https://highforthis.com/places/eats'],
+    ]);
+    const drinks = (await page(routes.es.places.drinks.href())).html;
+    assert.deepEqual(titles(drinks), ['Beber']);
+    assert.deepEqual(headings(drinks), ['Tavern']);
+    // No bar has a cuisine to pick
+    assert.deepEqual(choices(drinks, 'cuisine'), []);
+    assert.deepEqual(choices(drinks, 'neighborhood'), ['Todos los barrios', 'Red Hook']);
+  });
+
+  it('filters by cuisine and neighborhood, offering only what the other leaves', async (t) => {
+    stubGraphQL(t, { App, Places });
+    const { html } = await page('/places?neighborhood=red-hook');
+    assert.deepEqual(headings(html), ['Slice', 'Tavern']);
+    assert.match(textOf(html), /2 places/);
+    assert.deepEqual(choices(html, 'cuisine'), ['All Cuisines', 'Pizza']);
+    assert.deepEqual(choices(html, 'neighborhood'), ['All Neighborhoods', 'Nolita', 'Red Hook']);
+    assert.match(html, /<option (?=[^>]*value="red-hook")(?=[^>]*selected)/);
+    // There's no picture of these, and a search engine has the page without a filter
+    assert.doesNotMatch(html, /\/maps\/places\//);
+    assert.ok(html.includes(mapLibrary.script));
+    assert.equal(meta(html, 'robots')?.includes('noindex'), true);
+    // The other kinds' pages keep the filter
+    assert.ok(link(html, '/places/drinks?neighborhood=red-hook'));
+
+    const both = (await page('/places?neighborhood=red-hook&cuisine=pizza')).html;
+    assert.deepEqual(headings(both), ['Slice']);
+  });
+
+  it('leaves out a filter that no place has, and says so when two leave nothing', async (t) => {
+    stubGraphQL(t, { App, Places });
+    const unknown = (await page('/places?cuisine=gone&neighborhood=')).html;
+    assert.equal(headings(unknown).length, 3);
+    assert.equal(meta(unknown, 'robots'), undefined);
+
+    const nothing = (await page('/places?cuisine=thai&neighborhood=red-hook')).html;
+    assert.match(textOf(nothing), /0 places .*No places match these filters\. Clear Filters/);
+    assert.ok(!nothing.includes(mapLibrary.script));
+    // What's picked is still there to change
+    assert.deepEqual(choices(nothing, 'cuisine'), ['All Cuisines', 'Pizza', 'Thai']);
+  });
+
+  it('says so when there are none', async (t) => {
+    stubGraphQL(t, { App, Places: answer() });
+    const { status, html } = await page(routes.places.drinks.href());
+    assert.equal(status, 200);
+    assert.match(textOf(html), /0 places .*No places yet/);
+    assert.ok(!html.includes(mapLibrary.script));
+  });
+
+  it("sends each map's stored pictures", async (t) => {
+    const fetched = t.mock.method(
+      globalThis,
+      'fetch',
+      async () => new Response(new Uint8Array([1]), { headers: { 'content-type': 'image/avif' } })
+    );
+    for (const map of PLACES_MAPS) {
+      const path = routes.placesMap.href({ map, frame: 'small', theme: 'dark' });
+      assert.equal((await router.fetch(new URL(path, origin))).status, 200);
+      assert.equal(
+        fetched.mock.calls.at(-1)?.arguments[0],
+        `${storage}/maps/places/${map}/small/dark.avif`
+      );
+    }
+    assert.equal(
+      (await router.fetch(new URL('/maps/places/snacks/small/dark.avif', origin))).status,
+      404
+    );
+  });
+});
+
 describe('shows', () => {
   it('lists the recommended shows in date order, under their years and months', async (t) => {
     const operations = stubGraphQL(t, { App, Shows: { shows } });
@@ -2460,6 +2649,9 @@ describe('what a search engine finds', () => {
       '/shows/history/2029',
       '/shows/stats/artist',
       '/shows/stats/venue',
+      '/places',
+      '/places/eats',
+      '/places/drinks',
       '/videos',
       '/videos/2024',
       '/videos/2019',
@@ -2855,6 +3047,7 @@ describe('sitemap crawl and hreflang reciprocity', () => {
       SitemapShows: { shows: singleShowPage },
       SitemapAttended: { shows: singleShowPage },
       ShowsMap: { shows: singleShowPage },
+      Places: { establishments: { edges: [], pageInfo: {} } },
       SitemapPodcasts: {
         podcasts: {
           edges: [{ cursor: 'cursor-e1', node: { id: 'e1' } }],

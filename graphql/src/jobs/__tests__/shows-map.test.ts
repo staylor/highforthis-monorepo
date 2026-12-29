@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { SHOWS_MAP_FRAMES } from '@highforthis/shared/shows-map';
+import { PLACES_MAPS, SHOWS_MAP_FRAMES } from '@highforthis/shared/shows-map';
 
 const { all, draw, getBucket } = vi.hoisted(() => ({
   all: vi.fn(),
@@ -34,17 +34,18 @@ const pictures = SHOWS_MAP_FRAMES.flatMap((frame) =>
   (['light', 'dark'] as const).map((theme) => ({ frame, theme, avif: new Uint8Array([1]) }))
 );
 
-describe('prepareShowsMap', () => {
+describe("the maps' pictures", () => {
   /** The bucket: each file's metadata */
   let files: Map<string, { metadata: { drawing: string } }>;
   const looks = vi.fn();
   const { signal } = new AbortController();
 
-  /** The job as a server that has just started has it */
-  async function started() {
+  /** The jobs as a server that has just started has them */
+  async function startedJobs() {
     vi.resetModules();
-    return (await import('../shows-map.ts')).prepareShowsMap;
+    return import('../shows-map.ts');
   }
+  const started = async () => (await startedJobs()).prepareShowsMap;
 
   beforeEach(() => {
     vi.resetAllMocks();
@@ -128,5 +129,34 @@ describe('prepareShowsMap', () => {
       await started()
     )(signal);
     expect(getBucket).not.toHaveBeenCalled();
+  });
+
+  it("draws the places' maps: all of them, the restaurants and the bars, each in its own folder", async () => {
+    const place = (type: string, title: string, latitude: number | null) => ({
+      type,
+      title,
+      city: 'Brooklyn',
+      latitude,
+      longitude: latitude && -73.99,
+    });
+    const bar = place('BAR', 'Sunny’s', 40.67);
+    all.mockResolvedValue([place('RESTAURANT', 'Lucali', 40.68), bar, place('BAR', 'Lost', null)]);
+    const { preparePlacesMaps } = await startedJobs();
+    await preparePlacesMaps(signal);
+    const lucali = { name: 'Lucali', latitude: 40.68, longitude: -73.99, shows: 1 };
+    const sunnys = { name: 'Sunny’s', latitude: 40.67, longitude: -73.99, shows: 1 };
+    expect(draw.mock.calls.map(([snapshot]) => snapshot)).toEqual([
+      { bounds: [-73.99, 40.67, -73.99, 40.68], pins: [lucali, sunnys], plain: true },
+      { bounds: [-73.99, 40.68, -73.99, 40.68], pins: [lucali], plain: true },
+      { bounds: [-73.99, 40.67, -73.99, 40.67], pins: [sunnys], plain: true },
+    ]);
+    expect([...files.keys()]).toEqual(
+      PLACES_MAPS.flatMap((map) => names.map((name) => name.replace('shows', `places/${map}`)))
+    );
+
+    // Another restaurant changes two of the three
+    all.mockResolvedValue([place('RESTAURANT', 'Lucali', 40.69), bar]);
+    await preparePlacesMaps(signal);
+    expect(draw).toHaveBeenCalledTimes(5);
   });
 });

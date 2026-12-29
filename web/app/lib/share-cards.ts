@@ -32,6 +32,7 @@ const CARDS = {
     subtitle: 'entity.stats.description.venue',
   },
   posts: { eyebrow: 'posts.latest', title: 'posts.heading', subtitle: 'posts.description' },
+  places: { eyebrow: 'title', title: 'nav.places', subtitle: 'places.description' },
   podcast: { eyebrow: 'title', title: 'nav.podcast', subtitle: 'description' },
 } as const satisfies Record<string, Record<'eyebrow' | 'title' | 'subtitle', SiteKey>>;
 

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 
-import { buildSchema, graphql, parse, validate } from 'graphql';
+import { buildSchema, parse, validate } from 'graphql';
 import * as assert from 'remix/assert';
 import { describe, it, type TestContext } from 'remix/test';
 
@@ -31,24 +31,21 @@ function stubGraphQL(t: TestContext, ...answers: (() => Response)[]) {
 
 describe('apiGap', () => {
   // A field GraphQL never has would keep web from deploying at all
-  it('checks the schema without running any admin queries', async () => {
+  it('asks only for what the schema has', () => {
     const schema = buildSchema(
       readFileSync(new URL('../../../graphql/schema.graphql', import.meta.url), 'utf8')
     );
-    const { data, errors } = await graphql({ schema, source: newFields });
-    assert.equal(errors, undefined);
-    assert.deepEqual({ ...data }, { __typename: 'Query' });
+    assert.deepEqual(validate(schema, parse(newFields)), []);
   });
 
-  it('waits for the establishment pages even when the previous video fields are ready', () => {
-    const previous = buildSchema(`
-      type Query { video(slug: String): Video }
-      type Video { posterPath: String }
-    `);
-    const errors = validate(previous, parse(newFields));
-    for (const field of ['establishments', 'cuisines', 'neighborhoods']) {
-      assert.ok(errors.some(({ message }) => message.includes(`Cannot query field "${field}"`)));
-    }
+  it('waits for the release that lets anyone read the establishments', async (t) => {
+    stubGraphQL(t, () =>
+      Response.json({
+        data: { __typename: 'Query', establishments: null },
+        errors: [{ message: 'Admin access required' }],
+      })
+    );
+    assert.equal(await apiGap(), 'Admin access required');
   });
 
   it('finds none once GraphQL answers the fields', async (t) => {

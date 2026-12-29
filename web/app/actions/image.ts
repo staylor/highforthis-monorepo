@@ -1,7 +1,7 @@
 import { createRedirectResponse } from 'remix/response/redirect';
 
 import type { MapTheme } from '@highforthis/shared/map-style';
-import type { ShowsMapFrame } from '@highforthis/shared/shows-map';
+import type { PlacesMap, ShowsMapFrame } from '@highforthis/shared/shows-map';
 
 import { logger } from '#/lib/logger.ts';
 import { turns, WaitedTooLong } from '#/lib/turns.ts';
@@ -194,16 +194,20 @@ export function pictureLoader(pathname: string) {
   return jpeg ? () => loadStored(bucketUrl(jpeg), ['image/jpeg']) : null;
 }
 
-/** How long the shows map's pictures are kept, here and then by browsers and the CDN */
-export const SHOWS_MAP_MAX_AGE = 300;
+/** How long the shows' and places' maps are kept, here and then by browsers and the CDN */
+export const MAP_MAX_AGE = 300;
 
 /**
- * Loads a picture the shows map starts with. GraphQL saves the next map's in its place
- * (graphql/src/jobs/shows-map.ts), so it's loaded again every few minutes.
+ * Loads a picture that a map starts with: the shows' map, or one of the places'. GraphQL saves the
+ * next map's in its place (graphql/src/jobs/shows-map.ts), so it's loaded again every few minutes.
  */
-export function loadShowsMap(frame: ShowsMapFrame, theme: MapTheme) {
-  const url = bucketUrl(`maps/shows/${frame}/${theme}.avif`);
-  const period = Math.floor(Date.now() / 1000 / SHOWS_MAP_MAX_AGE);
+export function loadMap(
+  map: 'shows' | `places/${PlacesMap}`,
+  frame: ShowsMapFrame,
+  theme: MapTheme
+) {
+  const url = bucketUrl(`maps/${map}/${frame}/${theme}.avif`);
+  const period = Math.floor(Date.now() / 1000 / MAP_MAX_AGE);
   return loadStored(url, ['image/avif'], `${url} ${period}`);
 }
 

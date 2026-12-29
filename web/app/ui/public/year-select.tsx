@@ -1,6 +1,6 @@
 import { clientEntry, css, navigate, type Handle } from 'remix/component';
 
-import { colorTransition, text } from '#/ui/public/styles.ts';
+import { select } from '#/ui/public/styles.ts';
 
 import { onChoice } from './on-choice.ts';
 
@@ -25,9 +25,9 @@ interface YearSelectProps {
 export const YearSelect = clientEntry(
   import.meta.url,
   function YearSelect(handle: Handle<YearSelectProps>) {
-    const choose = onChoice((select) => {
+    const choose = onChoice(({ value }) => {
       const { years, allHref } = handle.props;
-      navigate(years.find((choice) => String(choice.year) === select.value)?.href ?? allHref);
+      navigate(years.find((choice) => String(choice.year) === value)?.href ?? allHref);
     });
 
     return () => (
@@ -35,28 +35,7 @@ export const YearSelect = clientEntry(
         <select
           aria-label={handle.props.label}
           aria-describedby="year-select-hint"
-          mix={[
-            css({
-              height: '2.25rem',
-              borderRadius: '0.5rem',
-              borderColor: 'light-dark(var(--neutral-300), rgb(255 255 255 / 0.1))',
-              backgroundColor: 'light-dark(#fff, var(--surface-dark-elevated))',
-              paddingBlock: 0,
-              paddingRight: '2.25rem',
-              ...text.sm,
-              boxShadow: 'var(--shadow-xs)',
-              cursor: 'pointer',
-              ...colorTransition,
-              '&:hover': {
-                borderColor: 'light-dark(var(--neutral-400), rgb(255 255 255 / 0.25))',
-              },
-              '&:focus': {
-                borderColor: 'var(--pink)',
-                boxShadow: '0 0 0 3px rgb(229 0 130 / 0.25), var(--shadow-xs)',
-              },
-            }),
-            ...choose,
-          ]}
+          mix={[css(select), ...choose]}
         >
           <option value="">{handle.props.placeholder}</option>
           {handle.props.years.map(({ year }) => (

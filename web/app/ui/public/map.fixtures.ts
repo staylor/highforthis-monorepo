@@ -42,7 +42,7 @@ const fakeLibrary = `
     }
     remove() { this.removed = true; }
     getCanvas() { return this.canvas; }
-    getSource() { return { getClusterExpansionZoom: async () => 11 }; }
+    getSource() { return { setData: (data) => this.calls.push(['setData', data]), getClusterExpansionZoom: async () => 11 }; }
     addControl() {}
   }
   export class NavigationControl {}

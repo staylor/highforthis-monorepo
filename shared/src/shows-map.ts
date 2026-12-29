@@ -2,7 +2,7 @@ import type { CircleLayerSpecification, SymbolLayerSpecification } from 'maplibr
 
 import { PINK } from './map-style.ts';
 
-// The map of the shows is drawn twice: by the servers, for the picture the page starts with
+// The map of the shows, and those of the places, are drawn twice: by the servers, for the picture the page starts with
 // (shows-map-drawing.ts), and by MapLibre in the browser, once a reader goes to use it
 // (web/app/ui/public/shows-map.tsx). Both draw what's here, from the same place and at the same
 // size, so that the one takes the other's place without anything on it moving. The browser loads
@@ -18,6 +18,7 @@ export interface ShowsMapPin {
   name: string;
   latitude: number;
   longitude: number;
+  /** The number on its pin, which pins that are put together add up. A place counts as one. */
   shows: number;
 }
 
@@ -37,6 +38,10 @@ export const showsMapFrames = {
 export type ShowsMapFrame = keyof typeof showsMapFrames;
 export const SHOWS_MAP_FRAMES = Object.keys(showsMapFrames) as ShowsMapFrame[];
 
+/** The maps of the places: all of them, the restaurants and the bars */
+export const PLACES_MAPS = ['all', 'eats', 'drinks'] as const;
+export type PlacesMap = (typeof PLACES_MAPS)[number];
+
 /** Pins that would be on top of each other are one, with all their shows. */
 export const pinClusters = { radius: 40, maxZoom: 16 };
 
@@ -55,11 +60,13 @@ export const PINS = 'venue-pins';
  * The venues' pins, each with its number of shows, and a venue's name under one that's only its
  * own. A map finds room for its words from its last layer to its first: the numbers are always
  * there, a name is where it doesn't cover another pin's, and the map's own words are where they
- * wouldn't show from behind a pin.
+ * wouldn't show from behind a pin. The places' pins are `plain`: only one that's several places has
+ * a number.
  */
 export function pinLayers(
   source: string,
-  dark: boolean
+  dark: boolean,
+  plain = false
 ): (CircleLayerSpecification | SymbolLayerSpecification)[] {
   const number = {
     'text-field': ['to-string', ['get', 'shows']],
@@ -111,6 +118,7 @@ export function pinLayers(
       id: 'venue-counts',
       type: 'symbol',
       source,
+      ...(plain && { filter: ['has', 'point_count'] }),
       layout: { ...number, 'text-padding': 4 },
       paint: { 'text-color': '#fff' },
     },

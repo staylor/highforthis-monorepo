@@ -55,7 +55,6 @@ describe('resolvers', () => {
       ['Query.cuisine', resolvers.Query.cuisine],
       ['Query.cuisines', resolvers.Query.cuisines],
       ['Query.establishment', resolvers.Query.establishment],
-      ['Query.establishments', resolvers.Query.establishments],
       ['Query.media', resolvers.Query.media],
       ['Query.mediaSettings', resolvers.Query.mediaSettings],
       ['Query.neighborhood', resolvers.Query.neighborhood],
