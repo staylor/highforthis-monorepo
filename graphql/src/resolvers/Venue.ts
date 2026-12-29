@@ -14,10 +14,11 @@ import {
   venueMedia,
   venues,
 } from '#/database/tables.ts';
-import { ADDRESS_FIELDS, geocodeVenue } from '#/geocode.ts';
+import { ADDRESS_FIELDS, geocodePlace } from '#/geocode.ts';
 import { mapPreviewPath, prepareVenueMaps } from '#/jobs/venue-maps.ts';
 import type { Resolvers } from '#types/graphql.ts';
 
+import { formatAddress } from './utils/address.ts';
 import { parseConnection } from './utils/collection.ts';
 import {
   addList,
@@ -53,12 +54,7 @@ const loadVenueMedia = batchManyBy('venueId', (ids: string[]) =>
 
 const resolvers = {
   Venue: {
-    // "Street" over "City, ST 12345", leaving out whatever isn't set
-    address(venue) {
-      const region = [venue.state, venue.postalCode].filter(Boolean).join(' ');
-      const locality = [venue.city, region].filter(Boolean).join(', ');
-      return [venue.streetAddress?.trim(), locality].filter(Boolean).join('\n') || null;
-    },
+    address: formatAddress,
     coordinates(venue) {
       if (venue.latitude === null && venue.longitude === null) return null;
       return { latitude: venue.latitude, longitude: venue.longitude };
@@ -105,7 +101,7 @@ const resolvers = {
       const location =
         typeof coordinates?.latitude === 'number' && typeof coordinates.longitude === 'number'
           ? { latitude: coordinates.latitude, longitude: coordinates.longitude }
-          : await geocodeVenue(data);
+          : await geocodePlace(data);
       const id = newId();
       await db.transaction(async (tx) => {
         const slug = await uniqueSlug(tx, venues, data.name);
@@ -144,7 +140,7 @@ const resolvers = {
       // empty part of its address
       const addressSaved = ADDRESS_FIELDS.some((field) => data[field] !== undefined);
       const needsLocation = venue.latitude === null || venue.longitude === null;
-      const location = addressSaved && needsLocation ? await geocodeVenue(venue) : null;
+      const location = addressSaved && needsLocation ? await geocodePlace(venue) : null;
       const saved = location ? await db.update(venues, id, location, withMedia) : venue;
       void prepareVenueMaps(id);
       return saved;

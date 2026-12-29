@@ -8,11 +8,11 @@ import resolvers from '../Venue.ts';
 
 type Venue = TableRow<typeof venues>;
 
-const { count, deleteMany, update, geocodeVenue } = vi.hoisted(() => ({
+const { count, deleteMany, update, geocodePlace } = vi.hoisted(() => ({
   count: vi.fn(),
   deleteMany: vi.fn(),
   update: vi.fn(),
-  geocodeVenue: vi.fn(),
+  geocodePlace: vi.fn(),
 }));
 
 vi.mock('#/database/db.ts', () => {
@@ -27,7 +27,7 @@ vi.mock('#/database/db.ts', () => {
 });
 vi.mock('#/geocode.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#/geocode.ts')>()),
-  geocodeVenue,
+  geocodePlace,
 }));
 vi.mock('#/jobs/venue-maps.ts', () => ({ prepareVenueMaps: vi.fn(), mapPreviewPath: vi.fn() }));
 
@@ -78,12 +78,12 @@ describe('updateVenue', () => {
 
   beforeEach(() => {
     update.mockReset();
-    geocodeVenue.mockReset();
+    geocodePlace.mockReset();
   });
 
   it('looks up coordinates when an address is saved without them', async () => {
     update.mockImplementation(async (_table, _id, changes) => venue({ ...saved, ...changes }));
-    geocodeVenue.mockResolvedValue({ latitude: 40.7193, longitude: -73.9389 });
+    geocodePlace.mockResolvedValue({ latitude: 40.7193, longitude: -73.9389 });
 
     const result = await resolvers.Mutation.updateVenue({}, { id: 'venue-1', input: saved });
 
@@ -96,7 +96,7 @@ describe('updateVenue', () => {
 
     await resolvers.Mutation.updateVenue({}, { id: 'venue-1', input: saved });
 
-    expect(geocodeVenue).not.toHaveBeenCalled();
+    expect(geocodePlace).not.toHaveBeenCalled();
   });
 
   it("doesn't look anything up when the address wasn't saved", async () => {
@@ -104,7 +104,7 @@ describe('updateVenue', () => {
 
     await resolvers.Mutation.updateVenue({}, { id: 'venue-1', input: { excludeFromSearch: true } });
 
-    expect(geocodeVenue).not.toHaveBeenCalled();
+    expect(geocodePlace).not.toHaveBeenCalled();
   });
 });
 

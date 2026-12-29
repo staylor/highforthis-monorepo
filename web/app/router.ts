@@ -10,6 +10,19 @@ import { rejectProbes } from '@highforthis/shared/probes';
 
 import { artistsAdd, artistsEdit, artistsList } from './actions/admin/artists/controller.tsx';
 import { dashboard } from './actions/admin/dashboard/controller.tsx';
+import {
+  establishmentsAdd,
+  establishmentsEdit,
+  establishmentsList,
+} from './actions/admin/establishments/controller.tsx';
+import {
+  cuisinesAdd,
+  cuisinesEdit,
+  cuisinesList,
+  neighborhoodsAdd,
+  neighborhoodsEdit,
+  neighborhoodsList,
+} from './actions/admin/establishments/terms.tsx';
 import { login, logout } from './actions/admin/login/controller.tsx';
 import { mediaAlbumCovers } from './actions/admin/media/album-covers.tsx';
 import { mediaEdit, mediaList, mediaUpload } from './actions/admin/media/controller.tsx';
@@ -130,6 +143,15 @@ router.map(routes.admin.artists.edit, artistsEdit);
 router.map(routes.admin.venues.list, venuesList);
 router.map(routes.admin.venues.add, venuesAdd);
 router.map(routes.admin.venues.edit, venuesEdit);
+router.map(routes.admin.establishments.list, establishmentsList);
+router.map(routes.admin.establishments.add, establishmentsAdd);
+router.map(routes.admin.establishments.cuisines.list, cuisinesList);
+router.map(routes.admin.establishments.cuisines.add, cuisinesAdd);
+router.map(routes.admin.establishments.cuisines.edit, cuisinesEdit);
+router.map(routes.admin.establishments.neighborhoods.list, neighborhoodsList);
+router.map(routes.admin.establishments.neighborhoods.add, neighborhoodsAdd);
+router.map(routes.admin.establishments.neighborhoods.edit, neighborhoodsEdit);
+router.map(routes.admin.establishments.edit, establishmentsEdit);
 router.map(routes.admin.podcasts.list, podcastsList);
 router.map(routes.admin.podcasts.add, podcastsAdd);
 router.map(routes.admin.podcasts.edit, podcastsEdit);

@@ -23,7 +23,10 @@ export interface Field {
   prop: string;
   type?: 'text' | 'textarea' | 'select' | 'hidden' | 'checkbox' | 'custom';
   inputType?: 'text' | 'email' | 'password' | 'url';
-  /** The browser won't submit the form while a text field that's required is empty. */
+  /**
+   * The browser won't submit the form while a text field that's required is empty. A select that's
+   * required has no empty choice.
+   */
   required?: boolean;
   autoComplete?: boolean;
   placeholder?: string;
@@ -74,7 +77,9 @@ function FieldInput(handle: Handle<{ field: Field; value: unknown; id: string }>
       );
       return (
         <select name={field.prop} multiple={field.multiple} mix={select} id={id}>
-          {!field.multiple && <option value="">{field.placeholder ?? ''}</option>}
+          {!field.multiple && !field.required && (
+            <option value="">{field.placeholder ?? ''}</option>
+          )}
           {field.choices?.map((choice) => (
             <option value={choice.value} selected={selected.has(choice.value)}>
               {choice.label}

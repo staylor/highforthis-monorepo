@@ -98,6 +98,39 @@ export const updatePostSchema = z.object({
   title: z.string().min(1).optional(),
 });
 
+// --- Establishment ---
+
+// A cuisine or a neighborhood. A new one's slug is made from its name, and a new establishment's
+// from its title.
+export const createTermSchema = z.object({
+  name: z.string().min(1),
+});
+
+export const updateTermSchema = z.object({
+  name: z.string().min(1).optional(),
+  slug: z.string().min(1).optional(),
+});
+
+const establishmentType = z.enum(['BAR', 'RESTAURANT']);
+
+export const createEstablishmentSchema = z.object({
+  city: z.string().nullish(),
+  cuisine: z.string().nullish(),
+  neighborhood: z.string().nullish(),
+  postalCode: z.string().nullish(),
+  state: z.string().nullish(),
+  streetAddress: z.string().nullish(),
+  title: z.string().min(1),
+  type: establishmentType,
+  website: httpUrl,
+});
+
+export const updateEstablishmentSchema = createEstablishmentSchema.extend({
+  slug: z.string().min(1).optional(),
+  title: z.string().min(1).optional(),
+  type: establishmentType.optional(),
+});
+
 // --- Show ---
 
 const SHOW_NEEDS_ARTIST = 'A show needs an artist';

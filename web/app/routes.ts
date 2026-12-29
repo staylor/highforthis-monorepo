@@ -115,6 +115,22 @@ export const routes = route({
       add: form('/add'),
       edit: form('/:id'),
     }),
+    establishments: route('/establishment', {
+      list: form('/'),
+      add: form('/add'),
+      // What an establishment's form has to pick from
+      cuisines: route('/cuisine', {
+        list: form('/'),
+        add: form('/add'),
+        edit: form('/:id'),
+      }),
+      neighborhoods: route('/neighborhood', {
+        list: form('/'),
+        add: form('/add'),
+        edit: form('/:id'),
+      }),
+      edit: form('/:id'),
+    }),
     media: route('/media', {
       list: form('/'),
       upload: get('/upload'),

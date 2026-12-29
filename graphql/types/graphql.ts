@@ -5,6 +5,7 @@ import type { AppContext } from '../src/context.ts';
 import type { Found } from '../src/database/full-text.ts';
 import type { AppleMusicDataSource, ArtistSource } from '../src/resolvers/Artist.ts';
 import type { EditorNodeData } from '../src/resolvers/EditorState.ts';
+import type { EstablishmentSource } from '../src/resolvers/Establishment.ts';
 import type { MediaUploadSource } from '../src/resolvers/Media.ts';
 import type { PodcastSource } from '../src/resolvers/Podcast.ts';
 import type { PostSource } from '../src/resolvers/Post.ts';
@@ -170,6 +171,26 @@ export type CreateArtistInput = {
   website?: InputMaybe<Scalars['String']['input']>;
 };
 
+export type CreateCuisineInput = {
+  name: Scalars['String']['input'];
+};
+
+export type CreateEstablishmentInput = {
+  city?: InputMaybe<Scalars['String']['input']>;
+  cuisine?: InputMaybe<Scalars['String']['input']>;
+  neighborhood?: InputMaybe<Scalars['String']['input']>;
+  postalCode?: InputMaybe<Scalars['String']['input']>;
+  state?: InputMaybe<Scalars['String']['input']>;
+  streetAddress?: InputMaybe<Scalars['String']['input']>;
+  title: Scalars['String']['input'];
+  type: EstablishmentType;
+  website?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type CreateNeighborhoodInput = {
+  name: Scalars['String']['input'];
+};
+
 export type CreatePodcastInput = {
   audio?: InputMaybe<Scalars['String']['input']>;
   description?: InputMaybe<Scalars['String']['input']>;
@@ -231,6 +252,26 @@ export type CreateVideoInput = {
   slug: Scalars['String']['input'];
   title: Scalars['String']['input'];
   year: Scalars['Int']['input'];
+};
+
+export type Cuisine = {
+  __typename?: 'Cuisine';
+  id: Scalars['String']['output'];
+  name: Scalars['String']['output'];
+  slug: Scalars['String']['output'];
+};
+
+export type CuisineConnection = {
+  __typename?: 'CuisineConnection';
+  count: Scalars['Int']['output'];
+  edges: Array<CuisineEdge>;
+  pageInfo: PageInfo;
+};
+
+export type CuisineEdge = {
+  __typename?: 'CuisineEdge';
+  cursor: Scalars['String']['output'];
+  node: Cuisine;
 };
 
 export type EditorNode =
@@ -306,6 +347,40 @@ export type EntityArg = {
   id?: InputMaybe<Scalars['String']['input']>;
   slug?: InputMaybe<Scalars['String']['input']>;
 };
+
+export type Establishment = {
+  __typename?: 'Establishment';
+  address?: Maybe<Scalars['String']['output']>;
+  city?: Maybe<Scalars['String']['output']>;
+  cuisine?: Maybe<Cuisine>;
+  id: Scalars['String']['output'];
+  neighborhood?: Maybe<Neighborhood>;
+  postalCode?: Maybe<Scalars['String']['output']>;
+  slug: Scalars['String']['output'];
+  state?: Maybe<Scalars['String']['output']>;
+  streetAddress?: Maybe<Scalars['String']['output']>;
+  title: Scalars['String']['output'];
+  type: EstablishmentType;
+  website?: Maybe<Scalars['String']['output']>;
+};
+
+export type EstablishmentConnection = {
+  __typename?: 'EstablishmentConnection';
+  count: Scalars['Int']['output'];
+  edges: Array<EstablishmentEdge>;
+  pageInfo: PageInfo;
+};
+
+export type EstablishmentEdge = {
+  __typename?: 'EstablishmentEdge';
+  cursor: Scalars['String']['output'];
+  node: Establishment;
+};
+
+export enum EstablishmentType {
+  Bar = 'BAR',
+  Restaurant = 'RESTAURANT',
+}
 
 export type HeadingNode = ElementNodeType &
   LexicalNode & {
@@ -480,6 +555,9 @@ export type Mutation = {
   addAlbumCovers: Array<MediaUpload>;
   bulkCreateShows: BulkCreateShowsResult;
   createArtist?: Maybe<Artist>;
+  createCuisine?: Maybe<Cuisine>;
+  createEstablishment?: Maybe<Establishment>;
+  createNeighborhood?: Maybe<Neighborhood>;
   createPodcast?: Maybe<Podcast>;
   createPost?: Maybe<Post>;
   createShow?: Maybe<Show>;
@@ -488,7 +566,10 @@ export type Mutation = {
   createVideo?: Maybe<Video>;
   importListings: ImportListingsResult;
   removeArtist?: Maybe<Scalars['Boolean']['output']>;
+  removeCuisine?: Maybe<Scalars['Boolean']['output']>;
+  removeEstablishment?: Maybe<Scalars['Boolean']['output']>;
   removeMediaUpload?: Maybe<Scalars['Boolean']['output']>;
+  removeNeighborhood?: Maybe<Scalars['Boolean']['output']>;
   removePodcast?: Maybe<Scalars['Boolean']['output']>;
   removePost?: Maybe<Scalars['Boolean']['output']>;
   removeShow?: Maybe<Scalars['Boolean']['output']>;
@@ -496,8 +577,11 @@ export type Mutation = {
   removeVenue?: Maybe<Scalars['Boolean']['output']>;
   removeVideo?: Maybe<Scalars['Boolean']['output']>;
   updateArtist?: Maybe<Artist>;
+  updateCuisine?: Maybe<Cuisine>;
+  updateEstablishment?: Maybe<Establishment>;
   updateMediaSettings?: Maybe<MediaSettings>;
   updateMediaUpload?: Maybe<MediaUpload>;
+  updateNeighborhood?: Maybe<Neighborhood>;
   updatePodcast?: Maybe<Podcast>;
   updatePodcastSettings?: Maybe<PodcastSettings>;
   updatePost?: Maybe<Post>;
@@ -518,6 +602,18 @@ export type MutationBulkCreateShowsArgs = {
 
 export type MutationCreateArtistArgs = {
   input: CreateArtistInput;
+};
+
+export type MutationCreateCuisineArgs = {
+  input: CreateCuisineInput;
+};
+
+export type MutationCreateEstablishmentArgs = {
+  input: CreateEstablishmentInput;
+};
+
+export type MutationCreateNeighborhoodArgs = {
+  input: CreateNeighborhoodInput;
 };
 
 export type MutationCreatePodcastArgs = {
@@ -553,7 +649,19 @@ export type MutationRemoveArtistArgs = {
   ids: Array<Scalars['String']['input']>;
 };
 
+export type MutationRemoveCuisineArgs = {
+  ids: Array<Scalars['String']['input']>;
+};
+
+export type MutationRemoveEstablishmentArgs = {
+  ids: Array<Scalars['String']['input']>;
+};
+
 export type MutationRemoveMediaUploadArgs = {
+  ids: Array<Scalars['String']['input']>;
+};
+
+export type MutationRemoveNeighborhoodArgs = {
   ids: Array<Scalars['String']['input']>;
 };
 
@@ -586,6 +694,16 @@ export type MutationUpdateArtistArgs = {
   input: UpdateArtistInput;
 };
 
+export type MutationUpdateCuisineArgs = {
+  id: Scalars['String']['input'];
+  input: UpdateCuisineInput;
+};
+
+export type MutationUpdateEstablishmentArgs = {
+  id: Scalars['String']['input'];
+  input: UpdateEstablishmentInput;
+};
+
 export type MutationUpdateMediaSettingsArgs = {
   input: MediaSettingsInput;
 };
@@ -593,6 +711,11 @@ export type MutationUpdateMediaSettingsArgs = {
 export type MutationUpdateMediaUploadArgs = {
   id: Scalars['String']['input'];
   input: UpdateMediaUploadInput;
+};
+
+export type MutationUpdateNeighborhoodArgs = {
+  id: Scalars['String']['input'];
+  input: UpdateNeighborhoodInput;
 };
 
 export type MutationUpdatePodcastArgs = {
@@ -631,6 +754,26 @@ export type MutationUpdateVenueArgs = {
 export type MutationUpdateVideoArgs = {
   id: Scalars['String']['input'];
   input: UpdateVideoInput;
+};
+
+export type Neighborhood = {
+  __typename?: 'Neighborhood';
+  id: Scalars['String']['output'];
+  name: Scalars['String']['output'];
+  slug: Scalars['String']['output'];
+};
+
+export type NeighborhoodConnection = {
+  __typename?: 'NeighborhoodConnection';
+  count: Scalars['Int']['output'];
+  edges: Array<NeighborhoodEdge>;
+  pageInfo: PageInfo;
+};
+
+export type NeighborhoodEdge = {
+  __typename?: 'NeighborhoodEdge';
+  cursor: Scalars['String']['output'];
+  node: Neighborhood;
 };
 
 export type PageInfo = {
@@ -733,8 +876,14 @@ export type Query = {
   appleMusicAlbums: AppleMusicAlbumResults;
   artist?: Maybe<Artist>;
   artists?: Maybe<ArtistConnection>;
+  cuisine?: Maybe<Cuisine>;
+  cuisines?: Maybe<CuisineConnection>;
+  establishment?: Maybe<Establishment>;
+  establishments?: Maybe<EstablishmentConnection>;
   media?: Maybe<MediaUpload>;
   mediaSettings: MediaSettings;
+  neighborhood?: Maybe<Neighborhood>;
+  neighborhoods?: Maybe<NeighborhoodConnection>;
   podcast?: Maybe<Podcast>;
   podcastSettings: PodcastSettings;
   podcasts?: Maybe<PodcastConnection>;
@@ -772,8 +921,39 @@ export type QueryArtistsArgs = {
   search?: InputMaybe<Scalars['String']['input']>;
 };
 
+export type QueryCuisineArgs = {
+  id: Scalars['String']['input'];
+};
+
+export type QueryCuisinesArgs = {
+  after?: InputMaybe<Scalars['String']['input']>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  search?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type QueryEstablishmentArgs = {
+  id: Scalars['String']['input'];
+};
+
+export type QueryEstablishmentsArgs = {
+  after?: InputMaybe<Scalars['String']['input']>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  search?: InputMaybe<Scalars['String']['input']>;
+  type?: InputMaybe<EstablishmentType>;
+};
+
 export type QueryMediaArgs = {
   id?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type QueryNeighborhoodArgs = {
+  id: Scalars['String']['input'];
+};
+
+export type QueryNeighborhoodsArgs = {
+  after?: InputMaybe<Scalars['String']['input']>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  search?: InputMaybe<Scalars['String']['input']>;
 };
 
 export type QueryPodcastArgs = {
@@ -1054,11 +1234,34 @@ export type UpdateArtistInput = {
   website?: InputMaybe<Scalars['String']['input']>;
 };
 
+export type UpdateCuisineInput = {
+  name?: InputMaybe<Scalars['String']['input']>;
+  slug?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type UpdateEstablishmentInput = {
+  city?: InputMaybe<Scalars['String']['input']>;
+  cuisine?: InputMaybe<Scalars['String']['input']>;
+  neighborhood?: InputMaybe<Scalars['String']['input']>;
+  postalCode?: InputMaybe<Scalars['String']['input']>;
+  slug?: InputMaybe<Scalars['String']['input']>;
+  state?: InputMaybe<Scalars['String']['input']>;
+  streetAddress?: InputMaybe<Scalars['String']['input']>;
+  title?: InputMaybe<Scalars['String']['input']>;
+  type?: InputMaybe<EstablishmentType>;
+  website?: InputMaybe<Scalars['String']['input']>;
+};
+
 export type UpdateMediaUploadInput = {
   altText?: InputMaybe<Scalars['String']['input']>;
   caption?: InputMaybe<Scalars['String']['input']>;
   description?: InputMaybe<Scalars['String']['input']>;
   title?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type UpdateNeighborhoodInput = {
+  name?: InputMaybe<Scalars['String']['input']>;
+  slug?: InputMaybe<Scalars['String']['input']>;
 };
 
 export type UpdatePodcastInput = {
@@ -1366,12 +1569,18 @@ export type ResolversTypes = {
   BulkCreateShowsResult: ResolverTypeWrapper<BulkCreateShowsResult>;
   CodeNode: ResolverTypeWrapper<EditorNodeData>;
   CreateArtistInput: CreateArtistInput;
+  CreateCuisineInput: CreateCuisineInput;
+  CreateEstablishmentInput: CreateEstablishmentInput;
+  CreateNeighborhoodInput: CreateNeighborhoodInput;
   CreatePodcastInput: CreatePodcastInput;
   CreatePostInput: CreatePostInput;
   CreateShowInput: CreateShowInput;
   CreateUserInput: CreateUserInput;
   CreateVenueInput: CreateVenueInput;
   CreateVideoInput: CreateVideoInput;
+  Cuisine: ResolverTypeWrapper<Cuisine>;
+  CuisineConnection: ResolverTypeWrapper<CuisineConnection>;
+  CuisineEdge: ResolverTypeWrapper<CuisineEdge>;
   EditorNode: ResolverTypeWrapper<EditorNodeData>;
   EditorNodeInput: EditorNodeInput;
   EditorState: ResolverTypeWrapper<
@@ -1382,6 +1591,12 @@ export type ResolversTypes = {
   ElementNode: ResolverTypeWrapper<EditorNodeData>;
   ElementNodeType: ResolverTypeWrapper<EditorNodeData>;
   EntityArg: EntityArg;
+  Establishment: ResolverTypeWrapper<EstablishmentSource>;
+  EstablishmentConnection: ResolverTypeWrapper<Connection<EstablishmentSource>>;
+  EstablishmentEdge: ResolverTypeWrapper<
+    Omit<EstablishmentEdge, 'node'> & { node: ResolversTypes['Establishment'] }
+  >;
+  EstablishmentType: EstablishmentType;
   Float: ResolverTypeWrapper<Scalars['Float']['output']>;
   HeadingNode: ResolverTypeWrapper<EditorNodeData>;
   HeadingTag: HeadingTag;
@@ -1408,6 +1623,9 @@ export type ResolversTypes = {
     Omit<MediaUploadEdge, 'node'> & { node: ResolversTypes['MediaUpload'] }
   >;
   Mutation: ResolverTypeWrapper<Record<PropertyKey, never>>;
+  Neighborhood: ResolverTypeWrapper<Neighborhood>;
+  NeighborhoodConnection: ResolverTypeWrapper<NeighborhoodConnection>;
+  NeighborhoodEdge: ResolverTypeWrapper<NeighborhoodEdge>;
   PageInfo: ResolverTypeWrapper<PageInfo>;
   Podcast: ResolverTypeWrapper<PodcastSource>;
   PodcastConnection: ResolverTypeWrapper<Connection<PodcastSource>>;
@@ -1440,7 +1658,10 @@ export type ResolversTypes = {
   TextModeType: TextModeType;
   TextNode: ResolverTypeWrapper<EditorNodeData>;
   UpdateArtistInput: UpdateArtistInput;
+  UpdateCuisineInput: UpdateCuisineInput;
+  UpdateEstablishmentInput: UpdateEstablishmentInput;
   UpdateMediaUploadInput: UpdateMediaUploadInput;
+  UpdateNeighborhoodInput: UpdateNeighborhoodInput;
   UpdatePodcastInput: UpdatePodcastInput;
   UpdatePostInput: UpdatePostInput;
   UpdateShowInput: UpdateShowInput;
@@ -1486,12 +1707,18 @@ export type ResolversParentTypes = {
   BulkCreateShowsResult: BulkCreateShowsResult;
   CodeNode: EditorNodeData;
   CreateArtistInput: CreateArtistInput;
+  CreateCuisineInput: CreateCuisineInput;
+  CreateEstablishmentInput: CreateEstablishmentInput;
+  CreateNeighborhoodInput: CreateNeighborhoodInput;
   CreatePodcastInput: CreatePodcastInput;
   CreatePostInput: CreatePostInput;
   CreateShowInput: CreateShowInput;
   CreateUserInput: CreateUserInput;
   CreateVenueInput: CreateVenueInput;
   CreateVideoInput: CreateVideoInput;
+  Cuisine: Cuisine;
+  CuisineConnection: CuisineConnection;
+  CuisineEdge: CuisineEdge;
   EditorNode: EditorNodeData;
   EditorNodeInput: EditorNodeInput;
   EditorState: Omit<EditorState, 'root'> & { root?: Maybe<ResolversParentTypes['ElementNode']> };
@@ -1499,6 +1726,11 @@ export type ResolversParentTypes = {
   ElementNode: EditorNodeData;
   ElementNodeType: EditorNodeData;
   EntityArg: EntityArg;
+  Establishment: EstablishmentSource;
+  EstablishmentConnection: Connection<EstablishmentSource>;
+  EstablishmentEdge: Omit<EstablishmentEdge, 'node'> & {
+    node: ResolversParentTypes['Establishment'];
+  };
   Float: Scalars['Float']['output'];
   HeadingNode: EditorNodeData;
   ImageNode: EditorNodeData;
@@ -1521,6 +1753,9 @@ export type ResolversParentTypes = {
   MediaUploadConnection: Connection<MediaUploadSource>;
   MediaUploadEdge: Omit<MediaUploadEdge, 'node'> & { node: ResolversParentTypes['MediaUpload'] };
   Mutation: Record<PropertyKey, never>;
+  Neighborhood: Neighborhood;
+  NeighborhoodConnection: NeighborhoodConnection;
+  NeighborhoodEdge: NeighborhoodEdge;
   PageInfo: PageInfo;
   Podcast: PodcastSource;
   PodcastConnection: Connection<PodcastSource>;
@@ -1547,7 +1782,10 @@ export type ResolversParentTypes = {
   String: Scalars['String']['output'];
   TextNode: EditorNodeData;
   UpdateArtistInput: UpdateArtistInput;
+  UpdateCuisineInput: UpdateCuisineInput;
+  UpdateEstablishmentInput: UpdateEstablishmentInput;
   UpdateMediaUploadInput: UpdateMediaUploadInput;
+  UpdateNeighborhoodInput: UpdateNeighborhoodInput;
   UpdatePodcastInput: UpdatePodcastInput;
   UpdatePostInput: UpdatePostInput;
   UpdateShowInput: UpdateShowInput;
@@ -1711,6 +1949,33 @@ export type CodeNodeResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 };
 
+export type CuisineResolvers<
+  ContextType = AppContext,
+  ParentType extends ResolversParentTypes['Cuisine'] = ResolversParentTypes['Cuisine'],
+> = {
+  id?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  slug?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+};
+
+export type CuisineConnectionResolvers<
+  ContextType = AppContext,
+  ParentType extends ResolversParentTypes['CuisineConnection'] =
+    ResolversParentTypes['CuisineConnection'],
+> = {
+  count?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  edges?: Resolver<Array<ResolversTypes['CuisineEdge']>, ParentType, ContextType>;
+  pageInfo?: Resolver<ResolversTypes['PageInfo'], ParentType, ContextType>;
+};
+
+export type CuisineEdgeResolvers<
+  ContextType = AppContext,
+  ParentType extends ResolversParentTypes['CuisineEdge'] = ResolversParentTypes['CuisineEdge'],
+> = {
+  cursor?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  node?: Resolver<ResolversTypes['Cuisine'], ParentType, ContextType>;
+};
+
 export type EditorNodeResolvers<
   ContextType = AppContext,
   ParentType extends ResolversParentTypes['EditorNode'] = ResolversParentTypes['EditorNode'],
@@ -1766,6 +2031,43 @@ export type ElementNodeTypeResolvers<
     ParentType,
     ContextType
   >;
+};
+
+export type EstablishmentResolvers<
+  ContextType = AppContext,
+  ParentType extends ResolversParentTypes['Establishment'] = ResolversParentTypes['Establishment'],
+> = {
+  address?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  city?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  cuisine?: Resolver<Maybe<ResolversTypes['Cuisine']>, ParentType, ContextType>;
+  id?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  neighborhood?: Resolver<Maybe<ResolversTypes['Neighborhood']>, ParentType, ContextType>;
+  postalCode?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  slug?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  state?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  streetAddress?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  title?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  type?: Resolver<ResolversTypes['EstablishmentType'], ParentType, ContextType>;
+  website?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+};
+
+export type EstablishmentConnectionResolvers<
+  ContextType = AppContext,
+  ParentType extends ResolversParentTypes['EstablishmentConnection'] =
+    ResolversParentTypes['EstablishmentConnection'],
+> = {
+  count?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  edges?: Resolver<Array<ResolversTypes['EstablishmentEdge']>, ParentType, ContextType>;
+  pageInfo?: Resolver<ResolversTypes['PageInfo'], ParentType, ContextType>;
+};
+
+export type EstablishmentEdgeResolvers<
+  ContextType = AppContext,
+  ParentType extends ResolversParentTypes['EstablishmentEdge'] =
+    ResolversParentTypes['EstablishmentEdge'],
+> = {
+  cursor?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  node?: Resolver<ResolversTypes['Establishment'], ParentType, ContextType>;
 };
 
 export type HeadingNodeResolvers<
@@ -1978,6 +2280,24 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationCreateArtistArgs, 'input'>
   >;
+  createCuisine?: Resolver<
+    Maybe<ResolversTypes['Cuisine']>,
+    ParentType,
+    ContextType,
+    RequireFields<MutationCreateCuisineArgs, 'input'>
+  >;
+  createEstablishment?: Resolver<
+    Maybe<ResolversTypes['Establishment']>,
+    ParentType,
+    ContextType,
+    RequireFields<MutationCreateEstablishmentArgs, 'input'>
+  >;
+  createNeighborhood?: Resolver<
+    Maybe<ResolversTypes['Neighborhood']>,
+    ParentType,
+    ContextType,
+    RequireFields<MutationCreateNeighborhoodArgs, 'input'>
+  >;
   createPodcast?: Resolver<
     Maybe<ResolversTypes['Podcast']>,
     ParentType,
@@ -2026,11 +2346,29 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationRemoveArtistArgs, 'ids'>
   >;
+  removeCuisine?: Resolver<
+    Maybe<ResolversTypes['Boolean']>,
+    ParentType,
+    ContextType,
+    RequireFields<MutationRemoveCuisineArgs, 'ids'>
+  >;
+  removeEstablishment?: Resolver<
+    Maybe<ResolversTypes['Boolean']>,
+    ParentType,
+    ContextType,
+    RequireFields<MutationRemoveEstablishmentArgs, 'ids'>
+  >;
   removeMediaUpload?: Resolver<
     Maybe<ResolversTypes['Boolean']>,
     ParentType,
     ContextType,
     RequireFields<MutationRemoveMediaUploadArgs, 'ids'>
+  >;
+  removeNeighborhood?: Resolver<
+    Maybe<ResolversTypes['Boolean']>,
+    ParentType,
+    ContextType,
+    RequireFields<MutationRemoveNeighborhoodArgs, 'ids'>
   >;
   removePodcast?: Resolver<
     Maybe<ResolversTypes['Boolean']>,
@@ -2074,6 +2412,18 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationUpdateArtistArgs, 'id' | 'input'>
   >;
+  updateCuisine?: Resolver<
+    Maybe<ResolversTypes['Cuisine']>,
+    ParentType,
+    ContextType,
+    RequireFields<MutationUpdateCuisineArgs, 'id' | 'input'>
+  >;
+  updateEstablishment?: Resolver<
+    Maybe<ResolversTypes['Establishment']>,
+    ParentType,
+    ContextType,
+    RequireFields<MutationUpdateEstablishmentArgs, 'id' | 'input'>
+  >;
   updateMediaSettings?: Resolver<
     Maybe<ResolversTypes['MediaSettings']>,
     ParentType,
@@ -2085,6 +2435,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationUpdateMediaUploadArgs, 'id' | 'input'>
+  >;
+  updateNeighborhood?: Resolver<
+    Maybe<ResolversTypes['Neighborhood']>,
+    ParentType,
+    ContextType,
+    RequireFields<MutationUpdateNeighborhoodArgs, 'id' | 'input'>
   >;
   updatePodcast?: Resolver<
     Maybe<ResolversTypes['Podcast']>,
@@ -2134,6 +2490,34 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationUpdateVideoArgs, 'id' | 'input'>
   >;
+};
+
+export type NeighborhoodResolvers<
+  ContextType = AppContext,
+  ParentType extends ResolversParentTypes['Neighborhood'] = ResolversParentTypes['Neighborhood'],
+> = {
+  id?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  slug?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+};
+
+export type NeighborhoodConnectionResolvers<
+  ContextType = AppContext,
+  ParentType extends ResolversParentTypes['NeighborhoodConnection'] =
+    ResolversParentTypes['NeighborhoodConnection'],
+> = {
+  count?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  edges?: Resolver<Array<ResolversTypes['NeighborhoodEdge']>, ParentType, ContextType>;
+  pageInfo?: Resolver<ResolversTypes['PageInfo'], ParentType, ContextType>;
+};
+
+export type NeighborhoodEdgeResolvers<
+  ContextType = AppContext,
+  ParentType extends ResolversParentTypes['NeighborhoodEdge'] =
+    ResolversParentTypes['NeighborhoodEdge'],
+> = {
+  cursor?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  node?: Resolver<ResolversTypes['Neighborhood'], ParentType, ContextType>;
 };
 
 export type PageInfoResolvers<
@@ -2251,6 +2635,30 @@ export type QueryResolvers<
     ContextType,
     Partial<QueryArtistsArgs>
   >;
+  cuisine?: Resolver<
+    Maybe<ResolversTypes['Cuisine']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryCuisineArgs, 'id'>
+  >;
+  cuisines?: Resolver<
+    Maybe<ResolversTypes['CuisineConnection']>,
+    ParentType,
+    ContextType,
+    Partial<QueryCuisinesArgs>
+  >;
+  establishment?: Resolver<
+    Maybe<ResolversTypes['Establishment']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryEstablishmentArgs, 'id'>
+  >;
+  establishments?: Resolver<
+    Maybe<ResolversTypes['EstablishmentConnection']>,
+    ParentType,
+    ContextType,
+    Partial<QueryEstablishmentsArgs>
+  >;
   media?: Resolver<
     Maybe<ResolversTypes['MediaUpload']>,
     ParentType,
@@ -2258,6 +2666,18 @@ export type QueryResolvers<
     Partial<QueryMediaArgs>
   >;
   mediaSettings?: Resolver<ResolversTypes['MediaSettings'], ParentType, ContextType>;
+  neighborhood?: Resolver<
+    Maybe<ResolversTypes['Neighborhood']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryNeighborhoodArgs, 'id'>
+  >;
+  neighborhoods?: Resolver<
+    Maybe<ResolversTypes['NeighborhoodConnection']>,
+    ParentType,
+    ContextType,
+    Partial<QueryNeighborhoodsArgs>
+  >;
   podcast?: Resolver<
     Maybe<ResolversTypes['Podcast']>,
     ParentType,
@@ -2671,10 +3091,16 @@ export type Resolvers<ContextType = AppContext> = {
   AudioUpload?: AudioUploadResolvers<ContextType>;
   BulkCreateShowsResult?: BulkCreateShowsResultResolvers<ContextType>;
   CodeNode?: CodeNodeResolvers<ContextType>;
+  Cuisine?: CuisineResolvers<ContextType>;
+  CuisineConnection?: CuisineConnectionResolvers<ContextType>;
+  CuisineEdge?: CuisineEdgeResolvers<ContextType>;
   EditorNode?: EditorNodeResolvers<ContextType>;
   EditorState?: EditorStateResolvers<ContextType>;
   ElementNode?: ElementNodeResolvers<ContextType>;
   ElementNodeType?: ElementNodeTypeResolvers<ContextType>;
+  Establishment?: EstablishmentResolvers<ContextType>;
+  EstablishmentConnection?: EstablishmentConnectionResolvers<ContextType>;
+  EstablishmentEdge?: EstablishmentEdgeResolvers<ContextType>;
   HeadingNode?: HeadingNodeResolvers<ContextType>;
   ImageNode?: ImageNodeResolvers<ContextType>;
   ImageUpload?: ImageUploadResolvers<ContextType>;
@@ -2692,6 +3118,9 @@ export type Resolvers<ContextType = AppContext> = {
   MediaUploadConnection?: MediaUploadConnectionResolvers<ContextType>;
   MediaUploadEdge?: MediaUploadEdgeResolvers<ContextType>;
   Mutation?: MutationResolvers<ContextType>;
+  Neighborhood?: NeighborhoodResolvers<ContextType>;
+  NeighborhoodConnection?: NeighborhoodConnectionResolvers<ContextType>;
+  NeighborhoodEdge?: NeighborhoodEdgeResolvers<ContextType>;
   PageInfo?: PageInfoResolvers<ContextType>;
   Podcast?: PodcastResolvers<ContextType>;
   PodcastConnection?: PodcastConnectionResolvers<ContextType>;

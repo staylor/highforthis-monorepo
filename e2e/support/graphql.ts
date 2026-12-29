@@ -374,6 +374,9 @@ export class GraphQL {
       users: Connection<Pick<User, 'id' | 'name'>>;
       podcasts: Connection<Pick<Podcast, 'id' | 'title'>>;
       videos: Connection<Pick<Video, 'id' | 'title'>>;
+      establishments: Connection<{ id: string; title: string }>;
+      cuisines: Connection<Entity>;
+      neighborhoods: Connection<Entity>;
     }>(
       `query ($search: String) {
         posts(search: $search, first: 500) { count edges { node { id title } } }
@@ -383,6 +386,9 @@ export class GraphQL {
         users(search: $search, first: 500) { count edges { node { id name } } }
         podcasts(search: $search, first: 500) { count edges { node { id title } } }
         videos(search: $search, first: 500) { count edges { node { id title } } }
+        establishments(search: $search, first: 500) { count edges { node { id title } } }
+        cuisines(search: $search, first: 500) { count edges { node { id name } } }
+        neighborhoods(search: $search, first: 500) { count edges { node { id name } } }
       }`,
       { search: prefix }
     );
@@ -409,6 +415,16 @@ export class GraphQL {
       ['removeUser', ids(found.users, (user) => Boolean(user.name?.startsWith(prefix)))],
       ['removePodcast', ids(found.podcasts, (podcast) => podcast.title.startsWith(prefix))],
       ['removeVideo', ids(found.videos, (video) => video.title.startsWith(prefix))],
+      // The establishments go first, as what one has can't be deleted
+      [
+        'removeEstablishment',
+        ids(found.establishments, (establishment) => establishment.title.startsWith(prefix)),
+      ],
+      ['removeCuisine', ids(found.cuisines, (cuisine) => cuisine.name.startsWith(prefix))],
+      [
+        'removeNeighborhood',
+        ids(found.neighborhoods, (neighborhood) => neighborhood.name.startsWith(prefix)),
+      ],
     ];
     for (const [mutation, removing] of removals) {
       if (removing.length === 0) {

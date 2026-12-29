@@ -212,7 +212,10 @@ describe('renderAddPage and renderEditPage', () => {
   it('say "Update" on every edit page, with an add link only where there is an add page', async (t) => {
     const sections: AdminSection[] = [
       'artists',
+      'cuisines',
+      'establishments',
       'media',
+      'neighborhoods',
       'podcasts',
       'posts',
       'shows',
