@@ -342,6 +342,65 @@ export const showLineup = hasMany(shows, showArtists, { foreignKey: 'showId' })
 /** A show's venue */
 export const showVenue = belongsTo(shows, venues, { foreignKey: 'venueId' });
 
+// --- Establishment ---
+
+const termColumns = () => ({
+  id: c.text(),
+  name: c.text(),
+  slug: c.text(),
+  createdAt: timestamp(),
+  updatedAt: timestamp(),
+});
+
+export const cuisines = table({
+  name: 'Cuisine',
+  columns: termColumns(),
+  timestamps,
+  beforeWrite: skipUndefined,
+});
+
+export const neighborhoods = table({
+  name: 'Neighborhood',
+  columns: termColumns(),
+  timestamps,
+  beforeWrite: skipUndefined,
+});
+
+/** The restaurants and the bars, which `type` tells apart */
+export const establishments = table({
+  name: 'Establishment',
+  columns: {
+    id: c.text(),
+    type: c.text() as ColumnBuilder<'BAR' | 'RESTAURANT'>,
+    title: c.text(),
+    slug: c.text(),
+    streetAddress: c.text().nullable(),
+    city: c.text().nullable(),
+    state: c.text().nullable(),
+    postalCode: c.text().nullable(),
+    // `double precision`, as a venue's are
+    latitude: c.decimal(53, 0).nullable(),
+    longitude: c.decimal(53, 0).nullable(),
+    website: c.text().nullable(),
+    cuisineId: c.text().nullable(),
+    neighborhoodId: c.text().nullable(),
+    createdAt: timestamp(),
+    updatedAt: timestamp(),
+  },
+  timestamps,
+  beforeWrite: skipUndefined,
+});
+
+/** An establishment's cuisine */
+export const establishmentCuisine = belongsTo(establishments, cuisines, {
+  foreignKey: 'cuisineId',
+});
+
+/** The neighborhood an establishment is in */
+export const establishmentNeighborhood = belongsTo(establishments, neighborhoods, {
+  foreignKey: 'neighborhoodId',
+});
+
 // --- Post ---
 
 export const posts = table({

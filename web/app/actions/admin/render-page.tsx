@@ -159,7 +159,19 @@ const admin = routes.admin;
 // its upload page, and videos come from YouTube, so they have none.
 const sections = {
   artists: { list: admin.artists.list.index.href(), add: admin.artists.add.index.href() },
+  cuisines: {
+    list: admin.establishments.cuisines.list.index.href(),
+    add: admin.establishments.cuisines.add.index.href(),
+  },
+  establishments: {
+    list: admin.establishments.list.index.href(),
+    add: admin.establishments.add.index.href(),
+  },
   media: { list: admin.media.list.index.href(), add: admin.media.upload.href() },
+  neighborhoods: {
+    list: admin.establishments.neighborhoods.list.index.href(),
+    add: admin.establishments.neighborhoods.add.index.href(),
+  },
   podcasts: { list: admin.podcasts.list.index.href(), add: admin.podcasts.add.index.href() },
   posts: { list: admin.posts.list.index.href(), add: admin.posts.add.index.href() },
   shows: { list: admin.shows.list.index.href(), add: admin.shows.add.index.href() },

@@ -22,6 +22,10 @@ describe('isSectionActive', () => {
   it('matches nested pages under a section and never matches the site link', () => {
     assert.equal(isSectionActive(section('settings.label'), '/admin/settings/media'), true);
     assert.equal(isSectionActive(section('shows.heading'), '/admin/show/listings/v1'), true);
+    assert.equal(
+      isSectionActive(section('establishments.heading'), '/admin/establishment/cuisine/c1'),
+      true
+    );
     assert.equal(isSectionActive(section('admin.viewSite'), '/admin'), false);
   });
 });
@@ -48,5 +52,7 @@ describe('isPageCurrent', () => {
   it('matches nothing on an edit page, which has no link', () => {
     assert.deepEqual(current('/admin/show/s1'), []);
     assert.deepEqual(current('/admin/media/m1'), []);
+    assert.deepEqual(current('/admin/establishment/r1'), []);
+    assert.deepEqual(current('/admin/establishment/cuisine/c1'), []);
   });
 });

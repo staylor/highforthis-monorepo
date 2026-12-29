@@ -1,0 +1,61 @@
+import { expect, test } from '../support/test.ts';
+import { deleteRow, field } from '../support/ui.ts';
+
+test('adds an establishment with a new cuisine and neighborhood, edits it and deletes it', async ({
+  page,
+  prefix,
+}) => {
+  const cuisine = `${prefix} Pizza`;
+  const neighborhood = `${prefix} Carroll Gardens`;
+  const title = `${prefix} Lucali`;
+
+  await page.goto('/admin/establishment/cuisine/add');
+  await field(page, 'Name').fill(cuisine);
+  await page.getByRole('button', { name: 'Add Cuisine' }).click();
+  await expect(page.getByText('Cuisine updated.')).toBeVisible();
+
+  await page.goto('/admin/establishment/neighborhood/add');
+  await field(page, 'Name').fill(neighborhood);
+  await page.getByRole('button', { name: 'Add Neighborhood' }).click();
+  await expect(page.getByText('Neighborhood updated.')).toBeVisible();
+
+  await page.goto('/admin/establishment/add');
+  await field(page, 'Title').fill(title);
+  await field(page, 'Cuisine').selectOption({ label: cuisine });
+  await field(page, 'Neighborhood').selectOption({ label: neighborhood });
+  await field(page, 'Street Address').fill('575 Henry St');
+  await page.getByRole('button', { name: 'Add Establishment' }).click();
+  await expect(page.getByRole('heading', { name: 'Edit Establishment' })).toBeVisible();
+  await expect(field(page, 'Slug')).toHaveValue(/lucali$/);
+  await expect(field(page, 'Cuisine').locator('option:checked')).toHaveText(cuisine);
+
+  // The empty choice clears the neighborhood
+  await field(page, 'Type').selectOption({ label: 'Bar' });
+  await field(page, 'City').fill('Brooklyn');
+  await field(page, 'Website').fill('https://www.lucali.com/');
+  await field(page, 'Neighborhood').selectOption('');
+  await page.getByRole('button', { name: 'Update Establishment' }).click();
+  await expect(async () => {
+    await page.goto(`/admin/establishment?search=${encodeURIComponent(prefix)}`);
+    await expect(page.getByRole('row').filter({ hasText: title })).toContainText('Brooklyn', {
+      timeout: 500,
+    });
+  }).toPass();
+  const row = page.getByRole('row').filter({ hasText: title });
+  await expect(row).toContainText('Bar');
+  await expect(row.getByRole('link', { name: 'https://www.lucali.com/' })).toBeVisible();
+  await expect(row).toContainText(cuisine);
+  await expect(row).not.toContainText(neighborhood);
+
+  // A cuisine that an establishment has stays
+  await page.goto(`/admin/establishment/cuisine?search=${encodeURIComponent(prefix)}`);
+  await deleteRow(page, page.getByRole('row').filter({ hasText: cuisine }));
+  await expect(
+    page.getByText("Couldn't delete the cuisine: a restaurant or bar has it.")
+  ).toBeVisible();
+
+  await page.goto(`/admin/establishment?search=${encodeURIComponent(prefix)}`);
+  await deleteRow(page, row);
+  await expect(page.getByText('Deleted 1 establishment.')).toBeVisible();
+  await expect(row).toHaveCount(0);
+});

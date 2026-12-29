@@ -52,6 +52,9 @@ function pageSize(value: ValueNode, variables: Variables): unknown {
 // Root queries that page, rank or search records, whether or not the query spells out `first`
 const PAGED_ROOT_FIELDS = new Set([
   'artists',
+  'cuisines',
+  'establishments',
+  'neighborhoods',
   'podcasts',
   'posts',
   'search',

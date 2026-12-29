@@ -35,6 +35,26 @@ export type CreateArtistInput = {
   website?: string | null | undefined;
 };
 
+export type CreateCuisineInput = {
+  name: string;
+};
+
+export type CreateEstablishmentInput = {
+  city?: string | null | undefined;
+  cuisine?: string | null | undefined;
+  neighborhood?: string | null | undefined;
+  postalCode?: string | null | undefined;
+  state?: string | null | undefined;
+  streetAddress?: string | null | undefined;
+  title: string;
+  type: EstablishmentType;
+  website?: string | null | undefined;
+};
+
+export type CreateNeighborhoodInput = {
+  name: string;
+};
+
 export type CreatePodcastInput = {
   audio?: string | null | undefined;
   description?: string | null | undefined;
@@ -129,6 +149,12 @@ export type EntityArg = {
   slug?: string | null | undefined;
 };
 
+export const EstablishmentType = {
+  Bar: 'BAR',
+  Restaurant: 'RESTAURANT'
+} as const;
+
+export type EstablishmentType = typeof EstablishmentType[keyof typeof EstablishmentType];
 export const HeadingTag = {
   H1: 'h1',
   H2: 'h2',
@@ -237,11 +263,34 @@ export type UpdateArtistInput = {
   website?: string | null | undefined;
 };
 
+export type UpdateCuisineInput = {
+  name?: string | null | undefined;
+  slug?: string | null | undefined;
+};
+
+export type UpdateEstablishmentInput = {
+  city?: string | null | undefined;
+  cuisine?: string | null | undefined;
+  neighborhood?: string | null | undefined;
+  postalCode?: string | null | undefined;
+  slug?: string | null | undefined;
+  state?: string | null | undefined;
+  streetAddress?: string | null | undefined;
+  title?: string | null | undefined;
+  type?: EstablishmentType | null | undefined;
+  website?: string | null | undefined;
+};
+
 export type UpdateMediaUploadInput = {
   altText?: string | null | undefined;
   caption?: string | null | undefined;
   description?: string | null | undefined;
   title?: string | null | undefined;
+};
+
+export type UpdateNeighborhoodInput = {
+  name?: string | null | undefined;
+  slug?: string | null | undefined;
 };
 
 export type UpdatePodcastInput = {
@@ -382,6 +431,128 @@ export type UpdateArtistMutation = { updateArtist: { id: string, description: st
       | { id: string, destination: string, fileName: string, type: string }
       | { id: string, destination: string, fileName: string, type: string, crops: Array<{ fileName: string, width: number }> }
     > | null } | null };
+
+export type EstablishmentForm_ChoicesFragment = { cuisines: { edges: Array<{ node: { id: string, name: string } }> } | null, neighborhoods: { edges: Array<{ node: { id: string, name: string } }> } | null };
+
+export type EstablishmentsAdminQueryVariables = Exact<{
+  after?: string | null | undefined;
+  first?: number | null | undefined;
+  search?: string | null | undefined;
+  type?: Types.EstablishmentType | null | undefined;
+}>;
+
+
+export type EstablishmentsAdminQuery = { establishments: { count: number, edges: Array<{ node: { id: string, address: string | null, slug: string, title: string, type: Types.EstablishmentType, website: string | null, cuisine: { id: string, name: string } | null, neighborhood: { id: string, name: string } | null } }>, pageInfo: { hasNextPage: boolean | null } } | null };
+
+export type EstablishmentChoicesQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type EstablishmentChoicesQuery = { cuisines: { edges: Array<{ node: { id: string, name: string } }> } | null, neighborhoods: { edges: Array<{ node: { id: string, name: string } }> } | null };
+
+export type EstablishmentEditQueryVariables = Exact<{
+  id: string;
+}>;
+
+
+export type EstablishmentEditQuery = { establishment: { id: string, city: string | null, postalCode: string | null, slug: string, state: string | null, streetAddress: string | null, title: string, type: Types.EstablishmentType, website: string | null, cuisine: { id: string } | null, neighborhood: { id: string } | null } | null, cuisines: { edges: Array<{ node: { id: string, name: string } }> } | null, neighborhoods: { edges: Array<{ node: { id: string, name: string } }> } | null };
+
+export type CreateEstablishmentMutationVariables = Exact<{
+  input: Types.CreateEstablishmentInput;
+}>;
+
+
+export type CreateEstablishmentMutation = { createEstablishment: { id: string } | null };
+
+export type UpdateEstablishmentMutationVariables = Exact<{
+  id: string;
+  input: Types.UpdateEstablishmentInput;
+}>;
+
+
+export type UpdateEstablishmentMutation = { updateEstablishment: { id: string } | null };
+
+export type DeleteEstablishmentMutationVariables = Exact<{
+  ids: Array<string> | string;
+}>;
+
+
+export type DeleteEstablishmentMutation = { removeEstablishment: boolean | null };
+
+export type CuisinesAdminQueryVariables = Exact<{
+  after?: string | null | undefined;
+  first?: number | null | undefined;
+  search?: string | null | undefined;
+}>;
+
+
+export type CuisinesAdminQuery = { cuisines: { count: number, edges: Array<{ node: { id: string, name: string, slug: string } }>, pageInfo: { hasNextPage: boolean | null } } | null };
+
+export type CuisineEditQueryVariables = Exact<{
+  id: string;
+}>;
+
+
+export type CuisineEditQuery = { cuisine: { id: string, name: string, slug: string } | null };
+
+export type CreateCuisineMutationVariables = Exact<{
+  input: Types.CreateCuisineInput;
+}>;
+
+
+export type CreateCuisineMutation = { createCuisine: { id: string } | null };
+
+export type UpdateCuisineMutationVariables = Exact<{
+  id: string;
+  input: Types.UpdateCuisineInput;
+}>;
+
+
+export type UpdateCuisineMutation = { updateCuisine: { id: string } | null };
+
+export type DeleteCuisineMutationVariables = Exact<{
+  ids: Array<string> | string;
+}>;
+
+
+export type DeleteCuisineMutation = { removeCuisine: boolean | null };
+
+export type NeighborhoodsAdminQueryVariables = Exact<{
+  after?: string | null | undefined;
+  first?: number | null | undefined;
+  search?: string | null | undefined;
+}>;
+
+
+export type NeighborhoodsAdminQuery = { neighborhoods: { count: number, edges: Array<{ node: { id: string, name: string, slug: string } }>, pageInfo: { hasNextPage: boolean | null } } | null };
+
+export type NeighborhoodEditQueryVariables = Exact<{
+  id: string;
+}>;
+
+
+export type NeighborhoodEditQuery = { neighborhood: { id: string, name: string, slug: string } | null };
+
+export type CreateNeighborhoodMutationVariables = Exact<{
+  input: Types.CreateNeighborhoodInput;
+}>;
+
+
+export type CreateNeighborhoodMutation = { createNeighborhood: { id: string } | null };
+
+export type UpdateNeighborhoodMutationVariables = Exact<{
+  id: string;
+  input: Types.UpdateNeighborhoodInput;
+}>;
+
+
+export type UpdateNeighborhoodMutation = { updateNeighborhood: { id: string } | null };
+
+export type DeleteNeighborhoodMutationVariables = Exact<{
+  ids: Array<string> | string;
+}>;
+
+
+export type DeleteNeighborhoodMutation = { removeNeighborhood: boolean | null };
 
 type MediaForm_Media_AudioUpload_Fragment = { description: string | null, duration: number | null, id: string, destination: string, fileName: string, fileSize: number, mimeType: string, originalName: string, title: string | null, type: string, images: Array<{ fileName: string, fileSize: number, height: number, width: number } | null> | null };
 

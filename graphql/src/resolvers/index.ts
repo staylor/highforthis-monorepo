@@ -2,6 +2,7 @@ import { type AnyResolver, requireAdmin } from '#/authorization.ts';
 import AppleMusic from '#/resolvers/AppleMusic.ts';
 import Artist from '#/resolvers/Artist.ts';
 import EditorState from '#/resolvers/EditorState.ts';
+import Establishment from '#/resolvers/Establishment.ts';
 import Listing from '#/resolvers/Listing.ts';
 import Media from '#/resolvers/Media.ts';
 import Podcast from '#/resolvers/Podcast.ts';
@@ -19,6 +20,7 @@ const modules: Resolvers[] = [
   AppleMusic,
   Artist,
   EditorState,
+  Establishment,
   Listing,
   Media,
   Podcast,
@@ -57,11 +59,18 @@ function forAdmins<TFields extends { [Name in keyof TFields]?: AnyResolver }>(
 }
 
 // Every mutation, and any query listed here, requires an admin. `uploads` and `media` expose the
-// media library, with each file's original name, including images for posts not yet published.
+// media library, with each file's original name, including images for posts not yet published. The
+// establishments aren't on the site yet.
 const adminQueries: (keyof QueryResolvers)[] = [
   'appleMusicAlbums',
+  'cuisine',
+  'cuisines',
+  'establishment',
+  'establishments',
   'media',
   'mediaSettings',
+  'neighborhood',
+  'neighborhoods',
   'uploads',
   'user',
   'users',

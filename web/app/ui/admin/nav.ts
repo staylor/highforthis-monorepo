@@ -99,6 +99,16 @@ export const adminNav: NavSection[][] = [
       icon: 'venue',
       pages: listAndAdd(admin.venues, 'venues.all'),
     },
+    {
+      href: admin.establishments.list.index.href(),
+      label: 'establishments.heading',
+      icon: 'establishment',
+      pages: [
+        ...listAndAdd(admin.establishments, 'establishments.all'),
+        navPage(admin.establishments.cuisines.list.index, 'cuisines.heading'),
+        navPage(admin.establishments.neighborhoods.list.index, 'neighborhoods.heading'),
+      ],
+    },
   ],
   [
     {

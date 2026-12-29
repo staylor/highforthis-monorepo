@@ -31,6 +31,19 @@
     "otherCrops": "Other available images",
     "showing": "Showing"
   },
+  "cuisines": {
+    "add": "Add Cuisine",
+    "all": "All Cuisines",
+    "deleted_one": "Deleted {{count}} cuisine.",
+    "deleted_other": "Deleted {{count}} cuisines.",
+    "deleteRefused_one": "Couldn't delete the cuisine: a restaurant or bar has it. Pick another cuisine there first.",
+    "deleteRefused_other": "Couldn't delete the {{count}} cuisines: restaurants or bars have some of them. Pick another cuisine there first.",
+    "edit": "Edit Cuisine",
+    "heading": "Cuisines",
+    "search": "Search Cuisines",
+    "update": "Update Cuisine",
+    "updated": "Cuisine updated."
+  },
   "dashboard": {
     "calls_one": "{{count, number}} call from the site",
     "calls_other": "{{count, number}} calls from the site",
@@ -123,6 +136,27 @@
     "slug": "Slug",
     "website": "Website"
   },
+  "establishments": {
+    "add": "Add Establishment",
+    "addressPlaceholder": "Leave empty to look it up from the title and neighborhood",
+    "all": "All Establishments",
+    "allTypes": "All Types",
+    "cuisine": "Cuisine",
+    "deleted_one": "Deleted {{count}} establishment.",
+    "deleted_other": "Deleted {{count}} establishments.",
+    "edit": "Edit Establishment",
+    "heading": "Establishments",
+    "neighborhood": "Neighborhood",
+    "search": "Search Establishments",
+    "title": "Title",
+    "type": "Type",
+    "types": {
+      "BAR": "Bar",
+      "RESTAURANT": "Restaurant"
+    },
+    "update": "Update Establishment",
+    "updated": "Establishment updated."
+  },
   "image": {
     "availableCrops": "Available crops",
     "fileType": "File Type",
@@ -187,6 +221,19 @@
     "expand": "Expand menu",
     "menu": "Menu",
     "skip": "Skip to content"
+  },
+  "neighborhoods": {
+    "add": "Add Neighborhood",
+    "all": "All Neighborhoods",
+    "deleted_one": "Deleted {{count}} neighborhood.",
+    "deleted_other": "Deleted {{count}} neighborhoods.",
+    "deleteRefused_one": "Couldn't delete the neighborhood: a restaurant or bar has it. Pick another neighborhood there first.",
+    "deleteRefused_other": "Couldn't delete the {{count}} neighborhoods: restaurants or bars have some of them. Pick another neighborhood there first.",
+    "edit": "Edit Neighborhood",
+    "heading": "Neighborhoods",
+    "search": "Search Neighborhoods",
+    "update": "Update Neighborhood",
+    "updated": "Neighborhood updated."
   },
   "pagination": {
     "first": "First page",

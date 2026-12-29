@@ -30,6 +30,8 @@ const resolverMappers = {
   EditorNode: editorNode,
   ElementNode: editorNode,
   ElementNodeType: editorNode,
+  Establishment: server('resolvers/Establishment', 'EstablishmentSource'),
+  EstablishmentConnection: connection('EstablishmentSource'),
   HeadingNode: editorNode,
   ImageNode: editorNode,
   ImageUpload: mediaUpload,

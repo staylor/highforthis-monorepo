@@ -119,6 +119,26 @@ input CreateArtistInput {
   website: String
 }
 
+input CreateCuisineInput {
+  name: String!
+}
+
+input CreateEstablishmentInput {
+  city: String
+  cuisine: String
+  neighborhood: String
+  postalCode: String
+  state: String
+  streetAddress: String
+  title: String!
+  type: EstablishmentType!
+  website: String
+}
+
+input CreateNeighborhoodInput {
+  name: String!
+}
+
 input CreatePodcastInput {
   audio: String
   description: String
@@ -182,6 +202,23 @@ input CreateVideoInput {
   year: Int!
 }
 
+type Cuisine {
+  id: String!
+  name: String!
+  slug: String!
+}
+
+type CuisineConnection {
+  count: Int!
+  edges: [CuisineEdge!]!
+  pageInfo: PageInfo!
+}
+
+type CuisineEdge {
+  cursor: String!
+  node: Cuisine!
+}
+
 union EditorNode = AlbumNode | CodeNode | ElementNode | HeadingNode | ImageNode | LinebreakNode | ListItemNode | ListNode | QuoteNode | TextNode | VideoNode
 
 input EditorNodeInput {
@@ -240,6 +277,37 @@ interface ElementNodeType implements LexicalNode {
 input EntityArg {
   id: String
   slug: String
+}
+
+type Establishment {
+  address: String
+  city: String
+  cuisine: Cuisine
+  id: String!
+  neighborhood: Neighborhood
+  postalCode: String
+  slug: String!
+  state: String
+  streetAddress: String
+  title: String!
+  type: EstablishmentType!
+  website: String
+}
+
+type EstablishmentConnection {
+  count: Int!
+  edges: [EstablishmentEdge!]!
+  pageInfo: PageInfo!
+}
+
+type EstablishmentEdge {
+  cursor: String!
+  node: Establishment!
+}
+
+enum EstablishmentType {
+  BAR
+  RESTAURANT
 }
 
 type HeadingNode implements ElementNodeType & LexicalNode {
@@ -400,6 +468,9 @@ type Mutation {
   addAlbumCovers(ids: [String!]!): [MediaUpload!]!
   bulkCreateShows(input: [BulkCreateShowInput!]!): BulkCreateShowsResult!
   createArtist(input: CreateArtistInput!): Artist
+  createCuisine(input: CreateCuisineInput!): Cuisine
+  createEstablishment(input: CreateEstablishmentInput!): Establishment
+  createNeighborhood(input: CreateNeighborhoodInput!): Neighborhood
   createPodcast(input: CreatePodcastInput!): Podcast
   createPost(input: CreatePostInput!): Post
   createShow(input: CreateShowInput!): Show
@@ -408,7 +479,10 @@ type Mutation {
   createVideo(input: CreateVideoInput!): Video
   importListings(input: [ImportListingInput!]!, venueId: String!): ImportListingsResult!
   removeArtist(ids: [String!]!): Boolean
+  removeCuisine(ids: [String!]!): Boolean
+  removeEstablishment(ids: [String!]!): Boolean
   removeMediaUpload(ids: [String!]!): Boolean
+  removeNeighborhood(ids: [String!]!): Boolean
   removePodcast(ids: [String!]!): Boolean
   removePost(ids: [String!]!): Boolean
   removeShow(ids: [String!]!): Boolean
@@ -416,8 +490,11 @@ type Mutation {
   removeVenue(ids: [String!]!): Boolean
   removeVideo(ids: [String!]!): Boolean
   updateArtist(id: String!, input: UpdateArtistInput!): Artist
+  updateCuisine(id: String!, input: UpdateCuisineInput!): Cuisine
+  updateEstablishment(id: String!, input: UpdateEstablishmentInput!): Establishment
   updateMediaSettings(input: MediaSettingsInput!): MediaSettings
   updateMediaUpload(id: String!, input: UpdateMediaUploadInput!): MediaUpload
+  updateNeighborhood(id: String!, input: UpdateNeighborhoodInput!): Neighborhood
   updatePodcast(id: String!, input: UpdatePodcastInput!): Podcast
   updatePodcastSettings(input: PodcastSettingsInput!): PodcastSettings
   updatePost(id: String!, input: UpdatePostInput!): Post
@@ -426,6 +503,23 @@ type Mutation {
   updateUser(id: String!, input: UpdateUserInput!): User
   updateVenue(id: String!, input: UpdateVenueInput!): Venue
   updateVideo(id: String!, input: UpdateVideoInput!): Video
+}
+
+type Neighborhood {
+  id: String!
+  name: String!
+  slug: String!
+}
+
+type NeighborhoodConnection {
+  count: Int!
+  edges: [NeighborhoodEdge!]!
+  pageInfo: PageInfo!
+}
+
+type NeighborhoodEdge {
+  cursor: String!
+  node: Neighborhood!
 }
 
 type PageInfo {
@@ -519,8 +613,14 @@ type Query {
   appleMusicAlbums(term: String!): AppleMusicAlbumResults!
   artist(id: String, slug: String): Artist
   artists(after: String, filtered: Boolean, first: Int, search: String): ArtistConnection
+  cuisine(id: String!): Cuisine
+  cuisines(after: String, first: Int, search: String): CuisineConnection
+  establishment(id: String!): Establishment
+  establishments(after: String, first: Int, search: String, type: EstablishmentType): EstablishmentConnection
   media(id: String): MediaUpload
   mediaSettings: MediaSettings!
+  neighborhood(id: String!): Neighborhood
+  neighborhoods(after: String, first: Int, search: String): NeighborhoodConnection
   podcast(id: String): Podcast
   podcastSettings: PodcastSettings!
   podcasts(after: String, first: Int, search: String): PodcastConnection
@@ -687,11 +787,34 @@ input UpdateArtistInput {
   website: String
 }
 
+input UpdateCuisineInput {
+  name: String
+  slug: String
+}
+
+input UpdateEstablishmentInput {
+  city: String
+  cuisine: String
+  neighborhood: String
+  postalCode: String
+  slug: String
+  state: String
+  streetAddress: String
+  title: String
+  type: EstablishmentType
+  website: String
+}
+
 input UpdateMediaUploadInput {
   altText: String
   caption: String
   description: String
   title: String
+}
+
+input UpdateNeighborhoodInput {
+  name: String
+  slug: String
 }
 
 input UpdatePodcastInput {

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import env from '#/env.ts';
-import { geocodeVenue } from '#/geocode.ts';
+import { geocodePlace } from '#/geocode.ts';
 
 const RYMAN = {
   name: 'Ryman Auditorium',
@@ -53,7 +53,7 @@ function brooklynSteel() {
 
 const { GOOGLE_MAPS_GEOLOCATION_API_KEY } = env;
 
-describe('geocodeVenue', () => {
+describe('geocodePlace', () => {
   beforeEach(() => {
     env.GOOGLE_MAPS_GEOLOCATION_API_KEY = 'test-key';
   });
@@ -69,7 +69,7 @@ describe('geocodeVenue', () => {
       results: [result(['establishment', 'point_of_interest'], 36.1612, -86.7785)],
     });
 
-    await expect(geocodeVenue(RYMAN)).resolves.toEqual({ latitude: 36.1612, longitude: -86.7785 });
+    await expect(geocodePlace(RYMAN)).resolves.toEqual({ latitude: 36.1612, longitude: -86.7785 });
     expect(requests[0].searchParams.get('address')).toBe(
       'Ryman Auditorium, 116 Rep. John Lewis Way N, Nashville, TN 37219'
     );
@@ -79,7 +79,7 @@ describe('geocodeVenue', () => {
     brooklynSteel();
 
     await expect(
-      geocodeVenue({ name: 'Brooklyn Steel', city: 'Williamsburg', state: 'NY' })
+      geocodePlace({ name: 'Brooklyn Steel', city: 'Williamsburg', state: 'NY' })
     ).resolves.toEqual({
       latitude: 40.7194,
       longitude: -73.9388,
@@ -88,11 +88,28 @@ describe('geocodeVenue', () => {
     });
   });
 
+  it('finds a place by its neighborhood when it has no street address', async () => {
+    const requests = brooklynSteel();
+    const place = { name: 'Brooklyn Steel', neighborhood: 'East Williamsburg' };
+
+    await expect(geocodePlace(place)).resolves.toMatchObject({
+      streetAddress: '319 Frost St',
+      city: 'Brooklyn',
+      state: 'NY',
+      postalCode: '11222',
+    });
+    await geocodePlace({ ...place, streetAddress: '319 Frost St' });
+    expect(requests.map((url) => url.searchParams.get('address'))).toEqual([
+      'Brooklyn Steel, East Williamsburg',
+      'Brooklyn Steel, 319 Frost St',
+    ]);
+  });
+
   it('takes the city from the borough when Google has no town', async () => {
     brooklynSteel();
 
     await expect(
-      geocodeVenue({ name: 'Brooklyn Steel', streetAddress: '319 Frost St' })
+      geocodePlace({ name: 'Brooklyn Steel', streetAddress: '319 Frost St' })
     ).resolves.toEqual({
       latitude: 40.7194,
       longitude: -73.9388,
@@ -106,22 +123,22 @@ describe('geocodeVenue', () => {
     respond({ status: 'OK', results: [result(['locality', 'political'], 30.588, -84.591)] });
 
     await expect(
-      geocodeVenue({ name: 'Down on the Farm', city: 'Quincy', state: 'FL' })
+      geocodePlace({ name: 'Down on the Farm', city: 'Quincy', state: 'FL' })
     ).resolves.toBeNull();
   });
 
   it('skips the lookup without an API key or an address', async () => {
     const requests = respond({ status: 'OK', results: [] });
 
-    await expect(geocodeVenue({ name: 'Somewhere' })).resolves.toBeNull();
+    await expect(geocodePlace({ name: 'Somewhere' })).resolves.toBeNull();
     env.GOOGLE_MAPS_GEOLOCATION_API_KEY = undefined;
-    await expect(geocodeVenue(RYMAN)).resolves.toBeNull();
+    await expect(geocodePlace(RYMAN)).resolves.toBeNull();
     expect(requests).toHaveLength(0);
   });
 
   it('gives up when Google fails', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('timeout')));
 
-    await expect(geocodeVenue(RYMAN)).resolves.toBeNull();
+    await expect(geocodePlace(RYMAN)).resolves.toBeNull();
   });
 });

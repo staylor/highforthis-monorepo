@@ -1,6 +1,7 @@
 import AppleMusic from '#/schema/AppleMusic.ts';
 import Artist from '#/schema/Artist.ts';
 import EditorState from '#/schema/EditorState.ts';
+import Establishment from '#/schema/Establishment.ts';
 import Listing from '#/schema/Listing.ts';
 import Media from '#/schema/Media.ts';
 import Podcast from '#/schema/Podcast.ts';
@@ -17,6 +18,7 @@ const modules = [
   AppleMusic,
   Artist,
   EditorState,
+  Establishment,
   Listing,
   Media,
   Podcast,

@@ -141,6 +141,26 @@ export type CreateArtistInput = {
   website?: InputMaybe<Scalars['String']['input']>;
 };
 
+export type CreateCuisineInput = {
+  name: Scalars['String']['input'];
+};
+
+export type CreateEstablishmentInput = {
+  city?: InputMaybe<Scalars['String']['input']>;
+  cuisine?: InputMaybe<Scalars['String']['input']>;
+  neighborhood?: InputMaybe<Scalars['String']['input']>;
+  postalCode?: InputMaybe<Scalars['String']['input']>;
+  state?: InputMaybe<Scalars['String']['input']>;
+  streetAddress?: InputMaybe<Scalars['String']['input']>;
+  title: Scalars['String']['input'];
+  type: EstablishmentType;
+  website?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type CreateNeighborhoodInput = {
+  name: Scalars['String']['input'];
+};
+
 export type CreatePodcastInput = {
   audio?: InputMaybe<Scalars['String']['input']>;
   description?: InputMaybe<Scalars['String']['input']>;
@@ -202,6 +222,26 @@ export type CreateVideoInput = {
   slug: Scalars['String']['input'];
   title: Scalars['String']['input'];
   year: Scalars['Int']['input'];
+};
+
+export type Cuisine = {
+  __typename?: 'Cuisine';
+  id: Scalars['String']['output'];
+  name: Scalars['String']['output'];
+  slug: Scalars['String']['output'];
+};
+
+export type CuisineConnection = {
+  __typename?: 'CuisineConnection';
+  count: Scalars['Int']['output'];
+  edges: Array<CuisineEdge>;
+  pageInfo: PageInfo;
+};
+
+export type CuisineEdge = {
+  __typename?: 'CuisineEdge';
+  cursor: Scalars['String']['output'];
+  node: Cuisine;
 };
 
 export type EditorNode = AlbumNode | CodeNode | ElementNode | HeadingNode | ImageNode | LinebreakNode | ListItemNode | ListNode | QuoteNode | TextNode | VideoNode;
@@ -267,6 +307,41 @@ export type EntityArg = {
   slug?: InputMaybe<Scalars['String']['input']>;
 };
 
+export type Establishment = {
+  __typename?: 'Establishment';
+  address?: Maybe<Scalars['String']['output']>;
+  city?: Maybe<Scalars['String']['output']>;
+  cuisine?: Maybe<Cuisine>;
+  id: Scalars['String']['output'];
+  neighborhood?: Maybe<Neighborhood>;
+  postalCode?: Maybe<Scalars['String']['output']>;
+  slug: Scalars['String']['output'];
+  state?: Maybe<Scalars['String']['output']>;
+  streetAddress?: Maybe<Scalars['String']['output']>;
+  title: Scalars['String']['output'];
+  type: EstablishmentType;
+  website?: Maybe<Scalars['String']['output']>;
+};
+
+export type EstablishmentConnection = {
+  __typename?: 'EstablishmentConnection';
+  count: Scalars['Int']['output'];
+  edges: Array<EstablishmentEdge>;
+  pageInfo: PageInfo;
+};
+
+export type EstablishmentEdge = {
+  __typename?: 'EstablishmentEdge';
+  cursor: Scalars['String']['output'];
+  node: Establishment;
+};
+
+export const EstablishmentType = {
+  Bar: 'BAR',
+  Restaurant: 'RESTAURANT'
+} as const;
+
+export type EstablishmentType = typeof EstablishmentType[keyof typeof EstablishmentType];
 export type HeadingNode = ElementNodeType & LexicalNode & {
   __typename?: 'HeadingNode';
   children?: Maybe<Array<Maybe<EditorNode>>>;
@@ -438,6 +513,9 @@ export type Mutation = {
   addAlbumCovers: Array<MediaUpload>;
   bulkCreateShows: BulkCreateShowsResult;
   createArtist?: Maybe<Artist>;
+  createCuisine?: Maybe<Cuisine>;
+  createEstablishment?: Maybe<Establishment>;
+  createNeighborhood?: Maybe<Neighborhood>;
   createPodcast?: Maybe<Podcast>;
   createPost?: Maybe<Post>;
   createShow?: Maybe<Show>;
@@ -446,7 +524,10 @@ export type Mutation = {
   createVideo?: Maybe<Video>;
   importListings: ImportListingsResult;
   removeArtist?: Maybe<Scalars['Boolean']['output']>;
+  removeCuisine?: Maybe<Scalars['Boolean']['output']>;
+  removeEstablishment?: Maybe<Scalars['Boolean']['output']>;
   removeMediaUpload?: Maybe<Scalars['Boolean']['output']>;
+  removeNeighborhood?: Maybe<Scalars['Boolean']['output']>;
   removePodcast?: Maybe<Scalars['Boolean']['output']>;
   removePost?: Maybe<Scalars['Boolean']['output']>;
   removeShow?: Maybe<Scalars['Boolean']['output']>;
@@ -454,8 +535,11 @@ export type Mutation = {
   removeVenue?: Maybe<Scalars['Boolean']['output']>;
   removeVideo?: Maybe<Scalars['Boolean']['output']>;
   updateArtist?: Maybe<Artist>;
+  updateCuisine?: Maybe<Cuisine>;
+  updateEstablishment?: Maybe<Establishment>;
   updateMediaSettings?: Maybe<MediaSettings>;
   updateMediaUpload?: Maybe<MediaUpload>;
+  updateNeighborhood?: Maybe<Neighborhood>;
   updatePodcast?: Maybe<Podcast>;
   updatePodcastSettings?: Maybe<PodcastSettings>;
   updatePost?: Maybe<Post>;
@@ -479,6 +563,21 @@ export type MutationBulkCreateShowsArgs = {
 
 export type MutationCreateArtistArgs = {
   input: CreateArtistInput;
+};
+
+
+export type MutationCreateCuisineArgs = {
+  input: CreateCuisineInput;
+};
+
+
+export type MutationCreateEstablishmentArgs = {
+  input: CreateEstablishmentInput;
+};
+
+
+export type MutationCreateNeighborhoodArgs = {
+  input: CreateNeighborhoodInput;
 };
 
 
@@ -523,7 +622,22 @@ export type MutationRemoveArtistArgs = {
 };
 
 
+export type MutationRemoveCuisineArgs = {
+  ids: Array<Scalars['String']['input']>;
+};
+
+
+export type MutationRemoveEstablishmentArgs = {
+  ids: Array<Scalars['String']['input']>;
+};
+
+
 export type MutationRemoveMediaUploadArgs = {
+  ids: Array<Scalars['String']['input']>;
+};
+
+
+export type MutationRemoveNeighborhoodArgs = {
   ids: Array<Scalars['String']['input']>;
 };
 
@@ -564,6 +678,18 @@ export type MutationUpdateArtistArgs = {
 };
 
 
+export type MutationUpdateCuisineArgs = {
+  id: Scalars['String']['input'];
+  input: UpdateCuisineInput;
+};
+
+
+export type MutationUpdateEstablishmentArgs = {
+  id: Scalars['String']['input'];
+  input: UpdateEstablishmentInput;
+};
+
+
 export type MutationUpdateMediaSettingsArgs = {
   input: MediaSettingsInput;
 };
@@ -572,6 +698,12 @@ export type MutationUpdateMediaSettingsArgs = {
 export type MutationUpdateMediaUploadArgs = {
   id: Scalars['String']['input'];
   input: UpdateMediaUploadInput;
+};
+
+
+export type MutationUpdateNeighborhoodArgs = {
+  id: Scalars['String']['input'];
+  input: UpdateNeighborhoodInput;
 };
 
 
@@ -618,6 +750,26 @@ export type MutationUpdateVenueArgs = {
 export type MutationUpdateVideoArgs = {
   id: Scalars['String']['input'];
   input: UpdateVideoInput;
+};
+
+export type Neighborhood = {
+  __typename?: 'Neighborhood';
+  id: Scalars['String']['output'];
+  name: Scalars['String']['output'];
+  slug: Scalars['String']['output'];
+};
+
+export type NeighborhoodConnection = {
+  __typename?: 'NeighborhoodConnection';
+  count: Scalars['Int']['output'];
+  edges: Array<NeighborhoodEdge>;
+  pageInfo: PageInfo;
+};
+
+export type NeighborhoodEdge = {
+  __typename?: 'NeighborhoodEdge';
+  cursor: Scalars['String']['output'];
+  node: Neighborhood;
 };
 
 export type PageInfo = {
@@ -721,8 +873,14 @@ export type Query = {
   appleMusicAlbums: AppleMusicAlbumResults;
   artist?: Maybe<Artist>;
   artists?: Maybe<ArtistConnection>;
+  cuisine?: Maybe<Cuisine>;
+  cuisines?: Maybe<CuisineConnection>;
+  establishment?: Maybe<Establishment>;
+  establishments?: Maybe<EstablishmentConnection>;
   media?: Maybe<MediaUpload>;
   mediaSettings: MediaSettings;
+  neighborhood?: Maybe<Neighborhood>;
+  neighborhoods?: Maybe<NeighborhoodConnection>;
   podcast?: Maybe<Podcast>;
   podcastSettings: PodcastSettings;
   podcasts?: Maybe<PodcastConnection>;
@@ -764,8 +922,45 @@ export type QueryArtistsArgs = {
 };
 
 
+export type QueryCuisineArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type QueryCuisinesArgs = {
+  after?: InputMaybe<Scalars['String']['input']>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  search?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+export type QueryEstablishmentArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type QueryEstablishmentsArgs = {
+  after?: InputMaybe<Scalars['String']['input']>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  search?: InputMaybe<Scalars['String']['input']>;
+  type?: InputMaybe<EstablishmentType>;
+};
+
+
 export type QueryMediaArgs = {
   id?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+export type QueryNeighborhoodArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type QueryNeighborhoodsArgs = {
+  after?: InputMaybe<Scalars['String']['input']>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  search?: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -1070,11 +1265,34 @@ export type UpdateArtistInput = {
   website?: InputMaybe<Scalars['String']['input']>;
 };
 
+export type UpdateCuisineInput = {
+  name?: InputMaybe<Scalars['String']['input']>;
+  slug?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type UpdateEstablishmentInput = {
+  city?: InputMaybe<Scalars['String']['input']>;
+  cuisine?: InputMaybe<Scalars['String']['input']>;
+  neighborhood?: InputMaybe<Scalars['String']['input']>;
+  postalCode?: InputMaybe<Scalars['String']['input']>;
+  slug?: InputMaybe<Scalars['String']['input']>;
+  state?: InputMaybe<Scalars['String']['input']>;
+  streetAddress?: InputMaybe<Scalars['String']['input']>;
+  title?: InputMaybe<Scalars['String']['input']>;
+  type?: InputMaybe<EstablishmentType>;
+  website?: InputMaybe<Scalars['String']['input']>;
+};
+
 export type UpdateMediaUploadInput = {
   altText?: InputMaybe<Scalars['String']['input']>;
   caption?: InputMaybe<Scalars['String']['input']>;
   description?: InputMaybe<Scalars['String']['input']>;
   title?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type UpdateNeighborhoodInput = {
+  name?: InputMaybe<Scalars['String']['input']>;
+  slug?: InputMaybe<Scalars['String']['input']>;
 };
 
 export type UpdatePodcastInput = {
