@@ -1624,7 +1624,7 @@ describe('the places', () => {
     };
   };
   const diner = place('RESTAURANT', 'Thai Diner', {
-    description: 'Breakfast all day.',
+    description: 'Breakfast all day.\nCash or card.',
     address: '186 Mott St\nNew York, NY 10012',
     city: 'New York',
     website: 'https://diner.example/',
@@ -1666,8 +1666,9 @@ describe('the places', () => {
     assert.deepEqual(headings(html), ['Slice', 'Tavern', 'Thai Diner']);
     assert.match(
       textOf(html),
-      /3 places .*Restaurant · Thai · Nolita Thai Diner Breakfast all day\. 186 Mott St New York, NY 10012 Website →/
+      /3 places .*Restaurant · Thai · Nolita Thai Diner Breakfast all day\. Cash or card\. 186 Mott St New York, NY 10012 Website →/
     );
+    assert.match(html, /Breakfast all day\.<br \/>Cash or card\./);
     assert.ok(link(html, 'https://diner.example/'));
     assert.doesNotMatch(html, /href="ftp:/);
     // Its picture is of all of them, and a pin leads to its place on the page
@@ -1693,6 +1694,9 @@ describe('the places', () => {
     // No bar has a cuisine to pick
     assert.deepEqual(choices(drinks, 'cuisine'), []);
     assert.deepEqual(choices(drinks, 'neighborhood'), ['Todos los barrios', 'Red Hook']);
+    // Untranslated English descriptions declare lang="en" on translated pages
+    const esEats = (await page(routes.es.places.eats.href())).html;
+    assert.match(esEats, /<p [^>]*lang="en"[^>]*>Breakfast all day\.<br \/>Cash or card\.<\/p>/);
   });
 
   it('filters by cuisine and neighborhood, offering only what the other leaves', async (t) => {

@@ -49,13 +49,23 @@ function jobs(): () => Promise<void> {
     scheduled.push(
       schedule('venue-maps', '15 3 * * *', venueMaps),
       // It only looks at what's on the maps, unless that has changed. They're one job because
-      // drawing two at once would take twice the memory.
+      // drawing two at once would take twice the memory; a failure in one still lets the other run.
       schedule(
         'maps',
         '*/5 * * * *',
         async () => {
-          await prepareShowsMap(pictures.signal);
-          await preparePlacesMaps(pictures.signal);
+          for (const [name, run] of [
+            ['shows-map', prepareShowsMap],
+            ['places-maps', preparePlacesMaps],
+          ] as const) {
+            if (pictures.signal.aborted) return;
+            try {
+              await run(pictures.signal);
+            } catch (error) {
+              if (pictures.signal.aborted) return;
+              logger.error({ err: error, job: name }, 'Scheduled job failed');
+            }
+          }
         },
         true
       )

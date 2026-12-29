@@ -6,6 +6,7 @@ import type { PlacesMap } from '@highforthis/shared/shows-map';
 
 import { mapPictures, viewsOf } from '#/actions/shows/map.tsx';
 import type { GraphQLClient } from '#/lib/graphql.ts';
+import { englishIn } from '#/lib/locales.ts';
 import { mapLibrary, mapWords } from '#/lib/maplibre-bundle.ts';
 import { mapsLink } from '#/lib/maps-link.ts';
 import { everyPage } from '#/lib/paging.ts';
@@ -158,7 +159,8 @@ export function PlacesPage(
   }>
 ) {
   const app = getApp(handle);
-  const { t, pathname } = app;
+  const { t, locale, pathname } = app;
+  const english = englishIn(locale);
 
   return () => {
     const { map, places, filters, dark, android } = handle.props;
@@ -254,7 +256,11 @@ export function PlacesPage(
                 <li key={each.id} id={idOf(each)} mix={place}>
                   <p mix={kind}>{about(each)}</p>
                   <h2 mix={name}>{each.title}</h2>
-                  {each.description && <p mix={description}>{each.description}</p>}
+                  {each.description && (
+                    <p lang={english} mix={description}>
+                      {lines(each.description)}
+                    </p>
+                  )}
                   {each.address && (
                     <p mix={detail}>
                       {point ? (

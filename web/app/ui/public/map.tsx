@@ -158,6 +158,7 @@ export function previewedMap(
   let failedPreview: string | null = null;
   /** The key of the map in the page */
   let current: string | undefined;
+  let mounted = false;
   let resting: number | undefined;
 
   const hasPreview = () => options.preview(dark) !== undefined;
@@ -229,6 +230,7 @@ export function previewedMap(
   }
 
   const watchPage = ref((_node, signal) => {
+    mounted = true;
     const follow = () => {
       if (dark === isDark()) return;
       dark = isDark();
@@ -241,6 +243,7 @@ export function previewedMap(
     const theme = new MutationObserver(follow);
     theme.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     signal.addEventListener('abort', () => {
+      mounted = false;
       theme.disconnect();
       clearTimeout(resting);
     });
@@ -303,6 +306,12 @@ export function previewedMap(
         else if (state === 'failed') state = 'idle';
       }
       current = key;
+      // When a preview disappears while the map is still idle (for example, a filter that keeps the
+      // same pins), load MapLibre immediately rather than leave an empty box
+      if (mounted && !hasPreview() && state === 'idle') {
+        clearTimeout(resting);
+        state = 'loading';
+      }
       return (
         <div
           hidden={missing()}
