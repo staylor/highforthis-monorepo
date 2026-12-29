@@ -361,6 +361,7 @@ export type Establishment = {
   streetAddress?: Maybe<Scalars['String']['output']>;
   title: Scalars['String']['output'];
   type: EstablishmentType;
+  updatedAt: Scalars['Float']['output'];
   website?: Maybe<Scalars['String']['output']>;
 };
 
@@ -2048,6 +2049,7 @@ export type EstablishmentResolvers<
   streetAddress?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   title?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   type?: Resolver<ResolversTypes['EstablishmentType'], ParentType, ContextType>;
+  updatedAt?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
   website?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
 };
 

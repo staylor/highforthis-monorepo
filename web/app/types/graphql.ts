@@ -432,7 +432,25 @@ export type UpdateArtistMutation = { updateArtist: { id: string, description: st
       | { id: string, destination: string, fileName: string, type: string, crops: Array<{ fileName: string, width: number }> }
     > | null } | null };
 
-export type EstablishmentForm_ChoicesFragment = { cuisines: { edges: Array<{ node: { id: string, name: string } }> } | null, neighborhoods: { edges: Array<{ node: { id: string, name: string } }> } | null };
+export type EstablishmentForm_CuisinesFragment = { edges: Array<{ cursor: string, node: { id: string, name: string } }>, pageInfo: { hasNextPage: boolean | null } };
+
+export type EstablishmentForm_NeighborhoodsFragment = { edges: Array<{ cursor: string, node: { id: string, name: string } }>, pageInfo: { hasNextPage: boolean | null } };
+
+export type EstablishmentForm_ChoicesFragment = { cuisines: { edges: Array<{ cursor: string, node: { id: string, name: string } }>, pageInfo: { hasNextPage: boolean | null } } | null, neighborhoods: { edges: Array<{ cursor: string, node: { id: string, name: string } }>, pageInfo: { hasNextPage: boolean | null } } | null };
+
+export type EstablishmentFormCuisinesQueryVariables = Exact<{
+  after: string;
+}>;
+
+
+export type EstablishmentFormCuisinesQuery = { cuisines: { edges: Array<{ cursor: string, node: { id: string, name: string } }>, pageInfo: { hasNextPage: boolean | null } } | null };
+
+export type EstablishmentFormNeighborhoodsQueryVariables = Exact<{
+  after: string;
+}>;
+
+
+export type EstablishmentFormNeighborhoodsQuery = { neighborhoods: { edges: Array<{ cursor: string, node: { id: string, name: string } }>, pageInfo: { hasNextPage: boolean | null } } | null };
 
 export type EstablishmentsAdminQueryVariables = Exact<{
   after?: string | null | undefined;
@@ -447,14 +465,14 @@ export type EstablishmentsAdminQuery = { establishments: { count: number, edges:
 export type EstablishmentChoicesQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type EstablishmentChoicesQuery = { cuisines: { edges: Array<{ node: { id: string, name: string } }> } | null, neighborhoods: { edges: Array<{ node: { id: string, name: string } }> } | null };
+export type EstablishmentChoicesQuery = { cuisines: { edges: Array<{ cursor: string, node: { id: string, name: string } }>, pageInfo: { hasNextPage: boolean | null } } | null, neighborhoods: { edges: Array<{ cursor: string, node: { id: string, name: string } }>, pageInfo: { hasNextPage: boolean | null } } | null };
 
 export type EstablishmentEditQueryVariables = Exact<{
   id: string;
 }>;
 
 
-export type EstablishmentEditQuery = { establishment: { id: string, city: string | null, postalCode: string | null, slug: string, state: string | null, streetAddress: string | null, title: string, type: Types.EstablishmentType, website: string | null, cuisine: { id: string } | null, neighborhood: { id: string } | null } | null, cuisines: { edges: Array<{ node: { id: string, name: string } }> } | null, neighborhoods: { edges: Array<{ node: { id: string, name: string } }> } | null };
+export type EstablishmentEditQuery = { establishment: { id: string, city: string | null, postalCode: string | null, slug: string, state: string | null, streetAddress: string | null, title: string, type: Types.EstablishmentType, updatedAt: number, website: string | null, cuisine: { id: string } | null, neighborhood: { id: string } | null } | null, cuisines: { edges: Array<{ cursor: string, node: { id: string, name: string } }>, pageInfo: { hasNextPage: boolean | null } } | null, neighborhoods: { edges: Array<{ cursor: string, node: { id: string, name: string } }>, pageInfo: { hasNextPage: boolean | null } } | null };
 
 export type CreateEstablishmentMutationVariables = Exact<{
   input: Types.CreateEstablishmentInput;

@@ -17,7 +17,7 @@ import type { Resolvers } from '#types/graphql.ts';
 
 import { formatAddress } from './utils/address.ts';
 import { parseConnection } from './utils/collection.ts';
-import { badInput, parseInput, removeRows, updateRow } from './utils/helpers.ts';
+import { badInput, parseInput, removeRows, timestampResolver, updateRow } from './utils/helpers.ts';
 import { termResolvers } from './utils/terms.ts';
 import { createEstablishmentSchema, updateEstablishmentSchema } from './validations.ts';
 
@@ -50,21 +50,40 @@ function cleanAddress(
  * An establishment that was just saved, with its coordinates and whichever parts of its address were
  * left empty, when it has no coordinates yet and Google can find it
  */
-async function locate(establishment: EstablishmentSource): Promise<EstablishmentSource> {
+async function locate(
+  establishment: EstablishmentSource,
+  before?: TableRow<typeof establishments>
+) {
   if (establishment.latitude !== null && establishment.longitude !== null) return establishment;
-  const location = await geocodePlace({
+  const place = {
     ...establishment,
     name: establishment.title,
     neighborhood: establishment.neighborhood?.name,
+  };
+  // Clearing the street asks for a fresh lookup. With a neighborhood to go by, leave the old
+  // locality out of the search, but keep it on the record until Google supplies a replacement.
+  if (before?.streetAddress && !place.streetAddress && place.neighborhood?.trim()) {
+    for (const field of ADDRESS_FIELDS) {
+      if (place[field] === before[field]) place[field] = null;
+    }
+  }
+  const location = await geocodePlace(place);
+  if (!location) return establishment;
+
+  // The lookup can finish after another edit. Match the saved inputs too, since two writes
+  // can share a millisecond. If another save won, return what's there now.
+  const { id, updatedAt, title, neighborhoodId, streetAddress, city, state, postalCode } =
+    establishment;
+  await db.updateMany(establishments, location, {
+    where: { id, updatedAt, title, neighborhoodId, streetAddress, city, state, postalCode },
   });
-  return location
-    ? db.update(establishments, establishment.id, location, withTerms)
-    : establishment;
+  return db.find(establishments, id, withTerms);
 }
 
 const resolvers = {
   Establishment: {
     address: formatAddress,
+    updatedAt: timestampResolver('updatedAt'),
   },
   Query: {
     cuisines: (_, args) => cuisineTerms.list(args),
@@ -144,14 +163,6 @@ const resolvers = {
       const before = await db.find(establishments, id);
       if (!before) throw badInput('Record not found');
       const address = cleanAddress(data);
-      // Emptying a saved street address asks to look the place up again, without the old city or ZIP
-      if (before.streetAddress && address.streetAddress === null) {
-        for (const field of ADDRESS_FIELDS) {
-          if (address[field] === before[field]) {
-            address[field] = null;
-          }
-        }
-      }
       // The coordinates are the address's, so another address is looked up again
       const moved = ADDRESS_FIELDS.some(
         (field) => address[field] !== undefined && address[field] !== before[field]
@@ -170,7 +181,7 @@ const resolvers = {
           withTerms
         )
       );
-      return locate(establishment);
+      return locate(establishment, before);
     },
 
     removeEstablishment: (_, { ids }) => removeRows(establishments, ids),

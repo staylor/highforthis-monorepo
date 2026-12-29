@@ -51,6 +51,7 @@ const Establishment = `#graphql
     website: String
     cuisine: Cuisine
     neighborhood: Neighborhood
+    updatedAt: Float!
   }
 
   type EstablishmentEdge {

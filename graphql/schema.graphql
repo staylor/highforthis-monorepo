@@ -291,6 +291,7 @@ type Establishment {
   streetAddress: String
   title: String!
   type: EstablishmentType!
+  updatedAt: Float!
   website: String
 }
 

@@ -10,9 +10,12 @@ import { graphqlFetch } from './graphql.ts';
  */
 export const newFields = `{
   __typename
-  video(slug: "") @skip(if: true) {
-    posterPath
-  }
+  establishments(type: BAR) @skip(if: true) { count }
+  establishment(id: "") @skip(if: true) { updatedAt website }
+  cuisines @skip(if: true) { count }
+  cuisine(id: "") @skip(if: true) { id }
+  neighborhoods @skip(if: true) { count }
+  neighborhood(id: "") @skip(if: true) { id }
 }`;
 
 interface Answer {

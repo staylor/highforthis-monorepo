@@ -320,6 +320,7 @@ export type Establishment = {
   streetAddress?: Maybe<Scalars['String']['output']>;
   title: Scalars['String']['output'];
   type: EstablishmentType;
+  updatedAt: Scalars['Float']['output'];
   website?: Maybe<Scalars['String']['output']>;
 };
 

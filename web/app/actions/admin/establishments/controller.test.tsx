@@ -31,6 +31,7 @@ const establishment = {
   state: 'NY',
   postalCode: '11231',
   website: 'https://www.lucali.com/',
+  updatedAt: 1798516800000,
   cuisine: { id: 'c1' },
   neighborhood: { id: 'n1' },
 };
@@ -99,6 +100,42 @@ describe('admin establishments', () => {
     });
   });
 
+  it('includes later pages of both pickers and selects their saved values', async (t) => {
+    const firstPage = {
+      cuisines: {
+        edges: [{ cursor: 'last-cuisine', node: { id: 'c0', name: 'Italian' } }],
+        pageInfo: { hasNextPage: true },
+      },
+      neighborhoods: {
+        edges: [{ cursor: 'last-neighborhood', node: { id: 'n0', name: 'Astoria' } }],
+        pageInfo: { hasNextPage: true },
+      },
+    };
+    const operations = stubGraphQL(t, {
+      EstablishmentChoices: firstPage,
+      EstablishmentEdit: { ...firstPage, establishment },
+      EstablishmentFormCuisines: { cuisines: connection(pizza) },
+      EstablishmentFormNeighborhoods: { neighborhoods: connection(carrollGardens) },
+    });
+    const add = await (await get('/admin/establishment/add')).text();
+    assert.match(add, /<option value="c1">Pizza<\/option>/);
+    assert.match(add, /<option value="n1">Carroll Gardens<\/option>/);
+    const edit = await (await get('/admin/establishment/r1')).text();
+    assert.match(edit, /<option value="c0">Italian<\/option>/);
+    assert.match(edit, /<option value="c1" selected>Pizza<\/option>/);
+    assert.match(edit, /<option value="n1" selected>Carroll Gardens<\/option>/);
+    for (const [name, cursor] of [
+      ['EstablishmentFormCuisines', 'last-cuisine'],
+      ['EstablishmentFormNeighborhoods', 'last-neighborhood'],
+    ]) {
+      const pages = operations.filter((op) => op.operationName === name);
+      assert.deepEqual(
+        pages.map((op) => op.variables.after),
+        [cursor, cursor]
+      );
+    }
+  });
+
   it('shows what was picked, and what was submitted when a save fails', async (t) => {
     stubGraphQL(t, {
       EstablishmentEdit: { ...choices, establishment },
@@ -110,9 +147,14 @@ describe('admin establishments', () => {
     assert.match(html, /name="streetAddress" value="575 Henry St"/);
     assert.match(html, /<input type="url" name="website" value="https:\/\/www\.lucali\.com\/"/);
 
-    const failed = await post('/admin/establishment/r1', 'title=Lucali&slug=lucali&cuisine=c2');
+    const failed = await post(
+      '/admin/establishment/r1',
+      'title=Lucali&slug=lucali&cuisine=c2&streetAddress=1+Court+St'
+    );
     assert.equal(failed.status, 422);
-    assert.match(await failed.text(), /<option value="c2" selected>Thai<\/option>/);
+    const form = await failed.text();
+    assert.match(form, /<option value="c2" selected>Thai<\/option>/);
+    assert.match(form, /name="streetAddress" value="1 Court St"/);
   });
 
   it("answers 404 for an establishment that doesn't exist", async (t) => {

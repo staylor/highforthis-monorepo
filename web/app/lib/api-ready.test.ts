@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 
-import { buildSchema, parse, validate } from 'graphql';
+import { buildSchema, graphql, parse, validate } from 'graphql';
 import * as assert from 'remix/assert';
 import { describe, it, type TestContext } from 'remix/test';
 
@@ -31,11 +31,24 @@ function stubGraphQL(t: TestContext, ...answers: (() => Response)[]) {
 
 describe('apiGap', () => {
   // A field GraphQL never has would keep web from deploying at all
-  it("asks only for fields that are in GraphQL's schema", () => {
+  it('checks the schema without running any admin queries', async () => {
     const schema = buildSchema(
       readFileSync(new URL('../../../graphql/schema.graphql', import.meta.url), 'utf8')
     );
-    assert.deepEqual(validate(schema, parse(newFields)), []);
+    const { data, errors } = await graphql({ schema, source: newFields });
+    assert.equal(errors, undefined);
+    assert.deepEqual({ ...data }, { __typename: 'Query' });
+  });
+
+  it('waits for the establishment pages even when the previous video fields are ready', () => {
+    const previous = buildSchema(`
+      type Query { video(slug: String): Video }
+      type Video { posterPath: String }
+    `);
+    const errors = validate(previous, parse(newFields));
+    for (const field of ['establishments', 'cuisines', 'neighborhoods']) {
+      assert.ok(errors.some(({ message }) => message.includes(`Cannot query field "${field}"`)));
+    }
   });
 
   it('finds none once GraphQL answers the fields', async (t) => {

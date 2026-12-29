@@ -133,6 +133,8 @@ function fieldValue(field: Field, data?: SavedData, values?: SaveFailure['values
 export interface AdminFormProps {
   fields: Field[];
   data?: SavedData;
+  /** Change this after a save to replace the live inputs with values the server filled in. */
+  formKey?: string;
   /** The save that just failed, whose fields the form shows again in place of what's saved. */
   failure?: SaveFailure;
   buttonLabel?: string;
@@ -201,7 +203,7 @@ const boxBody = css({ padding: '0.375rem 1.25rem 1.25rem', ...text.sm });
 export function AdminForm(handle: Handle<AdminFormProps>) {
   return () => {
     const { t } = getAdmin(handle);
-    const { fields, data, failure, buttonLabel, meta, info } = handle.props;
+    const { fields, data, formKey, failure, buttonLabel, meta, info } = handle.props;
     const button = (
       <button type="submit" mix={saveButton}>
         {buttonLabel || t('admin.submit')}
@@ -226,7 +228,7 @@ export function AdminForm(handle: Handle<AdminFormProps>) {
             </Alert>
           )}
         </div>
-        <form method="post">
+        <form method="post" data-rmx-key={formKey}>
           <fieldset
             data-sidebar={sidebar || undefined}
             mix={css({

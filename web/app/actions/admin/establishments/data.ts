@@ -7,33 +7,75 @@ import {
   type GraphQLClient,
 } from '#/lib/admin/forms.ts';
 import { listVariables, type ListArgs } from '#/lib/admin/list-variables.ts';
+import { withEveryPage } from '#/lib/paging.ts';
 import {
   EstablishmentType,
   type EstablishmentChoicesQuery,
   type EstablishmentEditQuery,
+  type EstablishmentFormCuisinesQuery,
+  type EstablishmentFormNeighborhoodsQuery,
   type EstablishmentsAdminQuery,
 } from '#/types/graphql.ts';
 
-// Every cuisine and neighborhood to pick from: as many as GraphQL answers at once
+const cuisineChoicesFragment = gql`
+  fragment EstablishmentForm_cuisines on CuisineConnection {
+    edges {
+      cursor
+      node {
+        id
+        name
+      }
+    }
+    pageInfo {
+      hasNextPage
+    }
+  }
+`;
+
+const neighborhoodChoicesFragment = gql`
+  fragment EstablishmentForm_neighborhoods on NeighborhoodConnection {
+    edges {
+      cursor
+      node {
+        id
+        name
+      }
+    }
+    pageInfo {
+      hasNextPage
+    }
+  }
+`;
+
 const establishmentFormChoicesFragment = gql`
   fragment EstablishmentForm_choices on Query {
     cuisines(first: 1000) {
-      edges {
-        node {
-          id
-          name
-        }
-      }
+      ...EstablishmentForm_cuisines
     }
     neighborhoods(first: 1000) {
-      edges {
-        node {
-          id
-          name
-        }
-      }
+      ...EstablishmentForm_neighborhoods
     }
   }
+  ${cuisineChoicesFragment}
+  ${neighborhoodChoicesFragment}
+`;
+
+const cuisineChoicesQuery = gql`
+  query EstablishmentFormCuisines($after: String!) {
+    cuisines(after: $after, first: 1000) {
+      ...EstablishmentForm_cuisines
+    }
+  }
+  ${cuisineChoicesFragment}
+`;
+
+const neighborhoodChoicesQuery = gql`
+  query EstablishmentFormNeighborhoods($after: String!) {
+    neighborhoods(after: $after, first: 1000) {
+      ...EstablishmentForm_neighborhoods
+    }
+  }
+  ${neighborhoodChoicesFragment}
 `;
 
 const establishmentsQuery = gql`
@@ -89,6 +131,7 @@ const establishmentQuery = gql`
       streetAddress
       title
       type
+      updatedAt
       website
       cuisine {
         id
@@ -145,12 +188,40 @@ export function loadEstablishments({ gql: client, searchParams }: ListArgs) {
   return client.query<EstablishmentsAdminQuery>(establishmentsQuery, variables);
 }
 
-export function loadEstablishmentChoices({ gql: client }: { gql: GraphQLClient }) {
-  return client.query<EstablishmentChoicesQuery>(establishmentChoicesQuery);
+// Both forms load the first page of each list together. A missing option would clear a saved
+// selection the next time the form is submitted.
+async function everyChoice(
+  client: GraphQLClient,
+  { cuisines, neighborhoods }: EstablishmentChoicesQuery
+) {
+  const [allCuisines, allNeighborhoods] = await Promise.all([
+    cuisines &&
+      withEveryPage(cuisines, async (after) => {
+        const page = await client.query<EstablishmentFormCuisinesQuery>(cuisineChoicesQuery, {
+          after,
+        });
+        return page.cuisines;
+      }),
+    neighborhoods &&
+      withEveryPage(neighborhoods, async (after) => {
+        const page = await client.query<EstablishmentFormNeighborhoodsQuery>(
+          neighborhoodChoicesQuery,
+          { after }
+        );
+        return page.neighborhoods;
+      }),
+  ]);
+  return { cuisines: allCuisines, neighborhoods: allNeighborhoods };
 }
 
-export function loadEstablishment({ gql: client, id }: { gql: GraphQLClient; id: string }) {
-  return client.query<EstablishmentEditQuery>(establishmentQuery, { id });
+export async function loadEstablishmentChoices({ gql: client }: { gql: GraphQLClient }) {
+  const data = await client.query<EstablishmentChoicesQuery>(establishmentChoicesQuery);
+  return everyChoice(client, data);
+}
+
+export async function loadEstablishment({ gql: client, id }: { gql: GraphQLClient; id: string }) {
+  const data = await client.query<EstablishmentEditQuery>(establishmentQuery, { id });
+  return data.establishment ? { ...data, ...(await everyChoice(client, data)) } : data;
 }
 
 export function createEstablishment(args: FormArgs) {
