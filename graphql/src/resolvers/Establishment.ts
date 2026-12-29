@@ -61,22 +61,40 @@ async function locate(
     neighborhood: establishment.neighborhood?.name,
   };
   // Clearing the street asks for a fresh lookup. With a neighborhood to go by, leave the old
-  // locality out of the search, but keep it on the record until Google supplies a replacement.
+  // locality out of the search, and clear any unreplaced parts once Google supplies a replacement.
+  const replaced: Partial<Record<(typeof ADDRESS_FIELDS)[number], null>> = {};
   if (before?.streetAddress && !place.streetAddress && place.neighborhood?.trim()) {
     for (const field of ADDRESS_FIELDS) {
-      if (place[field] === before[field]) place[field] = null;
+      if (place[field] === before[field]) {
+        place[field] = null;
+        replaced[field] = null;
+      }
     }
   }
   const location = await geocodePlace(place);
   if (!location) return establishment;
 
-  // The lookup can finish after another edit. Match the saved inputs too, since two writes
-  // can share a millisecond. If another save won, return what's there now.
-  const { id, updatedAt, title, neighborhoodId, streetAddress, city, state, postalCode } =
+  // The lookup can finish after another edit, so it's saved only while the establishment still has
+  // what was looked up. Otherwise, return what's there now.
+  const { id, title, neighborhoodId, streetAddress, city, state, postalCode, latitude, longitude } =
     establishment;
-  await db.updateMany(establishments, location, {
-    where: { id, updatedAt, title, neighborhoodId, streetAddress, city, state, postalCode },
-  });
+  await db.updateMany(
+    establishments,
+    { ...replaced, ...location },
+    {
+      where: {
+        id,
+        title,
+        neighborhoodId,
+        streetAddress,
+        city,
+        state,
+        postalCode,
+        latitude,
+        longitude,
+      },
+    }
+  );
   return db.find(establishments, id, withTerms);
 }
 
@@ -104,6 +122,7 @@ const resolvers = {
             anyContaining(search, [
               'title',
               'slug',
+              'description',
               'streetAddress',
               'city',
               'state',

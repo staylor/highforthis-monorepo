@@ -30,6 +30,7 @@ const restaurant = {
   type: EstablishmentType.Restaurant,
   title: 'Lucali',
   slug: 'lucali',
+  description: 'Candlelit pies.',
   cuisineId: 'c1',
   neighborhoodId: 'n1',
   ...ADDRESS,
@@ -149,6 +150,24 @@ describe('establishment resolvers', () => {
       expect(saved).toMatchObject(westVillage);
     });
 
+    it('clears old locality parts that a replacement lookup does not return', async () => {
+      const replacement = {
+        streetAddress: '7 Carmine St',
+        city: 'New York',
+        state: 'NY',
+        latitude: 40.7306,
+        longitude: -74.0021,
+      };
+      geocodePlace.mockResolvedValue(replacement);
+
+      const saved = await updateEstablishment(
+        {},
+        { id: 'r1', input: { ...ADDRESS, streetAddress: '' } }
+      );
+
+      expect(saved).toMatchObject({ ...replacement, postalCode: null });
+    });
+
     it('uses the city when the street is cleared without a neighborhood', async () => {
       const withoutStreet = { ...ADDRESS, streetAddress: null };
       const saved = await updateEstablishment(
@@ -196,6 +215,34 @@ describe('establishment resolvers', () => {
       await expect(db.find(establishments, 'r1')).resolves.toMatchObject(latest);
     });
 
+    it('keeps a lookup that finishes after a change to something else', async () => {
+      const started = Promise.withResolvers<void>();
+      const delayed = Promise.withResolvers<void>();
+      geocodePlace.mockImplementationOnce(async () => {
+        started.resolve();
+        await delayed.promise;
+        return { ...COORDINATES, city: 'Brooklyn' };
+      });
+      const first = updateEstablishment(
+        {},
+        { id: 'r1', input: { streetAddress: '1 Court St', city: null } }
+      );
+      await started.promise;
+
+      const description = 'Cash only.';
+      await updateEstablishment({}, { id: 'r1', input: { description } });
+      delayed.resolve();
+
+      const expected = {
+        streetAddress: '1 Court St',
+        city: 'Brooklyn',
+        description,
+        ...COORDINATES,
+      };
+      await expect(first).resolves.toMatchObject(expected);
+      await expect(db.find(establishments, 'r1')).resolves.toMatchObject(expected);
+    });
+
     it("turns down an establishment that isn't there", async () => {
       await expect(updateEstablishment({}, { id: 'r9', input: {} })).rejects.toThrow(
         'Record not found'
@@ -220,9 +267,17 @@ describe('establishment resolvers', () => {
   });
 
   describe('establishments', () => {
-    it('searches by cuisine and neighborhood as well as title and address', async () => {
+    it('searches by cuisine, neighborhood and description as well as title and address', async () => {
       await db.create(establishments, restaurant);
-      for (const search of ['Pizza', 'Carroll Gardens', 'Lucali', 'Henry', 'NY', '11231']) {
+      for (const search of [
+        'Pizza',
+        'Carroll Gardens',
+        'Candlelit',
+        'Lucali',
+        'Henry',
+        'NY',
+        '11231',
+      ]) {
         const page = await resolvers.Query.establishments({}, { search });
         expect(page.edges.map(({ node }) => node.id)).toEqual(['r1']);
       }
