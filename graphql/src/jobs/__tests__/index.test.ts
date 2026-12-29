@@ -74,6 +74,18 @@ describe('scheduled jobs', () => {
     await stopping;
   });
 
+  it("still updates the places' maps when the shows' map fails", async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.useFakeTimers();
+    vi.mocked(prepareShowsMap).mockRejectedValueOnce(new Error('No tiles'));
+    vi.mocked(preparePlacesMaps).mockResolvedValue();
+    const stop = jobs();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(prepareShowsMap).toHaveBeenCalledOnce();
+    expect(preparePlacesMaps).toHaveBeenCalledOnce();
+    await stop();
+  });
+
   it('saves video posters on production startup and after each import', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.useFakeTimers();

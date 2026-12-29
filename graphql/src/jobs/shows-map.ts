@@ -123,9 +123,17 @@ export async function preparePlacesMaps(signal: AbortSignal) {
     .select('type', 'title', 'city', 'latitude', 'longitude')
     .all();
   const places = rows.map((row) => ({ ...row, name: row.title, coordinates: row }));
-  // One at a time: each drawing takes hundreds of megabytes
+  // One at a time: each drawing takes hundreds of megabytes. Keep going when one fails so a bad
+  // drawing doesn't starve the rest.
   for (const map of PLACES_MAPS) {
+    if (signal.aborted) return;
+    const folder = `maps/places/${map}`;
     const onMap = places.filter(ON_PLACES_MAP[map]);
-    await prepareMap(`maps/places/${map}`, placesMapSnapshot(onMap), signal);
+    try {
+      await prepareMap(folder, placesMapSnapshot(onMap), signal);
+    } catch (error) {
+      if (signal.aborted) return;
+      logger.error({ err: error, map: folder }, "Could not prepare a map's pictures");
+    }
   }
 }

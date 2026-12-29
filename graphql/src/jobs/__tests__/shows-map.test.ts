@@ -159,4 +159,31 @@ describe("the maps' pictures", () => {
     await preparePlacesMaps(signal);
     expect(draw).toHaveBeenCalledTimes(5);
   });
+
+  it("keeps drawing the other places' maps when one fails, and retries the failed one next time", async () => {
+    const place = (type: string, title: string, latitude: number) => ({
+      type,
+      title,
+      city: 'Brooklyn',
+      latitude,
+      longitude: -73.99,
+    });
+    all.mockResolvedValue([place('RESTAURANT', 'Lucali', 40.68), place('BAR', 'Sunny’s', 40.67)]);
+    const { preparePlacesMaps } = await startedJobs();
+    draw.mockRejectedValueOnce(new Error('No tiles'));
+    await preparePlacesMaps(signal);
+    expect([...files.keys()]).toEqual(
+      (['eats', 'drinks'] as const).flatMap((map) =>
+        names.map((name) => name.replace('shows', `places/${map}`))
+      )
+    );
+
+    await preparePlacesMaps(signal);
+    expect(draw).toHaveBeenCalledTimes(4);
+    expect([...files.keys()].toSorted()).toEqual(
+      PLACES_MAPS.flatMap((map) =>
+        names.map((name) => name.replace('shows', `places/${map}`))
+      ).toSorted()
+    );
+  });
 });

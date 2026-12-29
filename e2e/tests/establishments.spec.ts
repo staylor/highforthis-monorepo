@@ -15,6 +15,8 @@ test('adds an establishment with a new cuisine and neighborhood, edits it and de
   await field(page, 'Name').fill(cuisine);
   await page.getByRole('button', { name: 'Add Cuisine' }).click();
   await expect(page.getByText('Cuisine updated.')).toBeVisible();
+  await expect(field(page, 'Slug')).toHaveValue(/pizza$/);
+  const cuisineSlug = await field(page, 'Slug').inputValue();
 
   await page.goto('/admin/establishment/neighborhood/add');
   await field(page, 'Name').fill(neighborhood);
@@ -60,7 +62,11 @@ test('adds an establishment with a new cuisine and neighborhood, edits it and de
   await expect(row).not.toContainText(neighborhood);
 
   // The site has it among the bars, and not among the restaurants
-  await page.goto(`/places/drinks?cuisine=${cuisine.toLowerCase().replaceAll(' ', '-')}`);
+  await page.goto('/places/drinks');
+  await hydrated(page);
+  await field(page, 'Cuisine').selectOption({ label: cuisine });
+  await expect.poll(() => new URL(page.url()).searchParams.get('cuisine')).toBe(cuisineSlug);
+  await expect(field(page, 'Cuisine')).toHaveValue(cuisineSlug);
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Map of the places' })).toBeVisible();
   await page.goto('/places/eats');

@@ -306,4 +306,13 @@ describe('ShowsMap', () => {
     const drawn = await drawnMap();
     assert.deepEqual(drawn.options.center, vegas[frame].center);
   });
+
+  it('draws the map when a filter drops the picture without changing the pins', async (t) => {
+    const view = renderMap(t, placesMap(['Tavern'], preview));
+    assert.ok(view.$('img'));
+    await view.act(() => view.root.render(placesMap(['Tavern'])));
+    const drawn = await drawnMap();
+    assert.equal(view.$('img'), null);
+    assert.deepEqual(drawn.options.center, vegas[frame].center);
+  });
 });
