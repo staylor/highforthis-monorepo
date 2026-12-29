@@ -32,6 +32,7 @@ const establishment = {
   state: 'NY',
   postalCode: '11231',
   website: 'https://www.lucali.com/',
+  coordinates: { latitude: 40.6818, longitude: -74.0003 },
   updatedAt: 1798516800000,
   cuisine: { id: 'c1' },
   neighborhood: { id: 'n1' },
@@ -81,7 +82,8 @@ describe('admin establishments', () => {
 
     const response = await post(
       '/admin/establishment/add',
-      'type=RESTAURANT&title=886&description=Taiwanese+American&cuisine=c2&neighborhood=&streetAddress=&city=&state=&postalCode=10003&website='
+      'type=RESTAURANT&title=886&description=Taiwanese+American&cuisine=c2&neighborhood=&streetAddress=&city=&state=&postalCode=10003&website=' +
+        '&coordinates%5Blatitude%5D=&coordinates%5Blongitude%5D='
     );
     assert.equal(
       response.headers.get('location'),
@@ -155,12 +157,48 @@ describe('admin establishments', () => {
 
     const failed = await post(
       '/admin/establishment/r1',
-      'title=Lucali&slug=lucali&cuisine=c2&streetAddress=1+Court+St'
+      'title=Lucali&slug=lucali&cuisine=c2&streetAddress=1+Court+St' +
+        '&coordinates%5Blatitude%5D=north&coordinates%5BsavedLatitude%5D=40.6818'
     );
     assert.equal(failed.status, 422);
     const form = await failed.text();
     assert.match(form, /<option value="c2" selected>Thai<\/option>/);
     assert.match(form, /name="streetAddress" value="1 Court St"/);
+    assert.match(form, /name="coordinates\[latitude\]" value="north"/);
+    assert.match(form, /name="coordinates\[savedLatitude\]" value="40.6818"/);
+  });
+
+  it('sends the coordinates only when they were changed', async (t) => {
+    const operations = stubGraphQL(t, {
+      EstablishmentEdit: { ...choices, establishment },
+      UpdateEstablishment: { updateEstablishment: { id: 'r1' } },
+    });
+    const html = await (await get('/admin/establishment/r1')).text();
+    assert.match(html, /<input type="text" name="coordinates\[latitude\]" value="40.6818"/);
+    assert.match(
+      html,
+      /<input type="hidden" name="coordinates\[savedLongitude\]" value="-74.0003"/
+    );
+
+    const save = async (latitude: string, longitude: string) => {
+      const form = new URLSearchParams({
+        title: 'Lucali',
+        'coordinates[latitude]': latitude,
+        'coordinates[longitude]': longitude,
+        'coordinates[savedLatitude]': '40.6818',
+        'coordinates[savedLongitude]': '-74.0003',
+      });
+      await post('/admin/establishment/r1', form.toString());
+      return operations.findLast((op) => op.operationName === 'UpdateEstablishment')!.variables
+        .input;
+    };
+    assert.equal('coordinates' in (await save('40.6818', '-74.0003')), false);
+    assert.deepEqual((await save('40.7', '-74.0003')).coordinates, {
+      latitude: 40.7,
+      longitude: -74.0003,
+    });
+    // Emptying either has the address looked up again
+    assert.deepEqual((await save('', '-74.0003')).coordinates, { latitude: null, longitude: null });
   });
 
   it("answers 404 for an establishment that doesn't exist", async (t) => {

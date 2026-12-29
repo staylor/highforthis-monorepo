@@ -16,10 +16,10 @@ import { getAdminT, type TFunction } from '#/lib/i18n.ts';
 import { adminController } from '#/middleware/admin.ts';
 import { routes } from '#/routes.ts';
 import type { VenueEditQuery, VenuesAdminQuery } from '#/types/graphql.ts';
-import { EntityShows, PageLink } from '#/ui/admin/entity.tsx';
+import { CoordinateInputs, EntityShows, PageLink } from '#/ui/admin/entity.tsx';
 import type { Field } from '#/ui/admin/form.tsx';
 import { Thumbnail, TitleCell, toggleColumn } from '#/ui/admin/list-table.tsx';
-import { pinkLink, wideInput } from '#/ui/admin/public/styles.ts';
+import { pinkLink } from '#/ui/admin/public/styles.ts';
 import { externalUrl } from '#/ui/public/media.ts';
 import { text } from '#/ui/public/styles.ts';
 
@@ -37,22 +37,7 @@ const venues = routes.admin.venues;
 type VenueRow = NonNullable<VenuesAdminQuery['venues']>['edges'][number]['node'];
 type Venue = NonNullable<VenueEditQuery['venue']>;
 
-function venueFields(t: TFunction, venue?: Venue, values?: SaveFailure['values']): Field[] {
-  // What a save that failed submitted, or what's saved
-  const coordinates = values ? submittedGroup(values.coordinates) : venue?.coordinates;
-  const coordinate = (axis: 'latitude' | 'longitude') => {
-    const label = t(`venues.${axis}`);
-    return (
-      <input
-        type="text"
-        name={`coordinates[${axis}]`}
-        value={String(coordinates?.[axis] ?? '')}
-        placeholder={label}
-        aria-label={label}
-        mix={wideInput}
-      />
-    );
-  };
+function venueFields(t: TFunction, venue?: Venue): Field[] {
   return [
     { label: t('entity.name'), prop: 'name', required: true },
     // The slug comes from the name when the venue is added
@@ -75,11 +60,11 @@ function venueFields(t: TFunction, venue?: Venue, values?: SaveFailure['values']
       prop: 'coordinates',
       type: 'custom',
       group: true,
-      render: () => (
-        <>
-          {coordinate('latitude')}
-          {coordinate('longitude')}
-        </>
+      // What a save that failed submitted, or what's saved
+      render: (values) => (
+        <CoordinateInputs
+          coordinates={values ? submittedGroup(values.coordinates) : venue?.coordinates}
+        />
       ),
     },
     mediaField({
@@ -159,7 +144,7 @@ export const venuesList = adminController(venues.list, {
 
 function addPage(context: AdminPageContext, failure?: SaveFailure) {
   return renderAddPage(context, 'venues', {
-    fields: venueFields(getAdminT(), undefined, failure?.values),
+    fields: venueFields(getAdminT()),
     failure,
   });
 }
@@ -191,7 +176,7 @@ async function editPage(context: AdminEditContext, failure?: SaveFailure) {
         )}
       </>
     ),
-    fields: venueFields(t, venue, failure?.values),
+    fields: venueFields(t, venue),
     data: venue,
     failure,
     meta: venueShows.length > 0 && <EntityShows shows={venueShows} />,

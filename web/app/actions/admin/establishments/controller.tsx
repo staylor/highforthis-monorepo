@@ -8,15 +8,17 @@ import {
   type AdminContext,
   type AdminEditContext,
 } from '#/actions/admin/render-page.tsx';
-import type { SaveFailure } from '#/lib/admin/forms.ts';
+import { submittedGroup, type SaveFailure } from '#/lib/admin/forms.ts';
 import { getAdminT, type TFunction } from '#/lib/i18n.ts';
 import { adminController } from '#/middleware/admin.ts';
 import { routes } from '#/routes.ts';
 import {
   EstablishmentType,
   type EstablishmentChoicesQuery,
+  type EstablishmentEditQuery,
   type EstablishmentsAdminQuery,
 } from '#/types/graphql.ts';
+import { CoordinateInputs } from '#/ui/admin/entity.tsx';
 import type { Field } from '#/ui/admin/form.tsx';
 import { ListFilter, TitleCell } from '#/ui/admin/list-table.tsx';
 import { HeaderAdd } from '#/ui/admin/page.tsx';
@@ -37,6 +39,7 @@ const establishments = routes.admin.establishments;
 type EstablishmentRow = NonNullable<
   EstablishmentsAdminQuery['establishments']
 >['edges'][number]['node'];
+type Establishment = NonNullable<EstablishmentEditQuery['establishment']>;
 
 const choices = (connection: EstablishmentChoicesQuery['cuisines']) =>
   (connection?.edges ?? []).map(({ node }) => ({ label: node.name, value: node.id }));
@@ -49,7 +52,7 @@ const typeChoices = (t: TFunction) => [
 function establishmentFields(
   t: TFunction,
   data: EstablishmentChoicesQuery,
-  edit: boolean
+  establishment?: Establishment
 ): Field[] {
   return [
     {
@@ -61,7 +64,7 @@ function establishmentFields(
     },
     { label: t('establishments.title'), prop: 'title', required: true },
     // The slug comes from the title when the establishment is added
-    ...(edit ? [{ label: t('entity.slug'), prop: 'slug', required: true }] : []),
+    ...(establishment ? [{ label: t('entity.slug'), prop: 'slug', required: true }] : []),
     { label: t('entity.description'), prop: 'description', type: 'textarea' },
     {
       label: t('establishments.cuisine'),
@@ -85,6 +88,33 @@ function establishmentFields(
     { label: t('venues.city'), prop: 'city' },
     { label: t('venues.state'), prop: 'state' },
     { label: t('venues.postalCode'), prop: 'postalCode' },
+    {
+      label: t('venues.coordinates'),
+      prop: 'coordinates',
+      type: 'custom',
+      group: true,
+      // What a save that failed submitted, or what's saved
+      render: (values) => {
+        const submitted = submittedGroup(values?.coordinates);
+        const { latitude, longitude } = establishment?.coordinates ?? {};
+        return (
+          <>
+            <CoordinateInputs coordinates={values ? submitted : establishment?.coordinates} />
+            {/* What the boxes started with, so a save can tell whether they were changed */}
+            <input
+              type="hidden"
+              name="coordinates[savedLatitude]"
+              value={String((values ? submitted?.savedLatitude : latitude) ?? '')}
+            />
+            <input
+              type="hidden"
+              name="coordinates[savedLongitude]"
+              value={String((values ? submitted?.savedLongitude : longitude) ?? '')}
+            />
+          </>
+        );
+      },
+    },
     { label: t('entity.website'), prop: 'website', inputType: 'url' },
   ];
 }
@@ -170,7 +200,7 @@ export const establishmentsList = adminController(establishments.list, {
 async function addPage(context: AdminContext, failure?: SaveFailure) {
   const data = await loadEstablishmentChoices({ gql: context.admin.gql });
   return renderAddPage(context, 'establishments', {
-    fields: establishmentFields(getAdminT(), data, false),
+    fields: establishmentFields(getAdminT(), data),
     data: { type: EstablishmentType.Restaurant },
     failure,
   });
@@ -188,7 +218,7 @@ async function editPage(context: AdminEditContext, failure?: SaveFailure) {
     return renderAdminNotFound(context);
   }
   return renderEditPage(context, 'establishments', {
-    fields: establishmentFields(getAdminT(), data, true),
+    fields: establishmentFields(getAdminT(), data, establishment),
     // A save can fill in the address, even if it found the same street that was cleared.
     formKey: String(establishment.updatedAt),
     data: {

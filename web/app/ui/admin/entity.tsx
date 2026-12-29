@@ -5,7 +5,7 @@ import { text } from '#/ui/public/styles.ts';
 import { formatSchedule } from '#/ui/shows/utils.ts';
 
 import { getAdmin } from './context.tsx';
-import { label, pinkLink } from './public/styles.ts';
+import { label, pinkLink, wideInput } from './public/styles.ts';
 
 export function PageLink(handle: Handle<{ href: string; children?: RemixNode }>) {
   return () => (
@@ -18,6 +18,29 @@ export function PageLink(handle: Handle<{ href: string; children?: RemixNode }>)
       {handle.props.children}
     </a>
   );
+}
+
+interface CoordinatePair {
+  latitude?: unknown;
+  longitude?: unknown;
+}
+
+/** The boxes for a place's coordinates, which a form sends as `coordinates[latitude]` and so on */
+export function CoordinateInputs(handle: Handle<{ coordinates?: CoordinatePair | null }>) {
+  return () => {
+    const { t } = getAdmin(handle);
+    const { coordinates } = handle.props;
+    return (['latitude', 'longitude'] as const).map((axis) => (
+      <input
+        type="text"
+        name={`coordinates[${axis}]`}
+        value={String(coordinates?.[axis] ?? '')}
+        placeholder={t(`venues.${axis}`)}
+        aria-label={t(`venues.${axis}`)}
+        mix={wideInput}
+      />
+    ));
+  };
 }
 
 interface EntityShow {

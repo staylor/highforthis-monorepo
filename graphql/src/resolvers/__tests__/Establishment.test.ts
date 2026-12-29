@@ -91,6 +91,14 @@ describe('establishment resolvers', () => {
       });
     });
 
+    it("keeps the coordinates entered, and doesn't look them up", async () => {
+      const input = { type: EstablishmentType.Bar, title: 'Lucali', coordinates: COORDINATES };
+      const saved = await createEstablishment({}, { input });
+
+      expect(geocodePlace).not.toHaveBeenCalled();
+      expect(resolvers.Establishment.coordinates(saved!)).toEqual(COORDINATES);
+    });
+
     it("keeps an establishment that can't be found", async () => {
       const input = {
         type: EstablishmentType.Bar,
@@ -131,6 +139,41 @@ describe('establishment resolvers', () => {
         expect.objectContaining({ name: 'Lucali', streetAddress: '1 Court St' })
       );
       expect(saved).toMatchObject({ latitude: null, longitude: null });
+    });
+
+    it('keeps the coordinates entered with another address', async () => {
+      const coordinates = { latitude: 40.69, longitude: -73.99 };
+      const input = { ...ADDRESS, streetAddress: '1 Court St', coordinates };
+      const saved = await updateEstablishment({}, { id: 'r1', input });
+
+      expect(geocodePlace).not.toHaveBeenCalled();
+      expect(saved).toMatchObject({ streetAddress: '1 Court St', ...coordinates });
+    });
+
+    it.each([
+      ['a street address', ADDRESS],
+      ['a city', { ...ADDRESS, streetAddress: null }],
+    ])('looks %s up again when its coordinates are cleared', async (_, address) => {
+      await db.update(establishments, 'r1', address);
+      geocodePlace.mockResolvedValue({ ...ADDRESS, latitude: 40.69, longitude: -73.99 });
+
+      const input = { ...address, coordinates: { latitude: null, longitude: null } };
+      const saved = await updateEstablishment({}, { id: 'r1', input });
+
+      expect(saved).toMatchObject({ ...ADDRESS, latitude: 40.69, longitude: -73.99 });
+    });
+
+    it('discards a lookup that finishes after coordinates were entered', async () => {
+      const coordinates = { latitude: 40.69, longitude: -73.99 };
+      geocodePlace.mockImplementationOnce(async () => {
+        await updateEstablishment({}, { id: 'r1', input: { coordinates } });
+        return COORDINATES;
+      });
+
+      const input = { ...ADDRESS, streetAddress: '1 Court St' };
+      const saved = await updateEstablishment({}, { id: 'r1', input });
+
+      expect(saved).toMatchObject({ ...input, ...coordinates });
     });
 
     it('leaves the old locality out of a neighborhood lookup and saves its replacement', async () => {

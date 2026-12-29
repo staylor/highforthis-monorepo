@@ -134,6 +134,10 @@ const establishmentQuery = gql`
       type
       updatedAt
       website
+      coordinates {
+        latitude
+        longitude
+      }
       cuisine {
         id
       }
@@ -180,6 +184,22 @@ const textFields = [
   'postalCode',
   'website',
 ];
+
+/**
+ * Coordinates are sent only when they were changed. The form submits every field, so the ones it
+ * was opened with would otherwise stay on an address that has since changed. Emptying either
+ * clears both, so the save looks the address up again.
+ */
+function changedCoordinates(input: Record<string, any>) {
+  const { latitude, longitude, savedLatitude, savedLongitude } = input.coordinates ?? {};
+  if (latitude === savedLatitude && longitude === savedLongitude) {
+    delete input.coordinates;
+  } else if (latitude === undefined || longitude === undefined) {
+    input.coordinates = { latitude: null, longitude: null };
+  } else {
+    input.coordinates = { latitude, longitude };
+  }
+}
 
 export function loadEstablishments({ gql: client, searchParams }: ListArgs) {
   const variables = listVariables(searchParams);
@@ -232,6 +252,7 @@ export function createEstablishment(args: FormArgs) {
     mutation: createEstablishmentMutation,
     createMutation: 'createEstablishment',
     textFields,
+    prepare: changedCoordinates,
   });
 }
 
@@ -241,6 +262,7 @@ export function updateEstablishment({ id, ...args }: FormArgs & { id: string }) 
     mutation: updateEstablishmentMutation,
     variables: { id },
     textFields,
+    prepare: changedCoordinates,
   });
 }
 
