@@ -42,14 +42,10 @@ app
   .then(markHydrated)
   .catch((error) => console.error('Client entries failed to hydrate', error));
 window.navigation?.addEventListener('navigate', (event) => {
-  if (
-    event.canIntercept &&
-    !event.hashChange &&
-    !event.downloadRequest &&
-    !event.defaultPrevented
-  ) {
-    root.removeAttribute('data-hydrated');
-  }
+  if (!event.canIntercept || event.downloadRequest || event.defaultPrevented) return;
+  // Following a link to the current page keeps the same menu, including its open state.
+  document.querySelector<HTMLElement>('header :popover-open')?.hidePopover();
+  if (!event.hashChange) root.removeAttribute('data-hydrated');
 });
 window.navigation?.addEventListener('navigatesuccess', markHydrated);
 window.navigation?.addEventListener('navigateerror', markHydrated);

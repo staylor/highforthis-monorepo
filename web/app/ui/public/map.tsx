@@ -288,8 +288,8 @@ export function previewedMap(
         show(map);
         if (state === 'ready') map.flyTo(options.camera());
         else map.jumpTo(options.camera());
-      } else if (!hasPreview()) {
-        activate();
+      } else if (!hasPreview() || previewFailed()) {
+        activate(true);
       }
     },
     missing,

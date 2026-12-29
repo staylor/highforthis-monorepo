@@ -16,6 +16,8 @@ export interface MapView {
 
 export interface ShowsMapPin {
   name: string;
+  /** The link that identifies this pin in the interactive map. Pictures don't need it. */
+  href?: string;
   latitude: number;
   longitude: number;
   /** The number on its pin, which pins that are put together add up. A place counts as one. */
@@ -45,11 +47,11 @@ export type PlacesMap = (typeof PLACES_MAPS)[number];
 /** Pins that would be on top of each other are one, with all their shows. */
 export const pinClusters = { radius: 40, maxZoom: 16 };
 
-export const pinFeatures = (pins: readonly ShowsMapPin[]) => ({
+export const pinFeatures = (pins: readonly ShowsMapPin[], revision = 0) => ({
   type: 'FeatureCollection' as const,
-  features: pins.map(({ name, latitude, longitude, shows }, index) => ({
+  features: pins.map(({ name, href, latitude, longitude, shows }) => ({
     type: 'Feature' as const,
-    properties: { index, name, shows },
+    properties: { name, shows, ...(href && { href, revision }) },
     geometry: { type: 'Point' as const, coordinates: [longitude, latitude] },
   })),
 });
