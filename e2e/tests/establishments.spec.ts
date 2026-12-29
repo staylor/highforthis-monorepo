@@ -1,5 +1,5 @@
 import { expect, test } from '../support/test.ts';
-import { addedId, deleteRow, field } from '../support/ui.ts';
+import { addedId, deleteRow, field, hydrated } from '../support/ui.ts';
 
 test('adds an establishment with a new cuisine and neighborhood, edits it and deletes it', async ({
   page,
@@ -33,13 +33,15 @@ test('adds an establishment with a new cuisine and neighborhood, edits it and de
   await expect(field(page, 'Cuisine').locator('option:checked')).toHaveText(cuisine);
 
   // The empty choice clears the neighborhood
+  await hydrated(page);
   await field(page, 'Type').selectOption({ label: 'Bar' });
-  await field(page, 'City').fill('Brooklyn');
+  await field(page, 'City').fill('  Brooklyn  ');
   await field(page, 'Website').fill('https://www.lucali.com/');
   await field(page, 'Neighborhood').selectOption('');
   await page.getByRole('button', { name: 'Update Establishment' }).click();
-  // The message is already showing from the add, so wait for the save itself
-  await expect.poll(async () => (await graphql.establishment(id))?.city).toBe('Brooklyn');
+  // The form should show the address the server returned, including any corrections or lookups.
+  await expect(field(page, 'City')).toHaveValue('Brooklyn');
+  expect((await graphql.establishment(id))?.city).toBe('Brooklyn');
 
   await page.goto(`/admin/establishment?search=${encodeURIComponent(cuisine)}`);
   const row = page.getByRole('row').filter({ hasText: title });

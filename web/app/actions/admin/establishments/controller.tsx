@@ -188,6 +188,8 @@ async function editPage(context: AdminEditContext, failure?: SaveFailure) {
   }
   return renderEditPage(context, 'establishments', {
     fields: establishmentFields(getAdminT(), data, true),
+    // A save can fill in the address, even if it found the same street that was cleared.
+    formKey: String(establishment.updatedAt),
     data: {
       ...establishment,
       cuisine: establishment.cuisine?.id,
