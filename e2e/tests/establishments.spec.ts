@@ -67,14 +67,14 @@ test('adds an establishment with a new cuisine and neighborhood, edits it and de
   await hydrated(page);
   await expect(page.getByRole('img', { name: 'Map of the places' })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Map of the places' })).toBeVisible();
-  await field(page, 'Cuisine').selectOption({ label: cuisine });
+  await page.getByRole('link', { name: `${cuisine} 1` }).click();
   await expect.poll(() => new URL(page.url()).searchParams.get('cuisine')).toBe(cuisineSlug);
   await expect(field(page, 'Cuisine')).toHaveValue(cuisineSlug);
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Map of the places' })).toBeVisible();
   // The filter keeps the map, and its zoom buttons with it
   await expect(page.getByRole('button', { name: 'Zoom in' })).toBeVisible();
-  await page.goto('/places/eats');
+  await page.goto('/places/eats?view=all');
   await expect(page.getByRole('heading', { name: 'Eats' })).toBeVisible();
   await expect(page.getByRole('heading', { name: title })).toHaveCount(0);
 

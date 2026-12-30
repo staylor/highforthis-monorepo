@@ -65,6 +65,7 @@ const map = (label = words.map) => (
     preview={preview}
     venues={[
       {
+        id: 'sphere',
         name: 'Sphere',
         href: '/venue/sphere',
         place: 'Las Vegas, NV',
@@ -184,7 +185,7 @@ describe('ShowsMap', () => {
     const { drawn } = await renderReady(t, map());
     const [[, , source]] = callsTo(drawn, 'addSource');
     assert.deepEqual(source.data.features[0].properties, {
-      href: '/venue/sphere',
+      id: 'sphere',
       revision: 0,
       name: 'Sphere',
       shows: 1,
@@ -202,7 +203,7 @@ describe('ShowsMap', () => {
 
   it('closes the card with Escape, and puts the keyboard back on the map', async (t) => {
     const { drawn } = await renderReady(t, map());
-    drawn.fire('click', pin({ href: '/venue/sphere' }));
+    drawn.fire('click', pin({ id: 'sphere' }));
     await until(() => callsTo(drawn, 'card').length === 1);
     const card: HTMLElement = callsTo(drawn, 'card')[0][1];
     const press = (key: string) =>
@@ -249,8 +250,8 @@ describe('ShowsMap', () => {
       preview={pictures}
       plain
       venues={names.map((name, index) => ({
+        id: name.toLowerCase(),
         name,
-        href: `#place-${name.toLowerCase()}`,
         place: 'Bar',
         latitude: 40.7,
         longitude: -73.9 - index,
@@ -275,6 +276,56 @@ describe('ShowsMap', () => {
     drawn.fire('click', { features: source.data.features });
     await until(() => callsTo(drawn, 'card').length === 1);
     assert.equal(callsTo(drawn, 'card')[0][1].textContent, 'TavernBar');
+  });
+
+  it("has all there is to say about a place on its card, whose name isn't a link", async (t) => {
+    const view = renderMap(
+      t,
+      <ShowsMap
+        library={library}
+        plain
+        venues={[
+          {
+            id: 'tavern',
+            name: 'Tavern',
+            place: 'Bar · Red Hook',
+            latitude: 40.7,
+            longitude: -73.9,
+            about: {
+              description: 'Cash only.\n<b>No</b> phones.',
+              lang: 'en',
+              address: '253 Conover St\nBrooklyn, NY 11231',
+              maps: 'https://maps.example/',
+              website: { href: 'https://tavern.example/', words: 'Sitio web' },
+            },
+          },
+        ]}
+        areas={[{ label: 'New York', views: newYork }]}
+        words={words}
+      />
+    );
+    const drawn = await drawnMap();
+    await finish(view, drawn);
+    drawn.fire('click', pin({ id: 'tavern' }));
+    await until(() => callsTo(drawn, 'card').length === 1);
+    const card: HTMLElement = callsTo(drawn, 'card')[0][1];
+    assert.deepEqual(
+      Array.from(card.querySelectorAll('p'), (line) => [line.textContent, line.lang]),
+      [
+        ['Tavern', ''],
+        ['Bar · Red Hook', ''],
+        ['Cash only.\n<b>No</b> phones.', 'en'],
+        ['253 Conover St\nBrooklyn, NY 11231', ''],
+        ['Sitio web →', ''],
+      ]
+    );
+    assert.deepEqual(
+      Array.from(card.querySelectorAll('a'), (link) => [link.getAttribute('href'), link.target]),
+      [
+        ['https://maps.example/', '_blank'],
+        ['https://tavern.example/', '_blank'],
+      ]
+    );
   });
 
   it("says so when a map without a picture can't be drawn", async (t) => {
@@ -322,7 +373,7 @@ describe('ShowsMap', () => {
     drawn.fire('click', { features: [diner] });
     await until(() => callsTo(drawn, 'card').length === 1);
     const card: HTMLElement = callsTo(drawn, 'card')[0][1];
-    assert.equal(card.querySelector('a')?.getAttribute('href'), '#place-diner');
+    assert.equal(card.textContent, 'DinerBar');
   });
 
   it('only zooms into clusters made from the current filter', async (t) => {
@@ -342,7 +393,7 @@ describe('ShowsMap', () => {
   it('keeps the map when a filter changes its places, and goes to those left', async (t) => {
     const view = await renderReady(t, placesMap(['Tavern', 'Diner'], preview));
     const { drawn } = view;
-    drawn.fire('click', pin({ href: '#place-tavern' }));
+    drawn.fire('click', pin({ id: 'tavern' }));
     await until(() => callsTo(drawn, 'card').length === 1);
     const card: HTMLElement = callsTo(drawn, 'card')[0][1];
     await view.act(() => view.root.render(placesMap(['Diner'])));

@@ -11,7 +11,7 @@ import { breadcrumbs } from '#/lib/structured-data.ts';
 import type { AppContext } from '#/router.ts';
 import { routes } from '#/routes.ts';
 
-import { parseFilters, placesOn, placesShown, PlacesPage } from './page.tsx';
+import { parseFilters, placesOn, placesShown, PlacesPage, wantsList } from './page.tsx';
 
 const prefetch = [prefetchRootData()];
 
@@ -37,6 +37,7 @@ async function renderPlaces(context: AppContext, map: PlacesMap) {
       map={map}
       places={places}
       filters={filters}
+      listed={wantsList(context.url.searchParams)}
       pictures={pictures}
       dark={theme === 'dark'}
       android={isAndroid(context.request)}

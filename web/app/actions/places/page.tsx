@@ -11,7 +11,7 @@ import { mapLibrary, mapWords } from '#/lib/maplibre-bundle.ts';
 import { mapsLink } from '#/lib/maps-link.ts';
 import { withEveryPage } from '#/lib/paging.ts';
 import { EstablishmentType, SiteMap, type PlacesQuery } from '#/types/graphql.ts';
-import { getApp } from '#/ui/app-context.tsx';
+import { getApp, type AppValue } from '#/ui/app-context.tsx';
 import { lines } from '#/ui/lines.tsx';
 import { Link } from '#/ui/link.tsx';
 import { PageHeader } from '#/ui/page-header.tsx';
@@ -19,7 +19,8 @@ import { placesLinks } from '#/ui/places/nav.tsx';
 import { externalUrl } from '#/ui/public/media.ts';
 import { PlacesFilters } from '#/ui/public/places-filters.tsx';
 import { ShowsMap } from '#/ui/public/shows-map.tsx';
-import { cardGrid, label, quietButton, text, textLink } from '#/ui/public/styles.ts';
+import { cardGrid, label, pinkButton, quietButton, text, textLink } from '#/ui/public/styles.ts';
+import { SectionHeader } from '#/ui/section-header.tsx';
 import { Tabs } from '#/ui/tabs.tsx';
 
 const placesQuery = gql`
@@ -96,6 +97,9 @@ export async function placesOn(gql: GraphQLClient, map: PlacesMap) {
 const FILTERS = ['cuisine', 'neighborhood'] as const;
 type Filters = Partial<Record<(typeof FILTERS)[number], string>>;
 
+/** Whether a page's address asks for the list of every place: /places?view=all */
+export const wantsList = (params: URLSearchParams) => params.get('view') === 'all';
+
 /** The filters in a page's address. One that none of its places has is left out. */
 export function parseFilters(places: Place[], params: URLSearchParams): Filters {
   return Object.fromEntries(
@@ -122,6 +126,30 @@ function choicesFor(name: keyof Filters, places: Place[], filters: Filters) {
     .map(({ name: words, slug }) => ({ name: words, slug }));
 }
 
+/** The cuisines or the neighborhoods to browse by, those with the most places first */
+function termsOf(name: keyof Filters, places: Place[]) {
+  const terms = Map.groupBy(
+    places.filter((place) => place[name]),
+    (place) => place[name]!.slug
+  );
+  return Array.from(terms, ([slug, held]) => ({
+    slug,
+    name: held[0][name]!.name,
+    count: held.length,
+  })).toSorted((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+
+/** Every place by its neighborhood, in the order of their names. Those without one are last. */
+function byNeighborhood(places: Place[]) {
+  const groups = Map.groupBy(places, (place) => place.neighborhood?.slug);
+  return Array.from(groups.values(), (held) => ({
+    name: held[0].neighborhood?.name,
+    places: held,
+  })).toSorted((a, b) =>
+    a.name && b.name ? a.name.localeCompare(b.name) : Number(!a.name) - Number(!b.name)
+  );
+}
+
 /** The places a page shows, and the map's pictures of them when saved for this drawing. */
 export function placesShown(
   places: Place[],
@@ -141,10 +169,11 @@ export function placesShown(
   };
 }
 
-/** A place's own part of the page, which its pin on the map links to */
-const idOf = ({ slug }: Place) => `place-${slug}`;
-
-const list = css({ ...cardGrid, gap: '2.5rem 2rem', marginTop: '3rem' });
+const section = css({ marginTop: '3rem' });
+const terms = css({ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' });
+const term = css(quietButton);
+const termCount = css({ color: 'var(--pink-text)', fontVariantNumeric: 'tabular-nums' });
+const list = css({ ...cardGrid, gap: '2.5rem 2rem' });
 const place = css({
   display: 'flex',
   flexDirection: 'column',
@@ -152,9 +181,6 @@ const place = css({
   gap: '0.5rem',
   borderTop: '1px solid light-dark(var(--neutral-200), rgb(255 255 255 / 0.08))',
   paddingTop: '1rem',
-  // Under the header, with room to breathe
-  scrollMarginTop: '5rem',
-  '&:target': { borderTopColor: 'var(--pink)' },
 });
 const kind = css(label);
 const name = css({ ...text.lg, fontWeight: 700, textWrap: 'balance' });
@@ -164,15 +190,97 @@ const addressLink = css({ '&:hover': { color: 'var(--pink-text)', textDecoration
 const website = css({ ...text.sm, ...textLink });
 const nothing = css({ marginTop: '1rem', ...text.sm, color: 'var(--muted)' });
 const clear = css({ ...quietButton, marginTop: '1rem' });
+const viewAll = css({ ...pinkButton, marginTop: '3rem' });
 
 const TITLES = { all: 'nav.places', eats: 'nav.eats', drinks: 'nav.drinks' } as const;
 
-/** The restaurants and bars we like: a map of them, and under it what each is and where. */
+const aboutPlace = ({ type, cuisine, neighborhood }: Place, t: AppValue['t']) =>
+  [
+    type === EstablishmentType.Bar ? t('places.bar') : t('places.restaurant'),
+    cuisine?.name,
+    neighborhood?.name,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+/** What each of some places is, and where */
+function PlacesList(
+  handle: Handle<{
+    places: Place[];
+    android?: boolean;
+    /** Whether they're under a heading of their own */
+    grouped?: boolean;
+  }>
+) {
+  const { t, locale } = getApp(handle);
+  const english = englishIn(locale);
+
+  return () => {
+    const { places, android, grouped } = handle.props;
+    return (
+      <ul mix={list}>
+        {places.map((each) => {
+          const point = pointOf(each);
+          const site = externalUrl(each.website);
+          return (
+            <li key={each.id} mix={place}>
+              <p mix={kind}>{aboutPlace(each, t)}</p>
+              {grouped ? <h3 mix={name}>{each.title}</h3> : <h2 mix={name}>{each.title}</h2>}
+              {each.description && (
+                <p lang={english} mix={description}>
+                  {lines(each.description)}
+                </p>
+              )}
+              {each.address && (
+                <p mix={detail}>
+                  {point ? (
+                    <a
+                      href={mapsLink(
+                        { name: each.title, address: each.address, ...point },
+                        android
+                      )}
+                      target="_blank"
+                      rel="noreferrer"
+                      title={t('venues.openInMaps')}
+                      mix={addressLink}
+                    >
+                      {lines(each.address)}
+                    </a>
+                  ) : (
+                    lines(each.address)
+                  )}
+                </p>
+              )}
+              {site && (
+                <a
+                  href={site}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={`${t('places.website')}: ${each.title}`}
+                  mix={website}
+                >
+                  {t('places.website')} →
+                </a>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    );
+  };
+}
+
+/**
+ * The restaurants and bars we like: a map of them, and under it the cuisines and neighborhoods to
+ * browse by. A filter has what each of its places is and where, and so does the list of them all.
+ */
 export function PlacesPage(
   handle: Handle<{
     map: PlacesMap;
     places: Place[];
     filters: Filters;
+    /** Whether every place is listed, without a filter */
+    listed?: boolean;
     pictures?: MapPictures;
     /** Whether the reader's last page was in the dark, which is the map this one starts with. */
     dark?: boolean;
@@ -185,22 +293,29 @@ export function PlacesPage(
   const english = englishIn(locale);
 
   return () => {
-    const { map, places, filters, pictures, dark, android } = handle.props;
+    const { map, places, filters, listed, pictures, dark, android } = handle.props;
     const picked = new URLSearchParams(filters).toString();
     const shown = matching(places, filters);
-    const about = ({ type, cuisine, neighborhood }: Place) =>
-      [
-        type === EstablishmentType.Bar ? t('places.bar') : t('places.restaurant'),
-        cuisine?.name,
-        neighborhood?.name,
-      ]
-        .filter(Boolean)
-        .join(' · ');
     const pins = shown.flatMap((each) => {
       const point = pointOf(each);
-      return point
-        ? [{ ...point, name: each.title, href: `#${idOf(each)}`, place: about(each) }]
-        : [];
+      if (!point) return [];
+      const { slug, title, description: words, address } = each;
+      const site = externalUrl(each.website);
+      return [
+        {
+          ...point,
+          id: slug,
+          name: title,
+          place: aboutPlace(each, t),
+          about: {
+            description: words,
+            lang: english,
+            address,
+            maps: mapsLink({ name: title, address, ...point }, android),
+            website: site ? { href: site, words: t('places.website') } : undefined,
+          },
+        },
+      ];
     });
     const areas = areasOf(
       shown.map(({ title, city, coordinates }) => asVenue({ name: title, city, coordinates }))
@@ -218,6 +333,17 @@ export function PlacesPage(
         choices: choicesFor(menu.name, places, filters),
       }))
       .filter(({ choices }) => choices.length > 0);
+    const browsing = (
+      [
+        { name: 'cuisine', heading: t('places.cuisines') },
+        { name: 'neighborhood', heading: t('places.neighborhoods') },
+      ] as const
+    )
+      .map((by) => ({ ...by, terms: termsOf(by.name, places) }))
+      .filter((by) => by.terms.length > 0);
+    const grouped = places.some(({ neighborhood }) => neighborhood);
+    // Without anything to browse by, there's only the list
+    const browse = !picked && !listed && browsing.length > 0;
 
     return (
       <article>
@@ -261,64 +387,56 @@ export function PlacesPage(
           />
         )}
         {places.length === 0 && <p mix={nothing}>{t('places.none')}</p>}
-        {places.length > 0 && shown.length === 0 && (
+        {browse && (
           <>
-            <p mix={nothing}>{t('places.noMatch')}</p>
-            <Link href={pathname} mix={clear}>
-              {t('places.clear')}
+            {browsing.map((by) => (
+              <section key={by.name} mix={section}>
+                <SectionHeader label={by.heading} />
+                <ul mix={terms}>
+                  {by.terms.map(({ slug, name: words, count }) => (
+                    <li key={slug}>
+                      <Link
+                        href={`${pathname}?${new URLSearchParams({ [by.name]: slug })}`}
+                        mix={term}
+                      >
+                        {words} <span mix={termCount}>{count}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+            <Link href={`${pathname}?view=all`} mix={viewAll}>
+              {t('places.viewAll', { count: places.length })}
             </Link>
           </>
         )}
-        {shown.length > 0 && (
-          <ul mix={list}>
-            {shown.map((each) => {
-              const point = pointOf(each);
-              const site = externalUrl(each.website);
-              return (
-                <li key={each.id} id={idOf(each)} mix={place}>
-                  <p mix={kind}>{about(each)}</p>
-                  <h2 mix={name}>{each.title}</h2>
-                  {each.description && (
-                    <p lang={english} mix={description}>
-                      {lines(each.description)}
-                    </p>
-                  )}
-                  {each.address && (
-                    <p mix={detail}>
-                      {point ? (
-                        <a
-                          href={mapsLink(
-                            { name: each.title, address: each.address, ...point },
-                            android
-                          )}
-                          target="_blank"
-                          rel="noreferrer"
-                          title={t('venues.openInMaps')}
-                          mix={addressLink}
-                        >
-                          {lines(each.address)}
-                        </a>
-                      ) : (
-                        lines(each.address)
-                      )}
-                    </p>
-                  )}
-                  {site && (
-                    <a
-                      href={site}
-                      target="_blank"
-                      rel="noreferrer"
-                      aria-label={`${t('places.website')}: ${each.title}`}
-                      mix={website}
-                    >
-                      {t('places.website')} →
-                    </a>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+        {picked && (
+          <>
+            {shown.length === 0 && <p mix={nothing}>{t('places.noMatch')}</p>}
+            <Link href={pathname} mix={clear}>
+              {t('places.clear')}
+            </Link>
+            {shown.length > 0 && (
+              <div mix={section}>
+                <PlacesList places={shown} android={android} />
+              </div>
+            )}
+          </>
         )}
+        {!picked &&
+          !browse &&
+          byNeighborhood(places).map((group) => (
+            <section key={group.name ?? ''} mix={section}>
+              {grouped && (
+                <SectionHeader
+                  label={group.name ?? t('places.elsewhere')}
+                  note={t('places.count', { count: group.places.length })}
+                />
+              )}
+              <PlacesList places={group.places} android={android} grouped={grouped} />
+            </section>
+          ))}
       </article>
     );
   };

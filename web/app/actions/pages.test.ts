@@ -1732,7 +1732,10 @@ describe('the places', () => {
       ([, choice]) => choice
     );
 
-  it('lists every place under a map of them', async (t) => {
+  const names = (html: string) =>
+    Array.from(html.matchAll(/<h3[^>]*>([^<]*)<\/h3>/g), ([, title]) => title);
+
+  it('has the cuisines and neighborhoods to browse by under a map of them all', async (t) => {
     stubGraphQL(t, { App, Places });
     const { status, html } = await page(routes.places.index.href());
     assert.equal(status, 200);
@@ -1740,28 +1743,57 @@ describe('the places', () => {
     assert.deepEqual(titles(html), ['Places']);
     assert.equal(canonical(html), 'https://highforthis.com/places');
     assert.equal(meta(html, 'og:image'), 'https://highforthis.com/og/en/places.png');
-    assert.deepEqual(headings(html), ['Slice', 'Tavern', 'Thai Diner']);
+    // Those with the most places are first
+    assert.deepEqual(headings(html), ['Cuisines', 'Neighborhoods']);
     assert.match(
       textOf(html),
-      /3 places .*Restaurant · Thai · Nolita Thai Diner Breakfast all day\. Cash or card\. 186 Mott St New York, NY 10012 Website →/
+      /3 places .*Cuisines\s+Pizza 1\s+Thai 1\s+Neighborhoods\s+Red Hook 2\s+Nolita 1\s+View All 3 Places/
     );
-    assert.match(html, /Breakfast all day\.<br \/>Cash or card\./);
-    assert.ok(link(html, 'https://diner.example/'));
-    assert.doesNotMatch(html, /href="ftp:/);
-    // Its picture is of all of them, and a pin leads to its place on the page
+    assert.ok(link(html, '/places?cuisine=pizza'));
+    assert.ok(link(html, '/places?neighborhood=red-hook'));
+    assert.ok(link(html, '/places?view=all'));
+    assert.deepEqual(names(html), []);
+    // Its picture is of all of them, and a pin's card has what the page doesn't
     assert.ok(html.includes(`src="/img/u/${allPreviewPath}/desktop/light.avif"`));
     assert.ok(
       html.includes(`rel="preload" as="image" href="/img/u/${allPreviewPath}/phone/light.avif"`)
     );
-    assert.ok(html.includes('"#place-thai-diner"'));
-    assert.match(html, /<li id="place-thai-diner"/);
+    assert.ok(html.includes('186 Mott St'));
+    assert.doesNotMatch(html, /ftp:/);
+  });
+
+  it('lists every place by neighborhood when asked, with those without one last', async (t) => {
+    const cart = place('RESTAURANT', 'Cart');
+    stubGraphQL(t, { App, Places: answer('all', cart, slice, tavern, diner) });
+    const { html } = await page('/places?view=all');
+    assert.deepEqual(headings(html), ['Nolita', 'Red Hook', 'Elsewhere']);
+    assert.deepEqual(names(html), ['Thai Diner', 'Slice', 'Tavern', 'Cart']);
+    assert.match(
+      textOf(html),
+      /Restaurant · Thai · Nolita Thai Diner Breakfast all day\. Cash or card\. 186 Mott St New York, NY 10012 Website →/
+    );
+    assert.match(html, /Breakfast all day\.<br \/>Cash or card\./);
+    assert.ok(link(html, 'https://diner.example/'));
+    assert.doesNotMatch(html, /href="ftp:/);
+    assert.equal(canonical(html), 'https://highforthis.com/places');
+    // A filter is of them all too
+    const filtered = (await page('/places?view=all&cuisine=pizza')).html;
+    assert.deepEqual(headings(filtered), ['Slice']);
+  });
+
+  it("lists the places when there's nothing to browse them by", async (t) => {
+    stubGraphQL(t, { App, Places: answer('all', place('BAR', 'Dive')) });
+    const { html } = await page(routes.places.index.href());
+    assert.deepEqual(headings(html), ['Dive']);
+    assert.doesNotMatch(html, /view=all/);
   });
 
   it('has the restaurants and the bars on pages of their own', async (t) => {
     stubGraphQL(t, { App, Places });
     const eats = (await page(routes.places.eats.href())).html;
     assert.deepEqual(titles(eats), ['Eats']);
-    assert.deepEqual(headings(eats), ['Slice', 'Thai Diner']);
+    assert.deepEqual(headings(eats), ['Cuisines', 'Neighborhoods']);
+    assert.ok(link(eats, '/places/eats?cuisine=thai'));
     assert.ok(eats.includes(`src="/img/u/${eatsPreviewPath}/desktop/light.avif"`));
     assert.deepEqual(trailOf(eats), [
       ['Places', 'https://highforthis.com/places'],
@@ -1769,12 +1801,13 @@ describe('the places', () => {
     ]);
     const drinks = (await page(routes.es.places.drinks.href())).html;
     assert.deepEqual(titles(drinks), ['Beber']);
-    assert.deepEqual(headings(drinks), ['Tavern']);
     // No bar has a cuisine to pick
+    assert.deepEqual(headings(drinks), ['Barrios']);
+    assert.ok(link(drinks, '/es/places/drinks?neighborhood=red-hook'));
     assert.deepEqual(choices(drinks, 'cuisine'), []);
     assert.deepEqual(choices(drinks, 'neighborhood'), ['Todos los barrios', 'Red Hook']);
     // Untranslated English descriptions declare lang="en" on translated pages
-    const esEats = (await page(routes.es.places.eats.href())).html;
+    const esEats = (await page(`${routes.es.places.eats.href()}?view=all`)).html;
     assert.match(esEats, /<p [^>]*lang="en"[^>]*>Breakfast all day\.<br \/>Cash or card\.<\/p>/);
   });
 
@@ -1805,6 +1838,7 @@ describe('the places', () => {
     assert.equal(meta(html, 'robots')?.includes('noindex'), true);
     // The other kinds' pages keep the filter
     assert.ok(link(html, '/places/drinks?neighborhood=red-hook'));
+    assert.match(textOf(html), /Clear Filters/);
 
     const both = (await page('/places?neighborhood=red-hook&cuisine=pizza')).html;
     assert.deepEqual(headings(both), ['Slice']);
@@ -1813,7 +1847,7 @@ describe('the places', () => {
   it('leaves out a filter that no place has, and says so when two leave nothing', async (t) => {
     stubGraphQL(t, { App, Places });
     const unknown = (await page('/places?cuisine=gone&neighborhood=')).html;
-    assert.equal(headings(unknown).length, 3);
+    assert.deepEqual(headings(unknown), ['Cuisines', 'Neighborhoods']);
     assert.equal(meta(unknown, 'robots'), undefined);
 
     const nothing = (await page('/places?cuisine=thai&neighborhood=red-hook')).html;

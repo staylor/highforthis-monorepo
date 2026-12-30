@@ -149,6 +149,7 @@ export function MapPage(
       return [
         {
           ...point,
+          id: venue.slug,
           name: venue.name,
           href: pages.venue.href({ slug: venue.slug }),
           place: placeOf(venue),
