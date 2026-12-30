@@ -13,6 +13,11 @@ describe('MapPreview resolver', () => {
     find.mockReset();
   });
 
+  it('hides an empty map waiting for its old pictures to be removed', async () => {
+    find.mockResolvedValue({ id: 'shows', drawing: '', path: '', updatedAt: new Date() });
+    await expect(resolvers.Query.mapPreview({}, { map: SiteMap.Shows })).resolves.toBeNull();
+  });
+
   it.each([
     [SiteMap.Shows, 'shows'],
     [SiteMap.Places, 'places/all'],

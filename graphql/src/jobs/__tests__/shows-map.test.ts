@@ -3,12 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mapDrawing, mapPreviewFolder } from '@highforthis/shared/areas';
 import { PLACES_MAPS, SHOWS_MAP_FRAMES } from '@highforthis/shared/shows-map';
 
-const { all, deleteMany, draw, find, getBucket, publishesPictures, savePicture, upsert } =
+const { all, deleteMany, draw, find, findMany, getBucket, publishesPictures, savePicture, upsert } =
   vi.hoisted(() => ({
     all: vi.fn(),
     deleteMany: vi.fn(),
     draw: vi.fn(),
     find: vi.fn(),
+    findMany: vi.fn(),
     getBucket: vi.fn(),
     publishesPictures: vi.fn(),
     savePicture: vi.fn(),
@@ -18,7 +19,8 @@ const { all, deleteMany, draw, find, getBucket, publishesPictures, savePicture, 
 vi.mock('#/database/db.ts', () => {
   const query = { all, upsert } as Record<string, unknown>;
   for (const step of ['join', 'where', 'orderBy', 'select']) query[step] = () => query;
-  return { default: { deleteMany, find, query: () => query } };
+  const tx = { deleteMany, find, findMany, query: () => query, exec: vi.fn() };
+  return { default: { ...tx, transaction: (work: (db: typeof tx) => unknown) => work(tx) } };
 });
 // Kept while the modules are reset, so a test can turn a setting on
 const env = vi.hoisted(() => ({ GCS_DELETE_REMOVED_MEDIA: false }));
@@ -75,6 +77,7 @@ describe("the maps' pictures", () => {
     publishesPictures.mockReturnValue(true);
     draw.mockResolvedValue(pictures);
     find.mockImplementation(async (_table: unknown, id: string) => rows.get(id) ?? null);
+    findMany.mockImplementation(async () => [...rows.values()]);
     upsert.mockImplementation(async (record: MapPreviewRow) => {
       rows.set(record.id, record);
       return { affectedRows: 1 };
@@ -144,7 +147,7 @@ describe("the maps' pictures", () => {
     expect(rows.get('shows')).toMatchObject({ id: 'shows', drawing, path });
   });
 
-  it('draws again only when the map changes, and checks the bucket once per server', async () => {
+  it('draws again only when the map changes, and skips repeat checks during a burst of edits', async () => {
     all.mockResolvedValue([row('a', 40.72)]);
     const prepareShowsMap = await started();
     await prepareShowsMap(signal);
@@ -193,7 +196,21 @@ describe("the maps' pictures", () => {
     expect(files.size).toBe(SHOWS_MAP_FRAMES.length * 2);
   });
 
-  it('records its map again after another server finishes an older one late', async () => {
+  it('repairs missing pictures on a later tick without a restart or another edit', async () => {
+    vi.useFakeTimers();
+    all.mockResolvedValue([row('a', 40.72)]);
+    const prepare = await started();
+    await prepare(signal);
+    const [missing] = files;
+    files.delete(missing);
+    vi.advanceTimersByTime(5 * 60_000);
+    await prepare(signal);
+    expect(files.has(missing)).toBeTruthy();
+    expect(draw).toHaveBeenCalledTimes(2);
+    expect(upsert).toHaveBeenCalledOnce();
+  });
+
+  it('discards a late drawing after another server has published a newer one', async () => {
     const [oldServer, newServer] = [await started(), await started()];
     const drawing = Promise.withResolvers<void>();
     const finish = Promise.withResolvers<typeof pictures>();
@@ -210,10 +227,8 @@ describe("the maps' pictures", () => {
     const current = rows.get('shows')!.drawing;
     finish.resolve(pictures);
     await late;
-    expect(rows.get('shows')!.drawing).not.toBe(current);
-
-    await newServer(signal);
     expect(rows.get('shows')!.drawing).toBe(current);
+    expect([...files]).toEqual(frameFiles(rows.get('shows')!.path));
     expect(draw).toHaveBeenCalledTimes(2);
   });
 
@@ -282,6 +297,59 @@ describe("the maps' pictures", () => {
     await prepareShowsMap(signal);
     expect(deleteMany).toHaveBeenCalledTimes(1);
   });
+
+  it('prunes an empty map after the grace period, even across a restart', async () => {
+    env.GCS_DELETE_REMOVED_MEDIA = true;
+    vi.useFakeTimers();
+    const { prepareShowsMap, PRUNE_AFTER_MS } = await startedJobs();
+    all.mockResolvedValue([row('a', 40.72)]);
+    await prepareShowsMap(signal);
+    vi.advanceTimersByTime(PRUNE_AFTER_MS);
+    all.mockResolvedValue([]);
+    await prepareShowsMap(signal);
+    expect(rows.get('shows')?.path).toBe('');
+    vi.advanceTimersByTime(PRUNE_AFTER_MS - 1);
+    const nextServer = await started();
+    await nextServer(signal);
+    expect(listed).not.toHaveBeenCalled();
+    expect(files.size).toBe(pictures.length);
+
+    vi.advanceTimersByTime(1);
+    await nextServer(signal);
+    expect(files.size).toBe(0);
+    await nextServer(signal);
+    expect(listed).toHaveBeenCalledOnce();
+  });
+
+  it.each([false, true])(
+    'protects a preview published during pruning (empty map: %s)',
+    async (empty) => {
+      env.GCS_DELETE_REMOVED_MEDIA = true;
+      vi.useFakeTimers();
+      const { prepareShowsMap, PRUNE_AFTER_MS } = await startedJobs();
+      const publish = await started();
+      all.mockResolvedValue([row('a', 40.72)]);
+      await prepareShowsMap(signal);
+      if (empty) {
+        all.mockResolvedValue([]);
+        await prepareShowsMap(signal);
+      }
+      vi.advanceTimersByTime(PRUNE_AFTER_MS);
+      const bucket = await getBucket();
+      const list = bucket.getFiles;
+      bucket.getFiles = async (options: { prefix: string }) => {
+        all.mockResolvedValue([row('b', 40.75)]);
+        await publish(signal);
+        return list(options);
+      };
+      await prepareShowsMap(signal);
+      const current = frameFiles(rows.get('shows')!.path);
+      expect(deleted).not.toHaveBeenCalled();
+      expect([...files]).toEqual(expect.arrayContaining(current));
+      await publish(signal);
+      expect([...files]).toEqual(expect.arrayContaining(current));
+    }
+  );
 
   it("draws the places' maps: all of them, the restaurants and the bars, each in its own folder", async () => {
     const place = (type: string, title: string, latitude: number | null) => ({

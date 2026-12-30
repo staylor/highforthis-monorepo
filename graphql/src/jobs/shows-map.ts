@@ -1,10 +1,7 @@
-import { eq, gte, type TableRow } from 'remix/data-table';
-
 import {
   mapDrawing,
   mapPreviewFolder,
   placesMapSnapshot,
-  showsMapSnapshot,
   type ShowsMapSnapshot,
 } from '@highforthis/shared/areas';
 import {
@@ -13,11 +10,17 @@ import {
   type PlacesMap,
   type SiteMapId,
 } from '@highforthis/shared/shows-map';
-import { drawShowsMaps } from '@highforthis/shared/shows-map-drawing';
-import { calendarDate } from '@highforthis/shared/time';
+import { drawShowsMaps, type ShowsMapPicture } from '@highforthis/shared/shows-map-drawing';
 
 import db from '#/database/db.ts';
-import { establishments, mapPreviews, shows, venues } from '#/database/tables.ts';
+import {
+  recordPreview,
+  samePreview,
+  upcomingShowsMap,
+  withMapPreview,
+  type Preview,
+} from '#/database/map-previews.ts';
+import { establishments, mapPreviews } from '#/database/tables.ts';
 import env from '#/env.ts';
 import logger from '#/logger.ts';
 import { getBucket, publishesPictures, savePicture } from '#/uploads/adapter.ts';
@@ -27,122 +30,122 @@ const THEMES = ['light', 'dark'] as const;
 /** Keep superseded preview folders this long so pages rendered just before still load. */
 export const PRUNE_AFTER_MS = 15 * 60_000;
 
-/** The venues with shows coming up, in the order the site's map has them: the soonest first */
-async function venuesWithShows() {
-  const rows = await db
-    .query(shows)
-    .join(venues, eq(shows.venueId, venues.id))
-    .where(gte(shows.localDate, calendarDate(Date.now()).toString()))
-    .orderBy(shows.localDate, 'asc')
-    .orderBy(shows.localTime, 'asc')
-    .orderBy(shows.id, 'asc')
-    .select({
-      venueId: venues.id,
-      name: venues.name,
-      city: venues.city,
-      latitude: venues.latitude,
-      longitude: venues.longitude,
-    })
-    .all();
-  return Array.from(Map.groupBy(rows, ({ venueId }) => venueId).values(), (held) => ({
-    ...held[0],
-    coordinates: held[0],
-    shows: held,
-  }));
+// Skip repeat checks during a burst of edits, but repair lost files on a later scheduled run.
+const RECHECK_AFTER_MS = 5 * 60_000;
+const saved = new Map<SiteMapId, { drawing: string; checkedAt: number }>();
+const pruned = new Map<SiteMapId, Preview>();
+
+/** Keep the writer lock until every bucket change finishes, even if one fails early. */
+async function finishWrites(writes: Promise<unknown>[]) {
+  const results = await Promise.allSettled(writes);
+  const failed = results.find((result) => result.status === 'rejected');
+  if (failed) throw failed.reason;
 }
 
-// The drawing of each map whose pictures this server has saved, or found in the bucket
-const saved = new Map<SiteMapId, string>();
-// The drawing for which superseded bucket folders have already been pruned
-const pruned = new Map<SiteMapId, string>();
-
-async function pruneOldDrawings(id: SiteMapId, keepPath: string, signal?: AbortSignal) {
-  if (signal?.aborted) return false;
+async function pruneIfDue(id: SiteMapId, expected: Preview, signal?: AbortSignal) {
+  if (!env.GCS_DELETE_REMOVED_MEDIA || samePreview(pruned.get(id) ?? null, expected)) return;
+  if (Date.now() - expected.updatedAt.getTime() < PRUNE_AFTER_MS || signal?.aborted) return;
   try {
     const bucket = await getBucket();
     const [files] = await bucket.getFiles({ prefix: `maps/${id}/` });
-    const stale = files.filter((file) => !file.name.startsWith(`${keepPath}/`));
-    if (stale.length > 0 && !signal?.aborted) {
-      await Promise.all(stale.map((file) => file.delete({ ignoreNotFound: true })));
-    }
-    return !signal?.aborted;
+    // Listing can take long enough for another server to publish a drawing, even a previous one.
+    // Check again under the same lock the publisher takes before saving or reusing any files.
+    const done = await withMapPreview(db, id, async (_, current) => {
+      if (signal?.aborted || !samePreview(current, expected)) return false;
+      const stale = files.filter(
+        (file) => !expected.path || !file.name.startsWith(`${expected.path}/`)
+      );
+      await finishWrites(stale.map((file) => file.delete({ ignoreNotFound: true })));
+      return true;
+    });
+    if (done) pruned.set(id, expected);
   } catch (error) {
     if (!signal?.aborted) {
       logger.warn({ err: error, map: id }, "Could not remove old map's pictures");
     }
-    return false;
   }
 }
 
-/** Removes a map's superseded pictures, where the bucket is this server's to delete from (env.ts) */
-async function pruneIfDue(
-  id: SiteMapId,
-  current: TableRow<typeof mapPreviews>,
-  signal?: AbortSignal
-) {
-  if (!env.GCS_DELETE_REMOVED_MEDIA || pruned.get(id) === current.drawing) return;
-  if (Date.now() - new Date(current.updatedAt).getTime() < PRUNE_AFTER_MS) return;
-  if (await pruneOldDrawings(id, current.path, signal)) {
-    pruned.set(id, current.drawing);
-  }
+async function clearMap(id: SiteMapId, existing: Preview | null, signal?: AbortSignal) {
+  saved.delete(id);
+  if (!env.GCS_DELETE_REMOVED_MEDIA && !existing) return;
+  if (existing?.path === '') return pruneIfDue(id, existing, signal);
+  await withMapPreview(db, id, async (tx, current) => {
+    if (signal?.aborted || !samePreview(current, existing)) return;
+    if (env.GCS_DELETE_REMOVED_MEDIA) {
+      // An empty path hides the preview and preserves the removal time across restarts.
+      await recordPreview(tx, id, '', '');
+    } else {
+      await tx.deleteMany(mapPreviews, { where: { id } });
+    }
+  });
 }
 
-/**
- * Draws the pictures that a map starts with, saves them under an immutable folder for their
- * drawing, and records them in `MapPreview`. Clears the row when there are no pins to put on it.
- */
+/** Publish only if no other server has changed the preview since we took the snapshot. */
 async function prepareMap(
   id: SiteMapId,
+  existing: Preview | null,
   snapshot: ShowsMapSnapshot | undefined,
   signal?: AbortSignal
 ) {
   if (signal?.aborted) return;
-  // Read each time, as another server can replace the row while a deploy has two running
-  const existing = await db.find(mapPreviews, id);
-  if (signal?.aborted) return;
-  if (!snapshot) {
-    if (existing) await db.deleteMany(mapPreviews, { where: { id } });
-    pruned.delete(id);
-    return;
-  }
+  if (!snapshot) return clearMap(id, existing, signal);
 
   const drawing = mapDrawing(snapshot);
   const path = mapPreviewFolder(id, drawing);
   const recorded = existing?.drawing === drawing && existing.path === path ? existing : undefined;
-  if (recorded && saved.get(id) === drawing) {
-    await pruneIfDue(id, recorded, signal);
-    return;
+  const checked = saved.get(id);
+  if (
+    recorded &&
+    checked?.drawing === drawing &&
+    Date.now() - checked.checkedAt < RECHECK_AFTER_MS
+  ) {
+    return pruneIfDue(id, recorded, signal);
   }
 
   const bucket = await getBucket();
   const fileOf = (frame: string, theme: string) => bucket.file(`${path}/${frame}/${theme}.avif`);
-  const exists = await Promise.all(
-    SHOWS_MAP_FRAMES.flatMap((frame) =>
-      THEMES.map(async (theme) => (await fileOf(frame, theme).exists())[0])
-    )
-  );
-  if (signal?.aborted) return;
-
-  if (exists.some((ok) => !ok)) {
-    const pictures = await drawShowsMaps(snapshot, signal);
-    if (signal?.aborted) return;
-    await Promise.all(
-      pictures.map(({ frame, theme, avif }) =>
-        savePicture(fileOf(frame, theme), Buffer.from(avif), 'image/avif')
+  const complete = async () => {
+    const exists = await Promise.all(
+      SHOWS_MAP_FRAMES.flatMap((frame) =>
+        THEMES.map(async (theme) => (await fileOf(frame, theme).exists())[0])
       )
     );
-    logger.info({ map: id, path, pins: snapshot.pins.length }, "Saved a map's pictures");
+    return exists.every(Boolean);
+  };
+  // Checking the already published drawing doesn't need a writer lock.
+  if (recorded && (await complete())) {
+    saved.set(id, { drawing, checkedAt: Date.now() });
+    return pruneIfDue(id, recorded, signal);
   }
-  if (signal?.aborted) return;
 
-  if (!recorded) {
-    const current = { drawing, path, updatedAt: new Date() };
-    await db
-      .query(mapPreviews)
-      .upsert({ id, ...current }, { conflictTarget: ['id'], update: current });
-    pruned.delete(id);
+  const publish = (pictures?: ShowsMapPicture[]) =>
+    withMapPreview(db, id, async (tx, current) => {
+      if (signal?.aborted || !samePreview(current, existing)) return;
+      if (pictures) {
+        await finishWrites(
+          pictures.map(({ frame, theme, avif }) =>
+            savePicture(fileOf(frame, theme), Buffer.from(avif), 'image/avif')
+          )
+        );
+        logger.info({ map: id, path, pins: snapshot.pins.length }, "Saved a map's pictures");
+      } else if (!(await complete())) {
+        // A previous drawing can be reused. Keep pruning from deleting it between checking
+        // the files and publishing the row.
+        return 'draw';
+      }
+      if (signal?.aborted) return;
+      if (!recorded) await recordPreview(tx, id, drawing, path);
+      return 'saved';
+    });
+
+  let result = recorded ? 'draw' : await publish();
+  if (result === 'draw' && !signal?.aborted) {
+    const pictures = await drawShowsMaps(snapshot, signal);
+    if (!signal?.aborted) result = await publish(pictures);
   }
-  saved.set(id, drawing);
+  if (result !== 'saved') return;
+  saved.set(id, { drawing, checkedAt: Date.now() });
   if (recorded) await pruneIfDue(id, recorded, signal);
 }
 
@@ -154,10 +157,14 @@ const ON_PLACES_MAP = {
 } satisfies Record<PlacesMap, (establishment: { type: string }) => boolean>;
 
 async function updateShowsMap(signal?: AbortSignal) {
-  await prepareMap('shows', showsMapSnapshot(await venuesWithShows()), signal);
+  const existing = await db.find(mapPreviews, 'shows');
+  await prepareMap('shows', existing, await upcomingShowsMap(db), signal);
 }
 
 async function updatePlacesMaps(signal?: AbortSignal) {
+  const existing = new Map(
+    (await db.findMany(mapPreviews)).map((preview) => [preview.id, preview])
+  );
   // In the order the site's maps have them
   const rows = await db
     .query(establishments)
@@ -173,7 +180,7 @@ async function updatePlacesMaps(signal?: AbortSignal) {
     const id: SiteMapId = `places/${map}`;
     const onMap = places.filter(ON_PLACES_MAP[map]);
     try {
-      await prepareMap(id, placesMapSnapshot(onMap), signal);
+      await prepareMap(id, existing.get(id) ?? null, placesMapSnapshot(onMap), signal);
     } catch (error) {
       if (signal?.aborted) return;
       logger.error({ err: error, map: id }, "Could not prepare a map's pictures");

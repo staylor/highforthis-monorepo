@@ -121,7 +121,9 @@ GraphQL answers null for a venue without a preview, or whose preview is of somew
 
 ## The shows' and places' maps
 
-The site's map of the shows starts with a picture of it, for each of four widths of the page in light and dark. In production, `src/jobs/shows-map.ts` runs as the server starts, every five minutes, and right after shows are imported or any show, venue or establishment is saved or deleted (serialized and coalesced so only one map draws at a time). When a map's snapshot hash changes, it draws the eight AVIF pictures into an immutable folder at `maps/shows/<drawing>/<frame>/<theme>.avif` in the uploads bucket, records the drawing and folder in `MapPreview`, and, where `GCS_DELETE_REMOVED_MEDIA` is on, removes superseded folders after 15 minutes so pages rendered just before still load. Development and tests never write to the bucket.
+The site's map of the shows starts with a picture of it, for each of four widths of the page in light and dark. In production, `src/jobs/shows-map.ts` runs as the server starts, every five minutes, and right after shows are imported or any show, venue or establishment is saved or deleted. Each server draws one map at a time and combines edits that arrive during a draw. It checks for missing pictures again after five minutes. The eight AVIF pictures go into an immutable folder at `maps/shows/<drawing>/<frame>/<theme>.avif` in the uploads bucket. Development and tests never write to the bucket.
+
+Publishing and removing pictures take turns across servers using a PostgreSQL lock on `MapPreview`. A server draws outside the lock and checks that the preview hasn't changed before it saves the pictures. With `GCS_DELETE_REMOVED_MEDIA` on, old folders stay for at least 15 minutes so pages rendered just before a change can still load. When the last pin disappears, an empty path records the start of that grace period across restarts. The API returns null for that map.
 
 The maps of the restaurants and bars are made the same way: all of them, the restaurants and the bars, at `maps/places/<all, eats or drinks>/<drawing>/<frame>/<theme>.avif`.
 

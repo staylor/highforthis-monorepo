@@ -93,6 +93,7 @@ By default each run creates a uniquely named database on the local PostgreSQL se
 
 - The test admin uses a generated password and a `.test` email address. Its credentials are stored in the ignored `e2e/.env`. Running `pnpm e2e:admin` separately prepares a persistent local database named `highforthis_e2e` by default.
 - Set `E2E_DATABASE_URL` to use a prepared, seeded local test database. This opt-in database stays in place. Tests create and remove prefixed records and also modify settings and media captions. CI uses its disposable Postgres service this way.
+- Playwright and Lighthouse restore the previous shows map preview during teardown if their test row is still current. The local Lighthouse audit draws the preview with OpenFreeMap tiles and serves it from a temporary directory. It checks that Chrome measures the preview as the largest contentful paint on `/shows/map`.
 - To debug a test, `pnpm --filter @highforthis/e2e test:ui` runs the same database setup and opens Playwright’s UI. A failed test keeps a screenshot and a trace in `e2e/test-results/`.
 
 - The "End-to-end tests" CI job runs when a pull request changes code or other inputs in `web`, `graphql`, `shared` or `e2e`, the Node or pnpm setup, or the CI workflow itself. Markdown-only changes skip the suite. The tests run against a Postgres 18 service loaded from the seed, with retries. When the suite fails, the job uploads the report, screenshots and traces as the `playwright-report` artifact. [CI workflow](./.github/workflows/ci.yml)
