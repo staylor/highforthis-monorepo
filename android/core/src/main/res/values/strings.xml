@@ -101,4 +101,33 @@
     <string name="light">Light</string>
     <string name="dark">Dark</string>
     <string name="language">Language</string>
+    <string name="places">Places</string>
+    <string name="eats">Eats</string>
+    <string name="drinks">Drinks</string>
+    <string name="all">All</string>
+
+    <plurals name="place_count">
+        <item quantity="one">%1$d place</item>
+        <item quantity="other">%1$d places</item>
+    </plurals>
+
+    <plurals name="view_all_places">
+        <item quantity="one">View %1$d Place</item>
+        <item quantity="other">View All %1$d Places</item>
+    </plurals>
+    <string name="cuisine">Cuisine</string>
+    <string name="cuisines">Cuisines</string>
+    <string name="all_cuisines">All Cuisines</string>
+    <string name="neighborhood">Neighborhood</string>
+    <string name="neighborhoods">Neighborhoods</string>
+    <string name="all_neighborhoods">All Neighborhoods</string>
+    <string name="clear_filters">Clear Filters</string>
+    <string name="elsewhere">Elsewhere</string>
+    <string name="restaurant">Restaurant</string>
+    <string name="bar">Bar</string>
+    <string name="no_places">No places yet. Please check back soon.</string>
+    <string name="no_matching_places">No places match these filters.</string>
+    <string name="places_map">Map of the places</string>
+    <string name="places_map_failed">The map couldn\'t load. You can still browse the places below.</string>
+    <string name="website">Website</string>
 </resources>

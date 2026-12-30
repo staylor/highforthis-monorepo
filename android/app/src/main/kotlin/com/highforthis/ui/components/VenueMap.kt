@@ -3,9 +3,7 @@ package com.highforthis.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,12 +33,6 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.highforthis.core.R
 import com.highforthis.core.config.AppConfiguration
-
-private val mapCredits =
-    listOf(
-        R.string.open_map_tiles to "https://openmaptiles.org/",
-        R.string.osm_attribution to "https://www.openstreetmap.org/copyright",
-    )
 
 /**
  * The website's picture of the streets around a venue, with a pin in its middle. Tapping it opens the
@@ -94,22 +86,7 @@ fun VenueMap(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
-            FlowRow(
-                modifier = Modifier.align(Alignment.BottomEnd).background(MaterialTheme.colorScheme.surface),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                for ((credit, url) in mapCredits) {
-                    Text(
-                        text = stringResource(credit),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier =
-                            Modifier
-                                .clickable { ExternalLinks.openWebUrl(context, url) }
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                    )
-                }
-            }
+            MapCredits(modifier = Modifier.align(Alignment.BottomEnd))
         }
 
         Surface(

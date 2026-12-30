@@ -43,6 +43,13 @@ sealed interface WebDeepLinkDestination {
     data class Videos(
         val year: Int? = null,
     ) : WebDeepLinkDestination
+
+    /** The restaurants and bars, to browse, or a list of them: all of them, or those that [filters] leaves. */
+    data class Places(
+        val kind: PlaceKind = PlaceKind.ALL,
+        val filters: PlaceFilters = PlaceFilters(),
+        val listed: Boolean = false,
+    ) : WebDeepLinkDestination
 }
 
 object WebDeepLink {
@@ -94,6 +101,7 @@ object WebDeepLink {
                     "posts" -> WebDeepLinkDestination.Posts
                     "podcast" -> WebDeepLinkDestination.Podcast
                     "videos" -> WebDeepLinkDestination.Videos()
+                    "places" -> places(PlaceKind.ALL, uri)
                     else -> null
                 }
             }
@@ -130,6 +138,10 @@ object WebDeepLink {
                         year(second)?.let { WebDeepLinkDestination.Videos(it) }
                     }
 
+                    "places" -> {
+                        PlaceKind.entries.firstOrNull { it.path == second }?.let { places(it, uri) }
+                    }
+
                     else -> {
                         null
                     }
@@ -162,6 +174,31 @@ object WebDeepLink {
             }
         }
     }
+
+    private fun places(
+        kind: PlaceKind,
+        uri: URI,
+    ): WebDeepLinkDestination.Places {
+        val filters = PlaceFilters(cuisine = parameter(uri, "cuisine"), neighborhood = parameter(uri, "neighborhood"))
+        return WebDeepLinkDestination.Places(
+            kind = kind,
+            filters = filters,
+            listed = !filters.isEmpty || parameter(uri, "view") == "all",
+        )
+    }
+
+    /** The first of a query's values by this name, or null where it's missing or empty. */
+    private fun parameter(
+        uri: URI,
+        name: String,
+    ): String? =
+        uri.rawQuery
+            .orEmpty()
+            .split("&")
+            .firstOrNull { it.substringBefore("=") == name }
+            ?.substringAfter("=", missingDelimiterValue = "")
+            ?.let { URLDecoder.decode(it, StandardCharsets.UTF_8.toString()) }
+            ?.takeIf { it.isNotEmpty() }
 
     private fun year(value: String): Int? = value.takeIf { it.length == 4 && it.all { digit -> digit in '0'..'9' } }?.toInt()
 

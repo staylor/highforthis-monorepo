@@ -312,6 +312,11 @@ private class FixtureInterceptor(
                     put("post", postJson(index))
                 }
 
+                "Places" -> {
+                    val places = if (scenario == UITestFixtures.SCENARIO_EMPTY) emptyList() else placesJson()
+                    put("establishments", connectionJson("Establishment", places, after = after, pageSize = 4))
+                }
+
                 "ShowStats" -> {
                     val leaders = (variables["leaders"] as? JsonPrimitive)?.intOrNull ?: 20
                     val artists = if (scenario == UITestFixtures.SCENARIO_EMPTY) emptyList() else statsArtistsJson()
@@ -410,6 +415,72 @@ private class FixtureInterceptor(
             }
             put("mapPreviewPath", "maps/venue/v1/40.71900,-73.93800")
         }
+
+    /**
+     * Four places in one city, the last without anything but its name, and one far from the others. Two pages of them,
+     * which the app loads together.
+     */
+    private fun placesJson(): List<JsonObject> {
+        fun term(
+            type: String,
+            name: String?,
+        ): JsonElement =
+            if (name == null) {
+                JsonNull
+            } else {
+                buildJsonObject {
+                    put("__typename", type)
+                    put("id", name.lowercase())
+                    put("name", name)
+                    put("slug", name.lowercase())
+                }
+            }
+
+        fun place(
+            title: String,
+            type: String = "RESTAURANT",
+            cuisine: String? = null,
+            neighborhood: String? = null,
+            coordinates: Pair<Double, Double>? = null,
+            details: Boolean = false,
+        ): JsonObject {
+            val slug = title.lowercase().replace(" ", "-")
+            return buildJsonObject {
+                put("__typename", "Establishment")
+                put("id", slug)
+                put("slug", slug)
+                put("title", title)
+                put("type", type)
+                put("city", coordinates?.let { "Brooklyn" })
+                put("address", coordinates?.let { "123 Dinner Street\nBrooklyn, NY 11211" })
+                put("description", if (details) "Get the square slice." else null)
+                put("website", if (details) "https://example.com/pizza" else null)
+                put(
+                    "coordinates",
+                    if (coordinates == null) {
+                        JsonNull
+                    } else {
+                        buildJsonObject {
+                            put("__typename", "EstablishmentCoordinates")
+                            put("latitude", coordinates.first)
+                            put("longitude", coordinates.second)
+                        }
+                    },
+                )
+                put("cuisine", term("Cuisine", cuisine))
+                put("neighborhood", term("Neighborhood", neighborhood))
+            }
+        }
+
+        return listOf(
+            place("Corner Pizza", cuisine = "Pizza", neighborhood = "Williamsburg", coordinates = 40.715 to -73.958, details = true),
+            place("Far Diner", cuisine = "American", coordinates = 34.052 to -118.244),
+            place("Night Bar", type = "BAR", neighborhood = "Williamsburg", coordinates = 40.715 to -73.958),
+            place("Noodle Room", cuisine = "Thai", neighborhood = "Williamsburg", coordinates = 40.715 to -73.958),
+            place("Old Bar", type = "BAR"),
+            place("Second Slice", cuisine = "Pizza", neighborhood = "Bushwick", coordinates = 40.700 to -73.920),
+        )
+    }
 
     private fun videoJson(index: Int): JsonObject =
         buildJsonObject {

@@ -52,6 +52,8 @@ import com.highforthis.core.api.ShowKind
 import com.highforthis.core.model.StatsSubject
 import com.highforthis.core.playback.PodcastPlayer
 import com.highforthis.ui.screens.ArtistDetailScreen
+import com.highforthis.ui.screens.PlaceListScreen
+import com.highforthis.ui.screens.PlacesScreen
 import com.highforthis.ui.screens.PodcastDetailScreen
 import com.highforthis.ui.screens.PodcastsScreen
 import com.highforthis.ui.screens.PostDetailScreen
@@ -84,17 +86,18 @@ internal data class TabScreen(
  */
 internal data class TabLayout(
     val tabsInRail: Boolean,
+    val historyHasTab: Boolean,
     val searchHasTab: Boolean,
     val twoPanes: Boolean,
     val detailsAreWide: Boolean,
 )
 
-/** Videos open in another app, and the stats are a page to read across rather than a list. */
+/** Videos open in another app, places in a sheet, and the stats are a page to read across rather than a list. */
 private val TopTab.hasDetails: Boolean
     get() =
         when (this) {
             TopTab.SHOWS, TopTab.PODCAST, TopTab.POSTS, TopTab.HISTORY, TopTab.SEARCH -> true
-            TopTab.VIDEOS, TopTab.STATS -> false
+            TopTab.VIDEOS, TopTab.PLACES, TopTab.STATS -> false
         }
 
 /** The width of the list when it has something beside it. */
@@ -301,16 +304,12 @@ private fun TabScreenContent(
             { if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) onBack() }
         }
 
-    // Stats and Search keep the same call site whether they are a tab's root or pushed on another tab,
-    // so their saved and retained state stays keyed identically when a window resize moves them.
+    // History, Stats and Search keep the same call site whether they are a tab's root or pushed on another
+    // tab, so their saved and retained state stays keyed identically when a window resize moves them.
     val isTabRoot = screen.route == null
     val effectiveRoute =
         screen.route
-            ?: when (screen.tab) {
-                TopTab.STATS -> Route.Stats
-                TopTab.SEARCH -> Route.Search
-                else -> null
-            }
+            ?: smallWindowScreens.firstOrNull { it.tab == screen.tab }?.route
 
     when (val route = effectiveRoute) {
         null -> {
@@ -321,7 +320,7 @@ private fun TabScreenContent(
                 client = client,
                 freshnessGeneration = freshnessGeneration,
                 wideLayout = layout.tabsInRail && !inPanes,
-                statsHasOwnTab = layout.tabsInRail,
+                onHistory = if (layout.historyHasTab) null else ({ navigate(Route.History) }),
                 onSearch = if (layout.searchHasTab) null else ({ navigate(Route.Search) }),
                 opened = opened.takeIf { inPanes },
                 onNavigate = navigate,
@@ -400,6 +399,32 @@ private fun TabScreenContent(
             )
         }
 
+        is Route.PlaceList -> {
+            PlaceListScreen(
+                state = tabRootStates.places,
+                kind = route.kind,
+                initialFilters = route.filters,
+                freshnessGeneration = freshnessGeneration,
+                onBack = goBack,
+            )
+        }
+
+        Route.History -> {
+            ShowsScreen(
+                client = client,
+                filter = ShowFilter(kind = ShowKind.HISTORY, year = selections.historyYear),
+                onSelectYear = { selections.historyYear = it },
+                freshnessGeneration = freshnessGeneration,
+                statsHasOwnTab = layout.tabsInRail,
+                onNavigate = navigate,
+                onSearch = if (isTabRoot && !layout.searchHasTab) ({ navigate(Route.Search) }) else null,
+                modifier = if (isTabRoot && inPanes) Modifier.listBesideDetails() else Modifier,
+                selectedShowId = (opened as? Route.ShowDetail)?.id.takeIf { isTabRoot && inPanes },
+                retainedFeed = tabRootStates.historyShows,
+                onBack = if (isTabRoot) null else goBack,
+            )
+        }
+
         Route.Stats -> {
             StatsScreen(
                 client = client,
@@ -461,7 +486,7 @@ private fun TabRootContent(
     client: HighForThisClient,
     freshnessGeneration: Int,
     wideLayout: Boolean,
-    statsHasOwnTab: Boolean,
+    onHistory: (() -> Unit)?,
     onSearch: (() -> Unit)?,
     opened: Route?,
     onNavigate: (Route) -> Unit,
@@ -474,8 +499,9 @@ private fun TabRootContent(
                 filter = ShowFilter(kind = ShowKind.UPCOMING),
                 onSelectYear = {},
                 freshnessGeneration = freshnessGeneration,
-                statsHasOwnTab = statsHasOwnTab,
+                statsHasOwnTab = true,
                 onNavigate = onNavigate,
+                onHistory = onHistory,
                 onSearch = onSearch,
                 modifier = modifier,
                 selectedShowId = (opened as? Route.ShowDetail)?.id,
@@ -521,22 +547,19 @@ private fun TabRootContent(
             )
         }
 
-        TopTab.HISTORY -> {
-            ShowsScreen(
-                client = client,
-                filter = ShowFilter(kind = ShowKind.HISTORY, year = selections.historyYear),
-                onSelectYear = { selections.historyYear = it },
+        TopTab.PLACES -> {
+            PlacesScreen(
+                state = tabRootStates.places,
+                kind = selections.placeKind,
+                onSelectKind = { selections.placeKind = it },
                 freshnessGeneration = freshnessGeneration,
-                statsHasOwnTab = statsHasOwnTab,
                 onNavigate = onNavigate,
                 onSearch = onSearch,
                 modifier = modifier,
-                selectedShowId = (opened as? Route.ShowDetail)?.id,
-                retainedFeed = tabRootStates.historyShows,
             )
         }
 
-        TopTab.STATS, TopTab.SEARCH -> {
+        TopTab.HISTORY, TopTab.STATS, TopTab.SEARCH -> {
             error("Handled directly in TabScreenContent: $tab")
         }
     }
