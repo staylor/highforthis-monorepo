@@ -1075,6 +1075,12 @@
       "fr": "Cuisine",
       "pt": "Culinária"
     },
+    "places.cuisines": {
+      "en": "Cuisines",
+      "es": "Cocinas",
+      "fr": "Cuisines",
+      "pt": "Culinárias"
+    },
     "places.description": {
       "en": "Restaurants and bars we like, on a map, by cuisine and neighborhood.",
       "es": "Restaurantes y bares que nos gustan, en un mapa, por cocina y barrio.",
@@ -1092,6 +1098,12 @@
       "es": "Restaurantes que nos gustan, en un mapa, por cocina y barrio.",
       "fr": "Les restaurants que nous aimons, sur une carte, par cuisine et par quartier.",
       "pt": "Restaurantes de que gostamos, em um mapa, por culinária e bairro."
+    },
+    "places.elsewhere": {
+      "en": "Elsewhere",
+      "es": "En otras zonas",
+      "fr": "Ailleurs",
+      "pt": "Em outras áreas"
     },
     "places.filter": {
       "en": "Filter",
@@ -1112,16 +1124,22 @@
       "pt": "Mapa dos lugares"
     },
     "places.mapFailed": {
-      "en": "The map couldn't load. The places are listed below.",
-      "es": "No se pudo cargar el mapa. Los lugares están en la lista de abajo.",
-      "fr": "Impossible de charger la carte. Les adresses sont dans la liste ci-dessous.",
-      "pt": "Não foi possível carregar o mapa. Os lugares estão na lista abaixo."
+      "en": "The map couldn't load. You can still browse the places below.",
+      "es": "No se pudo cargar el mapa. Aún puedes explorar los lugares abajo.",
+      "fr": "Impossible de charger la carte. Vous pouvez toujours parcourir les adresses ci-dessous.",
+      "pt": "Não foi possível carregar o mapa. Você ainda pode explorar os lugares abaixo."
     },
     "places.neighborhood": {
       "en": "Neighborhood",
       "es": "Barrio",
       "fr": "Quartier",
       "pt": "Bairro"
+    },
+    "places.neighborhoods": {
+      "en": "Neighborhoods",
+      "es": "Barrios",
+      "fr": "Quartiers",
+      "pt": "Bairros"
     },
     "places.none": {
       "en": "No places yet. Please check back soon.",
@@ -1140,6 +1158,27 @@
       "es": "Restaurante",
       "fr": "Restaurant",
       "pt": "Restaurante"
+    },
+    "places.viewAll": {
+      "en": {
+        "one": "View {count} Place",
+        "other": "View All {count} Places"
+      },
+      "es": {
+        "one": "Ver {count} lugar",
+        "many": "Ver los {count} de lugares",
+        "other": "Ver los {count} lugares"
+      },
+      "fr": {
+        "one": "Voir {count} adresse",
+        "many": "Voir les {count} d’adresses",
+        "other": "Voir les {count} adresses"
+      },
+      "pt": {
+        "one": "Ver {count} lugar",
+        "many": "Ver todos os {count} de lugares",
+        "other": "Ver todos os {count} lugares"
+      }
     },
     "places.website": {
       "en": "Website",

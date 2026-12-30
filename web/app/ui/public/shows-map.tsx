@@ -15,14 +15,29 @@ import {
 import { isDark, mapBox, previewedMap, type MapLibrary, type MapWords } from './map.tsx';
 import { merge, quietButton, text, type Styles } from './styles.ts';
 
-/** A venue's pin, and what it opens. A place's is the same, without shows, and counts as one. */
+/**
+ * A venue's pin, and what it opens. A venue has a page, and its shows. A place has neither, so its
+ * card has all there is to say about it, and its pin counts as one.
+ */
 export interface MapVenue {
+  id: string;
   name: string;
-  href: string;
+  href?: string;
   place: string;
   latitude: number;
   longitude: number;
   shows?: { date: string; name: string; href: string }[];
+  about?: PlaceDetails;
+}
+
+interface PlaceDetails {
+  description?: string | null;
+  /** The language of the description, on a page that's in another */
+  lang?: string;
+  address?: string | null;
+  /** Where the address is in a maps app */
+  maps: string;
+  website?: { href: string; words: string };
 }
 
 interface ShowsMapProps {
@@ -54,14 +69,38 @@ function link(href: string, words: string) {
   return anchor;
 }
 
-/** What a venue's pin opens: its name, where it is, and its shows */
-function venueCard({ name, href, place, shows }: MapVenue) {
+/** A link to another site, in a tab of its own */
+function outsideLink(href: string, words: string) {
+  const anchor = link(href, words);
+  anchor.target = '_blank';
+  anchor.rel = 'noreferrer';
+  return anchor;
+}
+
+function paragraph(content: string | Node) {
+  const words = document.createElement('p');
+  words.append(content);
+  return words;
+}
+
+/** What a place's card has under its name: what it's like, where it is, and its website */
+function placeDetails({ description, lang, address, maps, website }: PlaceDetails) {
+  const details: Node[] = [];
+  if (description) {
+    const words = paragraph(description);
+    if (lang) words.lang = lang;
+    details.push(words);
+  }
+  if (address) details.push(paragraph(outsideLink(maps, address)));
+  if (website) details.push(paragraph(outsideLink(website.href, `${website.words} →`)));
+  return details;
+}
+
+/** What a venue's pin opens: its name, where it is, and its shows or a place's details */
+function venueCard({ name, href, place, shows, about }: MapVenue) {
   const card = document.createElement('div');
-  const heading = document.createElement('p');
-  heading.append(link(href, name));
-  const where = document.createElement('p');
-  where.textContent = place;
-  card.append(heading, where);
+  card.append(paragraph(href ? link(href, name) : name), paragraph(place));
+  if (about) card.append(...placeDetails(about));
   if (!shows) return card;
   const list = document.createElement('ul');
   for (const show of shows) {
@@ -138,6 +177,8 @@ const cards = css({
   '& .maplibregl-popup-content a:hover': { textDecoration: 'underline' },
   '& .maplibregl-popup-content p:first-child': { fontWeight: 700 },
   '& .maplibregl-popup-content p:nth-child(2)': { ...text.xs, color: 'var(--muted)' },
+  // A place's details, whose lines are as they were written
+  '& .maplibregl-popup-content p:nth-child(n + 3)': { marginTop: '0.5rem', whiteSpace: 'pre-line' },
   '& .maplibregl-popup-content ul': { display: 'grid', gap: '0.25rem', marginTop: '0.5rem' },
   '& .maplibregl-popup-content li span': {
     marginRight: '0.5rem',
@@ -181,8 +222,8 @@ const failure = css({ ...text.sm, color: 'var(--muted)' });
  * GraphQL drew, without any of MapLibre, which takes its place once the reader goes to use the map or
  * picks an area. MapLibre draws the same pins (shared/src/shows-map.ts) from the same place, so nothing
  * moves when it does.
- * The pins are drawn on a canvas, which a keyboard or screen reader can't get at, so the page lists
- * the same venues under it.
+ * The pins are drawn on a canvas, which a keyboard or screen reader can't get at, so the page has
+ * the same venues under it, or the links to lists of them.
  */
 export const ShowsMap = clientEntry(
   import.meta.url,
@@ -243,7 +284,7 @@ export const ShowsMap = clientEntry(
           }
           // MapLibre can still show the old pins while it applies setData. A filter can move
           // a venue in the list or leave it out entirely.
-          const venue = shown.find(({ href }) => href === pin.properties.href);
+          const venue = shown.find(({ id }) => id === pin.properties.id);
           if (!venue) return;
           // In the middle of the map there's room for its card
           drawn.easeTo({ center: [longitude, latitude] });
