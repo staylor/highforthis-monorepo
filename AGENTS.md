@@ -19,6 +19,10 @@
 - Follow the platform guide below. For each skill that matches the task, read its `SKILL.md` and the relevant references, even if your agent doesn't discover skills automatically. Keep project rules and supported versions in force.
 - Before adopting a new API or upgrading a dependency, check the current official documentation and release notes for availability and deprecations. The [refresh instructions](./README.md#shared-agent-skills) cover updates to the skills themselves.
 
+## GraphQL server
+
+- **Work in `graphql/` follows [`graphql/AGENTS.md`](./graphql/AGENTS.md)**. Read it before writing or reviewing anything that saves to the database or the uploads bucket: it lists the transaction and concurrency mistakes that reviews here keep finding.
+
 ## Apple apps
 
 - **Work in `apple/` follows [`apple/AGENTS.md`](./apple/AGENTS.md)**, which has its own build, test and formatting commands.
