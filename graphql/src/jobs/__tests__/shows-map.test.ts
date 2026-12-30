@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { mapDrawing, mapPreviewFolder } from '@highforthis/shared/areas';
 import { PLACES_MAPS, SHOWS_MAP_FRAMES } from '@highforthis/shared/shows-map';
@@ -20,6 +20,9 @@ vi.mock('#/database/db.ts', () => {
   for (const step of ['join', 'where', 'orderBy', 'select']) query[step] = () => query;
   return { default: { deleteMany, find, query: () => query } };
 });
+// Kept while the modules are reset, so a test can turn a setting on
+const env = vi.hoisted(() => ({ GCS_DELETE_REMOVED_MEDIA: false }));
+vi.mock('#/env.ts', () => ({ default: env }));
 vi.mock('#/uploads/adapter.ts', () => ({ getBucket, publishesPictures, savePicture }));
 vi.mock('@highforthis/shared/shows-map-drawing', async (original) => ({
   ...(await original<typeof import('@highforthis/shared/shows-map-drawing')>()),
@@ -112,6 +115,10 @@ describe("the maps' pictures", () => {
     });
   });
 
+  afterEach(() => {
+    env.GCS_DELETE_REMOVED_MEDIA = false;
+  });
+
   it('draws the venues with shows coming up, saves every picture immutably, and records the preview', async () => {
     all.mockResolvedValue([row('a', 40.72), row('b', 40.75), row('a', 40.72), row('c', null)]);
     const prepareShowsMap = await started();
@@ -186,7 +193,45 @@ describe("the maps' pictures", () => {
     expect(files.size).toBe(SHOWS_MAP_FRAMES.length * 2);
   });
 
+  it('records its map again after another server finishes an older one late', async () => {
+    const [oldServer, newServer] = [await started(), await started()];
+    const drawing = Promise.withResolvers<void>();
+    const finish = Promise.withResolvers<typeof pictures>();
+    draw.mockImplementationOnce(() => {
+      drawing.resolve();
+      return finish.promise;
+    });
+    all.mockResolvedValue([row('a', 40.72)]);
+    const late = oldServer(signal);
+    await drawing.promise;
+
+    all.mockResolvedValue([row('a', 40.72), row('b', 40.75)]);
+    await newServer(signal);
+    const current = rows.get('shows')!.drawing;
+    finish.resolve(pictures);
+    await late;
+    expect(rows.get('shows')!.drawing).not.toBe(current);
+
+    await newServer(signal);
+    expect(rows.get('shows')!.drawing).toBe(current);
+    expect(draw).toHaveBeenCalledTimes(2);
+  });
+
+  // A database loaded from a production snapshot can share the bucket with the live site
+  it("leaves other pictures in the bucket unless it's this server's to delete from", async () => {
+    vi.useFakeTimers();
+    files.add('maps/shows/live/desktop/light.avif');
+    all.mockResolvedValue([row('a', 40.72)]);
+    const { prepareShowsMap, PRUNE_AFTER_MS } = await startedJobs();
+    await prepareShowsMap(signal);
+    vi.advanceTimersByTime(PRUNE_AFTER_MS);
+    await prepareShowsMap(signal);
+    expect(listed).not.toHaveBeenCalled();
+    expect(files.has('maps/shows/live/desktop/light.avif')).toBeTruthy();
+  });
+
   it('prunes superseded and legacy bucket files only after the grace period', async () => {
+    env.GCS_DELETE_REMOVED_MEDIA = true;
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-30T12:00:00Z'));
     // A legacy unversioned file from before hash-addressed folders
@@ -233,7 +278,7 @@ describe("the maps' pictures", () => {
     expect(getBucket).not.toHaveBeenCalled();
     expect(rows.has('shows')).toBe(false);
 
-    // Subsequent empty ticks skip DB writes too
+    // Later runs with nothing on the map don't write to the database
     await prepareShowsMap(signal);
     expect(deleteMany).toHaveBeenCalledTimes(1);
   });

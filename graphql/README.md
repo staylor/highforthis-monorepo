@@ -49,7 +49,7 @@ In development (`pnpm dev`), only `DATABASE_URL` is needed. Everything else is o
 | `WEBAUTHN_RP_ID`                  |                        | The passkeys' relying party: the site's domain (`localhost`)       |
 | `WEBAUTHN_ORIGIN`                 |                        | The origin passkeys are used from (`http://localhost:3000`)        |
 | `WEBAUTHN_RP_NAME`                |                        | The name a passkey prompt shows (`High For This Admin`)            |
-| `GCS_DELETE_REMOVED_MEDIA`        |                        | `true` deletes a removed upload's files from the bucket (`false`)  |
+| `GCS_DELETE_REMOVED_MEDIA`        |                        | `true` deletes removed uploads' and old maps' files (`false`)      |
 | `APPLE_MUSIC_KEY_ID`              |                        | MusicKit key ID, for album covers and artist data                  |
 | `APPLE_MUSIC_TEAM_ID`             |                        | Apple Developer team ID                                            |
 | `APPLE_MUSIC_PRIVATE_KEY`         |                        | MusicKit private key (the .p8 file's contents)                     |
@@ -121,7 +121,7 @@ GraphQL answers null for a venue without a preview, or whose preview is of somew
 
 ## The shows' and places' maps
 
-The site's map of the shows starts with a picture of it, for each of four widths of the page in light and dark. In production, `src/jobs/shows-map.ts` runs as the server starts, every five minutes, and right after any show, venue or establishment save or delete (serialized and coalesced so only one map draws at a time). When a map's snapshot hash changes, it draws the eight AVIF pictures into an immutable folder at `maps/shows/<drawing>/<frame>/<theme>.avif` in the uploads bucket, records the drawing and folder in `MapPreview`, and removes superseded folders after 15 minutes so pages rendered just before still load. Development and tests never write to the bucket.
+The site's map of the shows starts with a picture of it, for each of four widths of the page in light and dark. In production, `src/jobs/shows-map.ts` runs as the server starts, every five minutes, and right after shows are imported or any show, venue or establishment is saved or deleted (serialized and coalesced so only one map draws at a time). When a map's snapshot hash changes, it draws the eight AVIF pictures into an immutable folder at `maps/shows/<drawing>/<frame>/<theme>.avif` in the uploads bucket, records the drawing and folder in `MapPreview`, and, where `GCS_DELETE_REMOVED_MEDIA` is on, removes superseded folders after 15 minutes so pages rendered just before still load. Development and tests never write to the bucket.
 
 The maps of the restaurants and bars are made the same way: all of them, the restaurants and the bars, at `maps/places/<all, eats or drinks>/<drawing>/<frame>/<theme>.avif`.
 
