@@ -101,4 +101,35 @@
     <string name="light">Claro</string>
     <string name="dark">Escuro</string>
     <string name="language">Idioma</string>
+    <string name="places">Lugares</string>
+    <string name="eats">Comer</string>
+    <string name="drinks">Beber</string>
+    <string name="all">Tudo</string>
+
+    <plurals name="place_count">
+        <item quantity="one">%1$d lugar</item>
+        <item quantity="many">%1$d de lugares</item>
+        <item quantity="other">%1$d lugares</item>
+    </plurals>
+
+    <plurals name="view_all_places">
+        <item quantity="one">Ver %1$d lugar</item>
+        <item quantity="many">Ver todos os %1$d de lugares</item>
+        <item quantity="other">Ver todos os %1$d lugares</item>
+    </plurals>
+    <string name="cuisine">Culinária</string>
+    <string name="cuisines">Culinárias</string>
+    <string name="all_cuisines">Todas as culinárias</string>
+    <string name="neighborhood">Bairro</string>
+    <string name="neighborhoods">Bairros</string>
+    <string name="all_neighborhoods">Todos os bairros</string>
+    <string name="clear_filters">Limpar filtros</string>
+    <string name="elsewhere">Em outras áreas</string>
+    <string name="restaurant">Restaurante</string>
+    <string name="bar">Bar</string>
+    <string name="no_places">Ainda não há lugares. Volte em breve.</string>
+    <string name="no_matching_places">Nenhum lugar corresponde a estes filtros.</string>
+    <string name="places_map">Mapa dos lugares</string>
+    <string name="places_map_failed">Não foi possível carregar o mapa. Você ainda pode explorar os lugares abaixo.</string>
+    <string name="website">Site</string>
 </resources>

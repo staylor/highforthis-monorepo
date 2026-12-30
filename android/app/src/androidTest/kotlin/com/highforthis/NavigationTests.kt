@@ -36,8 +36,11 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -78,6 +81,7 @@ import com.highforthis.core.playback.PodcastPlaybackService
 import com.highforthis.core.playback.PodcastPlayerRegistry
 import com.highforthis.core.settings.AppLanguage
 import com.highforthis.ui.AppNavigationRail
+import com.highforthis.ui.SearchTabMinHeight
 import com.highforthis.ui.TopTab
 import com.highforthis.ui.theme.Appearance
 import com.highforthis.ui.theme.HighForThisTheme
@@ -239,12 +243,20 @@ class NavigationTests {
     /** The list on the screen that was opened last, which can have the tab's own list beside it. */
     private fun topScreensList() = composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.CollectionInfo)).onLast()
 
+    /** History is a tab where there's a rail, and elsewhere a button on the Shows tab. */
+    private fun openHistory() {
+        waitForTag("settings")
+        val hasHistoryTab = composeRule.onAllNodesWithTag("tab-history").fetchSemanticsNodes().isNotEmpty()
+        composeRule.onNodeWithTag(if (hasHistoryTab) "tab-history" else "show-history").performClick()
+        waitForTag("year-filter")
+    }
+
     private fun openStats() {
         val hasStatsTab = composeRule.onAllNodesWithTag("tab-stats").fetchSemanticsNodes().isNotEmpty()
         if (hasStatsTab) {
             composeRule.onNodeWithTag("tab-stats").performClick()
         } else {
-            composeRule.onNodeWithTag("tab-history").performClick()
+            openHistory()
             waitForTag("show-stats")
             composeRule.onNodeWithTag("show-stats").performClick()
         }
@@ -375,7 +387,7 @@ class NavigationTests {
     @Test
     fun showArtistAndVenueNavigation() {
         launch()
-        composeRule.onNodeWithTag("tab-history").performClick()
+        openHistory()
         waitForText("November 2025")
         waitForTag("show-show-2025-0")
         composeRule.onNodeWithTag("show-show-2025-0").performClick()
@@ -406,7 +418,7 @@ class NavigationTests {
     @Test
     fun artistsHistorySaysWhoseItIs() {
         launch()
-        composeRule.onNodeWithTag("tab-history").performClick()
+        openHistory()
         waitForTag("show-show-2025-0")
         composeRule.onNodeWithTag("show-show-2025-0").performClick()
         waitForTag("artist-sample-artist")
@@ -447,7 +459,7 @@ class NavigationTests {
     @Test
     fun historyCanLoadEveryPage() {
         launch()
-        composeRule.onNodeWithTag("tab-history").performClick()
+        openHistory()
         waitForTag("load-more")
         composeRule.onNodeWithTag("load-more").performClick()
         waitForTag("show-show-2025-3")
@@ -463,7 +475,7 @@ class NavigationTests {
     @Test
     fun loadedPagesOutliveTheActivity() {
         launch()
-        composeRule.onNodeWithTag("tab-history").performClick()
+        openHistory()
         waitForTag("load-more")
         composeRule.onNodeWithTag("load-more").performClick()
         waitForTag("show-show-2025-3")
@@ -507,7 +519,7 @@ class NavigationTests {
     @Test
     fun loadedPagesOutliveATurnOfThePhone() {
         launch()
-        composeRule.onNodeWithTag("tab-history").performClick()
+        openHistory()
         waitForTag("load-more")
         composeRule.onNodeWithTag("load-more").performClick()
         waitForTag("show-show-2025-3")
@@ -611,11 +623,13 @@ class NavigationTests {
             activity.onProvideKeyboardShortcuts(groups, null, 0)
             val keys = groups.flatMap { it.items }.associate { it.keycode to it.label.toString() }
             assertEquals("Shows", keys[KeyEvent.KEYCODE_1])
-            assertEquals("History", keys[KeyEvent.KEYCODE_5])
+            assertEquals("Places", keys[KeyEvent.KEYCODE_5])
             val window = activity.resources.configuration
-            val hasStatsTab = window.screenWidthDp >= 600
-            assertEquals(if (hasStatsTab) "Stats" else null, keys[KeyEvent.KEYCODE_6])
-            assertEquals(if (hasStatsTab && window.screenHeightDp >= 480) "Search" else null, keys[KeyEvent.KEYCODE_7])
+            val hasRail = window.screenWidthDp >= 600
+            assertEquals(if (hasRail) "History" else null, keys[KeyEvent.KEYCODE_6])
+            assertEquals(if (hasRail) "Stats" else null, keys[KeyEvent.KEYCODE_7])
+            val hasSearchTab = hasRail && window.screenHeightDp.dp >= SearchTabMinHeight
+            assertEquals(if (hasSearchTab) "Search" else null, keys[KeyEvent.KEYCODE_8])
             assertEquals("Search", keys[KeyEvent.KEYCODE_F])
             assertEquals("Refresh", keys[KeyEvent.KEYCODE_R])
             assertEquals("Refresh", keys[KeyEvent.KEYCODE_F5])
@@ -686,7 +700,7 @@ class NavigationTests {
     @Test
     fun emptyYearKeepsFilterAndCanReturnToMostRecentYear() {
         launch(fixtureScenario = UITestFixtures.SCENARIO_EMPTY_YEAR)
-        composeRule.onNodeWithTag("tab-history").performClick()
+        openHistory()
         waitForTag("show-show-2025-0")
         composeRule.onNodeWithTag("year-filter").performClick()
 
@@ -888,12 +902,216 @@ class NavigationTests {
 
             foldScreen(350)
             waitForTag("stats-subject")
-            composeRule.onNodeWithTag("tab-history").assertIsSelected()
+            composeRule.onNodeWithTag("tab-shows").assertIsSelected()
             goBack()
             waitForTag("show-stats")
+            goBack()
+            waitForTag("show-history")
         } finally {
             resizeScreen(null)
         }
+    }
+
+    /** On a phone the history is over the shows, with whatever it opened, and an unfolded phone has a tab for it. */
+    @Test
+    fun theHistoryMovesBetweenShowsAndItsTab() {
+        resizeScreen(350)
+        try {
+            launch()
+            openHistory()
+            topScreensList().performScrollToNode(hasTestTag("load-more"))
+            composeRule.onNodeWithTag("load-more").performClick()
+            composeRule.waitUntil(10_000) {
+                runCatching { topScreensList().performScrollToNode(hasTestTag("show-show-2025-3")) }.isSuccess
+            }
+
+            foldScreen(900)
+            waitForTag("year-filter")
+            composeRule.onNodeWithTag("tab-history").assertIsSelected()
+            // The pages it had loaded came along, and there's nothing to go back to.
+            topScreensList().performScrollToNode(hasTestTag("show-show-2025-3"))
+            composeRule.onNodeWithTag("back-button").assertDoesNotExist()
+            composeRule.onNodeWithTag("tab-shows").performClick()
+            waitForText("Recommended Shows")
+            composeRule.onNodeWithTag("show-history").assertDoesNotExist()
+            composeRule.onNodeWithTag("tab-history").performClick()
+
+            foldScreen(350)
+            waitForTag("year-filter")
+            composeRule.onNodeWithTag("tab-shows").assertIsSelected()
+            goBack()
+            waitForTag("show-history")
+        } finally {
+            resizeScreen(null)
+        }
+    }
+
+    /** Links to the history and the stats open them over the shows on a phone, and in their tabs elsewhere. */
+    @Test
+    fun aLinkToTheStatsHasTheHistoryUnderThemOnAPhone() {
+        launch(deepLinkUrl = "https://highforthis.com/shows/stats")
+        waitForTag("stats-subject")
+        if (composeRule.onAllNodesWithTag("tab-stats").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithTag("tab-stats").assertIsSelected()
+            return
+        }
+        composeRule.onNodeWithTag("tab-shows").assertIsSelected()
+        goBack()
+        waitForTag("year-filter")
+        goBack()
+        waitForTag("show-history")
+    }
+
+    /** All the tabs are in the rail without scrolling at the least height that has a Search tab. */
+    @Test
+    fun theRailHasRoomForEveryTab() {
+        launch()
+        checkNotNull(scenario).onActivity { activity ->
+            activity.setContent {
+                HighForThisTheme {
+                    Box { AppNavigationRail(TopTab.entries, TopTab.SHOWS, {}, Modifier.height(SearchTabMinHeight)) }
+                }
+            }
+        }
+        val scroll = composeRule.onNode(hasScrollAction()).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+        assertEquals(0f, scroll.maxValue(), 0f)
+    }
+
+    private fun scrollToPlace(tag: String) {
+        waitForTag("place-kind")
+        topScreensList().performScrollToNode(hasTestTag(tag))
+    }
+
+    private fun assertNoNode(tag: String) = composeRule.onNodeWithTag(tag).assertDoesNotExist()
+
+    @Test
+    fun placesAreBrowsedByCuisineAndNeighborhood() {
+        launch()
+        composeRule.onNodeWithTag("tab-places").performClick()
+        waitForTag("places-map")
+        scrollToPlace("view-all-places")
+        composeRule.onNodeWithText("View All 6 Places").assertIsDisplayed()
+
+        // The bars have no cuisines.
+        topScreensList().performScrollToNode(hasTestTag("place-kind"))
+        composeRule.onNodeWithTag("place-kind-drinks").performClick()
+        scrollToPlace("neighborhood-williamsburg")
+        assertNoNode("cuisine-pizza")
+        composeRule.onNodeWithText("View All 2 Places").assertExists()
+        topScreensList().performScrollToNode(hasTestTag("place-kind"))
+        composeRule.onNodeWithTag("place-kind-all").performClick()
+
+        scrollToPlace("cuisine-pizza")
+        composeRule.onNodeWithTag("cuisine-pizza").performClick()
+        waitForTag("clear-filters")
+        waitForText("2 places")
+        // A menu has only what the other one leaves.
+        composeRule.onNodeWithTag("filter-neighborhood").performClick()
+        waitForTag("choose-bushwick")
+        composeRule.onNodeWithTag("choose-bushwick").performClick()
+        waitForText("1 place")
+        composeRule.onNodeWithTag("filter-cuisine").performClick()
+        waitForTag("choose-pizza")
+        assertNoNode("choose-thai")
+        composeRule.onNodeWithTag("choose-pizza").performClick()
+
+        composeRule.onNodeWithTag("clear-filters").performClick()
+        topScreensList().performScrollToNode(hasTestTag("place-second-slice"))
+        // Those without a neighborhood are last.
+        topScreensList().performScrollToNode(hasContentDescription("Elsewhere"))
+        topScreensList().performScrollToNode(hasTestTag("place-old-bar"))
+        goBack()
+        waitForTag("place-kind")
+    }
+
+    @Test
+    fun aPlaceOpensFromItsRowWithWhatThereIsToSay() {
+        launch(deepLinkUrl = "https://highforthis.com/es/places?view=all")
+        waitForTag("places-map")
+        topScreensList().performScrollToNode(hasTestTag("place-corner-pizza"))
+        composeRule.onNodeWithTag("place-corner-pizza").performClick()
+        waitForText("Get the square slice.")
+        composeRule.onNodeWithTag("place-open-in-maps").assertExists()
+        composeRule.onNodeWithTag("place-website").assertExists()
+        Espresso.pressBack()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("place-sheet").fetchSemanticsNodes().isEmpty() }
+
+        // This one has nothing but its name.
+        topScreensList().performScrollToNode(hasTestTag("place-old-bar"))
+        composeRule.onNodeWithTag("place-old-bar").performClick()
+        waitForTag("place-sheet")
+        assertNoNode("place-open-in-maps")
+        assertNoNode("place-website")
+    }
+
+    /** The only pin is a little above the middle of the map, to leave room for the credits. */
+    @Test
+    fun aPinOpensItsPlace() {
+        launch(deepLinkUrl = "https://highforthis.com/places?neighborhood=bushwick&cuisine=pizza")
+        tapTheOnlyPin(opens = "place-sheet")
+        composeRule.onAllNodesWithText("Second Slice", ignoreCase = true).onLast().assertExists()
+    }
+
+    /** However close the map came, these would still be one pin. */
+    @Test
+    fun aPinOfPlacesAtOneSpotOpensThemAll() {
+        launch(deepLinkUrl = "https://highforthis.com/places?neighborhood=williamsburg")
+        tapTheOnlyPin(opens = "places-together")
+        composeRule.onNode(hasTestTag("place-noodle-room") and hasAnyAncestor(hasTestTag("places-together"))).performClick()
+        waitForTag("place-sheet")
+        assertNoNode("places-together")
+        composeRule.onAllNodesWithText("Noodle Room", ignoreCase = true).onLast().assertExists()
+    }
+
+    private fun tapTheOnlyPin(opens: String) {
+        waitForTag("places-map")
+        composeRule.waitUntil(20_000) {
+            composeRule.onNodeWithTag("places-map").performTouchInput { click(center.copy(y = center.y - 16.dp.toPx())) }
+            SystemClock.sleep(500)
+            composeRule.onAllNodesWithTag(opens).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun linksToPlacesKeepTheKindAndForgetUnknownFilters() {
+        launch(deepLinkUrl = "https://highforthis.com/fr/places/drinks")
+        waitForTag("place-kind-drinks")
+        composeRule.onNodeWithTag("place-kind-drinks").assertIsSelected()
+        scenario?.recreate()
+        waitForTag("place-kind-drinks")
+        composeRule.onNodeWithTag("place-kind-drinks").assertIsSelected()
+
+        checkNotNull(scenario).onActivity { activity ->
+            InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(
+                activity,
+                Intent(
+                    Intent.ACTION_VIEW,
+                    "https://highforthis.com/places/eats?cuisine=nope&neighborhood=williamsburg".toUri(),
+                    activity,
+                    MainActivity::class.java,
+                ),
+            )
+        }
+        waitForText("Eats")
+        waitForText("2 places")
+        topScreensList().performScrollToNode(hasTestTag("place-noodle-room"))
+        assertNoNode("place-night-bar")
+    }
+
+    @Test
+    fun placesThatFailToLoadCanRetryAndNoneSaysSo() {
+        launch(fixtureScenario = UITestFixtures.SCENARIO_FAIL_NEXT_PAGE_ONCE)
+        composeRule.onNodeWithTag("tab-places").performClick()
+        waitForTag("retry-load")
+        composeRule.onNodeWithTag("retry-load").performClick()
+        waitForTag("places-map")
+        assertNoNode("retry-load")
+        scenario?.close()
+
+        launch(fixtureScenario = UITestFixtures.SCENARIO_EMPTY)
+        composeRule.onNodeWithTag("tab-places").performClick()
+        waitForText("No places yet. Please check back soon.")
+        assertNoNode("places-map")
     }
 
     /** The keyboard covers the mini player and the tabs, and what's found has all the room above it. */

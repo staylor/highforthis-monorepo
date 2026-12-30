@@ -8,6 +8,8 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import com.highforthis.core.api.ShowFilter
 import com.highforthis.core.api.ShowKind
+import com.highforthis.core.model.PlaceFilters
+import com.highforthis.core.model.PlaceKind
 import com.highforthis.core.model.SearchFilter
 import com.highforthis.core.model.SearchKind
 import kotlin.math.max
@@ -17,6 +19,7 @@ enum class TopTab {
     PODCAST,
     VIDEOS,
     POSTS,
+    PLACES,
     HISTORY,
     STATS,
     SEARCH,
@@ -53,6 +56,16 @@ sealed interface Route {
         val title: String,
     ) : Route
 
+    /** A list of the places, which the reader can narrow further. Without [filters] it starts with all of them. */
+    data class PlaceList(
+        val kind: PlaceKind,
+        val filters: PlaceFilters = PlaceFilters(),
+    ) : Route
+
+    /** The shows we've been to, where they have no tab of their own. */
+    data object History : Route
+
+    /** The stats, where they have no tab of their own. */
     data object Stats : Route
 
     /** The search, where it has no tab of its own. */
@@ -69,8 +82,26 @@ internal data class StackEntry(
     val route: Route,
 )
 
+/** A [tab] that a small window has no room for. There its screen is [route], and opens over the tab [over]. */
+internal data class SmallWindowScreen(
+    val tab: TopTab,
+    val route: Route,
+    val over: TopTab,
+)
+
 /**
- * Every tab's back stack and root-screen identity. Moving stats or a search between its own tab and
+ * The tabs that aren't in a phone's bar, which has room for five. This is the one place that says which they are. One
+ * that opens over another in the list comes before it, so that it goes along when that one moves.
+ */
+internal val smallWindowScreens =
+    listOf(
+        SmallWindowScreen(TopTab.STATS, Route.Stats, over = TopTab.HISTORY),
+        SmallWindowScreen(TopTab.HISTORY, Route.History, over = TopTab.SHOWS),
+        SmallWindowScreen(TopTab.SEARCH, Route.Search, over = TopTab.SHOWS),
+    )
+
+/**
+ * Every tab's back stack and root-screen identity. Moving the history, the stats or a search between its own tab and
  * another tab carries the entry IDs along, so each screen's saved and retained state moves with it.
  */
 internal class TabBackStacks(
@@ -259,6 +290,19 @@ private fun encodeRoute(route: Route): List<String> =
             listOf("PostDetail", route.slug, route.title)
         }
 
+        is Route.PlaceList -> {
+            listOf(
+                "PlaceList",
+                route.kind.name,
+                route.filters.cuisine.orEmpty(),
+                route.filters.neighborhood.orEmpty(),
+            )
+        }
+
+        Route.History -> {
+            listOf("History")
+        }
+
         Route.Stats -> {
             listOf("Stats")
         }
@@ -320,6 +364,23 @@ private fun decodeRoute(fields: List<String>): Route? =
         "PostDetail" -> {
             if (fields.size < 3) return null
             Route.PostDetail(slug = fields[1], title = fields[2])
+        }
+
+        "PlaceList" -> {
+            if (fields.size < 4) return null
+            val kind = PlaceKind.entries.firstOrNull { it.name == fields[1] } ?: return null
+            Route.PlaceList(
+                kind = kind,
+                filters =
+                    PlaceFilters(
+                        cuisine = fields[2].takeIf { it.isNotEmpty() },
+                        neighborhood = fields[3].takeIf { it.isNotEmpty() },
+                    ),
+            )
+        }
+
+        "History" -> {
+            Route.History
         }
 
         "Stats" -> {

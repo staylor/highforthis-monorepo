@@ -2,6 +2,17 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- MapLibre asks for these to show where the reader is, which the map of the places doesn't. -->
+    <uses-permission
+        android:name="android.permission.ACCESS_COARSE_LOCATION"
+        tools:node="remove" />
+    <uses-permission
+        android:name="android.permission.ACCESS_FINE_LOCATION"
+        tools:node="remove" />
+    <uses-permission
+        android:name="android.permission.ACCESS_WIFI_STATE"
+        tools:node="remove" />
+
     <application
         android:name=".HighForThisApplication"
         android:allowBackup="true"
@@ -51,6 +62,9 @@
                 <data android:pathPrefix="/podcast/" />
                 <data android:path="/videos" />
                 <data android:pathPrefix="/videos/" />
+                <data android:path="/places" />
+                <data android:path="/places/eats" />
+                <data android:path="/places/drinks" />
 
                 <data android:path="/es" />
                 <data android:path="/es/" />
@@ -64,6 +78,9 @@
                 <data android:pathPrefix="/es/podcast/" />
                 <data android:path="/es/videos" />
                 <data android:pathPrefix="/es/videos/" />
+                <data android:path="/es/places" />
+                <data android:path="/es/places/eats" />
+                <data android:path="/es/places/drinks" />
 
                 <data android:path="/fr" />
                 <data android:path="/fr/" />
@@ -77,6 +94,9 @@
                 <data android:pathPrefix="/fr/podcast/" />
                 <data android:path="/fr/videos" />
                 <data android:pathPrefix="/fr/videos/" />
+                <data android:path="/fr/places" />
+                <data android:path="/fr/places/eats" />
+                <data android:path="/fr/places/drinks" />
 
                 <data android:path="/pt" />
                 <data android:path="/pt/" />
@@ -90,6 +110,9 @@
                 <data android:pathPrefix="/pt/podcast/" />
                 <data android:path="/pt/videos" />
                 <data android:pathPrefix="/pt/videos/" />
+                <data android:path="/pt/places" />
+                <data android:path="/pt/places/eats" />
+                <data android:path="/pt/places/drinks" />
             </intent-filter>
         </activity>
 

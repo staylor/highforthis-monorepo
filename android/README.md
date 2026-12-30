@@ -2,15 +2,16 @@
 
 The Android phone, tablet, Android Auto, Android TV and Wear OS apps for [highforthis.com](https://highforthis.com). Everything in them comes from the site's GraphQL API.
 
-| Tab     | What it shows                                                                                                                            |
-| ------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Shows   | Upcoming shows we recommend, by month. A show opens to its artists, its venue and where it's sold, and they open to their other shows    |
-| Podcast | Episodes, which keep playing in the background via Media3 and from the lock screen / media notification                                  |
-| Videos  | Live videos, newest first or by year, which open on YouTube                                                                              |
-| Posts   | Posts, laid out like the website with Lexical formatting, collages, albums and embedded videos                                           |
-| History | The shows we've been to, a year at a time, starting with the most recent                                                                 |
-| Stats   | Who and where we've seen most, and how often, as on the website. On phones (`<600dp`), History's top bar links to Stats instead of a tab |
-| Search  | Finds artists, venues, shows, videos, posts and episodes as you type. On phones, a magnifying glass in the top bar opens it              |
+| Tab     | What it shows                                                                                                                               |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shows   | Upcoming shows we recommend, by month. A show opens to its artists, its venue and where it's sold, and they open to their other shows       |
+| Podcast | Episodes, which keep playing in the background via Media3 and from the lock screen / media notification                                     |
+| Videos  | Live videos, newest first or by year, which open on YouTube                                                                                 |
+| Posts   | Posts, laid out like the website with Lexical formatting, collages, albums and embedded videos                                              |
+| Places  | Restaurants and bars we like on a map, by cuisine and by neighborhood                                                                       |
+| History | The shows we've been to, a year at a time, starting with the most recent. On phones (`<600dp`), Shows' top bar links to it instead of a tab |
+| Stats   | Who and where we've seen most, and how often, as on the website. On phones, History's top bar links to it                                   |
+| Search  | Finds artists, venues, shows, videos, posts and episodes as you type. On phones, a magnifying glass in the top bar opens it                 |
 
 A menu in the top bar of each tab's first screen has the app's settings: light or dark, and its language, each as the device has it until you choose. From Android 13 the system's settings have the app's language too.
 

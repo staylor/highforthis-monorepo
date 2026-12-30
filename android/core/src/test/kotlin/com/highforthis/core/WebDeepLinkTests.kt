@@ -1,5 +1,7 @@
 package com.highforthis.core
 
+import com.highforthis.core.model.PlaceFilters
+import com.highforthis.core.model.PlaceKind
 import com.highforthis.core.model.StatsSubject
 import com.highforthis.core.model.WebDeepLink
 import com.highforthis.core.model.WebDeepLinkDestination
@@ -47,6 +49,13 @@ class WebDeepLinkTests {
                 "https://highforthis.com/videos/2025" to WebDeepLinkDestination.Videos(2025),
                 "https://highforthis.com/es/videos/2019" to WebDeepLinkDestination.Videos(2019),
                 "https://highforthis.com/pt/shows/history/2025" to WebDeepLinkDestination.History(2025),
+                "https://highforthis.com/places" to WebDeepLinkDestination.Places(),
+                "https://highforthis.com/es/places/eats" to WebDeepLinkDestination.Places(PlaceKind.EATS),
+                "https://highforthis.com/places/drinks?view=all" to
+                    WebDeepLinkDestination.Places(PlaceKind.DRINKS, listed = true),
+                "https://highforthis.com/fr/places?cuisine=pizza&neighborhood=east-village" to
+                    WebDeepLinkDestination.Places(filters = PlaceFilters("pizza", "east-village"), listed = true),
+                "https://highforthis.com/places?cuisine=&view=map&neighborhood" to WebDeepLinkDestination.Places(),
             )
 
         for ((url, expected) in cases) {
@@ -82,6 +91,8 @@ class WebDeepLinkTests {
                 "https://highforthis.com/shows/history/not-a-year",
                 "https://highforthis.com/shows/history/2025/page",
                 "https://highforthis.com/shows/stats/nope",
+                "https://highforthis.com/places/nope",
+                "https://highforthis.com/places/eats/pizza",
             )
 
         for (url in rejected) {

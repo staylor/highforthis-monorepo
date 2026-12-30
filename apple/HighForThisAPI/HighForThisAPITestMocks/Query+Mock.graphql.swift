@@ -14,6 +14,7 @@ nonisolated public final class Query: MockObject {
     @Field<[ShowStat]>("artistLeaders") public var artistLeaders
     @Field<[ShowStat]>("artists") public var artists
     @Field<ShowConnection>("attended") public var attended
+    @Field<EstablishmentConnection>("establishments") public var establishments
     @Field<Podcast>("podcast") public var podcast
     @Field<PodcastConnection>("podcasts") public var podcasts
     @Field<Post>("post") public var post
@@ -35,6 +36,7 @@ public extension Mock where O == Query {
     artistLeaders: [Mock<ShowStat>] = [],
     artists: [Mock<ShowStat>] = [],
     attended: Mock<ShowConnection>? = nil,
+    establishments: Mock<EstablishmentConnection>? = nil,
     podcast: Mock<Podcast>? = nil,
     podcasts: Mock<PodcastConnection>? = nil,
     post: Mock<Post>? = nil,
@@ -53,6 +55,7 @@ public extension Mock where O == Query {
     _setList(artistLeaders, for: \.artistLeaders)
     _setList(artists, for: \.artists)
     _setEntity(attended, for: \.attended)
+    _setEntity(establishments, for: \.establishments)
     _setEntity(podcast, for: \.podcast)
     _setEntity(podcasts, for: \.podcasts)
     _setEntity(post, for: \.post)

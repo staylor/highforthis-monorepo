@@ -1,0 +1,34 @@
+query Places($after: String, $first: Int!) {
+  establishments(after: $after, first: $first) {
+    edges {
+      node {
+        id
+        address
+        city
+        description
+        slug
+        title
+        type
+        website
+        coordinates {
+          latitude
+          longitude
+        }
+        cuisine {
+          id
+          name
+          slug
+        }
+        neighborhood {
+          id
+          name
+          slug
+        }
+      }
+    }
+    pageInfo {
+      endCursor
+      hasNextPage
+    }
+  }
+}

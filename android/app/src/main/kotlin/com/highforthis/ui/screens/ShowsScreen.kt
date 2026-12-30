@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -90,6 +91,7 @@ fun ShowsScreen(
     retainedFeed: ShowFeed? = null,
     headerName: String? = null,
     selectedShowId: String? = null,
+    onHistory: (() -> Unit)? = null,
     onSearch: (() -> Unit)? = null,
     onBack: (() -> Unit)? = null,
 ) {
@@ -176,6 +178,17 @@ fun ShowsScreen(
                                 modifier = Modifier.testTag("show-stats"),
                             ) {
                                 Icon(imageVector = Icons.Default.BarChart, contentDescription = statsLabel)
+                            }
+                        }
+                    }
+                    if (onHistory != null) {
+                        val historyLabel = stringResource(R.string.show_history)
+                        IconTooltip(text = historyLabel, below = true) {
+                            IconButton(
+                                onClick = onHistory,
+                                modifier = Modifier.testTag("show-history"),
+                            ) {
+                                Icon(imageVector = Icons.Default.History, contentDescription = historyLabel)
                             }
                         }
                     }

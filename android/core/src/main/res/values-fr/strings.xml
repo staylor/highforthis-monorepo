@@ -101,4 +101,35 @@
     <string name="light">Clair</string>
     <string name="dark">Sombre</string>
     <string name="language">Langue</string>
+    <string name="places">Adresses</string>
+    <string name="eats">Manger</string>
+    <string name="drinks">Boire</string>
+    <string name="all">Tout</string>
+
+    <plurals name="place_count">
+        <item quantity="one">%1$d adresse</item>
+        <item quantity="many">%1$d d’adresses</item>
+        <item quantity="other">%1$d adresses</item>
+    </plurals>
+
+    <plurals name="view_all_places">
+        <item quantity="one">Voir %1$d adresse</item>
+        <item quantity="many">Voir les %1$d d’adresses</item>
+        <item quantity="other">Voir les %1$d adresses</item>
+    </plurals>
+    <string name="cuisine">Cuisine</string>
+    <string name="cuisines">Cuisines</string>
+    <string name="all_cuisines">Toutes les cuisines</string>
+    <string name="neighborhood">Quartier</string>
+    <string name="neighborhoods">Quartiers</string>
+    <string name="all_neighborhoods">Tous les quartiers</string>
+    <string name="clear_filters">Effacer les filtres</string>
+    <string name="elsewhere">Ailleurs</string>
+    <string name="restaurant">Restaurant</string>
+    <string name="bar">Bar</string>
+    <string name="no_places">Pas encore d’adresses. Revenez bientôt.</string>
+    <string name="no_matching_places">Aucune adresse ne correspond à ces filtres.</string>
+    <string name="places_map">Carte des adresses</string>
+    <string name="places_map_failed">Impossible de charger la carte. Vous pouvez toujours parcourir les adresses ci-dessous.</string>
+    <string name="website">Site web</string>
 </resources>
