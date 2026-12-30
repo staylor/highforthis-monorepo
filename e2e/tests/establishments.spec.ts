@@ -72,6 +72,8 @@ test('adds an establishment with a new cuisine and neighborhood, edits it and de
   await expect(field(page, 'Cuisine')).toHaveValue(cuisineSlug);
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Map of the places' })).toBeVisible();
+  // The filter keeps the map, and its zoom buttons with it
+  await expect(page.getByRole('button', { name: 'Zoom in' })).toBeVisible();
   await page.goto('/places/eats');
   await expect(page.getByRole('heading', { name: 'Eats' })).toBeVisible();
   await expect(page.getByRole('heading', { name: title })).toHaveCount(0);

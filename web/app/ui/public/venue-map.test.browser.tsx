@@ -17,7 +17,7 @@ import {
   rested,
   until,
 } from './map.fixtures.ts';
-import { loadMapLibre } from './map.tsx';
+import type { loadMapLibre } from './map.tsx';
 import { VenueMap } from './venue-map.tsx';
 
 const blankPreview =
@@ -285,32 +285,35 @@ describe('VenueMap', () => {
     assert.equal($('img'), null);
   });
 
-  it('waits for an in-flight stylesheet load across concurrent loadMapLibre calls', async (t) => {
-    document.getElementById('map-styles')?.remove();
-    t.after(() => document.getElementById('map-styles')?.remove());
-    const pending = Promise.withResolvers<void>();
-    const append = document.head.append.bind(document.head);
-    t.mock.method(document.head, 'append', (...nodes: (Node | string)[]) => {
-      const style = nodes.find(
-        (node): node is HTMLStyleElement =>
-          node instanceof HTMLStyleElement && node.id === 'map-styles'
-      );
-      if (style) {
-        // Hold onload so the second caller arrives while #map-styles is already in the DOM
-        const finish = style.onload;
-        style.onload = null;
-        void pending.promise.then(() => finish?.call(style, new Event('load')));
-      }
-      append(...nodes);
-    });
+  it("loads MapLibre's styles once, after a failure too, and keeps them out of the head, which navigation resets", async (t) => {
+    // The styles are kept for the page, so this has a copy of the module that hasn't any yet
+    const fresh: { loadMapLibre: typeof loadMapLibre } = await import(
+      `${new URL('./map.tsx', import.meta.url).href}?styles`
+    );
+    const before = [...document.adoptedStyleSheets];
+    t.after(() => (document.adoptedStyleSheets = before));
+    const head = [...document.head.childNodes];
+    const button = document.createElement('div');
+    button.className = 'maplibregl-ctrl-test';
+    document.body.append(button);
+    t.after(() => button.remove());
 
+    let response = Promise.withResolvers<Response>();
+    const fetched = t.mock.method(window, 'fetch', () => response.promise);
+    response.resolve(new Response('', { status: 503 }));
+    await assert.rejects(fresh.loadMapLibre(library));
+
+    response = Promise.withResolvers<Response>();
     const resolved: number[] = [];
-    const first = loadMapLibre(library).then(() => resolved.push(1));
-    const second = loadMapLibre(library).then(() => resolved.push(2));
+    const first = fresh.loadMapLibre(library).then(() => resolved.push(1));
+    const second = fresh.loadMapLibre(library).then(() => resolved.push(2));
     await new Promise((resolve) => setTimeout(resolve, 20));
     assert.deepEqual(resolved, []);
-    pending.resolve();
+    response.resolve(new Response('.maplibregl-ctrl-test { width: 29px }'));
     await Promise.all([first, second]);
-    assert.deepEqual(resolved.toSorted(), [1, 2]);
+    assert.equal(fetched.mock.calls.length, 2);
+    assert.equal(document.adoptedStyleSheets.length, before.length + 1);
+    assert.equal(getComputedStyle(button).width, '29px');
+    assert.deepEqual([...document.head.childNodes], head);
   });
 });
