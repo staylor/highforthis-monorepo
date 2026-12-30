@@ -197,8 +197,13 @@ object WebDeepLink {
             .split("&")
             .firstOrNull { it.substringBefore("=") == name }
             ?.substringAfter("=", missingDelimiterValue = "")
-            ?.let { URLDecoder.decode(it, StandardCharsets.UTF_8.toString()) }
-            ?.takeIf { it.isNotEmpty() }
+            ?.let { raw ->
+                try {
+                    URLDecoder.decode(raw, StandardCharsets.UTF_8.toString())
+                } catch (_: IllegalArgumentException) {
+                    null
+                }
+            }?.takeIf { it.isNotEmpty() }
 
     private fun year(value: String): Int? = value.takeIf { it.length == 4 && it.all { digit -> digit in '0'..'9' } }?.toInt()
 

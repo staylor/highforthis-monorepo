@@ -19,7 +19,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -145,9 +144,9 @@ private fun MapPins(
         map.onOpen = { opened -> places.filter { it.id in opened }.takeIf { it.isNotEmpty() }?.let(onOpenPlaces) }
         map.onFail = onFail
         map.onMove = { left = it }
+        map.setDark(dark)
+        map.show(places, ids, left ?: start.toPosition())
     }
-    LaunchedEffect(map, dark) { map.setDark(dark) }
-    LaunchedEffect(map, places) { map.show(places, left ?: start.toPosition()) }
     DisposableEffect(map, lifecycle) {
         // An observer is told of everything that has happened to the screen so far.
         lifecycle.addObserver(map)
@@ -184,6 +183,9 @@ private class PinnedMap(
     private var map: MapLibreMap? = null
     private var style: Style? = null
     private var dark: Boolean? = null
+    private var shownPlaces: List<Establishment>? = null
+    private var shownIds: List<String>? = null
+    private var pendingCamera: CameraPosition? = null
     private var pins = FeatureCollection.fromFeatures(emptyList())
     private var isStarted = false
     private var isResumed = false
@@ -214,6 +216,10 @@ private class PinnedMap(
         view.getMapAsync { ready ->
             if (isClosed) return@getMapAsync
             map = ready
+            pendingCamera?.let {
+                ready.moveCamera(CameraUpdateFactory.newCameraPosition(it))
+                pendingCamera = null
+            }
             ready.addOnMapClickListener(::open)
             ready.addOnCameraIdleListener { if (!isClosed) onMove(ready.cameraPosition) }
             loadStyle()
@@ -226,11 +232,16 @@ private class PinnedMap(
         loadStyle()
     }
 
-    /** Shows [places] from [from], which is where the map already is the first time. */
+    /** Shows [places], moving the camera to [from] when the set of shown place IDs changes. */
     fun show(
         places: List<Establishment>,
+        ids: List<String>,
         from: CameraPosition,
     ) {
+        if (shownPlaces == places) return
+        val idsChanged = shownIds != null && shownIds != ids
+        shownPlaces = places
+        shownIds = ids
         pins =
             FeatureCollection.fromFeatures(
                 places.mapNotNull { place ->
@@ -243,7 +254,14 @@ private class PinnedMap(
                 },
             )
         style?.getSourceAs<GeoJsonSource>(SOURCE)?.setGeoJson(pins)
-        map?.moveCamera(CameraUpdateFactory.newCameraPosition(from))
+        if (idsChanged) {
+            val ready = map
+            if (ready != null) {
+                ready.moveCamera(CameraUpdateFactory.newCameraPosition(from))
+            } else {
+                pendingCamera = from
+            }
+        }
     }
 
     private fun loadStyle() {
@@ -344,11 +362,19 @@ private class PinnedMap(
             if (zoom <= CLUSTER_MAX_ZOOM) {
                 map.animateCamera(CameraUpdateFactory.newLatLngZoom(center, zoom + 0.5))
             } else {
-                val together = source.getClusterLeaves(pin, pin.getNumberProperty(COUNT).toLong(), 0)
-                onOpen(together.features().orEmpty().mapTo(mutableSetOf()) { it.getStringProperty(ID) })
+                val count = pin.getNumberProperty(COUNT)?.toLong() ?: return false
+                val together = source.getClusterLeaves(pin, count, 0)
+                onOpen(
+                    together
+                        .features()
+                        .orEmpty()
+                        .mapNotNull { it.getStringProperty(ID) }
+                        .toSet(),
+                )
             }
         } else {
-            onOpen(setOf(pin.getStringProperty(ID)))
+            val id = pin.getStringProperty(ID) ?: return false
+            onOpen(setOf(id))
         }
         return true
     }

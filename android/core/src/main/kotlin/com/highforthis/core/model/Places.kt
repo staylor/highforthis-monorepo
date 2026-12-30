@@ -125,7 +125,7 @@ fun List<Establishment>.termCounts(
         .groupBy { it.slug }
         .values
         .map { PlaceTermCount(term = it.first(), count = it.size) }
-        .sortedWith(compareByDescending<PlaceTermCount> { it.count }.thenBy(names) { it.term.name })
+        .sortedWith(compareByDescending<PlaceTermCount> { it.count }.thenBy(names) { it.term.name }.thenBy { it.term.slug })
 }
 
 /** What there is to pick in a menu, by name: only what the other menu leaves, and what's picked now. */
@@ -137,7 +137,7 @@ fun List<Establishment>.choices(
     val picked = filters[kind]?.let { slug -> firstNotNullOfOrNull { place -> place.term(kind)?.takeIf { it.slug == slug } } }
     return (matching(filters.with(kind, null)).mapNotNull { it.term(kind) } + listOfNotNull(picked))
         .distinctBy { it.slug }
-        .sortedWith(compareBy(Collator.getInstance(locale)) { it.name })
+        .sortedWith(compareBy<PlaceTerm, String>(Collator.getInstance(locale)) { it.name }.thenBy { it.slug })
 }
 
 /** Every place by its neighborhood, in the order of their names. Those without one are last. */
@@ -147,5 +147,8 @@ fun List<Establishment>.byNeighborhood(locale: Locale): List<PlaceGroup> {
             .values
             .map { PlaceGroup(neighborhood = it.first().neighborhood, places = it) }
             .partition { it.neighborhood == null }
-    return within.sortedWith(compareBy(Collator.getInstance(locale)) { it.neighborhood?.name.orEmpty() }) + without
+    return within.sortedWith(
+        compareBy<PlaceGroup, String>(Collator.getInstance(locale)) { it.neighborhood?.name.orEmpty() }
+            .thenBy { it.neighborhood?.slug.orEmpty() },
+    ) + without
 }
