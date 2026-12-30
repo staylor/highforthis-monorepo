@@ -36,6 +36,14 @@ struct WebDeepLinkTests {
             ("https://highforthis.com/videos/2024", .videos(year: 2024)),
             ("https://highforthis.com/fr/videos/2019", .videos(year: 2019)),
             ("https://highforthis.com/pt/shows/history/2024", .history(year: 2024)),
+            ("https://highforthis.com/places", .places(.all)),
+            ("https://highforthis.com/pt/places/eats/", .places(.eats)),
+            ("https://highforthis.com/fr/places/drinks?view=all", .places(.drinks, listed: true)),
+            (
+                "https://highforthis.com/es/places?cuisine=pizza&neighborhood=lower-east-side",
+                .places(.all, PlaceFilters(cuisine: "pizza", neighborhood: "lower-east-side"), listed: true)
+            ),
+            ("https://highforthis.com/places?cuisine=&view=map&neighborhood", .places(.all)),
         ] as [(String, WebDeepLink)]
     )
     func `Maps public web paths in every language`(raw: String, expected: WebDeepLink) throws {
@@ -64,6 +72,8 @@ struct WebDeepLinkTests {
             "https://highforthis.com/video/dead-and-company",
             "https://highforthis.com/es/video/dead-and-company",
             "https://highforthis.com/unknown/section",
+            "https://highforthis.com/places/all",
+            "https://highforthis.com/places/eats/pizza",
         ]
     )
     func `Rejects admin, feed, asset and external URLs`(raw: String) throws {

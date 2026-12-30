@@ -21,6 +21,9 @@ const APP_PAGES = [
   '/videos',
   // A year's videos
   '/videos/????',
+  '/places',
+  '/places/eats',
+  '/places/drinks',
 ];
 
 /**

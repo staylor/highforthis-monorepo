@@ -6,6 +6,10 @@ struct ContentView: View {
     @State private var selection = AppTab.shows
     @State private var showingPlayer = false
     @State private var deepLinks: [AppTab: DeepLinkStackRequest] = [:]
+    #if !os(tvOS)
+    /// The places, which their tab and the lists it opens share.
+    @State private var places = Feeds.places()
+    #endif
     #if DEBUG
     @State private var appliedLaunchURL = false
     #endif
@@ -113,14 +117,20 @@ struct ContentView: View {
             } label: {
                 TabLabel(title: .posts, systemImage: "note.text")
             }
-            Tab(value: .history) {
-                BrowseStack(showPlayer: showPlayer, deepLink: deepLinks[.history]) {
-                    ShowList(kind: .history, deepLink: deepLinks[.history])
-                }
-            } label: {
-                TabLabel(title: .showHistory, systemImage: "clock.arrow.circlepath")
+            #if !os(tvOS)
+            // tvOS has no Maps app to open a place in.
+            Tab(.places, systemImage: "mappin.and.ellipse", value: .places) {
+                BrowseStack(showPlayer: showPlayer, deepLink: deepLinks[.places]) { PlacesScreen(deepLink: deepLinks[.places]) }
             }
-            if statsHaveATab {
+            #endif
+            if historyHasATab {
+                Tab(value: .history) {
+                    BrowseStack(showPlayer: showPlayer, deepLink: deepLinks[.history]) {
+                        ShowList(kind: .history, deepLink: deepLinks[.history])
+                    }
+                } label: {
+                    TabLabel(title: .showHistory, systemImage: "clock.arrow.circlepath")
+                }
                 Tab(value: .stats) {
                     BrowseStack(showPlayer: showPlayer, deepLink: deepLinks[.stats]) {
                         ShowStats(subject: deepLinks[.stats]?.statsSubject ?? .artists, deepLink: deepLinks[.stats])
@@ -162,22 +172,32 @@ struct ContentView: View {
         #if !os(tvOS)
         .tabViewStyle(.sidebarAdaptable)
         #endif
-        .environment(\.statsHaveATab, statsHaveATab)
-        // A window narrowed past room for the Stats tab gives its place to History, which links to the stats.
-        .onChange(of: statsHaveATab) { _, hasTab in
-            if !hasTab, selection == .stats { selection = .history }
+        #if !os(tvOS)
+        .environment(places)
+        #endif
+        .environment(\.historyHasATab, historyHasATab)
+        // A window narrowed past room for the History and Stats tabs opens the one it was showing over Shows.
+        .onChange(of: historyHasATab) { _, hasTab in
+            guard !hasTab, selection == .history || selection == .stats else { return }
+            deepLinks[.shows] = DeepLinkStackRequest(routes: selection == .stats ? [Self.history(), .stats(.artists)] : [Self.history()])
+            selection = .shows
         }
     }
 
-    /// Whether Stats is a tab of its own. A tab bar along the bottom of the screen holds five tabs before it puts the
-    /// rest behind More, as an iPhone's always does and an iPad's does in a narrow window, so there the History tab
-    /// links to the stats instead.
-    private var statsHaveATab: Bool {
+    /// Whether History and Stats are tabs of their own. A tab bar along the bottom of the screen holds five tabs before
+    /// it puts the rest behind More, as an iPhone's always does and an iPad's does in a narrow window, so there the Shows
+    /// tab links to the history instead, and the history to the stats.
+    private var historyHasATab: Bool {
         #if os(iOS)
         UIDevice.current.userInterfaceIdiom == .pad && horizontalSizeClass == .regular
         #else
         true
         #endif
+    }
+
+    /// The history as a screen over another.
+    private static func history(year: Int? = nil) -> Route {
+        .shows(ShowFilter(kind: .history, year: year), name: nil)
     }
 
     private func open(_ url: URL) {
@@ -186,6 +206,7 @@ struct ContentView: View {
         let destination: (tab: AppTab, routes: [Route])
         var year: Int?
         var statsSubject: StatsSubject?
+        var placeKind: PlaceKind?
         switch link {
         case .shows:
             destination = (.shows, [])
@@ -196,10 +217,10 @@ struct ContentView: View {
         case .venue(let slug):
             destination = (.shows, [.venue(slug: slug, name: "")])
         case .history(let linkedYear):
-            destination = (.history, [])
+            destination = historyHasATab ? (.history, []) : (.shows, [Self.history(year: linkedYear)])
             year = linkedYear
         case .stats(let subject):
-            destination = statsHaveATab ? (.stats, []) : (.history, [.stats(subject)])
+            destination = historyHasATab ? (.stats, []) : (.shows, [Self.history(), .stats(subject)])
             statsSubject = subject
         case .posts:
             destination = (.posts, [])
@@ -216,9 +237,17 @@ struct ContentView: View {
             destination = (.videos, [])
             year = linkedYear
             #endif
+        case .places(let kind, let filters, let listed):
+            #if os(tvOS)
+            return
+            #else
+            destination = (.places, listed ? [.places(kind, filters)] : [])
+            placeKind = kind
+            #endif
         }
         selection = destination.tab
-        deepLinks[destination.tab] = DeepLinkStackRequest(routes: destination.routes, year: year, statsSubject: statsSubject)
+        deepLinks[destination.tab] = DeepLinkStackRequest(
+            routes: destination.routes, year: year, statsSubject: statsSubject, placeKind: placeKind)
     }
 }
 
@@ -238,7 +267,7 @@ private struct TabLabel: View {
 }
 
 private enum AppTab: Hashable {
-    case nowPlaying, shows, podcast, videos, posts, history, stats, search, settings
+    case nowPlaying, shows, podcast, videos, posts, places, history, stats, search, settings
 }
 
 #Preview {

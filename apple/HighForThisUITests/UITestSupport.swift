@@ -58,10 +58,13 @@ extension XCTestCase {
     /// Audits the current screen for accessibility issues (contrast, hit regions, labels, traits, actions, hierarchy).
     /// XCTest's UIKit-based `.dynamicType` and `.textClipped` heuristics false-positive on `SwiftUI.AccessibilityNode`
     /// elements using semantic Dynamic Type styles; Dynamic Type `AccessibilityXL` layout is tested directly instead.
+    ///
+    /// `behindSheet` is for a sheet with some of the screen in view beside it.
     @MainActor
     func auditAccessibility(
         _ screen: String,
         in app: XCUIApplication,
+        behindSheet: Bool = false,
         file: StaticString = #filePath,
         line: UInt = #line
     ) {
@@ -74,12 +77,13 @@ extension XCTestCase {
             // has glass 5 points past it.
             + app.toolbars.buttons.allElementsBoundByIndex.map(\.frame).filter { !$0.isEmpty }.map { $0.insetBy(dx: -5, dy: -5) }
         #if os(macOS) || targetEnvironment(macCatalyst)
-        let auditTypes: XCUIAccessibilityAuditType = .all
+        var auditTypes = XCUIAccessibilityAuditType.all
         #else
         var auditTypes = XCUIAccessibilityAuditType.all.subtracting([.dynamicType, .textClipped])
         // On iOS 26.5 it fails small text that has the contrast it needs, such as an artist's "ARTIST".
         if #unavailable(iOS 27, tvOS 27) { auditTypes.remove(.contrast) }
         #endif
+        // It finds the words of the screen under a sheet, which VoiceOver can't reach until the sheet closes.
         let screenFrame = app.frame
         var issues: [String] = []
         do {
@@ -91,6 +95,9 @@ extension XCTestCase {
                 {
                     return true
                 }
+                // It finds the words of the screen in view behind a sheet, which VoiceOver can't reach until the sheet closes.
+                // Such a finding has no element.
+                if behindSheet, issue.auditType == .elementDetection, issue.element == nil { return true }
                 // The button that clears a search field is the system's, 20 points wide.
                 if issue.auditType == .hitRegion, issue.element?.label == "Clear text" { return true }
                 // iOS 26.5 takes text that can be selected, such as a venue's address, for something to tap.

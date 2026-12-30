@@ -180,6 +180,8 @@ private nonisolated final class FixtureSession: ApolloURLSession {
                     "firstLocalDate": artists.isEmpty ? null : "2019-11-05" as Any,
                 ],
             ]) { _, new in new }
+        case "Places":
+            result["establishments"] = connection("Establishment", items: scenario == "empty" ? [] : places, after: after, pageSize: 4)
         case "Search": result["search"] = search(variables: variables, after: after)
         default: throw URLError(.badServerResponse)
         }
@@ -204,6 +206,39 @@ private nonisolated final class FixtureSession: ApolloURLSession {
             "videos": results("Video", "videos", isFuzzy ? [] : [video(0)]),
             "posts": results("Post", "posts", isFuzzy ? [] : (0..<2).map(post)),
             "podcasts": results("Podcast", "podcasts", isFuzzy ? [] : [podcast(0)]),
+        ]
+    }
+
+    /// Six places in the order of their names, three of them at one spot, one far from the rest and one with nothing but its
+    /// name.
+    private static var places: [[String: Any]] {
+        [
+            place("Corner Pizza", cuisine: "Pizza", neighborhood: "Williamsburg", at: (40.714, -73.957), isDescribed: true),
+            place("Far Diner", cuisine: "American", at: (34.05, -118.24)),
+            place("Night Bar", isBar: true, neighborhood: "Williamsburg", at: (40.714, -73.957)),
+            place("Noodle Room", cuisine: "Thai", neighborhood: "Williamsburg", at: (40.714, -73.957)),
+            place("Old Bar", isBar: true),
+            place("Second Slice", cuisine: "Pizza", neighborhood: "Bushwick", at: (40.695, -73.92)),
+        ]
+    }
+
+    private static func place(
+        _ title: String, isBar: Bool = false, cuisine: String? = nil, neighborhood: String? = nil,
+        at point: (latitude: Double, longitude: Double)? = nil, isDescribed: Bool = false
+    ) -> [String: Any] {
+        func term(_ type: String, _ name: String?) -> Any {
+            name.map { ["__typename": type, "id": "\(type)-\($0)", "name": $0, "slug": $0.lowercased()] } as Any? ?? null
+        }
+        let slug = title.lowercased().replacing(" ", with: "-")
+        return [
+            "__typename": "Establishment", "id": slug, "slug": slug, "title": title, "type": isBar ? "BAR" : "RESTAURANT",
+            "address": point == nil ? null : "1 Sample Street\nBrooklyn, NY 11211" as Any, "city": null,
+            "description": isDescribed ? "Get the square slice." as Any : null,
+            "website": isDescribed ? "https://example.com/pizza" as Any : null,
+            "coordinates": point.map {
+                ["__typename": "EstablishmentCoordinates", "latitude": $0.latitude, "longitude": $0.longitude]
+            } as Any? ?? null,
+            "cuisine": term("Cuisine", cuisine), "neighborhood": term("Neighborhood", neighborhood),
         ]
     }
 

@@ -1,0 +1,137 @@
+import ApolloTestSupport
+import Foundation
+import HighForThisAPI
+import HighForThisAPITestMocks
+import MapKit
+import Testing
+
+@testable import HighForThis
+
+struct PlacesTests {
+    private nonisolated static func place(
+        _ title: String, isBar: Bool = false, cuisine: String? = nil, neighborhood: String? = nil, at point: (Double, Double)? = nil
+    ) -> PlaceSummary {
+        PlaceSummary(
+            id: title, slug: title.lowercased(), title: title, isBar: isBar, latitude: point?.0, longitude: point?.1,
+            cuisine: cuisine.map { PlaceTerm(slug: $0.lowercased(), name: $0) },
+            neighborhood: neighborhood.map { PlaceTerm(slug: $0.lowercased(), name: $0) })
+    }
+
+    private let places = [
+        place("Ace", cuisine: "Pizza", neighborhood: "Williamsburg", at: (40.714, -73.957)),
+        place("Bar", isBar: true, neighborhood: "Bushwick", at: (40.695, -73.92)),
+        place("Cafe", cuisine: "Éthiopien", neighborhood: "Williamsburg"),
+        place("Diner", cuisine: "French", at: (34.05, -118.24)),
+        place("Eatery", cuisine: "Pizza", neighborhood: "Bushwick", at: (40.715, -73.958)),
+        place("Forge", isBar: true),
+    ]
+    private let english = Locale(identifier: "en_US")
+
+    @Test func `Eats are the restaurants and drinks the bars`() {
+        #expect(places.ofKind(.all) == places)
+        #expect(places.ofKind(.eats).map(\.title) == ["Ace", "Cafe", "Diner", "Eatery"])
+        #expect(places.ofKind(.drinks).map(\.title) == ["Bar", "Forge"])
+    }
+
+    @Test func `Terms with the most places come first, then by name whatever the accents`() {
+        let cuisines = places.termCounts(.cuisine, locale: Locale(identifier: "fr_FR"))
+        #expect(cuisines.map(\.term.name) == ["Pizza", "Éthiopien", "French"])
+        #expect(cuisines.map(\.count) == [2, 1, 1])
+        #expect(places.ofKind(.drinks).termCounts(.cuisine, locale: english).isEmpty)
+    }
+
+    @Test func `A menu offers what the other one leaves, and what is picked`() {
+        let bushwick = PlaceFilters(neighborhood: "bushwick")
+        #expect(places.choices(.cuisine, bushwick, locale: english).map(\.slug) == ["pizza"])
+        #expect(places.choices(.neighborhood, bushwick, locale: english).map(\.slug) == ["bushwick", "williamsburg"])
+        let nothing = PlaceFilters(cuisine: "french", neighborhood: "bushwick")
+        #expect(places.matching(nothing).isEmpty)
+        #expect(places.choices(.cuisine, nothing, locale: english).map(\.slug) == ["french", "pizza"])
+    }
+
+    @Test func `Filters that no place has are forgotten`() {
+        let filters = PlaceFilters(cuisine: "nope", neighborhood: "bushwick")
+        #expect(filters.known(in: places) == PlaceFilters(neighborhood: "bushwick"))
+        #expect(places.matching(filters.known(in: places)).map(\.title) == ["Bar", "Eatery"])
+    }
+
+    @Test func `Places without a neighborhood are last`() {
+        let groups = places.byNeighborhood(locale: english)
+        #expect(groups.map(\.neighborhood?.name) == ["Bushwick", "Williamsburg", nil])
+        #expect(groups.map { $0.places.map(\.title) } == [["Bar", "Eatery"], ["Ace", "Cafe"], ["Diner", "Forge"]])
+    }
+
+    @Test func `A place opens in Maps by where it is, by its address, or not at all`() {
+        var place = Self.place("Ace & Co", at: (40.5, -73.5))
+        #expect(place.mapsURL?.absoluteString == "https://maps.apple.com/?q=Ace%20%26%20Co&ll=40.5,-73.5")
+        place.latitude = nil
+        #expect(place.mapsURL == nil)
+        place.address = "1 Main St\nBrooklyn"
+        #expect(place.mapsURL?.absoluteString == "https://maps.apple.com/?q=Ace%20%26%20Co,%201%20Main%20St,%20Brooklyn")
+    }
+
+    @Test func `One place far away does not zoom the map out`() throws {
+        let coordinates = places.compactMap(\.coordinate)
+        #expect(coordinates.count == 4)
+        let size = CGSize(width: 360, height: 400)
+        let busiest = PlacesMapLayout.busiest(coordinates)
+        #expect(busiest.count == 3)
+        let rect = try #require(PlacesMapLayout.rect(showing: busiest, in: size))
+        for coordinate in busiest { #expect(rect.contains(MKMapPoint(coordinate))) }
+        #expect(!rect.contains(MKMapPoint(coordinates[2])))
+        #expect(abs(rect.width / rect.height - 0.9) < 0.001)
+    }
+
+    @Test func `A single place is not as close as it could be, and nothing has no map`() throws {
+        let size = CGSize(width: 360, height: 400)
+        let rect = try #require(PlacesMapLayout.rect(showing: [CLLocationCoordinate2D(latitude: 40, longitude: -73)], in: size))
+        #expect(abs(rect.width / 360 - PlacesMapLayout.closestOpening) < 0.001)
+        #expect(PlacesMapLayout.rect(showing: [], in: size) == nil)
+        #expect(PlacesMapLayout.busiest([]).isEmpty)
+    }
+
+    @Test func `Pins that overlap are one until the map is close enough`() throws {
+        let far = PlacesMapLayout.pins(places, scale: 64)
+        #expect(far.map(\.places.count) == [2, 1, 1])
+        #expect(PlacesMapLayout.pins(places, scale: PlacesMapLayout.closest).map(\.places.count) == [1, 1, 1, 1])
+        let size = CGSize(width: 360, height: 400)
+        let opened = try #require(PlacesMapLayout.rect(openingUp: far[0], in: size, scale: 64))
+        #expect(opened.width <= 360 * 32)
+        #expect(PlacesMapLayout.pins(places, scale: PlacesMapLayout.step(opened.width / 360)).count == 4)
+    }
+
+    @Test func `Places at the same spot stay one pin, which opens them all`() throws {
+        let together = [Self.place("Deli", at: (40.71894, -73.9554)), Self.place("Pub", at: (40.71894, -73.9554))]
+        let size = CGSize(width: 360, height: 400)
+        for scale in [0.5, PlacesMapLayout.closest, 64] {
+            let pins = PlacesMapLayout.pins(together, scale: scale)
+            #expect(pins.map(\.places) == [together])
+            #expect(PlacesMapLayout.rect(openingUp: pins[0], in: size, scale: scale) == nil)
+        }
+        // Another place farther off is worth coming closer for.
+        let group = PlacesMapLayout.pins(together + [places[0]], scale: 256)
+        #expect(group.count == 1 && PlacesMapLayout.rect(openingUp: group[0], in: size, scale: 256) != nil)
+    }
+
+    @Test func `Pins regroup in steps that are never closer than the map`() {
+        for scale in [5.0, 64, 70, 90.6, 100, 128, 5000] {
+            let step = PlacesMapLayout.step(scale)
+            #expect(step >= scale * 0.99 && step < scale * 1.43)
+        }
+    }
+
+    @Test func `Reads a place with everything and one with only its name`() async {
+        let full = await PlacesQuery.Data.Establishments.Edge.Node.from(
+            Mock<Establishment>(
+                address: " 1 Main St ", coordinates: Mock<EstablishmentCoordinates>(latitude: 40, longitude: -73),
+                cuisine: Mock<Cuisine>(id: "1", name: "Pizza", slug: "pizza"), description: " ", id: "a", slug: "ace", title: "Ace",
+                type: .case(.restaurant), website: "javascript:alert(1)"))
+        let place = PlaceSummary(full)
+        #expect(place.address == "1 Main St")
+        #expect(place.description == nil && place.website == nil && !place.isBar)
+        #expect(place.coordinate?.latitude == 40 && place.cuisine?.name == "Pizza")
+        let bare = await PlacesQuery.Data.Establishments.Edge.Node.from(
+            Mock<Establishment>(id: "b", slug: "bar", title: "Bar", type: .case(.bar)))
+        #expect(PlaceSummary(bare) == PlaceSummary(id: "b", slug: "bar", title: "Bar", isBar: true))
+    }
+}

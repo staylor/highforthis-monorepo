@@ -1,10 +1,12 @@
 import SwiftUI
 
-/// Views in lines, as many to a line as fit, each line centered, as the website's lineup sets its names. A view wider
+/// Views in lines, as many to a line as fit, each line centered unless `alignment` says otherwise, as the website's
+/// lineup sets its names. A view wider
 /// than a line has the line to itself, at the line's width.
 struct FlowLayout: Layout {
     var spacing: CGFloat
     var lineSpacing: CGFloat
+    var alignment = HorizontalAlignment.center
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let lines = lines(fitting: proposal.width, subviews: subviews)
@@ -15,7 +17,7 @@ struct FlowLayout: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var y = bounds.minY
         for line in lines(fitting: bounds.width, subviews: subviews) {
-            var x = bounds.minX + max(0, bounds.width - line.width) / 2
+            var x = bounds.minX + (alignment == .leading ? 0 : max(0, bounds.width - line.width) / 2)
             for item in line.items {
                 subviews[item.index].place(
                     at: CGPoint(x: x, y: y + (line.height - item.size.height) / 2), proposal: ProposedViewSize(item.size))

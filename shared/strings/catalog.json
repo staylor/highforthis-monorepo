@@ -707,32 +707,28 @@
       "en": "Places",
       "es": "Lugares",
       "fr": "Adresses",
-      "pt": "Lugares",
-      "apple": false
+      "pt": "Lugares"
     },
     "eats": {
       "note": "The restaurants among the places: one of three to choose from, with All and Drinks.",
       "en": "Eats",
       "es": "Comer",
       "fr": "Manger",
-      "pt": "Comer",
-      "apple": false
+      "pt": "Comer"
     },
     "drinks": {
       "note": "The bars among the places: one of three to choose from, with All and Eats.",
       "en": "Drinks",
       "es": "Beber",
       "fr": "Boire",
-      "pt": "Beber",
-      "apple": false
+      "pt": "Beber"
     },
     "all": {
       "note": "All of the places: one of three to choose from, with Eats and Drinks.",
       "en": "All",
       "es": "Todo",
       "fr": "Tout",
-      "pt": "Tudo",
-      "apple": false
+      "pt": "Tudo"
     },
     "placeCount": {
       "en": {
@@ -753,8 +749,7 @@
         "one": "{count} lugar",
         "many": "{count} de lugares",
         "other": "{count} lugares"
-      },
-      "apple": false
+      }
     },
     "viewAllPlaces": {
       "en": {
@@ -775,103 +770,89 @@
         "one": "Ver {count} lugar",
         "many": "Ver todos os {count} de lugares",
         "other": "Ver todos os {count} lugares"
-      },
-      "apple": false
+      }
     },
     "cuisine": {
       "note": "The name of the menu that narrows the places to a cuisine.",
       "en": "Cuisine",
       "es": "Cocina",
       "fr": "Cuisine",
-      "pt": "Culinária",
-      "apple": false
+      "pt": "Culinária"
     },
     "cuisines": {
       "en": "Cuisines",
       "es": "Cocinas",
       "fr": "Cuisines",
-      "pt": "Culinárias",
-      "apple": false
+      "pt": "Culinárias"
     },
     "allCuisines": {
       "en": "All Cuisines",
       "es": "Todas las cocinas",
       "fr": "Toutes les cuisines",
-      "pt": "Todas as culinárias",
-      "apple": false
+      "pt": "Todas as culinárias"
     },
     "neighborhood": {
       "note": "The name of the menu that narrows the places to a neighborhood.",
       "en": "Neighborhood",
       "es": "Barrio",
       "fr": "Quartier",
-      "pt": "Bairro",
-      "apple": false
+      "pt": "Bairro"
     },
     "neighborhoods": {
       "en": "Neighborhoods",
       "es": "Barrios",
       "fr": "Quartiers",
-      "pt": "Bairros",
-      "apple": false
+      "pt": "Bairros"
     },
     "allNeighborhoods": {
       "en": "All Neighborhoods",
       "es": "Todos los barrios",
       "fr": "Tous les quartiers",
-      "pt": "Todos os bairros",
-      "apple": false
+      "pt": "Todos os bairros"
     },
     "clearFilters": {
       "en": "Clear Filters",
       "es": "Quitar filtros",
       "fr": "Effacer les filtres",
-      "pt": "Limpar filtros",
-      "apple": false
+      "pt": "Limpar filtros"
     },
     "elsewhere": {
       "note": "The heading over the places without a neighborhood.",
       "en": "Elsewhere",
       "es": "En otras zonas",
       "fr": "Ailleurs",
-      "pt": "Em outras áreas",
-      "apple": false
+      "pt": "Em outras áreas"
     },
     "restaurant": {
       "en": "Restaurant",
       "es": "Restaurante",
       "fr": "Restaurant",
-      "pt": "Restaurante",
-      "apple": false
+      "pt": "Restaurante"
     },
     "bar": {
       "en": "Bar",
       "es": "Bar",
       "fr": "Bar",
-      "pt": "Bar",
-      "apple": false
+      "pt": "Bar"
     },
     "noPlaces": {
       "en": "No places yet. Please check back soon.",
       "es": "Aún no hay lugares. Vuelve pronto.",
       "fr": "Pas encore d’adresses. Revenez bientôt.",
-      "pt": "Ainda não há lugares. Volte em breve.",
-      "apple": false
+      "pt": "Ainda não há lugares. Volte em breve."
     },
     "noMatchingPlaces": {
       "en": "No places match these filters.",
       "es": "Ningún lugar coincide con estos filtros.",
       "fr": "Aucune adresse ne correspond à ces filtres.",
-      "pt": "Nenhum lugar corresponde a estes filtros.",
-      "apple": false
+      "pt": "Nenhum lugar corresponde a estes filtros."
     },
     "placesMap": {
       "note": "What a screen reader calls the map.",
       "en": "Map of the places",
       "es": "Mapa de los lugares",
       "fr": "Carte des adresses",
-      "pt": "Mapa dos lugares",
-      "apple": false
+      "pt": "Mapa dos lugares"
     },
     "placesMapFailed": {
       "en": "The map couldn't load. You can still browse the places below.",
@@ -884,8 +865,7 @@
       "en": "Website",
       "es": "Sitio web",
       "fr": "Site web",
-      "pt": "Site",
-      "apple": false
+      "pt": "Site"
     }
   },
   "web": {

@@ -8,13 +8,14 @@ The iPhone, iPad, Mac, Apple TV and Apple Watch app for [highforthis.com](https:
 | Podcast | Episodes, which keep playing in the background and from the Lock Screen                                                               |
 | Videos  | Live videos, newest first or by year, which play on YouTube                                                                           |
 | Posts   | Posts, laid out like the website                                                                                                      |
-| History | The shows we've been to, a year at a time, starting with the most recent                                                              |
+| Places  | Restaurants and bars we like on a map, by cuisine and by neighborhood                                                                 |
+| History | The shows we've been to, a year at a time, starting with the most recent. On iPhone and narrow iPads, Shows links to it               |
 | Stats   | Who and where we've seen most, and how often, as on the website. On iPhone and narrow iPads, History links to them                    |
 | Search  | Finds artists, venues, shows, videos, posts and episodes as you type. On iPhone and iPad, a magnifying glass opens it                 |
 
 A menu in the bar of each tab's first screen has the app's settings: light or dark, and its language, each as the device has it until you choose. A Mac has them under View in its menu bar too, and Apple TV in a Settings tab.
 
-Apple TV has no web browser and can't open YouTube, so it leaves out the Videos tab and links to websites. While an episode is loaded, a Now Playing tab holds the player, and the remote's Play/Pause button controls it.
+Apple TV has no web browser and can't open YouTube or Maps, so it leaves out the Videos and Places tabs and links to websites. While an episode is loaded, a Now Playing tab holds the player, and the remote's Play/Pause button controls it.
 
 In CarPlay, the app lists the recommended shows, by day, which open directions to their venues in Maps, and the podcast episodes, which play in Now Playing. CarPlay needs the CarPlay audio entitlement (`com.apple.developer.carplay-audio`) on the app ID.
 
