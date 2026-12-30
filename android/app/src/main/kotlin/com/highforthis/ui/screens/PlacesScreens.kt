@@ -41,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -116,20 +117,20 @@ fun PlacesScreen(
         freshnessGeneration = freshnessGeneration,
         actions = { TabActions(onSearch) },
         modifier = modifier,
-    ) { all, retryKey, onOpenPlaces ->
+    ) { all, retryKey, bottomPadding, onOpenPlaces ->
         val places = remember(all, kind) { all.ofKind(kind) }
         val browsing =
             remember(places, locale) {
                 PlaceTermKind.entries.map { it to places.termCounts(it, locale) }.filter { (_, terms) -> terms.isNotEmpty() }
             }
         val groups = remember(places, locale) { places.byNeighborhood(locale) }
-        ListWithMap(places, retryKey, onOpenPlaces, top = { PlaceKindPicker(kind, onSelectKind) }) {
+        ListWithMap(places, retryKey, bottomPadding, onOpenPlaces, top = { PlaceKindPicker(kind, onSelectKind) }) {
             if (places.isEmpty()) {
                 noPlaces(R.string.no_places)
             } else if (browsing.isEmpty()) {
                 placeGroups(groups, onOpenPlaces)
             } else {
-                items(items = browsing, key = { (term, _) -> term.name }) { (termKind, terms) ->
+                items(items = browsing, key = { (term, _) -> term.name }, contentType = { "terms" }) { (termKind, terms) ->
                     PlaceTerms(
                         kind = termKind,
                         terms = terms,
@@ -138,7 +139,7 @@ fun PlacesScreen(
                         },
                     )
                 }
-                item(key = "view-all") {
+                item(key = "view-all", contentType = "view-all") {
                     Button(
                         onClick = { onNavigate(Route.PlaceList(kind = kind)) },
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp).testTag("view-all-places"),
@@ -176,7 +177,7 @@ fun PlaceListScreen(
         freshnessGeneration = freshnessGeneration,
         onBack = onBack,
         modifier = modifier,
-    ) { all, retryKey, onOpenPlaces ->
+    ) { all, retryKey, bottomPadding, onOpenPlaces ->
         val places = remember(all, kind) { all.ofKind(kind) }
         val filters = remember(places, cuisine, neighborhood) { PlaceFilters(cuisine, neighborhood).knownIn(places) }
         val shown = remember(places, filters) { places.matching(filters) }
@@ -184,6 +185,7 @@ fun PlaceListScreen(
         ListWithMap(
             places = shown,
             retryKey = retryKey,
+            bottomPadding = bottomPadding,
             onOpenPlaces = onOpenPlaces,
             top = { PlaceFilterMenus(places = places, filters = filters, onChoose = ::choose) },
         ) {
@@ -201,7 +203,7 @@ fun PlaceListScreen(
                 }
 
                 else -> {
-                    item(key = "count") {
+                    item(key = "count", contentType = "count") {
                         Text(
                             text = pluralStringResource(R.plurals.place_count, shown.size, shown.size),
                             style = MaterialTheme.typography.bodyMedium,
@@ -226,12 +228,21 @@ private fun LoadedPlaces(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     actions: @Composable () -> Unit = {},
-    content: @Composable (places: List<Establishment>, retryKey: Any, onOpenPlaces: (List<Establishment>) -> Unit) -> Unit,
+    content: @Composable (
+        places: List<Establishment>,
+        retryKey: Any,
+        bottomPadding: Dp,
+        onOpenPlaces: (List<Establishment>) -> Unit,
+    ) -> Unit,
 ) {
     val snapshot by state.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var openIds by rememberSaveable { mutableStateOf(emptyList<String>()) }
-    val refresh: () -> Unit = { scope.launch { state.load(Unfiltered, refresh = true) } }
+    var mapRetries by remember { mutableIntStateOf(0) }
+    val refresh: () -> Unit = {
+        mapRetries++
+        scope.launch { state.load(Unfiltered, refresh = true) }
+    }
 
     LaunchedEffect(freshnessGeneration) {
         state.load(Unfiltered, generation = freshnessGeneration)
@@ -257,9 +268,11 @@ private fun LoadedPlaces(
         ) {
             when {
                 places != null -> {
-                    Box(modifier = Modifier.fillMaxSize().padding(bottom = if (error != null) 88.dp else 0.dp)) {
-                        content(places, snapshot.isLoading) { opened -> openIds = opened.map { it.id } }
-                    }
+                    content(
+                        places,
+                        freshnessGeneration to mapRetries,
+                        bottomInset + if (error != null) 88.dp else 24.dp,
+                    ) { opened -> openIds = opened.map { it.id } }
                 }
 
                 error != null -> {
@@ -278,7 +291,11 @@ private fun LoadedPlaces(
                 )
             }
         }
-        val open = remember(places, openIds) { places.orEmpty().filter { it.id in openIds } }
+        val open =
+            remember(places, openIds) {
+                val ids = openIds.toSet()
+                places.orEmpty().filter { it.id in ids }
+            }
         // One that a refresh took away doesn't open again if another brings it back.
         LaunchedEffect(places, open) { if (places != null && open.isEmpty()) openIds = emptyList() }
         if (open.isNotEmpty()) {
@@ -292,16 +309,17 @@ private fun LoadedPlaces(
 private fun ListWithMap(
     places: List<Establishment>,
     retryKey: Any,
+    bottomPadding: Dp,
     onOpenPlaces: (List<Establishment>) -> Unit,
     top: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     rows: LazyListScope.() -> Unit,
 ) {
-    LazyColumn(modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-        item(key = "top") {
+    LazyColumn(modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding)) {
+        item(key = "top", contentType = "top") {
             Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { top() }
         }
-        item(key = "map") {
+        item(key = "map", contentType = "map") {
             // A map takes a moment to start, so it stays when the list scrolls past it.
             val container = LocalPinnableContainer.current
             DisposableEffect(container) {
@@ -363,7 +381,8 @@ private fun PlaceTerms(
     onOpen: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val numbers = NumberFormat.getIntegerInstance(LocalLocale.current.platformLocale)
+    val locale = LocalLocale.current.platformLocale
+    val numbers = remember(locale) { NumberFormat.getIntegerInstance(locale) }
     Column(
         modifier = modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -403,7 +422,7 @@ private fun PlaceFilterMenus(
     val locale = LocalLocale.current.platformLocale
     FlowRow(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (kind in PlaceTermKind.entries) {
-            val choices = remember(places, filters, locale) { places.choices(kind, filters, locale) }
+            val choices = remember(places, filters, kind, locale) { places.choices(kind, filters, locale) }
             if (choices.isNotEmpty()) {
                 PlaceFilterMenu(
                     kind = kind,
@@ -462,7 +481,7 @@ private fun PlaceFilterMenu(
 }
 
 private fun LazyListScope.noPlaces(message: Int) {
-    item(key = "empty") {
+    item(key = "empty", contentType = "empty") {
         EmptyStateView(
             icon = Icons.Default.Place,
             message = stringResource(message),
@@ -479,7 +498,7 @@ private fun LazyListScope.placeGroups(
     val hasHeadings = groups.any { it.neighborhood != null }
     for (group in groups) {
         if (hasHeadings) {
-            item(key = "neighborhood-${group.neighborhood?.slug.orEmpty()}") {
+            item(key = "neighborhood-${group.neighborhood?.slug.orEmpty()}", contentType = "neighborhood") {
                 SectionHeading(
                     title = group.neighborhood?.name ?: stringResource(R.string.elsewhere),
                     note = pluralStringResource(R.plurals.place_count, group.places.size, group.places.size),
@@ -495,7 +514,7 @@ private fun LazyListScope.placeRows(
     places: List<Establishment>,
     onOpenPlaces: (List<Establishment>) -> Unit,
 ) {
-    items(items = places, key = { "place-${it.id}" }) { place ->
+    items(items = places, key = { "place-${it.id}" }, contentType = { "place" }) { place ->
         ClickableListRow(onClick = { onOpenPlaces(listOf(place)) }, modifier = Modifier.testTag("place-${place.slug}")) {
             RowLabel(
                 eyebrow = place.about(),
@@ -538,14 +557,14 @@ private fun PlaceSheet(
             PlaceDetail(place)
         } else {
             LazyColumn(modifier = Modifier.testTag("places-together")) {
-                item {
+                item(key = "heading", contentType = "sheet-heading") {
                     SectionHeading(
                         title = pluralStringResource(R.plurals.place_count, places.size, places.size),
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     )
                 }
                 placeRows(places) { onChoose(it.first()) }
-                item { Box(modifier = Modifier.navigationBarsPadding()) }
+                item(key = "bottom-inset", contentType = "sheet-spacer") { Box(modifier = Modifier.navigationBarsPadding()) }
             }
         }
     }

@@ -123,9 +123,11 @@ data class MapCamera(
 
         /** How far down the world a latitude is, from 0 to 1. */
         private fun mercatorY(latitude: Double): Double {
-            val sin = sin(Math.toRadians(latitude))
+            val sin = sin(Math.toRadians(latitude.coerceIn(-MAX_MERCATOR_LATITUDE, MAX_MERCATOR_LATITUDE)))
             return 0.5 - ln((1 + sin) / (1 - sin)) / (4 * PI)
         }
+
+        private const val MAX_MERCATOR_LATITUDE = 85.05112878
 
         private fun latitudeAt(y: Double): Double = Math.toDegrees(atan(sinh(PI * (1 - 2 * y))))
     }

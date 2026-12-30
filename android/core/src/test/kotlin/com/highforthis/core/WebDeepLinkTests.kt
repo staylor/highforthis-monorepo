@@ -93,6 +93,7 @@ class WebDeepLinkTests {
                 "https://highforthis.com/shows/stats/nope",
                 "https://highforthis.com/places/nope",
                 "https://highforthis.com/places/eats/pizza",
+                "https://highforthis.com/places?cuisine=%ZZ",
             )
 
         for (url in rejected) {
