@@ -1,21 +1,10 @@
-import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import path from 'node:path';
 
 import { request } from '@playwright/test';
 
-import { credentials, databaseUrl, graphqlUrl, root } from './env.ts';
+import { credentials, databaseUrl, graphqlUrl } from './env.ts';
 import { GraphQL } from './graphql.ts';
-
-const tsxLoader = ['remix', 'node-tsx'].join('/');
-
-function seedMapPreview(database: string, ...args: string[]) {
-  execFileSync('node', ['--import', tsxLoader, 'tools/database/seed-map-preview.ts', ...args], {
-    cwd: path.join(root, 'graphql'),
-    env: { ...process.env, E2E_DATABASE_URL: database },
-    stdio: 'pipe',
-  });
-}
+import { seedMapPreview } from './map-preview.ts';
 
 const UPCOMING_PREFIX = '[e2e-upcoming] ';
 
@@ -53,26 +42,22 @@ export default async function globalSetup() {
       venues.push(name);
     }
     process.env.E2E_UPCOMING_VENUES = JSON.stringify(venues);
-    if (database) seedMapPreview(database);
+    const restorePreview = database && seedMapPreview(database);
 
     return async () => {
-      const teardownApi = await request.newContext({ baseURL: graphqlUrl });
       try {
-        await new GraphQL(teardownApi, token).removeMatching(UPCOMING_PREFIX);
+        const teardownApi = await request.newContext({ baseURL: graphqlUrl });
+        try {
+          await new GraphQL(teardownApi, token).removeMatching(prefix);
+        } finally {
+          await teardownApi.dispose();
+        }
       } finally {
-        await teardownApi.dispose();
-        if (database) seedMapPreview(database, '--clear');
+        if (restorePreview) restorePreview();
       }
     };
   } catch (error) {
-    if (graphql) await graphql.removeMatching(UPCOMING_PREFIX).catch(() => {});
-    if (database) {
-      try {
-        seedMapPreview(database, '--clear');
-      } catch {
-        // Ignore cleanup failures after setup error
-      }
-    }
+    if (graphql) await graphql.removeMatching(prefix).catch(() => {});
     throw error;
   } finally {
     await api.dispose();

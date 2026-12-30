@@ -1,23 +1,22 @@
-// Seeds (or clears) the local test database's `MapPreview` row for the current upcoming shows so
-// E2E and Lighthouse tests can exercise the static preview path without GCS credentials. With
-// `--out <dir>`, also writes tiny valid AVIF placeholders at each frame's 2x pixel size.
+// E2E stubs image requests. Lighthouse serves the real renderer's output from a local directory.
+// Finish drawing before modifying the database so a failed setup never leaves a test preview.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { stdout } from 'node:process';
 import { parseArgs } from 'node:util';
 
-import { eq, gte } from 'remix/data-table';
+import { mapDrawing, mapPreviewFolder } from '@highforthis/shared/areas';
+import { drawShowsMaps } from '@highforthis/shared/shows-map-drawing';
 
-import { mapDrawing, mapPreviewFolder, showsMapSnapshot } from '@highforthis/shared/areas';
-import { SHOWS_MAP_FRAMES, showsMapFrames } from '@highforthis/shared/shows-map';
-import { calendarDate } from '@highforthis/shared/time';
-
+import { recordPreview, upcomingShowsMap, withMapPreview } from '#/database/map-previews.ts';
 import { createDatabase } from '#/database/postgres.ts';
-import { mapPreviews, shows, venues } from '#/database/tables.ts';
+import { mapPreviews } from '#/database/tables.ts';
+
+import { restoreShowsPreview } from './restore-shows-preview.ts';
 
 const { values } = parseArgs({
   options: {
-    clear: { type: 'boolean', default: false },
+    restore: { type: 'string' },
     out: { type: 'string' },
   },
 });
@@ -33,7 +32,8 @@ if (
   !['postgresql:', 'postgres:'].includes(url.protocol) ||
   !local(url.hostname) ||
   params('host').some((host) => !local(host) && !host.startsWith('/')) ||
-  params('hostaddr').some((host) => !local(host))
+  params('hostaddr').some((host) => !local(host)) ||
+  url.searchParams.has('dbname')
 ) {
   throw new Error(
     `Refusing to write map previews to ${url.hostname || 'a non-local database'}; use a local PostgreSQL connection.`
@@ -43,63 +43,28 @@ if (
 const db = createDatabase(connectionString);
 
 try {
-  if (values.clear) {
-    await db.deleteMany(mapPreviews, { where: { id: 'shows' } });
+  if (values.restore !== undefined) {
+    await restoreShowsPreview(db, values.restore);
   } else {
-    const rows = await db
-      .query(shows)
-      .join(venues, eq(shows.venueId, venues.id))
-      .where(gte(shows.localDate, calendarDate(Date.now()).toString()))
-      .orderBy(shows.localDate, 'asc')
-      .orderBy(shows.localTime, 'asc')
-      .orderBy(shows.id, 'asc')
-      .select({
-        venueId: venues.id,
-        name: venues.name,
-        city: venues.city,
-        latitude: venues.latitude,
-        longitude: venues.longitude,
-      })
-      .all();
-    const placed = Array.from(Map.groupBy(rows, ({ venueId }) => venueId).values(), (held) => ({
-      ...held[0],
-      coordinates: held[0],
-      shows: held,
-    }));
-    const snapshot = showsMapSnapshot(placed);
-    if (!snapshot) {
-      await db.deleteMany(mapPreviews, { where: { id: 'shows' } });
-      stdout.write(`${JSON.stringify(null)}\n`);
-    } else {
+    const snapshot = await upcomingShowsMap(db);
+    if (snapshot) {
       const drawing = mapDrawing(snapshot);
-      const previewPath = mapPreviewFolder('shows', drawing);
-      const updatedAt = new Date();
-      await db
-        .query(mapPreviews)
-        .upsert(
-          { id: 'shows', drawing, path: previewPath, updatedAt },
-          { conflictTarget: ['id'], update: { drawing, path: previewPath, updatedAt } }
-        );
+      const folder = mapPreviewFolder('shows', drawing);
       if (values.out) {
-        const { default: sharp } = await import('sharp');
-        for (const frame of SHOWS_MAP_FRAMES) {
-          const { width, height } = showsMapFrames[frame];
-          const dir = path.join(values.out, previewPath, frame);
+        const pictures = await drawShowsMaps(snapshot);
+        for (const { frame, theme, avif } of pictures) {
+          const dir = path.join(values.out, folder, frame);
           mkdirSync(dir, { recursive: true });
-          for (const [theme, background] of [
-            ['light', { r: 245, g: 245, b: 245 }],
-            ['dark', { r: 23, g: 23, b: 23 }],
-          ] as const) {
-            const avif = await sharp({
-              create: { width: width * 2, height: height * 2, channels: 3, background },
-            })
-              .avif({ quality: 50, effort: 1 })
-              .toBuffer();
-            writeFileSync(path.join(dir, `${theme}.avif`), avif);
-          }
+          writeFileSync(path.join(dir, `${theme}.avif`), avif);
         }
       }
-      stdout.write(`${JSON.stringify({ drawing, path: previewPath })}\n`);
+      const change = await withMapPreview(db, 'shows', async (tx, previous) => {
+        if (previous?.drawing === drawing && previous.path === folder) return;
+        await recordPreview(tx, 'shows', drawing, folder);
+        const seeded = await tx.find(mapPreviews, 'shows');
+        return { previous, seeded };
+      });
+      if (change) stdout.write(`${JSON.stringify(change)}\n`);
     }
   }
 } finally {

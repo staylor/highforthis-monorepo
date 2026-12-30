@@ -13,7 +13,11 @@ const MAP_ID: Record<SiteMap, SiteMapId> = {
 
 const resolvers = {
   Query: {
-    mapPreview: (_, { map }) => db.find(mapPreviews, MAP_ID[map]),
+    async mapPreview(_, { map }) {
+      const preview = await db.find(mapPreviews, MAP_ID[map]);
+      // An empty map retains only the date from which its old pictures can be removed.
+      return preview?.path ? preview : null;
+    },
   },
 } satisfies Resolvers;
 

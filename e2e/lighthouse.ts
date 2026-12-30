@@ -1,4 +1,4 @@
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import {
   appendFileSync,
   existsSync,
@@ -19,6 +19,7 @@ import { chromium } from '@playwright/test';
 import lighthouse, { desktopConfig, type Flags, type Result } from 'lighthouse';
 
 import { credentials, databaseUrl, root } from './support/env.ts';
+import { seedMapPreview } from './support/map-preview.ts';
 
 const REPORT_DIR = path.join(root, 'e2e/lighthouse-report');
 const DETAIL_PREFIXES = ['/post/', '/artist/', '/venue/', '/video/', '/podcast/', '/shows/'];
@@ -251,30 +252,18 @@ async function startLocalServers() {
   let cleanupSeed: (() => Promise<void>) | undefined;
   let previewDir: string | undefined;
   let uploadsProxy: Awaited<ReturnType<typeof startUploadsProxy>> | undefined;
-  let seededPreview = false;
+  let restorePreview: (() => void) | undefined;
 
   const stop = async () => {
     try {
-      await cleanupSeed?.();
+      try {
+        await cleanupSeed?.();
+      } finally {
+        restorePreview?.();
+      }
     } finally {
       cleanupSeed = undefined;
-      if (seededPreview) {
-        seededPreview = false;
-        try {
-          const tsxLoader = ['remix', 'node-tsx'].join('/');
-          execFileSync(
-            'node',
-            ['--import', tsxLoader, 'tools/database/seed-map-preview.ts', '--clear'],
-            {
-              cwd: path.join(root, 'graphql'),
-              env: { ...process.env, E2E_DATABASE_URL: database },
-              stdio: 'pipe',
-            }
-          );
-        } catch {
-          // Ignore cleanup errors when database is already gone
-        }
-      }
+      restorePreview = undefined;
       await uploadsProxy?.close();
       uploadsProxy = undefined;
       if (previewDir) {
@@ -321,16 +310,7 @@ async function startLocalServers() {
     cleanupSeed = await seedUpcomingShows(graphqlOrigin);
 
     previewDir = mkdtempSync(path.join(os.tmpdir(), 'hft-lighthouse-maps-'));
-    execFileSync(
-      'node',
-      ['--import', tsxLoader, 'tools/database/seed-map-preview.ts', '--out', previewDir],
-      {
-        cwd: path.join(root, 'graphql'),
-        env: { ...process.env, E2E_DATABASE_URL: database },
-        stdio: 'pipe',
-      }
-    );
-    seededPreview = true;
+    restorePreview = seedMapPreview(database, previewDir);
     uploadsProxy = await startUploadsProxy(previewDir);
 
     const webProc = spawn('node', ['--import', tsxLoader, 'server.ts'], {
@@ -605,6 +585,16 @@ async function main() {
               writeFileSync(path.join(REPORT_DIR, `${slug}.html`), htmlReport);
             }
             summary = evaluateResult(url, runnerResult.lhr, slug);
+            // A blank placeholder can score 100 while Chrome measures the heading instead.
+            if (stopServers && summary.label === '/shows/map') {
+              const details = runnerResult.lhr.audits['lcp-breakdown-insight']?.details as
+                | { items?: { type: string; snippet?: string }[] }
+                | undefined;
+              const element = details?.items?.find((item) => item.type === 'node');
+              if (!element?.snippet?.includes('/img/u/maps/shows/')) {
+                summary.failures.push('The seeded shows map preview was not the LCP element');
+              }
+            }
             // Retry once in CI only when a performance blip is the sole failure, matching
             // Playwright's CI retry policy without masking deterministic regressions.
             const nonPerfFailed = Object.entries(summary.scores).some(
