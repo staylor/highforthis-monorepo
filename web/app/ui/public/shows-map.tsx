@@ -117,6 +117,13 @@ function venueCard(
   options: { descriptionLang?: string; openInMaps?: string; website?: string }
 ) {
   const card = document.createElement('div');
+  // MapLibre focuses the first tabbable element. A place has no link on its name, so focusing
+  // its address or website would scroll past the start of a long description.
+  if (!href) {
+    card.tabIndex = 0;
+    card.setAttribute('role', 'group');
+    card.setAttribute('aria-label', name);
+  }
   card.append(paragraph(href ? link(href, name) : name), paragraph(place));
   if (about) card.append(...placeDetails(about, name, options));
   if (!shows) return card;
@@ -181,15 +188,19 @@ const cards = css({
   containerType: 'size',
   // What a pin opens
   '& .maplibregl-popup-content': {
-    // Over a pin in the middle of the map, where it's put when it's pressed
-    maxHeight: 'min(16rem, calc(50cqh - 2.75rem))',
-    overflowY: 'auto',
     borderRadius: '0.5rem',
-    padding: '0.75rem 2rem 0.75rem 0.75rem',
+    padding: '0 2rem 0 0',
     backgroundColor: 'light-dark(#fff, var(--surface-dark-elevated))',
     color: 'light-dark(var(--neutral-900), #fff)',
     fontFamily: 'inherit',
     ...text.sm,
+  },
+  // Scroll the card within the space above the pin. Its sibling close button stays in reach.
+  '& .maplibregl-popup-content > div': {
+    maxHeight: 'min(16rem, calc(50cqh - 2.75rem))',
+    overflowY: 'auto',
+    overflowWrap: 'anywhere',
+    padding: '0.75rem 0 0.75rem 0.75rem',
   },
   '& .maplibregl-popup-content a': { color: 'var(--pink-text)' },
   '& .maplibregl-popup-content a:hover': { textDecoration: 'underline' },
@@ -199,7 +210,6 @@ const cards = css({
   '& .maplibregl-popup-content p:nth-child(n + 3)': {
     marginTop: '0.5rem',
     whiteSpace: 'pre-line',
-    overflowWrap: 'break-word',
   },
   '& .maplibregl-popup-content ul': { display: 'grid', gap: '0.25rem', marginTop: '0.5rem' },
   '& .maplibregl-popup-content li span': {

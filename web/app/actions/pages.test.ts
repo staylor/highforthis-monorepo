@@ -1794,6 +1794,24 @@ describe('the places', () => {
     assert.doesNotMatch(html, /view=all/);
   });
 
+  it("uses the page's alphabet for the menus, tied counts and neighborhood groups", async (t) => {
+    const nuble = { id: 'n3', name: 'Ñuble', slug: 'nuble' };
+    const nunez = { id: 'n4', name: 'Núñez', slug: 'nunez' };
+    stubGraphQL(t, {
+      App,
+      Places: answer(
+        'all',
+        place('BAR', 'A', { neighborhood: nuble }),
+        place('BAR', 'B', { neighborhood: nunez })
+      ),
+    });
+    const { html } = await page('/es/places');
+    assert.deepEqual(choices(html, 'neighborhood'), ['Todos los barrios', 'Núñez', 'Ñuble']);
+    assert.match(textOf(html), /Barrios\s+Núñez 1\s+Ñuble 1/);
+    assert.deepEqual(headings((await page('/es/places?view=all')).html), ['Núñez', 'Ñuble']);
+    assert.deepEqual(headings((await page('/places?view=all')).html), ['Ñuble', 'Núñez']);
+  });
+
   it('has the restaurants and the bars on pages of their own', async (t) => {
     stubGraphQL(t, { App, Places });
     const eats = (await page(routes.places.eats.href())).html;
