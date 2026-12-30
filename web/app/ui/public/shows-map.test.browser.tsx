@@ -284,6 +284,7 @@ describe('ShowsMap', () => {
       <ShowsMap
         library={library}
         plain
+        descriptionLang="en"
         venues={[
           {
             id: 'tavern',
@@ -293,15 +294,16 @@ describe('ShowsMap', () => {
             longitude: -73.9,
             about: {
               description: 'Cash only.\n<b>No</b> phones.',
-              lang: 'en',
-              address: '253 Conover St\nBrooklyn, NY 11231',
-              maps: 'https://maps.example/',
-              website: { href: 'https://tavern.example/', words: 'Sitio web' },
+              address: {
+                text: '253 Conover St\nBrooklyn, NY 11231',
+                href: 'https://maps.example/',
+              },
+              website: 'https://tavern.example/',
             },
           },
         ]}
         areas={[{ label: 'New York', views: newYork }]}
-        words={words}
+        words={{ ...words, openInMaps: 'Abrir en Mapas', website: 'Sitio web' }}
       />
     );
     const drawn = await drawnMap();
@@ -320,10 +322,15 @@ describe('ShowsMap', () => {
       ]
     );
     assert.deepEqual(
-      Array.from(card.querySelectorAll('a'), (link) => [link.getAttribute('href'), link.target]),
+      Array.from(card.querySelectorAll('a'), (link) => [
+        link.getAttribute('href'),
+        link.target,
+        link.title,
+        link.getAttribute('aria-label'),
+      ]),
       [
-        ['https://maps.example/', '_blank'],
-        ['https://tavern.example/', '_blank'],
+        ['https://maps.example/', '_blank', 'Abrir en Mapas', null],
+        ['https://tavern.example/', '_blank', '', 'Sitio web: Tavern'],
       ]
     );
   });

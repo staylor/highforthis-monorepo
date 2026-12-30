@@ -31,13 +31,9 @@ export interface MapVenue {
 }
 
 interface PlaceDetails {
-  description?: string | null;
-  /** The language of the description, on a page that's in another */
-  lang?: string;
-  address?: string | null;
-  /** Where the address is in a maps app */
-  maps: string;
-  website?: { href: string; words: string };
+  description?: string;
+  address?: { text: string; href: string };
+  website?: string;
 }
 
 interface ShowsMapProps {
@@ -47,13 +43,20 @@ interface ShowsMapProps {
   areas: { label: string; views: Record<ShowsMapFrame, MapView> }[];
   /** Whether a pin has a number only when it's several, as the places' do */
   plain?: boolean;
+  /** The language of place descriptions, on a page that's in another */
+  descriptionLang?: string;
   /**
    * The CMS's pictures of the first area, which the page has until MapLibre has drawn it. There are
    * none of the places that are left by a filter, so MapLibre draws those at once.
    */
   preview?: Record<'light' | 'dark', Record<ShowsMapFrame, string>>;
   dark?: boolean;
-  words: MapWords & { areas: string; failed: string };
+  words: MapWords & {
+    areas: string;
+    failed: string;
+    openInMaps?: string;
+    website?: string;
+  };
 }
 
 const SOURCE = 'venues';
@@ -84,23 +87,38 @@ function paragraph(content: string | Node) {
 }
 
 /** What a place's card has under its name: what it's like, where it is, and its website */
-function placeDetails({ description, lang, address, maps, website }: PlaceDetails) {
+function placeDetails(
+  { description, address, website }: PlaceDetails,
+  name: string,
+  options: { descriptionLang?: string; openInMaps?: string; website?: string }
+) {
   const details: Node[] = [];
   if (description) {
     const words = paragraph(description);
-    if (lang) words.lang = lang;
+    if (options.descriptionLang) words.lang = options.descriptionLang;
     details.push(words);
   }
-  if (address) details.push(paragraph(outsideLink(maps, address)));
-  if (website) details.push(paragraph(outsideLink(website.href, `${website.words} →`)));
+  if (address) {
+    const anchor = outsideLink(address.href, address.text);
+    if (options.openInMaps) anchor.title = options.openInMaps;
+    details.push(paragraph(anchor));
+  }
+  if (website && options.website) {
+    const anchor = outsideLink(website, `${options.website} →`);
+    anchor.setAttribute('aria-label', `${options.website}: ${name}`);
+    details.push(paragraph(anchor));
+  }
   return details;
 }
 
 /** What a venue's pin opens: its name, where it is, and its shows or a place's details */
-function venueCard({ name, href, place, shows, about }: MapVenue) {
+function venueCard(
+  { name, href, place, shows, about }: MapVenue,
+  options: { descriptionLang?: string; openInMaps?: string; website?: string }
+) {
   const card = document.createElement('div');
   card.append(paragraph(href ? link(href, name) : name), paragraph(place));
-  if (about) card.append(...placeDetails(about));
+  if (about) card.append(...placeDetails(about, name, options));
   if (!shows) return card;
   const list = document.createElement('ul');
   for (const show of shows) {
@@ -178,7 +196,11 @@ const cards = css({
   '& .maplibregl-popup-content p:first-child': { fontWeight: 700 },
   '& .maplibregl-popup-content p:nth-child(2)': { ...text.xs, color: 'var(--muted)' },
   // A place's details, whose lines are as they were written
-  '& .maplibregl-popup-content p:nth-child(n + 3)': { marginTop: '0.5rem', whiteSpace: 'pre-line' },
+  '& .maplibregl-popup-content p:nth-child(n + 3)': {
+    marginTop: '0.5rem',
+    whiteSpace: 'pre-line',
+    overflowWrap: 'break-word',
+  },
   '& .maplibregl-popup-content ul': { display: 'grid', gap: '0.25rem', marginTop: '0.5rem' },
   '& .maplibregl-popup-content li span': {
     marginRight: '0.5rem',
@@ -288,9 +310,16 @@ export const ShowsMap = clientEntry(
           if (!venue) return;
           // In the middle of the map there's room for its card
           drawn.easeTo({ center: [longitude, latitude] });
+          const { descriptionLang, words } = handle.props;
           const opened = new maplibre.Popup({ offset: 20, maxWidth: 'min(18rem, 90cqw)' })
             .setLngLat([longitude, latitude])
-            .setDOMContent(venueCard(venue))
+            .setDOMContent(
+              venueCard(venue, {
+                descriptionLang,
+                openInMaps: words.openInMaps,
+                website: words.website,
+              })
+            )
             .addTo(drawn);
           popup = opened;
           // The keyboard goes to the card, so Escape closes it, and however it's closed the keyboard
