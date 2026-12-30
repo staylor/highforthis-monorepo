@@ -1,17 +1,16 @@
 import { gql } from 'graphql-tag';
 import { css, type Handle } from 'remix/component';
 
-import { areasOf, asVenue, pointOf } from '@highforthis/shared/areas';
+import { areasOf, asVenue, placesMapSnapshot, pointOf } from '@highforthis/shared/areas';
 import type { PlacesMap } from '@highforthis/shared/shows-map';
 
-import { mapPictures, viewsOf } from '#/actions/shows/map.tsx';
+import { mapPictures, viewsOf, type MapPictures } from '#/actions/shows/map.tsx';
 import type { GraphQLClient } from '#/lib/graphql.ts';
 import { englishIn } from '#/lib/locales.ts';
 import { mapLibrary, mapWords } from '#/lib/maplibre-bundle.ts';
 import { mapsLink } from '#/lib/maps-link.ts';
-import { everyPage } from '#/lib/paging.ts';
-import { routes } from '#/routes.ts';
-import { EstablishmentType, type PlacesQuery } from '#/types/graphql.ts';
+import { withEveryPage } from '#/lib/paging.ts';
+import { EstablishmentType, SiteMap, type PlacesQuery } from '#/types/graphql.ts';
 import { getApp } from '#/ui/app-context.tsx';
 import { lines } from '#/ui/lines.tsx';
 import { Link } from '#/ui/link.tsx';
@@ -24,7 +23,7 @@ import { cardGrid, label, quietButton, text, textLink } from '#/ui/public/styles
 import { Tabs } from '#/ui/tabs.tsx';
 
 const placesQuery = gql`
-  query Places($after: String, $first: Int, $type: EstablishmentType) {
+  query Places($after: String, $first: Int, $map: SiteMap!, $type: EstablishmentType) {
     establishments(after: $after, first: $first, type: $type) {
       edges {
         cursor
@@ -57,6 +56,10 @@ const placesQuery = gql`
         hasNextPage
       }
     }
+    mapPreview(map: $map) {
+      drawing
+      path
+    }
   }
 `;
 
@@ -68,14 +71,26 @@ const TYPES = {
   drinks: EstablishmentType.Bar,
 } satisfies Record<PlacesMap, EstablishmentType | undefined>;
 
-/** Every place that one of the pages has, in the order of their names */
-export async function placesOn(gql: GraphQLClient, map: PlacesMap): Promise<Place[]> {
-  const places = await everyPage(
-    async (after) =>
-      (await gql.query<PlacesQuery>(placesQuery, { after, first: 200, type: TYPES[map] }))
-        .establishments
-  );
-  return (places?.edges ?? []).map(({ node }) => node);
+const SITE_MAP = {
+  all: SiteMap.Places,
+  eats: SiteMap.PlacesEats,
+  drinks: SiteMap.PlacesDrinks,
+} satisfies Record<PlacesMap, SiteMap>;
+
+/** Every place that one of the pages has, in the order of their names, and its map's preview */
+export async function placesOn(gql: GraphQLClient, map: PlacesMap) {
+  const load = (after?: string) =>
+    gql.query<PlacesQuery>(placesQuery, {
+      after,
+      first: 200,
+      map: SITE_MAP[map],
+      type: TYPES[map],
+    });
+  const first = await load();
+  const places = first.establishments
+    ? await withEveryPage(first.establishments, async (after) => (await load(after)).establishments)
+    : null;
+  return { places: (places?.edges ?? []).map(({ node }) => node), preview: first.mapPreview };
 }
 
 const FILTERS = ['cuisine', 'neighborhood'] as const;
@@ -107,16 +122,22 @@ function choicesFor(name: keyof Filters, places: Place[], filters: Filters) {
     .map(({ name: words, slug }) => ({ name: words, slug }));
 }
 
-/** The places a page shows, and the map's pictures of them. There are none for a filter's. */
-export function placesShown(places: Place[], filters: Filters, map: PlacesMap) {
+/** The places a page shows, and the map's pictures of them when saved for this drawing. */
+export function placesShown(
+  places: Place[],
+  filters: Filters,
+  preview?: PlacesQuery['mapPreview']
+) {
   const shown = matching(places, filters);
   const filtered = Object.keys(filters).length > 0;
+  const snapshot = filtered
+    ? undefined
+    : placesMapSnapshot(
+        shown.map(({ title, city, coordinates }) => ({ name: title, city, coordinates }))
+      );
   return {
     shown,
-    pictures:
-      !filtered && shown.some(pointOf)
-        ? mapPictures((picture) => routes.placesMap.href({ map, ...picture }))
-        : undefined,
+    pictures: mapPictures(preview, snapshot),
   };
 }
 
@@ -152,6 +173,7 @@ export function PlacesPage(
     map: PlacesMap;
     places: Place[];
     filters: Filters;
+    pictures?: MapPictures;
     /** Whether the reader's last page was in the dark, which is the map this one starts with. */
     dark?: boolean;
     /** Whether the reader is on Android, where the links to a map are to Google's. */
@@ -163,9 +185,9 @@ export function PlacesPage(
   const english = englishIn(locale);
 
   return () => {
-    const { map, places, filters, dark, android } = handle.props;
+    const { map, places, filters, pictures, dark, android } = handle.props;
     const picked = new URLSearchParams(filters).toString();
-    const { shown, pictures } = placesShown(places, filters, map);
+    const shown = matching(places, filters);
     const about = ({ type, cuisine, neighborhood }: Place) =>
       [
         type === EstablishmentType.Bar ? t('places.bar') : t('places.restaurant'),

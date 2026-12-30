@@ -1,4 +1,15 @@
-import { showsMapFrames, type MapView, type ShowsMapFrame, type ShowsMapPin } from './shows-map.ts';
+import { createHash } from 'node:crypto';
+
+import {
+  showsMapFrames,
+  type MapView,
+  type ShowsMapFrame,
+  type ShowsMapPin,
+  type SiteMapId,
+} from './shows-map.ts';
+
+/** Raise it when the drawing changes, so that the saved pictures are drawn again. */
+const SHOWS_MAP_VERSION = 1;
 
 /** West, south, east and north */
 export type MapBounds = readonly [west: number, south: number, east: number, north: number];
@@ -150,6 +161,30 @@ export function placesMapSnapshot(
 ): ShowsMapSnapshot | undefined {
   const snapshot = showsMapSnapshot(places.map(asVenue));
   return snapshot && { ...snapshot, plain: true };
+}
+
+/** Identifies a map's drawing: its version, where it opens, and its pins. */
+export function mapDrawing(snapshot: ShowsMapSnapshot): string {
+  return createHash('sha256')
+    .update(
+      JSON.stringify([
+        SHOWS_MAP_VERSION,
+        snapshot.bounds,
+        snapshot.pins.map(({ latitude, longitude, shows, name }) => [
+          latitude,
+          longitude,
+          shows,
+          name,
+        ]),
+        Boolean(snapshot.plain),
+      ])
+    )
+    .digest('base64url');
+}
+
+/** The folder in the uploads bucket of a map's saved pictures for a drawing. */
+export function mapPreviewFolder(map: SiteMapId, drawing: string): string {
+  return `maps/${map}/${drawing}`;
 }
 
 /** A place as the maps count it: once, where a venue counts for each of its shows */

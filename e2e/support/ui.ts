@@ -68,7 +68,7 @@ export const showsMapFrames = {
 
 /** Blank previews of the shows map, at the sizes GraphQL draws, without needing the map's site */
 export async function stubShowsPreview(page: Page) {
-  await page.route('**/maps/shows/*/*', (route) => {
+  await page.route('**/img/u/maps/shows/*/*/*', (route) => {
     const frame = new URL(route.request().url()).pathname.split('/').at(-2);
     const { width, height } = showsMapFrames[frame as keyof typeof showsMapFrames];
     return route.fulfill({

@@ -11,7 +11,7 @@ import { graphqlFetch } from './graphql.ts';
  */
 export const newFields = `{
   __typename
-  establishments(first: 0) { count }
+  mapPreview(map: SHOWS) @skip(if: true) { drawing path }
 }`;
 
 interface Answer {

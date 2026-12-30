@@ -1,13 +1,23 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import jobs from '../index.ts';
-import { preparePlacesMaps, prepareShowsMap } from '../shows-map.ts';
+import {
+  pendingMaps,
+  preparePlacesMaps,
+  prepareShowsMap,
+  setMapsAbortSignal,
+} from '../shows-map.ts';
 import shows from '../shows.ts';
 import { pendingVenueMaps, prepareMissingVenueMaps } from '../venue-maps.ts';
 import { prepareVideoPosters } from '../video-posters.ts';
 import youtube from '../youtube.ts';
 
-vi.mock('../shows-map.ts', () => ({ preparePlacesMaps: vi.fn(), prepareShowsMap: vi.fn() }));
+vi.mock('../shows-map.ts', () => ({
+  pendingMaps: vi.fn(),
+  preparePlacesMaps: vi.fn(),
+  prepareShowsMap: vi.fn(),
+  setMapsAbortSignal: vi.fn(),
+}));
 vi.mock('../shows.ts', () => ({ default: vi.fn() }));
 vi.mock('../venue-maps.ts', async (original) => ({
   ...(await original<typeof import('../venue-maps.ts')>()),
@@ -67,11 +77,19 @@ describe('scheduled jobs', () => {
     expect(preparePlacesMaps).toHaveBeenCalledTimes(2);
 
     const [signal] = vi.mocked(prepareShowsMap).mock.calls[0];
-    expect(signal.aborted).toBe(false);
-    const stopping = stop();
-    expect(signal.aborted).toBeTruthy();
+    expect(signal).toBeInstanceOf(AbortSignal);
+    expect(setMapsAbortSignal).toHaveBeenCalledExactlyOnceWith(signal);
+    expect(signal?.aborted).toBe(false);
+    const inFlight = Promise.withResolvers<void>();
+    vi.mocked(pendingMaps).mockReturnValue(inFlight.promise);
+    const drained = vi.fn();
+    const stopping = stop().then(drained);
+    expect(signal?.aborted).toBeTruthy();
     await vi.advanceTimersByTimeAsync(1_000);
+    expect(drained).not.toHaveBeenCalled();
+    inFlight.resolve();
     await stopping;
+    expect(drained).toHaveBeenCalledOnce();
   });
 
   it("still updates the places' maps when the shows' map fails", async () => {

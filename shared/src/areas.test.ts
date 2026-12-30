@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { areasOf, showsMapSnapshot } from './areas.ts';
+import {
+  areasOf,
+  mapDrawing,
+  mapPreviewFolder,
+  placesMapSnapshot,
+  showsMapSnapshot,
+} from './areas.ts';
 
 const venue = (name: string, city: string | null, at: [number, number] | null, shows = 1) => ({
   name,
@@ -81,5 +87,21 @@ describe('showsMapSnapshot', () => {
       ],
     });
     assert.equal(showsMapSnapshot([unplaced]), undefined);
+  });
+});
+
+describe('mapDrawing', () => {
+  it('hashes a snapshot deterministically and changes when a pin or style changes', () => {
+    const shows = showsMapSnapshot([sphere, garden])!;
+    const places = placesMapSnapshot([sphere, garden])!;
+    const another = showsMapSnapshot([sphere, garden, barclays])!;
+
+    assert.equal(mapDrawing(shows), mapDrawing(showsMapSnapshot([sphere, garden])!));
+    assert.notEqual(mapDrawing(shows), mapDrawing(places));
+    assert.notEqual(mapDrawing(shows), mapDrawing(another));
+    assert.equal(
+      mapPreviewFolder('places/all', mapDrawing(places)),
+      `maps/places/all/${mapDrawing(places)}`
+    );
   });
 });

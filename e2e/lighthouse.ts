@@ -1,14 +1,17 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import {
   appendFileSync,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { createServer as createHttpServer, type Server as HttpServer } from 'node:http';
 import { createServer } from 'node:net';
+import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
@@ -177,6 +180,63 @@ async function seedUpcomingShows(graphqlOrigin: string) {
   }
 }
 
+/** Serves locally generated map previews and proxies every other upload to the live bucket. */
+async function startUploadsProxy(
+  previewDir: string
+): Promise<{ origin: string; close: () => Promise<void> }> {
+  const upstreamBase = (
+    process.env.UPLOADS_URL ||
+    `https://storage.googleapis.com/${process.env.GCS_BUCKET || 'wonderboymusic'}`
+  ).replace(/\/+$/, '');
+  const rootDir = path.resolve(previewDir);
+  const server: HttpServer = createHttpServer(async (req, res) => {
+    try {
+      const { pathname } = new URL(req.url || '/', 'http://localhost');
+      const relative = decodeURIComponent(pathname).replace(/^\/+/, '');
+      const localFile = path.resolve(rootDir, relative);
+      if (localFile.startsWith(`${rootDir}${path.sep}`) && existsSync(localFile)) {
+        const bytes = readFileSync(localFile);
+        res.writeHead(200, {
+          'content-type': 'image/avif',
+          'content-length': String(bytes.byteLength),
+          'cache-control': 'public, max-age=31536000, immutable',
+        });
+        res.end(req.method === 'HEAD' ? undefined : bytes);
+        return;
+      }
+      const upstream = await fetch(`${upstreamBase}${pathname}`, {
+        method: req.method === 'HEAD' ? 'HEAD' : 'GET',
+        signal: AbortSignal.timeout(10_000),
+      });
+      const headers: Record<string, string> = {};
+      for (const name of ['content-type', 'cache-control']) {
+        const value = upstream.headers.get(name);
+        if (value) headers[name] = value;
+      }
+      const body = req.method === 'HEAD' ? undefined : Buffer.from(await upstream.arrayBuffer());
+      if (body) headers['content-length'] = String(body.byteLength);
+      res.writeHead(upstream.status, headers);
+      res.end(body);
+    } catch {
+      res.writeHead(502);
+      res.end('Upstream error');
+    }
+  });
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => resolve());
+  });
+  const address = server.address();
+  if (!address || typeof address === 'string') {
+    server.close();
+    throw new Error('Could not bind local uploads proxy.');
+  }
+  return {
+    origin: `http://localhost:${address.port}`,
+    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+  };
+}
+
 async function startLocalServers() {
   const database = databaseUrl();
   if (!database) {
@@ -189,12 +249,38 @@ async function startLocalServers() {
   const webOrigin = `http://localhost:${webPort}`;
   const children: ChildProcess[] = [];
   let cleanupSeed: (() => Promise<void>) | undefined;
+  let previewDir: string | undefined;
+  let uploadsProxy: Awaited<ReturnType<typeof startUploadsProxy>> | undefined;
+  let seededPreview = false;
 
   const stop = async () => {
     try {
       await cleanupSeed?.();
     } finally {
       cleanupSeed = undefined;
+      if (seededPreview) {
+        seededPreview = false;
+        try {
+          const tsxLoader = ['remix', 'node-tsx'].join('/');
+          execFileSync(
+            'node',
+            ['--import', tsxLoader, 'tools/database/seed-map-preview.ts', '--clear'],
+            {
+              cwd: path.join(root, 'graphql'),
+              env: { ...process.env, E2E_DATABASE_URL: database },
+              stdio: 'pipe',
+            }
+          );
+        } catch {
+          // Ignore cleanup errors when database is already gone
+        }
+      }
+      await uploadsProxy?.close();
+      uploadsProxy = undefined;
+      if (previewDir) {
+        rmSync(previewDir, { recursive: true, force: true });
+        previewDir = undefined;
+      }
       await Promise.all(
         children.map(
           (child) =>
@@ -234,6 +320,19 @@ async function startLocalServers() {
     await waitForHealth(`${graphqlOrigin}/health`, gqlProc, 'graphql');
     cleanupSeed = await seedUpcomingShows(graphqlOrigin);
 
+    previewDir = mkdtempSync(path.join(os.tmpdir(), 'hft-lighthouse-maps-'));
+    execFileSync(
+      'node',
+      ['--import', tsxLoader, 'tools/database/seed-map-preview.ts', '--out', previewDir],
+      {
+        cwd: path.join(root, 'graphql'),
+        env: { ...process.env, E2E_DATABASE_URL: database },
+        stdio: 'pipe',
+      }
+    );
+    seededPreview = true;
+    uploadsProxy = await startUploadsProxy(previewDir);
+
     const webProc = spawn('node', ['--import', tsxLoader, 'server.ts'], {
       cwd: path.join(root, 'web'),
       env: {
@@ -242,6 +341,7 @@ async function startLocalServers() {
         LOG_LEVEL: 'error',
         PORT: String(webPort),
         GQL_HOST: graphqlOrigin,
+        UPLOADS_URL: uploadsProxy.origin,
         PASSWORD_LOGIN_ENABLED: 'true',
         TOKEN_SECRET: 'lighthouse-session-secret',
         SIGN_IN_RATE_LIMITS: 'off',

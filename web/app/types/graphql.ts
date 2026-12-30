@@ -244,6 +244,14 @@ export type ShowScheduleInput = {
   timeZone?: string | null | undefined;
 };
 
+export const SiteMap = {
+  Places: 'PLACES',
+  PlacesDrinks: 'PLACES_DRINKS',
+  PlacesEats: 'PLACES_EATS',
+  Shows: 'SHOWS'
+} as const;
+
+export type SiteMap = typeof SiteMap[keyof typeof SiteMap];
 export type SiteSettingsInput = {
   copyrightText?: string | null | undefined;
   emailAddress?: string | null | undefined;
@@ -1111,11 +1119,12 @@ export type LlmsSummaryQuery = { posts: { edges: Array<{ node: { id: string, slu
 export type PlacesQueryVariables = Exact<{
   after?: string | null | undefined;
   first?: number | null | undefined;
+  map: Types.SiteMap;
   type?: Types.EstablishmentType | null | undefined;
 }>;
 
 
-export type PlacesQuery = { establishments: { edges: Array<{ cursor: string, node: { id: string, address: string | null, city: string | null, description: string | null, slug: string, title: string, type: Types.EstablishmentType, website: string | null, coordinates: { latitude: number | null, longitude: number | null } | null, cuisine: { id: string, name: string, slug: string } | null, neighborhood: { id: string, name: string, slug: string } | null } }>, pageInfo: { hasNextPage: boolean | null } } | null };
+export type PlacesQuery = { establishments: { edges: Array<{ cursor: string, node: { id: string, address: string | null, city: string | null, description: string | null, slug: string, title: string, type: Types.EstablishmentType, website: string | null, coordinates: { latitude: number | null, longitude: number | null } | null, cuisine: { id: string, name: string, slug: string } | null, neighborhood: { id: string, name: string, slug: string } | null } }>, pageInfo: { hasNextPage: boolean | null } } | null, mapPreview: { drawing: string, path: string } | null };
 
 export type PodcastsQueryVariables = Exact<{
   first?: number | null | undefined;
@@ -1261,7 +1270,7 @@ export type ShowsMapQueryVariables = Exact<{
 }>;
 
 
-export type ShowsMapQuery = { shows: { edges: Array<{ cursor: string, node: { id: string, title: string | null, url: string | null, artists: Array<{ id: string, name: string, slug: string }>, schedule: { localDate: string }, venue: { id: string, city: string | null, name: string, slug: string, state: string | null, coordinates: { latitude: number | null, longitude: number | null } | null } } }>, pageInfo: { hasNextPage: boolean | null } } | null };
+export type ShowsMapQuery = { mapPreview: { drawing: string, path: string } | null, shows: { edges: Array<{ cursor: string, node: { id: string, title: string | null, url: string | null, artists: Array<{ id: string, name: string, slug: string }>, schedule: { localDate: string }, venue: { id: string, city: string | null, name: string, slug: string, state: string | null, coordinates: { latitude: number | null, longitude: number | null } | null } } }>, pageInfo: { hasNextPage: boolean | null } } | null };
 
 export type ShowStatsQueryVariables = Exact<{
   entity: Types.ShowEntityType;

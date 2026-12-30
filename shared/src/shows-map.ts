@@ -44,6 +44,9 @@ export const SHOWS_MAP_FRAMES = Object.keys(showsMapFrames) as ShowsMapFrame[];
 export const PLACES_MAPS = ['all', 'eats', 'drinks'] as const;
 export type PlacesMap = (typeof PLACES_MAPS)[number];
 
+/** The site maps whose starting pictures GraphQL draws: the shows' and each of the places' */
+export type SiteMapId = 'shows' | `places/${PlacesMap}`;
+
 /** Pins that would be on top of each other are one, with all their shows. */
 export const pinClusters = { radius: 40, maxZoom: 16 };
 

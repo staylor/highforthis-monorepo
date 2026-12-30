@@ -3,7 +3,7 @@ import { css } from 'remix/component';
 import { createRedirectResponse } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
-import { pointOf } from '@highforthis/shared/areas';
+import { showsMapSnapshot } from '@highforthis/shared/areas';
 import { calendarDate } from '@highforthis/shared/time';
 
 import {
@@ -51,7 +51,7 @@ import {
   showsHistoryQuery,
 } from './history.tsx';
 import { everyUpcomingShow } from './lists.ts';
-import { MapPage, mapPreloads, showsMapPictures, venuesWithShows } from './map.tsx';
+import { MapPage, mapPictures, mapPreloads, venuesWithShows } from './map.tsx';
 import { LEADERS, StatsPage, showStatsQuery } from './stats.tsx';
 
 const showQuery = gql`
@@ -193,21 +193,27 @@ export default createController(routes.shows, {
       middleware: prefetch,
       async handler(context) {
         const { t, locale, pages } = context;
-        const [venues, root] = await Promise.all([
+        const [{ venues, preview }, root] = await Promise.all([
           venuesWithShows(context.gql),
           loadRootData(context),
         ]);
         const site = siteUrl(context, root);
         const title = t('shows.map');
         const mapTheme = readerMapTheme(context.request);
-        const pictures = venues.some(pointOf) ? showsMapPictures[mapTheme] : undefined;
-        return renderPage(context, <MapPage venues={venues} dark={mapTheme === 'dark'} />, {
-          title,
-          description: t('shows.mapDescription'),
-          image: ogCardImage(site, locale, 'shows', title),
-          preloads: mapPreloads(pictures),
-          data: [trail(context, site, { name: t('shows.nav.map'), path: pages.shows.map.href() })],
-        });
+        const pictures = mapPictures(preview, showsMapSnapshot(venues));
+        return renderPage(
+          context,
+          <MapPage venues={venues} pictures={pictures} dark={mapTheme === 'dark'} />,
+          {
+            title,
+            description: t('shows.mapDescription'),
+            image: ogCardImage(site, locale, 'shows', title),
+            preloads: mapPreloads(pictures?.[mapTheme]),
+            data: [
+              trail(context, site, { name: t('shows.nav.map'), path: pages.shows.map.href() }),
+            ],
+          }
+        );
       },
     },
 

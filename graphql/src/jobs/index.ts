@@ -5,7 +5,12 @@ import { SITE_TIME_ZONE } from '@highforthis/shared/time';
 import logger from '#/logger.ts';
 import { publishesPictures } from '#/uploads/adapter.ts';
 
-import { preparePlacesMaps, prepareShowsMap } from './shows-map.ts';
+import {
+  pendingMaps,
+  preparePlacesMaps,
+  prepareShowsMap,
+  setMapsAbortSignal,
+} from './shows-map.ts';
 import showsData from './shows.ts';
 import { pendingVenueMaps, prepareMissingVenueMaps } from './venue-maps.ts';
 import { prepareVideoPosters } from './video-posters.ts';
@@ -44,6 +49,7 @@ function jobs(): () => Promise<void> {
     logger.error({ err: error }, "Could not prepare videos' posters")
   );
   if (publishes) {
+    setMapsAbortSignal(pictures.signal);
     const venueMaps = () => prepareMissingVenueMaps(pictures.signal);
     void venueMaps();
     scheduled.push(
@@ -74,7 +80,7 @@ function jobs(): () => Promise<void> {
   return async () => {
     pictures.abort();
     await Promise.all(scheduled.map((job) => job.stop()));
-    await Promise.all([firstPosters, pendingVenueMaps()]);
+    await Promise.all([firstPosters, pendingVenueMaps(), pendingMaps()]);
   };
 }
 

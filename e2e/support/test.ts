@@ -40,19 +40,10 @@ export const test = base.extend<
     await use(prefix);
     await graphql.removeMatching(prefix);
   },
-  upcoming: async ({ graphql, prefix }, use) => {
-    const artist = await graphql.createArtist(`${prefix} Band`);
-    // It's in the first month of the calendar wherever the tests run, and whenever
-    const localDate = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    const places = [
-      { city: 'New York', state: 'NY', coordinates: { latitude: 40.72, longitude: -73.99 } },
-      { city: 'Las Vegas', state: 'NV', coordinates: { latitude: 36.12, longitude: -115.16 } },
-    ];
-    const venues: string[] = [];
-    for (const place of places) {
-      const { id, name } = await graphql.createVenue(`${prefix} ${place.city} Hall`, place);
-      await graphql.createShow({ artists: [artist.id], venue: id, schedule: { localDate } });
-      venues.push(name);
+  upcoming: async ({ graphql: _graphql }, use) => {
+    const venues = JSON.parse(process.env.E2E_UPCOMING_VENUES || '[]') as string[];
+    if (venues.length === 0) {
+      throw new Error('Missing upcoming shows from Playwright global setup.');
     }
     await use({ venues });
   },

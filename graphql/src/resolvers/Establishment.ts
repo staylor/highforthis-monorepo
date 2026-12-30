@@ -13,6 +13,7 @@ import {
   establishments,
 } from '#/database/tables.ts';
 import { ADDRESS_FIELDS, geocodePlace } from '#/geocode.ts';
+import { refreshPlacesMaps } from '#/jobs/shows-map.ts';
 import type { Resolvers } from '#types/graphql.ts';
 
 import { formatAddress, pointCoordinates } from './utils/address.ts';
@@ -200,7 +201,9 @@ const resolvers = {
         });
       });
       const establishment = await db.find(establishments, id, withTerms);
-      return establishment && locate(establishment);
+      const saved = establishment && (await locate(establishment));
+      refreshPlacesMaps();
+      return saved;
     },
 
     async updateEstablishment(_, { id, input }) {
@@ -243,12 +246,19 @@ const resolvers = {
         establishment.title === before.title &&
         establishment.neighborhoodId === before.neighborhoodId
       ) {
+        refreshPlacesMaps();
         return establishment;
       }
-      return locate(establishment, before);
+      const saved = await locate(establishment, before);
+      refreshPlacesMaps();
+      return saved;
     },
 
-    removeEstablishment: (_, { ids }) => removeRows(establishments, ids),
+    async removeEstablishment(_, { ids }) {
+      const removed = await removeRows(establishments, ids);
+      if (removed) refreshPlacesMaps();
+      return removed;
+    },
   },
 } satisfies Resolvers;
 

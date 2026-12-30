@@ -61,9 +61,12 @@ test('adds an establishment with a new cuisine and neighborhood, edits it and de
   await expect(row).toContainText(cuisine);
   await expect(row).not.toContainText(neighborhood);
 
-  // The site has it among the bars, and not among the restaurants
+  // The site has it among the bars, and not among the restaurants. While no preview matches the
+  // newly-added bar, the unfiltered page draws the live map right away instead of a stale picture.
   await page.goto('/places/drinks');
   await hydrated(page);
+  await expect(page.getByRole('img', { name: 'Map of the places' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Map of the places' })).toBeVisible();
   await field(page, 'Cuisine').selectOption({ label: cuisine });
   await expect.poll(() => new URL(page.url()).searchParams.get('cuisine')).toBe(cuisineSlug);
   await expect(field(page, 'Cuisine')).toHaveValue(cuisineSlug);

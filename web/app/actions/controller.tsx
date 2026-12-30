@@ -2,7 +2,6 @@ import { createRedirectResponse } from 'remix/response/redirect';
 import { createController } from 'remix/router';
 
 import { pointOf } from '@highforthis/shared/areas';
-import { PLACES_MAPS, SHOWS_MAP_FRAMES } from '@highforthis/shared/shows-map';
 
 import { assets } from '#/assets.ts';
 import type { Variables } from '#/lib/graphql.ts';
@@ -48,14 +47,7 @@ import { firstPicture, VIDEOS_PER_PAGE } from '#/ui/videos.tsx';
 
 import { ArtistPage, artistQuery, VenuePage, venueQuery } from './entities/page.tsx';
 import { HomePage, homeQuery } from './home/page.tsx';
-import {
-  IMMUTABLE_CACHE_CONTROL,
-  loadMap,
-  MAP_MAX_AGE,
-  pictureLoader,
-  sendPicture,
-  warmPicture,
-} from './image.ts';
+import { IMMUTABLE_CACHE_CONTROL, pictureLoader, sendPicture, warmPicture } from './image.ts';
 import { llmsQuery, llmsTemplate } from './llms.ts';
 import { ALL_EPISODES, feedQuery, feedTemplate } from './podcast/feed.ts';
 import { PostPage, postQuery, PostsPage, postsQuery } from './posts/page.tsx';
@@ -84,19 +76,6 @@ const crawlerCacheControl = (root: { siteSettings?: { siteUrl?: string | null } 
 
 /** Rotates post collage selection daily so browser, CDN, and server caches stay warm across visits. */
 const dailyArtworkSeed = () => new Date().toISOString().slice(0, 10);
-
-/** Sends a picture that a map starts with, for a frame and a theme there are pictures of. */
-function sendMap(
-  path: string,
-  map: Parameters<typeof loadMap>[0] | undefined,
-  { frame: name, theme }: { frame: string; theme: string }
-) {
-  const frame = SHOWS_MAP_FRAMES.find((each) => each === name);
-  if (!map || !frame || (theme !== 'light' && theme !== 'dark')) {
-    return new Response('Not Found', { status: 404 });
-  }
-  return sendPicture(path, () => loadMap(map, frame, theme), `public, max-age=${MAP_MAX_AGE}`);
-}
 
 export default createController(routes, {
   actions: {
@@ -493,13 +472,6 @@ export default createController(routes, {
           'Content-Type': 'text/markdown; charset=utf-8',
         },
       });
-    },
-
-    showsMap: (context) => sendMap(context.url.pathname, 'shows', context.params),
-
-    placesMap(context) {
-      const map = PLACES_MAPS.find((name) => name === context.params.map);
-      return sendMap(context.url.pathname, map && `places/${map}`, context.params);
     },
 
     image(context) {

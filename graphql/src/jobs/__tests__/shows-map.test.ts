@@ -1,19 +1,26 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { mapDrawing, mapPreviewFolder } from '@highforthis/shared/areas';
 import { PLACES_MAPS, SHOWS_MAP_FRAMES } from '@highforthis/shared/shows-map';
 
-const { all, draw, getBucket } = vi.hoisted(() => ({
-  all: vi.fn(),
-  draw: vi.fn(),
-  getBucket: vi.fn(),
-}));
+const { all, deleteMany, draw, find, getBucket, publishesPictures, savePicture, upsert } =
+  vi.hoisted(() => ({
+    all: vi.fn(),
+    deleteMany: vi.fn(),
+    draw: vi.fn(),
+    find: vi.fn(),
+    getBucket: vi.fn(),
+    publishesPictures: vi.fn(),
+    savePicture: vi.fn(),
+    upsert: vi.fn(),
+  }));
 
 vi.mock('#/database/db.ts', () => {
-  const query = { all } as Record<string, unknown>;
+  const query = { all, upsert } as Record<string, unknown>;
   for (const step of ['join', 'where', 'orderBy', 'select']) query[step] = () => query;
-  return { default: { query: () => query } };
+  return { default: { deleteMany, find, query: () => query } };
 });
-vi.mock('#/uploads/adapter.ts', () => ({ getBucket }));
+vi.mock('#/uploads/adapter.ts', () => ({ getBucket, publishesPictures, savePicture }));
 vi.mock('@highforthis/shared/shows-map-drawing', async (original) => ({
   ...(await original<typeof import('@highforthis/shared/shows-map-drawing')>()),
   drawShowsMaps: draw,
@@ -26,18 +33,28 @@ const row = (venueId: string, latitude: number | null) => ({
   latitude,
   longitude: latitude && -73.99,
 });
-const names = SHOWS_MAP_FRAMES.flatMap((frame) => [
-  `maps/shows/${frame}/light.avif`,
-  `maps/shows/${frame}/dark.avif`,
-]);
+const frameFiles = (prefix: string) =>
+  SHOWS_MAP_FRAMES.flatMap((frame) => [
+    `${prefix}/${frame}/light.avif`,
+    `${prefix}/${frame}/dark.avif`,
+  ]);
 const pictures = SHOWS_MAP_FRAMES.flatMap((frame) =>
   (['light', 'dark'] as const).map((theme) => ({ frame, theme, avif: new Uint8Array([1]) }))
 );
 
+interface MapPreviewRow {
+  id: string;
+  drawing: string;
+  path: string;
+  updatedAt: Date;
+}
+
 describe("the maps' pictures", () => {
-  /** The bucket: each file's metadata */
-  let files: Map<string, { metadata: { drawing: string } }>;
+  let files: Set<string>;
+  let rows: Map<string, MapPreviewRow>;
   const looks = vi.fn();
+  const deleted = vi.fn();
+  const listed = vi.fn();
   const { signal } = new AbortController();
 
   /** The jobs as a server that has just started has them */
@@ -48,87 +65,177 @@ describe("the maps' pictures", () => {
   const started = async () => (await startedJobs()).prepareShowsMap;
 
   beforeEach(() => {
+    vi.useRealTimers();
     vi.resetAllMocks();
-    files = new Map();
+    files = new Set();
+    rows = new Map();
+    publishesPictures.mockReturnValue(true);
     draw.mockResolvedValue(pictures);
+    find.mockImplementation(async (_table: unknown, id: string) => rows.get(id) ?? null);
+    upsert.mockImplementation(async (record: MapPreviewRow) => {
+      rows.set(record.id, record);
+      return { affectedRows: 1 };
+    });
+    deleteMany.mockImplementation(async (_table: unknown, { where }: { where: { id: string } }) => {
+      const had = rows.delete(where.id);
+      return { affectedRows: had ? 1 : 0 };
+    });
+    savePicture.mockImplementation(async (file: { name: string }) => {
+      files.add(file.name);
+    });
     getBucket.mockResolvedValue({
       file: (name: string) => ({
-        getMetadata: async () => {
+        name,
+        exists: async () => {
           looks(name);
-          const metadata = files.get(name);
-          if (!metadata) throw Object.assign(new Error('Not Found'), { code: 404 });
-          return [metadata];
+          return [files.has(name)];
         },
-        save: async (_bytes: Uint8Array, { metadata }: { metadata: never }) => {
-          files.set(name, metadata);
+        delete: async () => {
+          deleted(name);
+          files.delete(name);
         },
       }),
+      getFiles: async ({ prefix }: { prefix: string }) => {
+        listed(prefix);
+        return [
+          [...files]
+            .filter((name) => name.startsWith(prefix))
+            .map((name) => ({
+              name,
+              delete: async () => {
+                deleted(name);
+                files.delete(name);
+              },
+            })),
+        ];
+      },
     });
   });
 
-  it('draws the venues with shows coming up, and saves every picture', async () => {
+  it('draws the venues with shows coming up, saves every picture immutably, and records the preview', async () => {
     all.mockResolvedValue([row('a', 40.72), row('b', 40.75), row('a', 40.72), row('c', null)]);
     const prepareShowsMap = await started();
     await prepareShowsMap(signal);
-    expect(draw).toHaveBeenCalledExactlyOnceWith(
-      {
-        bounds: [-73.99, 40.72, -73.99, 40.75],
-        pins: [
-          { name: 'Venue a', latitude: 40.72, longitude: -73.99, shows: 2 },
-          { name: 'Venue b', latitude: 40.75, longitude: -73.99, shows: 1 },
-        ],
-      },
-      signal
+
+    const snapshot = {
+      bounds: [-73.99, 40.72, -73.99, 40.75] as const,
+      pins: [
+        { name: 'Venue a', latitude: 40.72, longitude: -73.99, shows: 2 },
+        { name: 'Venue b', latitude: 40.75, longitude: -73.99, shows: 1 },
+      ],
+    };
+    const drawing = mapDrawing(snapshot);
+    const path = mapPreviewFolder('shows', drawing);
+
+    expect(draw).toHaveBeenCalledExactlyOnceWith(snapshot, signal);
+    expect([...files]).toEqual(frameFiles(path));
+    expect(savePicture).toHaveBeenCalledWith(
+      expect.objectContaining({ name: `${path}/small/light.avif` }),
+      Buffer.from([1]),
+      'image/avif'
     );
-    expect([...files.keys()]).toEqual(names);
-    expect(files.get(names[0])).toEqual({
-      contentType: 'image/avif',
-      cacheControl: 'no-cache',
-      metadata: { drawing: expect.any(String) },
-    });
+    expect(rows.get('shows')).toMatchObject({ id: 'shows', drawing, path });
   });
 
-  it('draws again only when the map changes, and asks the bucket only once', async () => {
+  it('draws again only when the map changes, and checks the bucket once per server', async () => {
     all.mockResolvedValue([row('a', 40.72)]);
     const prepareShowsMap = await started();
     await prepareShowsMap(signal);
     await prepareShowsMap(signal);
     expect(draw).toHaveBeenCalledOnce();
-    expect(looks).toHaveBeenCalledTimes(names.length);
+    expect(looks).toHaveBeenCalledTimes(SHOWS_MAP_FRAMES.length * 2);
 
     all.mockResolvedValue([row('a', 40.72), row('a', 40.72)]);
     await prepareShowsMap(signal);
     expect(draw).toHaveBeenCalledTimes(2);
 
-    // The next server finds them there
+    // The next server finds the immutable files and DB row already there
     await (
       await started()
     )(signal);
     expect(draw).toHaveBeenCalledTimes(2);
   });
 
-  it('draws them again after a run that failed or saved only some', async () => {
+  it('draws again after a run that failed or saved only some, and recovers a missing DB row without redrawing', async () => {
     all.mockResolvedValue([row('a', 40.72)]);
     const prepareShowsMap = await started();
     draw.mockRejectedValueOnce(new Error('No tiles'));
     await expect(prepareShowsMap(signal)).rejects.toThrow('No tiles');
     expect(files.size).toBe(0);
-    await prepareShowsMap(signal);
-    expect(files.size).toBe(names.length);
+    expect(rows.size).toBe(0);
 
-    files.delete(names[3]);
+    await prepareShowsMap(signal);
+    expect(files.size).toBe(SHOWS_MAP_FRAMES.length * 2);
+    expect(rows.has('shows')).toBeTruthy();
+
+    // A missing DB row when every file is already saved only restores the DB row
+    rows.clear();
     await (
       await started()
     )(signal);
-    expect(files.size).toBe(names.length);
+    expect(draw).toHaveBeenCalledTimes(2);
+    expect(rows.has('shows')).toBeTruthy();
+
+    // A missing file causes a redraw on the next server
+    const [removed] = files;
+    files.delete(removed);
+    await (
+      await started()
+    )(signal);
+    expect(draw).toHaveBeenCalledTimes(3);
+    expect(files.size).toBe(SHOWS_MAP_FRAMES.length * 2);
   });
 
-  it('leaves the pictures alone when no venue is on the map', async () => {
+  it('prunes superseded and legacy bucket files only after the grace period', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-30T12:00:00Z'));
+    // A legacy unversioned file from before hash-addressed folders
+    files.add('maps/shows/desktop/light.avif');
+
+    all.mockResolvedValue([row('a', 40.72)]);
+    const { prepareShowsMap, PRUNE_AFTER_MS } = await startedJobs();
+    await prepareShowsMap(signal);
+    const firstPath = rows.get('shows')!.path;
+
+    // A second drawing supersedes the first, but keeps both during the grace window
+    all.mockResolvedValue([row('a', 40.72), row('b', 40.75)]);
+    await prepareShowsMap(signal);
+    const secondPath = rows.get('shows')!.path;
+    expect(listed).not.toHaveBeenCalled();
+    expect(files.has(`${firstPath}/desktop/light.avif`)).toBeTruthy();
+    expect(files.has('maps/shows/desktop/light.avif')).toBeTruthy();
+
+    // Still within the grace window
+    vi.advanceTimersByTime(PRUNE_AFTER_MS - 1_000);
+    await prepareShowsMap(signal);
+    expect(listed).not.toHaveBeenCalled();
+
+    // Once the grace period passes, old and legacy files are deleted and steady ticks don't re-list
+    vi.advanceTimersByTime(1_000);
+    await prepareShowsMap(signal);
+    expect(listed).toHaveBeenCalledExactlyOnceWith('maps/shows/');
+    expect([...files]).toEqual(frameFiles(secondPath));
+
+    await prepareShowsMap(signal);
+    expect(listed).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears the preview row and skips the bucket when no venue is on the map', async () => {
+    rows.set('shows', {
+      id: 'shows',
+      drawing: 'old',
+      path: 'maps/shows/old',
+      updatedAt: new Date(),
+    });
     all.mockResolvedValue([row('a', null)]);
-    await (
-      await started()
-    )(signal);
+    const prepareShowsMap = await started();
+    await prepareShowsMap(signal);
     expect(getBucket).not.toHaveBeenCalled();
+    expect(rows.has('shows')).toBe(false);
+
+    // Subsequent empty ticks skip DB writes too
+    await prepareShowsMap(signal);
+    expect(deleteMany).toHaveBeenCalledTimes(1);
   });
 
   it("draws the places' maps: all of them, the restaurants and the bars, each in its own folder", async () => {
@@ -150,9 +257,13 @@ describe("the maps' pictures", () => {
       { bounds: [-73.99, 40.68, -73.99, 40.68], pins: [lucali], plain: true },
       { bounds: [-73.99, 40.67, -73.99, 40.67], pins: [sunnys], plain: true },
     ]);
-    expect([...files.keys()]).toEqual(
-      PLACES_MAPS.flatMap((map) => names.map((name) => name.replace('shows', `places/${map}`)))
-    );
+    for (const map of PLACES_MAPS) {
+      const record = rows.get(`places/${map}`);
+      expect(record?.path).toBe(`maps/places/${map}/${record?.drawing}`);
+      for (const file of frameFiles(record!.path)) {
+        expect(files.has(file)).toBeTruthy();
+      }
+    }
 
     // Another restaurant changes two of the three
     all.mockResolvedValue([place('RESTAURANT', 'Lucali', 40.69), bar]);
@@ -172,18 +283,40 @@ describe("the maps' pictures", () => {
     const { preparePlacesMaps } = await startedJobs();
     draw.mockRejectedValueOnce(new Error('No tiles'));
     await preparePlacesMaps(signal);
-    expect([...files.keys()]).toEqual(
-      (['eats', 'drinks'] as const).flatMap((map) =>
-        names.map((name) => name.replace('shows', `places/${map}`))
-      )
-    );
+    expect([...rows.keys()].toSorted()).toEqual(['places/drinks', 'places/eats']);
 
     await preparePlacesMaps(signal);
     expect(draw).toHaveBeenCalledTimes(4);
-    expect([...files.keys()].toSorted()).toEqual(
-      PLACES_MAPS.flatMap((map) =>
-        names.map((name) => name.replace('shows', `places/${map}`))
-      ).toSorted()
-    );
+    expect([...rows.keys()].toSorted()).toEqual(['places/all', 'places/drinks', 'places/eats']);
+  });
+
+  it('serializes and coalesces mutation-triggered refreshes, and skips them when not publishing', async () => {
+    publishesPictures.mockReturnValue(false);
+    all.mockResolvedValue([row('a', 40.72)]);
+    const mod = await startedJobs();
+    mod.refreshShowsMap();
+    await mod.pendingMaps();
+    expect(draw).not.toHaveBeenCalled();
+
+    publishesPictures.mockReturnValue(true);
+    const firstStarted = Promise.withResolvers<void>();
+    const finishFirst = Promise.withResolvers<typeof pictures>();
+    draw.mockImplementationOnce(() => {
+      firstStarted.resolve();
+      return finishFirst.promise;
+    });
+
+    mod.refreshShowsMap();
+    await firstStarted.promise;
+
+    // Two edits arrive while the first draw is in flight: they coalesce into one follow-up pass
+    all.mockResolvedValue([row('a', 40.72), row('b', 40.75)]);
+    mod.refreshShowsMap();
+    mod.refreshShowsMap();
+    expect(draw).toHaveBeenCalledTimes(1);
+
+    finishFirst.resolve(pictures);
+    await mod.pendingMaps();
+    expect(draw).toHaveBeenCalledTimes(2);
   });
 });

@@ -13,10 +13,12 @@ vi.mock('#/database/db.ts', async () => {
   return { default: createSqliteDatabase({ filename: ':memory:' }) };
 });
 const geocodePlace = vi.hoisted(() => vi.fn());
+const refreshPlacesMaps = vi.hoisted(() => vi.fn());
 vi.mock('#/geocode.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#/geocode.ts')>()),
   geocodePlace,
 }));
+vi.mock('#/jobs/shows-map.ts', () => ({ refreshPlacesMaps }));
 
 const ADDRESS = {
   streetAddress: '575 Henry St',
@@ -45,8 +47,13 @@ const restaurant = {
   ...COORDINATES,
 };
 
-const { createEstablishment, updateEstablishment, updateNeighborhood, removeCuisine } =
-  resolvers.Mutation;
+const {
+  createEstablishment,
+  removeEstablishment,
+  updateEstablishment,
+  updateNeighborhood,
+  removeCuisine,
+} = resolvers.Mutation;
 
 describe('establishment resolvers', () => {
   beforeAll(async () => {
@@ -58,6 +65,7 @@ describe('establishment resolvers', () => {
 
   beforeEach(async () => {
     geocodePlace.mockReset().mockResolvedValue(null);
+    refreshPlacesMaps.mockReset();
     await db.exec('delete from "Establishment"');
     await db.exec('delete from "Cuisine"');
     await db.exec('delete from "Neighborhood"');
@@ -89,6 +97,7 @@ describe('establishment resolvers', () => {
         ...ADDRESS,
         ...COORDINATES,
       });
+      expect(refreshPlacesMaps).toHaveBeenCalledOnce();
     });
 
     it("keeps the coordinates entered, and doesn't look them up", async () => {
@@ -129,6 +138,7 @@ describe('establishment resolvers', () => {
 
       expect(geocodePlace).not.toHaveBeenCalled();
       expect(saved).toMatchObject(COORDINATES);
+      expect(refreshPlacesMaps).toHaveBeenCalledOnce();
     });
 
     it('looks up another address, without the coordinates of the last', async () => {
@@ -374,6 +384,15 @@ describe('establishment resolvers', () => {
       await expect(updateEstablishment({}, { id: 'r9', input: {} })).rejects.toThrow(
         'Record not found'
       );
+      expect(refreshPlacesMaps).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('removeEstablishment', () => {
+    it('refreshes the places maps after deleting an establishment', async () => {
+      await db.create(establishments, restaurant);
+      await expect(removeEstablishment({}, { ids: ['r1'] })).resolves.toBeTruthy();
+      expect(refreshPlacesMaps).toHaveBeenCalledOnce();
     });
   });
 

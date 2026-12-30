@@ -4,6 +4,7 @@ import Artist from '#/resolvers/Artist.ts';
 import EditorState from '#/resolvers/EditorState.ts';
 import Establishment from '#/resolvers/Establishment.ts';
 import Listing from '#/resolvers/Listing.ts';
+import MapPreview from '#/resolvers/MapPreview.ts';
 import Media from '#/resolvers/Media.ts';
 import Podcast from '#/resolvers/Podcast.ts';
 import Post from '#/resolvers/Post.ts';
@@ -22,6 +23,7 @@ const modules: Resolvers[] = [
   EditorState,
   Establishment,
   Listing,
+  MapPreview,
   Media,
   Podcast,
   Post,

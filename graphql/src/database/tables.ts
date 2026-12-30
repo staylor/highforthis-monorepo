@@ -402,6 +402,21 @@ export const establishmentNeighborhood = belongsTo(establishments, neighborhoods
   foreignKey: 'neighborhoodId',
 });
 
+// --- MapPreview ---
+
+/** A site map's saved preview pictures, and which drawing they are of */
+export const mapPreviews = table({
+  name: 'MapPreview',
+  columns: {
+    id: c.text(),
+    drawing: c.text(),
+    path: c.text(),
+    updatedAt: timestamp(),
+  },
+  timestamps: { updatedAt: 'updatedAt' },
+  beforeWrite: skipUndefined,
+});
+
 // --- Post ---
 
 export const posts = table({
