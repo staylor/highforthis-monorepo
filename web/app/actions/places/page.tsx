@@ -6,7 +6,7 @@ import type { PlacesMap } from '@highforthis/shared/shows-map';
 
 import { mapPictures, viewsOf, type MapPictures } from '#/actions/shows/map.tsx';
 import type { GraphQLClient } from '#/lib/graphql.ts';
-import { englishIn } from '#/lib/locales.ts';
+import { englishIn, FORMATS } from '#/lib/locales.ts';
 import { mapLibrary, mapWords } from '#/lib/maplibre-bundle.ts';
 import { mapsLink } from '#/lib/maps-link.ts';
 import { withEveryPage } from '#/lib/paging.ts';
@@ -142,7 +142,8 @@ function termsOf(name: keyof Filters, places: Place[]) {
 /** Every place by its neighborhood, in the order of their names. Those without one are last. */
 function byNeighborhood(places: Place[]) {
   const groups = Map.groupBy(places, (place) => place.neighborhood?.slug);
-  return Array.from(groups.values(), (held) => ({
+  return Array.from(groups, ([slug, held]) => ({
+    slug,
     name: held[0].neighborhood?.name,
     places: held,
   })).toSorted((a, b) =>
@@ -190,6 +191,7 @@ const addressLink = css({ '&:hover': { color: 'var(--pink-text)', textDecoration
 const website = css({ ...text.sm, ...textLink });
 const nothing = css({ marginTop: '1rem', ...text.sm, color: 'var(--muted)' });
 const clear = css({ ...quietButton, marginTop: '1rem' });
+const filteredList = css({ marginTop: '2rem' });
 const viewAll = css({ ...pinkButton, marginTop: '3rem' });
 
 const TITLES = { all: 'nav.places', eats: 'nav.eats', drinks: 'nav.drinks' } as const;
@@ -291,6 +293,7 @@ export function PlacesPage(
   const app = getApp(handle);
   const { t, locale, pathname } = app;
   const english = englishIn(locale);
+  const formatCount = new Intl.NumberFormat(FORMATS[locale]);
 
   return () => {
     const { map, places, filters, listed, pictures, dark, android } = handle.props;
@@ -301,19 +304,20 @@ export function PlacesPage(
       if (!point) return [];
       const { slug, title, description: words, address } = each;
       const site = externalUrl(each.website);
+      const about = {
+        ...(words && { description: words }),
+        ...(address && {
+          address: { text: address, href: mapsLink({ name: title, address, ...point }, android) },
+        }),
+        ...(site && { website: site }),
+      };
       return [
         {
           ...point,
           id: slug,
           name: title,
           place: aboutPlace(each, t),
-          about: {
-            description: words,
-            lang: english,
-            address,
-            maps: mapsLink({ name: title, address, ...point }, android),
-            website: site ? { href: site, words: t('places.website') } : undefined,
-          },
+          ...(Object.keys(about).length > 0 && { about }),
         },
       ];
     });
@@ -351,13 +355,18 @@ export function PlacesPage(
           display
           eyebrow={t('places.count', { count: shown.length })}
           title={t(TITLES[map])}
-          // What's picked stays picked on the other kinds' pages, where they have it
+          // What's picked stays picked on the other kinds' pages, where they have it; ?view=all
+          // carries across sibling tabs too, while the active tab returns to browse view.
           nav={
             <Tabs
               label={t('nav.places')}
               tabs={placesLinks(app).map((tab) => ({
                 ...tab,
-                href: picked ? `${tab.href}?${picked}` : tab.href,
+                href: picked
+                  ? `${tab.href}?${picked}`
+                  : listed && !tab.current
+                    ? `${tab.href}?view=all`
+                    : tab.href,
               }))}
             />
           }
@@ -379,10 +388,13 @@ export function PlacesPage(
             preview={pictures}
             dark={dark}
             plain
+            descriptionLang={english}
             words={{
               ...mapWords(t, t('places.map')),
               areas: t('map.areas'),
               failed: t('places.mapFailed'),
+              openInMaps: t('venues.openInMaps'),
+              website: t('places.website'),
             }}
           />
         )}
@@ -399,7 +411,7 @@ export function PlacesPage(
                         href={`${pathname}?${new URLSearchParams({ [by.name]: slug })}`}
                         mix={term}
                       >
-                        {words} <span mix={termCount}>{count}</span>
+                        {words} <span mix={termCount}>{formatCount.format(count)}</span>
                       </Link>
                     </li>
                   ))}
@@ -418,7 +430,7 @@ export function PlacesPage(
               {t('places.clear')}
             </Link>
             {shown.length > 0 && (
-              <div mix={section}>
+              <div mix={filteredList}>
                 <PlacesList places={shown} android={android} />
               </div>
             )}
@@ -427,7 +439,7 @@ export function PlacesPage(
         {!picked &&
           !browse &&
           byNeighborhood(places).map((group) => (
-            <section key={group.name ?? ''} mix={section}>
+            <section key={group.slug ?? ''} mix={section}>
               {grouped && (
                 <SectionHeader
                   label={group.name ?? t('places.elsewhere')}

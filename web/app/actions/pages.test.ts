@@ -1760,6 +1760,8 @@ describe('the places', () => {
     );
     assert.ok(html.includes('186 Mott St'));
     assert.doesNotMatch(html, /ftp:/);
+    // Places without details omit `about` and never serialize dead maps links
+    assert.doesNotMatch(html, /"id":"tavern","name":"Tavern"[^}]*"about":/);
   });
 
   it('lists every place by neighborhood when asked, with those without one last', async (t) => {
@@ -1776,6 +1778,10 @@ describe('the places', () => {
     assert.ok(link(html, 'https://diner.example/'));
     assert.doesNotMatch(html, /href="ftp:/);
     assert.equal(canonical(html), 'https://highforthis.com/places');
+    // Sibling tabs stay in list view while the active tab returns to browse view
+    assert.ok(link(html, '/places/eats?view=all'));
+    assert.ok(link(html, '/places/drinks?view=all'));
+    assert.ok(link(html, '/places'));
     // A filter is of them all too
     const filtered = (await page('/places?view=all&cuisine=pizza')).html;
     assert.deepEqual(headings(filtered), ['Slice']);
