@@ -33,7 +33,7 @@ const header = {
   marginBottom: '2rem',
 } satisfies Styles;
 
-const beside = css({ order: 3, [sm]: { order: 1 } });
+const beside = css({ order: 3, maxWidth: '100%', [sm]: { order: 1 } });
 
 const under = css({ order: 2, flex: '1 0 100%', marginTop: '0.5rem' });
 

@@ -6,7 +6,7 @@ import type { PlacesMap } from '@highforthis/shared/shows-map';
 
 import { mapPictures, viewsOf, type MapPictures } from '#/actions/shows/map.tsx';
 import type { GraphQLClient } from '#/lib/graphql.ts';
-import { englishIn, FORMATS } from '#/lib/locales.ts';
+import { englishIn, FORMATS, type Locale } from '#/lib/locales.ts';
 import { mapLibrary, mapWords } from '#/lib/maplibre-bundle.ts';
 import { mapsLink } from '#/lib/maps-link.ts';
 import { withEveryPage } from '#/lib/paging.ts';
@@ -116,18 +116,18 @@ const matching = (places: Place[], filters: Filters) =>
   );
 
 /** What there is to pick in a filter: only what the other one leaves, and what's picked now */
-function choicesFor(name: keyof Filters, places: Place[], filters: Filters) {
+function choicesFor(name: keyof Filters, places: Place[], filters: Filters, locale: Locale) {
   const terms = [
     ...matching(places, { ...filters, [name]: undefined }),
     ...matching(places, { [name]: filters[name] }).slice(0, filters[name] ? 1 : 0),
   ].flatMap((place) => place[name] ?? []);
   return [...new Map(terms.map((term) => [term.slug, term])).values()]
-    .toSorted((a, b) => a.name.localeCompare(b.name))
+    .toSorted((a, b) => a.name.localeCompare(b.name, FORMATS[locale]))
     .map(({ name: words, slug }) => ({ name: words, slug }));
 }
 
 /** The cuisines or the neighborhoods to browse by, those with the most places first */
-function termsOf(name: keyof Filters, places: Place[]) {
+function termsOf(name: keyof Filters, places: Place[], locale: Locale) {
   const terms = Map.groupBy(
     places.filter((place) => place[name]),
     (place) => place[name]!.slug
@@ -136,18 +136,20 @@ function termsOf(name: keyof Filters, places: Place[]) {
     slug,
     name: held[0][name]!.name,
     count: held.length,
-  })).toSorted((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  })).toSorted((a, b) => b.count - a.count || a.name.localeCompare(b.name, FORMATS[locale]));
 }
 
 /** Every place by its neighborhood, in the order of their names. Those without one are last. */
-function byNeighborhood(places: Place[]) {
+function byNeighborhood(places: Place[], locale: Locale) {
   const groups = Map.groupBy(places, (place) => place.neighborhood?.slug);
   return Array.from(groups, ([slug, held]) => ({
     slug,
     name: held[0].neighborhood?.name,
     places: held,
   })).toSorted((a, b) =>
-    a.name && b.name ? a.name.localeCompare(b.name) : Number(!a.name) - Number(!b.name)
+    a.name && b.name
+      ? a.name.localeCompare(b.name, FORMATS[locale])
+      : Number(!a.name) - Number(!b.name)
   );
 }
 
@@ -170,11 +172,11 @@ export function placesShown(
   };
 }
 
-const section = css({ marginTop: '3rem' });
+const section = css({ marginTop: '3rem', overflowWrap: 'anywhere' });
 const terms = css({ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' });
 const term = css(quietButton);
 const termCount = css({ color: 'var(--pink-text)', fontVariantNumeric: 'tabular-nums' });
-const list = css({ ...cardGrid, gap: '2.5rem 2rem' });
+const list = css({ ...cardGrid, gap: '2.5rem 2rem', overflowWrap: 'anywhere' });
 const place = css({
   display: 'flex',
   flexDirection: 'column',
@@ -334,7 +336,7 @@ export function PlacesPage(
       .map((menu) => ({
         ...menu,
         value: filters[menu.name],
-        choices: choicesFor(menu.name, places, filters),
+        choices: choicesFor(menu.name, places, filters, locale),
       }))
       .filter(({ choices }) => choices.length > 0);
     const browsing = (
@@ -343,7 +345,7 @@ export function PlacesPage(
         { name: 'neighborhood', heading: t('places.neighborhoods') },
       ] as const
     )
-      .map((by) => ({ ...by, terms: termsOf(by.name, places) }))
+      .map((by) => ({ ...by, terms: termsOf(by.name, places, locale) }))
       .filter((by) => by.terms.length > 0);
     const grouped = places.some(({ neighborhood }) => neighborhood);
     // Without anything to browse by, there's only the list
@@ -438,7 +440,7 @@ export function PlacesPage(
         )}
         {!picked &&
           !browse &&
-          byNeighborhood(places).map((group) => (
+          byNeighborhood(places, locale).map((group) => (
             <section key={group.slug ?? ''} mix={section}>
               {grouped && (
                 <SectionHeader
