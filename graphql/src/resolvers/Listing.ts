@@ -4,6 +4,7 @@ import { calendarDate } from '@highforthis/shared/time';
 
 import db from '#/database/db.ts';
 import { artists, newId, showArtists, showLineup, shows, venues } from '#/database/tables.ts';
+import { refreshShowsMap } from '#/jobs/shows-map.ts';
 import { getListings, matchListing } from '#/listings/index.ts';
 import type { Resolvers } from '#types/graphql.ts';
 
@@ -121,6 +122,7 @@ const resolvers = {
         { isolationLevel: 'serializable' }
       );
       fillAppleMusicLater(newArtists);
+      refreshShowsMap();
       return result;
     },
   },

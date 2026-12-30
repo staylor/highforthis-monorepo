@@ -37,9 +37,10 @@ const envSchema = z
     GCS_CLIENT_EMAIL: z.string().min(1).optional(),
     GCS_PRIVATE_KEY: privateKey.pipe(z.string().min(1).optional()),
     GCS_BUCKET: z.string().min(1).optional(),
-    // Whether deleting media deletes its files from the bucket too. Off until it's turned on,
-    // which is for the environment the bucket belongs to: a database loaded from a production
-    // snapshot points at production's files, which the live site still serves.
+    // Whether deleting media deletes its files from the bucket too, and whether the maps' old
+    // pictures are removed from it (src/jobs/shows-map.ts). Off until it's turned on, which is for
+    // the environment the bucket belongs to: a database loaded from a production snapshot points
+    // at production's files, which the live site still serves.
     GCS_DELETE_REMOVED_MEDIA: z
       .enum(['true', 'false'])
       .optional()

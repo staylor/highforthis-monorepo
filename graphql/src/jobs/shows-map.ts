@@ -1,4 +1,4 @@
-import { eq, gte } from 'remix/data-table';
+import { eq, gte, type TableRow } from 'remix/data-table';
 
 import {
   mapDrawing,
@@ -18,6 +18,7 @@ import { calendarDate } from '@highforthis/shared/time';
 
 import db from '#/database/db.ts';
 import { establishments, mapPreviews, shows, venues } from '#/database/tables.ts';
+import env from '#/env.ts';
 import logger from '#/logger.ts';
 import { getBucket, publishesPictures, savePicture } from '#/uploads/adapter.ts';
 
@@ -50,14 +51,8 @@ async function venuesWithShows() {
   }));
 }
 
-interface SavedPreview {
-  drawing: string;
-  path: string;
-  updatedAt: number;
-}
-
-// The drawing last confirmed for each map in this process, or null when it has no pins
-const saved = new Map<SiteMapId, SavedPreview | null>();
+// The drawing of each map whose pictures this server has saved, or found in the bucket
+const saved = new Map<SiteMapId, string>();
 // The drawing for which superseded bucket folders have already been pruned
 const pruned = new Map<SiteMapId, string>();
 
@@ -79,10 +74,14 @@ async function pruneOldDrawings(id: SiteMapId, keepPath: string, signal?: AbortS
   }
 }
 
-async function pruneIfDue(id: SiteMapId, current: SavedPreview, signal?: AbortSignal) {
-  if (pruned.get(id) === current.drawing || Date.now() - current.updatedAt < PRUNE_AFTER_MS) {
-    return;
-  }
+/** Removes a map's superseded pictures, where the bucket is this server's to delete from (env.ts) */
+async function pruneIfDue(
+  id: SiteMapId,
+  current: TableRow<typeof mapPreviews>,
+  signal?: AbortSignal
+) {
+  if (!env.GCS_DELETE_REMOVED_MEDIA || pruned.get(id) === current.drawing) return;
+  if (Date.now() - new Date(current.updatedAt).getTime() < PRUNE_AFTER_MS) return;
   if (await pruneOldDrawings(id, current.path, signal)) {
     pruned.set(id, current.drawing);
   }
@@ -98,24 +97,22 @@ async function prepareMap(
   signal?: AbortSignal
 ) {
   if (signal?.aborted) return;
+  // Read each time, as another server can replace the row while a deploy has two running
+  const existing = await db.find(mapPreviews, id);
+  if (signal?.aborted) return;
   if (!snapshot) {
-    if (saved.get(id) === null) return;
-    await db.deleteMany(mapPreviews, { where: { id } });
-    saved.set(id, null);
+    if (existing) await db.deleteMany(mapPreviews, { where: { id } });
     pruned.delete(id);
     return;
   }
 
   const drawing = mapDrawing(snapshot);
   const path = mapPreviewFolder(id, drawing);
-  const cached = saved.get(id);
-  if (cached?.drawing === drawing) {
-    await pruneIfDue(id, cached, signal);
+  const recorded = existing?.drawing === drawing && existing.path === path ? existing : undefined;
+  if (recorded && saved.get(id) === drawing) {
+    await pruneIfDue(id, recorded, signal);
     return;
   }
-
-  const existing = await db.find(mapPreviews, id);
-  if (signal?.aborted) return;
 
   const bucket = await getBucket();
   const fileOf = (frame: string, theme: string) => bucket.file(`${path}/${frame}/${theme}.avif`);
@@ -138,21 +135,15 @@ async function prepareMap(
   }
   if (signal?.aborted) return;
 
-  let updatedAt = existing?.updatedAt ? new Date(existing.updatedAt).getTime() : Date.now();
-  if (existing?.drawing !== drawing || existing.path !== path) {
-    const now = new Date();
+  if (!recorded) {
+    const current = { drawing, path, updatedAt: new Date() };
     await db
       .query(mapPreviews)
-      .upsert(
-        { id, drawing, path, updatedAt: now },
-        { conflictTarget: ['id'], update: { drawing, path, updatedAt: now } }
-      );
-    updatedAt = now.getTime();
+      .upsert({ id, ...current }, { conflictTarget: ['id'], update: current });
     pruned.delete(id);
   }
-  const current = { drawing, path, updatedAt };
-  saved.set(id, current);
-  await pruneIfDue(id, current, signal);
+  saved.set(id, drawing);
+  if (recorded) await pruneIfDue(id, recorded, signal);
 }
 
 /** The establishments each of the places' maps has */
