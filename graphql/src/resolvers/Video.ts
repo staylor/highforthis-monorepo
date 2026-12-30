@@ -72,7 +72,8 @@ const resolvers = {
         query
           .with(videoIncludes)
           .orderBy('year', 'desc')
-          .orderBy('position', 'desc')
+          // Not by position: some years' playlists have their newest video first, others last
+          .orderBy('publishedAt', 'desc')
           .orderBy('id', 'desc'),
         connectionArgs
       );
