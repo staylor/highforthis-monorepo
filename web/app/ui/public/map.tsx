@@ -55,25 +55,24 @@ let stylesPromise: Promise<void> | undefined;
 
 /**
  * MapLibre's own styles, once, in the layer the site's plain stylesheets are in, so that css()
- * wins over them.
+ * wins over them. The document adopts them: client navigation takes out an element that a script
+ * put in the head, and a map that's kept across it would lose its zoom buttons.
  */
 function loadStyles(href: string) {
-  const id = 'map-styles';
-  const existing = document.getElementById(id);
-  if (existing) return stylesPromise ?? Promise.resolve();
-  stylesPromise = new Promise<void>((resolve, reject) => {
-    const style = document.createElement('style');
-    style.id = id;
-    style.textContent = `@import url("${href}") layer(base);`;
-    style.onload = () => resolve();
-    style.onerror = () => {
-      style.remove();
-      stylesPromise = undefined;
-      reject(new Error(`Could not load ${href}`));
-    };
-    document.head.append(style);
+  stylesPromise ??= adoptStyles(href).catch((error: unknown) => {
+    // The next map tries again
+    stylesPromise = undefined;
+    throw error;
   });
   return stylesPromise;
+}
+
+async function adoptStyles(href: string) {
+  const response = await fetch(href);
+  if (!response.ok) throw new Error(`Could not load ${href}`);
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(`@layer base {${await response.text()}}`);
+  document.adoptedStyleSheets.push(sheet);
 }
 
 /** Loads MapLibre and its stylesheet together. */
