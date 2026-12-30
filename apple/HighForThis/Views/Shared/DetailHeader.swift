@@ -67,16 +67,20 @@ extension DetailHeader where Details == EmptyView {
 /// The heading over a section of a screen, as the website heads one: its name in heavy capitals, with a note under it,
 /// such as how many there are.
 struct SectionHeading: View {
-    private let title: LocalizedStringResource
+    private let heading: String
     private let note: Text?
 
     init(_ title: LocalizedStringResource, note: Text? = nil) {
-        self.title = title
+        self.init(verbatim: String(inAppLanguage: title), note: note)
+    }
+
+    /// A heading that isn't one of the app's own words, such as the name of a neighborhood.
+    init(verbatim heading: String, note: Text? = nil) {
+        self.heading = heading
         self.note = note
     }
 
     var body: some View {
-        let heading = String(inAppLanguage: title)
         VStack(alignment: .leading, spacing: 2) {
             Text(heading.uppercased(with: AppLanguage.locale))
                 .font(.title3.weight(.black))

@@ -1,0 +1,181 @@
+import Foundation
+import HighForThisAPI
+import MapKit
+
+/// The restaurants and bars, or one of the two, as the website's pages have them.
+nonisolated enum PlaceKind: String, CaseIterable, Hashable, Sendable {
+    case all, eats, drinks
+}
+
+/// A cuisine or a neighborhood.
+nonisolated struct PlaceTerm: Hashable, Sendable {
+    let slug: String
+    let name: String
+}
+
+/// What the places can be narrowed by.
+nonisolated enum PlaceTermKind: String, CaseIterable, Hashable, Sendable {
+    case cuisine, neighborhood
+}
+
+nonisolated struct PlaceTermCount: Hashable, Sendable {
+    let term: PlaceTerm
+    let count: Int
+}
+
+/// A restaurant or a bar we like. Everything but its name can be missing.
+nonisolated struct PlaceSummary: FeedItem, Identifiable, Equatable {
+    let id: String
+    let slug: String
+    let title: String
+    let isBar: Bool
+    var address: String?
+    var description: String?
+    var website: URL?
+    var latitude: Double?
+    var longitude: Double?
+    var cuisine: PlaceTerm?
+    var neighborhood: PlaceTerm?
+
+    var coordinate: CLLocationCoordinate2D? {
+        guard let latitude, let longitude else { return nil }
+        let coordinate = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+        return CLLocationCoordinate2DIsValid(coordinate) ? coordinate : nil
+    }
+
+    /// The place in Maps, or nil when nothing says where it is.
+    var mapsURL: URL? {
+        var items = [URLQueryItem(name: "q", value: title)]
+        if let coordinate {
+            items.append(URLQueryItem(name: "ll", value: "\(coordinate.latitude),\(coordinate.longitude)"))
+        } else if let address {
+            items = [URLQueryItem(name: "q", value: "\(title), \(address.replacing("\n", with: ", "))")]
+        } else {
+            return nil
+        }
+        return URL(string: "https://maps.apple.com/")?.appending(queryItems: items)
+    }
+
+    func term(_ kind: PlaceTermKind) -> PlaceTerm? {
+        switch kind {
+        case .cuisine: cuisine
+        case .neighborhood: neighborhood
+        }
+    }
+}
+
+nonisolated extension PlaceSummary {
+    init(_ place: PlacesQuery.Data.Establishments.Edge.Node) {
+        self.init(
+            id: place.id,
+            slug: place.slug,
+            title: place.title,
+            isBar: place.type == .bar,
+            address: place.address?.trimmedOrNil,
+            description: place.description?.trimmedOrNil,
+            website: place.website.flatMap(URL.webURL),
+            latitude: place.coordinates?.latitude,
+            longitude: place.coordinates?.longitude,
+            cuisine: place.cuisine.map { PlaceTerm(slug: $0.slug, name: $0.name) },
+            neighborhood: place.neighborhood.map { PlaceTerm(slug: $0.slug, name: $0.name) }
+        )
+    }
+}
+
+nonisolated extension String {
+    fileprivate var trimmedOrNil: String? {
+        let trimmed = trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+}
+
+/// The slugs of the cuisine and the neighborhood that a list is narrowed to.
+nonisolated struct PlaceFilters: Hashable, Sendable {
+    var cuisine: String?
+    var neighborhood: String?
+
+    var isEmpty: Bool { cuisine == nil && neighborhood == nil }
+
+    subscript(kind: PlaceTermKind) -> String? {
+        get {
+            switch kind {
+            case .cuisine: cuisine
+            case .neighborhood: neighborhood
+            }
+        }
+        set {
+            switch kind {
+            case .cuisine: cuisine = newValue
+            case .neighborhood: neighborhood = newValue
+            }
+        }
+    }
+
+    func with(_ kind: PlaceTermKind, _ slug: String?) -> PlaceFilters {
+        var filters = self
+        filters[kind] = slug
+        return filters
+    }
+
+    /// Without the ones that none of the places has, which a link can name.
+    func known(in places: [PlaceSummary]) -> PlaceFilters {
+        PlaceTermKind.allCases.reduce(self) { filters, kind in
+            places.contains { $0.term(kind)?.slug == filters[kind] } ? filters : filters.with(kind, nil)
+        }
+    }
+}
+
+/// The places of one neighborhood, or those without one.
+nonisolated struct PlaceGroup: Identifiable, Equatable {
+    let neighborhood: PlaceTerm?
+    let places: [PlaceSummary]
+
+    var id: String { neighborhood?.slug ?? "" }
+}
+
+nonisolated extension [PlaceSummary] {
+    func ofKind(_ kind: PlaceKind) -> [PlaceSummary] {
+        switch kind {
+        case .all: self
+        case .eats: filter { !$0.isBar }
+        case .drinks: filter(\.isBar)
+        }
+    }
+
+    func matching(_ filters: PlaceFilters) -> [PlaceSummary] {
+        filter { place in
+            PlaceTermKind.allCases.allSatisfy { filters[$0] == nil || place.term($0)?.slug == filters[$0] }
+        }
+    }
+
+    /// The cuisines or the neighborhoods to browse by, those with the most places first.
+    func termCounts(_ kind: PlaceTermKind, locale: Locale) -> [PlaceTermCount] {
+        Dictionary(grouping: compactMap { $0.term(kind) }, by: \.slug).values
+            .map { PlaceTermCount(term: $0[0], count: $0.count) }
+            .sorted { $0.count == $1.count ? $0.term.isBefore($1.term, in: locale) : $0.count > $1.count }
+    }
+
+    /// What there is to pick in a menu, by name: only what the other menu leaves, and what's picked now.
+    func choices(_ kind: PlaceTermKind, _ filters: PlaceFilters, locale: Locale) -> [PlaceTerm] {
+        let picked = first { $0.term(kind) != nil && $0.term(kind)?.slug == filters[kind] }?.term(kind)
+        let left = matching(filters.with(kind, nil)).compactMap { $0.term(kind) } + [picked].compactMap(\.self)
+        return Dictionary(left.map { ($0.slug, $0) }) { first, _ in first }.values.sorted { $0.isBefore($1, in: locale) }
+    }
+
+    /// Every place by its neighborhood, in the order of their names. Those without one are last.
+    func byNeighborhood(locale: Locale) -> [PlaceGroup] {
+        Dictionary(grouping: self) { $0.neighborhood?.slug }.values
+            .map { PlaceGroup(neighborhood: $0[0].neighborhood, places: $0) }
+            .sorted { first, second in
+                guard let neighborhood = first.neighborhood else { return false }
+                return second.neighborhood.map { neighborhood.isBefore($0, in: locale) } ?? true
+            }
+    }
+}
+
+nonisolated extension PlaceTerm {
+    fileprivate func isBefore(_ other: PlaceTerm, in locale: Locale) -> Bool {
+        let order = name.compare(other.name, options: [.caseInsensitive, .diacriticInsensitive], locale: locale)
+        return order == .orderedSame ? slug < other.slug : order == .orderedAscending
+    }
+}

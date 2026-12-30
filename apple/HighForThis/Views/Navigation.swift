@@ -14,6 +14,8 @@ enum Route: Hashable {
     case search
     /// All of one kind of thing a search found.
     case searchResults(SearchFilter)
+    /// A list of the places, which the reader can narrow further.
+    case places(PlaceKind, PlaceFilters)
     #endif
     /// The stats, which open on the artists or on the venues.
     case stats(StatsSubject)
@@ -66,6 +68,9 @@ struct DeepLinkStackRequest: Equatable {
     /// The year the tab's first screen is to show, or nil for what it shows until a year is chosen.
     var year: Int?
     var statsSubject: StatsSubject?
+    #if !os(watchOS)
+    var placeKind: PlaceKind?
+    #endif
 }
 
 struct BrowseStack<Root: View>: View {
@@ -165,7 +170,7 @@ struct BrowseStack<Root: View>: View {
         case .show(let id, let title):
             ShowDetail(id: id, title: title)
         case .shows(let filter, let name):
-            ShowList(kind: filter.kind, artist: filter.artist, venue: filter.venue, name: name)
+            ShowList(kind: filter.kind, artist: filter.artist, venue: filter.venue, year: filter.year, name: name)
         case .artist(let slug, let name):
             ArtistDetail(slug: slug, name: name)
         case .venue(let slug, let name):
@@ -183,6 +188,10 @@ struct BrowseStack<Root: View>: View {
             SearchScreen()
         case .searchResults(let filter):
             SearchResultList(filter: filter)
+        case .places(let kind, let filters):
+            #if !os(tvOS)
+            PlaceList(kind: kind, filters: filters)
+            #endif
         #endif
         case .stats(let subject):
             #if os(watchOS)
@@ -246,9 +255,9 @@ private struct PlayerInset: ViewModifier {
 }
 
 extension EnvironmentValues {
-    /// Whether the stats are a tab of their own, as `ContentView` decides, so History links to them only where they
-    /// aren't.
-    @Entry var statsHaveATab = true
+    /// Whether the history and the stats are tabs of their own, as `ContentView` decides. Where they aren't, Shows links
+    /// to the history, and the history to the stats.
+    @Entry var historyHasATab = true
 }
 
 extension StatsEntity {

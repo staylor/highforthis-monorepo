@@ -10,15 +10,18 @@ struct ShowList: View {
     private let deepLink: DeepLinkStackRequest?
     @State private var year: Int?
     @State private var feed = Feeds.shows()
-    @Environment(\.statsHaveATab) private var statsHaveATab
+    @Environment(\.historyHasATab) private var historyHasATab
 
-    init(kind: ShowKind, artist: String? = nil, venue: String? = nil, name: String? = nil, deepLink: DeepLinkStackRequest? = nil) {
+    init(
+        kind: ShowKind, artist: String? = nil, venue: String? = nil, year: Int? = nil, name: String? = nil,
+        deepLink: DeepLinkStackRequest? = nil
+    ) {
         self.kind = kind
         self.artist = artist
         self.venue = venue
         self.name = name
         self.deepLink = deepLink
-        _year = State(initialValue: deepLink?.year)
+        _year = State(initialValue: deepLink?.year ?? year)
     }
 
     private var filter: ShowFilter { ShowFilter(kind: kind, artist: artist, venue: venue, year: year) }
@@ -50,6 +53,14 @@ struct ShowList: View {
         .linkedYear(deepLink, selection: $year)
         #if !os(tvOS) && !os(watchOS)
         .toolbar {
+            if showsHistoryLink {
+                ToolbarItem {
+                    RouteLink(.shows(ShowFilter(kind: .history), name: nil)) {
+                        Label(.showHistory, systemImage: "clock.arrow.circlepath")
+                    }
+                    .accessibilityIdentifier("show-history")
+                }
+            }
             if showsStatsLink {
                 ToolbarItem {
                     RouteLink(.stats(.artists)) {
@@ -82,9 +93,14 @@ struct ShowList: View {
         }
     }
 
-    /// The History tab links to the stats where they have no tab of their own, as the website's history links to its.
+    /// The Shows tab links to the history where that has no tab of its own.
+    private var showsHistoryLink: Bool {
+        kind == .upcoming && artist == nil && venue == nil && !historyHasATab
+    }
+
+    /// The history links to the stats where they have no tab of their own, as the website's history links to its.
     private var showsStatsLink: Bool {
-        filter.isByYear && !statsHaveATab
+        filter.isByYear && !historyHasATab
     }
 
     private var showsYearFilter: Bool {

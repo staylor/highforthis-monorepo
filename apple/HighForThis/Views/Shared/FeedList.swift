@@ -6,7 +6,6 @@ struct FeedList<Filter: Hashable, Item: FeedItem, Rows: View>: View {
     let emptyTitle: LocalizedStringResource
     let systemImage: String
     @ViewBuilder let rows: ([Item]) -> Rows
-    @Environment(Freshness.self) private var freshness: Freshness?
 
     private var isCurrentFilter: Bool { feed.filter == filter }
 
@@ -33,7 +32,32 @@ struct FeedList<Filter: Hashable, Item: FeedItem, Rows: View>: View {
         }
         .listStyle(.plain)
         .id(filter)
-        .overlay {
+        .feedStates(feed, filter: filter, emptyTitle: emptyTitle, systemImage: systemImage)
+    }
+}
+
+extension View {
+    /// Loads a feed, and shows over this view, which has its items, that it's loading, that it's empty, or that it failed.
+    /// A feed that's `shared` goes on loading when this screen goes, since the one that a link opens over it needs it too.
+    func feedStates<Filter: Hashable, Item: FeedItem>(
+        _ feed: CursorFeed<Filter, Item>, filter: Filter, emptyTitle: LocalizedStringResource, systemImage: String, shared: Bool = false
+    ) -> some View {
+        modifier(FeedStates(feed: feed, filter: filter, emptyTitle: emptyTitle, systemImage: systemImage, shared: shared))
+    }
+}
+
+private struct FeedStates<Filter: Hashable, Item: FeedItem>: ViewModifier {
+    let feed: CursorFeed<Filter, Item>
+    let filter: Filter
+    let emptyTitle: LocalizedStringResource
+    let systemImage: String
+    let shared: Bool
+    @Environment(Freshness.self) private var freshness: Freshness?
+
+    private var isCurrentFilter: Bool { feed.filter == filter }
+
+    func body(content: Content) -> some View {
+        content.overlay {
             if !isCurrentFilter {
                 ProgressView(.loading).allowsHitTesting(false)
             } else if feed.items.isEmpty {
@@ -47,7 +71,9 @@ struct FeedList<Filter: Hashable, Item: FeedItem, Rows: View>: View {
             }
         }
         .retryBar(isCurrentFilter && !feed.items.isEmpty ? feed.error : nil, isLoading: feed.isLoading) { await feed.retry() }
-        .task(id: filter) { await feed.load(filter) }
+        .task(id: filter) {
+            if shared { await Task { await feed.load(filter) }.value } else { await feed.load(filter) }
+        }
         .refreshable(isLoading: feed.isLoading) { await feed.load(filter, refresh: true) }
         // Back after a while away, what it lists may be out of date
         .onChange(of: freshness?.generation) {

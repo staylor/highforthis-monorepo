@@ -32,6 +32,8 @@ typealias PostFeed = CursorFeed<Unfiltered, PostsQuery.Data.Posts.Edge.Node>
 typealias PodcastFeed = CursorFeed<Unfiltered, PodcastsQuery.Data.Podcasts.Edge.Node>
 #if !os(watchOS)
 typealias SearchFeed = CursorFeed<SearchFilter, SearchResult>
+/// Every place at once, which its screens filter themselves.
+typealias PlaceFeed = CursorFeed<Unfiltered, PlaceSummary>
 #endif
 
 nonisolated extension ShowList_show: FeedItem {}
@@ -118,6 +120,25 @@ enum Feeds {
     static func search(client: ApolloClient = .highForThis) -> SearchFeed {
         SearchFeed { filter, cursor, policy in
             try await client.data(for: SearchQuery(filter, after: cursor), cachePolicy: policy).search.page(of: filter.kind)
+        }
+    }
+
+    /// Every page of the places as one, in the order of their names.
+    static func places(client: ApolloClient = .highForThis) -> PlaceFeed {
+        PlaceFeed { _, _, policy in
+            var places: [PlaceSummary] = []
+            var cursors: Set<String> = []
+            var after: String?
+            while true {
+                let query = PlacesQuery(after: after ?? .none, first: 200)
+                guard let page = try await client.data(for: query, cachePolicy: policy).establishments else { throw MissingDataError() }
+                places += page.edges.map { PlaceSummary($0.node) }
+                guard page.pageInfo.hasNextPage ?? false else {
+                    return FeedPage(items: places, endCursor: nil, hasNextPage: false)
+                }
+                guard let next = page.pageInfo.endCursor, !next.isEmpty, cursors.insert(next).inserted else { throw PaginationError() }
+                after = next
+            }
         }
     }
     #endif

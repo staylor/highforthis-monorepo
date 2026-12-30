@@ -9,7 +9,7 @@ final class NavigationTests: XCTestCase {
     @MainActor
     func testShowArtistAndVenueNavigation() {
         let app = launch()
-        select("History", in: app)
+        openHistory(in: app)
         // The shows are headed by their month in New York.
         XCTAssertTrue(app.staticTexts["November 2025"].waitForExistence(timeout: 10))
         tap(element("show-show-2025-0", in: app))
@@ -42,7 +42,7 @@ final class NavigationTests: XCTestCase {
     @MainActor
     func testAnArtistsHistorySaysWhoseItIs() {
         let app = launch()
-        select("History", in: app)
+        openHistory(in: app)
         tap(element("show-show-2025-0", in: app))
         tap(element("artist-sample-artist", in: app))
         let viewAll = element("view-all-history", in: app)
@@ -146,7 +146,7 @@ final class NavigationTests: XCTestCase {
     @MainActor
     func testHistoryCanLoadEveryPage() {
         let app = launch()
-        select("History", in: app)
+        openHistory(in: app)
         tap(app.buttons["load-more"])
         tap(app.buttons["load-more"])
         XCTAssertTrue(element("show-show-2025-4", in: app).waitForExistence(timeout: 10))
@@ -156,7 +156,7 @@ final class NavigationTests: XCTestCase {
     @MainActor
     func testEmptyYearKeepsTheFilterAndCanReturnToTheMostRecentYear() {
         let app = launch(scenario: "emptyYear")
-        select("History", in: app)
+        openHistory(in: app)
         XCTAssertTrue(element("show-show-2025-0", in: app).waitForExistence(timeout: 10))
         tap(app.buttons["year-filter"])
         // The history goes a year at a time, so it never loads every show at once.
@@ -350,11 +350,10 @@ final class NavigationTests: XCTestCase {
     @MainActor
     func testSettingsChooseTheLanguage() {
         let app = launch()
-        select("History", in: app)
         XCTAssertTrue(app.staticTexts["November 2025"].waitForExistence(timeout: 10))
         choose("Español", in: app)
         // The screen's title, its dates and the tabs are in Spanish at once, on the same screen.
-        XCTAssertTrue(app.staticTexts["Historial de conciertos"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Conciertos recomendados"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Noviembre de 2025"].waitForExistence(timeout: 10))
         screenshot("Spanish", app)
         select("Podcast", in: app)
@@ -366,14 +365,15 @@ final class NavigationTests: XCTestCase {
 
     @MainActor
     func testChangingLanguageKeepsTheSelectedYear() {
-        let app = launch(scenario: "emptyYear")
-        select("History", in: app)
+        let app = launch()
+        // A phone's history is over the shows, where there are no settings.
+        select("Videos", in: app)
         tap(app.buttons["year-filter"])
         tap(app.buttons["2019"])
-        XCTAssertTrue(app.staticTexts["No shows."].waitForExistence(timeout: 10))
+        XCTAssertTrue(element("video-video-0", in: app).waitForExistence(timeout: 10))
         choose("Español", in: app)
-        XCTAssertTrue(app.staticTexts["No hay conciertos."].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["year-filter"].exists)
+        XCTAssertTrue(app.buttons["Conciertos"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(app.buttons["year-filter"].value as? String, "2019")
     }
 
     @MainActor
@@ -426,6 +426,193 @@ final class NavigationTests: XCTestCase {
     }
 
     @MainActor
+    func testPlacesAreBrowsedByCuisineAndNeighborhood() {
+        let app = launch()
+        select("Places", in: app)
+        XCTAssertTrue(element("places-map", in: app).waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["View All 6 Places"].exists || app.buttons["View All 6 Places"].exists)
+        screenshot("Places", app)
+        auditAccessibility("Places", in: app)
+
+        // The bars have no cuisines.
+        tap(app.buttons["Drinks"])
+        XCTAssertTrue(element("cuisine-pizza", in: app).waitForNonExistence(timeout: 10))
+        XCTAssertTrue(element("neighborhood-williamsburg", in: app).exists)
+        tap(app.buttons["All"])
+
+        tap(element("cuisine-pizza", in: app))
+        XCTAssertTrue(app.staticTexts["2 places"].waitForExistence(timeout: 10))
+        screenshot("Pizza", app)
+        auditAccessibility("Pizza", in: app)
+        // A menu has only what the other one leaves.
+        tap(element("filter-neighborhood", in: app))
+        XCTAssertTrue(app.buttons["Williamsburg"].waitForExistence(timeout: 10))
+        tap(app.buttons["Bushwick"])
+        XCTAssertTrue(app.staticTexts["1 place"].waitForExistence(timeout: 10))
+        XCTAssertTrue(element("place-second-slice", in: app).exists)
+        XCTAssertFalse(element("place-corner-pizza", in: app).exists)
+
+        tap(app.buttons["clear-filters"])
+        // Those without a neighborhood are last.
+        let last = element("place-old-bar", in: app)
+        scroll(to: last, in: app)
+        XCTAssertTrue(app.staticTexts["Elsewhere"].exists)
+        XCTAssertTrue(last.exists)
+        back(app)
+        XCTAssertTrue(element("place-kind", in: app).waitForExistence(timeout: 10))
+    }
+
+    @MainActor
+    func testAPlaceOpensFromItsRowWithWhatThereIsToSay() {
+        let app = launchApp(environment: ["UI_TEST_OPEN_URL": "https://highforthis.com/es/places?view=all"])
+        let pizza = element("place-corner-pizza", in: app)
+        XCTAssertTrue(element("places-map", in: app).waitForExistence(timeout: 10))
+        scroll(to: pizza, in: app)
+        tap(pizza)
+        XCTAssertTrue(app.staticTexts["Get the square slice."].waitForExistence(timeout: 10))
+        XCTAssertTrue(element("place-open-in-maps", in: app).exists)
+        XCTAssertTrue(element("place-website", in: app).exists)
+        screenshot("Place", app)
+        // At its full height an iPhone's covers the screen it's over. An iPad's never does.
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
+        if !isPad {
+            app.buttons["Sheet Grabber"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)))
+        }
+        auditAccessibility("Place", in: app, behindSheet: isPad)
+        tap(app.buttons["Done"])
+
+        // This one has nothing but its name.
+        let bar = element("place-old-bar", in: app)
+        scroll(to: bar, in: app)
+        tap(bar)
+        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 10))
+        XCTAssertFalse(element("place-open-in-maps", in: app).exists)
+        XCTAssertFalse(element("place-website", in: app).exists)
+    }
+
+    /// The only pin is a little above the middle of the map, to leave room for its name.
+    @MainActor
+    func testAPinOpensItsPlace() {
+        let app = launchApp(environment: ["UI_TEST_OPEN_URL": "https://highforthis.com/places?neighborhood=bushwick&cuisine=pizza"])
+        tapTheOnlyPin(in: app)
+        XCTAssertTrue(element("place-open-in-maps", in: app).exists)
+    }
+
+    /// However close the map came, these would still be one pin.
+    @MainActor
+    func testAPinOfPlacesAtOneSpotOpensThemAll() {
+        let app = launchApp(environment: ["UI_TEST_OPEN_URL": "https://highforthis.com/places?neighborhood=williamsburg"])
+        tapTheOnlyPin(in: app)
+        XCTAssertFalse(element("place-open-in-maps", in: app).exists)
+        screenshot("Places at One Spot", app)
+        let sheet = element("place-sheet", in: app)
+        tap(sheet.descendants(matching: .any).matching(identifier: "place-noodle-room").firstMatch)
+        XCTAssertTrue(element("place-open-in-maps", in: app).waitForExistence(timeout: 10))
+        XCTAssertTrue(sheet.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "Noodle Room")).firstMatch.exists)
+    }
+
+    /// The history and the stats are tabs only where there's room for them.
+    @MainActor
+    func testHistoryAndStatsStayOpenAsAnIPadWindowNarrowsAndWidens() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("Only an iPad's windows change size") }
+        let app = launch()
+        // A window keeps its size from one launch to the next.
+        let full = CGRect(origin: .zero, size: XCUIScreen.main.screenshot().image.size)
+        let window = app.windows.firstMatch
+        func widen() {
+            if window.frame.maxX < full.maxX { dragCorner(of: window, in: app, to: CGPoint(x: full.maxX, y: full.maxY)) }
+            if window.frame.minX > 0 { dragCorner(of: window, in: app, isLeft: true, to: CGPoint(x: 0, y: full.maxY)) }
+        }
+        func narrow() {
+            dragCorner(of: window, in: app, to: CGPoint(x: 420, y: full.maxY - 100))
+        }
+        widen()
+        defer { widen() }
+        let show = app.buttons["show-history"]
+        let filter = app.buttons["year-filter"]
+        let subject = element("stats-subject", in: app)
+
+        select("History", in: app)
+        XCTAssertTrue(filter.waitForExistence(timeout: 10))
+        narrow()
+        guard window.frame.width < full.width - 100 else { throw XCTSkip("This iPad's apps are always the whole screen") }
+        XCTAssertTrue(filter.waitForExistence(timeout: 10))
+        screenshot("History Narrow", app)
+
+        // The stats over the history over the shows
+        tap(app.buttons["show-stats"])
+        XCTAssertTrue(subject.waitForExistence(timeout: 10))
+        widen()
+        XCTAssertEqual(window.frame.width, full.width, accuracy: 1)
+        XCTAssertTrue(subject.waitForExistence(timeout: 10))
+        screenshot("Stats Wide", app)
+        back(app)
+        XCTAssertTrue(filter.waitForExistence(timeout: 10))
+        back(app)
+        XCTAssertTrue(element("show-show-2025-0", in: app).waitForExistence(timeout: 10))
+        XCTAssertFalse(show.exists)
+
+        select("Stats", in: app)
+        XCTAssertTrue(subject.waitForExistence(timeout: 10))
+        narrow()
+        XCTAssertTrue(subject.waitForExistence(timeout: 10))
+        back(app)
+        XCTAssertTrue(filter.waitForExistence(timeout: 10))
+        back(app)
+        XCTAssertTrue(show.waitForExistence(timeout: 10))
+    }
+
+    /// Changes a window's size by one of its lower corners. The app's own frame has its size alone, not where it is.
+    @MainActor
+    private func dragCorner(of window: XCUIElement, in app: XCUIApplication, isLeft: Bool = false, to end: CGPoint) {
+        let frame = window.frame
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let corner = CGVector(dx: isLeft ? frame.minX + 12 : frame.maxX - 12, dy: frame.maxY - 12)
+        origin.withOffset(corner)
+            .press(
+                forDuration: 0.2, thenDragTo: origin.withOffset(CGVector(dx: end.x, dy: end.y)), withVelocity: .slow,
+                thenHoldForDuration: 0.3)
+        RunLoop.current.run(until: .now.addingTimeInterval(1.5))
+    }
+
+    @MainActor
+    private func tapTheOnlyPin(in app: XCUIApplication) {
+        let map = element("places-map", in: app)
+        XCTAssertTrue(map.waitForExistence(timeout: 10))
+        waitUntil("the pin opens") {
+            map.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: 0, dy: -8)).tap()
+            return app.buttons["Done"].waitForExistence(timeout: 2)
+        }
+    }
+
+    @MainActor
+    func testLinksToPlacesKeepTheKindAndForgetUnknownFilters() {
+        let drinks = launchApp(environment: ["UI_TEST_OPEN_URL": "https://highforthis.com/fr/places/drinks"])
+        XCTAssertTrue(drinks.buttons["Drinks"].waitForExistence(timeout: 10))
+        XCTAssertTrue(drinks.buttons["Drinks"].isSelected)
+
+        let eats = launchApp(
+            environment: ["UI_TEST_OPEN_URL": "https://highforthis.com/places/eats?cuisine=nope&neighborhood=williamsburg"])
+        XCTAssertTrue(eats.staticTexts["2 places"].waitForExistence(timeout: 10))
+        XCTAssertTrue(element("place-corner-pizza", in: eats).exists)
+        XCTAssertFalse(element("place-night-bar", in: eats).exists)
+    }
+
+    @MainActor
+    func testPlacesStayUsableAtAccessibilityTextSizesInTheDark() {
+        let app = launch(largeText: true, dark: true)
+        select("Places", in: app)
+        let pizza = element("cuisine-pizza", in: app)
+        scroll(to: pizza, in: app)
+        screenshot("Places Large Text", app)
+        for _ in 0..<4 where !pizza.isHittable { app.swipeUp(velocity: .slow) }
+        tap(pizza)
+        XCTAssertTrue(element("clear-filters", in: app).waitForExistence(timeout: 10))
+        screenshot("Pizza Large Text", app)
+    }
+
+    @MainActor
     func testReturningToATabDoesNotReopenADismissedLink() throws {
         let link = "https://highforthis.com/post/post-0"
         let app = launchApp(environment: ["UI_TEST_NEXT_URL": link], opening: try XCTUnwrap(URL(string: link)))
@@ -461,7 +648,7 @@ final class NavigationTests: XCTestCase {
     @MainActor
     func testARefreshedTitleReachesTheBar() {
         let app = launch(scenario: "renamed")
-        select("History", in: app)
+        openHistory(in: app)
         tap(element("show-show-2025-0", in: app))
         XCTAssertTrue(element("event-website", in: app).waitForExistence(timeout: 10))
         XCTAssertTrue(app.navigationBars["Evening Set 1"].waitForExistence(timeout: 10))
@@ -510,7 +697,7 @@ final class NavigationTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Recommended Shows"].waitForExistence(timeout: 10))
         auditAccessibility("Shows", in: app)
 
-        select("History", in: app)
+        openHistory(in: app)
         XCTAssertTrue(element("show-show-2025-0", in: app).waitForExistence(timeout: 10))
         auditAccessibility("History", in: app)
 
@@ -589,10 +776,29 @@ final class NavigationTests: XCTestCase {
         tap(button)
     }
 
+    /// Shows links to History on iPhone and in a narrow iPad window. A wider window has a History tab.
+    @MainActor
+    private func openHistory(in app: XCUIApplication) {
+        select("Shows", in: app)
+        let link = app.buttons["show-history"]
+        // What another tab's button opened over the shows is still there
+        for _ in 0..<4 where !link.waitForExistence(timeout: 2) && app.buttons["BackButton"].firstMatch.exists { back(app) }
+        if link.exists {
+            link.tap()
+        } else {
+            select("History", in: app)
+            // As is what the history opened in its own tab
+            for _ in 0..<4 where !app.buttons["year-filter"].waitForExistence(timeout: 2) && app.buttons["BackButton"].firstMatch.exists {
+                back(app)
+            }
+        }
+        XCTAssertTrue(app.buttons["year-filter"].waitForExistence(timeout: 10))
+    }
+
     /// History links to Stats on iPhone and in a narrow iPad window. A wider window has a Stats tab.
     @MainActor
     private func openStats(in app: XCUIApplication) {
-        select("History", in: app)
+        openHistory(in: app)
         let link = app.buttons["show-stats"]
         if link.waitForExistence(timeout: 3) {
             link.tap()

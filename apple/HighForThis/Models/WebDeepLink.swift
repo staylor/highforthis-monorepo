@@ -14,6 +14,8 @@ nonisolated enum WebDeepLink: Equatable, Sendable {
     case podcast
     case podcastEpisode(id: String)
     case videos(year: Int? = nil)
+    /// The places, or with `listed`, the list of those the filters leave.
+    case places(PlaceKind, PlaceFilters = PlaceFilters(), listed: Bool = false)
 
     private static let supportedHosts: Set<String> = ["highforthis.com", "www.highforthis.com"]
 
@@ -29,6 +31,18 @@ nonisolated enum WebDeepLink: Equatable, Sendable {
         var segments = components.path.split(separator: "/").map(String.init)
         if let first = segments.first, first != "en", AppLanguage.formats.keys.contains(first) {
             segments.removeFirst()
+        }
+
+        if segments.first == "places", segments.count <= 2 {
+            guard let kind = segments.count == 1 ? .all : PlaceKind(rawValue: segments[1]), segments.count == 1 || kind != .all else {
+                return nil
+            }
+            func parameter(_ name: String) -> String? {
+                components.queryItems?.first { $0.name == name }?.value.flatMap { $0.isEmpty ? nil : $0 }
+            }
+            let filters = PlaceFilters(cuisine: parameter("cuisine"), neighborhood: parameter("neighborhood"))
+            self = .places(kind, filters, listed: !filters.isEmpty || parameter("view") == "all")
+            return
         }
 
         switch segments.count {
