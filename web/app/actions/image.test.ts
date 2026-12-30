@@ -4,8 +4,6 @@ import { describe, it } from 'remix/test';
 import { videoPicture } from '#/ui/public/media.ts';
 
 import {
-  loadMap,
-  MAP_MAX_AGE,
   MAX_WAIT_MS,
   parseArtworkPath,
   parseCropPath,
@@ -87,6 +85,14 @@ describe('parseCropPath', () => {
     assert.equal(parseCropPath('/img/u/2024/03/a-640x0.avif'), '2024/03/a-640x0.avif');
     assert.equal(parseCropPath('/img/u/2024/03/a-640x0.WEBP'), '2024/03/a-640x0.WEBP');
     assert.equal(parseCropPath('/img/u/2024/03/a-640x0.AVIF'), '2024/03/a-640x0.AVIF');
+    assert.equal(
+      parseCropPath('/img/u/maps/shows/abc_123-xyz/desktop/light.avif'),
+      'maps/shows/abc_123-xyz/desktop/light.avif'
+    );
+    assert.equal(
+      parseCropPath('/img/u/maps/places/all/abc_123-xyz/phone/dark.avif'),
+      'maps/places/all/abc_123-xyz/phone/dark.avif'
+    );
     for (const shape of ['wide-1.78', 'upright']) {
       const posterPath = `posters/v1/nfwphs2wlBQ/${shape}/maxresdefault-1797531467`;
       const { src, srcset } = videoPicture({ posterPath, thumbnails: [] });
@@ -232,27 +238,5 @@ describe('stored pictures', () => {
     }
     t.mock.method(globalThis, 'fetch', async () => new Response('down', { status: 503 }));
     await assert.rejects(loadCrop('2026/12/down-test.webp'), /503/);
-  });
-});
-
-describe('loadMap', () => {
-  it('keeps a picture for a few minutes, as the next map is saved over it', async (t) => {
-    const timers = t.useFakeTimers();
-    let map = 1;
-    const fetched = t.mock.method(
-      globalThis,
-      'fetch',
-      async () => new Response(new Uint8Array([map]), { headers: { 'content-type': 'image/avif' } })
-    );
-    const drawn = async () => (await loadMap('shows', 'phone', 'dark'))?.bytes[0];
-    assert.equal(await drawn(), 1);
-    map = 2;
-    assert.equal(await drawn(), 1);
-    timers.advance(MAP_MAX_AGE * 1000);
-    assert.equal(await drawn(), 2);
-    assert.deepEqual(
-      fetched.mock.calls.map((call) => call.arguments[0]),
-      Array(2).fill('https://storage.googleapis.com/wonderboymusic/maps/shows/phone/dark.avif')
-    );
   });
 });

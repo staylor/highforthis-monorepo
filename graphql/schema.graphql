@@ -435,6 +435,11 @@ type Listing {
   url: String
 }
 
+type MapPreview {
+  drawing: String!
+  path: String!
+}
+
 type MediaCropSetting {
   height: Int
   name: String!
@@ -632,6 +637,7 @@ type Query {
   cuisines(after: String, first: Int, search: String): CuisineConnection
   establishment(id: String!): Establishment
   establishments(after: String, first: Int, search: String, type: EstablishmentType): EstablishmentConnection
+  mapPreview(map: SiteMap!): MapPreview
   media(id: String): MediaUpload
   mediaSettings: MediaSettings!
   neighborhood(id: String!): Neighborhood
@@ -760,6 +766,13 @@ type ShowTotals {
   firstLocalDate: String
   shows: Int!
   venues: Int!
+}
+
+enum SiteMap {
+  PLACES
+  PLACES_DRINKS
+  PLACES_EATS
+  SHOWS
 }
 
 type SiteSettings {

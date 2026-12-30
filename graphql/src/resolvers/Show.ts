@@ -31,6 +31,7 @@ import {
   showVenue,
   venues,
 } from '#/database/tables.ts';
+import { refreshShowsMap } from '#/jobs/shows-map.ts';
 import { resolveSchedule, type Schedule } from '#/show-schedule.ts';
 import type { Resolvers } from '#types/graphql.ts';
 
@@ -349,6 +350,7 @@ const resolvers = {
         };
       });
       fillAppleMusicLater(newArtists);
+      refreshShowsMap();
       return result;
     },
 
@@ -359,6 +361,7 @@ const resolvers = {
         await tx.create(shows, { ...data, id, ...scheduleColumns(schedule), venueId: venue });
         await addList(tx, showArtists, { showId: id }, 'artistId', artistIds);
       });
+      refreshShowsMap();
       return db.find(shows, id, { with: showIncludes });
     },
 
@@ -369,7 +372,7 @@ const resolvers = {
 
       // A lineup that can't be saved, such as one with an artist deleted since, leaves the show
       // as it was rather than without its artists
-      return updateRow(() =>
+      const updated = await updateRow(() =>
         db.transaction(async (tx) => {
           if (artistIds !== undefined) {
             await replaceList(tx, showArtists, { showId: id }, 'artistId', artistIds);
@@ -403,10 +406,14 @@ const resolvers = {
           return tx.find(shows, id, { with: showIncludes });
         })
       );
+      refreshShowsMap();
+      return updated;
     },
 
     async removeShow(_, { ids }) {
-      return removeRows(shows, ids);
+      const removed = await removeRows(shows, ids);
+      if (removed) refreshShowsMap();
+      return removed;
     },
   },
 } satisfies Resolvers;

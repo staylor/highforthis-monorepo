@@ -3,6 +3,7 @@ import Artist from '#/schema/Artist.ts';
 import EditorState from '#/schema/EditorState.ts';
 import Establishment from '#/schema/Establishment.ts';
 import Listing from '#/schema/Listing.ts';
+import MapPreview from '#/schema/MapPreview.ts';
 import Media from '#/schema/Media.ts';
 import Podcast from '#/schema/Podcast.ts';
 import Post from '#/schema/Post.ts';
@@ -20,6 +21,7 @@ const modules = [
   EditorState,
   Establishment,
   Listing,
+  MapPreview,
   Media,
   Podcast,
   Post,

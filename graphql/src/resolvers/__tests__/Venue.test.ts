@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 
 import db from '#/database/db.ts';
 import { mediaUploads, shows, venueFeaturedMedia, venues } from '#/database/tables.ts';
+import { refreshShowsMap } from '#/jobs/shows-map.ts';
 import { prepareVenueMaps } from '#/jobs/venue-maps.ts';
 
 import resolvers from '../Venue.ts';
@@ -19,6 +20,7 @@ vi.mock('#/geocode.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#/geocode.ts')>()),
   geocodePlace,
 }));
+vi.mock('#/jobs/shows-map.ts', () => ({ refreshShowsMap: vi.fn() }));
 vi.mock('#/jobs/venue-maps.ts', () => ({ prepareVenueMaps: vi.fn(), mapPreviewPath: vi.fn() }));
 
 function venue(fields: Partial<Venue>) {
@@ -77,6 +79,7 @@ describe('saved venues', () => {
 
   beforeEach(async () => {
     vi.mocked(prepareVenueMaps).mockReset();
+    vi.mocked(refreshShowsMap).mockReset();
     geocodePlace.mockReset().mockResolvedValue(null);
     await db.exec('delete from "Show"');
     await db.exec('delete from "Venue"');
@@ -109,6 +112,7 @@ describe('saved venues', () => {
 
       expect(saved).toMatchObject({ ...ADDRESS, ...COORDINATES, postalCode: '11222' });
       expect(prepareVenueMaps).toHaveBeenCalledWith('venue-1');
+      expect(refreshShowsMap).toHaveBeenCalledOnce();
     });
 
     it('keeps the coordinates a venue has', async () => {

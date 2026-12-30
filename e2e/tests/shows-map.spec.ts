@@ -59,7 +59,7 @@ test('has the preview for the width of the page, unscaled and in the middle of i
 
 test('loads the interactive shows map when only its preview fails', async ({ page, upcoming }) => {
   await stubMap(page);
-  await page.route('**/maps/shows/**', (route) => route.fulfill({ status: 503 }));
+  await page.route('**/img/u/maps/shows/**', (route) => route.fulfill({ status: 503 }));
   await page.goto('/shows/map');
   await expect(page.getByRole('region', { name: 'Map of the shows' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Zoom in' })).toBeVisible();
@@ -125,8 +125,8 @@ test('keeps the preview when MapLibre fails, and lists the venues when the previ
   await expect(page.locator('.maplibregl-map')).toHaveCount(0);
   await expect(preview).toBeVisible();
 
-  await page.unroute('**/maps/shows/*/*');
-  await page.route('**/maps/shows/**', (route) =>
+  await page.unroute('**/img/u/maps/shows/*/*/*');
+  await page.route('**/img/u/maps/shows/**', (route) =>
     route.fulfill({ status: 503, body: 'Map unavailable' })
   );
   await page.goto('/shows/map');

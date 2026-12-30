@@ -476,6 +476,12 @@ export type Listing = {
   url?: Maybe<Scalars['String']['output']>;
 };
 
+export type MapPreview = {
+  __typename?: 'MapPreview';
+  drawing: Scalars['String']['output'];
+  path: Scalars['String']['output'];
+};
+
 export type MediaCropSetting = {
   __typename?: 'MediaCropSetting';
   height?: Maybe<Scalars['Int']['output']>;
@@ -893,6 +899,7 @@ export type Query = {
   cuisines?: Maybe<CuisineConnection>;
   establishment?: Maybe<Establishment>;
   establishments?: Maybe<EstablishmentConnection>;
+  mapPreview?: Maybe<MapPreview>;
   media?: Maybe<MediaUpload>;
   mediaSettings: MediaSettings;
   neighborhood?: Maybe<Neighborhood>;
@@ -960,6 +967,11 @@ export type QueryEstablishmentsArgs = {
   first?: InputMaybe<Scalars['Int']['input']>;
   search?: InputMaybe<Scalars['String']['input']>;
   type?: InputMaybe<EstablishmentType>;
+};
+
+
+export type QueryMapPreviewArgs = {
+  map: SiteMap;
 };
 
 
@@ -1238,6 +1250,14 @@ export type ShowTotals = {
   venues: Scalars['Int']['output'];
 };
 
+export const SiteMap = {
+  Places: 'PLACES',
+  PlacesDrinks: 'PLACES_DRINKS',
+  PlacesEats: 'PLACES_EATS',
+  Shows: 'SHOWS'
+} as const;
+
+export type SiteMap = typeof SiteMap[keyof typeof SiteMap];
 export type SiteSettings = {
   __typename?: 'SiteSettings';
   copyrightText?: Maybe<Scalars['String']['output']>;

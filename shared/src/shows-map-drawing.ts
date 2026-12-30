@@ -22,9 +22,6 @@ type Style = SVGMapRendererOptions['style'];
 const SOURCE = 'venues';
 const FETCH_TIMEOUT_MS = 10_000;
 
-/** Raise it when the drawing changes, so that the saved pictures are drawn again. */
-export const SHOWS_MAP_VERSION = 1;
-
 /** The pins there are at a zoom, put together as MapLibre does it: by the same code */
 export function clustersAt(pins: readonly ShowsMapPin[], zoom: number) {
   const clusters = new Supercluster({

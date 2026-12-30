@@ -1,21 +1,30 @@
-import { createHash } from 'node:crypto';
-
-import type { File } from '@google-cloud/storage';
 import { eq, gte } from 'remix/data-table';
 
 import {
+  mapDrawing,
+  mapPreviewFolder,
   placesMapSnapshot,
   showsMapSnapshot,
   type ShowsMapSnapshot,
 } from '@highforthis/shared/areas';
-import { PLACES_MAPS, SHOWS_MAP_FRAMES, type PlacesMap } from '@highforthis/shared/shows-map';
-import { drawShowsMaps, SHOWS_MAP_VERSION } from '@highforthis/shared/shows-map-drawing';
+import {
+  PLACES_MAPS,
+  SHOWS_MAP_FRAMES,
+  type PlacesMap,
+  type SiteMapId,
+} from '@highforthis/shared/shows-map';
+import { drawShowsMaps } from '@highforthis/shared/shows-map-drawing';
 import { calendarDate } from '@highforthis/shared/time';
 
 import db from '#/database/db.ts';
-import { establishments, shows, venues } from '#/database/tables.ts';
+import { establishments, mapPreviews, shows, venues } from '#/database/tables.ts';
 import logger from '#/logger.ts';
-import { getBucket } from '#/uploads/adapter.ts';
+import { getBucket, publishesPictures, savePicture } from '#/uploads/adapter.ts';
+
+const THEMES = ['light', 'dark'] as const;
+
+/** Keep superseded preview folders this long so pages rendered just before still load. */
+export const PRUNE_AFTER_MS = 15 * 60_000;
 
 /** The venues with shows coming up, in the order the site's map has them: the soonest first */
 async function venuesWithShows() {
@@ -41,70 +50,110 @@ async function venuesWithShows() {
   }));
 }
 
-/** The map that a saved picture is of, or nothing when it isn't there */
-async function drawingIn(file: File) {
+interface SavedPreview {
+  drawing: string;
+  path: string;
+  updatedAt: number;
+}
+
+// The drawing last confirmed for each map in this process, or null when it has no pins
+const saved = new Map<SiteMapId, SavedPreview | null>();
+// The drawing for which superseded bucket folders have already been pruned
+const pruned = new Map<SiteMapId, string>();
+
+async function pruneOldDrawings(id: SiteMapId, keepPath: string, signal?: AbortSignal) {
+  if (signal?.aborted) return false;
   try {
-    const [{ metadata }] = await file.getMetadata();
-    return metadata?.drawing;
+    const bucket = await getBucket();
+    const [files] = await bucket.getFiles({ prefix: `maps/${id}/` });
+    const stale = files.filter((file) => !file.name.startsWith(`${keepPath}/`));
+    if (stale.length > 0 && !signal?.aborted) {
+      await Promise.all(stale.map((file) => file.delete({ ignoreNotFound: true })));
+    }
+    return !signal?.aborted;
   } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 404) return undefined;
-    throw error;
+    if (!signal?.aborted) {
+      logger.warn({ err: error, map: id }, "Could not remove old map's pictures");
+    }
+    return false;
   }
 }
 
-// The map that each folder's saved pictures are of, once this server has looked
-const saved = new Map<string, string>();
+async function pruneIfDue(id: SiteMapId, current: SavedPreview, signal?: AbortSignal) {
+  if (pruned.get(id) === current.drawing || Date.now() - current.updatedAt < PRUNE_AFTER_MS) {
+    return;
+  }
+  if (await pruneOldDrawings(id, current.path, signal)) {
+    pruned.set(id, current.drawing);
+  }
+}
 
 /**
- * Draws the pictures that a map starts with, and saves them over the last ones in its folder, if the
- * map has changed. Nothing is drawn, and the last ones stay, when there's nothing to put on it.
+ * Draws the pictures that a map starts with, saves them under an immutable folder for their
+ * drawing, and records them in `MapPreview`. Clears the row when there are no pins to put on it.
  */
 async function prepareMap(
-  folder: string,
+  id: SiteMapId,
   snapshot: ShowsMapSnapshot | undefined,
-  signal: AbortSignal
+  signal?: AbortSignal
 ) {
-  if (!snapshot || signal.aborted) return;
-  const drawing = createHash('sha256')
-    .update(JSON.stringify([SHOWS_MAP_VERSION, snapshot]))
-    .digest('base64url');
-  if (drawing === saved.get(folder)) return;
+  if (signal?.aborted) return;
+  if (!snapshot) {
+    if (saved.get(id) === null) return;
+    await db.deleteMany(mapPreviews, { where: { id } });
+    saved.set(id, null);
+    pruned.delete(id);
+    return;
+  }
+
+  const drawing = mapDrawing(snapshot);
+  const path = mapPreviewFolder(id, drawing);
+  const cached = saved.get(id);
+  if (cached?.drawing === drawing) {
+    await pruneIfDue(id, cached, signal);
+    return;
+  }
+
+  const existing = await db.find(mapPreviews, id);
+  if (signal?.aborted) return;
 
   const bucket = await getBucket();
-  // The site has the pictures at the same addresses (web/app/routes.ts)
-  const fileOf = (frame: string, theme: string) => bucket.file(`${folder}/${frame}/${theme}.avif`);
-  const drawings = await Promise.all(
+  const fileOf = (frame: string, theme: string) => bucket.file(`${path}/${frame}/${theme}.avif`);
+  const exists = await Promise.all(
     SHOWS_MAP_FRAMES.flatMap((frame) =>
-      ['light', 'dark'].map((theme) => drawingIn(fileOf(frame, theme)))
+      THEMES.map(async (theme) => (await fileOf(frame, theme).exists())[0])
     )
   );
-  if (signal.aborted) return;
-  if (drawings.some((each) => each !== drawing)) {
+  if (signal?.aborted) return;
+
+  if (exists.some((ok) => !ok)) {
     const pictures = await drawShowsMaps(snapshot, signal);
+    if (signal?.aborted) return;
     await Promise.all(
       pictures.map(({ frame, theme, avif }) =>
-        fileOf(frame, theme).save(avif, {
-          resumable: false,
-          metadata: {
-            contentType: 'image/avif',
-            // The next map takes its place, and the site keeps it for a few minutes itself
-            cacheControl: 'no-cache',
-            metadata: { drawing },
-          },
-        })
+        savePicture(fileOf(frame, theme), Buffer.from(avif), 'image/avif')
       )
     );
-    logger.info({ map: folder, pins: snapshot.pins.length }, "Saved a map's pictures");
+    logger.info({ map: id, path, pins: snapshot.pins.length }, "Saved a map's pictures");
   }
-  saved.set(folder, drawing);
-}
+  if (signal?.aborted) return;
 
-/**
- * The shows map's pictures. The map changes with the shows and venues in the admin, or because the
- * day of a show is over.
- */
-export const prepareShowsMap = async (signal: AbortSignal) =>
-  prepareMap('maps/shows', showsMapSnapshot(await venuesWithShows()), signal);
+  let updatedAt = existing?.updatedAt ? new Date(existing.updatedAt).getTime() : Date.now();
+  if (existing?.drawing !== drawing || existing.path !== path) {
+    const now = new Date();
+    await db
+      .query(mapPreviews)
+      .upsert(
+        { id, drawing, path, updatedAt: now },
+        { conflictTarget: ['id'], update: { drawing, path, updatedAt: now } }
+      );
+    updatedAt = now.getTime();
+    pruned.delete(id);
+  }
+  const current = { drawing, path, updatedAt };
+  saved.set(id, current);
+  await pruneIfDue(id, current, signal);
+}
 
 /** The establishments each of the places' maps has */
 const ON_PLACES_MAP = {
@@ -113,8 +162,11 @@ const ON_PLACES_MAP = {
   drinks: ({ type }) => type === 'BAR',
 } satisfies Record<PlacesMap, (establishment: { type: string }) => boolean>;
 
-/** The pictures of the places' maps, which change with the restaurants and bars in the admin */
-export async function preparePlacesMaps(signal: AbortSignal) {
+async function updateShowsMap(signal?: AbortSignal) {
+  await prepareMap('shows', showsMapSnapshot(await venuesWithShows()), signal);
+}
+
+async function updatePlacesMaps(signal?: AbortSignal) {
   // In the order the site's maps have them
   const rows = await db
     .query(establishments)
@@ -126,14 +178,89 @@ export async function preparePlacesMaps(signal: AbortSignal) {
   // One at a time: each drawing takes hundreds of megabytes. Keep going when one fails so a bad
   // drawing doesn't starve the rest.
   for (const map of PLACES_MAPS) {
-    if (signal.aborted) return;
-    const folder = `maps/places/${map}`;
+    if (signal?.aborted) return;
+    const id: SiteMapId = `places/${map}`;
     const onMap = places.filter(ON_PLACES_MAP[map]);
     try {
-      await prepareMap(folder, placesMapSnapshot(onMap), signal);
+      await prepareMap(id, placesMapSnapshot(onMap), signal);
     } catch (error) {
-      if (signal.aborted) return;
-      logger.error({ err: error, map: folder }, "Could not prepare a map's pictures");
+      if (signal?.aborted) return;
+      logger.error({ err: error, map: id }, "Could not prepare a map's pictures");
     }
   }
 }
+
+type Target = 'shows' | 'places';
+
+let shutdownSignal: AbortSignal | undefined;
+// One map drawing at a time across both scheduled ticks and mutation-triggered refreshes
+let queue: Promise<void> = Promise.resolve();
+const pendingRefresh = new Set<Target>();
+let draining: Promise<void> | undefined;
+
+/** Connects mutation-triggered refreshes to the server's shutdown signal. */
+export function setMapsAbortSignal(signal: AbortSignal) {
+  shutdownSignal = signal;
+}
+
+/** The map work the server waits for on shutdown. */
+export async function pendingMaps(): Promise<void> {
+  await Promise.all([queue, draining]);
+}
+
+function serialized<T>(work: () => Promise<T>): Promise<T> {
+  const next = queue.then(work);
+  queue = next.then(
+    () => undefined,
+    () => undefined
+  );
+  return next;
+}
+
+function scheduleRefresh(target: Target) {
+  if (!publishesPictures() || shutdownSignal?.aborted) return;
+  pendingRefresh.add(target);
+  if (draining) return;
+  draining = (async () => {
+    try {
+      while (pendingRefresh.size > 0) {
+        const signal = shutdownSignal;
+        if (signal?.aborted) {
+          pendingRefresh.clear();
+          return;
+        }
+        const next: Target = pendingRefresh.has('shows') ? 'shows' : 'places';
+        pendingRefresh.delete(next);
+        try {
+          await serialized(() =>
+            next === 'shows' ? updateShowsMap(signal) : updatePlacesMaps(signal)
+          );
+        } catch (error) {
+          if (signal?.aborted) return;
+          logger.error(
+            { err: error, job: next === 'shows' ? 'shows-map' : 'places-maps' },
+            'Scheduled job failed'
+          );
+        }
+      }
+    } finally {
+      draining = undefined;
+    }
+  })();
+}
+
+/**
+ * The shows map's pictures. The map changes with the shows and venues in the admin, or because the
+ * day of a show is over.
+ */
+export const prepareShowsMap = (signal?: AbortSignal) => serialized(() => updateShowsMap(signal));
+
+/** The pictures of the places' maps, which change with the restaurants and bars in the admin */
+export const preparePlacesMaps = (signal?: AbortSignal) =>
+  serialized(() => updatePlacesMaps(signal));
+
+/** Redraws the shows' map in the background after a show or venue change. */
+export const refreshShowsMap = () => scheduleRefresh('shows');
+
+/** Redraws the places' maps in the background after an establishment change. */
+export const refreshPlacesMaps = () => scheduleRefresh('places');

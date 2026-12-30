@@ -57,8 +57,10 @@ const { db, showsQuery, searchQuery, tx } = vi.hoisted(() => ({
   },
 }));
 const fillAppleMusicLater = vi.hoisted(() => vi.fn());
+const refreshShowsMap = vi.hoisted(() => vi.fn());
 
 vi.mock('#/database/db.ts', () => ({ default: db }));
+vi.mock('#/jobs/shows-map.ts', () => ({ refreshShowsMap }));
 vi.mock('../utils/appleMusicData.ts', () => ({ fillAppleMusicLater }));
 
 /** Resets the mocks, with the shows query and the queries a search makes each answering itself */
@@ -128,6 +130,7 @@ describe('bulkCreateShows', () => {
       .map(([, artist]) => artist);
     expect(added.map(({ name }) => name)).toEqual(['Goose', 'Geese']);
     expect(fillAppleMusicLater).toHaveBeenCalledExactlyOnceWith(added.map(({ id }) => id));
+    expect(refreshShowsMap).toHaveBeenCalledOnce();
     expect(tx.createMany).toHaveBeenCalledWith(showArtistsTable, [
       expect.objectContaining({ artistId: 'artist-phish', position: 0 }),
       expect.objectContaining({ artistId: added[0].id, position: 1 }),
@@ -228,6 +231,7 @@ describe('bulkCreateShows', () => {
       'Transaction failed'
     );
     expect(fillAppleMusicLater).not.toHaveBeenCalled();
+    expect(refreshShowsMap).not.toHaveBeenCalled();
   });
 });
 
@@ -248,6 +252,7 @@ describe('updateShow', () => {
       expect.anything()
     );
     expect(tx.deleteMany).not.toHaveBeenCalled();
+    expect(refreshShowsMap).toHaveBeenCalledOnce();
   });
 
   it('clears the fields the edit form sends as null', async () => {

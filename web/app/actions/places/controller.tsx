@@ -18,7 +18,10 @@ const prefetch = [prefetchRootData()];
 /** One of the places' pages: all of them, or one kind. */
 async function renderPlaces(context: AppContext, map: PlacesMap) {
   const { t, locale, pages } = context;
-  const [places, root] = await Promise.all([placesOn(context.gql, map), loadRootData(context)]);
+  const [{ places, preview }, root] = await Promise.all([
+    placesOn(context.gql, map),
+    loadRootData(context),
+  ]);
   const site = siteUrl(context, root);
   const [title, description, path] = {
     all: [t('nav.places'), t('places.description'), pages.places.index.href()],
@@ -26,7 +29,7 @@ async function renderPlaces(context: AppContext, map: PlacesMap) {
     drinks: [t('nav.drinks'), t('places.drinksDescription'), pages.places.drinks.href()],
   }[map];
   const filters = parseFilters(places, context.url.searchParams);
-  const { pictures } = placesShown(places, filters, map);
+  const { pictures } = placesShown(places, filters, preview);
   const theme = readerMapTheme(context.request);
   return renderPage(
     context,
@@ -34,6 +37,7 @@ async function renderPlaces(context: AppContext, map: PlacesMap) {
       map={map}
       places={places}
       filters={filters}
+      pictures={pictures}
       dark={theme === 'dark'}
       android={isAndroid(context.request)}
     />,

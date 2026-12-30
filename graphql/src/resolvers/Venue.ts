@@ -15,6 +15,7 @@ import {
   venues,
 } from '#/database/tables.ts';
 import { ADDRESS_FIELDS, geocodePlace } from '#/geocode.ts';
+import { refreshShowsMap } from '#/jobs/shows-map.ts';
 import { mapPreviewPath, prepareVenueMaps } from '#/jobs/venue-maps.ts';
 import type { Resolvers } from '#types/graphql.ts';
 
@@ -149,6 +150,7 @@ const resolvers = {
         saved = await db.find(venues, id, withMedia);
       }
       void prepareVenueMaps(id);
+      refreshShowsMap();
       return saved;
     },
 

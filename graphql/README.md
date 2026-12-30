@@ -121,11 +121,13 @@ GraphQL answers null for a venue without a preview, or whose preview is of somew
 
 ## The shows' and places' maps
 
-The site's map of the shows starts with a picture of it, for each of four widths of the page in light and dark. In production, `src/jobs/shows-map.ts` looks every five minutes, and as the server starts, at which venues have shows coming up. When that's another map than the saved one, it draws the eight pictures again and saves them over the last ones, at `maps/shows/<frame>/<theme>.avif` in the uploads bucket. Each file's metadata has a hash of the map it's of, so a restarted server knows what's there. That covers the admin's changes, days that go by and failures. Development and tests never write to the bucket.
+The site's map of the shows starts with a picture of it, for each of four widths of the page in light and dark. In production, `src/jobs/shows-map.ts` runs as the server starts, every five minutes, and right after any show, venue or establishment save or delete (serialized and coalesced so only one map draws at a time). When a map's snapshot hash changes, it draws the eight AVIF pictures into an immutable folder at `maps/shows/<drawing>/<frame>/<theme>.avif` in the uploads bucket, records the drawing and folder in `MapPreview`, and removes superseded folders after 15 minutes so pages rendered just before still load. Development and tests never write to the bucket.
 
-The maps of the restaurants and bars are made the same way, after the shows': all of them, the restaurants and the bars, at `maps/places/<all, eats or drinks>/<frame>/<theme>.avif`.
+The maps of the restaurants and bars are made the same way: all of them, the restaurants and the bars, at `maps/places/<all, eats or drinks>/<drawing>/<frame>/<theme>.avif`.
 
-They're drawn in a process of their own, as drawing takes hundreds of megabytes that a process keeps. Raise `SHOWS_MAP_VERSION` in `shared/src/shows-map-drawing.ts` when changing how they're drawn.
+GraphQL serves each saved preview from `mapPreview(map: SiteMap!)`, and the [site](../web/README.md) compares its drawing hash with the live pins so an out-of-date preview is never shown while a new one is being drawn.
+
+They're drawn in a process of their own, as drawing takes hundreds of megabytes that a process keeps. Raise `SHOWS_MAP_VERSION` in `shared/src/areas.ts` when changing how they're drawn.
 
 ## Video posters
 

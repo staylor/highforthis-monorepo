@@ -518,6 +518,12 @@ export type Listing = {
   url?: Maybe<Scalars['String']['output']>;
 };
 
+export type MapPreview = {
+  __typename?: 'MapPreview';
+  drawing: Scalars['String']['output'];
+  path: Scalars['String']['output'];
+};
+
 export type MediaCropSetting = {
   __typename?: 'MediaCropSetting';
   height?: Maybe<Scalars['Int']['output']>;
@@ -896,6 +902,7 @@ export type Query = {
   cuisines?: Maybe<CuisineConnection>;
   establishment?: Maybe<Establishment>;
   establishments?: Maybe<EstablishmentConnection>;
+  mapPreview?: Maybe<MapPreview>;
   media?: Maybe<MediaUpload>;
   mediaSettings: MediaSettings;
   neighborhood?: Maybe<Neighborhood>;
@@ -956,6 +963,10 @@ export type QueryEstablishmentsArgs = {
   first?: InputMaybe<Scalars['Int']['input']>;
   search?: InputMaybe<Scalars['String']['input']>;
   type?: InputMaybe<EstablishmentType>;
+};
+
+export type QueryMapPreviewArgs = {
+  map: SiteMap;
 };
 
 export type QueryMediaArgs = {
@@ -1207,6 +1218,13 @@ export type ShowTotals = {
   shows: Scalars['Int']['output'];
   venues: Scalars['Int']['output'];
 };
+
+export enum SiteMap {
+  Places = 'PLACES',
+  PlacesDrinks = 'PLACES_DRINKS',
+  PlacesEats = 'PLACES_EATS',
+  Shows = 'SHOWS',
+}
 
 export type SiteSettings = {
   __typename?: 'SiteSettings';
@@ -1633,6 +1651,7 @@ export type ResolversTypes = {
   ListNode: ResolverTypeWrapper<EditorNodeData>;
   ListType: ListType;
   Listing: ResolverTypeWrapper<Omit<Listing, 'show'> & { show?: Maybe<ResolversTypes['Show']> }>;
+  MapPreview: ResolverTypeWrapper<MapPreview>;
   MediaCropSetting: ResolverTypeWrapper<MediaCropSetting>;
   MediaCropSettingInput: MediaCropSettingInput;
   MediaSettings: ResolverTypeWrapper<MediaSettingsSource>;
@@ -1672,6 +1691,7 @@ export type ResolversTypes = {
     Omit<ShowStat, 'entity'> & { entity: ResolversTypes['ShowEntity'] }
   >;
   ShowTotals: ResolverTypeWrapper<ShowTotals>;
+  SiteMap: SiteMap;
   SiteSettings: ResolverTypeWrapper<SiteSettingsSource>;
   SiteSettingsInput: SiteSettingsInput;
   String: ResolverTypeWrapper<Scalars['String']['output']>;
@@ -1767,6 +1787,7 @@ export type ResolversParentTypes = {
   ListItemNode: EditorNodeData;
   ListNode: EditorNodeData;
   Listing: Omit<Listing, 'show'> & { show?: Maybe<ResolversParentTypes['Show']> };
+  MapPreview: MapPreview;
   MediaCropSetting: MediaCropSetting;
   MediaCropSettingInput: MediaCropSettingInput;
   MediaSettings: MediaSettingsSource;
@@ -2247,6 +2268,14 @@ export type ListingResolvers<
   url?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
 };
 
+export type MapPreviewResolvers<
+  ContextType = AppContext,
+  ParentType extends ResolversParentTypes['MapPreview'] = ResolversParentTypes['MapPreview'],
+> = {
+  drawing?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  path?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+};
+
 export type MediaCropSettingResolvers<
   ContextType = AppContext,
   ParentType extends ResolversParentTypes['MediaCropSetting'] =
@@ -2696,6 +2725,12 @@ export type QueryResolvers<
     ParentType,
     ContextType,
     Partial<QueryEstablishmentsArgs>
+  >;
+  mapPreview?: Resolver<
+    Maybe<ResolversTypes['MapPreview']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryMapPreviewArgs, 'map'>
   >;
   media?: Resolver<
     Maybe<ResolversTypes['MediaUpload']>,
@@ -3151,6 +3186,7 @@ export type Resolvers<ContextType = AppContext> = {
   ListItemNode?: ListItemNodeResolvers<ContextType>;
   ListNode?: ListNodeResolvers<ContextType>;
   Listing?: ListingResolvers<ContextType>;
+  MapPreview?: MapPreviewResolvers<ContextType>;
   MediaCropSetting?: MediaCropSettingResolvers<ContextType>;
   MediaSettings?: MediaSettingsResolvers<ContextType>;
   MediaUpload?: MediaUploadResolvers<ContextType>;

@@ -2,8 +2,19 @@
 import * as assert from 'remix/assert';
 import { describe, it, type TestContext } from 'remix/test';
 
-import { viewOf } from '@highforthis/shared/areas';
-import { PLACES_MAPS, SHOWS_MAP_FRAMES, showsMapFrames } from '@highforthis/shared/shows-map';
+import {
+  mapDrawing,
+  mapPreviewFolder,
+  placesMapSnapshot,
+  showsMapSnapshot,
+  viewOf,
+} from '@highforthis/shared/areas';
+import {
+  PLACES_MAPS,
+  SHOWS_MAP_FRAMES,
+  showsMapFrames,
+  type PlacesMap,
+} from '@highforthis/shared/shows-map';
 import { calendarDate } from '@highforthis/shared/time';
 
 import {
@@ -1473,7 +1484,15 @@ describe('the map', () => {
     const edge = show(...args);
     return { ...edge, node: { ...edge.node, venue } };
   };
+  const showsDrawing = mapDrawing(
+    showsMapSnapshot([
+      { ...sphere, shows: [1] },
+      { ...ballroom, shows: [1, 2] },
+    ])!
+  );
+  const showsPreviewPath = mapPreviewFolder('shows', showsDrawing);
   const ShowsMap = {
+    mapPreview: { drawing: showsDrawing, path: showsPreviewPath },
     shows: {
       edges: [
         at(sphere, 's1', { localDate: '2030-09-02' }, [spoon]),
@@ -1503,21 +1522,25 @@ describe('the map', () => {
     assert.match(link(html, '/venue/sphere') ?? '', /Sphere/);
     // A button for each area, the static preview picture, and what the browser draws the map with
     assert.match(textOf(html), /New York \(2\) Las Vegas \(1\)/);
-    assert.match(html, /<img [^>]*src="\/maps\/shows\/desktop\/light\.avif"/);
+    assert.ok(html.includes(`src="/img/u/${showsPreviewPath}/desktop/light.avif"`));
     // Each screen has its own frame's picture, and is sent no other ahead
     const frames = Object.entries(showsMapFrames).map(([frame, { media }]) => [
       frame,
       media.replaceAll('<', '&lt;').replaceAll('>', '&gt;'),
     ]);
+    const prefix = `/img/u/${showsPreviewPath}/`;
     const sources = html.matchAll(
-      /<source media="([^"]+)" srcset="\/maps\/shows\/(\w+)\/light\.avif 2x"/g
+      new RegExp(`<source media="([^"]+)" srcset="${prefix}(\\w+)/light\\.avif 2x"`, 'g')
     );
     assert.deepEqual(
       Array.from(sources, ([, media, frame]) => [frame, media]),
       frames
     );
     const preloads = html.matchAll(
-      /<link rel="preload" as="image" href="\/maps\/shows\/(\w+)\/light\.avif[^>]* media="([^"]+)"/g
+      new RegExp(
+        `<link rel="preload" as="image" href="${prefix}(\\w+)/light\\.avif[^>]* media="([^"]+)"`,
+        'g'
+      )
     );
     assert.deepEqual(
       Array.from(preloads, ([, frame, media]) => [frame, media]),
@@ -1555,35 +1578,49 @@ describe('the map', () => {
     stubGraphQL(t, { App, ShowsMap });
     const path = routes.shows.map.href();
     const light = (await page(path)).html;
-    assert.match(light, /rel="preload" as="image" href="\/maps\/shows\/phone\/light\.avif"/);
-    assert.match(light, /<img [^>]*src="\/maps\/shows\/desktop\/light\.avif"/);
+    assert.ok(
+      light.includes(`rel="preload" as="image" href="/img/u/${showsPreviewPath}/phone/light.avif"`)
+    );
+    assert.ok(light.includes(`src="/img/u/${showsPreviewPath}/desktop/light.avif"`));
 
     const dark = await router.fetch(
       new Request(new URL(path, origin), { headers: { cookie: 'darkMode=1' } })
     );
     const darkHtml = await dark.text();
-    assert.match(darkHtml, /rel="preload" as="image" href="\/maps\/shows\/phone\/dark\.avif"/);
-    assert.match(darkHtml, /<img [^>]*src="\/maps\/shows\/desktop\/dark\.avif"/);
+    assert.ok(
+      darkHtml.includes(
+        `rel="preload" as="image" href="/img/u/${showsPreviewPath}/phone/dark.avif"`
+      )
+    );
+    assert.ok(darkHtml.includes(`src="/img/u/${showsPreviewPath}/desktop/dark.avif"`));
   });
 
-  it("sends the map's stored pictures, for as long as they're likely to be of the shows", async (t) => {
+  it('omits a stale or missing shows map preview so MapLibre draws the current pins', async (t) => {
+    for (const mapPreview of [null, { drawing: 'stale', path: 'maps/shows/stale' }]) {
+      stubGraphQL(t, { App, ShowsMap: { ...ShowsMap, mapPreview } });
+      const { html } = await page(routes.shows.map.href());
+      assert.doesNotMatch(html, /\/img\/u\/maps\/shows\//);
+      assert.doesNotMatch(html, /rel="preload" as="image"/);
+      assert.ok(html.includes(mapLibrary.script));
+    }
+  });
+
+  it("sends a map's stored immutable picture from the uploads bucket", async (t) => {
     const stored = new Uint8Array([1, 2, 3]);
     const fetched = t.mock.method(
       globalThis,
       'fetch',
       async () => new Response(stored, { headers: { 'content-type': 'image/avif' } })
     );
-    const path = routes.showsMap.href({ frame: 'tablet', theme: 'light' });
+    const path = `/img/u/${showsPreviewPath}/tablet/light.avif`;
     const response = await router.fetch(new URL(path, origin));
     assert.equal(response.headers.get('content-type'), 'image/avif');
-    assert.equal(response.headers.get('cache-control'), 'public, max-age=300');
+    assert.equal(response.headers.get('cache-control'), 'public, max-age=31536000, immutable');
     assert.deepEqual(new Uint8Array(await response.arrayBuffer()), stored);
-    assert.equal(fetched.mock.calls[0].arguments[0], `${storage}/maps/shows/tablet/light.avif`);
-
-    for (const bad of ['/maps/shows/huge/light.avif', '/maps/shows/phone/sepia.avif']) {
-      assert.equal((await router.fetch(new URL(bad, origin))).status, 404, bad);
-    }
-    assert.equal(fetched.mock.calls.length, 1);
+    assert.equal(
+      fetched.mock.calls[0].arguments[0],
+      `${storage}/${showsPreviewPath}/tablet/light.avif`
+    );
   });
 
   it("is in the page's language", async (t) => {
@@ -1642,9 +1679,49 @@ describe('the places', () => {
     coordinates: { latitude: 40.67, longitude: -74.01 },
     neighborhood: redHook,
   });
-  const answer = (...edges: object[]) => ({ establishments: { edges, pageInfo: {} } });
+  const mapOfType = (type?: string): PlacesMap =>
+    type === 'RESTAURANT' ? 'eats' : type === 'BAR' ? 'drinks' : 'all';
+  const previewFor = (
+    map: PlacesMap,
+    edges: {
+      node: { title: string; city?: string; coordinates?: { latitude: number; longitude: number } };
+    }[]
+  ) => {
+    const snapshot = placesMapSnapshot(
+      edges.map(({ node }) => ({
+        name: node.title,
+        city: node.city,
+        coordinates: node.coordinates,
+      }))
+    );
+    if (!snapshot) return null;
+    const drawing = mapDrawing(snapshot);
+    return { drawing, path: mapPreviewFolder(`places/${map}`, drawing) };
+  };
+  const answer = (
+    map: PlacesMap,
+    ...edges: {
+      cursor: string;
+      node: {
+        id: string;
+        slug: string;
+        type: string;
+        title: string;
+        city?: string;
+        coordinates?: { latitude: number; longitude: number };
+      };
+    }[]
+  ) => ({
+    mapPreview: previewFor(map, edges),
+    establishments: { edges, pageInfo: {} },
+  });
   const Places = ({ type }: { type?: string }) =>
-    answer(...[slice, tavern, diner].filter(({ node }) => !type || node.type === type));
+    answer(
+      mapOfType(type),
+      ...[slice, tavern, diner].filter(({ node }) => !type || node.type === type)
+    );
+  const allPreviewPath = previewFor('all', [slice, tavern, diner])!.path;
+  const eatsPreviewPath = previewFor('eats', [slice, diner])!.path;
   const headings = (html: string) =>
     Array.from(html.matchAll(/<h2[^>]*>([^<]*)<\/h2>/g), ([, title]) => title);
   const choices = (html: string, name: string) =>
@@ -1672,8 +1749,10 @@ describe('the places', () => {
     assert.ok(link(html, 'https://diner.example/'));
     assert.doesNotMatch(html, /href="ftp:/);
     // Its picture is of all of them, and a pin leads to its place on the page
-    assert.match(html, /<img [^>]*src="\/maps\/places\/all\/desktop\/light\.avif"/);
-    assert.match(html, /rel="preload" as="image" href="\/maps\/places\/all\/phone\/light\.avif"/);
+    assert.ok(html.includes(`src="/img/u/${allPreviewPath}/desktop/light.avif"`));
+    assert.ok(
+      html.includes(`rel="preload" as="image" href="/img/u/${allPreviewPath}/phone/light.avif"`)
+    );
     assert.ok(html.includes('"#place-thai-diner"'));
     assert.match(html, /<li id="place-thai-diner"/);
   });
@@ -1683,7 +1762,7 @@ describe('the places', () => {
     const eats = (await page(routes.places.eats.href())).html;
     assert.deepEqual(titles(eats), ['Eats']);
     assert.deepEqual(headings(eats), ['Slice', 'Thai Diner']);
-    assert.match(eats, /src="\/maps\/places\/eats\/desktop\/light\.avif"/);
+    assert.ok(eats.includes(`src="/img/u/${eatsPreviewPath}/desktop/light.avif"`));
     assert.deepEqual(trailOf(eats), [
       ['Places', 'https://highforthis.com/places'],
       ['Eats', 'https://highforthis.com/places/eats'],
@@ -1699,6 +1778,19 @@ describe('the places', () => {
     assert.match(esEats, /<p [^>]*lang="en"[^>]*>Breakfast all day\.<br \/>Cash or card\.<\/p>/);
   });
 
+  it('omits an out-of-date preview after an establishment is added, so MapLibre draws immediately', async (t) => {
+    for (const mapPreview of [null, { drawing: 'stale', path: 'maps/places/all/stale' }]) {
+      stubGraphQL(t, {
+        App,
+        Places: { mapPreview, establishments: { edges: [slice, tavern, diner], pageInfo: {} } },
+      });
+      const { html } = await page(routes.places.index.href());
+      assert.doesNotMatch(html, /\/img\/u\/maps\/places\//);
+      assert.doesNotMatch(html, /rel="preload" as="image"/);
+      assert.ok(html.includes(mapLibrary.script));
+    }
+  });
+
   it('filters by cuisine and neighborhood, offering only what the other leaves', async (t) => {
     stubGraphQL(t, { App, Places });
     const { html } = await page('/places?neighborhood=red-hook');
@@ -1708,7 +1800,7 @@ describe('the places', () => {
     assert.deepEqual(choices(html, 'neighborhood'), ['All Neighborhoods', 'Nolita', 'Red Hook']);
     assert.match(html, /<option (?=[^>]*value="red-hook")(?=[^>]*selected)/);
     // There's no picture of these, and a search engine has the page without a filter
-    assert.doesNotMatch(html, /\/maps\/places\//);
+    assert.doesNotMatch(html, /\/img\/u\/maps\/places\//);
     assert.ok(html.includes(mapLibrary.script));
     assert.equal(meta(html, 'robots')?.includes('noindex'), true);
     // The other kinds' pages keep the filter
@@ -1732,31 +1824,29 @@ describe('the places', () => {
   });
 
   it('says so when there are none', async (t) => {
-    stubGraphQL(t, { App, Places: answer() });
+    stubGraphQL(t, { App, Places: answer('drinks') });
     const { status, html } = await page(routes.places.drinks.href());
     assert.equal(status, 200);
     assert.match(textOf(html), /0 places .*No places yet/);
     assert.ok(!html.includes(mapLibrary.script));
   });
 
-  it("sends each map's stored pictures", async (t) => {
+  it("sends each places map's stored immutable picture from the uploads bucket", async (t) => {
     const fetched = t.mock.method(
       globalThis,
       'fetch',
       async () => new Response(new Uint8Array([1]), { headers: { 'content-type': 'image/avif' } })
     );
     for (const map of PLACES_MAPS) {
-      const path = routes.placesMap.href({ map, frame: 'small', theme: 'dark' });
-      assert.equal((await router.fetch(new URL(path, origin))).status, 200);
+      const path = `/img/u/maps/places/${map}/drawing-1/small/dark.avif`;
+      const response = await router.fetch(new URL(path, origin));
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('cache-control'), 'public, max-age=31536000, immutable');
       assert.equal(
         fetched.mock.calls.at(-1)?.arguments[0],
-        `${storage}/maps/places/${map}/small/dark.avif`
+        `${storage}/maps/places/${map}/drawing-1/small/dark.avif`
       );
     }
-    assert.equal(
-      (await router.fetch(new URL('/maps/places/snacks/small/dark.avif', origin))).status,
-      404
-    );
   });
 });
 

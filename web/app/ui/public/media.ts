@@ -22,7 +22,7 @@ export function uploadUrl(destination: string, fileName: string, site?: string) 
 const cropFile = /-(?:\d+x\d+|\d+w)\.(?:jpe?g|png|gif|webp|avif)$/i;
 
 /** A stored WebP or AVIF as the site sends it, from this origin (`/img/u/` in actions/image.ts). */
-const storedUrl = (destination: string, fileName: string) =>
+export const storedUrl = (destination: string, fileName: string) =>
   /^https?:\/\//.test(uploadsBase())
     ? `/img/u/${uploadPath(destination, fileName)}`
     : uploadUrl(destination, fileName);

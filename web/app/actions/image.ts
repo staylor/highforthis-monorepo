@@ -1,8 +1,5 @@
 import { createRedirectResponse } from 'remix/response/redirect';
 
-import type { MapTheme } from '@highforthis/shared/map-style';
-import type { PlacesMap, ShowsMapFrame } from '@highforthis/shared/shows-map';
-
 import { logger } from '#/lib/logger.ts';
 import { turns, WaitedTooLong } from '#/lib/turns.ts';
 import { ARTWORK_SIZES, uploadsBase } from '#/ui/public/media.ts';
@@ -192,23 +189,6 @@ export function pictureLoader(pathname: string) {
   if (artwork) return () => loadStored(artwork, ['image/webp']);
   const jpeg = parseWatchPath(pathname);
   return jpeg ? () => loadStored(bucketUrl(jpeg), ['image/jpeg']) : null;
-}
-
-/** How long the shows' and places' maps are kept, here and then by browsers and the CDN */
-export const MAP_MAX_AGE = 300;
-
-/**
- * Loads a picture that a map starts with: the shows' map, or one of the places'. GraphQL saves the
- * next map's in its place (graphql/src/jobs/shows-map.ts), so it's loaded again every few minutes.
- */
-export function loadMap(
-  map: 'shows' | `places/${PlacesMap}`,
-  frame: ShowsMapFrame,
-  theme: MapTheme
-) {
-  const url = bucketUrl(`maps/${map}/${frame}/${theme}.avif`);
-  const period = Math.floor(Date.now() / 1000 / MAP_MAX_AGE);
-  return loadStored(url, ['image/avif'], `${url} ${period}`);
 }
 
 /** Answers a request with a picture, or with where it is when it can't be sent through here */
