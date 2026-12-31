@@ -156,6 +156,9 @@ struct DetailIntro<Header: View>: View {
         } else {
             if let hero {
                 view(of: hero, isSquare: false)
+                    #if os(tvOS)
+                .clipShape(.rect(cornerRadius: 12))
+                    #endif
                     .listRowInsets(EdgeInsets())
                     .listRowSeparatorHidden()
             }

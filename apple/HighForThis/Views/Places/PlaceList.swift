@@ -81,10 +81,12 @@ struct PlacesScreen: View {
         if places.isEmpty {
             ContentUnavailableView(.noPlaces, systemImage: "mappin.slash")
         } else if browsing.isEmpty {
-            LazyVStack(alignment: .leading, spacing: 12) {
+            LazyVStack(alignment: .leading, spacing: .readable(12)) {
                 ForEach(places) { place in
                     PlaceLink(place: place)
+                    #if !os(tvOS)
                     Divider()
+                    #endif
                 }
             }
         }
@@ -532,20 +534,27 @@ struct PlaceDetail: View {
     @Environment(PlaceFeed.self) private var feed
 
     var body: some View {
-        // The feed's own, so a refresh changes what's open.
-        if let place = feed.items.first(where: { $0.id == id }) {
-            ScrollView {
-                DetailIntro(hero: hero(of: place)) {
-                    // There's nothing here to press, so the words take focus, which also scrolls a long description.
-                    PlaceHeader(place: place)
-                        .focusableForReading()
-                        .accessibilityIdentifier("place-detail")
+        Group {
+            // The feed's own, so a refresh changes what's open.
+            if let place = feed.items.first(where: { $0.id == id }) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        DetailIntro(hero: hero(of: place)) {
+                            // There's nothing here to press, so the words take focus, which also scrolls a long description.
+                            PlaceHeader(place: place)
+                                .focusableForReading()
+                                .accessibilityIdentifier("place-detail")
+                        }
+                    }
+                    .padding(24)
                 }
-                .padding(.horizontal, 24)
+            } else if feed.filter == .all, !feed.items.isEmpty {
+                NotFoundView()
+            } else {
+                Color.clear
             }
-        } else {
-            NotFoundView()
         }
+        .feedStates(feed, filter: .all, emptyTitle: .noPlaces, systemImage: "mappin.slash", shared: true)
     }
 
     private func hero(of place: PlaceSummary) -> DetailHero? {

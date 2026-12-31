@@ -61,7 +61,8 @@ private struct PinnedMap: View {
     }
 
     private static func opening(_ places: [PlaceSummary], _ size: CGSize) -> MKMapRect? {
-        PlacesMapLayout.rect(showing: PlacesMapLayout.busiest(places.compactMap(\.coordinate)), in: size)
+        PlacesMapLayout.rect(
+            showing: PlacesMapLayout.busiest(places.compactMap(\.coordinate)), in: size, marginScale: CGFloat.readable(1))
     }
 
     private var interactionModes: MapInteractionModes {

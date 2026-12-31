@@ -215,6 +215,20 @@ struct PlacesTests {
         }
     }
 
+    @Test func `Larger pins group sooner and leave wider margins`() throws {
+        let size = CGSize(width: 360, height: 400)
+        let coordinates = PlacesMapLayout.busiest(places.compactMap(\.coordinate))
+        let normal = try #require(PlacesMapLayout.rect(showing: coordinates, in: size))
+        let wide = try #require(PlacesMapLayout.rect(showing: coordinates, in: size, marginScale: 29.0 / 17.0))
+        #expect(wide.width > normal.width)
+        #expect(wide.height > normal.height)
+
+        let compact = PlacesMapLayout.pins(places, scale: 20)
+        let larger = PlacesMapLayout.pins(places, scale: 20, spacing: PlacesMapLayout.pinSpacing * 29 / 17)
+        #expect(compact.count == 4)
+        #expect(larger.count == 3)
+    }
+
     @Test func `Reads a place with everything and one with only its name`() async {
         let full = await PlacesQuery.Data.Establishments.Edge.Node.from(
             Mock<Establishment>(

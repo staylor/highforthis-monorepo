@@ -40,15 +40,20 @@ nonisolated enum PlacesMapLayout {
     }
 
     /// The part of the world that has all of the coordinates in a map of this size, no closer than `closest`.
-    static func rect(showing coordinates: [CLLocationCoordinate2D], in size: CGSize, closest: Double = closestOpening) -> MKMapRect? {
+    static func rect(
+        showing coordinates: [CLLocationCoordinate2D], in size: CGSize, closest: Double = closestOpening, marginScale: Double = 1
+    ) -> MKMapRect? {
         guard !coordinates.isEmpty, size.width > 0, size.height > 0 else { return nil }
         let bounds = coordinates.map { MKMapRect(origin: MKMapPoint($0), size: MKMapSize()) }.reduce(MKMapRect.null) { $0.union($1) }
+        let side = sideMargin * marginScale
+        let top = topMargin * marginScale
+        let bottom = bottomMargin * marginScale
         let scale = max(
             closest,
-            bounds.width / max(1, size.width - sideMargin * 2),
-            bounds.height / max(1, size.height - topMargin - bottomMargin)
+            bounds.width / max(1, size.width - side * 2),
+            bounds.height / max(1, size.height - top - bottom)
         )
-        let lower = (bottomMargin - topMargin) / 2 * scale
+        let lower = (bottom - top) / 2 * scale
         return MKMapRect(
             x: bounds.midX - size.width * scale / 2, y: bounds.midY + lower - size.height * scale / 2,
             width: size.width * scale, height: size.height * scale)
