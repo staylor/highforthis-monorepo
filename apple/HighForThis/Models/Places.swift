@@ -30,6 +30,7 @@ nonisolated struct PlaceSummary: FeedItem, Identifiable, Equatable {
     let title: String
     let isBar: Bool
     var address: String?
+    var hasStreetAddress = false
     var description: String?
     var website: URL?
     var latitude: Double?
@@ -66,10 +67,10 @@ nonisolated struct PlaceSummary: FeedItem, Identifiable, Equatable {
         return URL(string: "https://maps.apple.com/")?.appending(queryItems: items)
     }
 
-    /// Driving directions to the place in Maps: to its address, as a venue's are, or to its coordinates when it has no
-    /// address, or nil when nothing says where it is.
+    /// The formatted address can contain just the city or postal code. Only a street or a pin is a destination.
     var directionsURL: URL? {
-        address.flatMap(URL.directions) ?? coordinate.flatMap { URL.directions(to: "\($0.latitude),\($0.longitude)") }
+        if hasStreetAddress, let address, let url = URL.directions(to: address) { return url }
+        return coordinate.flatMap { URL.directions(to: "\($0.latitude),\($0.longitude)") }
     }
 
     func term(_ kind: PlaceTermKind) -> PlaceTerm? {
@@ -88,6 +89,7 @@ nonisolated extension PlaceSummary {
             title: place.title,
             isBar: place.type == .bar,
             address: place.address?.trimmedOrNil,
+            hasStreetAddress: place.streetAddress?.trimmedOrNil != nil,
             description: place.description?.trimmedOrNil,
             website: place.website.flatMap(URL.webURL),
             latitude: place.coordinates?.latitude,

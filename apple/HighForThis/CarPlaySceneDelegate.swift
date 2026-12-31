@@ -362,23 +362,38 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     /// Opens one list over the tabs, however fast the rows are tapped. CarPlay allows an audio app only so many
     /// templates over one another, and throws an exception at the next.
     private func openList(title: String, filter: (kind: PlaceTermKind, slug: String)?, completion: @escaping () -> Void) {
-        guard let interfaceController, !isOpeningPlaces, interfaceController.topTemplate === tabs else {
-            return completion()
-        }
+        guard !isOpeningPlaces, let tabs, interfaceController?.topTemplate === tabs else { return completion() }
         let list = CPListTemplate(title: title, sections: [])
         openedPlaces = OpenedCarPlaces(template: list, filter: filter, start: 0)
+        presentPlaces(list, replacing: nil, completion: completion)
+    }
+
+    /// A CPListTemplate's navigation title is read-only. Replace only the visible list, keeping the page and filter.
+    private func presentPlaces(_ list: CPListTemplate, replacing previous: CPListTemplate?, completion: @escaping () -> Void) {
+        guard let interfaceController, let tabs else { return completion() }
         isOpeningPlaces = true
-        refreshOpenedPlaces()
         let currentConnection = connection
         Task {
+            var presented = false
             defer {
                 if currentConnection == connection {
                     isOpeningPlaces = false
+                    // A language change may have arrived while the car was presenting the list.
+                    if presented { updatePlacesTitle() }
                 }
                 completion()
             }
             do {
-                _ = try await interfaceController.pushTemplate(list, animated: true)
+                guard currentConnection == connection else { return }
+                if let previous {
+                    guard interfaceController.topTemplate === previous,
+                        try await interfaceController.popTemplate(animated: false)
+                    else { return }
+                }
+                guard currentConnection == connection, interfaceController.topTemplate === tabs else { return }
+                openedPlaces?.template = list
+                refreshOpenedPlaces()
+                presented = try await interfaceController.pushTemplate(list, animated: previous == nil)
             } catch {
                 if currentConnection == connection, openedPlaces?.template === list {
                     openedPlaces = nil
@@ -386,6 +401,14 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
                 Logger.carPlay.error("Couldn't show the places: \(error.localizedDescription, privacy: .public)")
             }
         }
+    }
+
+    private func updatePlacesTitle() {
+        guard !isOpeningPlaces, let opened = openedPlaces, let previous = opened.template,
+            interfaceController?.topTemplate === previous,
+            let replacement = opened.replacement(for: String(inAppLanguage: .places))
+        else { return }
+        presentPlaces(replacement, replacing: previous) {}
     }
 
     /// Rebuilds the currently open place list from the latest feed, language, and car list limits.
@@ -411,6 +434,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         let start = opened.start < items.count ? opened.start : 0
         openedPlaces?.start = start
         show(items, from: start, sharing: shared, in: list)
+        updatePlacesTitle()
     }
 
     /// Fills `list` with the places from `start` on. When there are more than the car shows, the last row replaces them
@@ -541,9 +565,14 @@ private nonisolated struct ShowRowKey: Hashable {
 }
 
 /// The place list currently pushed over the tabs, and what fills it.
-private struct OpenedCarPlaces {
+struct OpenedCarPlaces {
     weak var template: CPListTemplate?
     let filter: (kind: PlaceTermKind, slug: String)?
     var start: Int
+
+    func replacement(for placesTitle: String) -> CPListTemplate? {
+        guard filter == nil, let template, template.title != placesTitle else { return nil }
+        return CPListTemplate(title: placesTitle, sections: [])
+    }
 }
 #endif
