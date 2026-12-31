@@ -85,6 +85,7 @@ import com.highforthis.ui.SearchTabMinHeight
 import com.highforthis.ui.TopTab
 import com.highforthis.ui.theme.Appearance
 import com.highforthis.ui.theme.HighForThisTheme
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -1081,21 +1082,50 @@ class NavigationTests {
         waitForTag("place-kind-drinks")
         composeRule.onNodeWithTag("place-kind-drinks").assertIsSelected()
 
-        checkNotNull(scenario).onActivity { activity ->
-            InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(
-                activity,
-                Intent(
-                    Intent.ACTION_VIEW,
-                    "https://highforthis.com/places/eats?cuisine=nope&neighborhood=williamsburg".toUri(),
-                    activity,
-                    MainActivity::class.java,
-                ),
-            )
-        }
+        openLink("https://highforthis.com/places/eats?cuisine=nope&neighborhood=williamsburg")
         waitForText("Eats")
         waitForText("2 places")
         topScreensList().performScrollToNode(hasTestTag("place-noodle-room"))
         assertNoNode("place-night-bar")
+    }
+
+    private fun openLink(url: String) {
+        checkNotNull(scenario).onActivity { activity ->
+            InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(
+                activity,
+                Intent(Intent.ACTION_VIEW, url.toUri(), activity, MainActivity::class.java),
+            )
+        }
+    }
+
+    @Test
+    fun aPlacesLinkKeepsTheLoadStartedByThePreviousScreen() {
+        val started = CountDownLatch(1)
+        val respond = CountDownLatch(1)
+        UITestFixtures.beforePlacesPage = {
+            started.countDown()
+            respond.await(15, TimeUnit.SECONDS)
+        }
+        try {
+            launch(deepLinkUrl = "https://highforthis.com/places")
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+            openLink("https://highforthis.com/places/eats?cuisine=pizza")
+            waitForText("Eats")
+            composeRule.waitForIdle()
+        } finally {
+            UITestFixtures.beforePlacesPage = null
+            respond.countDown()
+        }
+        waitForText("2 places")
+    }
+
+    @Test
+    fun aPlacesLinkClosesThePreviousPin() {
+        launch(deepLinkUrl = "https://highforthis.com/places/drinks")
+        tapTheOnlyPin(opens = "place-sheet")
+        openLink("https://highforthis.com/places/eats")
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("place-sheet").fetchSemanticsNodes().isEmpty() }
+        composeRule.onNodeWithTag("place-kind-eats").assertIsSelected()
     }
 
     @Test

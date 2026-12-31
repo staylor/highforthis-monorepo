@@ -244,10 +244,6 @@ private fun LoadedPlaces(
         scope.launch { state.load(Unfiltered, refresh = true) }
     }
 
-    LaunchedEffect(freshnessGeneration) {
-        state.load(Unfiltered, generation = freshnessGeneration)
-    }
-
     Scaffold(
         modifier = modifier,
         topBar = {
