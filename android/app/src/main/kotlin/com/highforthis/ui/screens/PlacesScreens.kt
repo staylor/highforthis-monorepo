@@ -59,7 +59,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.intl.LocaleList
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
@@ -92,6 +91,7 @@ import com.highforthis.ui.components.LoadingStateView
 import com.highforthis.ui.components.PlacesMap
 import com.highforthis.ui.components.RetryBanner
 import com.highforthis.ui.components.RowLabel
+import com.highforthis.ui.components.SectionBarTitle
 import com.highforthis.ui.components.SectionHeading
 import com.highforthis.ui.components.TabActions
 import com.highforthis.ui.components.WebsiteButton
@@ -248,7 +248,7 @@ private fun LoadedPlaces(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(text = title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { SectionBarTitle(title = title) },
                 navigationIcon = { if (onBack != null) BackButton(onBack) },
                 actions = { actions() },
             )

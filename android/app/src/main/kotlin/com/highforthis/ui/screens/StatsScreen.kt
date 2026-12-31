@@ -73,6 +73,7 @@ import com.highforthis.ui.components.DetailHeader
 import com.highforthis.ui.components.LoadFailedView
 import com.highforthis.ui.components.LoadingStateView
 import com.highforthis.ui.components.RetryBanner
+import com.highforthis.ui.components.SectionBarTitle
 import com.highforthis.ui.components.SectionHeading
 import com.highforthis.ui.components.TabActions
 import com.highforthis.ui.components.isLargeText
@@ -122,8 +123,8 @@ fun StatsScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        text = title,
+                    SectionBarTitle(
+                        title = title,
                         modifier = Modifier.graphicsLayer { alpha = barTitleAlpha },
                     )
                 },
@@ -194,6 +195,7 @@ fun StatsScreen(
                                     DetailHeader(
                                         eyebrow = stringResource(R.string.stats_eyebrow),
                                         title = title,
+                                        display = true,
                                     )
                                     StatsSubjectPicker(
                                         subject = subject,

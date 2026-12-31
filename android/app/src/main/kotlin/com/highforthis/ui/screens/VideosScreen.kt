@@ -20,7 +20,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -58,6 +57,7 @@ import com.highforthis.ui.components.LoadingStateView
 import com.highforthis.ui.components.PictureRow
 import com.highforthis.ui.components.RetryBanner
 import com.highforthis.ui.components.RowLabel
+import com.highforthis.ui.components.SectionBarTitle
 import com.highforthis.ui.components.TabActions
 import com.highforthis.ui.components.YearFilterButton
 import com.highforthis.ui.components.withoutBottom
@@ -90,7 +90,7 @@ fun VideosScreen(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(text = stringResource(R.string.videos)) },
+                title = { SectionBarTitle(title = stringResource(R.string.videos)) },
                 actions = {
                     if (snapshot.years.isNotEmpty() || selectedYear != null) {
                         YearFilterButton(
