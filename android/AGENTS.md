@@ -28,7 +28,7 @@ Run Gradle commands from `android/` with JDK 21 (`JAVA_HOME`) and `ANDROID_HOME`
 ./gradlew :core:testDebugUnitTest
 
 # Android Lint across all modules (warnings as errors)
-./gradlew :core:lint :app:lint :tv:lint :wear:lint
+./gradlew :core:lint :map:lint :app:lint :tv:lint :wear:lint
 
 # Debug & Release APKs (R8 + resource shrinking)
 ./gradlew :app:assembleDebug :tv:assembleDebug :wear:assembleDebug

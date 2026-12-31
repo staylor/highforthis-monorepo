@@ -17,7 +17,7 @@ A menu in the top bar of each tab's first screen has the app's settings: light o
 
 Android Auto (`:app`) provides a three-tab Car App Library interface (`Shows` by day, opening driving directions in the car's navigation app, `Podcast` episodes playing through the shared Media3 `PodcastPlaybackService`, and `Places` by neighborhood and cuisine, opening directions too).
 
-Android TV (`:tv`) has no web browser and can't open YouTube, so it leaves out the Videos tab, videos among what a search finds, and external links. Focus moves across a top `TabRow` with D-pad navigation, and Back returns to it before it leaves the app; a `Settings` tab has the app's language; while an episode is loaded, a `Now Playing` tab appears last, and the remote's hardware Play/Pause button toggles playback from any screen.
+Android TV (`:tv`) has no web browser and can't open YouTube, so it leaves out the Videos tab, videos among what a search finds, and external links. Its `Places` have a map beside the list, and a place opens on a screen with a map of its own. Focus moves across a top `TabRow` with D-pad navigation, and Back returns to it before it leaves the app; a `Settings` tab has the app's language; while an episode is loaded, a `Now Playing` tab appears last, and the remote's hardware Play/Pause button toggles playback from any screen.
 
 Wear OS (`:wear`) is a standalone watch app with a compact list for Shows, Podcast, Show History, Posts and Stats. It loads directly from the API, opens venues in Maps (`geo:`), and plays episodes on the watch. While an episode is loaded, `Now Playing` appears at the top of the home list. Add the **Next Show** complication or **Next Show** tile to open the next recommended show with the upcoming list one step back.
 
@@ -63,7 +63,7 @@ From `android/`:
 ```sh
 ./gradlew spotlessCheck                                      # ktlint formatting check (ktlint_official)
 ./gradlew :core:testDebugUnitTest                            # JVM unit tests (no emulator required)
-./gradlew :core:lint :app:lint :tv:lint :wear:lint           # Android Lint (warnings as errors)
+./gradlew :core:lint :map:lint :app:lint :tv:lint :wear:lint # Android Lint (warnings as errors)
 ./gradlew :app:assembleRelease :tv:assembleRelease :wear:assembleRelease
 ```
 

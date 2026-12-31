@@ -380,6 +380,47 @@ class TvNavigationTests {
     }
 
     @Test
+    fun placesAreBrowsedNarrowedAndOpened() {
+        launch()
+        moveTo("tv-tab-places") { pressDPadRight() }
+        waitForTag("places-map")
+        // The bars have no cuisines.
+        open("place-kind-all")
+        moveTo("place-kind-drinks") { pressDPadRight() }
+        device.pressDPadCenter()
+        composeRule.waitUntil(10_000L) { composeRule.onAllNodesWithTag("cuisine-pizza").fetchSemanticsNodes().isEmpty() }
+        moveTo("place-kind-all") { pressDPadLeft() }
+        device.pressDPadCenter()
+
+        open("cuisine-pizza")
+        waitForFocusOnText("2 places")
+        open("filter-neighborhood")
+        waitForFocus("choose-")
+        open("choose-bushwick")
+        waitForFocus("filter-neighborhood")
+        waitForText("1 PLACE")
+        assertTrue(composeRule.onAllNodesWithTag("place-corner-pizza").fetchSemanticsNodes().isEmpty())
+        open("clear-filters")
+        waitForFocus("filter-cuisine")
+
+        open("place-corner-pizza")
+        waitForFocus("place-detail")
+        assertTrue(nodeAllText("place-detail").contains("Get the square slice."))
+        assertTrue(composeRule.onAllNodesWithText("Website").fetchSemanticsNodes().isEmpty())
+        goBack()
+        waitForFocus("place-corner-pizza")
+        // The last one has nothing but its name.
+        open("place-old-bar")
+        waitForFocus("place-detail")
+        goBack()
+        waitForFocus("place-old-bar")
+        goBack()
+        waitForFocus("cuisine-pizza")
+        goBack()
+        waitForFocus("tv-tab-places")
+    }
+
+    @Test
     fun backFromAnArtistReturnsFocusToTheirPlaceInTheStats() {
         launch()
         moveTo("tv-tab-stats") { pressDPadRight() }

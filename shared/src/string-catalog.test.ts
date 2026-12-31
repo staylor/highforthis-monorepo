@@ -634,6 +634,7 @@ describe('the repository', () => {
       [
         'android/core/src/main',
         'android/app/src/main',
+        'android/map/src/main',
         'android/tv/src/main',
         'android/wear/src/main',
       ],

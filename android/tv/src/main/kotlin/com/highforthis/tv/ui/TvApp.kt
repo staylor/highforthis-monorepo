@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.Composable
@@ -53,12 +55,16 @@ import com.highforthis.api.ShowStatsQuery
 import com.highforthis.core.R
 import com.highforthis.core.api.Feeds
 import com.highforthis.core.api.HighForThisClient
+import com.highforthis.core.api.PlacesState
 import com.highforthis.core.api.PodcastFeed
 import com.highforthis.core.api.PostFeed
 import com.highforthis.core.api.ShowFeed
 import com.highforthis.core.api.ShowFilter
 import com.highforthis.core.api.ShowKind
+import com.highforthis.core.api.placesState
 import com.highforthis.core.model.LiveSearch
+import com.highforthis.core.model.PlaceFilters
+import com.highforthis.core.model.PlaceKind
 import com.highforthis.core.model.QueryState
 import com.highforthis.core.model.SearchFilter
 import com.highforthis.core.model.SearchKind
@@ -68,6 +74,7 @@ enum class TvTab {
     SHOWS,
     PODCAST,
     POSTS,
+    PLACES,
     HISTORY,
     STATS,
     SEARCH,
@@ -106,6 +113,15 @@ sealed interface TvRoute {
         val title: String,
     ) : TvRoute
 
+    data class PlaceList(
+        val kind: PlaceKind,
+        val filters: PlaceFilters = PlaceFilters(),
+    ) : TvRoute
+
+    data class PlaceDetail(
+        val id: String,
+    ) : TvRoute
+
     data class SearchResults(
         val filter: SearchFilter,
     ) : TvRoute
@@ -119,6 +135,7 @@ private class TvTabRootStates(
     val historyShows: ShowFeed = Feeds.shows(client)
     val podcasts: PodcastFeed = Feeds.podcasts(client)
     val posts: PostFeed = Feeds.posts(client)
+    val places: PlacesState = placesState(client)
     val stats: QueryState<Int, ShowStatsQuery.Data> =
         QueryState { leaders, policy ->
             client.data(ShowStatsQuery(leaders = leaders), cachePolicy = policy)
@@ -194,6 +211,7 @@ fun HighForThisTvRoot(
                 TvTab.SHOWS to mutableStateListOf(),
                 TvTab.PODCAST to mutableStateListOf(),
                 TvTab.POSTS to mutableStateListOf(),
+                TvTab.PLACES to mutableStateListOf(),
                 TvTab.HISTORY to mutableStateListOf(),
                 TvTab.STATS to mutableStateListOf(),
                 TvTab.SEARCH to mutableStateListOf(),
@@ -224,6 +242,7 @@ fun HighForThisTvRoot(
                 add(TvTab.SHOWS)
                 add(TvTab.PODCAST)
                 add(TvTab.POSTS)
+                add(TvTab.PLACES)
                 add(TvTab.HISTORY)
                 add(TvTab.STATS)
                 add(TvTab.SEARCH)
@@ -396,6 +415,26 @@ private fun TvContentHost(
                         )
                     }
 
+                    is TvRoute.PlaceList -> {
+                        TvPlaceListScreen(
+                            state = tabRootStates.places,
+                            kind = top.kind,
+                            initialFilters = top.filters,
+                            freshnessGeneration = freshnessGeneration,
+                            onNavigate = push,
+                            modifier = modifier,
+                        )
+                    }
+
+                    is TvRoute.PlaceDetail -> {
+                        TvPlaceDetailScreen(
+                            state = tabRootStates.places,
+                            placeId = top.id,
+                            freshnessGeneration = freshnessGeneration,
+                            modifier = modifier,
+                        )
+                    }
+
                     is TvRoute.SearchResults -> {
                         TvSearchResultsScreen(
                             client = client,
@@ -443,6 +482,15 @@ private fun TvContentHost(
                         onNavigate = push,
                         modifier = modifier,
                         retainedFeed = tabRootStates.posts,
+                    )
+                }
+
+                TvTab.PLACES -> {
+                    TvPlacesScreen(
+                        state = tabRootStates.places,
+                        freshnessGeneration = freshnessGeneration,
+                        onNavigate = push,
+                        modifier = modifier,
                     )
                 }
 
@@ -552,6 +600,20 @@ private fun encodeTvRoute(
             arrayListOf(tab.name, "PostDetail", route.slug, route.title)
         }
 
+        is TvRoute.PlaceList -> {
+            arrayListOf(
+                tab.name,
+                "PlaceList",
+                route.kind.name,
+                route.filters.cuisine.orEmpty(),
+                route.filters.neighborhood.orEmpty(),
+            )
+        }
+
+        is TvRoute.PlaceDetail -> {
+            arrayListOf(tab.name, "PlaceDetail", route.id)
+        }
+
         is TvRoute.SearchResults -> {
             arrayListOf(tab.name, "SearchResults", route.filter.text, route.filter.kind.name)
         }
@@ -602,6 +664,24 @@ private fun decodeTvRoute(fields: List<String>): Pair<TvTab, TvRoute>? {
                 TvRoute.PostDetail(slug = fields[2], title = fields[3])
             }
 
+            "PlaceList" -> {
+                if (fields.size < 5) return null
+                val kind = PlaceKind.entries.firstOrNull { it.name == fields[2] } ?: return null
+                TvRoute.PlaceList(
+                    kind = kind,
+                    filters =
+                        PlaceFilters(
+                            cuisine = fields[3].takeIf { it.isNotEmpty() },
+                            neighborhood = fields[4].takeIf { it.isNotEmpty() },
+                        ),
+                )
+            }
+
+            "PlaceDetail" -> {
+                if (fields.size < 3) return null
+                TvRoute.PlaceDetail(id = fields[2])
+            }
+
             "SearchResults" -> {
                 if (fields.size < 4) return null
                 val kind = SearchKind.entries.firstOrNull { it.name == fields[3] } ?: return null
@@ -617,12 +697,14 @@ private fun decodeTvRoute(fields: List<String>): Pair<TvTab, TvRoute>? {
 
 /**
  * The symbol that stands for a tab without its name. With every name, the tabs would be wider than the screen in Spanish
- * and French, and Now Playing would be off it.
+ * and French, and the last of them would be off it.
  */
 private fun TvTab.icon(): ImageVector? =
     when (this) {
+        TvTab.STATS -> Icons.Default.BarChart
         TvTab.SEARCH -> Icons.Default.Search
         TvTab.SETTINGS -> Icons.Default.Settings
+        TvTab.NOW_PLAYING -> Icons.Default.GraphicEq
         else -> null
     }
 
@@ -631,6 +713,7 @@ private fun TvTab.labelRes(): Int =
         TvTab.SHOWS -> R.string.shows
         TvTab.PODCAST -> R.string.podcast
         TvTab.POSTS -> R.string.posts
+        TvTab.PLACES -> R.string.places
         TvTab.HISTORY -> R.string.show_history
         TvTab.STATS -> R.string.stats
         TvTab.SEARCH -> R.string.search

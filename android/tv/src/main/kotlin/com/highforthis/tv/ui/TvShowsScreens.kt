@@ -8,10 +8,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -43,7 +41,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Button
 import androidx.tv.material3.Icon
@@ -246,37 +243,15 @@ private fun TvYearDialog(
     onChoose: (Int?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val choices = remember(years, hasAllYears) { if (hasAllYears) listOf(null) + years else years }
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = choices.indexOf(chosen).coerceAtLeast(0))
-    val focus = rememberTvScreenFocus(start = "year-$chosen")
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            modifier =
-                Modifier
-                    .widthIn(min = 320.dp, max = 420.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(TvColors.Background)
-                    .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            TvSectionHeading(title = stringResource(R.string.filter_by_year))
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.heightIn(max = 360.dp),
-                contentPadding = PaddingValues(vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                items(items = choices, key = { "year-$it" }) { year ->
-                    TvChoice(
-                        text = year?.toString() ?: stringResource(R.string.all_years),
-                        selected = year == chosen,
-                        onClick = { onChoose(year) },
-                        modifier = Modifier.tvFocusRow(focus, "year-$year").testTag("year-option-${year ?: "all"}"),
-                    )
-                }
-            }
-        }
-    }
+    TvChoiceDialog(
+        title = stringResource(R.string.filter_by_year),
+        choices = remember(years, hasAllYears) { if (hasAllYears) listOf(null) + years else years },
+        chosen = chosen,
+        tagOf = { year -> "year-option-${year ?: "all"}" },
+        labelOf = { year -> year?.toString() ?: stringResource(R.string.all_years) },
+        onChoose = onChoose,
+        onDismiss = onDismiss,
+    )
 }
 
 private fun LazyListScope.tvShowMonthSections(
