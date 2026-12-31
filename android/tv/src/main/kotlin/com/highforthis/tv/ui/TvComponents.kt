@@ -199,11 +199,13 @@ fun TvEyebrow(
     )
 }
 
+/** What a page opens with. [display] sets its title in the website's title type, for one that opens a section. */
 @Composable
 fun TvDetailHeader(
     eyebrow: String,
     title: String,
     modifier: Modifier = Modifier,
+    display: Boolean = false,
     details: (@Composable () -> Unit)? = null,
 ) {
     val locale = LocalLocale.current.platformLocale
@@ -214,7 +216,7 @@ fun TvDetailHeader(
         TvEyebrow(text = eyebrow)
         Text(
             text = title.uppercase(locale),
-            style = TvTypography.DetailTitle,
+            style = if (display) TvTypography.DisplayTitle else TvTypography.DetailTitle,
             color = TvColors.OnSurface,
             modifier =
                 Modifier.semantics {

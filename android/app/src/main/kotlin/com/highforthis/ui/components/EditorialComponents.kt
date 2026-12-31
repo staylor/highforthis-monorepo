@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
@@ -73,8 +75,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.SubcomposeAsyncImage
 import com.highforthis.core.R
 import com.highforthis.core.model.ArtworkTemplate
@@ -99,11 +104,59 @@ fun EyebrowText(
     )
 }
 
+/**
+ * The largest size, up to [max], that the text fits at with every word whole. Compose's own auto size breaks a word
+ * over two lines rather than make it smaller.
+ */
+private data class WholeWordsAutoSize(
+    val max: TextUnit,
+) : TextAutoSize {
+    override fun TextAutoSizeLayoutScope.getFontSize(
+        constraints: Constraints,
+        text: AnnotatedString,
+    ): TextUnit {
+        var size = max.value
+        while (size > MIN_TITLE_SIZE) {
+            val layout = performLayout(constraints, text, size.sp)
+            val lastLine = layout.lineCount - 1
+            val isCut = layout.hasVisualOverflow || layout.isLineEllipsized(lastLine)
+            val breaksAWord = (0 until lastLine).any { !text[layout.getLineEnd(it) - 1].isWhitespace() }
+            if (!isCut && !breaksAWord) return size.sp
+            size--
+        }
+        return MIN_TITLE_SIZE.sp
+    }
+}
+
+// Small, as the largest text setting doubles it: at 12, "Historique" doesn't fit beside the history's buttons on a phone.
+private const val MIN_TITLE_SIZE = 8f
+
+/**
+ * A section's title in the top bar, in the website's title type. A long one takes two lines, as it does on the
+ * website, and gets smaller where even they don't fit beside the bar's buttons.
+ */
+@Composable
+fun SectionBarTitle(
+    title: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = title,
+        style = EditorialTypography.DisplayTitle,
+        autoSize = WholeWordsAutoSize(max = EditorialTypography.DisplayTitle.fontSize),
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier,
+    )
+}
+
+/** What a page opens with. [display] sets its title in the website's title type, for one that opens a section. */
 @Composable
 fun DetailHeader(
     eyebrow: String,
     title: String,
     modifier: Modifier = Modifier,
+    display: Boolean = false,
     details: (@Composable () -> Unit)? = null,
     links: (@Composable () -> Unit)? = null,
 ) {
@@ -114,7 +167,8 @@ fun DetailHeader(
         EyebrowText(text = eyebrow)
         Text(
             text = title.uppercase(LocalLocale.current.platformLocale),
-            style = EditorialTypography.DetailTitle,
+            style = if (display) EditorialTypography.DisplayTitle else EditorialTypography.DetailTitle,
+            autoSize = if (display) WholeWordsAutoSize(max = EditorialTypography.DisplayTitle.fontSize) else null,
             color = MaterialTheme.colorScheme.onSurface,
             modifier =
                 Modifier.semantics {

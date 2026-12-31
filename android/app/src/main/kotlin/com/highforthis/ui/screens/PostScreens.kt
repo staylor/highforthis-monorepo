@@ -90,6 +90,7 @@ import com.highforthis.ui.components.PostArtworkCollage
 import com.highforthis.ui.components.RetryBanner
 import com.highforthis.ui.components.RowLabel
 import com.highforthis.ui.components.RuledTitle
+import com.highforthis.ui.components.SectionBarTitle
 import com.highforthis.ui.components.TabActions
 import com.highforthis.ui.components.WebsiteButton
 import com.highforthis.ui.components.buildLexicalAnnotatedString
@@ -126,7 +127,7 @@ fun PostsScreen(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(text = stringResource(R.string.posts)) },
+                title = { SectionBarTitle(title = stringResource(R.string.posts)) },
                 actions = { TabActions(onSearch) },
             )
         },

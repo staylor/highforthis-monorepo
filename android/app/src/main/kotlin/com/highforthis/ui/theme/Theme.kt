@@ -8,8 +8,12 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.highforthis.core.R
 
 object HighForThisColors {
     val AccentLight = Color(0xFFE50082)
@@ -71,7 +75,18 @@ private val DarkColorScheme =
         onError = Color(0xFF601410),
     )
 
+/** The website's title type. It's drawn in capitals alone, so its text needs none made for it. */
+private val BungeeShade = FontFamily(Font(R.font.bungee_shade))
+
 object EditorialTypography {
+    /** The title a section opens with, as on the website. A bar's gets smaller where it doesn't fit. */
+    val DisplayTitle =
+        TextStyle(
+            fontFamily = BungeeShade,
+            fontSize = 26.sp,
+            lineHeight = 1.em,
+        )
+
     val Eyebrow =
         TextStyle(
             fontSize = 12.sp,

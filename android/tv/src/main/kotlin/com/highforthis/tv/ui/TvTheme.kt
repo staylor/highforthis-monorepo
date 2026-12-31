@@ -6,11 +6,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme as TvMaterialTheme
 import androidx.tv.material3.darkColorScheme as tvDarkColorScheme
+import com.highforthis.core.R
 
 object TvColors {
     val Accent = Color(0xFFFF70B7)
@@ -23,7 +27,18 @@ object TvColors {
     val ErrorContainer = Color(0xFF5C1513)
 }
 
+/** The website's title type. It's drawn in capitals alone, so its text needs none made for it. */
+private val BungeeShade = FontFamily(Font(R.font.bungee_shade))
+
 object TvTypography {
+    /** The title a section opens with, as on the website. */
+    val DisplayTitle =
+        TextStyle(
+            fontFamily = BungeeShade,
+            fontSize = 40.sp,
+            lineHeight = 1.em,
+        )
+
     val Eyebrow =
         TextStyle(
             fontSize = 14.sp,

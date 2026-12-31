@@ -776,6 +776,7 @@ fun TvStatsScreen(
                     TvDetailHeader(
                         eyebrow = stringResource(R.string.stats_eyebrow),
                         title = stringResource(R.string.show_stats_title),
+                        display = true,
                     )
                 }
             }
