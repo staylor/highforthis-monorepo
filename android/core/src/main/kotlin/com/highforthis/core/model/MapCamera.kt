@@ -79,7 +79,9 @@ data class MapCamera(
 ) {
     companion object {
         private const val WORLD = 512.0
-        private const val MAX_ZOOM = 13.0
+
+        /** As close as a map of many places opens. */
+        const val MAX_ZOOM = 13.0
 
         /**
          * Room around the middles of the pins: at the sides for half of a place's name, above for half of a pin, and
@@ -89,20 +91,21 @@ data class MapCamera(
         private const val MARGIN_TOP = 40.0
         private const val MARGIN_BOTTOM = 72.0
 
-        /** Where to look from to have all of [bounds] in a map of this size, in dp. */
+        /** Where to look from to have all of [bounds] in a map of this size, in dp, and no closer than [maxZoom]. */
         fun showing(
             bounds: MapBounds,
             width: Double,
             height: Double,
+            maxZoom: Double = MAX_ZOOM,
         ): MapCamera {
             val top = mercatorY(bounds.north)
             val bottom = mercatorY(bounds.south)
             // Dividing by the nothing between a single place's edges leaves it to the furthest zoom in.
             val zoom =
                 minOf(
-                    MAX_ZOOM,
-                    zoomToFit(room = width - MARGIN_SIDE * 2, share = (bounds.east - bounds.west) / 360),
-                    zoomToFit(room = height - MARGIN_TOP - MARGIN_BOTTOM, share = bottom - top),
+                    maxZoom,
+                    zoomToFit(maxZoom, room = width - MARGIN_SIDE * 2, share = (bounds.east - bounds.west) / 360),
+                    zoomToFit(maxZoom, room = height - MARGIN_TOP - MARGIN_BOTTOM, share = bottom - top),
                 )
             val lower = (MARGIN_BOTTOM - MARGIN_TOP) / 2 / (WORLD * 2.0.pow(zoom))
             return MapCamera(
@@ -117,9 +120,10 @@ data class MapCamera(
 
         /** The zoom at which a [share] of the world takes up all the [room], however little there is. */
         private fun zoomToFit(
+            maxZoom: Double,
             room: Double,
             share: Double,
-        ): Double = max(0.0, min(MAX_ZOOM, log2(max(1.0, room) / (share * WORLD))))
+        ): Double = max(0.0, min(maxZoom, log2(max(1.0, room) / (share * WORLD))))
 
         /** How far down the world a latitude is, from 0 to 1. */
         private fun mercatorY(latitude: Double): Double {

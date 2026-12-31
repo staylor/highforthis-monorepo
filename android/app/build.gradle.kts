@@ -56,6 +56,7 @@ android {
 
 dependencies {
     implementation(project(":core"))
+    implementation(project(":map"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.browser)
@@ -76,9 +77,6 @@ dependencies {
 
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
-
-    // The OpenGL build: the default one needs Vulkan, which would keep the app from older phones
-    implementation(libs.maplibre)
 
     implementation(libs.androidx.car.app)
     implementation(libs.androidx.car.app.projected)

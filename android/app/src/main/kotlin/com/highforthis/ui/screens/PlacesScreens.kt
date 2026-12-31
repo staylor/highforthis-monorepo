@@ -79,6 +79,7 @@ import com.highforthis.core.model.choices
 import com.highforthis.core.model.matching
 import com.highforthis.core.model.ofKind
 import com.highforthis.core.model.termCounts
+import com.highforthis.map.PlacesMap
 import com.highforthis.ui.Route
 import com.highforthis.ui.components.BackButton
 import com.highforthis.ui.components.ClickableListRow
@@ -88,7 +89,7 @@ import com.highforthis.ui.components.EmptyStateView
 import com.highforthis.ui.components.ExternalLinks
 import com.highforthis.ui.components.LoadFailedView
 import com.highforthis.ui.components.LoadingStateView
-import com.highforthis.ui.components.PlacesMap
+import com.highforthis.ui.components.MapCredits
 import com.highforthis.ui.components.RetryBanner
 import com.highforthis.ui.components.RowLabel
 import com.highforthis.ui.components.SectionBarTitle
@@ -324,6 +325,7 @@ private fun ListWithMap(
             }
             PlacesMap(
                 places = places,
+                credits = { MapCredits() },
                 height = mapHeight(),
                 onOpenPlaces = onOpenPlaces,
                 retryKey = retryKey,

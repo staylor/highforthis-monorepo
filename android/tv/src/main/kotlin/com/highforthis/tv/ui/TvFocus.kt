@@ -39,6 +39,11 @@ class TvScreenFocus internal constructor(
         opened = key
     }
 
+    /** Moves focus to the row named [key], for a button that goes when it's selected. */
+    fun moveTo(key: String) {
+        awaited = key
+    }
+
     internal fun found() {
         awaited = null
     }

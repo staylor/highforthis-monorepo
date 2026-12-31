@@ -7,6 +7,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -14,9 +15,13 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -72,6 +77,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.session.R as Media3SessionR
 import androidx.tv.material3.Border
@@ -150,6 +156,49 @@ fun TvChoice(
                 Spacer(modifier = Modifier.size(24.dp))
             }
             Text(text = text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+/** The [choices] of a menu, opened on the one that's [chosen]. [tagOf] names each, and no two the same. */
+@Composable
+fun <Choice> TvChoiceDialog(
+    title: String,
+    choices: List<Choice>,
+    chosen: Choice,
+    tagOf: (Choice) -> String,
+    labelOf: @Composable (Choice) -> String,
+    onChoose: (Choice) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = choices.indexOf(chosen).coerceAtLeast(0))
+    val focus = rememberTvScreenFocus(start = tagOf(chosen))
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier =
+                Modifier
+                    .widthIn(min = 320.dp, max = 420.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(TvColors.Background)
+                    .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            TvSectionHeading(title = title)
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.heightIn(max = 360.dp),
+                contentPadding = PaddingValues(vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                items(items = choices, key = tagOf) { choice ->
+                    TvChoice(
+                        text = labelOf(choice),
+                        selected = choice == chosen,
+                        onClick = { onChoose(choice) },
+                        modifier = Modifier.tvFocusRow(focus, tagOf(choice)).testTag(tagOf(choice)),
+                    )
+                }
+            }
         }
     }
 }
@@ -417,17 +466,23 @@ fun TvVenueMap(
             contentDescription = null,
             modifier = Modifier.fillMaxSize(),
         )
-        Text(
-            text = "${stringResource(R.string.open_map_tiles)}\n${stringResource(R.string.osm_attribution)}",
-            color = TvColors.OnSurface,
-            fontSize = 14.sp,
-            modifier =
-                Modifier
-                    .align(Alignment.BottomEnd)
-                    .background(TvColors.Surface)
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-        )
+        TvMapCredits(modifier = Modifier.align(Alignment.BottomEnd))
     }
+}
+
+/** Whose streets are on a map, in its corner. */
+@Composable
+fun TvMapCredits(modifier: Modifier = Modifier) {
+    Text(
+        text = "${stringResource(R.string.open_map_tiles)}\n${stringResource(R.string.osm_attribution)}",
+        color = TvColors.OnSurface,
+        fontSize = 12.sp,
+        lineHeight = 15.sp,
+        modifier =
+            modifier
+                .background(TvColors.Surface)
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+    )
 }
 
 @Composable

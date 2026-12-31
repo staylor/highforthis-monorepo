@@ -1,4 +1,4 @@
-package com.highforthis.ui.components
+package com.highforthis.map
 
 import android.annotation.SuppressLint
 import android.content.ComponentCallbacks2
@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -67,14 +68,20 @@ import org.maplibre.geojson.Point
  * A map of the places, each a pin that opens it. Those at one spot are always one pin, which opens them all. Nothing is
  * drawn when none of them is on the map. A screen reader gets the map's name alone: the list has the same places.
  *
+ * Without [onOpenPlaces] the map can't be moved and never has focus, for a TV, whose remote would have to go through it
+ * to leave it. Without a [height] it's as tall as it can be. It opens no closer than [maxZoom], and says whose streets
+ * are on it with [credits], in a corner.
+ *
  * [retryKey] is anything that changes when the places are loaded again, which gives a map that failed another go.
  */
 @Composable
 fun PlacesMap(
     places: List<Establishment>,
-    height: Dp,
-    onOpenPlaces: (List<Establishment>) -> Unit,
+    credits: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    height: Dp? = null,
+    onOpenPlaces: ((List<Establishment>) -> Unit)? = null,
+    maxZoom: Double = MapCamera.MAX_ZOOM,
     retryKey: Any? = null,
 ) {
     val located = remember(places) { places.filter { it.point != null } }
@@ -97,7 +104,7 @@ fun PlacesMap(
         modifier =
             modifier
                 .fillMaxWidth()
-                .height(height)
+                .then(if (height == null) Modifier.fillMaxHeight() else Modifier.height(height))
                 .clip(shape)
                 .background(MaterialTheme.colorScheme.surfaceContainer)
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape),
@@ -109,15 +116,16 @@ fun PlacesMap(
                     remember(
                         bounds,
                         maxWidth,
-                        height,
-                    ) { MapCamera.showing(bounds, maxWidth.value.toDouble(), height.value.toDouble()) },
+                        maxHeight,
+                        maxZoom,
+                    ) { MapCamera.showing(bounds, maxWidth.value.toDouble(), maxHeight.value.toDouble(), maxZoom) },
                 dark = dark,
                 onOpenPlaces = onOpenPlaces,
                 onFail = { failed = true },
                 modifier = Modifier.fillMaxSize().padding(1.dp).testTag("places-map"),
             )
         }
-        MapCredits(modifier = Modifier.align(Alignment.BottomEnd))
+        Box(modifier = Modifier.align(Alignment.BottomEnd)) { credits() }
     }
 }
 
@@ -126,7 +134,7 @@ private fun MapPins(
     places: List<Establishment>,
     start: MapCamera,
     dark: Boolean,
-    onOpenPlaces: (List<Establishment>) -> Unit,
+    onOpenPlaces: ((List<Establishment>) -> Unit)?,
     onFail: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -137,11 +145,12 @@ private fun MapPins(
 
     // Where the reader left the map, for when the screen comes back. Other places start somewhere else.
     var left by rememberSaveable(ids) { mutableStateOf<CameraPosition?>(null) }
-    val map = remember(context, lifecycle) { PinnedMap(context, left ?: start.toPosition()) }
+    val isStill = onOpenPlaces == null
+    val map = remember(context, lifecycle, isStill) { PinnedMap(context, left ?: start.toPosition(), isStill) }
 
     SideEffect {
         map.view.contentDescription = label
-        map.onOpen = { opened -> places.filter { it.id in opened }.takeIf { it.isNotEmpty() }?.let(onOpenPlaces) }
+        map.onOpen = { opened -> places.filter { it.id in opened }.takeIf { it.isNotEmpty() }?.let { onOpenPlaces?.invoke(it) } }
         map.onFail = onFail
         map.onMove = { left = it }
         map.setDark(dark)
@@ -172,6 +181,7 @@ private fun MapCamera.toPosition(): CameraPosition =
 private class PinnedMap(
     context: Context,
     start: CameraPosition,
+    isStill: Boolean,
 ) : LifecycleEventObserver,
     ComponentCallbacks2 {
     var onOpen: (Set<String>) -> Unit = {}
@@ -195,22 +205,22 @@ private class PinnedMap(
         MapLibre.getInstance(context.applicationContext)
         // The UI tests make no requests. Null leaves it to the device.
         MapLibre.setConnected(if (UITestFixtures.isEnabled) false else null)
-        view =
-            TouchableMapView(
-                context,
-                MapLibreMapOptions
-                    .createFromAttributes(context)
-                    .camera(start)
-                    .maxZoomPreference(MAX_ZOOM)
-                    // A surface of its own wouldn't be clipped, or slide and fade with the screen.
-                    .textureMode(true)
-                    .rotateGesturesEnabled(false)
-                    .tiltGesturesEnabled(false)
-                    .compassEnabled(false)
-                    .logoEnabled(false)
-                    // MapCredits has the credits in words.
-                    .attributionEnabled(false),
-            )
+        val options =
+            MapLibreMapOptions
+                .createFromAttributes(context)
+                .camera(start)
+                .maxZoomPreference(MAX_ZOOM)
+                // A surface of its own wouldn't be clipped, or slide and fade with the screen.
+                .textureMode(true)
+                .scrollGesturesEnabled(!isStill)
+                .zoomGesturesEnabled(!isStill)
+                .rotateGesturesEnabled(false)
+                .tiltGesturesEnabled(false)
+                .compassEnabled(false)
+                .logoEnabled(false)
+                // PlacesMap has the credits in words.
+                .attributionEnabled(false)
+        view = if (isStill) StillMapView(context, options) else TouchableMapView(context, options)
         view.onCreate(null)
         view.addOnDidFailLoadingMapListener { if (!isClosed && style == null) onFail() }
         view.getMapAsync { ready ->
@@ -220,7 +230,7 @@ private class PinnedMap(
                 ready.moveCamera(CameraUpdateFactory.newCameraPosition(it))
                 pendingCamera = null
             }
-            ready.addOnMapClickListener(::open)
+            if (!isStill) ready.addOnMapClickListener(::open)
             ready.addOnCameraIdleListener { if (!isClosed) onMove(ready.cameraPosition) }
             loadStyle()
         }
@@ -471,4 +481,19 @@ private class TouchableMapView(
         if (event.actionMasked == MotionEvent.ACTION_DOWN) parent?.requestDisallowInterceptTouchEvent(true)
         return super.dispatchTouchEvent(event)
     }
+}
+
+/** Never takes focus, which MapLibre's view otherwise asks for as it starts, to be moved with a D-pad. */
+@SuppressLint("ViewConstructor")
+private class StillMapView(
+    context: Context,
+    options: MapLibreMapOptions,
+) : MapView(context, options) {
+    init {
+        descendantFocusability = FOCUS_BLOCK_DESCENDANTS
+    }
+
+    override fun setFocusable(focusable: Int) = super.setFocusable(NOT_FOCUSABLE)
+
+    override fun setFocusableInTouchMode(focusableInTouchMode: Boolean) = super.setFocusableInTouchMode(false)
 }

@@ -255,6 +255,7 @@ class PlacesTests {
         }
         val single = MapBounds(west = -73.98, south = 40.70, east = -73.98, north = 40.70)
         assertEquals(13.0, MapCamera.showing(single, 328.0, 320.0).zoom, 0.0)
+        assertEquals(15.0, MapCamera.showing(single, 280.0, 280.0, maxZoom = 15.0).zoom, 0.0)
         val poles = MapBounds(west = -180.0, south = -90.0, east = 180.0, north = 90.0)
         val polarCamera = MapCamera.showing(poles, 328.0, 320.0)
         assertTrue(polarCamera.center.latitude.isFinite() && polarCamera.zoom.isFinite())

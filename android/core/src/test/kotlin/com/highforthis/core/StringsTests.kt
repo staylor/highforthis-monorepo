@@ -24,7 +24,7 @@ class StringsTests {
     fun everyStringIsUsed() {
         val reference = Regex("""\bR\.(?:string|plurals)\.(\w+)|@string/(\w+)""")
         val used =
-            (apps + "core")
+            (apps + listOf("core", "map"))
                 .flatMap { File(android, "$it/src").walkTopDown() }
                 .filter { it.extension == "kt" || it.extension == "xml" }
                 .flatMap { reference.findAll(it.readText()) }
