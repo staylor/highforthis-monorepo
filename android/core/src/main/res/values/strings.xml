@@ -53,6 +53,7 @@
     <string name="filter_by_year">Filter by Year</string>
     <string name="all_years">All Years</string>
     <string name="directions_unavailable">Maps couldn’t open directions to this venue.</string>
+    <string name="place_directions_unavailable">Maps couldn’t open directions to this place.</string>
     <string name="play">Play</string>
     <string name="pause">Pause</string>
     <string name="skip_backward">Back 15 Seconds</string>

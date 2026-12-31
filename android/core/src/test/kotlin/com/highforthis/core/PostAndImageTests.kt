@@ -370,5 +370,8 @@ class PostAndImageTests {
             Directions.webMapsUrl("Metro", "3730 N Clark St\n\n  Chicago, IL 60613  "),
         )
         assertNull(Directions.drivingDirectionsUri("   "))
+        assertEquals("geo:0,0?q=123%20Music%20St", Directions.drivingDirectionsUri("123 Music St", 40.719, -73.938))
+        assertEquals("geo:40.719,-73.938", Directions.drivingDirectionsUri(" ", 40.719, -73.938))
+        assertNull(Directions.drivingDirectionsUri(null, 40.719, null))
     }
 }

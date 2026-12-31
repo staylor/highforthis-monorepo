@@ -152,3 +152,39 @@ fun List<Establishment>.byNeighborhood(locale: Locale): List<PlaceGroup> {
             .thenBy { it.neighborhood?.slug.orEmpty() },
     ) + without
 }
+
+/** The neighborhoods and the cuisines that a car's list has room for. */
+data class CarPlaceTerms(
+    val neighborhoods: List<PlaceTermCount>,
+    val cuisines: List<PlaceTermCount>,
+)
+
+/**
+ * What to browse the places by in a car, in no more than [limit] rows. A car shows only so many, so those with the most
+ * places come first, and the neighborhoods before the cuisines, since a driver is going somewhere.
+ */
+fun List<Establishment>.carTerms(
+    limit: Int,
+    locale: Locale,
+): CarPlaceTerms {
+    val neighborhoods = termCounts(PlaceTermKind.NEIGHBORHOOD, locale).take(limit.coerceAtLeast(0))
+    val cuisines = termCounts(PlaceTermKind.CUISINE, locale).take((limit - neighborhoods.size).coerceAtLeast(0))
+    return CarPlaceTerms(neighborhoods, cuisines)
+}
+
+/** Some of a list, as many as a car shows at once. [next] is where the rest starts, or null when there's no more. */
+data class CarPage<T>(
+    val items: List<T>,
+    val next: Int?,
+)
+
+/** The items from [start] on that fit in [limit] rows, one of which goes to a button for the rest when they don't all fit. */
+fun <T> List<T>.carPage(
+    start: Int,
+    limit: Int,
+): CarPage<T> {
+    val rest = drop(start)
+    if (rest.size <= limit) return CarPage(rest, next = null)
+    val items = rest.take((limit - 1).coerceAtLeast(1))
+    return CarPage(items, next = start + items.size)
+}

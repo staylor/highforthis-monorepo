@@ -14,6 +14,8 @@ import com.highforthis.core.model.PlaceKind
 import com.highforthis.core.model.PlaceTerm
 import com.highforthis.core.model.PlaceTermKind
 import com.highforthis.core.model.byNeighborhood
+import com.highforthis.core.model.carPage
+import com.highforthis.core.model.carTerms
 import com.highforthis.core.model.choices
 import com.highforthis.core.model.matching
 import com.highforthis.core.model.ofKind
@@ -62,6 +64,34 @@ class PlacesTests {
         assertEquals(places, places.ofKind(PlaceKind.ALL))
         assertEquals(listOf("a", "b", "c", "d"), ids(places.ofKind(PlaceKind.EATS)))
         assertEquals(listOf("e", "f"), ids(places.ofKind(PlaceKind.DRINKS)))
+    }
+
+    @Test
+    fun aCarListsTheBusiestNeighborhoodsAndThenTheCuisinesItHasRoomFor() {
+        val all = places.carTerms(limit = 100, locale = Locale.US)
+        assertEquals(listOf("Williamsburg" to 3, "Bushwick" to 1), all.neighborhoods.map { it.term.name to it.count })
+        assertEquals(listOf("Pizza", "Éthiopienne", "Thai"), all.cuisines.map { it.term.name })
+        val some = places.carTerms(limit = 3, locale = Locale.US)
+        assertEquals(listOf(williamsburg, bushwick), some.neighborhoods.map { it.term })
+        assertEquals(listOf(pizza), some.cuisines.map { it.term })
+        val few = places.carTerms(limit = 1, locale = Locale.US)
+        assertEquals(listOf(williamsburg), few.neighborhoods.map { it.term })
+        assertTrue(few.cuisines.isEmpty())
+    }
+
+    @Test
+    fun aCarsPagesHaveEveryPlaceOnce() {
+        assertEquals(listOf("a", "b", "c", "d", "e", "f"), ids(places.carPage(0, limit = 6).items))
+        assertNull(places.carPage(0, limit = 6).next)
+        var start: Int? = 0
+        val pages = mutableListOf<List<String>>()
+        while (start != null) {
+            val page = places.carPage(start, limit = 3)
+            pages += ids(page.items)
+            start = page.next
+        }
+        assertEquals(listOf(listOf("a", "b"), listOf("c", "d"), listOf("e", "f")), pages)
+        assertTrue(emptyList<Establishment>().carPage(0, limit = 6).items.isEmpty())
     }
 
     @Test

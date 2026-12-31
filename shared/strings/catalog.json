@@ -364,6 +364,14 @@
       "fr": "Impossible d’ouvrir l’itinéraire vers cette salle.",
       "pt": "O Mapas não conseguiu abrir a rota até este local."
     },
+    "placeDirectionsUnavailable": {
+      "note": "An alert in the car when Maps can't open directions to a restaurant or a bar.",
+      "en": "Maps couldn’t open directions to this place.",
+      "es": "Mapas no pudo abrir las indicaciones para llegar a este lugar.",
+      "fr": "Impossible d’ouvrir l’itinéraire vers cette adresse.",
+      "pt": "O Mapas não conseguiu abrir a rota até este lugar.",
+      "apple": false
+    },
     "play": {
       "en": "Play",
       "es": "Reproducir",
