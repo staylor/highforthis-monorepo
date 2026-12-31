@@ -58,6 +58,10 @@ struct PlacesScreen: View {
         }
         .feedStates(feed, filter: .all, emptyTitle: .noPlaces, systemImage: "mappin.slash", shared: true)
         .navigationTitle(inAppLanguage: .places)
+        #if os(iOS)
+        // The map has SwiftUI give the bar an appearance of its own, whose large title is in the system's type.
+        .toolbarBackgroundVisibility(.automatic, for: .navigationBar)
+        #endif
         .onChange(of: deepLink) { _, request in
             if let linked = request?.placeKind { kind = linked }
         }

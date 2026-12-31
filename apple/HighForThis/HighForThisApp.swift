@@ -15,6 +15,9 @@ struct HighForThisApp: App {
 
     init() {
         URLCache.shared = URLCache(memoryCapacity: 32 * 1024 * 1024, diskCapacity: 256 * 1024 * 1024)
+        #if os(tvOS)
+        TitleType.styleNavigationBars()
+        #endif
         #if os(iOS)
         // A title too long for the bar's large type gets smaller rather than end in an ellipsis: "Conciertos recomendados"
         UILabel.appearance(whenContainedInInstancesOf: [UINavigationBar.self]).adjustsFontSizeToFitWidth = true
@@ -73,6 +76,15 @@ struct HighForThisApp: App {
 
 #if os(iOS)
 final class AppDelegate: NSObject, UIApplicationDelegate {
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        // Any earlier, as in the app's `init`, scaling the font leaves the app in the system's blue, not its accent color.
+        TitleType.styleNavigationBars()
+        return true
+    }
+
     func application(
         _ application: UIApplication,
         configurationForConnecting connectingSceneSession: UISceneSession,

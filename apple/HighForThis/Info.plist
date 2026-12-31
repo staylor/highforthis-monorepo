@@ -4,6 +4,12 @@
 <dict>
 	<key>CFBundleDisplayName</key>
 	<string>High For This</string>
+	<key>UIAppFonts</key>
+	<array>
+		<string>BungeeShade-Regular.ttf</string>
+	</array>
+	<key>ATSApplicationFontsPath</key>
+	<string>.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>GraphQLEndpoint</key>

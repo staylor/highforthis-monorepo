@@ -21,7 +21,7 @@ struct ShowStats: View {
             let board = StatsBoard(data, subject: subject)
             ScrollView {
                 VStack(alignment: .leading, spacing: 36) {
-                    DetailHeader(eyebrow: Text(.statsEyebrow), title: String(inAppLanguage: .showStatsTitle)) {
+                    DetailHeader(eyebrow: Text(.statsEyebrow), title: String(inAppLanguage: .showStatsTitle), opensSection: true) {
                         Picker(.statsFor, selection: $subject) {
                             Text(.artists).tag(StatsSubject.artists)
                             Text(.venues).tag(StatsSubject.venues)
