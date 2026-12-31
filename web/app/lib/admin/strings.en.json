@@ -510,6 +510,16 @@
     "durationLabel": "Duration",
     "edit": "Edit Video",
     "heading": "Videos",
+    "import": {
+      "added_one": "Added {{count}} video from YouTube.",
+      "added_other": "Added {{count}} videos from YouTube.",
+      "button": "Import from YouTube",
+      "done": "The import finished. There were no videos to add or remove.",
+      "failed": "The import from YouTube didn't finish. Please try again.",
+      "importing": "Importing…",
+      "removed_one": "Removed {{count}} video that's no longer in the playlists.",
+      "removed_other": "Removed {{count}} videos that are no longer in the playlists."
+    },
     "playlist": "Playlist",
     "published": "Published",
     "search": "Search Videos",

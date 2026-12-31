@@ -14,7 +14,7 @@ import {
 import showsData from './shows.ts';
 import { pendingVenueMaps, prepareMissingVenueMaps } from './venue-maps.ts';
 import { prepareVideoPosters } from './video-posters.ts';
-import youtubeData from './youtube.ts';
+import { importVideos, pendingVideos, setVideosAbortSignal } from './videos.ts';
 
 function schedule(name: string, cronTime: string, run: () => Promise<void>, runOnInit = false) {
   return CronJob.from({
@@ -39,7 +39,7 @@ function jobs(): () => Promise<void> {
   };
   const scheduled = [
     schedule('youtube', '0 */4 * * *', async () => {
-      await youtubeData();
+      await importVideos();
       await videoPosters();
     }),
     schedule('shows', '0 0 * * *', showsData),
@@ -48,6 +48,7 @@ function jobs(): () => Promise<void> {
   const firstPosters = videoPosters().catch((error: unknown) =>
     logger.error({ err: error }, "Could not prepare videos' posters")
   );
+  setVideosAbortSignal(pictures.signal);
   if (publishes) {
     setMapsAbortSignal(pictures.signal);
     const venueMaps = () => prepareMissingVenueMaps(pictures.signal);
@@ -80,7 +81,7 @@ function jobs(): () => Promise<void> {
   return async () => {
     pictures.abort();
     await Promise.all(scheduled.map((job) => job.stop()));
-    await Promise.all([firstPosters, pendingVenueMaps(), pendingMaps()]);
+    await Promise.all([firstPosters, pendingVenueMaps(), pendingMaps(), pendingVideos()]);
   };
 }
 

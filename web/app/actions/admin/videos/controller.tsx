@@ -3,6 +3,7 @@ import { css } from 'remix/component';
 import { SITE_TIME_ZONE } from '@highforthis/shared/time';
 
 import {
+  backTo,
   formActions,
   listAction,
   renderAdminNotFound,
@@ -17,10 +18,13 @@ import { routes } from '#/routes.ts';
 import type { VideoEditQuery, VideosAdminQuery } from '#/types/graphql.ts';
 import type { Field } from '#/ui/admin/form.tsx';
 import { ListFilter, TitleCell } from '#/ui/admin/list-table.tsx';
+import { Message } from '#/ui/admin/message.tsx';
+import { ImportButton } from '#/ui/admin/public/import-button.tsx';
 
-import { deleteVideos, loadVideo, loadVideos, updateVideo } from './data.ts';
+import { deleteVideos, importVideos, loadVideo, loadVideos, updateVideo } from './data.ts';
 
-// The videos come from YouTube, so there's a list and an edit page but no add page.
+// The videos come from YouTube, so there's a list and an edit page but no add page. The list has a
+// button that imports them now, rather than at the next scheduled import.
 
 const videos = routes.admin.videos;
 
@@ -72,6 +76,8 @@ function videoFields(t: TFunction, video: Video): Field[] {
   ];
 }
 
+const remove = listAction(deleteVideos);
+
 export const videosList = adminController(videos.list, {
   async index(context) {
     const t = getAdminT();
@@ -112,11 +118,28 @@ export const videosList = adminController(videos.list, {
     return renderListPage(context, 'videos', {
       connection,
       columns,
+      links: (
+        <ImportButton label={t('videos.import.button')} importing={t('videos.import.importing')} />
+      ),
+      messages: (
+        <>
+          <Message param="importFailed" text={t('videos.import.failed')} />
+          <Message param="imported" text={t('videos.import.done')} />
+          <Message param="added" text={(count) => t('videos.import.added', { count })} />
+          <Message param="removed" text={(count) => t('videos.import.removed', { count })} />
+        </>
+      ),
       filters: <ListFilter name="year" placeholder={t('videos.selectYear')} choices={years} />,
     });
   },
 
-  action: listAction(deleteVideos),
+  async action(context) {
+    const formData = await context.request.clone().formData();
+    if (formData.get('intent') === 'import') {
+      return backTo(await importVideos({ gql: context.admin.gql, url: context.url }));
+    }
+    return remove(context);
+  },
 });
 
 async function editPage(context: AdminEditContext, failure?: SaveFailure) {

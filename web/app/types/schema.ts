@@ -545,6 +545,8 @@ export type Mutation = {
   createVenue?: Maybe<Venue>;
   createVideo?: Maybe<Video>;
   importListings: ImportListingsResult;
+  /** Imports the videos from YouTube now, as the schedule does every four hours */
+  importVideos: VideoImport;
   removeArtist?: Maybe<Scalars['Boolean']['output']>;
   removeCuisine?: Maybe<Scalars['Boolean']['output']>;
   removeEstablishment?: Maybe<Scalars['Boolean']['output']>;
@@ -1502,6 +1504,15 @@ export type VideoEdge = {
   __typename?: 'VideoEdge';
   cursor: Scalars['String']['output'];
   node: Video;
+};
+
+/** What an import from YouTube did */
+export type VideoImport = {
+  __typename?: 'VideoImport';
+  added: Scalars['Int']['output'];
+  /** Whether every playlist could be read. Nothing is removed otherwise. */
+  complete: Scalars['Boolean']['output'];
+  removed: Scalars['Int']['output'];
 };
 
 export type VideoNode = ElementNodeType & LexicalNode & {

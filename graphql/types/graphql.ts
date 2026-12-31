@@ -587,6 +587,8 @@ export type Mutation = {
   createVenue?: Maybe<Venue>;
   createVideo?: Maybe<Video>;
   importListings: ImportListingsResult;
+  /** Imports the videos from YouTube now, as the schedule does every four hours */
+  importVideos: VideoImport;
   removeArtist?: Maybe<Scalars['Boolean']['output']>;
   removeCuisine?: Maybe<Scalars['Boolean']['output']>;
   removeEstablishment?: Maybe<Scalars['Boolean']['output']>;
@@ -1471,6 +1473,15 @@ export type VideoEdge = {
   node: Video;
 };
 
+/** What an import from YouTube did */
+export type VideoImport = {
+  __typename?: 'VideoImport';
+  added: Scalars['Int']['output'];
+  /** Whether every playlist could be read. Nothing is removed otherwise. */
+  complete: Scalars['Boolean']['output'];
+  removed: Scalars['Int']['output'];
+};
+
 export type VideoNode = ElementNodeType &
   LexicalNode & {
     __typename?: 'VideoNode';
@@ -1722,6 +1733,7 @@ export type ResolversTypes = {
   Video: ResolverTypeWrapper<VideoSource>;
   VideoConnection: ResolverTypeWrapper<Connection<VideoSource>>;
   VideoEdge: ResolverTypeWrapper<Omit<VideoEdge, 'node'> & { node: ResolversTypes['Video'] }>;
+  VideoImport: ResolverTypeWrapper<VideoImport>;
   VideoNode: ResolverTypeWrapper<EditorNodeData>;
   VideoThumbnail: ResolverTypeWrapper<VideoThumbnail>;
   VideoUpload: ResolverTypeWrapper<MediaUploadSource>;
@@ -1849,6 +1861,7 @@ export type ResolversParentTypes = {
   Video: VideoSource;
   VideoConnection: Connection<VideoSource>;
   VideoEdge: Omit<VideoEdge, 'node'> & { node: ResolversParentTypes['Video'] };
+  VideoImport: VideoImport;
   VideoNode: EditorNodeData;
   VideoThumbnail: VideoThumbnail;
   VideoUpload: MediaUploadSource;
@@ -2407,6 +2420,7 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationImportListingsArgs, 'input' | 'venueId'>
   >;
+  importVideos?: Resolver<ResolversTypes['VideoImport'], ParentType, ContextType>;
   removeArtist?: Resolver<
     Maybe<ResolversTypes['Boolean']>,
     ParentType,
@@ -3113,6 +3127,15 @@ export type VideoEdgeResolvers<
   node?: Resolver<ResolversTypes['Video'], ParentType, ContextType>;
 };
 
+export type VideoImportResolvers<
+  ContextType = AppContext,
+  ParentType extends ResolversParentTypes['VideoImport'] = ResolversParentTypes['VideoImport'],
+> = {
+  added?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  complete?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  removed?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+};
+
 export type VideoNodeResolvers<
   ContextType = AppContext,
   ParentType extends ResolversParentTypes['VideoNode'] = ResolversParentTypes['VideoNode'],
@@ -3227,6 +3250,7 @@ export type Resolvers<ContextType = AppContext> = {
   Video?: VideoResolvers<ContextType>;
   VideoConnection?: VideoConnectionResolvers<ContextType>;
   VideoEdge?: VideoEdgeResolvers<ContextType>;
+  VideoImport?: VideoImportResolvers<ContextType>;
   VideoNode?: VideoNodeResolvers<ContextType>;
   VideoThumbnail?: VideoThumbnailResolvers<ContextType>;
   VideoUpload?: VideoUploadResolvers<ContextType>;

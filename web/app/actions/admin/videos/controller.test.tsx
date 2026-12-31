@@ -80,6 +80,55 @@ describe('admin videos', () => {
     assert.deepEqual(operations, [{ operationName: 'DeleteVideo', variables: { ids: ['v1'] } }]);
   });
 
+  it('has a button that imports the videos, and keeps the filter', async (t) => {
+    const operations = stubGraphQL(t, {
+      VideosAdmin: { videos },
+      ImportVideos: { importVideos: { added: 2, removed: 1, complete: true } },
+    });
+    const list = await (await get('/admin/video?year=2024')).text();
+    assert.match(list, /<input type="hidden" name="intent" value="import" \/>/);
+    assert.match(list, /<button type="submit"[^>]*>Import from YouTube<\/button>/);
+
+    const response = await post('/admin/video?year=2024&deleted=1', 'intent=import');
+    assert.equal(response.status, 303);
+    const location = response.headers.get('location') ?? '';
+    assert.equal(location, 'http://localhost/admin/video?year=2024&added=2&removed=1');
+    assert.deepEqual(operations.at(-1), { operationName: 'ImportVideos', variables: {} });
+
+    const html = await (await get(location)).text();
+    assert.match(html, /Added 2 videos from YouTube\./);
+    assert.match(html, /Removed 1 video that/);
+  });
+
+  for (const { name, answer, query, says } of [
+    {
+      name: 'nothing changed',
+      answer: { importVideos: { added: 0, removed: 0, complete: true } },
+      query: '?imported=0',
+      says: /There were no videos to add or remove\./,
+    },
+    {
+      name: "a playlist couldn't be read",
+      answer: { importVideos: { added: 1, removed: 0, complete: false } },
+      query: '?added=1&importFailed=1',
+      says: /The import from YouTube didn/,
+    },
+    {
+      name: 'GraphQL failed',
+      answer: new Response(null, { status: 500 }),
+      query: '?importFailed=1',
+      says: /The import from YouTube didn/,
+    },
+  ]) {
+    it(`says so after an import when ${name}`, async (t) => {
+      stubGraphQL(t, { VideosAdmin: { videos }, ImportVideos: answer });
+      const response = await post('/admin/video', 'intent=import');
+      const location = response.headers.get('location') ?? '';
+      assert.equal(location, `http://localhost/admin/video${query}`);
+      assert.match(await (await get(location)).text(), says);
+    });
+  }
+
   it('shows a video with its thumbnail and playlist link', async (t) => {
     stubGraphQL(t, { VideoEdit: { video } });
     const html = await (await get('/admin/video/v1?message=updated')).text();
