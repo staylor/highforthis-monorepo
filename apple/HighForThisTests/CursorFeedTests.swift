@@ -314,4 +314,21 @@ struct CursorFeedTests {
         #expect(feed.items.map(\.id) == ["a", "b"])
         #expect(pagePolicy == .cacheFirst)
     }
+
+    @Test func `A shared generation refresh only loads once`() async {
+        var requests: [Request] = []
+        let feed = Feed { filter, cursor, policy in
+            requests.append(Request(filter: filter, cursor: cursor, policy: policy))
+            return Self.page(["a"])
+        }
+        await feed.load(2025)
+        async let first: Void = feed.load(2025, generation: 1)
+        async let second: Void = feed.load(2025, generation: 1)
+        _ = await (first, second)
+
+        #expect(requests.map(\.policy) == [.cacheFirst, .networkOnly])
+
+        await feed.load(2025, generation: 2)
+        #expect(requests.map(\.policy) == [.cacheFirst, .networkOnly, .networkOnly])
+    }
 }

@@ -8,19 +8,21 @@ struct ShowList: View {
     /// The artist's or the venue's name, which their shows open with, as a detail screen opens with its title.
     var name: String?
     private let deepLink: DeepLinkStackRequest?
+    private let openScreens: OpenScreens?
     @State private var year: Int?
     @State private var feed = Feeds.shows()
     @Environment(\.historyHasATab) private var historyHasATab
 
     init(
         kind: ShowKind, artist: String? = nil, venue: String? = nil, year: Int? = nil, name: String? = nil,
-        deepLink: DeepLinkStackRequest? = nil
+        deepLink: DeepLinkStackRequest? = nil, openScreens: OpenScreens? = nil
     ) {
         self.kind = kind
         self.artist = artist
         self.venue = venue
         self.name = name
         self.deepLink = deepLink
+        self.openScreens = openScreens
         _year = State(initialValue: deepLink?.year ?? year)
     }
 
@@ -51,6 +53,7 @@ struct ShowList: View {
             }
         )
         .linkedYear(deepLink, selection: $year)
+        .onChange(of: year, initial: true) { openScreens?.year = year }
         #if !os(tvOS) && !os(watchOS)
         .toolbar {
             if showsHistoryLink {

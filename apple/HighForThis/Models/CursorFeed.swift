@@ -35,13 +35,27 @@ final class CursorFeed<Filter: Equatable, Item: FeedItem> {
     @ObservationIgnored private var visitedCursors: Set<String> = []
     /// Where the pages after the first come from: where the first did, so pages cached before a refresh don't follow it
     @ObservationIgnored private var pagePolicy: CachePolicy.Query.SingleResponse = .cacheFirst
+    /// The freshness generation this feed has already started a refresh for, so shared screens don't refresh twice.
+    @ObservationIgnored private var refreshedGeneration: Int?
 
     init(loader: @escaping Loader) {
         self.loader = loader
     }
 
-    func load(_ filter: Filter, refresh: Bool = false) async {
-        guard refresh || self.filter != filter || (!hasLoaded && !isLoading) else { return }
+    func load(_ filter: Filter, refresh: Bool = false, generation: Int? = nil) async {
+        let needsGenerationRefresh: Bool
+        if let generation {
+            if refreshedGeneration == generation {
+                needsGenerationRefresh = false
+            } else {
+                refreshedGeneration = generation
+                needsGenerationRefresh = true
+            }
+        } else {
+            needsGenerationRefresh = false
+        }
+        let forceRefresh = refresh || needsGenerationRefresh
+        guard forceRefresh || self.filter != filter || (!hasLoaded && !isLoading) else { return }
         let changed = self.filter != filter
         if changed {
             self.filter = filter
@@ -52,8 +66,9 @@ final class CursorFeed<Filter: Equatable, Item: FeedItem> {
             visitedCursors = []
             loadError = nil
             failedRequest = nil
+            if generation == nil { refreshedGeneration = nil }
         }
-        await fetch(after: nil, policy: refresh ? .networkOnly : .cacheFirst, replacing: changed)
+        await fetch(after: nil, policy: forceRefresh ? .networkOnly : .cacheFirst, replacing: changed)
     }
 
     func loadMore() async {

@@ -76,9 +76,9 @@ private struct FeedStates<Filter: Hashable, Item: FeedItem>: ViewModifier {
         }
         .refreshable(isLoading: feed.isLoading) { await feed.load(filter, refresh: true) }
         // Back after a while away, what it lists may be out of date
-        .onChange(of: freshness?.generation) {
-            guard feed.filter == filter else { return }
-            Task { await feed.load(filter, refresh: true) }
+        .onChange(of: freshness?.generation) { _, generation in
+            guard feed.filter == filter, let generation else { return }
+            Task { await feed.load(filter, generation: generation) }
         }
     }
 }
