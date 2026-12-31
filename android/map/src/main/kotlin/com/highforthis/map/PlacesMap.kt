@@ -483,7 +483,10 @@ private class TouchableMapView(
     }
 }
 
-/** Never takes focus, which MapLibre's view otherwise asks for as it starts, to be moved with a D-pad. */
+/**
+ * Never takes focus, clicks, or touch/motion events, which MapLibre's view otherwise enables as it starts so it can be
+ * moved with a D-pad or pointer.
+ */
 @SuppressLint("ViewConstructor")
 private class StillMapView(
     context: Context,
@@ -496,4 +499,12 @@ private class StillMapView(
     override fun setFocusable(focusable: Int) = super.setFocusable(NOT_FOCUSABLE)
 
     override fun setFocusableInTouchMode(focusableInTouchMode: Boolean) = super.setFocusableInTouchMode(false)
+
+    override fun setClickable(clickable: Boolean) = super.setClickable(false)
+
+    override fun setLongClickable(longClickable: Boolean) = super.setLongClickable(false)
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean = false
+
+    override fun onGenericMotionEvent(event: MotionEvent): Boolean = false
 }

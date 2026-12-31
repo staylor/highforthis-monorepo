@@ -1,6 +1,7 @@
 package com.highforthis.tv.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,6 +20,7 @@ import androidx.compose.material.icons.filled.Place
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -81,7 +83,8 @@ fun TvPlacesScreen(
         freshnessGeneration = freshnessGeneration,
         select = { it },
         modifier = modifier,
-    ) { all ->
+    ) { all, retryKey ->
+        val hasMap = remember(all) { all.any { it.point != null } }
         val places = remember(all, kind) { all.ofKind(kind) }
         val browsing =
             remember(places, locale) {
@@ -89,7 +92,7 @@ fun TvPlacesScreen(
             }
         val groups = remember(places, locale) { places.byNeighborhood(locale) }
 
-        TvListBesideMap(places = places, focus = focus, retryKey = freshnessGeneration) {
+        TvListBesideMap(places = places, hasMap = hasMap, focus = focus, retryKey = retryKey) {
             item(key = "kinds") {
                 TvPlaceKindPicker(kind = kind, onSelect = { kind = it })
             }
@@ -155,8 +158,9 @@ fun TvPlaceListScreen(
         select = { it },
         modifier = modifier,
         takesFocus = true,
-    ) { all ->
+    ) { all, retryKey ->
         val places = remember(all, kind) { all.ofKind(kind) }
+        val hasMap = remember(places) { places.any { it.point != null } }
         val filters = remember(places, cuisine, neighborhood) { PlaceFilters(cuisine, neighborhood).knownIn(places) }
         val shown = remember(places, filters) { places.matching(filters) }
         val groups = remember(places, locale) { places.byNeighborhood(locale) }
@@ -166,7 +170,7 @@ fun TvPlaceListScreen(
                 PlaceTermKind.entries.map { it to places.choices(it, filters, locale) }.filter { (_, choices) -> choices.isNotEmpty() }
             }
 
-        TvListBesideMap(places = shown, focus = focus, retryKey = freshnessGeneration) {
+        TvListBesideMap(places = shown, hasMap = hasMap, focus = focus, retryKey = retryKey) {
             item(key = "header") {
                 TvFocusableReadingBlock(modifier = Modifier.tvFocusRow(focus, "header")) {
                     TvDetailHeader(
@@ -240,7 +244,7 @@ fun TvPlaceDetailScreen(
         select = { places -> places.firstOrNull { it.id == placeId } },
         modifier = modifier,
         takesFocus = true,
-    ) { place ->
+    ) { place, retryKey ->
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().tvFocusList(focus),
@@ -259,7 +263,7 @@ fun TvPlaceDetailScreen(
                             modifier = Modifier.width(280.dp),
                             height = 280.dp,
                             maxZoom = PLACE_ZOOM,
-                            retryKey = freshnessGeneration,
+                            retryKey = retryKey,
                         )
                         TvDetailHeader(
                             eyebrow = place.about(),
@@ -294,9 +298,10 @@ private fun <Value : Any> TvLoadedPlaces(
     select: (List<Establishment>) -> Value?,
     modifier: Modifier = Modifier,
     takesFocus: Boolean = false,
-    content: @Composable (Value) -> Unit,
+    content: @Composable (Value, retryKey: Any) -> Unit,
 ) {
     val snapshot by state.state.collectAsStateWithLifecycle()
+    var mapRetries by remember { mutableIntStateOf(0) }
     LaunchedEffect(state, freshnessGeneration) {
         state.load(Unfiltered, generation = freshnessGeneration)
     }
@@ -305,11 +310,15 @@ private fun <Value : Any> TvLoadedPlaces(
         isLoaded = snapshot.data != null,
         isLoading = snapshot.isLoading,
         error = snapshot.error,
-        onRetry = { state.load(Unfiltered, refresh = true) },
+        onRetry = {
+            mapRetries++
+            state.load(Unfiltered, refresh = true)
+        },
         modifier = modifier,
         takesFocus = takesFocus,
-        content = content,
-    )
+    ) { value ->
+        content(value, freshnessGeneration to mapRetries)
+    }
 }
 
 /**
@@ -319,6 +328,7 @@ private fun <Value : Any> TvLoadedPlaces(
 @Composable
 private fun TvListBesideMap(
     places: List<Establishment>,
+    hasMap: Boolean,
     focus: TvScreenFocus,
     retryKey: Any,
     modifier: Modifier = Modifier,
@@ -326,12 +336,23 @@ private fun TvListBesideMap(
 ) {
     val listState = rememberLazyListState()
     Row(modifier = modifier.fillMaxSize()) {
-        PlacesMap(
-            places = places,
-            credits = { TvMapCredits() },
-            modifier = Modifier.weight(1f).padding(start = 48.dp, top = 20.dp, bottom = 28.dp),
-            retryKey = retryKey,
-        )
+        if (hasMap) {
+            // Keep the map's column in place when a filter leaves nothing on it, so the list doesn't jump across the screen.
+            Box(
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .padding(start = 48.dp, top = 20.dp, bottom = 28.dp),
+            ) {
+                PlacesMap(
+                    places = places,
+                    credits = { TvMapCredits() },
+                    modifier = Modifier.fillMaxSize(),
+                    retryKey = retryKey,
+                )
+            }
+        }
         LazyColumn(
             state = listState,
             modifier =
@@ -340,7 +361,13 @@ private fun TvListBesideMap(
                     .fillMaxHeight()
                     .tvFocusList(focus)
                     .focusRestorer(),
-            contentPadding = PaddingValues(start = 32.dp, top = 20.dp, end = 48.dp, bottom = 28.dp),
+            contentPadding =
+                PaddingValues(
+                    start = if (hasMap) 32.dp else 48.dp,
+                    top = 20.dp,
+                    end = 48.dp,
+                    bottom = 28.dp,
+                ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             content = rows,
         )
