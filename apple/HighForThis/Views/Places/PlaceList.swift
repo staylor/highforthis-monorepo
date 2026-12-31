@@ -287,15 +287,6 @@ private struct PlaceRow: View {
     }
 }
 
-extension PlaceSummary {
-    /// What it is, and where: "Restaurant · Pizza · Williamsburg". A list of places that have a term in common leaves
-    /// that out.
-    func about(leavingOut shared: PlaceTermKind? = nil) -> String {
-        let terms = PlaceTermKind.allCases.filter { $0 != shared }.compactMap { term($0)?.name }
-        return ([String(inAppLanguage: isBar ? .bar : .restaurant)] + terms).joined(separator: " · ")
-    }
-}
-
 /// What a row or a pin opened: a place, or the ones at the same spot.
 struct OpenedPlaces: Identifiable {
     let id: [String]

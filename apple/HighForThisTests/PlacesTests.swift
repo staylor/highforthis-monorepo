@@ -116,6 +116,29 @@ struct PlacesTests {
         #expect(places[0].about(leavingOut: shared) == "\(String(inAppLanguage: .restaurant)) · \(words)")
     }
 
+    @Test func `Car sections collapse before trailing actions would be trimmed`() {
+        let browsing: [(header: String?, items: [String])] = [
+            ("Neighborhoods", ["Bushwick", "Williamsburg"]), ("Cuisines", ["Pizza"]),
+        ]
+        let trailing = ["View All 6 Places", "Try Again"]
+
+        let full = carSections(browsing, trailing: trailing, maxSections: 3)
+        #expect(full.map(\.header) == ["Neighborhoods", "Cuisines", nil])
+        #expect(full.map(\.items) == [["Bushwick", "Williamsburg"], ["Pizza"], trailing])
+
+        let two = carSections(browsing, trailing: trailing, maxSections: 2)
+        #expect(two.map(\.header) == [nil, nil])
+        #expect(two.map(\.items) == [["Bushwick", "Williamsburg", "Pizza"], trailing])
+
+        let one = carSections(browsing, trailing: trailing, maxSections: 1)
+        #expect(one.map(\.header) == [nil])
+        #expect(one.map(\.items) == [["Bushwick", "Williamsburg", "Pizza", "View All 6 Places", "Try Again"]])
+
+        let singleTerm = carSections([("Neighborhoods", ["Bushwick"]), ("Cuisines", [])], trailing: trailing, maxSections: 2)
+        #expect(singleTerm.map(\.header) == ["Neighborhoods", nil])
+        #expect(singleTerm.map(\.items) == [["Bushwick"], trailing])
+    }
+
     @Test func `One place far away does not zoom the map out`() throws {
         let coordinates = places.compactMap(\.coordinate)
         #expect(coordinates.count == 4)

@@ -8,9 +8,10 @@ import UIKit
 
 /// CarPlay lists the recommended shows, which open driving directions to their venues in Maps, the podcast episodes,
 /// which play with the app's shared player, and the places by neighborhood and cuisine, which open directions too.
-final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate {
+final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate, CPSessionConfigurationDelegate {
     private weak var scene: CPTemplateApplicationScene?
     private var interfaceController: CPInterfaceController?
+    private var sessionConfiguration: CPSessionConfiguration?
     /// Changes on every connect and disconnect, so observation started for an earlier connection stops.
     private var connection = 0
     private var playback: Task<Void, Never>?
@@ -25,8 +26,9 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     private var shows = CarPlaySceneDelegate.makeShowsTemplate()
     private var episodes = CarPlaySceneDelegate.makeEpisodesTemplate()
     private var places = CarPlaySceneDelegate.makePlacesTemplate()
-    /// The list of a neighborhood's or a cuisine's places that was last opened over the tabs.
-    private weak var placeList: CPListTemplate?
+    /// The list of a neighborhood's or a cuisine's places currently open over the tabs, and what filled it so limit,
+    /// feed, or language changes can rebuild it in place.
+    private var openedPlaces: OpenedCarPlaces?
     private var isOpeningPlaces = false
     /// The shows list's rows, kept from one update of the list to the next while CarPlay is connected, so an update
     /// gives CarPlay the rows it already has, with the pictures they've been given, rather than new ones.
@@ -46,7 +48,10 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     ) {
         scene = templateApplicationScene
         self.interfaceController = interfaceController
+        sessionConfiguration = CPSessionConfiguration(delegate: self)
         connection += 1
+        openedPlaces = nil
+        isOpeningPlaces = false
         shows = Self.makeShowsTemplate()
         episodes = Self.makeEpisodesTemplate()
         places = Self.makePlacesTemplate()
@@ -84,7 +89,11 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     ) {
         scene = nil
         self.interfaceController = nil
+        sessionConfiguration?.delegate = nil
+        sessionConfiguration = nil
         tabs = nil
+        openedPlaces = nil
+        isOpeningPlaces = false
         connection += 1
         playback?.cancel()
         playback = nil
@@ -95,6 +104,13 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         artworkResend = nil
         // The next car's screen may have another scale, so its rows start again with pictures drawn for it.
         showRows = [:]
+    }
+
+    func sessionConfiguration(
+        _ sessionConfiguration: CPSessionConfiguration,
+        limitedUserInterfacesChanged limitedUserInterfaces: CPLimitableUserInterface
+    ) {
+        updatePlaces()
     }
 
     /// Runs `update` now and again whenever what it read changes, until this connection ends. Each list has its own
@@ -302,7 +318,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         let all = placeFeed.items
         var rest: [CPListItem] = []
         if !all.isEmpty {
-            rest.append(browseRow(String(inAppLanguage: .viewAllPlaces(all.count)), title: title, places: all))
+            rest.append(browseRow(String(inAppLanguage: .viewAllPlaces(all.count)), title: title, filter: nil))
         }
         if let footer = footer(for: placeFeed) {
             rest.append(footer)
@@ -311,56 +327,90 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         let browsing: [(kind: PlaceTermKind, heading: LocalizedStringResource, terms: [PlaceTermCount])] = [
             (.neighborhood, .neighborhoods, terms.neighborhoods), (.cuisine, .cuisines, terms.cuisines),
         ]
-        var sections = browsing.filter { !$0.terms.isEmpty }.map { kind, heading, terms in
+        let termSections: [(header: String?, items: [CPListItem])] = browsing.map { kind, heading, terms in
             let rows = terms.map { item in
                 browseRow(
                     item.term.name, detail: String(inAppLanguage: .placeCount(item.count)), title: item.term.name,
-                    places: all.matching(PlaceFilters().with(kind, item.term.slug)), sharing: kind)
+                    filter: (kind, item.term.slug))
             }
-            return CPListSection(items: rows, header: String(inAppLanguage: heading), sectionIndexTitle: nil)
+            return (header: String(inAppLanguage: heading), items: rows)
         }
-        if !rest.isEmpty {
-            sections.append(CPListSection(items: rest))
+        let sections = carSections(termSections, trailing: rest, maxSections: CPListTemplate.maximumSectionCount).map {
+            CPListSection(items: $0.items, header: $0.header, sectionIndexTitle: nil)
         }
         places.updateSections(sections)
         places.emptyViewTitleVariants = [String(inAppLanguage: placeFeed.hasLoaded ? .noPlaces : .loading)]
         if replacedTemplate {
             tabs?.updateTemplates([shows, episodes, places])
         }
+        refreshOpenedPlaces()
     }
 
-    /// A row that opens a list of places, which have `shared` in common.
+    /// A row that opens a list of places, narrowed by `filter` or all of them when nil.
     private func browseRow(
-        _ text: String, detail: String? = nil, title: String, places: [PlaceSummary], sharing shared: PlaceTermKind? = nil
+        _ text: String, detail: String? = nil, title: String, filter: (kind: PlaceTermKind, slug: String)?
     ) -> CPListItem {
         let item = CPListItem(text: text, detailText: detail)
         item.accessoryType = .disclosureIndicator
         item.handler = { [weak self] _, completion in
             guard let self else { return completion() }
-            openList(of: places, title: title, sharing: shared, completion: completion)
+            openList(title: title, filter: filter, completion: completion)
         }
         return item
     }
 
     /// Opens one list over the tabs, however fast the rows are tapped. CarPlay allows an audio app only so many
     /// templates over one another, and throws an exception at the next.
-    private func openList(of places: [PlaceSummary], title: String, sharing shared: PlaceTermKind?, completion: @escaping () -> Void) {
-        guard let interfaceController, !isOpeningPlaces else { return completion() }
+    private func openList(title: String, filter: (kind: PlaceTermKind, slug: String)?, completion: @escaping () -> Void) {
+        guard let interfaceController, !isOpeningPlaces, interfaceController.topTemplate === tabs else {
+            return completion()
+        }
         let list = CPListTemplate(title: title, sections: [])
-        show(places, from: 0, sharing: shared, in: list)
-        placeList = list
+        openedPlaces = OpenedCarPlaces(template: list, filter: filter, start: 0)
         isOpeningPlaces = true
+        refreshOpenedPlaces()
+        let currentConnection = connection
         Task {
             defer {
-                isOpeningPlaces = false
+                if currentConnection == connection {
+                    isOpeningPlaces = false
+                }
                 completion()
             }
             do {
                 _ = try await interfaceController.pushTemplate(list, animated: true)
             } catch {
+                if currentConnection == connection, openedPlaces?.template === list {
+                    openedPlaces = nil
+                }
                 Logger.carPlay.error("Couldn't show the places: \(error.localizedDescription, privacy: .public)")
             }
         }
+    }
+
+    /// Rebuilds the currently open place list from the latest feed, language, and car list limits.
+    private func refreshOpenedPlaces() {
+        guard let opened = openedPlaces, let list = opened.template else {
+            openedPlaces = nil
+            return
+        }
+        guard isOpeningPlaces || interfaceController?.templates.contains(where: { $0 === list }) == true else {
+            openedPlaces = nil
+            return
+        }
+        let all = placeFeed.items
+        let items: [PlaceSummary]
+        let shared: PlaceTermKind?
+        if let filter = opened.filter {
+            items = all.matching(PlaceFilters().with(filter.kind, filter.slug))
+            shared = filter.kind
+        } else {
+            items = all
+            shared = nil
+        }
+        let start = opened.start < items.count ? opened.start : 0
+        openedPlaces?.start = start
+        show(items, from: start, sharing: shared, in: list)
     }
 
     /// Fills `list` with the places from `start` on. When there are more than the car shows, the last row replaces them
@@ -380,14 +430,16 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         if let next = page.next {
             let more = CPListItem(text: String(inAppLanguage: .loadMore), detailText: nil)
             more.handler = { [weak self, weak list] _, completion in
-                if let self, let list {
-                    show(places, from: next, sharing: shared, in: list)
+                if let self, let list, openedPlaces?.template === list {
+                    openedPlaces?.start = next
+                    refreshOpenedPlaces()
                 }
                 completion()
             }
             items.append(more)
         }
-        list.updateSections([CPListSection(items: items)])
+        list.emptyViewTitleVariants = [String(inAppLanguage: .noPlaces)]
+        list.updateSections(items.isEmpty ? [] : [CPListSection(items: items)])
     }
 
     // MARK: - Pagination
@@ -461,7 +513,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         guard let interfaceController, interfaceController.topTemplate !== CPNowPlayingTemplate.shared else { return }
         // A driver who opened a list of places while the episode loaded stays in it. The episode still plays.
         if isOpeningPlaces { return }
-        if let placeList, interfaceController.topTemplate === placeList { return }
+        if let placeList = openedPlaces?.template, interfaceController.topTemplate === placeList { return }
         interfaceController.pushTemplate(CPNowPlayingTemplate.shared, animated: true, completion: nil)
     }
 
@@ -486,5 +538,12 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
 private nonisolated struct ShowRowKey: Hashable {
     let id: String
     let dated: Bool
+}
+
+/// The place list currently pushed over the tabs, and what fills it.
+private struct OpenedCarPlaces {
+    weak var template: CPListTemplate?
+    let filter: (kind: PlaceTermKind, slug: String)?
+    var start: Int
 }
 #endif
