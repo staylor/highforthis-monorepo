@@ -241,6 +241,7 @@ private nonisolated final class FixtureSession: ApolloURLSession {
         return [
             "__typename": "Establishment", "id": slug, "slug": slug, "title": title, "type": isBar ? "BAR" : "RESTAURANT",
             "address": point == nil ? null : "1 Sample Street\nBrooklyn, NY 11211" as Any, "city": null,
+            "streetAddress": point == nil ? null : "1 Sample Street" as Any,
             "description": isDescribed ? "Get the square slice." as Any : null,
             "website": isDescribed ? "https://example.com/pizza" as Any : null,
             "coordinates": point.map {

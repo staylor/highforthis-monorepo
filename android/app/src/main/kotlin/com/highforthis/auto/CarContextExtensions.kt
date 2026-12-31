@@ -15,8 +15,8 @@ internal fun CarContext.listRowLimit(): Int {
     val reported =
         try {
             getCarService(ConstraintManager::class.java).getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST)
-        } catch (_: Throwable) {
-            MAX_LIST_TEMPLATE_ITEMS
+        } catch (_: Exception) {
+            MIN_LIST_ITEMS
         }
     return reported.coerceIn(MIN_LIST_ITEMS, MAX_LIST_TEMPLATE_ITEMS)
 }

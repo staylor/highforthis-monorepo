@@ -15,7 +15,6 @@ import com.highforthis.core.model.PlaceTerm
 import com.highforthis.core.model.PlaceTermKind
 import com.highforthis.core.model.byNeighborhood
 import com.highforthis.core.model.carBuckets
-import com.highforthis.core.model.carFlatCapacity
 import com.highforthis.core.model.carPage
 import com.highforthis.core.model.carTerms
 import com.highforthis.core.model.choices
@@ -94,15 +93,20 @@ class PlacesTests {
         }
         assertEquals(listOf(listOf("a", "b"), listOf("c", "d"), listOf("e", "f")), pages)
         assertTrue(emptyList<Establishment>().carPage(0, limit = 6).items.isEmpty())
-        // On a final page where no Load More row is allowed, every row holds a place.
-        val last = places.carPage(0, limit = 4, allowMore = false)
-        assertEquals(listOf("a", "b", "c", "d"), ids(last.items))
-        assertNull(last.next)
     }
 
     @Test
-    fun aLongPlaceListSplitsIntoRangesThatReachEveryPlaceWithinThreeScreens() {
-        assertEquals(16, carFlatCapacity(limit = 6, pages = 3))
+    fun carDirectionsPreferAStreetButNeverRouteToJustTheCity() {
+        val local = place("pizza").copy(address = "Brooklyn, NY")
+        assertNull(local.drivingDirectionsUri)
+        val pinned = local.copy(point = MapPoint(40.695, -73.92))
+        assertEquals("geo:40.695,-73.92", pinned.drivingDirectionsUri)
+        val addressed = pinned.copy(address = "1 Main St\nBrooklyn, NY", hasStreetAddress = true)
+        assertEquals("geo:0,0?q=1%20Main%20St%2C%20Brooklyn%2C%20NY", addressed.drivingDirectionsUri)
+    }
+
+    @Test
+    fun aLongPlaceListSplitsIntoRangesThatReachEveryPlace() {
         val titles =
             listOf(
                 "Ace",
@@ -125,9 +129,9 @@ class PlacesTests {
             )
         val seventeen = titles.map { Establishment(id = it, slug = it.lowercase(), title = it, isBar = false) }
         // Sixteen places still fit flat across three 6-row screens.
-        assertTrue(seventeen.take(16).carBuckets(limit = 6, remainingPages = 3, locale = Locale.US).isEmpty())
+        assertTrue(seventeen.take(16).carBuckets(limit = 6, locale = Locale.US).isEmpty())
 
-        val buckets = seventeen.carBuckets(limit = 6, remainingPages = 3, locale = Locale.US)
+        val buckets = seventeen.carBuckets(limit = 6, locale = Locale.US)
         assertEquals(3, buckets.size)
         assertEquals(titles, buckets.flatMap { it.places }.map { it.title })
         assertEquals(listOf("A–Caf", "Car–H", "I–L"), buckets.map { it.label })
@@ -148,37 +152,33 @@ class PlacesTests {
                 "Joe's Pizza",
                 "Joe's Pizza",
             ).mapIndexed { i, title -> Establishment(id = "j$i", slug = "j$i", title = title, isBar = false) }
-        val splitPrefix = sharedPrefix.carBuckets(limit = 6, remainingPages = 2, locale = Locale.US)
-        assertEquals(listOf("J–Joe's", "Joe's P–J"), splitPrefix.map { it.label })
-
-        // Even 200 places on a 6-row host stay reachable within 3 screens, never exceeding 6 rows per screen.
-        val many = (1..200).map { i -> Establishment(id = "p$i", slug = "p$i", title = "Place ${"%03d".format(i)}", isBar = false) }
+        val splitPrefix = (sharedPrefix + List(6) { place("Z") }).carBuckets(limit = 6, locale = Locale.US)
+        assertEquals(listOf("J–Joe's", "Joe's P–J", "Z"), splitPrefix.map { it.label })
 
         fun reach(
             list: List<Establishment>,
-            remainingPages: Int,
             limit: Int,
         ): List<String> {
-            val grouped = list.carBuckets(limit = limit, remainingPages = remainingPages, locale = Locale.US)
+            val grouped = list.carBuckets(limit, Locale.US)
             if (grouped.isNotEmpty()) {
                 assertTrue(grouped.size <= limit)
-                return grouped.flatMap { reach(it.places, remainingPages - 1, limit) }
+                return grouped.flatMap { reach(it.places, limit) }
             }
             val found = mutableListOf<String>()
             var start = 0
-            var page = 1
             while (true) {
-                val shown = list.carPage(start, limit = limit, allowMore = page < remainingPages)
+                val shown = list.carPage(start, limit)
                 assertTrue(shown.items.size + (if (shown.next != null) 1 else 0) <= limit)
-                found += shown.items.map { it.id }
-                val next = shown.next ?: break
-                start = next
-                page++
+                found += ids(shown.items)
+                start = shown.next ?: break
             }
             return found
         }
 
-        assertEquals(many.map { it.id }, reach(many, remainingPages = 3, limit = 6))
+        for (count in listOf(16, 17, 200, 216, 217, 250, 1300)) {
+            val many = (1..count).map { place("Place $it") }
+            assertEquals(ids(many), reach(many, limit = 6))
+        }
     }
 
     @Test
@@ -285,7 +285,7 @@ class PlacesTests {
         hasNextPage: Boolean,
     ) = """
         {"data":{"__typename":"Query","establishments":{"__typename":"EstablishmentConnection","edges":[
-        {"__typename":"EstablishmentEdge","node":{"__typename":"Establishment","id":"$id","address":" ","city":null,
+        {"__typename":"EstablishmentEdge","node":{"__typename":"Establishment","id":"$id","address":" ","city":null,"streetAddress":null,
         "description":null,"slug":"$id","title":"$id","type":"BAR","website":null,"coordinates":null,"cuisine":null,
         "neighborhood":null}}],"pageInfo":{"__typename":"PageInfo","endCursor":${cursor?.let { "\"$it\"" }},
         "hasNextPage":$hasNextPage}}}}

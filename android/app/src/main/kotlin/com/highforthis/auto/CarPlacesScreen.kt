@@ -1,125 +1,161 @@
 package com.highforthis.auto
 
+import androidx.activity.OnBackPressedCallback
 import androidx.car.app.CarContext
 import androidx.car.app.Screen
 import androidx.car.app.model.Action
-import androidx.car.app.model.Header
 import androidx.car.app.model.ItemList
-import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.Row
-import androidx.car.app.model.Template
+import androidx.car.app.model.SearchTemplate
+import androidx.lifecycle.lifecycleScope
 import com.highforthis.core.R
-import com.highforthis.core.model.Directions
+import com.highforthis.core.api.PlacesState
 import com.highforthis.core.model.Establishment
+import com.highforthis.core.model.PlaceFilters
 import com.highforthis.core.model.PlaceTermKind
 import com.highforthis.core.model.carBuckets
 import com.highforthis.core.model.carPage
-import java.util.Locale
+import com.highforthis.core.model.matching
+import kotlinx.coroutines.launch
 
 /**
- * The places of a neighborhood or a cuisine, or all of them, each of which opens driving directions. [shared] is what
- * they have in common, which their rows leave out.
- *
- * More places than the car's list has rows for go on in another of these screens, from [start], or group into title
- * ranges when a list would overflow [MAX_PAGES] flat pages. The host closes an app that shows a fifth list in a row,
- * so the tabs, which are the first, leave room for [MAX_PAGES] of them.
+ * Search within a neighborhood, a cuisine, or all places. Every result is also reachable without typing.
+ * SearchTemplate permits result changes as refreshes even on hosts that count a changed ListTemplate as a step.
+ * Ranges, Load More and Back therefore stay on this one screen, without pushing another template.
  */
 internal class CarPlacesScreen(
     carContext: CarContext,
     private val title: String,
-    private val places: List<Establishment>,
+    private val feed: PlacesState,
     private val shared: PlaceTermKind?,
-    private val start: Int = 0,
-    private val page: Int = 1,
+    private val filters: PlaceFilters,
 ) : Screen(carContext) {
-    private val locale: Locale
-        get() = carContext.resources.configuration.locales[0]
+    private class Page(
+        val title: String,
+        val places: List<Establishment>,
+        val start: Int = 0,
+    )
 
-    override fun onGetTemplate(): Template {
+    private var source = feed.data
+    private var query = ""
+    private var page = firstPage()
+    private val previous = ArrayDeque<Page>()
+    private val back =
+        object : OnBackPressedCallback(false) {
+            override fun handleOnBackPressed() {
+                page = previous.removeLast()
+                isEnabled = previous.isNotEmpty()
+                invalidate()
+            }
+        }
+
+    init {
+        carContext.onBackPressedDispatcher.addCallback(this, back)
+        lifecycleScope.launch {
+            feed.state.collect { snapshot ->
+                if (source != snapshot.data) {
+                    source = snapshot.data
+                    restart()
+                }
+            }
+        }
+    }
+
+    private fun firstPage(): Page {
+        val places = source.orEmpty().matching(filters)
+        val text = query.trim()
+        return Page(title, if (text.isEmpty()) places else places.filter { it.title.contains(text, ignoreCase = true) })
+    }
+
+    private fun restart() {
+        previous.clear()
+        back.isEnabled = false
+        page = firstPage()
+        invalidate()
+    }
+
+    private val search =
+        object : SearchTemplate.SearchCallback {
+            override fun onSearchTextChanged(searchText: String) {
+                if (searchText == query) return
+                query = searchText
+                restart()
+            }
+
+            override fun onSearchSubmitted(searchText: String) = onSearchTextChanged(searchText)
+        }
+
+    override fun onGetTemplate(): SearchTemplate {
+        val current = page
         val limit = carContext.listRowLimit()
-        val remainingPages = (MAX_PAGES - page + 1).coerceAtLeast(1)
+        val list = ItemList.Builder().setNoItemsMessage(carContext.getString(R.string.no_matching_places))
         val buckets =
-            if (start == 0) {
-                places.carBuckets(limit = limit, remainingPages = remainingPages, locale = locale)
+            if (current.start == 0 && query.isBlank()) {
+                current.places.carBuckets(limit, carContext.resources.configuration.locales[0])
             } else {
                 emptyList()
             }
-        val list = ItemList.Builder()
-        if (buckets.isNotEmpty()) {
-            for (bucket in buckets) {
-                list.addItem(
-                    Row
-                        .Builder()
-                        .setTitle(bucket.label)
-                        .addText(
-                            carContext.resources.getQuantityString(
-                                R.plurals.place_count,
-                                bucket.places.size,
-                                bucket.places.size,
-                            ),
-                        ).setBrowsable(true)
-                        .setOnClickListener {
-                            pushIfTop(
-                                CarPlacesScreen(
-                                    carContext = carContext,
-                                    title = bucket.label,
-                                    places = bucket.places,
-                                    shared = shared,
-                                    page = page + 1,
-                                ),
-                            )
-                        }.build(),
-                )
-            }
-        } else {
-            val shown = places.carPage(start, limit = limit, allowMore = page < MAX_PAGES)
+        for (bucket in buckets) {
+            val count = bucket.places.size
+            list.addItem(
+                Row
+                    .Builder()
+                    .setTitle(bucket.label)
+                    .addText(carContext.resources.getQuantityString(R.plurals.place_count, count, count))
+                    .setBrowsable(true)
+                    .setOnClickListener { advance(current, Page(bucket.label, bucket.places)) }
+                    .build(),
+            )
+        }
+        if (buckets.isEmpty()) {
+            val shown = current.places.carPage(current.start, limit)
             for (place in shown.items) {
                 val row = Row.Builder().setTitle(place.title).addText(place.about())
-                val navUri = Directions.drivingDirectionsUri(place.address, place.point?.latitude, place.point?.longitude)
-                if (navUri != null) {
-                    row.setOnClickListener { carContext.openDirections(navUri, R.string.place_directions_unavailable) }
+                place.drivingDirectionsUri?.let { uri ->
+                    row.setOnClickListener {
+                        // The host can deliver a tap on the old row while it's replacing the results.
+                        if (isCurrent(current)) carContext.openDirections(uri, R.string.place_directions_unavailable)
+                    }
                 }
                 list.addItem(row.build())
             }
-            val next = shown.next
-            if (next != null) {
+            shown.next?.let { next ->
                 list.addItem(
                     Row
                         .Builder()
                         .setTitle(carContext.getString(R.string.load_more))
                         .setBrowsable(true)
-                        .setOnClickListener {
-                            pushIfTop(CarPlacesScreen(carContext, title, places, shared, next, page + 1))
-                        }.build(),
+                        .setOnClickListener { advance(current, Page(current.title, current.places, next)) }
+                        .build(),
                 )
             }
         }
-        return ListTemplate
-            .Builder()
-            .setHeader(
-                Header
-                    .Builder()
-                    .setStartHeaderAction(Action.BACK)
-                    .setTitle(title)
-                    .build(),
-            ).setSingleList(list.build())
+        return SearchTemplate
+            .Builder(search)
+            .setHeaderAction(Action.BACK)
+            .setShowKeyboardByDefault(false)
+            .setSearchHint(current.title)
+            .setInitialSearchText(query)
+            .setItemList(list.build())
             .build()
     }
 
-    private fun pushIfTop(screen: Screen) {
-        if (screenManager.top === this) {
-            screenManager.push(screen)
-        }
+    private fun isCurrent(current: Page): Boolean = current === page && source == feed.data && screenManager.top === this
+
+    private fun advance(
+        current: Page,
+        next: Page,
+    ) {
+        if (!isCurrent(current)) return
+        previous.addLast(current)
+        back.isEnabled = true
+        page = next
+        invalidate()
     }
 
-    /** What the place is, and where: "Restaurant · Pizza" in a neighborhood's list, "Restaurant · Bushwick" in a cuisine's. */
     private fun Establishment.about(): String =
         (
             listOf(carContext.getString(if (isBar) R.string.bar else R.string.restaurant)) +
                 PlaceTermKind.entries.filter { it != shared }.mapNotNull { term(it)?.name }
         ).joinToString(" · ")
-
-    companion object {
-        private const val MAX_PAGES = 3
-    }
 }

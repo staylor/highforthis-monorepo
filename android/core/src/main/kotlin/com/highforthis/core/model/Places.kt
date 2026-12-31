@@ -38,12 +38,17 @@ data class Establishment(
     val title: String,
     val isBar: Boolean,
     val address: String? = null,
+    val hasStreetAddress: Boolean = false,
     val description: String? = null,
     val website: String? = null,
     val point: MapPoint? = null,
     val cuisine: PlaceTerm? = null,
     val neighborhood: PlaceTerm? = null,
 ) {
+    // The formatted address can be just a city or postal code. Never navigate to that instead of the pin.
+    val drivingDirectionsUri: String?
+        get() = Directions.drivingDirectionsUri(address.takeIf { hasStreetAddress }, point?.latitude, point?.longitude)
+
     fun term(kind: PlaceTermKind): PlaceTerm? =
         when (kind) {
             PlaceTermKind.CUISINE -> cuisine
@@ -58,6 +63,7 @@ data class Establishment(
                 title = node.title,
                 isBar = node.type == EstablishmentType.BAR,
                 address = node.address?.trim()?.takeIf { it.isNotEmpty() },
+                hasStreetAddress = !node.streetAddress.isNullOrBlank(),
                 description = node.description?.trim()?.takeIf { it.isNotEmpty() },
                 website = node.website,
                 point = MapPoint.of(node.coordinates?.latitude, node.coordinates?.longitude),
@@ -184,43 +190,22 @@ data class CarPlaceBucket(
     val places: List<Establishment>,
 )
 
-/** How many items fit across [pages] flat car screens of [limit] rows, with Load More on each screen before the last. */
-fun carFlatCapacity(
-    limit: Int,
-    pages: Int,
-): Int {
-    if (pages <= 0) return 0
-    val safeLimit = limit.coerceAtLeast(1)
-    return (safeLimit - 1).coerceAtLeast(1) * (pages - 1) + safeLimit
-}
-
-/**
- * The items from [start] on that fit in [limit] rows. When [allowMore] is true and they don't all fit, one row goes to
- * a button for the rest; otherwise [limit] items are shown and [CarPage.next] is null.
- */
+/** Reserve the last row for Load More only when another page is needed. */
 fun <T> List<T>.carPage(
     start: Int,
     limit: Int,
-    allowMore: Boolean = true,
 ): CarPage<T> {
-    val safeLimit = limit.coerceAtLeast(1)
-    val rest = drop(start)
-    if (!allowMore || rest.size <= safeLimit) return CarPage(rest.take(safeLimit), next = null)
-    val items = rest.take((safeLimit - 1).coerceAtLeast(1))
-    return CarPage(items, next = start + items.size)
+    require(limit >= 2)
+    val next = if (size - start > limit) start + limit - 1 else null
+    return CarPage(subList(start, next ?: size), next)
 }
 
-/**
- * Splits a place list into at most [limit] contiguous ranges when it wouldn't fit across [remainingPages] flat screens,
- * so every place stays reachable within the car host's step limit. Returns empty when flat paging already fits or no
- * deeper screen is allowed.
- */
+/** Offer ranges instead of scrolling through more than three pages. A range can itself have ranges. */
 fun List<Establishment>.carBuckets(
     limit: Int,
-    remainingPages: Int,
     locale: Locale,
 ): List<CarPlaceBucket> {
-    if (remainingPages <= 1 || limit < 2 || size <= carFlatCapacity(limit, remainingPages)) return emptyList()
+    if (limit < 2 || size <= 3 * (limit - 1) + 1) return emptyList()
     val bucketCount = ((size + limit - 1) / limit).coerceIn(2, limit)
     val base = size / bucketCount
     val extra = size % bucketCount

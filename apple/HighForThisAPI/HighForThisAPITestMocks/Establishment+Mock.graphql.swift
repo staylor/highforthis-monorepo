@@ -18,6 +18,7 @@ nonisolated public final class Establishment: MockObject {
     @Field<String>("id") public var id
     @Field<Neighborhood>("neighborhood") public var neighborhood
     @Field<String>("slug") public var slug
+    @Field<String>("streetAddress") public var streetAddress
     @Field<String>("title") public var title
     @Field<GraphQLEnum<HighForThisAPI.EstablishmentType>>("type") public var type
     @Field<String>("website") public var website
@@ -34,6 +35,7 @@ public extension Mock where O == Establishment {
     id: String = "",
     neighborhood: Mock<Neighborhood>? = nil,
     slug: String = "",
+    streetAddress: String? = nil,
     title: String = "",
     type: GraphQLEnum<HighForThisAPI.EstablishmentType> = .case(.bar),
     website: String? = nil
@@ -47,6 +49,7 @@ public extension Mock where O == Establishment {
     _setScalar(id, for: \.id)
     _setEntity(neighborhood, for: \.neighborhood)
     _setScalar(slug, for: \.slug)
+    _setScalar(streetAddress, for: \.streetAddress)
     _setScalar(title, for: \.title)
     _setScalar(type, for: \.type)
     _setScalar(website, for: \.website)

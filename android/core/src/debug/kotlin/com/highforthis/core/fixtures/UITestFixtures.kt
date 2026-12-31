@@ -457,6 +457,7 @@ private class FixtureInterceptor(
                 put("title", title)
                 put("type", type)
                 put("city", coordinates?.let { "Brooklyn" })
+                put("streetAddress", coordinates?.let { "123 Dinner Street" })
                 put("address", coordinates?.let { "123 Dinner Street\nBrooklyn, NY 11211" })
                 put("description", if (details) "Get the square slice." else null)
                 put("website", if (details) "https://example.com/pizza" else null)
