@@ -24,6 +24,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -47,6 +48,12 @@ class CarPlacesTests {
     private fun Row.tap() = checkNotNull(onClickDelegate).sendClick(done)
 
     private fun SearchTemplate.rows() = checkNotNull(itemList).items.map { it as Row }
+
+    /** The rows of the page, once the car has drawn it as loading. */
+    private suspend fun CarPlacesScreen.rows(): List<Row> {
+        while (onGetTemplate().isLoading) delay(10)
+        return onGetTemplate().rows()
+    }
 
     @Test
     fun aNeighborhoodOpensOnceAndNavigatesToItsPlace() =
@@ -101,18 +108,30 @@ class CarPlacesTests {
             val screen = CarPlacesScreen(car, "Places", feed, null, PlaceFilters())
             stack.push(screen)
 
-            fun rows() = screen.onGetTemplate().rows()
+            suspend fun rows() = screen.rows()
+
+            fun isLoading() = screen.onGetTemplate().isLoading
+            assertFalse(isLoading())
             assertEquals(6, rows().size)
             rows().first().tap()
+            assertTrue(isLoading())
             rows().first().tap()
             val more = rows().last()
             assertEquals(car.getString(R.string.load_more), more.title.toString())
             more.tap()
             more.tap()
+            assertTrue(isLoading())
             assertEquals(listOf("Place 006", "Place 007"), rows().map { it.title.toString() })
             car.onBackPressedDispatcher.onBackPressed()
+            assertTrue(isLoading())
             assertEquals("Place 001", rows().first().title.toString())
+            screen.onGetTemplate().searchCallbackDelegate.sendSearchTextChanged("21", done)
+            assertTrue(isLoading())
+            assertEquals(6, rows().size)
             screen.onGetTemplate().searchCallbackDelegate.sendSearchTextChanged("217", done)
+            assertEquals("Place 217", rows().single().title.toString())
+            screen.onGetTemplate().searchCallbackDelegate.sendSearchTextChanged("e 217", done)
+            assertFalse(isLoading())
             val old = rows().single()
             assertEquals("Place 217", old.title.toString())
             places = listOf(places.last().copy(point = MapPoint(41.0, -74.0)))
@@ -137,7 +156,7 @@ class CarPlacesTests {
             val screen = CarPlacesScreen(car, "Places", feed, null, PlaceFilters())
             stack.push(screen)
 
-            fun titles() = screen.onGetTemplate().rows().map { it.title.toString() }
+            suspend fun titles() = screen.rows().map { it.title.toString() }
             val loadMore = car.getString(R.string.load_more)
             val loaded = places.take(5).map { it.title } + loadMore
             assertEquals(loaded, titles())

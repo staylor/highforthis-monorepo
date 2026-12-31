@@ -17,7 +17,12 @@ import com.highforthis.core.model.PlaceTermKind
 import com.highforthis.core.model.carBuckets
 import com.highforthis.core.model.carPage
 import com.highforthis.core.model.matching
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+/** Long enough for a slow car to draw a frame. With less than a frame, it skips the loading list and keeps its scroll position. */
+private const val TURN_MS = 100L
 
 /**
  * Search within a neighborhood, a cuisine, or all places. Every result is also reachable without typing.
@@ -41,13 +46,14 @@ internal class CarPlacesScreen(
     private var error = feed.error
     private var query = ""
     private var page = firstPage()
+    private var isTurning = false
+    private var turn: Job? = null
     private val previous = ArrayDeque<Page>()
     private val back =
         object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() {
-                page = previous.removeLast()
+                show(previous.removeLast())
                 isEnabled = previous.isNotEmpty()
-                invalidate()
             }
         }
 
@@ -74,9 +80,24 @@ internal class CarPlacesScreen(
     }
 
     private fun restart() {
+        val first = firstPage()
+        if (previous.isEmpty() && first.places == page.places) {
+            // Another letter often leaves the same results, which shouldn't blink.
+            invalidate()
+            return
+        }
         previous.clear()
         back.isEnabled = false
-        page = firstPage()
+        show(first)
+    }
+
+    /**
+     * Opens a page at its first row. The car keeps its scroll position when only the rows change, so it draws the list as
+     * loading in between.
+     */
+    private fun show(next: Page) {
+        page = next
+        isTurning = true
         invalidate()
     }
 
@@ -92,6 +113,17 @@ internal class CarPlacesScreen(
         }
 
     override fun onGetTemplate(): SearchTemplate {
+        if (isTurning) {
+            if (turn?.isActive != true) {
+                turn =
+                    lifecycleScope.launch {
+                        delay(TURN_MS)
+                        isTurning = false
+                        invalidate()
+                    }
+            }
+            return template().setLoading(true).build()
+        }
         val current = page
         val failure = error
         // The last row is Try Again after a failed refresh, which keeps the places from before.
@@ -141,15 +173,16 @@ internal class CarPlacesScreen(
         if (failure != null) {
             list.addItem(carContext.tryAgainRow(failure) { lifecycleScope.launch { feed.load(Unfiltered, refresh = true) } })
         }
-        return SearchTemplate
+        return template().setItemList(list.build()).build()
+    }
+
+    private fun template(): SearchTemplate.Builder =
+        SearchTemplate
             .Builder(search)
             .setHeaderAction(Action.BACK)
             .setShowKeyboardByDefault(false)
-            .setSearchHint(current.title)
+            .setSearchHint(page.title)
             .setInitialSearchText(query)
-            .setItemList(list.build())
-            .build()
-    }
 
     private fun isCurrent(current: Page): Boolean = current === page && source == feed.data && screenManager.top === this
 
@@ -160,8 +193,7 @@ internal class CarPlacesScreen(
         if (!isCurrent(current)) return
         previous.addLast(current)
         back.isEnabled = true
-        page = next
-        invalidate()
+        show(next)
     }
 
     private fun Establishment.about(): String =
