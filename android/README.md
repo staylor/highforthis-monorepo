@@ -15,7 +15,7 @@ The Android phone, tablet, Android Auto, Android TV and Wear OS apps for [highfo
 
 A menu in the top bar of each tab's first screen has the app's settings: light or dark, and its language, each as the device has it until you choose. From Android 13 the system's settings have the app's language too.
 
-Android Auto (`:app`) provides a two-tab Car App Library interface (`Shows` by day, opening driving directions in the car's navigation app, and `Podcast` episodes playing through the shared Media3 `PodcastPlaybackService`).
+Android Auto (`:app`) provides a three-tab Car App Library interface (`Shows` by day, opening driving directions in the car's navigation app, `Podcast` episodes playing through the shared Media3 `PodcastPlaybackService`, and `Places` by neighborhood and cuisine, opening directions too).
 
 Android TV (`:tv`) has no web browser and can't open YouTube, so it leaves out the Videos tab, videos among what a search finds, and external links. Focus moves across a top `TabRow` with D-pad navigation, and Back returns to it before it leaves the app; a `Settings` tab has the app's language; while an episode is loaded, a `Now Playing` tab appears last, and the remote's hardware Play/Pause button toggles playback from any screen.
 

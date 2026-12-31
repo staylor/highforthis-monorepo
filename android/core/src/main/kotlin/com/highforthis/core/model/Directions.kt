@@ -39,11 +39,20 @@ object Directions {
     }
 
     /**
-     * Builds a driving directions URI for Android Auto (`ACTION_NAVIGATE` / Maps).
+     * Builds a driving directions URI for Android Auto (`ACTION_NAVIGATE` / Maps): to the address, or to the
+     * coordinates when there's no address.
      */
-    fun drivingDirectionsUri(address: String?): String? {
-        val trimmed = singleLineAddress(address) ?: return null
-        return "geo:0,0?q=${encode(trimmed)}"
+    fun drivingDirectionsUri(
+        address: String?,
+        latitude: Double? = null,
+        longitude: Double? = null,
+    ): String? {
+        val trimmed = singleLineAddress(address)
+        return when {
+            trimmed != null -> "geo:0,0?q=${encode(trimmed)}"
+            hasValidCoordinates(latitude, longitude) -> "geo:$latitude,$longitude"
+            else -> null
+        }
     }
 
     /**

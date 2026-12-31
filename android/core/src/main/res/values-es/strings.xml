@@ -51,6 +51,7 @@
     <string name="filter_by_year">Filtrar por año</string>
     <string name="all_years">Todos los años</string>
     <string name="directions_unavailable">Mapas no pudo abrir las indicaciones para llegar a este recinto.</string>
+    <string name="place_directions_unavailable">Mapas no pudo abrir las indicaciones para llegar a este lugar.</string>
     <string name="play">Reproducir</string>
     <string name="pause">Pausar</string>
     <string name="skip_backward">Retroceder 15 segundos</string>

@@ -51,6 +51,7 @@
     <string name="filter_by_year">Filtrer par année</string>
     <string name="all_years">Toutes les années</string>
     <string name="directions_unavailable">Impossible d’ouvrir l’itinéraire vers cette salle.</string>
+    <string name="place_directions_unavailable">Impossible d’ouvrir l’itinéraire vers cette adresse.</string>
     <string name="play">Lire</string>
     <string name="pause">Pause</string>
     <string name="skip_backward">Reculer de 15 secondes</string>

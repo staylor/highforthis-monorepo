@@ -7,7 +7,6 @@ import androidx.car.app.CarContext
 import androidx.car.app.CarToast
 import androidx.car.app.Screen
 import androidx.car.app.Session
-import androidx.car.app.constraints.ConstraintManager
 import androidx.car.app.model.Action
 import androidx.car.app.model.CarIcon
 import androidx.car.app.model.ItemList
@@ -20,7 +19,6 @@ import androidx.car.app.model.TabTemplate
 import androidx.car.app.model.Template
 import androidx.car.app.validation.HostValidator
 import androidx.core.graphics.drawable.IconCompat
-import androidx.core.net.toUri
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import com.highforthis.HighForThisApplication
@@ -32,11 +30,17 @@ import com.highforthis.core.api.HighForThisClient
 import com.highforthis.core.api.ShowFilter
 import com.highforthis.core.api.ShowKind
 import com.highforthis.core.api.Unfiltered
+import com.highforthis.core.api.placesState
 import com.highforthis.core.model.ApiDates
 import com.highforthis.core.model.Directions
+import com.highforthis.core.model.Establishment
+import com.highforthis.core.model.PlaceFilters
+import com.highforthis.core.model.PlaceTermKind
 import com.highforthis.core.model.PodcastEpisode
 import com.highforthis.core.model.ShowDay
+import com.highforthis.core.model.carTerms
 import com.highforthis.core.model.headline
+import com.highforthis.core.model.matching
 import com.highforthis.core.model.userMessage
 import com.highforthis.core.model.venueDay
 import com.highforthis.core.playback.PodcastPlayerRegistry
@@ -75,6 +79,7 @@ private class CarHomeScreen(
     private val player = PodcastPlayerRegistry.shared(carContext)
     private val showsFeed = Feeds.shows(client)
     private val podcastsFeed = Feeds.podcasts(client)
+    private val allPlaces = placesState(client)
 
     private var activeTabId: String = TAB_SHOWS
     private var episodeLoadJob: Job? = null
@@ -92,6 +97,9 @@ private class CarHomeScreen(
                     }
                     scope.launch {
                         podcastsFeed.state.collect { invalidate() }
+                    }
+                    scope.launch {
+                        allPlaces.state.collect { invalidate() }
                     }
                     scope.launch {
                         player.status.collect { status ->
@@ -117,6 +125,7 @@ private class CarHomeScreen(
                                     lastGeneration = generation
                                     launch { showsFeed.load(ShowFilter(kind = ShowKind.UPCOMING), refresh = true) }
                                     launch { podcastsFeed.load(Unfiltered, refresh = true) }
+                                    launch { allPlaces.load(Unfiltered, refresh = true) }
                                 }
                             }
                         }
@@ -126,6 +135,9 @@ private class CarHomeScreen(
                     }
                     scope.launch {
                         podcastsFeed.load(Unfiltered, refresh = true)
+                    }
+                    scope.launch {
+                        allPlaces.load(Unfiltered, refresh = true)
                     }
                 }
 
@@ -138,7 +150,12 @@ private class CarHomeScreen(
     }
 
     override fun onGetTemplate(): Template {
-        val listTemplate = if (activeTabId == TAB_SHOWS) buildShowsListTemplate() else buildPodcastsListTemplate()
+        val listTemplate =
+            when (activeTabId) {
+                TAB_PLACES -> buildPlacesListTemplate()
+                TAB_PODCAST -> buildPodcastsListTemplate()
+                else -> buildShowsListTemplate()
+            }
 
         val showsTab =
             Tab
@@ -156,6 +173,14 @@ private class CarHomeScreen(
                 .setIcon(CarIcon.Builder(IconCompat.createWithResource(carContext, AppR.drawable.ic_car_podcast)).build())
                 .build()
 
+        val placesTab =
+            Tab
+                .Builder()
+                .setContentId(TAB_PLACES)
+                .setTitle(carContext.getString(R.string.places))
+                .setIcon(CarIcon.Builder(IconCompat.createWithResource(carContext, AppR.drawable.ic_car_places)).build())
+                .build()
+
         return TabTemplate
             .Builder(
                 object : TabTemplate.TabCallback {
@@ -167,21 +192,10 @@ private class CarHomeScreen(
             ).setHeaderAction(Action.APP_ICON)
             .addTab(showsTab)
             .addTab(podcastTab)
+            .addTab(placesTab)
             .setActiveTabContentId(activeTabId)
             .setTabContents(TabContents.Builder(listTemplate).build())
             .build()
-    }
-
-    private fun hostListLimit(): Int {
-        val reported =
-            try {
-                carContext
-                    .getCarService(ConstraintManager::class.java)
-                    .getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST)
-            } catch (_: Throwable) {
-                MAX_LIST_TEMPLATE_ITEMS
-            }
-        return reported.coerceIn(MIN_LIST_ITEMS, MAX_LIST_TEMPLATE_ITEMS)
     }
 
     private fun buildShowsListTemplate(): ListTemplate {
@@ -191,7 +205,7 @@ private class CarHomeScreen(
             return builder.setLoading(true).build()
         }
 
-        val rowLimit = hostListLimit()
+        val rowLimit = carContext.listRowLimit()
         val canLoadMore = loadMoreAddsRows(snapshot.hasNextPage, snapshot.items.size, rowLimit)
         val hasFooter = canLoadMore || snapshot.error != null
         val maxContentItems = (rowLimit - if (hasFooter) 1 else 0).coerceAtLeast(1)
@@ -220,7 +234,7 @@ private class CarHomeScreen(
                             .addText(show.venue.name)
                     val navUri = Directions.drivingDirectionsUri(show.venue.address)
                     if (navUri != null) {
-                        row.setOnClickListener { openDirections(navUri) }
+                        row.setOnClickListener { carContext.openDirections(navUri, R.string.directions_unavailable) }
                     }
                     sectionList.addItem(row.build())
                 }
@@ -259,7 +273,7 @@ private class CarHomeScreen(
                         .addText(detail)
                 val navUri = Directions.drivingDirectionsUri(show.venue.address)
                 if (navUri != null) {
-                    row.setOnClickListener { openDirections(navUri) }
+                    row.setOnClickListener { carContext.openDirections(navUri, R.string.directions_unavailable) }
                 }
                 flatList.addItem(row.build())
             }
@@ -291,7 +305,7 @@ private class CarHomeScreen(
                 .setNoItemsMessage(carContext.getString(R.string.no_podcast_episodes))
 
         val hasNowPlaying = playback.episode != null
-        val rowLimit = hostListLimit() - if (hasNowPlaying) 1 else 0
+        val rowLimit = carContext.listRowLimit() - if (hasNowPlaying) 1 else 0
         val canLoadMore = loadMoreAddsRows(snapshot.hasNextPage, snapshot.items.size, rowLimit)
         val hasFooter = canLoadMore || snapshot.error != null
         val maxEpisodes = (rowLimit - if (hasFooter) 1 else 0).coerceAtLeast(1)
@@ -351,6 +365,80 @@ private class CarHomeScreen(
     }
 
     /**
+     * The neighborhoods and the cuisines, those with the most places first, each of which opens the list of its places.
+     * They end with a row for every place, so that those the car has no room for can still be found.
+     */
+    private fun buildPlacesListTemplate(): ListTemplate {
+        val snapshot = allPlaces.state.value
+        val places = snapshot.data.orEmpty()
+        val error = snapshot.visibleError
+        val builder = ListTemplate.Builder()
+        if (snapshot.data == null && error == null) {
+            return builder.setLoading(true).build()
+        }
+        if (places.isEmpty() && error == null) {
+            return builder
+                .setSingleList(ItemList.Builder().setNoItemsMessage(carContext.getString(R.string.no_places)).build())
+                .build()
+        }
+
+        val footerRows = (if (places.isEmpty()) 0 else 1) + (if (error == null) 0 else 1)
+        val terms = places.carTerms(limit = carContext.listRowLimit() - footerRows, locale = locale)
+        val sections =
+            listOf(
+                Triple(PlaceTermKind.NEIGHBORHOOD, R.string.neighborhoods, terms.neighborhoods),
+                Triple(PlaceTermKind.CUISINE, R.string.cuisines, terms.cuisines),
+            )
+        for ((kind, heading, counts) in sections) {
+            if (counts.isEmpty()) continue
+            val list = ItemList.Builder()
+            for ((term, count) in counts) {
+                list.addItem(
+                    Row
+                        .Builder()
+                        .setTitle(term.name)
+                        .addText(carContext.resources.getQuantityString(R.plurals.place_count, count, count))
+                        .setBrowsable(true)
+                        .setOnClickListener {
+                            openPlaces(term.name, places.matching(PlaceFilters().with(kind, term.slug)), kind)
+                        }.build(),
+                )
+            }
+            builder.addSectionedList(SectionedItemList.create(list.build(), carContext.getString(heading)))
+        }
+
+        val footer = ItemList.Builder()
+        if (places.isNotEmpty()) {
+            footer.addItem(
+                Row
+                    .Builder()
+                    .setTitle(carContext.resources.getQuantityString(R.plurals.view_all_places, places.size, places.size))
+                    .setBrowsable(true)
+                    .setOnClickListener { openPlaces(carContext.getString(R.string.places), places) }
+                    .build(),
+            )
+        }
+        appendFooterRow(
+            listBuilder = footer,
+            isLoadingMore = false,
+            hasNextPage = false,
+            error = error,
+            onLoadMore = {},
+            onRetry = { scope.launch { allPlaces.load(Unfiltered, refresh = true) } },
+        )
+        builder.addSectionedList(SectionedItemList.create(footer.build(), carContext.getString(R.string.places)))
+        return builder.build()
+    }
+
+    private fun openPlaces(
+        title: String,
+        places: List<Establishment>,
+        shared: PlaceTermKind? = null,
+    ) {
+        screenManager.push(CarPlacesScreen(carContext, title = title, places = places, shared = shared))
+    }
+
+    /**
      * Whether Load More could add a row. A host shows only so many rows, and the lists start with
      * the soonest shows and the newest episodes, so once a list fills them another page would
      * only load rows the host can't show.
@@ -387,19 +475,6 @@ private class CarHomeScreen(
         }
     }
 
-    private fun openDirections(navUri: String) {
-        try {
-            carContext.startCarApp(Intent(CarContext.ACTION_NAVIGATE, navUri.toUri()))
-        } catch (_: Throwable) {
-            CarToast
-                .makeText(
-                    carContext,
-                    carContext.getString(R.string.directions_unavailable),
-                    CarToast.LENGTH_SHORT,
-                ).show()
-        }
-    }
-
     private fun playEpisode(id: String) {
         episodeLoadJob?.cancel()
         episodeLoadJob =
@@ -431,8 +506,7 @@ private class CarHomeScreen(
     companion object {
         private const val TAB_SHOWS = "shows"
         private const val TAB_PODCAST = "podcast"
+        private const val TAB_PLACES = "places"
         private const val MAX_CAR_SECTIONS = 6
-        private const val MIN_LIST_ITEMS = 6
-        private const val MAX_LIST_TEMPLATE_ITEMS = 100
     }
 }

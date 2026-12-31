@@ -51,6 +51,7 @@
     <string name="filter_by_year">Filtrar por ano</string>
     <string name="all_years">Todos os anos</string>
     <string name="directions_unavailable">O Mapas não conseguiu abrir a rota até este local.</string>
+    <string name="place_directions_unavailable">O Mapas não conseguiu abrir a rota até este lugar.</string>
     <string name="play">Reproduzir</string>
     <string name="pause">Pausar</string>
     <string name="skip_backward">Voltar 15 segundos</string>
