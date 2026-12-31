@@ -40,6 +40,59 @@ final class TVNavigationTests: XCTestCase {
     }
 
     @MainActor
+    func testPlacesAreBrowsedFilteredAndOpened() {
+        let app = launch()
+        select("Places", in: app)
+        XCTAssertTrue(element("places-map", in: app).waitForExistence(timeout: 10))
+        // The kinds come first, then every place, then the cuisines and the neighborhoods.
+        press(.down, untilFocusIsOn: app.buttons["view-all-places"], times: 4)
+        screenshot("Places", app)
+        press(.down, untilFocusIsOn: app.buttons["cuisine-pizza"])
+        remote.press(.select)
+        XCTAssertTrue(app.staticTexts["2 places"].waitForExistence(timeout: 10))
+        screenshot("Pizza", app)
+
+        // A menu has only what the other one leaves.
+        let neighborhood = app.buttons["filter-neighborhood"]
+        press(.down, untilFocusIsOn: neighborhood)
+        remote.press(.select)
+        press(.down, untilFocusIsOn: menuItem("Bushwick", in: app), times: 4)
+        remote.press(.select)
+        XCTAssertTrue(app.staticTexts["1 place"].waitForExistence(timeout: 10))
+        XCTAssertFalse(element("place-corner-pizza", in: app).exists)
+        waitForFocus(on: neighborhood)
+        press(.down, untilFocusIsOn: row("clear-filters", in: app))
+        remote.press(.select)
+
+        let pizza = row("place-corner-pizza", in: app)
+        XCTAssertTrue(pizza.waitForExistence(timeout: 10))
+        press(.down, untilFocusIsOn: pizza, times: 8)
+        screenshot("Every Place", app)
+        remote.press(.select)
+        let detail = element("place-detail", in: app)
+        waitForFocus(on: detail)
+        XCTAssertTrue(detail.label.contains("Get the square slice."), detail.label)
+        // tvOS has neither a web browser nor Maps.
+        XCTAssertFalse(element("place-website", in: app).exists)
+        XCTAssertFalse(element("place-open-in-maps", in: app).exists)
+        screenshot("Place", app)
+        remote.press(.menu)
+        waitForFocus(on: pizza)
+
+        // One with nothing but a name opens too, and goes back.
+        let bar = row("place-old-bar", in: app)
+        press(.down, untilFocusIsOn: bar, times: 8)
+        remote.press(.select)
+        waitForFocus(on: detail)
+        screenshot("Place With Only a Name", app)
+        remote.press(.menu)
+        waitForFocus(on: bar)
+
+        // The title over the filters takes no focus, and doesn't keep it from the tabs.
+        press(.up, untilFocusIsOn: app.tabBars.buttons["Places"], times: 16)
+    }
+
+    @MainActor
     func testStatsLinkToTheirArtistsAndVenues() {
         let app = launch()
         select("Stats", in: app)
@@ -274,9 +327,9 @@ final class TVNavigationTests: XCTestCase {
         return app
     }
 
-    private static let tabs = ["Shows", "Podcast", "Posts", "History", "Stats", "Search", "Settings", "Now Playing"]
+    private static let tabs = ["Shows", "Podcast", "Posts", "Places", "History", "Stats", "Search", "Settings", "Now Playing"]
     private static let spanishTabs = [
-        "Conciertos", "Podcast", "Artículos", "Historial", "Estadísticas", "Buscar", "Configuración", "Reproduciendo",
+        "Conciertos", "Podcast", "Artículos", "Lugares", "Historial", "Estadísticas", "Buscar", "Configuración", "Reproduciendo",
     ]
 
     /// Focus starts in the tab bar, and moving it across the tabs selects them.

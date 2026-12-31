@@ -4,6 +4,7 @@ import SwiftUI
 struct VenueMap: View {
     let name: String
     let coordinate: CLLocationCoordinate2D
+    var systemImage = "music.note.house.fill"
     /// How tall the map is, or nil for one that fills the frame it's given.
     var height: CGFloat?
 
@@ -32,7 +33,7 @@ struct VenueMap: View {
             ),
             interactionModes: []
         ) {
-            Marker(name, systemImage: "music.note.house.fill", coordinate: coordinate)
+            Marker(name, systemImage: systemImage, coordinate: coordinate)
                 .tint(Color.accentColor)
         }
         .mapStyle(.standard(pointsOfInterest: .excludingAll))
