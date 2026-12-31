@@ -277,7 +277,7 @@ private struct PlaceRow: View {
 
     var body: some View {
         Button(action: open) {
-            RowLabel(eyebrow: Text(place.about), title: place.title, detail: place.singleLineAddress)
+            RowLabel(eyebrow: Text(place.about()), title: place.title, detail: place.singleLineAddress)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(.rect)
         }
@@ -288,9 +288,11 @@ private struct PlaceRow: View {
 }
 
 extension PlaceSummary {
-    /// What it is, and where: "Restaurant · Pizza · Williamsburg".
-    fileprivate var about: String {
-        [String(inAppLanguage: isBar ? .bar : .restaurant), cuisine?.name, neighborhood?.name].compactMap(\.self).joined(separator: " · ")
+    /// What it is, and where: "Restaurant · Pizza · Williamsburg". A list of places that have a term in common leaves
+    /// that out.
+    func about(leavingOut shared: PlaceTermKind? = nil) -> String {
+        let terms = PlaceTermKind.allCases.filter { $0 != shared }.compactMap { term($0)?.name }
+        return ([String(inAppLanguage: isBar ? .bar : .restaurant)] + terms).joined(separator: " · ")
     }
 }
 
@@ -364,7 +366,7 @@ struct PlaceSheet: View {
     }
 
     private func detail(_ place: PlaceSummary) -> some View {
-        DetailHeader(eyebrow: Text(place.about), title: place.title) {
+        DetailHeader(eyebrow: Text(place.about()), title: place.title) {
             if let description = place.description {
                 // It's in English whatever language the app is in, and VoiceOver reads it in English.
                 Text(english(description))

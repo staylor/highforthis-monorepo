@@ -79,6 +79,43 @@ struct PlacesTests {
         #expect(place.mapsURL?.absoluteString == "https://maps.apple.com/?q=Ace%20%26%20Co,%201%20Main%20St,%20Brooklyn")
     }
 
+    @Test func `Directions go to a place's address, to its coordinates, or nowhere`() {
+        var place = Self.place("Ace", at: (40.5, -73.5))
+        #expect(place.directionsURL?.absoluteString == "maps://?daddr=40.5,-73.5&dirflg=d")
+        place.address = "1 Main St\nBrooklyn"
+        #expect(place.directionsURL?.absoluteString == "maps://?daddr=1%20Main%20St,%20Brooklyn&dirflg=d")
+        #expect(Self.place("Forge").directionsURL == nil)
+    }
+
+    @Test func `A car lists the busiest neighborhoods and then the cuisines it has room for`() {
+        let all = places.carTerms(limit: 100, locale: english)
+        #expect(all.neighborhoods.map(\.term.name) == ["Bushwick", "Williamsburg"])
+        #expect(all.cuisines.map(\.term.name) == ["Pizza", "Éthiopien", "French"])
+        let some = places.carTerms(limit: 3, locale: english)
+        #expect(some.neighborhoods == all.neighborhoods && some.cuisines.map(\.term.name) == ["Pizza"])
+        let few = places.carTerms(limit: 1, locale: english)
+        #expect(few.neighborhoods.map(\.term.name) == ["Bushwick"] && few.cuisines.isEmpty)
+        #expect(places.carTerms(limit: -1, locale: english) == CarPlaceTerms(neighborhoods: [], cuisines: []))
+    }
+
+    @Test func `A car's pages have every place once`() {
+        #expect(places.carPage(from: 0, limit: 6).places == places)
+        #expect(places.carPage(from: 0, limit: 6).next == nil)
+        var pages: [[String]] = []
+        var start: Int? = 0
+        while let from = start {
+            let page = places.carPage(from: from, limit: 3)
+            pages.append(page.places.map(\.title))
+            start = page.next
+        }
+        #expect(pages == [["Ace", "Bar"], ["Cafe", "Diner"], ["Eatery", "Forge"]])
+    }
+
+    @Test(arguments: [(PlaceTermKind?.none, "Pizza · Williamsburg"), (.cuisine, "Williamsburg"), (.neighborhood, "Pizza")])
+    func `A place's words leave out what its list has in common`(shared: PlaceTermKind?, words: String) {
+        #expect(places[0].about(leavingOut: shared) == "\(String(inAppLanguage: .restaurant)) · \(words)")
+    }
+
     @Test func `One place far away does not zoom the map out`() throws {
         let coordinates = places.compactMap(\.coordinate)
         #expect(coordinates.count == 4)

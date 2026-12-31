@@ -369,8 +369,7 @@
       "en": "Maps couldn’t open directions to this place.",
       "es": "Mapas no pudo abrir las indicaciones para llegar a este lugar.",
       "fr": "Impossible d’ouvrir l’itinéraire vers cette adresse.",
-      "pt": "O Mapas não conseguiu abrir a rota até este lugar.",
-      "apple": false
+      "pt": "O Mapas não conseguiu abrir a rota até este lugar."
     },
     "play": {
       "en": "Play",
