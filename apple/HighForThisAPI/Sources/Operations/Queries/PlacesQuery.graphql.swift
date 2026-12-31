@@ -8,7 +8,7 @@ nonisolated public struct PlacesQuery: GraphQLQuery {
   public static let operationName: String = "Places"
   public static let operationDocument: ApolloAPI.OperationDocument = .init(
     definition: .init(
-      #"query Places($after: String, $first: Int!) { establishments(after: $after, first: $first) { __typename edges { __typename node { __typename id address city description slug title type website coordinates { __typename latitude longitude } cuisine { __typename id name slug } neighborhood { __typename id name slug } } } pageInfo { __typename endCursor hasNextPage } } }"#
+      #"query Places($after: String, $first: Int!) { establishments(after: $after, first: $first) { __typename edges { __typename node { __typename id address city description slug streetAddress title type website coordinates { __typename latitude longitude } cuisine { __typename id name slug } neighborhood { __typename id name slug } } } pageInfo { __typename endCursor hasNextPage } } }"#
     ))
 
   public var after: GraphQLNullable<String>
@@ -97,6 +97,7 @@ nonisolated public struct PlacesQuery: GraphQLQuery {
             .field("city", String?.self),
             .field("description", String?.self),
             .field("slug", String.self),
+            .field("streetAddress", String?.self),
             .field("title", String.self),
             .field("type", GraphQLEnum<HighForThisAPI.EstablishmentType>.self),
             .field("website", String?.self),
@@ -113,6 +114,7 @@ nonisolated public struct PlacesQuery: GraphQLQuery {
           public var city: String? { __data["city"] }
           public var description: String? { __data["description"] }
           public var slug: String { __data["slug"] }
+          public var streetAddress: String? { __data["streetAddress"] }
           public var title: String { __data["title"] }
           public var type: GraphQLEnum<HighForThisAPI.EstablishmentType> { __data["type"] }
           public var website: String? { __data["website"] }

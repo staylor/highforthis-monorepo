@@ -7,6 +7,7 @@ query Places($after: String, $first: Int!) {
         city
         description
         slug
+        streetAddress
         title
         type
         website

@@ -33,14 +33,12 @@ import com.highforthis.core.api.Unfiltered
 import com.highforthis.core.api.placesState
 import com.highforthis.core.model.ApiDates
 import com.highforthis.core.model.Directions
-import com.highforthis.core.model.Establishment
 import com.highforthis.core.model.PlaceFilters
 import com.highforthis.core.model.PlaceTermKind
 import com.highforthis.core.model.PodcastEpisode
 import com.highforthis.core.model.ShowDay
 import com.highforthis.core.model.carTerms
 import com.highforthis.core.model.headline
-import com.highforthis.core.model.matching
 import com.highforthis.core.model.userMessage
 import com.highforthis.core.model.venueDay
 import com.highforthis.core.playback.PodcastPlayerRegistry
@@ -71,11 +69,11 @@ private class HighForThisCarSession : Session() {
     override fun onCreateScreen(intent: Intent): Screen = CarHomeScreen(carContext)
 }
 
-private class CarHomeScreen(
+internal class CarHomeScreen(
     carContext: CarContext,
+    private val client: HighForThisClient = HighForThisClient.shared,
 ) : Screen(carContext) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val client = HighForThisClient.shared
     private val player = PodcastPlayerRegistry.shared(carContext)
     private val showsFeed = Feeds.shows(client)
     private val podcastsFeed = Feeds.podcasts(client)
@@ -400,7 +398,7 @@ private class CarHomeScreen(
                         .addText(carContext.resources.getQuantityString(R.plurals.place_count, count, count))
                         .setBrowsable(true)
                         .setOnClickListener {
-                            openPlaces(term.name, places.matching(PlaceFilters().with(kind, term.slug)), kind)
+                            openPlaces(term.name, kind, PlaceFilters().with(kind, term.slug))
                         }.build(),
                 )
             }
@@ -414,7 +412,7 @@ private class CarHomeScreen(
                     .Builder()
                     .setTitle(carContext.resources.getQuantityString(R.plurals.view_all_places, places.size, places.size))
                     .setBrowsable(true)
-                    .setOnClickListener { openPlaces(carContext.getString(R.string.places), places) }
+                    .setOnClickListener { openPlaces(carContext.getString(R.string.places)) }
                     .build(),
             )
         }
@@ -432,11 +430,11 @@ private class CarHomeScreen(
 
     private fun openPlaces(
         title: String,
-        places: List<Establishment>,
         shared: PlaceTermKind? = null,
+        filters: PlaceFilters = PlaceFilters(),
     ) {
-        if (screenManager.top === this) {
-            screenManager.push(CarPlacesScreen(carContext, title = title, places = places, shared = shared))
+        if (activeTabId == TAB_PLACES && screenManager.top === this) {
+            screenManager.push(CarPlacesScreen(carContext, title, allPlaces, shared, filters))
         }
     }
 
