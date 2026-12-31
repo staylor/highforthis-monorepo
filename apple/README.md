@@ -17,7 +17,7 @@ A menu in the bar of each tab's first screen has the app's settings: light or da
 
 Apple TV has no web browser and can't open YouTube or Maps, so it leaves out the Videos and Places tabs and links to websites. While an episode is loaded, a Now Playing tab holds the player, and the remote's Play/Pause button controls it.
 
-In CarPlay, the app lists the recommended shows, by day, which open directions to their venues in Maps, and the podcast episodes, which play in Now Playing. CarPlay needs the CarPlay audio entitlement (`com.apple.developer.carplay-audio`) on the app ID.
+In CarPlay, the app lists the recommended shows, by day, which open directions to their venues in Maps, the podcast episodes, which play in Now Playing, and the places by neighborhood and cuisine, which open directions too. CarPlay needs the CarPlay audio entitlement (`com.apple.developer.carplay-audio`) on the app ID.
 
 On iPhone, iPad and Mac, a link to a page of the website that the app has a screen for opens the app on that screen. The website lists those pages for the app's ID at `/.well-known/apple-app-site-association`, and the app claims them with the associated domain `applinks:highforthis.com`. Any other page, such as one video's, stays in the browser. A Mac build needs a provisioning profile to carry that entitlement, and the tests sign without one, so a Mac build has it in Release alone.
 

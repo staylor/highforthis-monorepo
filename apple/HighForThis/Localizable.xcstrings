@@ -1873,6 +1873,36 @@
         }
       }
     },
+    "placeDirectionsUnavailable" : {
+      "comment" : "An alert in the car when Maps can't open directions to a restaurant or a bar.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maps couldn’t open directions to this place."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mapas no pudo abrir las indicaciones para llegar a este lugar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’ouvrir l’itinéraire vers cette adresse."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Mapas não conseguiu abrir a rota até este lugar."
+          }
+        }
+      }
+    },
     "places" : {
       "comment" : "The tab with the restaurants and bars we like, and its title.",
       "extractionState" : "manual",

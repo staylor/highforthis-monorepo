@@ -66,6 +66,12 @@ nonisolated struct PlaceSummary: FeedItem, Identifiable, Equatable {
         return URL(string: "https://maps.apple.com/")?.appending(queryItems: items)
     }
 
+    /// Driving directions to the place in Maps: to its address, as a venue's are, or to its coordinates when it has no
+    /// address, or nil when nothing says where it is.
+    var directionsURL: URL? {
+        address.flatMap(URL.directions) ?? coordinate.flatMap { URL.directions(to: "\($0.latitude),\($0.longitude)") }
+    }
+
     func term(_ kind: PlaceTermKind) -> PlaceTerm? {
         switch kind {
         case .cuisine: cuisine
@@ -180,6 +186,31 @@ nonisolated extension [PlaceSummary] {
                 guard let neighborhood = first.neighborhood else { return false }
                 return second.neighborhood.map { neighborhood.isBefore($0, in: locale) } ?? true
             }
+    }
+}
+
+/// The neighborhoods and the cuisines that a car's list has room for.
+nonisolated struct CarPlaceTerms: Equatable {
+    let neighborhoods: [PlaceTermCount]
+    let cuisines: [PlaceTermCount]
+}
+
+nonisolated extension [PlaceSummary] {
+    /// What to browse the places by in a car, in no more than `limit` rows. A car shows only so many, so those with the
+    /// most places come first, and the neighborhoods before the cuisines, since a driver is going somewhere.
+    func carTerms(limit: Int, locale: Locale) -> CarPlaceTerms {
+        let neighborhoods = termCounts(.neighborhood, locale: locale).prefix(Swift.max(0, limit))
+        let cuisines = termCounts(.cuisine, locale: locale).prefix(Swift.max(0, limit - neighborhoods.count))
+        return CarPlaceTerms(neighborhoods: [PlaceTermCount](neighborhoods), cuisines: [PlaceTermCount](cuisines))
+    }
+
+    /// The places from `start` on that fit in `limit` rows, one of which goes to a button for the rest when they don't
+    /// all fit, and where the rest start.
+    func carPage(from start: Int, limit: Int) -> (places: [PlaceSummary], next: Int?) {
+        let rest = dropFirst(start)
+        guard rest.count > limit else { return (Array(rest), nil) }
+        let places = rest.prefix(Swift.max(1, limit - 1))
+        return (Array(places), start + places.count)
     }
 }
 

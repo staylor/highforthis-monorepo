@@ -6,8 +6,8 @@ import Observation
 import os
 import UIKit
 
-/// CarPlay lists the recommended shows, which open driving directions to their venues in Maps, and the podcast
-/// episodes, which play with the app's shared player.
+/// CarPlay lists the recommended shows, which open driving directions to their venues in Maps, the podcast episodes,
+/// which play with the app's shared player, and the places by neighborhood and cuisine, which open directions too.
 final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate {
     private weak var scene: CPTemplateApplicationScene?
     private var interfaceController: CPInterfaceController?
@@ -17,12 +17,17 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     private var playbackFailed = false
     private let showFeed = Feeds.shows()
     private let podcastFeed = Feeds.podcasts()
+    private let placeFeed = Feeds.places()
     private let player = PodcastPlayer.shared
     private let client = ApolloClient.highForThis
     private let settings = AppSettings.shared
     private var tabs: CPTabBarTemplate?
     private var shows = CarPlaySceneDelegate.makeShowsTemplate()
     private var episodes = CarPlaySceneDelegate.makeEpisodesTemplate()
+    private var places = CarPlaySceneDelegate.makePlacesTemplate()
+    /// The list of a neighborhood's or a cuisine's places that was last opened over the tabs.
+    private weak var placeList: CPListTemplate?
+    private var isOpeningPlaces = false
     /// The shows list's rows, kept from one update of the list to the next while CarPlay is connected, so an update
     /// gives CarPlay the rows it already has, with the pictures they've been given, rather than new ones.
     private var showRows: [ShowRowKey: CPListItem] = [:]
@@ -44,6 +49,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         connection += 1
         shows = Self.makeShowsTemplate()
         episodes = Self.makeEpisodesTemplate()
+        places = Self.makePlacesTemplate()
         // Only failures from here on are news to the driver.
         playbackFailed = player.error != nil
         // CarPlay asks for list images at its rows' image size and the car screen's scale, not the phone's.
@@ -53,10 +59,11 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         artworkWidth = Int((max(imageSize.width, imageSize.height) * scale).rounded(.up))
         artwork = ImageCache { url in await CarPlayArtwork.circle(from: url, size: imageSize, scale: scale) }
         artworkPlaceholder = CarPlayArtwork.placeholder(size: imageSize, traits: traits)
-        let tabs = CPTabBarTemplate(templates: [shows, episodes])
+        let tabs = CPTabBarTemplate(templates: [shows, episodes, places])
         self.tabs = tabs
         observe { $0.updateShows() }
         observe { $0.updateEpisodes() }
+        observe { $0.updatePlaces() }
         observe { $0.alertPlaybackFailure() }
         Task {
             do {
@@ -68,6 +75,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         // From the server: the app may not have been in use since the last drive, or for days
         Task { await showFeed.load(ShowFilter(kind: .upcoming), refresh: true) }
         Task { await podcastFeed.load(.all, refresh: true) }
+        Task { await placeFeed.load(.all, refresh: true) }
     }
 
     func templateApplicationScene(
@@ -118,6 +126,13 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         return template
     }
 
+    private static func makePlacesTemplate() -> CPListTemplate {
+        let template = CPListTemplate(title: String(inAppLanguage: .places), sections: [])
+        template.tabTitle = String(inAppLanguage: .places)
+        template.tabImage = UIImage(systemName: "mappin.and.ellipse")
+        return template
+    }
+
     // MARK: - Shows
 
     private func updateShows() {
@@ -150,7 +165,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         shows.updateSections(sections + footer)
         shows.emptyViewTitleVariants = [String(inAppLanguage: showFeed.hasLoaded ? .noRecommendedShows : .loading)]
         if replacedTemplate {
-            tabs?.updateTemplates([shows, episodes])
+            tabs?.updateTemplates([shows, episodes, places])
         }
         fetchArtwork()
     }
@@ -177,7 +192,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         if let directions = show.venue.address.flatMap(URL.directions) {
             item.handler = { [weak self] _, completion in
                 guard let self else { return completion() }
-                open(directions, completion: completion)
+                open(directions, failure: .directionsUnavailable, completion: completion)
             }
         } else {
             item.handler = nil
@@ -229,12 +244,12 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     }
 
     /// Opens Maps on the car's screen, as CarPlay shows apps that the scene opens there.
-    private func open(_ directions: URL, completion: @escaping () -> Void) {
+    private func open(_ directions: URL, failure: LocalizedStringResource, completion: @escaping () -> Void) {
         guard let scene else { return completion() }
         Task {
             defer { completion() }
             if await !scene.open(directions, options: nil) {
-                showAlert(String(inAppLanguage: .directionsUnavailable))
+                showAlert(String(inAppLanguage: failure))
             }
         }
     }
@@ -257,7 +272,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         episodes.updateSections(items.isEmpty ? [] : [CPListSection(items: items)])
         episodes.emptyViewTitleVariants = [String(inAppLanguage: podcastFeed.hasLoaded ? .noPodcastEpisodes : .loading)]
         if replacedTemplate {
-            tabs?.updateTemplates([shows, episodes])
+            tabs?.updateTemplates([shows, episodes, places])
         }
     }
 
@@ -271,6 +286,108 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
             play(id: episode.id, completion: completion)
         }
         return item
+    }
+
+    // MARK: - Places
+
+    /// The neighborhoods and the cuisines, those with the most places first, each of which opens the list of its places.
+    /// They end with a row for every place, so that those the car has no room for can still be found.
+    private func updatePlaces() {
+        _ = settings.locale
+        let title = String(inAppLanguage: .places)
+        let replacedTemplate = places.title != title
+        if replacedTemplate {
+            places = Self.makePlacesTemplate()
+        }
+        let all = placeFeed.items
+        var rest: [CPListItem] = []
+        if !all.isEmpty {
+            rest.append(browseRow(String(inAppLanguage: .viewAllPlaces(all.count)), title: title, places: all))
+        }
+        if let footer = footer(for: placeFeed) {
+            rest.append(footer)
+        }
+        let terms = all.carTerms(limit: CPListTemplate.maximumItemCount - rest.count, locale: AppLanguage.locale)
+        let browsing: [(kind: PlaceTermKind, heading: LocalizedStringResource, terms: [PlaceTermCount])] = [
+            (.neighborhood, .neighborhoods, terms.neighborhoods), (.cuisine, .cuisines, terms.cuisines),
+        ]
+        var sections = browsing.filter { !$0.terms.isEmpty }.map { kind, heading, terms in
+            let rows = terms.map { item in
+                browseRow(
+                    item.term.name, detail: String(inAppLanguage: .placeCount(item.count)), title: item.term.name,
+                    places: all.matching(PlaceFilters().with(kind, item.term.slug)), sharing: kind)
+            }
+            return CPListSection(items: rows, header: String(inAppLanguage: heading), sectionIndexTitle: nil)
+        }
+        if !rest.isEmpty {
+            sections.append(CPListSection(items: rest))
+        }
+        places.updateSections(sections)
+        places.emptyViewTitleVariants = [String(inAppLanguage: placeFeed.hasLoaded ? .noPlaces : .loading)]
+        if replacedTemplate {
+            tabs?.updateTemplates([shows, episodes, places])
+        }
+    }
+
+    /// A row that opens a list of places, which have `shared` in common.
+    private func browseRow(
+        _ text: String, detail: String? = nil, title: String, places: [PlaceSummary], sharing shared: PlaceTermKind? = nil
+    ) -> CPListItem {
+        let item = CPListItem(text: text, detailText: detail)
+        item.accessoryType = .disclosureIndicator
+        item.handler = { [weak self] _, completion in
+            guard let self else { return completion() }
+            openList(of: places, title: title, sharing: shared, completion: completion)
+        }
+        return item
+    }
+
+    /// Opens one list over the tabs, however fast the rows are tapped. CarPlay allows an audio app only so many
+    /// templates over one another, and throws an exception at the next.
+    private func openList(of places: [PlaceSummary], title: String, sharing shared: PlaceTermKind?, completion: @escaping () -> Void) {
+        guard let interfaceController, !isOpeningPlaces else { return completion() }
+        let list = CPListTemplate(title: title, sections: [])
+        show(places, from: 0, sharing: shared, in: list)
+        placeList = list
+        isOpeningPlaces = true
+        Task {
+            defer {
+                isOpeningPlaces = false
+                completion()
+            }
+            do {
+                _ = try await interfaceController.pushTemplate(list, animated: true)
+            } catch {
+                Logger.carPlay.error("Couldn't show the places: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+    }
+
+    /// Fills `list` with the places from `start` on. When there are more than the car shows, the last row replaces them
+    /// with the ones after.
+    private func show(_ places: [PlaceSummary], from start: Int, sharing shared: PlaceTermKind?, in list: CPListTemplate) {
+        let page = places.carPage(from: start, limit: CPListTemplate.maximumItemCount)
+        var items = page.places.map { place in
+            let item = CPListItem(text: place.title, detailText: place.about(leavingOut: shared))
+            if let directions = place.directionsURL {
+                item.handler = { [weak self] _, completion in
+                    guard let self else { return completion() }
+                    open(directions, failure: .placeDirectionsUnavailable, completion: completion)
+                }
+            }
+            return item
+        }
+        if let next = page.next {
+            let more = CPListItem(text: String(inAppLanguage: .loadMore), detailText: nil)
+            more.handler = { [weak self, weak list] _, completion in
+                if let self, let list {
+                    show(places, from: next, sharing: shared, in: list)
+                }
+                completion()
+            }
+            items.append(more)
+        }
+        list.updateSections([CPListSection(items: items)])
     }
 
     // MARK: - Pagination
@@ -342,6 +459,9 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
 
     private func showNowPlaying() {
         guard let interfaceController, interfaceController.topTemplate !== CPNowPlayingTemplate.shared else { return }
+        // A driver who opened a list of places while the episode loaded stays in it. The episode still plays.
+        if isOpeningPlaces { return }
+        if let placeList, interfaceController.topTemplate === placeList { return }
         interfaceController.pushTemplate(CPNowPlayingTemplate.shared, animated: true, completion: nil)
     }
 
