@@ -245,7 +245,13 @@ internal fun HighForThisRoot(
                 // A tab that this window has no room for is a screen over another one.
                 val small = smallWindowScreens.firstOrNull { it.tab == tab && tab !in tabs }
                 if (small != null) {
-                    openOnTab(small.over, small.route, *routes)
+                    // One that's already open stays. A second one would share its load, which it cancels as it leaves.
+                    if (backStacks[small.over].map { it.route } == listOf(small.route, *routes)) {
+                        selectedTab = small.over
+                        showNowPlaying = false
+                    } else {
+                        openOnTab(small.over, small.route, *routes)
+                    }
                     return
                 }
                 backStacks.clear(tab)
