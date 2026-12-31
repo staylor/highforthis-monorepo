@@ -119,6 +119,10 @@ internal class TabBackStacks(
 
     fun rootId(tab: TopTab): Long = rootIds.getValue(tab)
 
+    fun renewRoot(tab: TopTab) {
+        rootIds[tab] = nextId++
+    }
+
     fun push(
         tab: TopTab,
         route: Route,
@@ -157,7 +161,7 @@ internal class TabBackStacks(
         val own = stacks.getValue(tab)
         val movedRootId = rootIds.getValue(tab)
         // Give the hidden tab root an unused ID so every active entry keeps a unique contentKey.
-        rootIds[tab] = nextId++
+        renewRoot(tab)
         val target = stacks.getValue(smallWindowTab)
         takeFrom(target, route)
         target.add(StackEntry(movedRootId, route))

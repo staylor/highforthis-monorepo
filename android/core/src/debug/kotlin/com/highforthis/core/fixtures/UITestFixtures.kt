@@ -50,6 +50,10 @@ object UITestFixtures {
     @Volatile
     var appKeepsLanguage: Boolean = false
 
+    /** A test can hold the response until it has navigated to another Places screen. */
+    @Volatile
+    var beforePlacesPage: (() -> Unit)? = null
+
     @Volatile
     private var audioCacheDir: File? = null
 
@@ -181,6 +185,7 @@ private class FixtureInterceptor(
         }
 
         val isNextPage = (variables["after"] as? JsonPrimitive)?.isString == true
+        if (operation == "Places" && !isNextPage) UITestFixtures.beforePlacesPage?.invoke()
         val attempt = attempts.computeIfAbsent("$operation:$isNextPage") { AtomicInteger(0) }.incrementAndGet()
 
         val fails =

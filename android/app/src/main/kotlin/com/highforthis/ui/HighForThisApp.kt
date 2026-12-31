@@ -59,6 +59,7 @@ import com.highforthis.core.api.PlacesState
 import com.highforthis.core.api.PodcastFeed
 import com.highforthis.core.api.PostFeed
 import com.highforthis.core.api.ShowFeed
+import com.highforthis.core.api.Unfiltered
 import com.highforthis.core.api.VideoFeed
 import com.highforthis.core.api.placesState
 import com.highforthis.core.model.PlaceKind
@@ -193,6 +194,14 @@ internal fun HighForThisRoot(
 
     val backStacks = rememberSaveable(saver = TabBackStacks.Saver) { TabBackStacks() }
 
+    // Both Places screens share one request. A link can replace one screen with the other
+    // while it's loading, so the outgoing screen mustn't cancel the incoming screen's load.
+    if (selectedTab == TopTab.PLACES) {
+        LaunchedEffect(tabRootStates.places, freshnessGeneration) {
+            tabRootStates.places.load(Unfiltered, generation = freshnessGeneration)
+        }
+    }
+
     val episode = player.episodeChanges.collectAsStateWithLifecycle(initialValue = player.currentEpisode).value
     LaunchedEffect(episode) {
         if (episode == null) {
@@ -294,6 +303,8 @@ internal fun HighForThisRoot(
                 }
 
                 is WebDeepLinkDestination.Places -> {
+                    // A new link should leave any open pin, scroll position and camera behind.
+                    backStacks.renewRoot(TopTab.PLACES)
                     selections.placeKind = destination.kind
                     if (destination.listed) {
                         openOnTab(TopTab.PLACES, Route.PlaceList(kind = destination.kind, filters = destination.filters))
