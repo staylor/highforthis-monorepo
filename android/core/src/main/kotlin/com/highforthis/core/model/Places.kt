@@ -178,13 +178,110 @@ data class CarPage<T>(
     val next: Int?,
 )
 
-/** The items from [start] on that fit in [limit] rows, one of which goes to a button for the rest when they don't all fit. */
+/** A slice of a long place list for a car screen, labelled by the titles it spans. */
+data class CarPlaceBucket(
+    val label: String,
+    val places: List<Establishment>,
+)
+
+/** How many items fit across [pages] flat car screens of [limit] rows, with Load More on each screen before the last. */
+fun carFlatCapacity(
+    limit: Int,
+    pages: Int,
+): Int {
+    if (pages <= 0) return 0
+    val safeLimit = limit.coerceAtLeast(1)
+    return (safeLimit - 1).coerceAtLeast(1) * (pages - 1) + safeLimit
+}
+
+/**
+ * The items from [start] on that fit in [limit] rows. When [allowMore] is true and they don't all fit, one row goes to
+ * a button for the rest; otherwise [limit] items are shown and [CarPage.next] is null.
+ */
 fun <T> List<T>.carPage(
     start: Int,
     limit: Int,
+    allowMore: Boolean = true,
 ): CarPage<T> {
+    val safeLimit = limit.coerceAtLeast(1)
     val rest = drop(start)
-    if (rest.size <= limit) return CarPage(rest, next = null)
-    val items = rest.take((limit - 1).coerceAtLeast(1))
+    if (!allowMore || rest.size <= safeLimit) return CarPage(rest.take(safeLimit), next = null)
+    val items = rest.take((safeLimit - 1).coerceAtLeast(1))
     return CarPage(items, next = start + items.size)
+}
+
+/**
+ * Splits a place list into at most [limit] contiguous ranges when it wouldn't fit across [remainingPages] flat screens,
+ * so every place stays reachable within the car host's step limit. Returns empty when flat paging already fits or no
+ * deeper screen is allowed.
+ */
+fun List<Establishment>.carBuckets(
+    limit: Int,
+    remainingPages: Int,
+    locale: Locale,
+): List<CarPlaceBucket> {
+    if (remainingPages <= 1 || limit < 2 || size <= carFlatCapacity(limit, remainingPages)) return emptyList()
+    val bucketCount = ((size + limit - 1) / limit).coerceIn(2, limit)
+    val base = size / bucketCount
+    val extra = size % bucketCount
+    val slices =
+        buildList<List<Establishment>>(bucketCount) {
+            var index = 0
+            for (i in 0 until bucketCount) {
+                val count = base + if (i < extra) 1 else 0
+                add(this@carBuckets.subList(index, index + count))
+                index += count
+            }
+        }
+    return slices.mapIndexed { index, slice ->
+        val startLength =
+            if (index == 0) {
+                1
+            } else {
+                distinguishingPrefixLength(slices[index - 1].last().title, slice.first().title, locale)
+            }
+        val endLength =
+            if (index == slices.lastIndex) {
+                1
+            } else {
+                distinguishingPrefixLength(slice.last().title, slices[index + 1].first().title, locale)
+            }
+        val startToken = rangeToken(slice.first().title, startLength, locale)
+        val endToken = rangeToken(slice.last().title, endLength, locale)
+        val label = if (startToken == endToken) startToken else "$startToken–$endToken"
+        CarPlaceBucket(label = label, places = slice)
+    }
+}
+
+private fun distinguishingPrefixLength(
+    first: String,
+    second: String,
+    locale: Locale,
+): Int {
+    val left = first.trim().lowercase(locale)
+    val right = second.trim().lowercase(locale)
+    val minLength = minOf(left.length, right.length)
+    var shared = 0
+    while (shared < minLength && left[shared] == right[shared]) {
+        shared++
+    }
+    return shared + 1
+}
+
+private fun rangeToken(
+    title: String,
+    minLength: Int,
+    locale: Locale,
+): String {
+    val trimmed = title.trim()
+    if (trimmed.isEmpty()) return ""
+    var end = minLength.coerceIn(1, trimmed.length)
+    while (end < trimmed.length && trimmed[end - 1].isWhitespace()) {
+        end++
+    }
+    if (end < trimmed.length && trimmed[end - 1].isHighSurrogate()) {
+        end++
+    }
+    val raw = trimmed.substring(0, end)
+    return if (end == 1) raw.uppercase(locale) else raw
 }

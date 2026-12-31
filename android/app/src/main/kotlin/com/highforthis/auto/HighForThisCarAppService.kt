@@ -435,7 +435,9 @@ private class CarHomeScreen(
         places: List<Establishment>,
         shared: PlaceTermKind? = null,
     ) {
-        screenManager.push(CarPlacesScreen(carContext, title = title, places = places, shared = shared))
+        if (screenManager.top === this) {
+            screenManager.push(CarPlacesScreen(carContext, title = title, places = places, shared = shared))
+        }
     }
 
     /**
