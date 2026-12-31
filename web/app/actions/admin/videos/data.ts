@@ -1,13 +1,16 @@
 import { gql } from 'graphql-tag';
 
 import {
+  clearFlashParams,
   deleteSelected,
   submitForm,
   type FormArgs,
   type GraphQLClient,
+  type RedirectResult,
 } from '#/lib/admin/forms.ts';
 import { listVariables, type ListArgs } from '#/lib/admin/list-variables.ts';
-import type { VideoEditQuery, VideosAdminQuery } from '#/types/graphql.ts';
+import { attempt } from '#/lib/graphql.ts';
+import type { ImportVideosMutation, VideoEditQuery, VideosAdminQuery } from '#/types/graphql.ts';
 
 const videoFormFragment = gql`
   fragment VideoForm_video on Video {
@@ -52,6 +55,16 @@ const deleteVideoMutation = gql`
   }
 `;
 
+const importVideosMutation = gql`
+  mutation ImportVideos {
+    importVideos {
+      added
+      complete
+      removed
+    }
+  }
+`;
+
 const videoQuery = gql`
   query VideoEdit($id: String) {
     video(id: $id) {
@@ -83,6 +96,30 @@ export function loadVideos({ gql: client, searchParams }: ListArgs) {
 
 export function deleteVideos(args: FormArgs) {
   return deleteSelected({ ...args, mutation: deleteVideoMutation });
+}
+
+/**
+ * Imports the videos from YouTube, then comes back to the list with ?added=<count> and
+ * ?removed=<count>, or ?imported=0 when there were none of either, and with ?importFailed=1 when
+ * the import didn't read every playlist.
+ */
+export async function importVideos({
+  gql: client,
+  url,
+}: Pick<FormArgs, 'gql' | 'url'>): Promise<RedirectResult> {
+  const { data } = await attempt(client.mutate<ImportVideosMutation>(importVideosMutation));
+  const { added, removed, complete } = data?.importVideos ?? {
+    added: 0,
+    removed: 0,
+    complete: false,
+  };
+  const redirectUrl = new URL(url);
+  clearFlashParams(redirectUrl);
+  if (added) redirectUrl.searchParams.set('added', String(added));
+  if (removed) redirectUrl.searchParams.set('removed', String(removed));
+  if (!complete) redirectUrl.searchParams.set('importFailed', '1');
+  else if (!added && !removed) redirectUrl.searchParams.set('imported', '0');
+  return { redirectTo: redirectUrl.toString() };
 }
 
 export function loadVideo({ gql: client, id }: { gql: GraphQLClient; id: string }) {

@@ -239,11 +239,19 @@ async function loadPlaylist(year: number, playlistId: string) {
   }
 }
 
+/** What an import did */
+export interface VideoImport {
+  added: number;
+  removed: number;
+  /** Whether it read every playlist. What it couldn't read is as it was. */
+  complete: boolean;
+}
+
 /** Imports the videos in the channel's playlists that are named for a year, like "2025". */
-export default async () => {
+export default async (): Promise<VideoImport> => {
   if (!API_KEY) {
     logger.info('Skipping the YouTube import: YOUTUBE_API_KEY is not set');
-    return;
+    return { added: 0, removed: 0, complete: false };
   }
 
   let playlists: z.infer<typeof playlistSchema>[];
@@ -255,11 +263,11 @@ export default async () => {
     );
   } catch (error) {
     logger.warn({ err: error }, "Could not list the YouTube channel's playlists");
-    return;
+    return { added: 0, removed: 0, complete: false };
   }
 
   const yearly = playlists.filter((playlist) => /^\d{4}$/.test(playlist.snippet.title));
-  if (!yearly.length) return;
+  if (!yearly.length) return { added: 0, removed: 0, complete: true };
   // Read once, rather than a video at a time: there are hundreds
   const known = await knownVideos();
   const yearlyIds = new Set(yearly.map(({ id }) => id));
@@ -300,9 +308,10 @@ export default async () => {
 
   // A video missing from one year may have moved to another. Removing it before seeing the
   // destination loses its ID, which posts use for embeds, and its slug.
-  if (!complete) return;
-  const removed = existing.filter(({ dataId }) => !listed.has(dataId));
-  for (const [playlistId, rows] of Map.groupBy(removed, (row) => row.dataPlaylistId)) {
+  if (!complete) return { added, removed: 0, complete };
+  let removed = 0;
+  const unlisted = existing.filter(({ dataId }) => !listed.has(dataId));
+  for (const [playlistId, rows] of Map.groupBy(unlisted, (row) => row.dataPlaylistId)) {
     const { affectedRows } = await db.deleteMany(videos, {
       where: and(
         inList(
@@ -313,7 +322,9 @@ export default async () => {
       ),
     });
     if (affectedRows) {
+      removed += affectedRows;
       logger.info({ playlistId, removed: affectedRows }, 'Removed videos from a YouTube playlist');
     }
   }
+  return { added, removed, complete };
 };

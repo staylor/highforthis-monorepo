@@ -1059,6 +1059,11 @@ export type DeleteVideoMutationVariables = Exact<{
 
 export type DeleteVideoMutation = { removeVideo: boolean | null };
 
+export type ImportVideosMutationVariables = Exact<{ [key: string]: never; }>;
+
+
+export type ImportVideosMutation = { importVideos: { added: number, complete: boolean, removed: number } };
+
 export type VideoEditQueryVariables = Exact<{
   id?: string | null | undefined;
 }>;

@@ -7,6 +7,7 @@ import { uniqueSlug } from '#/database/slugs.ts';
 import type { Loaded } from '#/database/tables.ts';
 import { newId, videos, videoThumbnailRows, videoThumbnails } from '#/database/tables.ts';
 import { posterPath } from '#/jobs/video-posters.ts';
+import { importVideos, refreshVideoPosters } from '#/jobs/videos.ts';
 import type { Resolvers } from '#types/graphql.ts';
 
 import { parseConnection } from './utils/collection.ts';
@@ -118,6 +119,12 @@ const resolvers = {
 
     async removeVideo(_, { ids }) {
       return removeRows(videos, ids);
+    },
+
+    async importVideos() {
+      const result = await importVideos();
+      refreshVideoPosters();
+      return result;
     },
   },
 } satisfies Resolvers;

@@ -10,7 +10,7 @@ import {
 import shows from '../shows.ts';
 import { pendingVenueMaps, prepareMissingVenueMaps } from '../venue-maps.ts';
 import { prepareVideoPosters } from '../video-posters.ts';
-import youtube from '../youtube.ts';
+import youtube, { type VideoImport } from '../youtube.ts';
 
 vi.mock('../shows-map.ts', () => ({
   pendingMaps: vi.fn(),
@@ -26,6 +26,8 @@ vi.mock('../venue-maps.ts', async (original) => ({
 }));
 vi.mock('../video-posters.ts', () => ({ prepareVideoPosters: vi.fn() }));
 vi.mock('../youtube.ts', () => ({ default: vi.fn() }));
+
+const result: VideoImport = { added: 0, removed: 0, complete: true };
 
 describe('scheduled jobs', () => {
   afterEach(() => {
@@ -108,7 +110,7 @@ describe('scheduled jobs', () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-01-01T04:59:59Z'));
-    const imported = Promise.withResolvers<void>();
+    const imported = Promise.withResolvers<VideoImport>();
     vi.mocked(youtube).mockReturnValue(imported.promise);
     const startup = Promise.withResolvers<void>();
     vi.mocked(prepareVideoPosters).mockReturnValueOnce(startup.promise);
@@ -117,7 +119,7 @@ describe('scheduled jobs', () => {
     await vi.advanceTimersByTimeAsync(1_000);
     expect(youtube).toHaveBeenCalledOnce();
     expect(prepareVideoPosters).toHaveBeenCalledOnce();
-    imported.resolve();
+    imported.resolve(result);
     await vi.advanceTimersByTimeAsync(0);
     expect(prepareVideoPosters).toHaveBeenCalledTimes(2);
 
@@ -148,7 +150,7 @@ describe('scheduled jobs', () => {
     // Both jobs run at midnight in New York.
     vi.setSystemTime(new Date('2026-01-01T04:59:59Z'));
     const showRun = Promise.withResolvers<void>();
-    const youtubeRun = Promise.withResolvers<void>();
+    const youtubeRun = Promise.withResolvers<VideoImport>();
     vi.mocked(shows).mockReturnValue(showRun.promise);
     vi.mocked(youtube).mockReturnValue(youtubeRun.promise);
     const stop = jobs();
@@ -161,7 +163,7 @@ describe('scheduled jobs', () => {
     showRun.resolve();
     await vi.advanceTimersByTimeAsync(1_000);
     expect(drained).not.toHaveBeenCalled();
-    youtubeRun.resolve();
+    youtubeRun.resolve(result);
     await vi.advanceTimersByTimeAsync(1_000);
     await stopping;
 

@@ -130,7 +130,11 @@ describe('the YouTube import', () => {
       )
     );
 
-    await importVideos();
+    await expect(importVideos()).resolves.toEqual({
+      added: 1,
+      removed: 1,
+      complete: true,
+    });
 
     expect(requests.map((url) => url.pathname)).toEqual([
       '/youtube/v3/playlists',
@@ -354,7 +358,7 @@ describe('the YouTube import', () => {
         : Response.json({ items: [item('kept', 'Updated', 0)] });
     });
 
-    await importVideos();
+    await expect(importVideos()).resolves.toMatchObject({ removed: 0, complete: false });
 
     await expect(db.find(videos, 'video-kept')).resolves.toMatchObject({ title: 'Updated' });
     await expect(db.find(videos, 'video-removed')).resolves.toMatchObject({
@@ -444,7 +448,7 @@ describe('the YouTube import', () => {
       throw new TypeError('fetch failed');
     });
 
-    await expect(importVideos()).resolves.toBeUndefined();
+    await expect(importVideos()).resolves.toEqual({ added: 0, removed: 0, complete: false });
     await expect(db.count(videos)).resolves.toBe(2);
   });
 });

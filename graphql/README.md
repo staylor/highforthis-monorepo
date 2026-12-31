@@ -133,7 +133,7 @@ They're drawn in a process of their own, as drawing takes hundreds of megabytes 
 
 ## Video posters
 
-Every four hours, after the YouTube import (`src/jobs/youtube.ts`), `src/jobs/video-posters.ts` saves the posters of new videos in the uploads bucket, and then records their folder in `Video.posterPath`. It does the same when the server starts. YouTube keeps a picture's address when a channel replaces it, so the job asks about each video with the ETag of the picture it has. YouTube answers 304 for one that hasn't changed, and nothing is downloaded. Development and tests never write to the bucket.
+Every four hours, and when an admin presses “Import from YouTube” on the videos page, the YouTube import (`src/jobs/youtube.ts`) runs. After it, `src/jobs/video-posters.ts` saves the posters of new videos in the uploads bucket, and then records their folder in `Video.posterPath`. It does the same when the server starts. YouTube keeps a picture's address when a channel replaces it, so the job asks about each video with the ETag of the picture it has. YouTube answers 304 for one that hasn't changed, and nothing is downloaded. Development and tests never write to the bucket.
 
 A folder is `posters/v<version>/<YouTube ID>/<shape>/<picture>-<ETag>/`, with a WebP for each width. The shape is `upright` for a video that's 9:16 or narrower, and otherwise `wide-` and the video's width over its height, such as `wide-1.78`. A poster is the middle of YouTube's picture in the video's own shape, without the black bars or blurred sides around it. The images are immutable: a replaced picture gets a folder of its own. Bump `VERSION` in `video-posters.ts` when changing how they're made.
 

@@ -498,6 +498,10 @@ type Mutation {
   createVenue(input: CreateVenueInput!): Venue
   createVideo(input: CreateVideoInput!): Video
   importListings(input: [ImportListingInput!]!, venueId: String!): ImportListingsResult!
+  """
+  Imports the videos from YouTube now, as the schedule does every four hours
+  """
+  importVideos: VideoImport!
   removeArtist(ids: [String!]!): Boolean
   removeCuisine(ids: [String!]!): Boolean
   removeEstablishment(ids: [String!]!): Boolean
@@ -1009,6 +1013,14 @@ type VideoConnection {
 type VideoEdge {
   cursor: String!
   node: Video!
+}
+
+"""What an import from YouTube did"""
+type VideoImport {
+  added: Int!
+  """Whether every playlist could be read. Nothing is removed otherwise."""
+  complete: Boolean!
+  removed: Int!
 }
 
 type VideoNode implements ElementNodeType & LexicalNode {

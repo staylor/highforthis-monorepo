@@ -264,11 +264,13 @@ export const flashParams = [
   'deleteFailed',
   'deleteRefused',
   'imported',
+  'importFailed',
   'message',
+  'removed',
   'venuesCreated',
 ];
 
-function clearFlashParams(url: URL) {
+export function clearFlashParams(url: URL) {
   for (const param of flashParams) {
     url.searchParams.delete(param);
   }

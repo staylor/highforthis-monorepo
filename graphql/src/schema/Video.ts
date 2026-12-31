@@ -35,6 +35,14 @@ const Video = `#graphql
     pageInfo: PageInfo!
   }
 
+  """What an import from YouTube did"""
+  type VideoImport {
+    added: Int!
+    removed: Int!
+    """Whether every playlist could be read. Nothing is removed otherwise."""
+    complete: Boolean!
+  }
+
   input CreateVideoInput {
     dataId: String
     slug: String!
@@ -75,6 +83,8 @@ const Video = `#graphql
     createVideo(input: CreateVideoInput!): Video
     updateVideo(id: String!, input: UpdateVideoInput!): Video
     removeVideo(ids: [String!]!): Boolean
+    """Imports the videos from YouTube now, as the schedule does every four hours"""
+    importVideos: VideoImport!
   }
 `;
 
