@@ -120,6 +120,8 @@
 			membershipExceptions = (
 				CarPlaySceneDelegate.swift,
 				ContentView.swift,
+				"Fonts/BungeeShade-OFL.txt",
+				"Fonts/BungeeShade-Regular.ttf",
 				HighForThis.entitlements,
 				Info.plist,
 				Models/CarPlayArtwork.swift,

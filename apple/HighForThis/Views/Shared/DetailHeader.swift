@@ -18,11 +18,14 @@ struct DetailHeader<Details: View>: View {
     @Environment(DetailHeaderVisibility.self) private var visibility: DetailHeaderVisibility?
     private let eyebrow: Text?
     private let title: String
+    private let opensSection: Bool
     private let details: Details
 
-    init(eyebrow: Text? = nil, title: String, @ViewBuilder details: () -> Details) {
+    /// `opensSection` sets the title in the website's title type, as the pages that open its sections have theirs.
+    init(eyebrow: Text? = nil, title: String, opensSection: Bool = false, @ViewBuilder details: () -> Details) {
         self.eyebrow = eyebrow
         self.title = title
+        self.opensSection = opensSection
         self.details = details()
     }
 
@@ -36,7 +39,9 @@ struct DetailHeader<Details: View>: View {
                     #if os(watchOS)
                 .font(.title3.bold())
                     #else
-                .font(.title.weight(.black))
+                .font(opensSection ? .sectionTitle : .title.weight(.black))
+                // Any larger, and the title type's wide letters would break a long word over two lines on a phone.
+                .dynamicTypeSize(...(opensSection ? .xxxLarge : .accessibility5))
                     #endif
                     .fixedSize(horizontal: false, vertical: true)
                     // In capitals on the screen, but not to VoiceOver.
