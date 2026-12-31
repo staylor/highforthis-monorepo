@@ -61,11 +61,11 @@ nonisolated enum PlacesMapLayout {
         return pow(2, (log2(scale) * 2 - 0.01).rounded(.up) / 2)
     }
 
-    static func pins(_ places: [PlaceSummary], scale: Double) -> [PlacePin] {
+    static func pins(_ places: [PlaceSummary], scale: Double, spacing: Double = pinSpacing) -> [PlacePin] {
         var rest = places.compactMap { place in place.coordinate.map { (place: place, point: MKMapPoint($0)) } }
         var pins: [PlacePin] = []
         while let first = rest.first {
-            let reach = pinSpacing * scale
+            let reach = spacing * scale
             let near = { (point: MKMapPoint) in hypot(point.x - first.point.x, point.y - first.point.y) < reach }
             let group = rest.filter { near($0.point) }
             rest.removeAll { near($0.point) }

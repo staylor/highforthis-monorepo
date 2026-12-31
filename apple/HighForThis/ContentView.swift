@@ -8,9 +8,9 @@ struct ContentView: View {
     @State private var deepLinks: [AppTab: DeepLinkStackRequest] = [:]
     @State private var openInHistory = OpenScreens()
     @State private var openInStats = OpenScreens()
-    #if !os(tvOS)
     /// The places, which their tab and the lists it opens share.
     @State private var places = Feeds.places()
+    #if !os(tvOS)
     @State private var placeSelection = PlaceSelection()
     #endif
     #if DEBUG
@@ -97,6 +97,15 @@ struct ContentView: View {
         #endif
     }
 
+    #if os(tvOS)
+    /// The symbol, with a name of its own: a tab added while the app is open doesn't use its label's until it has focus.
+    private var nowPlayingSymbol: UIImage {
+        let symbol = UIImage(systemName: "waveform", withConfiguration: UIImage.SymbolConfiguration(textStyle: .body)) ?? UIImage()
+        symbol.accessibilityLabel = String(inAppLanguage: .nowPlaying)
+        return symbol
+    }
+    #endif
+
     private var openPlayer: () -> Void {
         { showingPlayer = true }
     }
@@ -126,12 +135,11 @@ struct ContentView: View {
             } label: {
                 TabLabel(title: .posts, systemImage: "note.text")
             }
-            #if !os(tvOS)
-            // tvOS has no Maps app to open a place in.
-            Tab(.places, systemImage: "mappin.and.ellipse", value: .places) {
+            Tab(value: .places) {
                 BrowseStack(showPlayer: showPlayer, deepLink: deepLinks[.places]) { PlacesScreen(deepLink: deepLinks[.places]) }
+            } label: {
+                TabLabel(title: .places, systemImage: "mappin.and.ellipse")
             }
-            #endif
             if historyHasATab {
                 Tab(value: .history) {
                     BrowseStack(showPlayer: showPlayer, deepLink: deepLinks[.history], openScreens: openInHistory) {
@@ -146,7 +154,11 @@ struct ContentView: View {
                             subject: deepLinks[.stats]?.statsSubject ?? .artists, deepLink: deepLinks[.stats], openScreens: openInStats)
                     }
                 } label: {
+                    #if os(tvOS)
+                    Image(systemName: "chart.bar.xaxis").accessibilityLabel(.stats)
+                    #else
                     TabLabel(title: .stats, systemImage: "chart.bar.xaxis")
+                    #endif
                 }
             }
             #if !os(iOS)
@@ -174,7 +186,7 @@ struct ContentView: View {
                 Tab(value: .nowPlaying) {
                     NowPlayingView()
                 } label: {
-                    TabLabel(title: .nowPlaying, systemImage: "waveform")
+                    Image(uiImage: nowPlayingSymbol).accessibilityLabel(.nowPlaying)
                 }
             }
             #endif
@@ -188,8 +200,8 @@ struct ContentView: View {
             .overlay { testLink }
                 #endif
         }
-        .environment(places)
         #endif
+        .environment(places)
         .environment(\.historyHasATab, historyHasATab)
         // A window narrowed past room for the History and Stats tabs opens the one it was showing over Shows, as the reader
         // left it.
@@ -261,12 +273,8 @@ struct ContentView: View {
             year = linkedYear
             #endif
         case .places(let kind, let filters, let listed):
-            #if os(tvOS)
-            return
-            #else
             destination = (.places, listed ? [.places(kind, filters)] : [])
             placeKind = kind
-            #endif
         }
         selection = destination.tab
         deepLinks[destination.tab] = DeepLinkStackRequest(
@@ -274,8 +282,8 @@ struct ContentView: View {
     }
 }
 
-/// A tab's symbol and name. On Apple TV it's the name alone, and Search and Settings are the symbol alone, as the system's
-/// own apps have them: with both, the bar is too wide for its tabs in Spanish and in French, and scrolls them.
+/// A tab's symbol and name. On Apple TV it's the name alone, and Stats, Search, Settings and Now Playing are the symbol
+/// alone, as the system's own apps have Search and Settings: with more, the bar is too wide for its tabs, and scrolls them.
 private struct TabLabel: View {
     let title: LocalizedStringResource
     let systemImage: String

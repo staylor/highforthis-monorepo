@@ -15,7 +15,7 @@ The iPhone, iPad, Mac, Apple TV and Apple Watch app for [highforthis.com](https:
 
 A menu in the bar of each tab's first screen has the app's settings: light or dark, and its language, each as the device has it until you choose. A Mac has them under View in its menu bar too, and Apple TV in a Settings tab.
 
-Apple TV has no web browser and can't open YouTube or Maps, so it leaves out the Videos and Places tabs and links to websites. While an episode is loaded, a Now Playing tab holds the player, and the remote's Play/Pause button controls it.
+Apple TV has no web browser and can't open YouTube or Maps, so it leaves out the Videos tab and links to websites, and a place opens on a screen with its own map. While an episode is loaded, a Now Playing tab holds the player, and the remote's Play/Pause button controls it.
 
 In CarPlay, the app lists the recommended shows, by day, which open directions to their venues in Maps, the podcast episodes, which play in Now Playing, and the places by neighborhood and cuisine, which open directions too. CarPlay needs the CarPlay audio entitlement (`com.apple.developer.carplay-audio`) on the app ID.
 

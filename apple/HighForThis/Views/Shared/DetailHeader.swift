@@ -102,7 +102,7 @@ struct SectionHeading: View {
 /// The picture or map a detail screen opens with.
 enum DetailHero {
     case artwork(ArtworkTemplate)
-    case map(name: String, coordinate: CLLocationCoordinate2D)
+    case map(name: String, coordinate: CLLocationCoordinate2D, systemImage: String = "music.note.house.fill")
 }
 
 /// The top of a detail screen's list: its picture or map, and its header. Where there's room they're side by side,
@@ -130,7 +130,7 @@ struct DetailIntro<Header: View>: View {
     var body: some View {
         #if os(watchOS)
         header
-        if case .map(let name, let coordinate) = hero {
+        if case .map(let name, let coordinate, _) = hero {
             VenueMap(name: name, coordinate: coordinate)
         }
         #else
@@ -179,8 +179,8 @@ struct DetailIntro<Header: View>: View {
                     .frame(maxWidth: .infinity, maxHeight: maximumHeight)
                     .accessibilityHidden(true)
             }
-        case .map(let name, let coordinate):
-            VenueMap(name: name, coordinate: coordinate, height: isSquare ? nil : 240)
+        case .map(let name, let coordinate, let systemImage):
+            VenueMap(name: name, coordinate: coordinate, systemImage: systemImage, height: isSquare ? nil : 240)
         }
     }
 }

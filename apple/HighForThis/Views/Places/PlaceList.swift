@@ -1,12 +1,13 @@
 import SwiftUI
 
-#if !os(tvOS)
 /// The restaurants and bars we like: a map of them, and the cuisines and neighborhoods to browse them by.
 struct PlacesScreen: View {
     private let deepLink: DeepLinkStackRequest?
     @State private var kind: PlaceKind
+    #if !os(tvOS)
     @Environment(PlaceSelection.self) private var selection
     @State private var height: CGFloat = 0
+    #endif
     @Environment(PlaceFeed.self) private var feed
 
     init(deepLink: DeepLinkStackRequest? = nil) {
@@ -19,34 +20,42 @@ struct PlacesScreen: View {
         let browsing = PlaceTermKind.allCases
             .map { (kind: $0, terms: places.termCounts($0, locale: AppLanguage.locale)) }
             .filter { !$0.terms.isEmpty }
+        screen(places, browsing)
+            .feedStates(feed, filter: .all, emptyTitle: .noPlaces, systemImage: "mappin.slash", shared: true)
+            .onChange(of: deepLink) { _, request in
+                if let linked = request?.placeKind { kind = linked }
+            }
+    }
+
+    private typealias Browsing = [(kind: PlaceTermKind, terms: [PlaceTermCount])]
+
+    #if os(tvOS)
+    private func screen(_ places: [PlaceSummary], _ browsing: Browsing) -> some View {
+        BesidePlacesMap(places: places) {
+            ScrollView {
+                if !feed.items.isEmpty {
+                    VStack(alignment: .leading, spacing: 36) {
+                        DetailHeader(title: String(inAppLanguage: .places), opensSection: true) {
+                            picker.fixedSize()
+                        }
+                        // Ahead of the terms, which the remote goes through a line at a time.
+                        if !browsing.isEmpty { viewAll(places.count) }
+                        sections(places, browsing)
+                    }
+                    .padding()
+                }
+            }
+        }
+    }
+    #else
+    private func screen(_ places: [PlaceSummary], _ browsing: Browsing) -> some View {
         ScrollView {
             if !feed.items.isEmpty {
                 VStack(alignment: .leading, spacing: 24) {
                     picker
                     PlacesMap(places: places, screenHeight: height, open: selection.open)
-                    ForEach(browsing, id: \.kind) { section in
-                        PlaceTerms(kind: section.kind, terms: section.terms, places: kind)
-                    }
-                    if places.isEmpty {
-                        ContentUnavailableView(.noPlaces, systemImage: "mappin.slash")
-                    } else if browsing.isEmpty {
-                        LazyVStack(alignment: .leading, spacing: 12) {
-                            ForEach(places) { place in
-                                PlaceRow(place: place) { selection.open([place]) }
-                                Divider()
-                            }
-                        }
-                    } else {
-                        RouteLink(.places(kind, PlaceFilters())) {
-                            Text(.viewAllPlaces(places.count))
-                                .fontWeight(.semibold)
-                                .foregroundStyle(.accentText)
-                                .frame(minHeight: 30)
-                        }
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.capsule)
-                        .accessibilityIdentifier("view-all-places")
-                    }
+                    sections(places, browsing)
+                    if !browsing.isEmpty { viewAll(places.count) }
                 }
                 .padding()
             }
@@ -56,15 +65,44 @@ struct PlacesScreen: View {
         } action: {
             height = $0
         }
-        .feedStates(feed, filter: .all, emptyTitle: .noPlaces, systemImage: "mappin.slash", shared: true)
         .navigationTitle(inAppLanguage: .places)
         #if os(iOS)
         // The map has SwiftUI give the bar an appearance of its own, whose large title is in the system's type.
         .toolbarBackgroundVisibility(.automatic, for: .navigationBar)
         #endif
-        .onChange(of: deepLink) { _, request in
-            if let linked = request?.placeKind { kind = linked }
+    }
+    #endif
+
+    /// The terms to browse by, or the places themselves when they have none.
+    @ViewBuilder private func sections(_ places: [PlaceSummary], _ browsing: Browsing) -> some View {
+        ForEach(browsing, id: \.kind) { section in
+            PlaceTerms(kind: section.kind, terms: section.terms, places: kind)
         }
+        if places.isEmpty {
+            ContentUnavailableView(.noPlaces, systemImage: "mappin.slash")
+        } else if browsing.isEmpty {
+            LazyVStack(alignment: .leading, spacing: 12) {
+                ForEach(places) { place in
+                    PlaceLink(place: place)
+                    Divider()
+                }
+            }
+        }
+    }
+
+    private func viewAll(_ count: Int) -> some View {
+        RouteLink(.places(kind, PlaceFilters())) {
+            Text(.viewAllPlaces(count))
+                .fontWeight(.semibold)
+                #if !os(tvOS)
+            // On tvOS, the focus effect sets the colors.
+            .foregroundStyle(.accentText)
+                #endif
+                .frame(minHeight: 30)
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
+        .accessibilityIdentifier("view-all-places")
     }
 
     private var picker: some View {
@@ -96,22 +134,32 @@ private struct PlaceTerms: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             SectionHeading(kind == .cuisine ? .cuisines : .neighborhoods)
-            FlowLayout(spacing: 8, lineSpacing: 8, alignment: .leading) {
+            FlowLayout(spacing: .readable(8), lineSpacing: .readable(8), alignment: .leading) {
                 ForEach(terms, id: \.term) { item in
                     RouteLink(.places(places, PlaceFilters().with(kind, item.term.slug))) {
                         HStack(spacing: 6) {
                             Text(item.term.name)
                             Text(item.count, format: .number.locale(AppLanguage.locale))
-                                .foregroundStyle(.secondaryText)
+                                #if !os(tvOS)
+                            // There it would be a dimmer pink, which is too faint on the button.
+                            .foregroundStyle(.secondaryText)
+                                #endif
                         }
                         .font(.subheadline.weight(.medium))
+                        #if !os(tvOS)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
                         .frame(minHeight: 44)
                         .background(.fill.quaternary, in: .capsule)
                         .contentShape(.capsule)
+                        #endif
                     }
+                    #if os(tvOS)
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    #else
                     .buttonStyle(.plain)
+                    #endif
                     .accessibilityLabel(Text(verbatim: "\(item.term.name), \(String(inAppLanguage: .placeCount(item.count)))"))
                     .accessibilityIdentifier("\(kind.rawValue)-\(item.term.slug)")
                 }
@@ -124,8 +172,10 @@ private struct PlaceTerms: View {
 struct PlaceList: View {
     let kind: PlaceKind
     @State private var chosen: PlaceFilters
+    #if !os(tvOS)
     @Environment(PlaceSelection.self) private var selection
     @State private var height: CGFloat = 0
+    #endif
     @Environment(PlaceFeed.self) private var feed
 
     init(kind: PlaceKind, filters: PlaceFilters) {
@@ -137,12 +187,52 @@ struct PlaceList: View {
         let places = feed.items.ofKind(kind)
         let filters = chosen.known(in: places)
         let shown = places.matching(filters)
+        screen(places, filters, shown)
+            .feedStates(feed, filter: .all, emptyTitle: .noPlaces, systemImage: "mappin.slash", shared: true)
+    }
+
+    private var title: LocalizedStringResource { kind == .all ? .places : kind.title }
+
+    #if os(tvOS)
+    private func screen(_ places: [PlaceSummary], _ filters: PlaceFilters, _ shown: [PlaceSummary]) -> some View {
+        BesidePlacesMap(places: shown) { list(places, filters, shown) }
+    }
+    #else
+    private func screen(_ places: [PlaceSummary], _ filters: PlaceFilters, _ shown: [PlaceSummary]) -> some View {
+        list(places, filters, shown)
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: {
+                height = $0
+            }
+            .navigationTitle(inAppLanguage: title)
+            #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+            #endif
+    }
+    #endif
+
+    private func list(_ places: [PlaceSummary], _ filters: PlaceFilters, _ shown: [PlaceSummary]) -> some View {
         List {
+            #if os(tvOS)
+            if !feed.items.isEmpty {
+                // In a row of its own, which takes no focus, the title would keep Up from getting to the top of the list, and
+                // so to the tab bar.
+                Section {
+                    if !places.isEmpty { menus(places, filters) }
+                } header: {
+                    DetailHeader(title: String(inAppLanguage: title))
+                        .foregroundStyle(Color.primary)
+                        .padding(.vertical, 12)
+                }
+            }
+            #endif
             if !places.isEmpty {
-                PlaceFilterMenus(places: places, filters: filters) { chosen = $0 }
-                    .listRowSeparatorHidden()
+                #if !os(tvOS)
+                menus(places, filters)
                 PlacesMap(places: shown, screenHeight: height, open: selection.open)
                     .listRowSeparatorHidden()
+                #endif
                 if shown.isEmpty {
                     ContentUnavailableView(.noMatchingPlaces, systemImage: "mappin.slash")
                         .listRowSeparatorHidden()
@@ -162,16 +252,11 @@ struct PlaceList: View {
             }
         }
         .listStyle(.plain)
-        .onGeometryChange(for: CGFloat.self) {
-            $0.size.height
-        } action: {
-            height = $0
-        }
-        .feedStates(feed, filter: .all, emptyTitle: .noPlaces, systemImage: "mappin.slash", shared: true)
-        .navigationTitle(inAppLanguage: kind == .all ? .places : kind.title)
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
+    }
+
+    private func menus(_ places: [PlaceSummary], _ filters: PlaceFilters) -> some View {
+        PlaceFilterMenus(places: places, filters: filters) { chosen = $0 }
+            .listRowSeparatorHidden()
     }
 
     /// Without any neighborhoods there's only the list.
@@ -197,37 +282,46 @@ struct PlaceList: View {
 
     private func rows(_ places: [PlaceSummary]) -> some View {
         ForEach(places) { place in
-            PlaceRow(place: place) { selection.open([place]) }
+            PlaceLink(place: place)
         }
     }
 }
 
-/// A menu for each of the filters, with only what the other one leaves, and a button that clears both.
+/// A menu for each of the filters, with only what the other one leaves, and a button that clears both. On Apple TV each is
+/// a row of the list, since there a row takes focus as a whole.
 private struct PlaceFilterMenus: View {
     let places: [PlaceSummary]
     let filters: PlaceFilters
     let choose: (PlaceFilters) -> Void
 
     var body: some View {
-        FlowLayout(spacing: 8, lineSpacing: 8, alignment: .leading) {
-            ForEach(PlaceTermKind.allCases, id: \.self) { kind in
-                let choices = places.choices(kind, filters, locale: AppLanguage.locale)
-                if !choices.isEmpty { menu(kind, choices) }
-            }
-            if !filters.isEmpty {
-                Button {
-                    choose(PlaceFilters())
-                } label: {
-                    Text(.clearFilters)
-                        .foregroundStyle(.accentText)
-                        .frame(minHeight: 44)
-                        .contentShape(.rect)
-                }
-                .accessibilityIdentifier("clear-filters")
-            }
+        #if os(tvOS)
+        controls.spacedListRow()
+        #else
+        FlowLayout(spacing: 8, lineSpacing: 8, alignment: .leading) { controls }
+            .font(.subheadline.weight(.medium))
+            .buttonStyle(.borderless)
+        #endif
+    }
+
+    @ViewBuilder private var controls: some View {
+        ForEach(PlaceTermKind.allCases, id: \.self) { kind in
+            let choices = places.choices(kind, filters, locale: AppLanguage.locale)
+            if !choices.isEmpty { menu(kind, choices) }
         }
-        .font(.subheadline.weight(.medium))
-        .buttonStyle(.borderless)
+        if !filters.isEmpty {
+            Button {
+                choose(PlaceFilters())
+            } label: {
+                Text(.clearFilters)
+                    #if !os(tvOS)
+                .foregroundStyle(.accentText)
+                .frame(minHeight: 44)
+                .contentShape(.rect)
+                    #endif
+            }
+            .accessibilityIdentifier("clear-filters")
+        }
     }
 
     private func menu(_ kind: PlaceTermKind, _ choices: [PlaceTerm]) -> some View {
@@ -249,6 +343,13 @@ private struct PlaceFilterMenus: View {
             .pickerStyle(.inline)
             .labelsHidden()
         } label: {
+            #if os(tvOS)
+            LabeledContent {
+                Text(current)
+            } label: {
+                Text(title)
+            }
+            #else
             HStack(spacing: 6) {
                 Text(current)
                 Image(systemName: "chevron.down").imageScale(.small)
@@ -258,6 +359,7 @@ private struct PlaceFilterMenus: View {
             .frame(minHeight: 44)
             .background(.fill.quaternary, in: .capsule)
             .contentShape(.capsule)
+            #endif
         }
         #if os(macOS)
         // A Mac's menu would otherwise drop the label's shape and add an arrow of its own.
@@ -271,19 +373,43 @@ private struct PlaceFilterMenus: View {
     }
 }
 
+/// A place's row in a list. It opens a sheet over the list, or on Apple TV, as every row there does, a screen of its own.
+private struct PlaceLink: View {
+    let place: PlaceSummary
+    #if !os(tvOS)
+    @Environment(PlaceSelection.self) private var selection
+    #endif
+
+    var body: some View {
+        #if os(tvOS)
+        RouteLink(.place(id: place.id)) { PlaceLabel(place: place) }
+            .accessibilityIdentifier("place-\(place.slug)")
+        #else
+        PlaceRow(place: place) { selection.open([place]) }
+        #endif
+    }
+}
+
+private struct PlaceLabel: View {
+    let place: PlaceSummary
+
+    var body: some View {
+        RowLabel(eyebrow: Text(place.about()), title: place.title, detail: place.singleLineAddress)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
+    }
+}
+
+#if !os(tvOS)
 private struct PlaceRow: View {
     let place: PlaceSummary
     let open: () -> Void
 
     var body: some View {
-        Button(action: open) {
-            RowLabel(eyebrow: Text(place.about()), title: place.title, detail: place.singleLineAddress)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("place-\(place.slug)")
+        Button(action: open) { PlaceLabel(place: place) }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("place-\(place.slug)")
     }
 }
 
@@ -357,6 +483,18 @@ struct PlaceSheet: View {
     }
 
     private func detail(_ place: PlaceSummary) -> some View {
+        PlaceHeader(place: place)
+            .padding(.horizontal, 24)
+            .padding(.bottom, 24)
+    }
+}
+#endif
+
+/// A place's name, and all there is to say about it.
+private struct PlaceHeader: View {
+    let place: PlaceSummary
+
+    var body: some View {
         DetailHeader(eyebrow: Text(place.about()), title: place.title) {
             if let description = place.description {
                 // It's in English whatever language the app is in, and VoiceOver reads it in English.
@@ -378,14 +516,42 @@ struct PlaceSheet: View {
                 }
             }
         }
-        .padding(.horizontal, 24)
-        .padding(.bottom, 24)
     }
 
     private func english(_ words: String) -> AttributedString {
         var text = AttributedString(words)
         text.languageIdentifier = "en"
         return text
+    }
+}
+
+#if os(tvOS)
+/// A place on a screen of its own, laid out as a venue's is. tvOS has no Maps app, so its map says where the place is.
+struct PlaceDetail: View {
+    let id: String
+    @Environment(PlaceFeed.self) private var feed
+
+    var body: some View {
+        // The feed's own, so a refresh changes what's open.
+        if let place = feed.items.first(where: { $0.id == id }) {
+            ScrollView {
+                DetailIntro(hero: hero(of: place)) {
+                    // There's nothing here to press, so the words take focus, which also scrolls a long description.
+                    PlaceHeader(place: place)
+                        .focusableForReading()
+                        .accessibilityIdentifier("place-detail")
+                }
+                .padding(.horizontal, 24)
+            }
+        } else {
+            NotFoundView()
+        }
+    }
+
+    private func hero(of place: PlaceSummary) -> DetailHero? {
+        place.coordinate.map {
+            .map(name: place.title, coordinate: $0, systemImage: place.isBar ? "wineglass.fill" : "fork.knife")
+        }
     }
 }
 #endif
