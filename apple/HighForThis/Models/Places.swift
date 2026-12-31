@@ -214,6 +214,33 @@ nonisolated extension [PlaceSummary] {
     }
 }
 
+/// Packs sections of rows within a car's section limit so trailing rows (such as "View All" and "Try Again") are
+/// never trimmed off the end.
+nonisolated func carSections<Item>(
+    _ sections: [(header: String?, items: [Item])], trailing: [Item], maxSections: Int
+) -> [(header: String?, items: [Item])] {
+    let nonEmpty = sections.filter { !$0.items.isEmpty }
+    let trailingCount = trailing.isEmpty ? 0 : 1
+    if nonEmpty.count + trailingCount <= maxSections {
+        return nonEmpty + (trailing.isEmpty ? [] : [(header: nil, items: trailing)])
+    }
+    let combined = nonEmpty.flatMap(\.items)
+    if maxSections >= 2, !combined.isEmpty, !trailing.isEmpty {
+        return [(header: nil, items: combined), (header: nil, items: trailing)]
+    }
+    let all = combined + trailing
+    return all.isEmpty ? [] : [(header: nil, items: all)]
+}
+
+extension PlaceSummary {
+    /// What it is, and where: "Restaurant · Pizza · Williamsburg". A list of places that have a term in common leaves
+    /// that out.
+    func about(leavingOut shared: PlaceTermKind? = nil) -> String {
+        let terms = PlaceTermKind.allCases.filter { $0 != shared }.compactMap { term($0)?.name }
+        return ([String(inAppLanguage: isBar ? .bar : .restaurant)] + terms).joined(separator: " · ")
+    }
+}
+
 nonisolated extension PlaceTerm {
     fileprivate func isBefore(_ other: PlaceTerm, in locale: Locale) -> Bool {
         // Let the locale decide which accents distinguish letters, such as N and Ñ in Spanish.
