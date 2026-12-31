@@ -11,6 +11,7 @@ struct ContentView: View {
     #if !os(tvOS)
     /// The places, which their tab and the lists it opens share.
     @State private var places = Feeds.places()
+    @State private var placeSelection = PlaceSelection()
     #endif
     #if DEBUG
     @State private var appliedLaunchURL = false
@@ -46,17 +47,7 @@ struct ContentView: View {
             #if DEBUG
         // XCUIApplication.open can relaunch the app. Deliver the next link to the window already on screen.
         .overlay {
-            if UITestFixtures.isEnabled, let raw = ProcessInfo.processInfo.environment["UI_TEST_NEXT_URL"],
-                let url = URL(string: raw)
-            {
-                Button {
-                    open(url)
-                } label: {
-                    Image(systemName: "link")
-                }
-                .buttonStyle(.borderedProminent)
-                .accessibilityIdentifier("open-test-link")
-            }
+            if placeSelection.opened == nil { testLink }
         }
         .task {
             if !appliedLaunchURL, UITestFixtures.isEnabled,
@@ -70,6 +61,22 @@ struct ContentView: View {
         #endif
         #endif
     }
+
+    #if DEBUG && !os(tvOS)
+    @ViewBuilder private var testLink: some View {
+        if UITestFixtures.isEnabled, let raw = ProcessInfo.processInfo.environment["UI_TEST_NEXT_URL"],
+            let url = URL(string: raw)
+        {
+            Button {
+                open(url)
+            } label: {
+                Image(systemName: "link")
+            }
+            .buttonStyle(.borderedProminent)
+            .accessibilityIdentifier("open-test-link")
+        }
+    }
+    #endif
 
     /// The tabs, with the player in the tab bar's accessory where there's one for it, and otherwise at the bottom of
     /// each screen.
@@ -174,8 +181,13 @@ struct ContentView: View {
         }
         #if !os(tvOS)
         .tabViewStyle(.sidebarAdaptable)
-        #endif
-        #if !os(tvOS)
+        .environment(placeSelection)
+        .sheet(item: $placeSelection.opened) { opened in
+            PlaceSheet(ids: opened.id)
+                #if DEBUG
+            .overlay { testLink }
+                #endif
+        }
         .environment(places)
         #endif
         .environment(\.historyHasATab, historyHasATab)
@@ -183,10 +195,11 @@ struct ContentView: View {
         // left it.
         .onChange(of: historyHasATab) { _, hasTab in
             guard !hasTab, selection == .history || selection == .stats else { return }
-            let history = Self.history(year: openInHistory.year)
-            let routes =
-                selection == .stats ? [history, .stats(openInStats.statsSubject)] + openInStats.routes : [history] + openInHistory.routes
-            deepLinks[.shows] = DeepLinkStackRequest(routes: routes)
+            var routes = [Self.history(year: openInHistory.year)]
+            if selection == .stats { routes.append(.stats(openInStats.statsSubject)) }
+            let moved = selection == .stats ? openInStats : openInHistory
+            routes += moved.routes.map { $0 == .search() ? .search(text: moved.searchText) : $0 }
+            deepLinks[.shows] = DeepLinkStackRequest(routes: routes, overShows: true)
             selection = .shows
         }
     }
@@ -210,6 +223,9 @@ struct ContentView: View {
     private func open(_ url: URL) {
         guard let link = WebDeepLink(url: url) else { return }
         showingPlayer = false
+        #if !os(tvOS)
+        placeSelection.opened = nil
+        #endif
         let destination: (tab: AppTab, routes: [Route])
         var year: Int?
         var statsSubject: StatsSubject?

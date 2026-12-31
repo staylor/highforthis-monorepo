@@ -11,7 +11,7 @@ enum Route: Hashable {
     #if os(watchOS)
     case podcasts, posts, nowPlaying
     #else
-    case search
+    case search(text: String = "")
     /// All of one kind of thing a search found.
     case searchResults(SearchFilter)
     /// A list of the places, which the reader can narrow further.
@@ -71,6 +71,8 @@ struct DeepLinkStackRequest: Equatable {
     #if !os(watchOS)
     var placeKind: PlaceKind?
     #endif
+    /// A tab moved by a resize opens over what Shows was displaying.
+    var overShows = false
 }
 
 /// What the reader has open in a tab: what they chose on its first screen, and the screens over that. The History and
@@ -78,6 +80,7 @@ struct DeepLinkStackRequest: Equatable {
 final class OpenScreens {
     var year: Int?
     var statsSubject = StatsSubject.artists
+    var searchText = ""
     fileprivate(set) var routes: [Route] = []
 }
 
@@ -133,7 +136,19 @@ struct BrowseStack<Root: View>: View {
         .onChange(of: deepLink?.id, initial: true) {
             guard let deepLink, deepLink.id != handledLinkID else { return }
             handledLinkID = deepLink.id
-            path = Self.pushed(deepLink)
+            // A second resize replaces the previously moved History and its details. Keep
+            // the identities of the original Shows screens so Back restores their state.
+            var next: [PushedRoute] = []
+            if deepLink.overShows {
+                for pushed in path {
+                    if case .shows(let filter, _) = pushed.route, filter.isByYear { break }
+                    next.append(pushed)
+                }
+            }
+            for route in deepLink.routes {
+                next.append(PushedRoute(route: route, depth: next.count + 1, deepLinkID: deepLink.id))
+            }
+            path = next
         }
         .onChange(of: path, initial: true) { openScreens?.routes = path.map(\.route) }
         #if os(watchOS)
@@ -141,12 +156,6 @@ struct BrowseStack<Root: View>: View {
             if let link = WatchShowLink(url: url) { path = Self.routes(for: link) }
         }
         #endif
-    }
-
-    private static func pushed(_ request: DeepLinkStackRequest) -> [PushedRoute] {
-        request.routes.enumerated().map { index, route in
-            PushedRoute(route: route, depth: index + 1, deepLinkID: request.id)
-        }
     }
 
     #if os(watchOS)
@@ -196,8 +205,8 @@ struct BrowseStack<Root: View>: View {
         case .posts: PostList()
         case .nowPlaying: NowPlayingView()
         #else
-        case .search:
-            SearchScreen()
+        case .search(let text):
+            SearchScreen(text: text, openScreens: openScreens)
         case .searchResults(let filter):
             SearchResultList(filter: filter)
         case .places(let kind, let filters):
@@ -232,7 +241,7 @@ extension View {
         toolbar {
             ToolbarItemGroup(placement: .topBarLeading) {
                 SettingsMenu()
-                RouteLink(.search) { Label(.search, systemImage: "magnifyingglass") }
+                RouteLink(.search()) { Label(.search, systemImage: "magnifyingglass") }
                     .accessibilityIdentifier("open-search")
             }
         }

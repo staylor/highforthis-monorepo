@@ -40,6 +40,15 @@ struct PlacesTests {
         #expect(places.ofKind(.drinks).termCounts(.cuisine, locale: english).isEmpty)
     }
 
+    @Test(arguments: [("es-MX", ["Núñez", "Ñuble"]), ("en-US", ["Ñuble", "Núñez"])])
+    func `Menus, tied counts and neighborhood groups follow the app language`(language: String, expected: [String]) {
+        let locale = Locale(identifier: language)
+        let places = [Self.place("A", neighborhood: "Ñuble"), Self.place("B", neighborhood: "Núñez")]
+        #expect(places.choices(.neighborhood, PlaceFilters(), locale: locale).map(\.name) == expected)
+        #expect(places.termCounts(.neighborhood, locale: locale).map(\.term.name) == expected)
+        #expect(places.byNeighborhood(locale: locale).compactMap { $0.neighborhood?.name } == expected)
+    }
+
     @Test func `A menu offers what the other one leaves, and what is picked`() {
         let bushwick = PlaceFilters(neighborhood: "bushwick")
         #expect(places.choices(.cuisine, bushwick, locale: english).map(\.slug) == ["pizza"])

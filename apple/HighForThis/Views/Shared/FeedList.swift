@@ -72,7 +72,13 @@ private struct FeedStates<Filter: Hashable, Item: FeedItem>: ViewModifier {
         }
         .retryBar(isCurrentFilter && !feed.items.isEmpty ? feed.error : nil, isLoading: feed.isLoading) { await feed.retry() }
         .task(id: filter) {
-            if shared { await Task { await feed.load(filter) }.value } else { await feed.load(filter) }
+            if shared {
+                // A shared feed can outlive both views and miss the change while neither is on screen.
+                let generation = freshness?.generation
+                await Task { await feed.load(filter, generation: generation) }.value
+            } else {
+                await feed.load(filter)
+            }
         }
         .refreshable(isLoading: feed.isLoading) { await feed.load(filter, refresh: true) }
         // Back after a while away, what it lists may be out of date

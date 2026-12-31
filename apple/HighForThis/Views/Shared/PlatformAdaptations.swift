@@ -21,10 +21,10 @@ extension ShapeStyle where Self == SecondaryText {
 
 /// The accent color for small words on a gray or tinted background. The accent color itself is 4.5:1 on white, which is
 /// only just enough for small text, and so too little on anything darker: 3.7:1 on a picture's gray circle, and 3.3:1 on
-/// a button's own tint of it. This one is darker in light mode, and at least 5.5:1 on those grays.
+/// a button's own tint of it. In dark mode, a sheet's raised background also brings a tinted button too close to its text.
 nonisolated struct AccentText: ShapeStyle {
     func resolve(in environment: EnvironmentValues) -> Color {
-        environment.colorScheme == .dark ? .accentColor : .accentColor.mix(with: .black, by: 0.25, in: .device)
+        .accentColor.mix(with: environment.colorScheme == .dark ? .white : .black, by: 0.25, in: .device)
     }
 }
 

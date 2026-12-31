@@ -5,7 +5,7 @@ import SwiftUI
 struct PlacesScreen: View {
     private let deepLink: DeepLinkStackRequest?
     @State private var kind: PlaceKind
-    @State private var opened: OpenedPlaces?
+    @Environment(PlaceSelection.self) private var selection
     @State private var height: CGFloat = 0
     @Environment(PlaceFeed.self) private var feed
 
@@ -23,7 +23,7 @@ struct PlacesScreen: View {
             if !feed.items.isEmpty {
                 VStack(alignment: .leading, spacing: 24) {
                     picker
-                    PlacesMap(places: places, screenHeight: height) { opened = OpenedPlaces($0) }
+                    PlacesMap(places: places, screenHeight: height, open: selection.open)
                     ForEach(browsing, id: \.kind) { section in
                         PlaceTerms(kind: section.kind, terms: section.terms, places: kind)
                     }
@@ -32,7 +32,7 @@ struct PlacesScreen: View {
                     } else if browsing.isEmpty {
                         LazyVStack(alignment: .leading, spacing: 12) {
                             ForEach(places) { place in
-                                PlaceRow(place: place) { opened = OpenedPlaces([place]) }
+                                PlaceRow(place: place) { selection.open([place]) }
                                 Divider()
                             }
                         }
@@ -58,7 +58,6 @@ struct PlacesScreen: View {
         }
         .feedStates(feed, filter: .all, emptyTitle: .noPlaces, systemImage: "mappin.slash", shared: true)
         .navigationTitle(inAppLanguage: .places)
-        .placeSheet($opened)
         .onChange(of: deepLink) { _, request in
             if let linked = request?.placeKind { kind = linked }
         }
@@ -121,7 +120,7 @@ private struct PlaceTerms: View {
 struct PlaceList: View {
     let kind: PlaceKind
     @State private var chosen: PlaceFilters
-    @State private var opened: OpenedPlaces?
+    @Environment(PlaceSelection.self) private var selection
     @State private var height: CGFloat = 0
     @Environment(PlaceFeed.self) private var feed
 
@@ -138,7 +137,7 @@ struct PlaceList: View {
             if !places.isEmpty {
                 PlaceFilterMenus(places: places, filters: filters) { chosen = $0 }
                     .listRowSeparatorHidden()
-                PlacesMap(places: shown, screenHeight: height) { opened = OpenedPlaces($0) }
+                PlacesMap(places: shown, screenHeight: height, open: selection.open)
                     .listRowSeparatorHidden()
                 if shown.isEmpty {
                     ContentUnavailableView(.noMatchingPlaces, systemImage: "mappin.slash")
@@ -169,7 +168,6 @@ struct PlaceList: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .placeSheet($opened)
     }
 
     /// Without any neighborhoods there's only the list.
@@ -195,7 +193,7 @@ struct PlaceList: View {
 
     private func rows(_ places: [PlaceSummary]) -> some View {
         ForEach(places) { place in
-            PlaceRow(place: place) { opened = OpenedPlaces([place]) }
+            PlaceRow(place: place) { selection.open([place]) }
         }
     }
 }
@@ -293,20 +291,22 @@ extension PlaceSummary {
 }
 
 /// What a row or a pin opened: a place, or the ones at the same spot.
-private struct OpenedPlaces: Identifiable {
+struct OpenedPlaces: Identifiable {
     let id: [String]
 
     init(_ places: [PlaceSummary]) { id = places.map(\.id) }
 }
 
-extension View {
-    fileprivate func placeSheet(_ opened: Binding<OpenedPlaces?>) -> some View {
-        sheet(item: opened) { PlaceSheet(ids: $0.id) }
-    }
+/// A window has one place sheet, which an incoming link can dismiss from either Places screen.
+@Observable
+final class PlaceSelection {
+    var opened: OpenedPlaces?
+
+    func open(_ places: [PlaceSummary]) { opened = OpenedPlaces(places) }
 }
 
 /// All there is to say about a place, or the ones at the same spot to choose from.
-private struct PlaceSheet: View {
+struct PlaceSheet: View {
     @State private var ids: [String]
     @Environment(PlaceFeed.self) private var feed
     @Environment(\.dismiss) private var dismiss

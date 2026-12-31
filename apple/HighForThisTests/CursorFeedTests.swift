@@ -331,4 +331,20 @@ struct CursorFeedTests {
         await feed.load(2025, generation: 2)
         #expect(requests.map(\.policy) == [.cacheFirst, .networkOnly, .networkOnly])
     }
+
+    @Test func `A shared feed first uses the cache and catches up when it reappears after a generation change`() async {
+        var policies: [CachePolicy.Query.SingleResponse] = []
+        let feed = Feed { _, _, policy in
+            policies.append(policy)
+            return Self.page(["\(policies.count)"])
+        }
+        await feed.load(2025, generation: 3)
+        await feed.load(2025, generation: 3)
+        #expect(policies == [.cacheFirst])
+
+        await feed.load(2025, generation: 5)
+        await feed.load(2025, generation: 5)
+        #expect(policies == [.cacheFirst, .networkOnly])
+        #expect(feed.items.map(\.id) == ["2"])
+    }
 }
