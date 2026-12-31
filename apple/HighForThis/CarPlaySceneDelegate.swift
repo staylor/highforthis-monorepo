@@ -456,14 +456,17 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
             more.handler = { [weak self, weak list] _, completion in
                 if let self, let list, openedPlaces?.template === list {
                     openedPlaces?.start = next
+                    // Emptied first, without a message, or CarPlay leaves the list scrolled to its end.
+                    list.emptyViewTitleVariants = []
+                    list.updateSections([])
                     refreshOpenedPlaces()
                 }
                 completion()
             }
             items.append(more)
         }
-        list.emptyViewTitleVariants = [String(inAppLanguage: .noPlaces)]
         list.updateSections(items.isEmpty ? [] : [CPListSection(items: items)])
+        list.emptyViewTitleVariants = [String(inAppLanguage: .noPlaces)]
     }
 
     // MARK: - Pagination
