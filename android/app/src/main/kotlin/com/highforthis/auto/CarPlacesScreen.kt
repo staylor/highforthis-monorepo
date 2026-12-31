@@ -10,6 +10,7 @@ import androidx.car.app.model.SearchTemplate
 import androidx.lifecycle.lifecycleScope
 import com.highforthis.core.R
 import com.highforthis.core.api.PlacesState
+import com.highforthis.core.api.Unfiltered
 import com.highforthis.core.model.Establishment
 import com.highforthis.core.model.PlaceFilters
 import com.highforthis.core.model.PlaceTermKind
@@ -37,6 +38,7 @@ internal class CarPlacesScreen(
     )
 
     private var source = feed.data
+    private var error = feed.error
     private var query = ""
     private var page = firstPage()
     private val previous = ArrayDeque<Page>()
@@ -53,9 +55,13 @@ internal class CarPlacesScreen(
         carContext.onBackPressedDispatcher.addCallback(this, back)
         lifecycleScope.launch {
             feed.state.collect { snapshot ->
+                val errorChanged = error != snapshot.visibleError
+                error = snapshot.visibleError
                 if (source != snapshot.data) {
                     source = snapshot.data
                     restart()
+                } else if (errorChanged) {
+                    invalidate()
                 }
             }
         }
@@ -87,7 +93,9 @@ internal class CarPlacesScreen(
 
     override fun onGetTemplate(): SearchTemplate {
         val current = page
-        val limit = carContext.listRowLimit()
+        val failure = error
+        // The last row is Try Again after a failed refresh, which keeps the places from before.
+        val limit = carContext.listRowLimit() - if (failure == null) 0 else 1
         val list = ItemList.Builder().setNoItemsMessage(carContext.getString(R.string.no_matching_places))
         val buckets =
             if (current.start == 0 && query.isBlank()) {
@@ -129,6 +137,9 @@ internal class CarPlacesScreen(
                         .build(),
                 )
             }
+        }
+        if (failure != null) {
+            list.addItem(carContext.tryAgainRow(failure) { lifecycleScope.launch { feed.load(Unfiltered, refresh = true) } })
         }
         return SearchTemplate
             .Builder(search)

@@ -18,6 +18,7 @@ import com.highforthis.core.fixtures.UITestFixtures
 import com.highforthis.core.model.Establishment
 import com.highforthis.core.model.MapPoint
 import com.highforthis.core.model.PlaceFilters
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -124,5 +125,32 @@ class CarPlacesTests {
             feed.load(Unfiltered, refresh = true)
             assertTrue(rows().isEmpty())
             assertEquals(1, stack.stackSize)
+        }
+
+    @Test
+    fun aFailedRefreshKeepsThePlacesAndCanTryAgain() =
+        inCar { car, stack ->
+            val places = (1..7).map { Establishment("$it", "place-$it", "Place $it", false) }
+            var fails = false
+            val feed = PlacesState { _, _ -> if (fails) throw IOException("Offline") else places }
+            feed.load(Unfiltered)
+            val screen = CarPlacesScreen(car, "Places", feed, null, PlaceFilters())
+            stack.push(screen)
+
+            fun titles() = screen.onGetTemplate().rows().map { it.title.toString() }
+            val loadMore = car.getString(R.string.load_more)
+            val loaded = places.take(5).map { it.title } + loadMore
+            assertEquals(loaded, titles())
+            fails = true
+            feed.load(Unfiltered, refresh = true)
+            delay(10)
+            assertEquals(places.take(4).map { it.title } + loadMore + car.getString(R.string.try_again), titles())
+            fails = false
+            screen
+                .onGetTemplate()
+                .rows()
+                .last()
+                .tap()
+            while (titles() != loaded) delay(10)
         }
 }
