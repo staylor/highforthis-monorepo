@@ -534,10 +534,18 @@ final class NavigationTests: XCTestCase {
         let subject = element("stats-subject", in: app)
 
         select("History", in: app)
-        XCTAssertTrue(filter.waitForExistence(timeout: 10))
+        tap(filter)
+        tap(app.buttons["2019"])
+        tap(element("show-show-2019-0", in: app))
+        let detail = element("event-website", in: app)
+        XCTAssertTrue(detail.waitForExistence(timeout: 10))
         narrow()
         guard window.frame.width < full.width - 100 else { throw XCTSkip("This iPad's apps are always the whole screen") }
-        XCTAssertTrue(filter.waitForExistence(timeout: 10))
+        XCTAssertTrue(detail.waitForExistence(timeout: 10))
+        screenshot("Show Narrow", app)
+        back(app)
+        XCTAssertTrue(element("show-show-2019-0", in: app).waitForExistence(timeout: 10))
+        XCTAssertEqual(filter.value as? String, "2019")
         screenshot("History Narrow", app)
 
         // The stats over the history over the shows
@@ -555,12 +563,29 @@ final class NavigationTests: XCTestCase {
 
         select("Stats", in: app)
         XCTAssertTrue(subject.waitForExistence(timeout: 10))
+        tap(app.buttons["Venues"])
+        tap(element("stats-sample-hall", in: app))
+        XCTAssertTrue(app.buttons["venue-map"].waitForExistence(timeout: 10))
         narrow()
-        XCTAssertTrue(subject.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["venue-map"].waitForExistence(timeout: 10))
+        back(app)
+        XCTAssertTrue(app.staticTexts["Most Visited"].waitForExistence(timeout: 10))
         back(app)
         XCTAssertTrue(filter.waitForExistence(timeout: 10))
         back(app)
         XCTAssertTrue(show.waitForExistence(timeout: 10))
+    }
+
+    /// There are places, but none of the kind that the list is of.
+    @MainActor
+    func testAListWithoutAnyPlacesOfItsKindSaysSo() {
+        let app = launchApp(scenario: "noBars", environment: ["UI_TEST_OPEN_URL": "https://highforthis.com/places/drinks?view=all"])
+        XCTAssertTrue(app.navigationBars.staticTexts["Drinks"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["No places yet. Please check back soon."].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.staticTexts.matching(identifier: "No places yet. Please check back soon.").count, 1)
+        screenshot("No Drinks", app)
+        back(app)
+        XCTAssertTrue(element("place-kind", in: app).waitForExistence(timeout: 10))
     }
 
     /// Changes a window's size by one of its lower corners. The app's own frame has its size alone, not where it is.

@@ -181,7 +181,7 @@ private nonisolated final class FixtureSession: ApolloURLSession {
                 ],
             ]) { _, new in new }
         case "Places":
-            result["establishments"] = connection("Establishment", items: scenario == "empty" ? [] : places, after: after, pageSize: 4)
+            result["establishments"] = connection("Establishment", items: places(scenario: scenario), after: after, pageSize: 4)
         case "Search": result["search"] = search(variables: variables, after: after)
         default: throw URLError(.badServerResponse)
         }
@@ -220,6 +220,14 @@ private nonisolated final class FixtureSession: ApolloURLSession {
             place("Old Bar", isBar: true),
             place("Second Slice", cuisine: "Pizza", neighborhood: "Bushwick", at: (40.695, -73.92)),
         ]
+    }
+
+    private static func places(scenario: String) -> [[String: Any]] {
+        switch scenario {
+        case "empty": []
+        case "noBars": places.filter { $0["type"] as? String != "BAR" }
+        default: places
+        }
     }
 
     private static func place(

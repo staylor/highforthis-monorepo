@@ -152,6 +152,10 @@ struct PlaceList: View {
                         .listRowSeparatorHidden()
                     rows(shown)
                 }
+            } else if !feed.items.isEmpty {
+                // There are places, but none of this kind. The feed says so itself when it has none at all.
+                ContentUnavailableView(.noPlaces, systemImage: "mappin.slash")
+                    .listRowSeparatorHidden()
             }
         }
         .listStyle(.plain)
@@ -271,7 +275,7 @@ private struct PlaceRow: View {
 
     var body: some View {
         Button(action: open) {
-            RowLabel(eyebrow: Text(place.about), title: place.title, detail: place.address?.replacing("\n", with: ", "))
+            RowLabel(eyebrow: Text(place.about), title: place.title, detail: place.singleLineAddress)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(.rect)
         }
@@ -303,13 +307,18 @@ extension View {
 
 /// All there is to say about a place, or the ones at the same spot to choose from.
 private struct PlaceSheet: View {
-    @State var ids: [String]
+    @State private var ids: [String]
     @Environment(PlaceFeed.self) private var feed
     @Environment(\.dismiss) private var dismiss
 
+    init(ids: [String]) {
+        _ids = State(initialValue: ids)
+    }
+
     var body: some View {
         // The feed's own, so a refresh changes what's open, and closes it when it's gone.
-        let places = feed.items.filter { ids.contains($0.id) }
+        let idSet = Set(ids)
+        let places = feed.items.filter { idSet.contains($0.id) }
         NavigationStack {
             ScrollView {
                 if places.count > 1 {
@@ -321,6 +330,7 @@ private struct PlaceSheet: View {
                         }
                     }
                     .padding(.horizontal, 24)
+                    .padding(.bottom, 24)
                 } else if let place = places.first {
                     detail(place)
                 }
@@ -336,7 +346,7 @@ private struct PlaceSheet: View {
                 }
             }
         }
-        .onChange(of: places.isEmpty) { _, isGone in
+        .onChange(of: places.isEmpty, initial: true) { _, isGone in
             if isGone { dismiss() }
         }
         #if os(macOS)

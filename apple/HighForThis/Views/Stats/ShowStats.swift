@@ -7,10 +7,12 @@ import SwiftUI
 /// so choosing between them doesn't wait for another request.
 struct ShowStats: View {
     private let deepLink: DeepLinkStackRequest?
+    private let openScreens: OpenScreens?
     @State private var subject: StatsSubject
 
-    init(subject: StatsSubject = .artists, deepLink: DeepLinkStackRequest? = nil) {
+    init(subject: StatsSubject = .artists, deepLink: DeepLinkStackRequest? = nil, openScreens: OpenScreens? = nil) {
         self.deepLink = deepLink
+        self.openScreens = openScreens
         _subject = State(initialValue: subject)
     }
 
@@ -46,6 +48,7 @@ struct ShowStats: View {
         .onChange(of: deepLink) { _, request in
             if let linked = request?.statsSubject { subject = linked }
         }
+        .onChange(of: subject, initial: true) { openScreens?.statsSubject = subject }
     }
 }
 

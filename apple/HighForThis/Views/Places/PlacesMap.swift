@@ -33,6 +33,7 @@ private struct PinnedMap: View {
     let open: ([PlaceSummary]) -> Void
     @State private var position: MapCameraPosition
     @State private var scale: Double
+    @State private var pins: [PlacePin] = []
 
     init(places: [PlaceSummary], size: CGSize, open: @escaping ([PlaceSummary]) -> Void) {
         self.places = places
@@ -49,7 +50,7 @@ private struct PinnedMap: View {
 
     var body: some View {
         Map(position: $position, interactionModes: [.pan, .zoom]) {
-            ForEach(PlacesMapLayout.pins(places, scale: scale)) { pin in
+            ForEach(pins) { pin in
                 Annotation(pin.places.count == 1 ? pin.places[0].title : "", coordinate: pin.coordinate, anchor: .center) {
                     Button {
                         choose(pin)
@@ -65,8 +66,17 @@ private struct PinnedMap: View {
             let step = PlacesMapLayout.step(context.rect.width / size.width)
             if step != scale { scale = step }
         }
+        .onChange(of: places, initial: true) {
+            pins = PlacesMapLayout.pins(places, scale: scale)
+        }
+        .onChange(of: scale) {
+            pins = PlacesMapLayout.pins(places, scale: scale)
+        }
         .onChange(of: places.map(\.id)) {
-            if let rect = Self.opening(places, size) { withAnimation { position = .rect(rect) } }
+            if let rect = Self.opening(places, size) {
+                scale = PlacesMapLayout.step(rect.width / size.width)
+                withAnimation { position = .rect(rect) }
+            }
         }
     }
 
@@ -92,7 +102,7 @@ private struct PinMark: View {
             .frame(width: side, height: side)
             .overlay {
                 if count > 1 {
-                    Text(count, format: .number)
+                    Text(count, format: .number.locale(AppLanguage.locale))
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(.white)
                 }

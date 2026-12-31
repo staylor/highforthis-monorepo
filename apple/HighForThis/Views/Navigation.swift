@@ -73,10 +73,19 @@ struct DeepLinkStackRequest: Equatable {
     #endif
 }
 
+/// What the reader has open in a tab: what they chose on its first screen, and the screens over that. The History and
+/// Stats tabs keep one up to date, so that it can move to Shows when a narrower window has no room for them.
+final class OpenScreens {
+    var year: Int?
+    var statsSubject = StatsSubject.artists
+    fileprivate(set) var routes: [Route] = []
+}
+
 struct BrowseStack<Root: View>: View {
     private let root: Root
     private let showPlayer: (() -> Void)?
     private let deepLink: DeepLinkStackRequest?
+    private let openScreens: OpenScreens?
     @State private var path: [PushedRoute] = []
     @State private var handledLinkID: UUID?
     /// How many pushes the stack has turned away. Its path doesn't change when it turns one away, so this is what
@@ -86,11 +95,13 @@ struct BrowseStack<Root: View>: View {
     init(
         showPlayer: (() -> Void)? = nil,
         deepLink: DeepLinkStackRequest? = nil,
+        openScreens: OpenScreens? = nil,
         @ViewBuilder root: () -> Root
     ) {
         self.root = root()
         self.showPlayer = showPlayer
         self.deepLink = deepLink
+        self.openScreens = openScreens
         #if DEBUG && os(watchOS)
         // XCUI launches a watch app by bundle ID. Seed the stack once with the link WidgetKit would deliver.
         if UITestFixtures.isEnabled, let value = ProcessInfo.processInfo.environment["UI_TEST_WIDGET_URL"],
@@ -124,6 +135,7 @@ struct BrowseStack<Root: View>: View {
             handledLinkID = deepLink.id
             path = Self.pushed(deepLink)
         }
+        .onChange(of: path, initial: true) { openScreens?.routes = path.map(\.route) }
         #if os(watchOS)
         .onOpenURL { url in
             if let link = WatchShowLink(url: url) { path = Self.routes(for: link) }

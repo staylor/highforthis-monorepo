@@ -6,6 +6,8 @@ struct ContentView: View {
     @State private var selection = AppTab.shows
     @State private var showingPlayer = false
     @State private var deepLinks: [AppTab: DeepLinkStackRequest] = [:]
+    @State private var openInHistory = OpenScreens()
+    @State private var openInStats = OpenScreens()
     #if !os(tvOS)
     /// The places, which their tab and the lists it opens share.
     @State private var places = Feeds.places()
@@ -125,15 +127,16 @@ struct ContentView: View {
             #endif
             if historyHasATab {
                 Tab(value: .history) {
-                    BrowseStack(showPlayer: showPlayer, deepLink: deepLinks[.history]) {
-                        ShowList(kind: .history, deepLink: deepLinks[.history])
+                    BrowseStack(showPlayer: showPlayer, deepLink: deepLinks[.history], openScreens: openInHistory) {
+                        ShowList(kind: .history, deepLink: deepLinks[.history], openScreens: openInHistory)
                     }
                 } label: {
                     TabLabel(title: .showHistory, systemImage: "clock.arrow.circlepath")
                 }
                 Tab(value: .stats) {
-                    BrowseStack(showPlayer: showPlayer, deepLink: deepLinks[.stats]) {
-                        ShowStats(subject: deepLinks[.stats]?.statsSubject ?? .artists, deepLink: deepLinks[.stats])
+                    BrowseStack(showPlayer: showPlayer, deepLink: deepLinks[.stats], openScreens: openInStats) {
+                        ShowStats(
+                            subject: deepLinks[.stats]?.statsSubject ?? .artists, deepLink: deepLinks[.stats], openScreens: openInStats)
                     }
                 } label: {
                     TabLabel(title: .stats, systemImage: "chart.bar.xaxis")
@@ -176,10 +179,14 @@ struct ContentView: View {
         .environment(places)
         #endif
         .environment(\.historyHasATab, historyHasATab)
-        // A window narrowed past room for the History and Stats tabs opens the one it was showing over Shows.
+        // A window narrowed past room for the History and Stats tabs opens the one it was showing over Shows, as the reader
+        // left it.
         .onChange(of: historyHasATab) { _, hasTab in
             guard !hasTab, selection == .history || selection == .stats else { return }
-            deepLinks[.shows] = DeepLinkStackRequest(routes: selection == .stats ? [Self.history(), .stats(.artists)] : [Self.history()])
+            let history = Self.history(year: openInHistory.year)
+            let routes =
+                selection == .stats ? [history, .stats(openInStats.statsSubject)] + openInStats.routes : [history] + openInHistory.routes
+            deepLinks[.shows] = DeepLinkStackRequest(routes: routes)
             selection = .shows
         }
     }

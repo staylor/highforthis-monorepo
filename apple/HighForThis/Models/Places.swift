@@ -43,13 +43,23 @@ nonisolated struct PlaceSummary: FeedItem, Identifiable, Equatable {
         return CLLocationCoordinate2DIsValid(coordinate) ? coordinate : nil
     }
 
+    /// The address on one line, with blank lines and outer spaces stripped.
+    var singleLineAddress: String? {
+        guard let address else { return nil }
+        let singleLine = address.split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+            .joined(separator: ", ")
+        return singleLine.isEmpty ? nil : singleLine
+    }
+
     /// The place in Maps, or nil when nothing says where it is.
     var mapsURL: URL? {
         var items = [URLQueryItem(name: "q", value: title)]
         if let coordinate {
             items.append(URLQueryItem(name: "ll", value: "\(coordinate.latitude),\(coordinate.longitude)"))
-        } else if let address {
-            items = [URLQueryItem(name: "q", value: "\(title), \(address.replacing("\n", with: ", "))")]
+        } else if let singleLineAddress {
+            items = [URLQueryItem(name: "q", value: "\(title), \(singleLineAddress)")]
         } else {
             return nil
         }
