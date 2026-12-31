@@ -39,7 +39,6 @@ import com.highforthis.core.model.PodcastEpisode
 import com.highforthis.core.model.ShowDay
 import com.highforthis.core.model.carTerms
 import com.highforthis.core.model.headline
-import com.highforthis.core.model.userMessage
 import com.highforthis.core.model.venueDay
 import com.highforthis.core.playback.PodcastPlayerRegistry
 import java.util.Locale
@@ -458,13 +457,7 @@ internal class CarHomeScreen(
         onRetry: () -> Unit,
     ) {
         if (error != null) {
-            val row =
-                Row
-                    .Builder()
-                    .setTitle(carContext.getString(R.string.try_again))
-                    .addText(error.userMessage(carContext.resources) ?: carContext.getString(R.string.could_not_load))
-                    .setOnClickListener(onRetry)
-            listBuilder.addItem(row.build())
+            listBuilder.addItem(carContext.tryAgainRow(error, onRetry))
         } else if (hasNextPage) {
             val title = carContext.getString(if (isLoadingMore) R.string.loading else R.string.load_more)
             val row = Row.Builder().setTitle(title)
