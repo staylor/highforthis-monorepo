@@ -7,6 +7,10 @@ import Testing
 
 @testable import HighForThis
 
+#if os(iOS) && canImport(CarPlay)
+import CarPlay
+#endif
+
 struct PlacesTests {
     private nonisolated static func place(
         _ title: String, isBar: Bool = false, cuisine: String? = nil, neighborhood: String? = nil, at point: (Double, Double)? = nil
@@ -82,10 +86,32 @@ struct PlacesTests {
     @Test func `Directions go to a place's address, to its coordinates, or nowhere`() {
         var place = Self.place("Ace", at: (40.5, -73.5))
         #expect(place.directionsURL?.absoluteString == "maps://?daddr=40.5,-73.5&dirflg=d")
+        place.address = "Brooklyn, NY"
+        #expect(place.directionsURL?.absoluteString == "maps://?daddr=40.5,-73.5&dirflg=d")
+        place.latitude = nil
+        #expect(place.directionsURL == nil)
         place.address = "1 Main St\nBrooklyn"
+        place.hasStreetAddress = true
         #expect(place.directionsURL?.absoluteString == "maps://?daddr=1%20Main%20St,%20Brooklyn&dirflg=d")
         #expect(Self.place("Forge").directionsURL == nil)
     }
+
+    #if os(iOS) && canImport(CarPlay)
+    @Test @MainActor func `Changing languages replaces only a localized CarPlay title and keeps its page`() throws {
+        let original = CPListTemplate(title: "Places", sections: [])
+        var opened = OpenedCarPlaces(template: original, filter: nil, start: 11)
+        #expect(opened.replacement(for: "Places") == nil)
+        let spanish = try #require(opened.replacement(for: "Lugares"))
+        opened.template = spanish
+        #expect(opened.template?.title == "Lugares")
+        #expect(opened.start == 11)
+        #expect(opened.replacement(for: "Lugares") == nil)
+
+        let named = CPListTemplate(title: "Bushwick", sections: [])
+        let filtered = OpenedCarPlaces(template: named, filter: (.neighborhood, "bushwick"), start: 0)
+        #expect(filtered.replacement(for: "Lugares") == nil)
+    }
+    #endif
 
     @Test func `A car lists the busiest neighborhoods and then the cuisines it has room for`() {
         let all = places.carTerms(limit: 100, locale: english)
@@ -193,10 +219,12 @@ struct PlacesTests {
         let full = await PlacesQuery.Data.Establishments.Edge.Node.from(
             Mock<Establishment>(
                 address: " 1 Main St ", coordinates: Mock<EstablishmentCoordinates>(latitude: 40, longitude: -73),
-                cuisine: Mock<Cuisine>(id: "1", name: "Pizza", slug: "pizza"), description: " ", id: "a", slug: "ace", title: "Ace",
+                cuisine: Mock<Cuisine>(id: "1", name: "Pizza", slug: "pizza"), description: " ", id: "a", slug: "ace",
+                streetAddress: "1 Main St", title: "Ace",
                 type: .case(.restaurant), website: "javascript:alert(1)"))
         let place = PlaceSummary(full)
         #expect(place.address == "1 Main St")
+        #expect(place.directionsURL?.absoluteString == "maps://?daddr=1%20Main%20St&dirflg=d")
         #expect(place.description == nil && place.website == nil && !place.isBar)
         #expect(place.coordinate?.latitude == 40 && place.cuisine?.name == "Pizza")
         let bare = await PlacesQuery.Data.Establishments.Edge.Node.from(
