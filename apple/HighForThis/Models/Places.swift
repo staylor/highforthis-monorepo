@@ -185,7 +185,8 @@ nonisolated extension [PlaceSummary] {
 
 nonisolated extension PlaceTerm {
     fileprivate func isBefore(_ other: PlaceTerm, in locale: Locale) -> Bool {
-        let order = name.compare(other.name, options: [.caseInsensitive, .diacriticInsensitive], locale: locale)
+        // Let the locale decide which accents distinguish letters, such as N and Ñ in Spanish.
+        let order = name.compare(other.name, options: .caseInsensitive, locale: locale)
         return order == .orderedSame ? slug < other.slug : order == .orderedAscending
     }
 }

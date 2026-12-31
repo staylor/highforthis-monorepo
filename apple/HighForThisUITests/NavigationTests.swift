@@ -464,7 +464,12 @@ final class NavigationTests: XCTestCase {
 
     @MainActor
     func testAPlaceOpensFromItsRowWithWhatThereIsToSay() {
-        let app = launchApp(environment: ["UI_TEST_OPEN_URL": "https://highforthis.com/es/places?view=all"])
+        // On iPad, check the tinted links against the lighter background of a dark sheet.
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
+        let app = launchApp(environment: [
+            "UI_TEST_OPEN_URL": "https://highforthis.com/es/places?view=all",
+            "UI_TEST_DARK": isPad ? "1" : "0",
+        ])
         let pizza = element("place-corner-pizza", in: app)
         XCTAssertTrue(element("places-map", in: app).waitForExistence(timeout: 10))
         scroll(to: pizza, in: app)
@@ -474,7 +479,6 @@ final class NavigationTests: XCTestCase {
         XCTAssertTrue(element("place-website", in: app).exists)
         screenshot("Place", app)
         // At its full height an iPhone's covers the screen it's over. An iPad's never does.
-        let isPad = UIDevice.current.userInterfaceIdiom == .pad
         if !isPad {
             app.buttons["Sheet Grabber"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
                 .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)))
@@ -497,6 +501,19 @@ final class NavigationTests: XCTestCase {
         let app = launchApp(environment: ["UI_TEST_OPEN_URL": "https://highforthis.com/places?neighborhood=bushwick&cuisine=pizza"])
         tapTheOnlyPin(in: app)
         XCTAssertTrue(element("place-open-in-maps", in: app).exists)
+    }
+
+    @MainActor
+    func testAPlacesLinkClosesThePreviousPin() {
+        let app = launchApp(environment: [
+            "UI_TEST_OPEN_URL": "https://highforthis.com/places/drinks",
+            "UI_TEST_NEXT_URL": "https://highforthis.com/places/eats",
+        ])
+        tapTheOnlyPin(in: app)
+        tap(app.buttons["open-test-link"])
+        XCTAssertTrue(app.buttons["Done"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(element("cuisine-pizza", in: app).waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Eats"].isSelected)
     }
 
     /// However close the map came, these would still be one pin.
@@ -533,11 +550,14 @@ final class NavigationTests: XCTestCase {
         let filter = app.buttons["year-filter"]
         let subject = element("stats-subject", in: app)
 
+        // The detail already open on Shows belongs under the disappearing tab.
+        tap(element("show-show-2025-0", in: app))
+        let detail = element("event-website", in: app)
+        XCTAssertTrue(detail.waitForExistence(timeout: 10))
         select("History", in: app)
         tap(filter)
         tap(app.buttons["2019"])
         tap(element("show-show-2019-0", in: app))
-        let detail = element("event-website", in: app)
         XCTAssertTrue(detail.waitForExistence(timeout: 10))
         narrow()
         guard window.frame.width < full.width - 100 else { throw XCTSkip("This iPad's apps are always the whole screen") }
@@ -558,6 +578,8 @@ final class NavigationTests: XCTestCase {
         back(app)
         XCTAssertTrue(filter.waitForExistence(timeout: 10))
         back(app)
+        XCTAssertTrue(detail.waitForExistence(timeout: 10))
+        back(app)
         XCTAssertTrue(element("show-show-2025-0", in: app).waitForExistence(timeout: 10))
         XCTAssertFalse(show.exists)
 
@@ -574,6 +596,16 @@ final class NavigationTests: XCTestCase {
         XCTAssertTrue(filter.waitForExistence(timeout: 10))
         back(app)
         XCTAssertTrue(show.waitForExistence(timeout: 10))
+
+        widen()
+        select("History", in: app)
+        search(for: "sample", in: app)
+        let artist = element("artist-sample-artist", in: app)
+        XCTAssertTrue(artist.waitForExistence(timeout: 10))
+        putAwayKeyboard(app)
+        narrow()
+        XCTAssertTrue(artist.waitForExistence(timeout: 10))
+        XCTAssertEqual(searchField(in: app).value as? String, "sample")
     }
 
     /// There are places, but none of the kind that the list is of.

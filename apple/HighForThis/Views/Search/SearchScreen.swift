@@ -5,9 +5,15 @@ import SwiftUI
 /// Search: a box, and as the reader types, the first few of each kind of thing that matches, as the website's search
 /// page has them.
 struct SearchScreen: View {
-    @State private var typed = ""
+    private let openScreens: OpenScreens?
+    @State private var typed: String
     @State private var search = LiveSearch()
     @Environment(Freshness.self) private var freshness: Freshness?
+
+    init(text: String = "", openScreens: OpenScreens? = nil) {
+        self.openScreens = openScreens
+        _typed = State(initialValue: text)
+    }
 
     var body: some View {
         List {
@@ -32,6 +38,7 @@ struct SearchScreen: View {
         .navigationTitle(inAppLanguage: .search)
         #endif
         .modifier(SearchBox(text: $typed))
+        .onChange(of: typed, initial: true) { openScreens?.searchText = typed }
         // Each letter starts this again, which cancels the search for the letters before it.
         .task(id: typed) { await search.type(typed) }
         .refreshable(isLoading: search.isLoading) { await search.reload(typed) }
