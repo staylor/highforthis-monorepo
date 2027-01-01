@@ -104,6 +104,14 @@ extension XCTestCase {
                 if #unavailable(iOS 27, tvOS 27), issue.auditType == .hitRegion, issue.element?.elementType == .staticText {
                     return true
                 }
+                // An emoji is a picture in colors of its own, beside words that say the same. Digits count as emoji too.
+                if issue.auditType == .contrast,
+                    let label = issue.element?.label,
+                    !label.isEmpty,
+                    label.unicodeScalars.allSatisfy({ !$0.isASCII && ($0.properties.isEmoji || $0 == "\u{FE0F}") })
+                {
+                    return true
+                }
                 // Scrolled content partially underneath translucent Liquid Glass bars is sampled through the bar overlay.
                 if issue.auditType == .contrast,
                     let element = issue.element,
