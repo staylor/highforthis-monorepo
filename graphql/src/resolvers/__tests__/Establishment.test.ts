@@ -75,6 +75,28 @@ describe('establishment resolvers', () => {
 
   afterAll(() => db.close());
 
+  describe('emoji', () => {
+    const saved = { createdAt: new Date(), updatedAt: new Date() };
+    const ramen = { id: 'c2', name: 'Ramen', slug: 'ramen', ...saved };
+    const unlisted = { id: 'c3', name: 'Unlisted', slug: 'unlisted', ...saved };
+
+    it("is the cuisine's, or a plate for one without its own", () => {
+      expect(resolvers.Cuisine.emoji(ramen)).toBe('🍜');
+      expect(resolvers.Cuisine.emoji(unlisted)).toBe('🍽️');
+    });
+
+    it.each([
+      ["its cuisine's", EstablishmentType.Restaurant, ramen, '🍜'],
+      ['a plate without a cuisine', EstablishmentType.Restaurant, null, '🍽️'],
+      ["a bar's, whatever it serves", EstablishmentType.Bar, ramen, '🍸'],
+    ])('of an establishment is %s', async (_, type, cuisine, emoji) => {
+      const { id } = restaurant;
+      await db.create(establishments, { ...restaurant, type });
+      const found = (await resolvers.Query.establishment({}, { id }))!;
+      expect(resolvers.Establishment.emoji({ ...found, cuisine })).toBe(emoji);
+    });
+  });
+
   describe('createEstablishment', () => {
     it('makes the slug from the title, and looks the address up', async () => {
       geocodePlace.mockResolvedValue({ ...ADDRESS, ...COORDINATES });

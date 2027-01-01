@@ -30,7 +30,7 @@ nonisolated enum CarPlayArtwork {
         }
     }
 
-    /// An emoji in the same grey circle, for a place.
+    /// An emoji in the same grey circle, for a place or a cuisine.
     @MainActor static func emoji(_ emoji: String, size: CGSize, traits: UITraitCollection) -> UIImage {
         adaptiveCircle(size: size, traits: traits) { bounds, _ in
             let text = NSAttributedString(string: emoji, attributes: [.font: UIFont.systemFont(ofSize: size.height * 0.55)])

@@ -14,10 +14,11 @@ enum class PlaceKind(
     DRINKS("drinks"),
 }
 
-/** A cuisine or a neighborhood. */
+/** A cuisine, which has an emoji, or a neighborhood. */
 data class PlaceTerm(
     val slug: String,
     val name: String,
+    val emoji: String? = null,
 )
 
 /** What the places can be narrowed by. */
@@ -31,7 +32,7 @@ data class PlaceTermCount(
     val count: Int,
 )
 
-/** For a restaurant whose cuisine has no emoji of its own. */
+/** What the site has for a place whose cuisine has no emoji of its own. */
 const val PLATE_EMOJI = "🍽️"
 
 /** A restaurant or a bar we like. Everything but its name can be missing. */
@@ -47,61 +48,12 @@ data class Establishment(
     val point: MapPoint? = null,
     val cuisine: PlaceTerm? = null,
     val neighborhood: PlaceTerm? = null,
+    /** For what it serves: a dish of its cuisine, or a drink for a bar. */
+    val emoji: String = PLATE_EMOJI,
 ) {
     // The formatted address can be just a city or postal code. Never navigate to that instead of the pin.
     val drivingDirectionsUri: String?
         get() = Directions.drivingDirectionsUri(address.takeIf { hasStreetAddress }, point?.latitude, point?.longitude)
-
-    /**
-     * The emoji for what it serves: a drink for a bar, a dish for a restaurant's cuisine, or a plate for a cuisine that
-     * has none here, as one newly added in the admin.
-     */
-    val emoji: String
-        get() =
-            if (isBar) {
-                "🍸"
-            } else {
-                when (cuisine?.slug) {
-                    "african", "hungarian", "irish", "korean" -> "🍲"
-                    "american", "chicken", "fried-chicken", "soul-food", "southern", "wings" -> "🍗"
-                    "argentinian", "brazilian", "steakhouse" -> "🥩"
-                    "asian", "asian-fusion", "pan-asian" -> "🥢"
-                    "austrian", "german" -> "🥨"
-                    "bagels" -> "🥯"
-                    "bakery" -> "🍞"
-                    "bangladeshi", "indian", "nepalese", "pakistani", "sri-lankan" -> "🍛"
-                    "barbecue", "bbq" -> "🍖"
-                    "breakfast", "brunch", "diner" -> "🥞"
-                    "british", "fish-and-chips", "peruvian", "portuguese", "scandinavian" -> "🐟"
-                    "burgers" -> "🍔"
-                    "cafe", "coffee" -> "☕"
-                    "cajun", "creole" -> "🦐"
-                    "cantonese", "chinese", "sichuan", "szechuan", "taiwanese" -> "🥡"
-                    "caribbean", "jamaican", "trinidadian" -> "🥥"
-                    "colombian", "ethiopian", "salvadoran", "venezuelan" -> "🫓"
-                    "cuban", "deli", "delicatessen", "sandwiches" -> "🥪"
-                    "dessert", "desserts" -> "🍰"
-                    "dim-sum", "dumplings", "georgian", "polish", "russian", "tibetan", "ukrainian" -> "🥟"
-                    "dominican", "filipino", "hawaiian", "indonesian", "poke", "puerto-rican" -> "🍚"
-                    "donuts", "doughnuts" -> "🍩"
-                    "egyptian", "falafel", "israeli", "lebanese", "middle-eastern", "palestinian", "syrian", "yemeni" -> "🧆"
-                    "french" -> "🥐"
-                    "greek", "gyros", "halal", "kebab", "persian", "turkish" -> "🥙"
-                    "hot-dogs" -> "🌭"
-                    "ice-cream" -> "🍦"
-                    "italian", "pasta" -> "🍝"
-                    "japanese", "sushi" -> "🍣"
-                    "latin", "latin-american" -> "🫔"
-                    "malaysian", "noodles", "ramen", "singaporean", "thai", "vietnamese" -> "🍜"
-                    "mediterranean" -> "🫒"
-                    "mexican", "tacos", "tex-mex" -> "🌮"
-                    "moroccan", "spanish", "tapas" -> "🥘"
-                    "pizza" -> "🍕"
-                    "salad", "salads", "vegan", "vegetarian" -> "🥗"
-                    "seafood" -> "🦞"
-                    else -> PLATE_EMOJI
-                }
-            }
 
     fun term(kind: PlaceTermKind): PlaceTerm? =
         when (kind) {
@@ -121,8 +73,9 @@ data class Establishment(
                 description = node.description?.trim()?.takeIf { it.isNotEmpty() },
                 website = node.website,
                 point = MapPoint.of(node.coordinates?.latitude, node.coordinates?.longitude),
-                cuisine = node.cuisine?.let { PlaceTerm(slug = it.slug, name = it.name) },
+                cuisine = node.cuisine?.let { PlaceTerm(slug = it.slug, name = it.name, emoji = it.emoji) },
                 neighborhood = node.neighborhood?.let { PlaceTerm(slug = it.slug, name = it.name) },
+                emoji = node.emoji,
             )
     }
 }

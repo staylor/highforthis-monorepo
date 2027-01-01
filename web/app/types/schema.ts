@@ -228,6 +228,7 @@ export type CreateVideoInput = {
 
 export type Cuisine = {
   __typename?: 'Cuisine';
+  emoji: Scalars['String']['output'];
   id: Scalars['String']['output'];
   name: Scalars['String']['output'];
   slug: Scalars['String']['output'];
@@ -316,6 +317,7 @@ export type Establishment = {
   coordinates?: Maybe<EstablishmentCoordinates>;
   cuisine?: Maybe<Cuisine>;
   description?: Maybe<Scalars['String']['output']>;
+  emoji: Scalars['String']['output'];
   id: Scalars['String']['output'];
   neighborhood?: Maybe<Neighborhood>;
   postalCode?: Maybe<Scalars['String']['output']>;

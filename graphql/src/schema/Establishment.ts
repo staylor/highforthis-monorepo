@@ -1,6 +1,8 @@
 const Establishment = `#graphql
   type Cuisine {
     id: String!
+    # A dish of it, or a plate
+    emoji: String!
     name: String!
     slug: String!
   }
@@ -45,6 +47,8 @@ const Establishment = `#graphql
 
   type Establishment {
     id: String!
+    # Its cuisine's, or a bar's
+    emoji: String!
     type: EstablishmentType!
     title: String!
     slug: String!

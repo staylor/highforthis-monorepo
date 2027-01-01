@@ -142,15 +142,6 @@ struct PlacesTests {
         #expect(places[0].about(leavingOut: shared) == "\(String(inAppLanguage: .restaurant)) · \(words)")
     }
 
-    @Test(
-        arguments: [
-            (false, "Pizza", "🍕"), (false, "Korean", "🍲"), (false, "Newly added", "🍽️"), (false, nil, "🍽️"),
-            (true, nil, "🍸"), (true, "Burgers", "🍸"),
-        ] as [(Bool, String?, String)])
-    func `A place's emoji is its cuisine's, a bar's, or a plate`(isBar: Bool, cuisine: String?, emoji: String) {
-        #expect(Self.place("Ace", isBar: isBar, cuisine: cuisine).emoji == emoji)
-    }
-
     @Test func `Car sections collapse before trailing actions would be trimmed`() {
         let browsing: [(header: String?, items: [String])] = [
             ("Neighborhoods", ["Bushwick", "Williamsburg"]), ("Cuisines", ["Pizza"]),
@@ -261,16 +252,17 @@ struct PlacesTests {
         let full = await PlacesQuery.Data.Establishments.Edge.Node.from(
             Mock<Establishment>(
                 address: " 1 Main St ", coordinates: Mock<EstablishmentCoordinates>(latitude: 40, longitude: -73),
-                cuisine: Mock<Cuisine>(id: "1", name: "Pizza", slug: "pizza"), description: " ", id: "a", slug: "ace",
-                streetAddress: "1 Main St", title: "Ace",
+                cuisine: Mock<Cuisine>(emoji: "🍕", id: "1", name: "Pizza", slug: "pizza"), description: " ", emoji: "🍕", id: "a",
+                slug: "ace", streetAddress: "1 Main St", title: "Ace",
                 type: .case(.restaurant), website: "javascript:alert(1)"))
         let place = PlaceSummary(full)
         #expect(place.address == "1 Main St")
         #expect(place.directionsURL?.absoluteString == "maps://?daddr=1%20Main%20St&dirflg=d")
         #expect(place.description == nil && place.website == nil && !place.isBar)
         #expect(place.coordinate?.latitude == 40 && place.cuisine?.name == "Pizza")
+        #expect(place.emoji == "🍕" && place.cuisine?.emoji == "🍕")
         let bare = await PlacesQuery.Data.Establishments.Edge.Node.from(
-            Mock<Establishment>(id: "b", slug: "bar", title: "Bar", type: .case(.bar)))
-        #expect(PlaceSummary(bare) == PlaceSummary(id: "b", slug: "bar", title: "Bar", isBar: true))
+            Mock<Establishment>(emoji: "🍸", id: "b", slug: "bar", title: "Bar", type: .case(.bar)))
+        #expect(PlaceSummary(bare) == PlaceSummary(id: "b", slug: "bar", title: "Bar", isBar: true, emoji: "🍸"))
     }
 }

@@ -41,7 +41,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     /// The rows in the shows list that are waiting for each picture.
     private var rowsAwaitingArtwork: [URL: [CPListItem]] = [:]
     private var artworkResend: Task<Void, Never>?
-    /// The pictures of the places' rows by their emoji, kept while CarPlay is connected.
+    /// The pictures of the places' and the cuisines' rows by their emoji, kept while CarPlay is connected.
     private var placePictures: [String: UIImage] = [:]
 
     func templateApplicationScene(
@@ -333,7 +333,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         let termSections: [(header: String?, items: [CPListItem])] = browsing.map { kind, heading, terms in
             let rows = terms.map { item in
                 browseRow(
-                    item.term.name, detail: String(inAppLanguage: .placeCount(item.count)), title: item.term.name,
+                    item.term.name, detail: String(inAppLanguage: .placeCount(item.count)), emoji: item.term.emoji, title: item.term.name,
                     filter: (kind, item.term.slug))
             }
             return (header: String(inAppLanguage: heading), items: rows)
@@ -351,9 +351,9 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
 
     /// A row that opens a list of places, narrowed by `filter` or all of them when nil.
     private func browseRow(
-        _ text: String, detail: String? = nil, title: String, filter: (kind: PlaceTermKind, slug: String)?
+        _ text: String, detail: String? = nil, emoji: String? = nil, title: String, filter: (kind: PlaceTermKind, slug: String)?
     ) -> CPListItem {
-        let item = CPListItem(text: text, detailText: detail)
+        let item = CPListItem(text: text, detailText: detail, image: emoji.flatMap(picture(of:)))
         item.accessoryType = .disclosureIndicator
         item.handler = { [weak self] _, completion in
             guard let self else { return completion() }
@@ -445,7 +445,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     private func show(_ places: [PlaceSummary], from start: Int, sharing shared: PlaceTermKind?, in list: CPListTemplate) {
         let page = places.carPage(from: start, limit: CPListTemplate.maximumItemCount)
         var items = page.places.map { place in
-            let item = CPListItem(text: place.title, detailText: place.about(leavingOut: shared), image: picture(for: place))
+            let item = CPListItem(text: place.title, detailText: place.about(leavingOut: shared), image: picture(of: place.emoji))
             if let directions = place.directionsURL {
                 item.handler = { [weak self] _, completion in
                     guard let self else { return completion() }
@@ -472,9 +472,8 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         list.emptyViewTitleVariants = [String(inAppLanguage: .noPlaces)]
     }
 
-    /// The picture for a place's cuisine, or for a bar, drawn once for the car's screen.
-    private func picture(for place: PlaceSummary) -> UIImage? {
-        let emoji = place.emoji
+    /// What a place or a cuisine has for a picture, drawn once for the car's screen.
+    private func picture(of emoji: String) -> UIImage? {
         if let picture = placePictures[emoji] { return picture }
         guard let traits = interfaceController?.carTraitCollection else { return nil }
         let picture = CarPlayArtwork.emoji(emoji, size: CPListItem.maximumImageSize, traits: traits)

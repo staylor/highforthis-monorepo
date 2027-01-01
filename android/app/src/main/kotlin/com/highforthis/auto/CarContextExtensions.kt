@@ -51,8 +51,17 @@ internal fun CarContext.tryAgainRow(
         .setOnClickListener(onRetry)
         .build()
 
+/** The images of a screen's rows, by emoji, each drawn once. */
+internal class EmojiIcons(
+    private val carContext: CarContext,
+) {
+    private val icons = mutableMapOf<String, CarIcon>()
+
+    operator fun get(emoji: String): CarIcon = icons.getOrPut(emoji) { carContext.emojiIcon(emoji) }
+}
+
 /** An emoji in a grey circle, for a row's image. A phone without that emoji draws a plate. */
-internal fun CarContext.emojiIcon(emoji: String): CarIcon {
+private fun CarContext.emojiIcon(emoji: String): CarIcon {
     val size = (ROW_IMAGE_DP * resources.displayMetrics.density).roundToInt()
     val bitmap = createBitmap(size, size)
     val center = size / 2f

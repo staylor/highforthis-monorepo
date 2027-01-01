@@ -14,10 +14,11 @@ import {
 } from '#/database/tables.ts';
 import { ADDRESS_FIELDS, geocodePlace } from '#/geocode.ts';
 import { refreshPlacesMaps } from '#/jobs/shows-map.ts';
-import type { Resolvers } from '#types/graphql.ts';
+import { EstablishmentType, type Resolvers } from '#types/graphql.ts';
 
 import { formatAddress, pointCoordinates } from './utils/address.ts';
 import { parseConnection } from './utils/collection.ts';
+import { cuisineEmoji } from './utils/cuisine-emoji.ts';
 import { badInput, parseInput, removeRows, timestampResolver, updateRow } from './utils/helpers.ts';
 import { termResolvers } from './utils/terms.ts';
 import { createEstablishmentSchema, updateEstablishmentSchema } from './validations.ts';
@@ -27,6 +28,8 @@ export type EstablishmentSource = TableRow<typeof establishments> & {
   cuisine: Loaded<typeof establishmentCuisine>;
   neighborhood: Loaded<typeof establishmentNeighborhood>;
 };
+
+export type CuisineSource = TableRow<typeof cuisines>;
 
 const withTerms = {
   with: { cuisine: establishmentCuisine, neighborhood: establishmentNeighborhood },
@@ -121,9 +124,14 @@ async function locate(
 }
 
 const resolvers = {
+  Cuisine: {
+    emoji: ({ slug }) => cuisineEmoji(slug),
+  },
   Establishment: {
     address: formatAddress,
     coordinates: pointCoordinates,
+    emoji: ({ type, cuisine }) =>
+      type === EstablishmentType.Bar ? '🍸' : cuisineEmoji(cuisine?.slug),
     updatedAt: timestampResolver('updatedAt'),
   },
   Query: {

@@ -33,6 +33,7 @@ const placesQuery = gql`
           address
           city
           description
+          emoji
           slug
           title
           type
@@ -43,6 +44,7 @@ const placesQuery = gql`
           }
           cuisine {
             id
+            emoji
             name
             slug
           }
@@ -135,6 +137,7 @@ function termsOf(name: keyof Filters, places: Place[], locale: Locale) {
   return Array.from(terms, ([slug, held]) => ({
     slug,
     name: held[0][name]!.name,
+    emoji: name === 'cuisine' ? held[0].cuisine?.emoji : undefined,
     count: held.length,
   })).toSorted((a, b) => b.count - a.count || a.name.localeCompare(b.name, FORMATS[locale]));
 }
@@ -180,10 +183,30 @@ const list = css({ ...cardGrid, gap: '2.5rem 2rem', overflowWrap: 'anywhere' });
 const place = css({
   display: 'flex',
   flexDirection: 'column',
-  alignItems: 'flex-start',
   gap: '0.5rem',
   borderTop: '1px solid light-dark(var(--neutral-200), rgb(255 255 255 / 0.08))',
   paddingTop: '1rem',
+});
+const columns = css({ display: 'flex', alignItems: 'flex-start', gap: '0.75rem' });
+const textColumn = css({
+  flex: 1,
+  minWidth: 0,
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'flex-start',
+  gap: '0.5rem',
+});
+// What the place serves, as an emoji, which needs no download
+const picture = css({
+  flex: 'none',
+  display: 'grid',
+  placeItems: 'center',
+  width: '3rem',
+  height: '3rem',
+  borderRadius: '50%',
+  backgroundColor: 'light-dark(var(--neutral-100), rgb(255 255 255 / 0.08))',
+  fontSize: '1.5rem',
+  lineHeight: 1,
 });
 const kind = css(label);
 const name = css({ ...text.lg, fontWeight: 700, textWrap: 'balance' });
@@ -229,43 +252,50 @@ function PlacesList(
           return (
             <li key={each.id} mix={place}>
               <p mix={kind}>{aboutPlace(each, t)}</p>
-              {grouped ? <h3 mix={name}>{each.title}</h3> : <h2 mix={name}>{each.title}</h2>}
-              {each.description && (
-                <p lang={english} mix={description}>
-                  {lines(each.description)}
-                </p>
-              )}
-              {each.address && (
-                <p mix={detail}>
-                  {point ? (
-                    <a
-                      href={mapsLink(
-                        { name: each.title, address: each.address, ...point },
-                        android
+              <div mix={columns}>
+                <span aria-hidden="true" mix={picture}>
+                  {each.emoji}
+                </span>
+                <div mix={textColumn}>
+                  {grouped ? <h3 mix={name}>{each.title}</h3> : <h2 mix={name}>{each.title}</h2>}
+                  {each.description && (
+                    <p lang={english} mix={description}>
+                      {lines(each.description)}
+                    </p>
+                  )}
+                  {each.address && (
+                    <p mix={detail}>
+                      {point ? (
+                        <a
+                          href={mapsLink(
+                            { name: each.title, address: each.address, ...point },
+                            android
+                          )}
+                          target="_blank"
+                          rel="noreferrer"
+                          title={t('venues.openInMaps')}
+                          mix={addressLink}
+                        >
+                          {lines(each.address)}
+                        </a>
+                      ) : (
+                        lines(each.address)
                       )}
+                    </p>
+                  )}
+                  {site && (
+                    <a
+                      href={site}
                       target="_blank"
                       rel="noreferrer"
-                      title={t('venues.openInMaps')}
-                      mix={addressLink}
+                      aria-label={`${t('places.website')}: ${each.title}`}
+                      mix={website}
                     >
-                      {lines(each.address)}
+                      {t('places.website')} →
                     </a>
-                  ) : (
-                    lines(each.address)
                   )}
-                </p>
-              )}
-              {site && (
-                <a
-                  href={site}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label={`${t('places.website')}: ${each.title}`}
-                  mix={website}
-                >
-                  {t('places.website')} →
-                </a>
-              )}
+                </div>
+              </div>
             </li>
           );
         })}
@@ -318,6 +348,7 @@ export function PlacesPage(
           ...point,
           id: slug,
           name: title,
+          emoji: each.emoji,
           place: aboutPlace(each, t),
           ...(Object.keys(about).length > 0 && { about }),
         },
@@ -407,12 +438,13 @@ export function PlacesPage(
               <section key={by.name} mix={section}>
                 <SectionHeader label={by.heading} />
                 <ul mix={terms}>
-                  {by.terms.map(({ slug, name: words, count }) => (
+                  {by.terms.map(({ slug, name: words, emoji, count }) => (
                     <li key={slug}>
                       <Link
                         href={`${pathname}?${new URLSearchParams({ [by.name]: slug })}`}
                         mix={term}
                       >
+                        {emoji && <span aria-hidden="true">{emoji}</span>}
                         {words} <span mix={termCount}>{formatCount.format(count)}</span>
                       </Link>
                     </li>

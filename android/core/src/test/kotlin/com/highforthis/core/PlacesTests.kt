@@ -68,14 +68,6 @@ class PlacesTests {
     }
 
     @Test
-    fun aPlacesEmojiIsItsCuisinesABarsOrAPlate() {
-        assertEquals(listOf("🍕", "🍕", "🍜", "🫓", "🍸", "🍸"), places.map { it.emoji })
-        assertEquals("🍽️", place("g").emoji)
-        assertEquals("🍽️", place("i", PlaceTerm("new-one", "New One")).emoji)
-        assertEquals("🍸", place("h", pizza, isBar = true).emoji)
-    }
-
-    @Test
     fun aCarListsTheBusiestNeighborhoodsAndThenTheCuisinesItHasRoomFor() {
         val all = places.carTerms(limit = 100, locale = Locale.US)
         assertEquals(listOf("Williamsburg" to 3, "Bushwick" to 1), all.neighborhoods.map { it.term.name to it.count })
@@ -297,7 +289,7 @@ class PlacesTests {
     ) = """
         {"data":{"__typename":"Query","establishments":{"__typename":"EstablishmentConnection","edges":[
         {"__typename":"EstablishmentEdge","node":{"__typename":"Establishment","id":"$id","address":" ","city":null,"streetAddress":null,
-        "description":null,"slug":"$id","title":"$id","type":"BAR","website":null,"coordinates":null,"cuisine":null,
+        "description":null,"emoji":"🍸","slug":"$id","title":"$id","type":"BAR","website":null,"coordinates":null,"cuisine":null,
         "neighborhood":null}}],"pageInfo":{"__typename":"PageInfo","endCursor":${cursor?.let { "\"$it\"" }},
         "hasNextPage":$hasNextPage}}}}
         """.trimIndent()
@@ -306,7 +298,8 @@ class PlacesTests {
     fun everyPageIsLoadedAndEachPlaceKeptOnce() =
         runTest {
             val client = client(page("a", "1", true), page("a", "2", true), page("b", "3", false))
-            assertEquals(listOf(place("a", isBar = true), place("b", isBar = true)), client.allPlaces(CachePolicy.NETWORK_ONLY))
+            val bars = listOf("a", "b").map { place(it, isBar = true).copy(emoji = "🍸") }
+            assertEquals(bars, client.allPlaces(CachePolicy.NETWORK_ONLY))
         }
 
     @Test
@@ -324,5 +317,6 @@ class PlacesTests {
             val loaded = UITestFixtures.client().allPlaces()
             assertEquals(6, loaded.size)
             assertEquals(1, loaded.count { it.point == null })
+            assertEquals(listOf("🍕", "🍗", "🍜"), loaded.mapNotNull { it.cuisine?.emoji }.distinct())
         }
 }

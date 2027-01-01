@@ -5,7 +5,7 @@ import type { AppContext } from '../src/context.ts';
 import type { Found } from '../src/database/full-text.ts';
 import type { AppleMusicDataSource, ArtistSource } from '../src/resolvers/Artist.ts';
 import type { EditorNodeData } from '../src/resolvers/EditorState.ts';
-import type { EstablishmentSource } from '../src/resolvers/Establishment.ts';
+import type { CuisineSource, EstablishmentSource } from '../src/resolvers/Establishment.ts';
 import type { MediaUploadSource } from '../src/resolvers/Media.ts';
 import type { PodcastSource } from '../src/resolvers/Podcast.ts';
 import type { PostSource } from '../src/resolvers/Post.ts';
@@ -258,6 +258,7 @@ export type CreateVideoInput = {
 
 export type Cuisine = {
   __typename?: 'Cuisine';
+  emoji: Scalars['String']['output'];
   id: Scalars['String']['output'];
   name: Scalars['String']['output'];
   slug: Scalars['String']['output'];
@@ -357,6 +358,7 @@ export type Establishment = {
   coordinates?: Maybe<EstablishmentCoordinates>;
   cuisine?: Maybe<Cuisine>;
   description?: Maybe<Scalars['String']['output']>;
+  emoji: Scalars['String']['output'];
   id: Scalars['String']['output'];
   neighborhood?: Maybe<Neighborhood>;
   postalCode?: Maybe<Scalars['String']['output']>;
@@ -1625,9 +1627,9 @@ export type ResolversTypes = {
   CreateUserInput: CreateUserInput;
   CreateVenueInput: CreateVenueInput;
   CreateVideoInput: CreateVideoInput;
-  Cuisine: ResolverTypeWrapper<Cuisine>;
-  CuisineConnection: ResolverTypeWrapper<CuisineConnection>;
-  CuisineEdge: ResolverTypeWrapper<CuisineEdge>;
+  Cuisine: ResolverTypeWrapper<CuisineSource>;
+  CuisineConnection: ResolverTypeWrapper<Connection<CuisineSource>>;
+  CuisineEdge: ResolverTypeWrapper<Omit<CuisineEdge, 'node'> & { node: ResolversTypes['Cuisine'] }>;
   EditorNode: ResolverTypeWrapper<EditorNodeData>;
   EditorNodeInput: EditorNodeInput;
   EditorState: ResolverTypeWrapper<
@@ -1768,9 +1770,9 @@ export type ResolversParentTypes = {
   CreateUserInput: CreateUserInput;
   CreateVenueInput: CreateVenueInput;
   CreateVideoInput: CreateVideoInput;
-  Cuisine: Cuisine;
-  CuisineConnection: CuisineConnection;
-  CuisineEdge: CuisineEdge;
+  Cuisine: CuisineSource;
+  CuisineConnection: Connection<CuisineSource>;
+  CuisineEdge: Omit<CuisineEdge, 'node'> & { node: ResolversParentTypes['Cuisine'] };
   EditorNode: EditorNodeData;
   EditorNodeInput: EditorNodeInput;
   EditorState: Omit<EditorState, 'root'> & { root?: Maybe<ResolversParentTypes['ElementNode']> };
@@ -2009,6 +2011,7 @@ export type CuisineResolvers<
   ContextType = AppContext,
   ParentType extends ResolversParentTypes['Cuisine'] = ResolversParentTypes['Cuisine'],
 > = {
+  emoji?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   id?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   slug?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
@@ -2102,6 +2105,7 @@ export type EstablishmentResolvers<
   >;
   cuisine?: Resolver<Maybe<ResolversTypes['Cuisine']>, ParentType, ContextType>;
   description?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  emoji?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   id?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   neighborhood?: Resolver<Maybe<ResolversTypes['Neighborhood']>, ParentType, ContextType>;
   postalCode?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;

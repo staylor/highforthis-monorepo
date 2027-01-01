@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -85,6 +86,7 @@ import com.highforthis.ui.components.BackButton
 import com.highforthis.ui.components.ClickableListRow
 import com.highforthis.ui.components.DetailHeader
 import com.highforthis.ui.components.DetailLinks
+import com.highforthis.ui.components.EmojiPicture
 import com.highforthis.ui.components.EmptyStateView
 import com.highforthis.ui.components.ExternalLinks
 import com.highforthis.ui.components.LoadFailedView
@@ -96,6 +98,7 @@ import com.highforthis.ui.components.SectionBarTitle
 import com.highforthis.ui.components.SectionHeading
 import com.highforthis.ui.components.TabActions
 import com.highforthis.ui.components.WebsiteButton
+import com.highforthis.ui.components.isLargeText
 import com.highforthis.ui.components.withoutBottom
 import java.text.NumberFormat
 import kotlinx.coroutines.launch
@@ -401,7 +404,10 @@ private fun PlaceTerms(
                 SuggestionChip(
                     onClick = { onOpen(term.slug) },
                     label = {
-                        Text(text = "${term.name} ${numbers.format(count)}", modifier = Modifier.semantics { contentDescription = spoken })
+                        Text(
+                            text = listOfNotNull(term.emoji, term.name, numbers.format(count)).joinToString(" "),
+                            modifier = Modifier.semantics { contentDescription = spoken },
+                        )
                     },
                     modifier = Modifier.testTag("${kind.name.lowercase()}-${term.slug}"),
                 )
@@ -515,11 +521,37 @@ private fun LazyListScope.placeRows(
 ) {
     items(items = places, key = { "place-${it.id}" }, contentType = { "place" }) { place ->
         ClickableListRow(onClick = { onOpenPlaces(listOf(place)) }, modifier = Modifier.testTag("place-${place.slug}")) {
-            RowLabel(
-                eyebrow = place.about(),
-                title = place.title,
-                detail = place.address?.lines()?.joinToString(", "),
-            )
+            PlaceLabel(place)
+        }
+    }
+}
+
+/** What a place serves, and its words. At large text sizes its picture goes above them, as an artist's does. */
+@Composable
+private fun PlaceLabel(
+    place: Establishment,
+    modifier: Modifier = Modifier,
+) {
+    val words: @Composable () -> Unit = {
+        RowLabel(
+            eyebrow = place.about(),
+            title = place.title,
+            detail = place.address?.lines()?.joinToString(", "),
+        )
+    }
+    if (isLargeText()) {
+        Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            EmojiPicture(emoji = place.emoji, size = 64.dp)
+            words()
+        }
+    } else {
+        Row(
+            modifier = modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            EmojiPicture(emoji = place.emoji, size = 44.dp)
+            Box(modifier = Modifier.weight(1f)) { words() }
         }
     }
 }
@@ -577,46 +609,51 @@ private fun PlaceDetail(
 ) {
     val context = LocalContext.current
     val website = remember(place.website) { WebUrls.parseWebUrl(place.website) }
-    DetailHeader(
-        eyebrow = place.about(),
-        title = place.title,
-        details = {
-            place.description?.let {
-                // It's in English whatever language the app is in, and read out in it.
-                Text(text = it, style = MaterialTheme.typography.bodyLarge.copy(localeList = LocaleList("en")))
-            }
-            place.address?.let {
-                Text(text = it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        },
-        links = {
-            DetailLinks {
-                if (place.address != null || place.point != null) {
-                    OutlinedButton(
-                        onClick = {
-                            ExternalLinks.openVenueInMaps(
-                                context = context,
-                                venueName = place.title,
-                                address = place.address,
-                                latitude = place.point?.latitude,
-                                longitude = place.point?.longitude,
-                            )
-                        },
-                        modifier = Modifier.testTag("place-open-in-maps"),
-                    ) {
-                        Text(text = stringResource(R.string.open_in_maps))
-                    }
-                }
-                if (website != null) {
-                    WebsiteButton(label = stringResource(R.string.website), url = website, testTag = "place-website")
-                }
-            }
-        },
+    Column(
         modifier =
             modifier
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(start = 24.dp, end = 24.dp, bottom = 24.dp)
                 .testTag("place-sheet"),
-    )
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        EmojiPicture(emoji = place.emoji, size = 64.dp)
+        DetailHeader(
+            eyebrow = place.about(),
+            title = place.title,
+            details = {
+                place.description?.let {
+                    // It's in English whatever language the app is in, and read out in it.
+                    Text(text = it, style = MaterialTheme.typography.bodyLarge.copy(localeList = LocaleList("en")))
+                }
+                place.address?.let {
+                    Text(text = it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            links = {
+                DetailLinks {
+                    if (place.address != null || place.point != null) {
+                        OutlinedButton(
+                            onClick = {
+                                ExternalLinks.openVenueInMaps(
+                                    context = context,
+                                    venueName = place.title,
+                                    address = place.address,
+                                    latitude = place.point?.latitude,
+                                    longitude = place.point?.longitude,
+                                )
+                            },
+                            modifier = Modifier.testTag("place-open-in-maps"),
+                        ) {
+                            Text(text = stringResource(R.string.open_in_maps))
+                        }
+                    }
+                    if (website != null) {
+                        WebsiteButton(label = stringResource(R.string.website), url = website, testTag = "place-website")
+                    }
+                }
+            },
+        )
+    }
 }

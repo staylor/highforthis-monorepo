@@ -1649,8 +1649,8 @@ describe('the map', () => {
 });
 
 describe('the places', () => {
-  const pizza = { id: 'c1', name: 'Pizza', slug: 'pizza' };
-  const thai = { id: 'c2', name: 'Thai', slug: 'thai' };
+  const pizza = { id: 'c1', emoji: '🍕', name: 'Pizza', slug: 'pizza' };
+  const thai = { id: 'c2', emoji: '🍜', name: 'Thai', slug: 'thai' };
   const nolita = { id: 'n1', name: 'Nolita', slug: 'nolita' };
   const redHook = { id: 'n2', name: 'Red Hook', slug: 'red-hook' };
   const place = (type: string, title: string, fields: object = {}) => {
@@ -1662,6 +1662,7 @@ describe('the places', () => {
   };
   const diner = place('RESTAURANT', 'Thai Diner', {
     description: 'Breakfast all day.\nCash or card.',
+    emoji: '🍜',
     address: '186 Mott St\nNew York, NY 10012',
     city: 'New York',
     website: 'https://diner.example/',
@@ -1747,7 +1748,7 @@ describe('the places', () => {
     assert.deepEqual(headings(html), ['Cuisines', 'Neighborhoods']);
     assert.match(
       textOf(html),
-      /3 places .*Cuisines\s+Pizza 1\s+Thai 1\s+Neighborhoods\s+Red Hook 2\s+Nolita 1\s+View All 3 Places/
+      /3 places .*Cuisines\s+🍕 Pizza 1\s+🍜 Thai 1\s+Neighborhoods\s+Red Hook 2\s+Nolita 1\s+View All 3 Places/
     );
     assert.ok(link(html, '/places?cuisine=pizza'));
     assert.ok(link(html, '/places?neighborhood=red-hook'));
@@ -1772,7 +1773,7 @@ describe('the places', () => {
     assert.deepEqual(names(html), ['Thai Diner', 'Slice', 'Tavern', 'Cart']);
     assert.match(
       textOf(html),
-      /Restaurant · Thai · Nolita Thai Diner Breakfast all day\. Cash or card\. 186 Mott St New York, NY 10012 Website →/
+      /Restaurant · Thai · Nolita 🍜 Thai Diner Breakfast all day\. Cash or card\. 186 Mott St New York, NY 10012 Website →/
     );
     assert.match(html, /Breakfast all day\.<br \/>Cash or card\./);
     assert.ok(link(html, 'https://diner.example/'));

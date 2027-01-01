@@ -1129,7 +1129,7 @@ export type PlacesQueryVariables = Exact<{
 }>;
 
 
-export type PlacesQuery = { establishments: { edges: Array<{ cursor: string, node: { id: string, address: string | null, city: string | null, description: string | null, slug: string, title: string, type: Types.EstablishmentType, website: string | null, coordinates: { latitude: number | null, longitude: number | null } | null, cuisine: { id: string, name: string, slug: string } | null, neighborhood: { id: string, name: string, slug: string } | null } }>, pageInfo: { hasNextPage: boolean | null } } | null, mapPreview: { drawing: string, path: string } | null };
+export type PlacesQuery = { establishments: { edges: Array<{ cursor: string, node: { id: string, address: string | null, city: string | null, description: string | null, emoji: string, slug: string, title: string, type: Types.EstablishmentType, website: string | null, coordinates: { latitude: number | null, longitude: number | null } | null, cuisine: { id: string, emoji: string, name: string, slug: string } | null, neighborhood: { id: string, name: string, slug: string } | null } }>, pageInfo: { hasNextPage: boolean | null } } | null, mapPreview: { drawing: string, path: string } | null };
 
 export type PodcastsQueryVariables = Exact<{
   first?: number | null | undefined;
