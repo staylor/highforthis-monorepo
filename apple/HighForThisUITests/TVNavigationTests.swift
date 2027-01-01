@@ -111,6 +111,25 @@ final class TVNavigationTests: XCTestCase {
     }
 
     @MainActor
+    func testTheListStaysPutWhenNothingIsOnTheMap() {
+        let app = launch(scenario: "noPinnedBars")
+        select("Places", in: app)
+        XCTAssertTrue(element("places-map", in: app).waitForExistence(timeout: 10))
+        let kinds = element("place-kind", in: app)
+        let corner = kinds.frame.origin
+        press(.down, untilFocusIsOn: app.buttons["All"])
+        press(.right, untilFocusIsOn: app.buttons["Drinks"])
+        XCTAssertTrue(element("place-old-bar", in: app).waitForExistence(timeout: 10))
+        XCTAssertEqual(kinds.frame.minX, corner.x, accuracy: 1)
+        XCTAssertEqual(kinds.frame.minY, corner.y, accuracy: 1)
+        screenshot("Nothing on the Map", app)
+        press(.left, untilFocusIsOn: app.buttons["All"])
+        XCTAssertTrue(app.buttons["view-all-places"].waitForExistence(timeout: 10))
+        XCTAssertEqual(kinds.frame.minX, corner.x, accuracy: 1)
+        XCTAssertEqual(kinds.frame.minY, corner.y, accuracy: 1)
+    }
+
+    @MainActor
     func testStatsLinkToTheirArtistsAndVenues() {
         let app = launch()
         select("Stats", in: app)
