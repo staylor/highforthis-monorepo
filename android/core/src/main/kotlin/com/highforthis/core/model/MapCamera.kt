@@ -53,11 +53,17 @@ data class MapBounds(
                     .map { point -> points.filter { distance(point, it) <= IN_VIEW } }
                     .maxByOrNull { it.size }
                     ?: return null
+            return enclosing(busiest)
+        }
+
+        /** A fixed map needs all its points in the frame, even a lone place far from the others. */
+        fun enclosing(points: List<MapPoint>): MapBounds? {
+            if (points.isEmpty()) return null
             return MapBounds(
-                west = busiest.minOf { it.longitude },
-                south = busiest.minOf { it.latitude },
-                east = busiest.maxOf { it.longitude },
-                north = busiest.maxOf { it.latitude },
+                west = points.minOf { it.longitude },
+                south = points.minOf { it.latitude },
+                east = points.maxOf { it.longitude },
+                north = points.maxOf { it.latitude },
             )
         }
 

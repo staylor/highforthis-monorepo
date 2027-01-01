@@ -22,6 +22,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.retain.RetainedValuesStoreRegistry
 import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.retain.retainRetainedValuesStoreRegistry
@@ -61,6 +62,7 @@ import com.highforthis.core.api.PostFeed
 import com.highforthis.core.api.ShowFeed
 import com.highforthis.core.api.ShowFilter
 import com.highforthis.core.api.ShowKind
+import com.highforthis.core.api.Unfiltered
 import com.highforthis.core.api.placesState
 import com.highforthis.core.model.LiveSearch
 import com.highforthis.core.model.PlaceFilters
@@ -69,6 +71,7 @@ import com.highforthis.core.model.QueryState
 import com.highforthis.core.model.SearchFilter
 import com.highforthis.core.model.SearchKind
 import com.highforthis.core.playback.PodcastPlayer
+import kotlinx.coroutines.launch
 
 enum class TvTab {
     SHOWS,
@@ -347,6 +350,15 @@ private fun TvContentHost(
     onSelectPodcastTab: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // A refresh or retry belongs to the tab. Changing screens mustn't cancel their shared request.
+    val scope = rememberCoroutineScope()
+    val retryPlaces: () -> Unit = { scope.launch { tabRootStates.places.load(Unfiltered, refresh = true) } }
+    if (tab == TvTab.PLACES) {
+        LaunchedEffect(tabRootStates.places, freshnessGeneration) {
+            tabRootStates.places.load(Unfiltered, generation = freshnessGeneration)
+        }
+    }
+
     val push: (TvRoute) -> Unit = { route -> stack.add(route) }
     val topIndex = stack.lastIndex
     val top = stack.lastOrNull()
@@ -418,6 +430,7 @@ private fun TvContentHost(
                     is TvRoute.PlaceList -> {
                         TvPlaceListScreen(
                             state = tabRootStates.places,
+                            onRetry = retryPlaces,
                             kind = top.kind,
                             initialFilters = top.filters,
                             freshnessGeneration = freshnessGeneration,
@@ -429,6 +442,7 @@ private fun TvContentHost(
                     is TvRoute.PlaceDetail -> {
                         TvPlaceDetailScreen(
                             state = tabRootStates.places,
+                            onRetry = retryPlaces,
                             placeId = top.id,
                             freshnessGeneration = freshnessGeneration,
                             modifier = modifier,
@@ -488,6 +502,7 @@ private fun TvContentHost(
                 TvTab.PLACES -> {
                     TvPlacesScreen(
                         state = tabRootStates.places,
+                        onRetry = retryPlaces,
                         freshnessGeneration = freshnessGeneration,
                         onNavigate = push,
                         modifier = modifier,

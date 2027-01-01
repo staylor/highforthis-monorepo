@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.LocaleList
 import android.view.KeyEvent
+import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
@@ -36,6 +37,7 @@ import androidx.compose.ui.test.requestFocus
 import androidx.core.content.edit
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.descendants
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -44,6 +46,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import com.highforthis.core.fixtures.UITestFixtures
 import com.highforthis.core.playback.PodcastPlayerRegistry
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -53,6 +57,9 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView
 
 @RunWith(AndroidJUnit4::class)
 class TvNavigationTests {
@@ -377,6 +384,124 @@ class TvNavigationTests {
         waitForFocusOnText("Records Worth Hearing 2")
         goBack()
         waitForFocus("post-post-1")
+    }
+
+    private fun focusCornerPizza() {
+        moveTo("tv-tab-places") { pressDPadRight() }
+        waitForTag("places-map")
+        open("cuisine-pizza")
+        waitForFocusOnText("2 places")
+        moveTo("place-corner-pizza")
+    }
+
+    private fun whilePlacesLoad(
+        start: () -> Unit,
+        navigate: () -> Unit,
+    ) {
+        val started = CountDownLatch(1)
+        val respond = CountDownLatch(1)
+        UITestFixtures.beforePlacesPage = {
+            started.countDown()
+            respond.await(15, TimeUnit.SECONDS)
+        }
+        try {
+            start()
+            composeRule.waitUntil(5_000L) { started.count == 0L }
+            navigate()
+        } finally {
+            UITestFixtures.beforePlacesPage = null
+            respond.countDown()
+        }
+    }
+
+    @Test
+    fun aPlacesRefreshSurvivesOpeningADetail() {
+        launch(UITestFixtures.SCENARIO_PLACE_MOVES)
+        focusCornerPizza()
+        whilePlacesLoad(start = { refresh() }) {
+            device.pressDPadCenter()
+            waitForFocus("place-detail")
+        }
+        waitForText("99 New Street", substring = true)
+    }
+
+    @Test
+    fun aPlacesRetrySurvivesGoingBack() {
+        launch(UITestFixtures.SCENARIO_FAIL_REFRESH_ONCE)
+        focusCornerPizza()
+        device.pressDPadCenter()
+        waitForFocus("place-detail")
+        refresh()
+        waitForTag("retry-load")
+        device.pressDPadUp()
+        waitForFocus("retry-load")
+        whilePlacesLoad(start = { device.pressDPadCenter() }) {
+            goBack()
+            waitForFocus("place-corner-pizza")
+            waitForTag("retry-load")
+        }
+        composeRule.waitUntil(10_000L) { composeRule.onAllNodesWithTag("retry-load").fetchSemanticsNodes().isEmpty() }
+    }
+
+    /** The map has no controls. Check what is in its frame, without relying on downloaded tiles. */
+    private fun waitForMapToShow(vararg points: LatLng) {
+        waitForTag("places-map")
+        var map: MapLibreMap? = null
+        scenario!!.onActivity { activity ->
+            val root = activity.window.decorView as ViewGroup
+            root.descendants
+                .filterIsInstance<MapView>()
+                .single()
+                .getMapAsync { map = it }
+        }
+        composeRule.waitUntil(10_000L) {
+            composeRule.runOnUiThread {
+                val bounds = map?.projection?.visibleRegion?.latLngBounds
+                bounds != null && points.all { bounds.contains(it) }
+            }
+        }
+    }
+
+    @Test
+    fun fixedMapsShowDistantPlacesAndFollowAMovedPlace() {
+        launch(UITestFixtures.SCENARIO_PLACE_MOVES)
+        moveTo("tv-tab-places") { pressDPadRight() }
+        val brooklyn = LatLng(40.715, -73.958)
+        val losAngeles = LatLng(34.052, -118.244)
+        waitForMapToShow(brooklyn, losAngeles)
+        open("view-all-places")
+        waitForFocusOnText("6 places")
+        waitForMapToShow(brooklyn, losAngeles)
+        open("place-corner-pizza")
+        waitForFocus("place-detail")
+        waitForMapToShow(brooklyn)
+        refresh()
+        waitForText("99 New Street", substring = true)
+        waitForMapToShow(LatLng(40.775, -73.958))
+    }
+
+    @Test
+    fun aLongPlaceDescriptionScrollsToItsAddressAndBack() {
+        launch(UITestFixtures.SCENARIO_LONG_PLACE)
+        focusCornerPizza()
+        device.pressDPadCenter()
+        waitForFocus("place-detail")
+        val address = composeRule.onNodeWithText("123 Dinner Street\nBrooklyn, NY 11211", useUnmergedTree = true)
+        val detail = composeRule.onNodeWithTag("place-detail")
+        val top = detail.fetchSemanticsNode().positionInRoot.y
+        assertEquals(0f, address.fetchSemanticsNode().boundsInRoot.height, 1f)
+        repeat(10) {
+            device.pressDPadDown()
+            composeRule.waitForIdle()
+        }
+        val end = address.fetchSemanticsNode()
+        assertEquals(end.size.height.toFloat(), end.boundsInRoot.height, 1f)
+        repeat(10) {
+            device.pressDPadUp()
+            composeRule.waitForIdle()
+        }
+        assertEquals(top, detail.fetchSemanticsNode().positionInRoot.y, 1f)
+        waitForFocus("place-detail")
     }
 
     @Test

@@ -2,4 +2,5 @@
 <!-- Generated from shared/strings/catalog.json by `pnpm strings`. Edit the catalog, not this file. -->
 <resources>
     <string name="osm_attribution">© Les contributeurs d’OpenStreetMap\nopenstreetmap.org/copyright</string>
+    <string name="places_map_failed">Impossible de charger la carte.</string>
 </resources>

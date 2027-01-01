@@ -866,6 +866,14 @@
       "es": "No se pudo cargar el mapa. Aún puedes explorar los lugares abajo.",
       "fr": "Impossible de charger la carte. Vous pouvez toujours parcourir les adresses ci-dessous.",
       "pt": "Não foi possível carregar o mapa. Você ainda pode explorar os lugares abaixo.",
+      "reword": {
+        "tv": {
+          "en": "The map couldn't load.",
+          "es": "No se pudo cargar el mapa.",
+          "fr": "Impossible de charger la carte.",
+          "pt": "Não foi possível carregar o mapa."
+        }
+      },
       "apple": false
     },
     "website": {
