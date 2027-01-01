@@ -419,10 +419,11 @@ private struct EmojiPicture: View {
     let size: CGFloat
 
     var body: some View {
-        Text(verbatim: emoji)
-            .font(.system(size: size * 0.5))
+        Circle()
+            .fill(.fill.secondary)
+            // As an overlay, it leaves the line under a list's row to start at the words.
+            .overlay { Text(verbatim: emoji).font(.system(size: size * 0.5)) }
             .frame(width: size, height: size)
-            .background(.fill.secondary, in: .circle)
             .accessibilityHidden(true)
     }
 }
