@@ -93,7 +93,8 @@ test('adds an establishment with a new cuisine and neighborhood, edits it and de
   await canvas.click({ position: pin });
   const card = page.getByRole('group', { name: title });
   await expect(card).toBeFocused();
-  await expect(card.getByText(title, { exact: true })).toBeInViewport();
+  // A bar's picture is before its name
+  await expect(card.getByText(`🍸 ${title}`, { exact: true })).toBeInViewport();
   await page.keyboard.press('Tab');
   await expect(card.getByRole('link', { name: /575 Henry St/ })).toBeFocused();
   await page.keyboard.press('Tab');
