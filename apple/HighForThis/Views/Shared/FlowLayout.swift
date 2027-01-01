@@ -7,6 +7,9 @@ struct FlowLayout: Layout {
     var spacing: CGFloat
     var lineSpacing: CGFloat
     var alignment = HorizontalAlignment.center
+    /// Whether the views, each in a `LineItem`, take up the whole of their lines between them: the space before each one,
+    /// and what's left at either end. Nothing moves, but a focus section then has no gaps to miss.
+    var fillsLines = false
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let lines = lines(fitting: proposal.width, subviews: subviews)
@@ -18,9 +21,17 @@ struct FlowLayout: Layout {
         var y = bounds.minY
         for line in lines(fitting: bounds.width, subviews: subviews) {
             var x = bounds.minX + (alignment == .leading ? 0 : max(0, bounds.width - line.width) / 2)
-            for item in line.items {
-                subviews[item.index].place(
-                    at: CGPoint(x: x, y: y + (line.height - item.size.height) / 2), proposal: ProposedViewSize(item.size))
+            var filled = bounds.minX
+            for (position, item) in line.items.enumerated() {
+                let itemY = y + (line.height - item.size.height) / 2
+                if fillsLines {
+                    let end = position == line.items.count - 1 ? max(bounds.maxX, x + item.size.width) : x + item.size.width
+                    subviews[item.index].place(
+                        at: CGPoint(x: filled, y: itemY), proposal: LineItem.proposal(width: end - filled, leadingSpace: x - filled))
+                    filled = end
+                } else {
+                    subviews[item.index].place(at: CGPoint(x: x, y: itemY), proposal: ProposedViewSize(item.size))
+                }
                 x += item.size.width + spacing
             }
             y += line.height + lineSpacing
@@ -54,5 +65,29 @@ struct FlowLayout: Layout {
             lines.append(line)
         }
         return lines
+    }
+}
+
+/// A view in a `FlowLayout` that fills its lines, which is as wide as the layout makes it, with the view where it would
+/// have been without that.
+struct LineItem: Layout {
+    /// A layout can only hand its subviews a size, so the space before the view goes in place of the height, which a line
+    /// of words has no use for.
+    static func proposal(width: CGFloat, leadingSpace: CGFloat) -> ProposedViewSize {
+        ProposedViewSize(width: width, height: leadingSpace)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let view = subviews.first else { return .zero }
+        guard let width = proposal.width else { return view.sizeThatFits(.unspecified) }
+        let size = view.sizeThatFits(ProposedViewSize(width: width - (proposal.height ?? 0), height: nil))
+        return CGSize(width: proposal.height == nil ? size.width : width, height: size.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let leadingSpace = proposal.height ?? 0
+        subviews.first?.place(
+            at: CGPoint(x: bounds.minX + leadingSpace, y: bounds.minY),
+            proposal: ProposedViewSize(width: bounds.width - leadingSpace, height: nil))
     }
 }

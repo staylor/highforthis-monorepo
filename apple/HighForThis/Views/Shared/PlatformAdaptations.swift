@@ -88,6 +88,15 @@ extension View {
         self
         #endif
     }
+
+    /// On tvOS, moving toward any part of this view focuses the link in it, even one that isn't straight ahead.
+    func focusSectionOnTV() -> some View {
+        #if os(tvOS)
+        focusSection()
+        #else
+        self
+        #endif
+    }
 }
 
 #if os(tvOS)
@@ -127,6 +136,16 @@ nonisolated extension CGFloat {
     static func readable(_ points: CGFloat) -> CGFloat {
         #if os(tvOS)
         points * 29 / 17
+        #else
+        points
+        #endif
+    }
+
+    /// The space around links outside a `List`, which has its own room for them. tvOS draws the focused one on a platter
+    /// that reaches 19 points above and below it and 34 to either side, so there it needs more, to stay off its neighbors.
+    static func aroundLinks(_ points: CGFloat, onTV tvPoints: CGFloat) -> CGFloat {
+        #if os(tvOS)
+        tvPoints
         #else
         points
         #endif
