@@ -165,16 +165,35 @@ struct PlacesTests {
         #expect(singleTerm.map(\.items) == [["Bushwick"], trailing])
     }
 
-    @Test func `One place far away does not zoom the map out`() throws {
+    @Test func `Only a movable map can leave a distant place out of view`() throws {
         let coordinates = places.compactMap(\.coordinate)
         #expect(coordinates.count == 4)
         let size = CGSize(width: 360, height: 400)
         let busiest = PlacesMapLayout.busiest(coordinates)
         #expect(busiest.count == 3)
-        let rect = try #require(PlacesMapLayout.rect(showing: busiest, in: size))
+        let rect = try #require(PlacesMapLayout.opening(places, in: size, movable: true))
         for coordinate in busiest { #expect(rect.contains(MKMapPoint(coordinate))) }
         #expect(!rect.contains(MKMapPoint(coordinates[2])))
         #expect(abs(rect.width / rect.height - 0.9) < 0.001)
+        let fixed = try #require(PlacesMapLayout.opening(places, in: size, movable: false))
+        for coordinate in coordinates { #expect(fixed.contains(MKMapPoint(coordinate))) }
+    }
+
+    @Test func `The remote can read long paragraphs in order without losing words`() {
+        var place = places[0]
+        #expect(place.descriptionBlocks.isEmpty)
+        place.description = "Get the square slice."
+        #expect(place.descriptionBlocks == ["Get the square slice."])
+        let paragraph = String(repeating: "Try the pizza. ", count: 100)
+        place.description = paragraph + "\n\n   Last line.  "
+        let blocks = place.descriptionBlocks
+        #expect(blocks.allSatisfy { !$0.isEmpty && $0.count <= 320 })
+        #expect(blocks.dropLast().joined(separator: " ") == paragraph.trimmingCharacters(in: .whitespaces))
+        #expect(blocks.last == "Last line.")
+        let word = String(repeating: "🍕", count: 700)
+        place.description = word
+        #expect(place.descriptionBlocks.count > 1)
+        #expect(place.descriptionBlocks.joined() == word)
     }
 
     @Test func `A single place is not as close as it could be, and nothing has no map`() throws {

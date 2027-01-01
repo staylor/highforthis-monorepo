@@ -500,7 +500,7 @@ private struct PlaceHeader: View {
         DetailHeader(eyebrow: Text(place.about()), title: place.title) {
             if let description = place.description {
                 // It's in English whatever language the app is in, and VoiceOver reads it in English.
-                Text(english(description))
+                Text(englishDescription(description))
             }
             if let address = place.address {
                 Text(address)
@@ -519,12 +519,12 @@ private struct PlaceHeader: View {
             }
         }
     }
+}
 
-    private func english(_ words: String) -> AttributedString {
-        var text = AttributedString(words)
-        text.languageIdentifier = "en"
-        return text
-    }
+private func englishDescription(_ words: String) -> AttributedString {
+    var text = AttributedString(words)
+    text.languageIdentifier = "en"
+    return text
 }
 
 #if os(tvOS)
@@ -537,13 +537,32 @@ struct PlaceDetail: View {
         Group {
             // The feed's own, so a refresh changes what's open.
             if let place = feed.items.first(where: { $0.id == id }) {
+                let blocks = place.descriptionBlocks
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 32) {
                         DetailIntro(hero: hero(of: place)) {
-                            // There's nothing here to press, so the words take focus, which also scrolls a long description.
-                            PlaceHeader(place: place)
-                                .focusableForReading()
-                                .accessibilityIdentifier("place-detail")
+                            Group {
+                                if blocks.count > 1 {
+                                    DetailHeader(eyebrow: Text(place.about()), title: place.title)
+                                } else {
+                                    PlaceHeader(place: place)
+                                }
+                            }
+                            .focusableForReading()
+                            .accessibilityIdentifier("place-detail")
+                        }
+                        if blocks.count > 1 {
+                            ForEach(blocks, id: \.startIndex) { block in
+                                Text(englishDescription(String(block)))
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .focusableForReading()
+                            }
+                            if let address = place.address {
+                                Text(address)
+                                    .foregroundStyle(.secondaryText)
+                                    .focusableForReading()
+                                    .accessibilityIdentifier("place-address")
+                            }
                         }
                     }
                     .padding(24)

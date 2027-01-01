@@ -46,47 +46,37 @@ struct PlacesMap: View {
 private struct PinnedMap: View {
     let places: [PlaceSummary]
     let size: CGSize
-    let open: ([PlaceSummary]) -> Void
+    let open: (([PlaceSummary]) -> Void)?
+    private let opening: MapCameraPosition
     @State private var position: MapCameraPosition
     @State private var scale: Double
     @State private var pins: [PlacePin] = []
 
-    init(places: [PlaceSummary], size: CGSize, open: @escaping ([PlaceSummary]) -> Void = { _ in }) {
+    init(places: [PlaceSummary], size: CGSize, open: (([PlaceSummary]) -> Void)? = nil) {
         self.places = places
         self.size = size
         self.open = open
-        let rect = Self.opening(places, size)
-        _position = State(initialValue: rect.map { .rect($0) } ?? .automatic)
+        let rect = PlacesMapLayout.opening(places, in: size, movable: open != nil)
+        opening = rect.map { .rect($0) } ?? .automatic
+        _position = State(initialValue: opening)
         _scale = State(initialValue: PlacesMapLayout.step((rect?.width ?? 0) / size.width))
     }
 
-    private static func opening(_ places: [PlaceSummary], _ size: CGSize) -> MKMapRect? {
-        PlacesMapLayout.rect(
-            showing: PlacesMapLayout.busiest(places.compactMap(\.coordinate)), in: size, marginScale: CGFloat.readable(1))
-    }
-
-    private var interactionModes: MapInteractionModes {
-        #if os(tvOS)
-        []
-        #else
-        [.pan, .zoom]
-        #endif
-    }
-
     var body: some View {
-        Map(position: $position, interactionModes: interactionModes) {
+        // A fixed map follows the current coordinates, even if the IDs didn't change.
+        Map(position: open == nil ? .constant(opening) : $position, interactionModes: open == nil ? [] : [.pan, .zoom]) {
             ForEach(pins) { pin in
                 Annotation(pin.places.count == 1 ? pin.places[0].title : "", coordinate: pin.coordinate, anchor: .center) {
-                    #if os(tvOS)
-                    PinMark(count: pin.places.count)
-                    #else
-                    Button {
-                        choose(pin)
-                    } label: {
+                    if let open {
+                        Button {
+                            choose(pin, open: open)
+                        } label: {
+                            PinMark(count: pin.places.count)
+                        }
+                        .buttonStyle(.plain)
+                    } else {
                         PinMark(count: pin.places.count)
                     }
-                    .buttonStyle(.plain)
-                    #endif
                 }
             }
         }
@@ -98,7 +88,7 @@ private struct PinnedMap: View {
         .onChange(of: places, initial: true) { groupPins() }
         .onChange(of: scale) { groupPins() }
         .onChange(of: places.map(\.id)) {
-            if let rect = Self.opening(places, size) {
+            if open != nil, let rect = opening.rect {
                 scale = PlacesMapLayout.step(rect.width / size.width)
                 withAnimation { position = .rect(rect) }
             }
@@ -109,7 +99,7 @@ private struct PinnedMap: View {
         pins = PlacesMapLayout.pins(places, scale: scale, spacing: CGFloat.readable(PlacesMapLayout.pinSpacing))
     }
 
-    private func choose(_ pin: PlacePin) {
+    private func choose(_ pin: PlacePin, open: ([PlaceSummary]) -> Void) {
         if let rect = PlacesMapLayout.rect(openingUp: pin, in: size, scale: scale) {
             withAnimation { position = .rect(rect) }
         } else {

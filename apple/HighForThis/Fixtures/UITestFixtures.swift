@@ -223,7 +223,12 @@ private nonisolated final class FixtureSession: ApolloURLSession {
     }
 
     private static func places(scenario: String) -> [[String: Any]] {
-        switch scenario {
+        if scenario == "longPlace" {
+            var result = places
+            result[0]["description"] = String(repeating: "Get the square slice. ", count: 150)
+            return result
+        }
+        return switch scenario {
         case "empty": []
         case "noBars": places.filter { $0["type"] as? String != "BAR" }
         default: places

@@ -39,6 +39,12 @@ nonisolated enum PlacesMapLayout {
         return busiest.map { coordinates[$0] }
     }
 
+    /// A map that can't be panned must include even a lone place far from the others.
+    static func opening(_ places: [PlaceSummary], in size: CGSize, movable: Bool) -> MKMapRect? {
+        let coordinates = places.compactMap(\.coordinate)
+        return rect(showing: movable ? busiest(coordinates) : coordinates, in: size, marginScale: CGFloat.readable(1))
+    }
+
     /// The part of the world that has all of the coordinates in a map of this size, no closer than `closest`.
     static func rect(
         showing coordinates: [CLLocationCoordinate2D], in size: CGSize, closest: Double = closestOpening, marginScale: Double = 1
