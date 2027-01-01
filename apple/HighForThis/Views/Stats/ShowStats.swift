@@ -119,14 +119,17 @@ private struct StatsLeaderboard: View {
     let subject: StatsSubject
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: .aroundLinks(8, onTV: 32)) {
             SectionHeading(subject == .artists ? .mostSeen : .mostVisited)
-            ForEach(board.leaders) { leader in
-                RouteLink(leader.entity.route) {
-                    StatsLeaderRow(leader: leader, most: board.most)
+            // On Apple TV, as far apart as the history's rows
+            VStack(alignment: .leading, spacing: .aroundLinks(8, onTV: 48)) {
+                ForEach(board.leaders) { leader in
+                    RouteLink(leader.entity.route) {
+                        StatsLeaderRow(leader: leader, most: board.most)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("stats-\(leader.entity.slug)")
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("stats-\(leader.entity.slug)")
             }
         }
     }
@@ -237,31 +240,37 @@ private struct StatsLineup: View {
     /// Half the space between two lines of names, which each name's link takes so that the smallest are easier to tap.
     private let linkPadding: CGFloat = 4
 
+    /// The space on either side of the star between two names
+    private let starSpacing: CGFloat = .aroundLinks(10, onTV: 40)
+
     var body: some View {
-        VStack(spacing: 20) {
+        VStack(spacing: .aroundLinks(20, onTV: 40)) {
             SectionHeading(subject == .artists ? .alsoOnTheBill : .everywhereElse)
             ForEach(tiers) { tier in
-                VStack(spacing: 12) {
+                VStack(spacing: .aroundLinks(12, onTV: 36)) {
                     StatsTierName(count: tier.count)
-                    FlowLayout(spacing: .readable(10), lineSpacing: 0) {
+                    FlowLayout(spacing: starSpacing, lineSpacing: .aroundLinks(0, onTV: 28), fillsLines: true) {
                         ForEach(tier.entities.enumerated(), id: \.element.id) { index, entity in
-                            HStack(spacing: .readable(10)) {
-                                if index > 0 {
-                                    Text(verbatim: "★")
-                                        .foregroundStyle(.tint)
-                                        .accessibilityHidden(true)
+                            LineItem {
+                                HStack(spacing: starSpacing) {
+                                    if index > 0 {
+                                        Text(verbatim: "★")
+                                            .foregroundStyle(.tint)
+                                            .accessibilityHidden(true)
+                                    }
+                                    RouteLink(entity.route) {
+                                        Text(entity.name)
+                                            .multilineTextAlignment(.center)
+                                            .padding(.vertical, linkPadding)
+                                            .contentShape(.rect)
+                                            // In capitals on the screen, but not to VoiceOver
+                                            .accessibilityLabel(entity.name)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityIdentifier("stats-\(entity.slug)")
                                 }
-                                RouteLink(entity.route) {
-                                    Text(entity.name)
-                                        .multilineTextAlignment(.center)
-                                        .padding(.vertical, linkPadding)
-                                        .contentShape(.rect)
-                                        // In capitals on the screen, but not to VoiceOver
-                                        .accessibilityLabel(entity.name)
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityIdentifier("stats-\(entity.slug)")
                             }
+                            .focusSectionOnTV()
                         }
                     }
                     .padding(.vertical, -linkPadding)
@@ -270,7 +279,7 @@ private struct StatsLineup: View {
                 }
             }
         }
-        .padding()
+        .padding(.aroundLinks(16, onTV: 40))
         .background(.fill.quinary, in: .rect(cornerRadius: 24))
     }
 }
