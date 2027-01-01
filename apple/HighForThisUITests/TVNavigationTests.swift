@@ -93,6 +93,24 @@ final class TVNavigationTests: XCTestCase {
     }
 
     @MainActor
+    func testALongPlaceDescriptionScrollsToItsAddressAndBack() {
+        let app = launch(scenario: "longPlace")
+        select("Places", in: app)
+        press(.down, untilFocusIsOn: app.buttons["view-all-places"], times: 4)
+        press(.down, untilFocusIsOn: app.buttons["cuisine-pizza"])
+        remote.press(.select)
+        press(.down, untilFocusIsOn: row("place-corner-pizza", in: app), times: 8)
+        remote.press(.select)
+        let detail = element("place-detail", in: app)
+        waitForFocus(on: detail)
+        let address = element("place-address", in: app)
+        press(.down, untilFocusIsOn: address, times: 18, interval: 0.65)
+        XCTAssertTrue(address.label.contains("1 Sample Street"))
+        XCTAssertLessThanOrEqual(address.frame.maxY, app.frame.maxY)
+        press(.up, untilFocusIsOn: detail, times: 18, interval: 0.65)
+    }
+
+    @MainActor
     func testStatsLinkToTheirArtistsAndVenues() {
         let app = launch()
         select("Stats", in: app)
@@ -387,13 +405,14 @@ final class TVNavigationTests: XCTestCase {
         _ button: XCUIRemote.Button,
         untilFocusIsOn element: XCUIElement,
         times: Int = 3,
+        interval: TimeInterval = 2,
         file: StaticString = #filePath,
         line: UInt = #line
     ) {
         XCTAssertTrue(element.waitForExistence(timeout: 10), "\(element) doesn't exist", file: file, line: line)
         for _ in 0..<times where !hasFocus(element) {
             remote.press(button)
-            _ = focusArrives(on: element, within: 2)
+            _ = focusArrives(on: element, within: interval)
         }
         XCTAssertTrue(hasFocus(element), "\(element) didn't get focus", file: file, line: line)
     }

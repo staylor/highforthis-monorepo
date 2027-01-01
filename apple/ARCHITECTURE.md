@@ -50,7 +50,7 @@ Results aren't in order of date, so a show's row has its whole date, where the s
 
 `PlacesMap` is SwiftUI's `Map`. That doesn't group pins that overlap, so `PlacesMapLayout` does as the camera moves, in steps so they don't regroup at every movement of a pinch. Places too close together to separate stay one pin, which opens a list of them. It also says where the map opens, as `boundsOf` in `shared/src/areas.ts` does for the website: around the place with the most others within 25 km. To VoiceOver the map is one label, and the rows are the way to the same places. A row and a pin open the same sheet, which has a solid background because the system's glass over a map leaves its words too little contrast.
 
-On Apple TV the map is beside the list instead of over it (`BesidePlacesMap`), since scrolling by focus would leave it behind, and its pins can't be chosen. The filters are rows, as a list's row takes focus as a whole, and a place opens on a screen of its own (`PlaceDetail`) rather than in a sheet.
+On Apple TV the map sits beside the list (`BesidePlacesMap`) so it stays in view as focus moves. The remote can't pan or choose pins, so the map frames every matching place and follows changes to their coordinates. The filters are rows, as a list's row takes focus as a whole. A place opens on its own screen (`PlaceDetail`), where the remote can move through a long description one passage at a time to reach the address.
 
 ## Stats
 

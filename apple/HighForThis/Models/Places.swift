@@ -79,6 +79,26 @@ nonisolated struct PlaceSummary: FeedItem, Identifiable, Equatable {
         case .neighborhood: neighborhood
         }
     }
+
+    /// The remote scrolls from one focus target to the next. Keep even a single long paragraph
+    /// in short passages that fit comfortably on screen, breaking at spaces where possible.
+    var descriptionBlocks: [Substring] {
+        guard let description else { return [] }
+        var blocks: [Substring] = []
+        for line in description.split(whereSeparator: \.isNewline) {
+            guard let first = line.firstIndex(where: { !$0.isWhitespace }),
+                let last = line.lastIndex(where: { !$0.isWhitespace })
+            else { continue }
+            var rest = line[first...last]
+            while let end = rest.index(rest.startIndex, offsetBy: 320, limitedBy: rest.endIndex), end < rest.endIndex {
+                let cut = rest[...end].lastIndex(where: \.isWhitespace) ?? end
+                blocks.append(rest[..<cut])
+                rest = rest[cut...].drop(while: \.isWhitespace)
+            }
+            if !rest.isEmpty { blocks.append(rest) }
+        }
+        return blocks
+    }
 }
 
 nonisolated extension PlaceSummary {

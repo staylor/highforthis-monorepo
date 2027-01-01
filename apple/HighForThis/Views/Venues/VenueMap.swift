@@ -28,9 +28,10 @@ struct VenueMap: View {
     #if !os(watchOS)
     private var map: some View {
         Map(
-            initialPosition: .region(
-                MKCoordinateRegion(center: coordinate, span: MKCoordinateSpan(latitudeDelta: 0.005, longitudeDelta: 0.005))
-            ),
+            position: .constant(
+                .region(
+                    MKCoordinateRegion(center: coordinate, span: MKCoordinateSpan(latitudeDelta: 0.005, longitudeDelta: 0.005))
+                )),
             interactionModes: []
         ) {
             Marker(name, systemImage: systemImage, coordinate: coordinate)
