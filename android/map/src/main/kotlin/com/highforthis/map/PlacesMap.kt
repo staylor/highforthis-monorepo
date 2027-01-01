@@ -78,6 +78,7 @@ import org.maplibre.geojson.Point
 fun PlacesMap(
     places: List<Establishment>,
     credits: @Composable () -> Unit,
+    failureMessage: String,
     modifier: Modifier = Modifier,
     height: Dp? = null,
     onOpenPlaces: ((List<Establishment>) -> Unit)? = null,
@@ -85,13 +86,18 @@ fun PlacesMap(
     retryKey: Any? = null,
 ) {
     val located = remember(places) { places.filter { it.point != null } }
-    val bounds = remember(located) { MapBounds.around(located.mapNotNull { it.point }) } ?: return
+    val isStill = onOpenPlaces == null
+    val bounds =
+        remember(located, isStill) {
+            val points = located.mapNotNull { it.point }
+            if (isStill) MapBounds.enclosing(points) else MapBounds.around(points)
+        } ?: return
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     var failed by remember(dark, retryKey) { mutableStateOf(false) }
 
     if (failed) {
         Text(
-            text = stringResource(R.string.places_map_failed),
+            text = failureMessage,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = modifier.testTag("places-map-failed"),
@@ -142,10 +148,10 @@ private fun MapPins(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val label = stringResource(R.string.places_map)
     val ids = remember(places) { places.map { it.id } }
+    val isStill = onOpenPlaces == null
 
     // Where the reader left the map, for when the screen comes back. Other places start somewhere else.
     var left by rememberSaveable(ids) { mutableStateOf<CameraPosition?>(null) }
-    val isStill = onOpenPlaces == null
     val map = remember(context, lifecycle, isStill) { PinnedMap(context, left ?: start.toPosition(), isStill) }
 
     SideEffect {
@@ -181,7 +187,7 @@ private fun MapCamera.toPosition(): CameraPosition =
 private class PinnedMap(
     context: Context,
     start: CameraPosition,
-    isStill: Boolean,
+    private val isStill: Boolean,
 ) : LifecycleEventObserver,
     ComponentCallbacks2 {
     var onOpen: (Set<String>) -> Unit = {}
@@ -195,6 +201,7 @@ private class PinnedMap(
     private var dark: Boolean? = null
     private var shownPlaces: List<Establishment>? = null
     private var shownIds: List<String>? = null
+    private var lastCamera = start
     private var pendingCamera: CameraPosition? = null
     private var pins = FeatureCollection.fromFeatures(emptyList())
     private var isStarted = false
@@ -230,8 +237,10 @@ private class PinnedMap(
                 ready.moveCamera(CameraUpdateFactory.newCameraPosition(it))
                 pendingCamera = null
             }
-            if (!isStill) ready.addOnMapClickListener(::open)
-            ready.addOnCameraIdleListener { if (!isClosed) onMove(ready.cameraPosition) }
+            if (!isStill) {
+                ready.addOnMapClickListener(::open)
+                ready.addOnCameraIdleListener { if (!isClosed) onMove(ready.cameraPosition) }
+            }
             loadStyle()
         }
     }
@@ -242,14 +251,23 @@ private class PinnedMap(
         loadStyle()
     }
 
-    /** Shows [places], moving the camera to [from] when the set of shown place IDs changes. */
+    /** A fixed map follows its bounds. On a movable map, keep the reader’s camera until the list changes. */
     fun show(
         places: List<Establishment>,
         ids: List<String>,
         from: CameraPosition,
     ) {
+        val move = if (isStill) lastCamera != from else shownIds != null && shownIds != ids
+        if (move) {
+            lastCamera = from
+            val ready = map
+            if (ready != null) {
+                ready.moveCamera(CameraUpdateFactory.newCameraPosition(from))
+            } else {
+                pendingCamera = from
+            }
+        }
         if (shownPlaces == places) return
-        val idsChanged = shownIds != null && shownIds != ids
         shownPlaces = places
         shownIds = ids
         pins =
@@ -264,14 +282,6 @@ private class PinnedMap(
                 },
             )
         style?.getSourceAs<GeoJsonSource>(SOURCE)?.setGeoJson(pins)
-        if (idsChanged) {
-            val ready = map
-            if (ready != null) {
-                ready.moveCamera(CameraUpdateFactory.newCameraPosition(from))
-            } else {
-                pendingCamera = from
-            }
-        }
     }
 
     private fun loadStyle() {

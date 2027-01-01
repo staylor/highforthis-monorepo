@@ -58,6 +58,8 @@ object UITestFixtures {
     private var audioCacheDir: File? = null
 
     const val SCENARIO_NORMAL = "normal"
+    const val SCENARIO_LONG_PLACE = "longPlace"
+    const val SCENARIO_PLACE_MOVES = "placeMoves"
     const val SCENARIO_EMPTY = "empty"
     const val SCENARIO_EMPTY_YEAR = "emptyYear"
     const val SCENARIO_FAIL_ONCE = "failOnce"
@@ -215,7 +217,7 @@ private class FixtureInterceptor(
                 }
             } else {
                 buildJsonObject {
-                    put("data", buildData(operation, variables, scenario))
+                    put("data", buildData(operation, variables, scenario, attempt))
                 }
             }
 
@@ -234,6 +236,7 @@ private class FixtureInterceptor(
         operation: String,
         variables: JsonObject,
         scenario: String,
+        attempt: Int,
     ): JsonObject {
         val after = (variables["after"] as? JsonPrimitive)?.takeIf { it.isString }?.content
         val requestedYear = (variables["year"] as? JsonPrimitive)?.intOrNull
@@ -318,7 +321,8 @@ private class FixtureInterceptor(
                 }
 
                 "Places" -> {
-                    val places = if (scenario == UITestFixtures.SCENARIO_EMPTY) emptyList() else placesJson()
+                    val moved = scenario == UITestFixtures.SCENARIO_PLACE_MOVES && attempt > 1
+                    val places = if (scenario == UITestFixtures.SCENARIO_EMPTY) emptyList() else placesJson(moved)
                     put("establishments", connectionJson("Establishment", places, after = after, pageSize = 4))
                 }
 
@@ -425,7 +429,7 @@ private class FixtureInterceptor(
      * Four places in one city, the last without anything but its name, and one far from the others. Two pages of them,
      * which the app loads together.
      */
-    private fun placesJson(): List<JsonObject> {
+    private fun placesJson(moved: Boolean): List<JsonObject> {
         fun term(
             type: String,
             name: String?,
@@ -457,9 +461,17 @@ private class FixtureInterceptor(
                 put("title", title)
                 put("type", type)
                 put("city", coordinates?.let { "Brooklyn" })
-                put("streetAddress", coordinates?.let { "123 Dinner Street" })
-                put("address", coordinates?.let { "123 Dinner Street\nBrooklyn, NY 11211" })
-                put("description", if (details) "Get the square slice." else null)
+                val street = if (details && moved) "99 New Street" else "123 Dinner Street"
+                put("streetAddress", coordinates?.let { street })
+                put("address", coordinates?.let { "$street\nBrooklyn, NY 11211" })
+                put(
+                    "description",
+                    when {
+                        !details -> null
+                        scenario == UITestFixtures.SCENARIO_LONG_PLACE -> "Get the square slice. ".repeat(150)
+                        else -> "Get the square slice."
+                    },
+                )
                 put("website", if (details) "https://example.com/pizza" else null)
                 put(
                     "coordinates",
@@ -479,7 +491,13 @@ private class FixtureInterceptor(
         }
 
         return listOf(
-            place("Corner Pizza", cuisine = "Pizza", neighborhood = "Williamsburg", coordinates = 40.715 to -73.958, details = true),
+            place(
+                "Corner Pizza",
+                cuisine = "Pizza",
+                neighborhood = "Williamsburg",
+                coordinates = (if (moved) 40.775 else 40.715) to -73.958,
+                details = true,
+            ),
             place("Far Diner", cuisine = "American", coordinates = 34.052 to -118.244),
             place("Night Bar", type = "BAR", neighborhood = "Williamsburg", coordinates = 40.715 to -73.958),
             place("Noodle Room", cuisine = "Thai", neighborhood = "Williamsburg", coordinates = 40.715 to -73.958),

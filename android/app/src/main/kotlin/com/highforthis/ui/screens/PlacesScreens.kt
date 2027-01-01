@@ -326,6 +326,7 @@ private fun ListWithMap(
             PlacesMap(
                 places = places,
                 credits = { MapCredits() },
+                failureMessage = stringResource(R.string.places_map_failed),
                 height = mapHeight(),
                 onOpenPlaces = onOpenPlaces,
                 retryKey = retryKey,

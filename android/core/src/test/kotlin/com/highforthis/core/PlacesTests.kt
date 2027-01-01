@@ -231,12 +231,14 @@ class PlacesTests {
     }
 
     @Test
-    fun aFarPlaceDoesNotZoomTheMapOut() {
+    fun onlyAMovableMapCanLeaveADistantPlaceOutOfView() {
         val city = listOf(MapPoint(40.70, -73.95), MapPoint(40.75, -73.98), MapPoint(40.72, -73.90))
         val losAngeles = MapPoint(34.05, -118.25)
         val expected = MapBounds(west = -73.98, south = 40.70, east = -73.90, north = 40.75)
         assertEquals(expected, MapBounds.around(listOf(losAngeles) + city))
         assertNull(MapBounds.around(emptyList()))
+        assertEquals(expected.copy(west = -118.25, south = 34.05), MapBounds.enclosing(listOf(losAngeles) + city))
+        assertNull(MapBounds.enclosing(emptyList()))
     }
 
     @Test

@@ -3,4 +3,5 @@
 <resources>
     <string name="osm_attribution">© OpenStreetMap contributors\nopenstreetmap.org/copyright</string>
     <string name="open_map_tiles" translatable="false">© OpenMapTiles.org</string>
+    <string name="places_map_failed">The map couldn\'t load.</string>
 </resources>

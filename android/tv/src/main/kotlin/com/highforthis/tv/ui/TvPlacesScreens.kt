@@ -1,5 +1,6 @@
 package com.highforthis.tv.ui
 
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,20 +16,27 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -47,7 +55,6 @@ import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.Text
 import com.highforthis.core.R
 import com.highforthis.core.api.PlacesState
-import com.highforthis.core.api.Unfiltered
 import com.highforthis.core.model.Establishment
 import com.highforthis.core.model.LocaleFormats
 import com.highforthis.core.model.PlaceFilters
@@ -62,6 +69,7 @@ import com.highforthis.core.model.matching
 import com.highforthis.core.model.ofKind
 import com.highforthis.core.model.termCounts
 import com.highforthis.map.PlacesMap
+import kotlinx.coroutines.launch
 
 /** As close as the map of a single place is: the streets around it. */
 private const val PLACE_ZOOM = 15.0
@@ -71,6 +79,7 @@ private const val PLACE_ZOOM = 15.0
 fun TvPlacesScreen(
     state: PlacesState,
     freshnessGeneration: Int,
+    onRetry: () -> Unit,
     onNavigate: (TvRoute) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -81,6 +90,7 @@ fun TvPlacesScreen(
     TvLoadedPlaces(
         state = state,
         freshnessGeneration = freshnessGeneration,
+        onRetry = onRetry,
         select = { it },
         modifier = modifier,
     ) { all, retryKey ->
@@ -138,6 +148,7 @@ fun TvPlaceListScreen(
     kind: PlaceKind,
     initialFilters: PlaceFilters,
     freshnessGeneration: Int,
+    onRetry: () -> Unit,
     onNavigate: (TvRoute) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -155,6 +166,7 @@ fun TvPlaceListScreen(
     TvLoadedPlaces(
         state = state,
         freshnessGeneration = freshnessGeneration,
+        onRetry = onRetry,
         select = { it },
         modifier = modifier,
         takesFocus = true,
@@ -234,56 +246,74 @@ fun TvPlaceDetailScreen(
     state: PlacesState,
     placeId: String,
     freshnessGeneration: Int,
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val listState = rememberLazyListState()
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
     val focus = rememberTvScreenFocus(start = "intro")
     TvLoadedPlaces(
         state = state,
         freshnessGeneration = freshnessGeneration,
+        onRetry = onRetry,
         select = { places -> places.firstOrNull { it.id == placeId } },
         modifier = modifier,
         takesFocus = true,
     ) { place, retryKey ->
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize().tvFocusList(focus),
-            contentPadding = PaddingValues(horizontal = 48.dp, vertical = 24.dp),
+        // There is no next focus target to scroll a long description into view. Page through
+        // it with some overlap, leaving Up at the top free to reach a retry banner.
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .tvFocusList(focus)
+                    .onPreviewKeyEvent { event ->
+                        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        val page = scroll.viewportSize * 0.75f
+                        val distance =
+                            when {
+                                event.key == Key.DirectionDown && scroll.canScrollForward -> page
+                                event.key == Key.DirectionUp && scroll.canScrollBackward -> -page
+                                else -> return@onPreviewKeyEvent false
+                            }
+                        scope.launch { scroll.animateScrollBy(distance) }
+                        true
+                    }.verticalScroll(scroll)
+                    .padding(horizontal = 48.dp, vertical = 24.dp),
         ) {
-            item(key = "intro") {
-                TvFocusableReadingBlock(modifier = Modifier.tvFocusRow(focus, "intro").testTag("place-detail")) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(28.dp),
-                        verticalAlignment = Alignment.Top,
-                    ) {
-                        PlacesMap(
-                            places = remember(place) { listOf(place) },
-                            credits = { TvMapCredits() },
-                            modifier = Modifier.width(280.dp),
-                            height = 280.dp,
-                            maxZoom = PLACE_ZOOM,
-                            retryKey = retryKey,
-                        )
-                        TvDetailHeader(
-                            eyebrow = place.about(),
-                            title = place.title,
-                            modifier = Modifier.weight(1f),
-                            details = {
-                                place.description?.let {
-                                    // It's in English whatever language the app is in, and read out in it.
-                                    Text(
-                                        text = it,
-                                        fontSize = 18.sp,
-                                        style = LocalTextStyle.current.copy(localeList = LocaleList("en")),
-                                    )
-                                }
-                                place.address?.let {
-                                    Text(text = it, fontSize = 18.sp, color = TvColors.OnSurfaceVariant)
-                                }
-                            },
-                        )
-                    }
+            TvFocusableReadingBlock(modifier = Modifier.tvFocusRow(focus, "intro").testTag("place-detail")) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(28.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    PlacesMap(
+                        places = remember(place) { listOf(place) },
+                        credits = { TvMapCredits() },
+                        failureMessage = stringResource(R.string.places_map_failed),
+                        modifier = Modifier.width(280.dp),
+                        height = 280.dp,
+                        maxZoom = PLACE_ZOOM,
+                        retryKey = retryKey,
+                    )
+                    TvDetailHeader(
+                        eyebrow = place.about(),
+                        title = place.title,
+                        modifier = Modifier.weight(1f),
+                        details = {
+                            place.description?.let {
+                                // It's in English whatever language the app is in, and read out in it.
+                                Text(
+                                    text = it,
+                                    fontSize = 18.sp,
+                                    style = LocalTextStyle.current.copy(localeList = LocaleList("en")),
+                                )
+                            }
+                            place.address?.let {
+                                Text(text = it, fontSize = 18.sp, color = TvColors.OnSurfaceVariant)
+                            }
+                        },
+                    )
                 }
             }
         }
@@ -295,6 +325,7 @@ fun TvPlaceDetailScreen(
 private fun <Value : Any> TvLoadedPlaces(
     state: PlacesState,
     freshnessGeneration: Int,
+    onRetry: () -> Unit,
     select: (List<Establishment>) -> Value?,
     modifier: Modifier = Modifier,
     takesFocus: Boolean = false,
@@ -302,9 +333,6 @@ private fun <Value : Any> TvLoadedPlaces(
 ) {
     val snapshot by state.state.collectAsStateWithLifecycle()
     var mapRetries by remember { mutableIntStateOf(0) }
-    LaunchedEffect(state, freshnessGeneration) {
-        state.load(Unfiltered, generation = freshnessGeneration)
-    }
     TvLoadedScreen(
         value = snapshot.data?.let(select),
         isLoaded = snapshot.data != null,
@@ -312,7 +340,7 @@ private fun <Value : Any> TvLoadedPlaces(
         error = snapshot.error,
         onRetry = {
             mapRetries++
-            state.load(Unfiltered, refresh = true)
+            onRetry()
         },
         modifier = modifier,
         takesFocus = takesFocus,
@@ -348,6 +376,7 @@ private fun TvListBesideMap(
                 PlacesMap(
                     places = places,
                     credits = { TvMapCredits() },
+                    failureMessage = stringResource(R.string.places_map_failed),
                     modifier = Modifier.fillMaxSize(),
                     retryKey = retryKey,
                 )
