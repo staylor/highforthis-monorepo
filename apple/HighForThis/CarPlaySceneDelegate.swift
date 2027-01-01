@@ -41,6 +41,8 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     /// The rows in the shows list that are waiting for each picture.
     private var rowsAwaitingArtwork: [URL: [CPListItem]] = [:]
     private var artworkResend: Task<Void, Never>?
+    /// The pictures of the places' rows by their emoji, kept while CarPlay is connected.
+    private var placePictures: [String: UIImage] = [:]
 
     func templateApplicationScene(
         _ templateApplicationScene: CPTemplateApplicationScene,
@@ -104,6 +106,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         artworkResend = nil
         // The next car's screen may have another scale, so its rows start again with pictures drawn for it.
         showRows = [:]
+        placePictures = [:]
     }
 
     func sessionConfiguration(
@@ -442,7 +445,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     private func show(_ places: [PlaceSummary], from start: Int, sharing shared: PlaceTermKind?, in list: CPListTemplate) {
         let page = places.carPage(from: start, limit: CPListTemplate.maximumItemCount)
         var items = page.places.map { place in
-            let item = CPListItem(text: place.title, detailText: place.about(leavingOut: shared))
+            let item = CPListItem(text: place.title, detailText: place.about(leavingOut: shared), image: picture(for: place))
             if let directions = place.directionsURL {
                 item.handler = { [weak self] _, completion in
                     guard let self else { return completion() }
@@ -467,6 +470,16 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         }
         list.updateSections(items.isEmpty ? [] : [CPListSection(items: items)])
         list.emptyViewTitleVariants = [String(inAppLanguage: .noPlaces)]
+    }
+
+    /// The picture for a place's cuisine, or for a bar, drawn once for the car's screen.
+    private func picture(for place: PlaceSummary) -> UIImage? {
+        let emoji = place.emoji
+        if let picture = placePictures[emoji] { return picture }
+        guard let traits = interfaceController?.carTraitCollection else { return nil }
+        let picture = CarPlayArtwork.emoji(emoji, size: CPListItem.maximumImageSize, traits: traits)
+        placePictures[emoji] = picture
+        return picture
     }
 
     // MARK: - Pagination
