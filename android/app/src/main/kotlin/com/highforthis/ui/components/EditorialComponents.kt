@@ -62,6 +62,7 @@ import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -364,6 +365,25 @@ fun ArtistAvatar(
         } else {
             AvatarFallback(fallbackText, size)
         }
+    }
+}
+
+/** What a place serves, in the circle that an artist's picture has elsewhere. Its words say the same to a screen reader. */
+@Composable
+fun EmojiPicture(
+    emoji: String,
+    size: Dp,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier =
+            modifier
+                .size(size)
+                .background(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = CircleShape)
+                .clearAndSetSemantics {},
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text = emoji, fontSize = with(LocalDensity.current) { (size * 0.5f).toSp() }, maxLines = 1)
     }
 }
 

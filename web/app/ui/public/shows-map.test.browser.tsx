@@ -289,6 +289,7 @@ describe('ShowsMap', () => {
           {
             id: 'tavern',
             name: 'Tavern',
+            emoji: '🍸',
             place: 'Bar · Red Hook',
             latitude: 40.7,
             longitude: -73.9,
@@ -314,7 +315,7 @@ describe('ShowsMap', () => {
     assert.deepEqual(
       Array.from(card.querySelectorAll('p'), (line) => [line.textContent, line.lang]),
       [
-        ['Tavern', ''],
+        ['🍸 Tavern', ''],
         ['Bar · Red Hook', ''],
         ['Cash only.\n<b>No</b> phones.', 'en'],
         ['253 Conover St\nBrooklyn, NY 11231', ''],

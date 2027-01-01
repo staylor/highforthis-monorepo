@@ -27,6 +27,8 @@ const resolverMappers = {
   ArtistConnection: connection('ArtistSource'),
   AudioUpload: mediaUpload,
   CodeNode: editorNode,
+  Cuisine: server('resolvers/Establishment', 'CuisineSource'),
+  CuisineConnection: connection('CuisineSource'),
   EditorNode: editorNode,
   ElementNode: editorNode,
   ElementNodeType: editorNode,

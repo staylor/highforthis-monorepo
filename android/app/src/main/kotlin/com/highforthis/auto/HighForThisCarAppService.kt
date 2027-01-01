@@ -77,6 +77,7 @@ internal class CarHomeScreen(
     private val showsFeed = Feeds.shows(client)
     private val podcastsFeed = Feeds.podcasts(client)
     private val allPlaces = placesState(client)
+    private val pictures = EmojiIcons(carContext)
 
     private var activeTabId: String = TAB_SHOWS
     private var episodeLoadJob: Job? = null
@@ -390,7 +391,7 @@ internal class CarHomeScreen(
             if (counts.isEmpty()) continue
             val list = ItemList.Builder()
             for ((term, count) in counts) {
-                list.addItem(
+                val row =
                     Row
                         .Builder()
                         .setTitle(term.name)
@@ -398,8 +399,9 @@ internal class CarHomeScreen(
                         .setBrowsable(true)
                         .setOnClickListener {
                             openPlaces(term.name, kind, PlaceFilters().with(kind, term.slug))
-                        }.build(),
-                )
+                        }
+                term.emoji?.let { row.setImage(pictures[it], Row.IMAGE_TYPE_SMALL) }
+                list.addItem(row.build())
             }
             builder.addSectionedList(SectionedItemList.create(list.build(), carContext.getString(heading)))
         }

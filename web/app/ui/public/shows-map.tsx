@@ -23,6 +23,8 @@ export interface MapVenue {
   id: string;
   name: string;
   href?: string;
+  /** What a place serves, before its name on its card */
+  emoji?: string;
   place: string;
   latitude: number;
   longitude: number;
@@ -113,7 +115,7 @@ function placeDetails(
 
 /** What a venue's pin opens: its name, where it is, and its shows or a place's details */
 function venueCard(
-  { name, href, place, shows, about }: MapVenue,
+  { name, href, emoji, place, shows, about }: MapVenue,
   options: { descriptionLang?: string; openInMaps?: string; website?: string }
 ) {
   const card = document.createElement('div');
@@ -124,7 +126,14 @@ function venueCard(
     card.setAttribute('role', 'group');
     card.setAttribute('aria-label', name);
   }
-  card.append(paragraph(href ? link(href, name) : name), paragraph(place));
+  const title = paragraph(href ? link(href, name) : name);
+  if (emoji) {
+    const picture = document.createElement('span');
+    picture.ariaHidden = 'true';
+    picture.textContent = `${emoji} `;
+    title.prepend(picture);
+  }
+  card.append(title, paragraph(place));
   if (about) card.append(...placeDetails(about, name, options));
   if (!shows) return card;
   const list = document.createElement('ul');

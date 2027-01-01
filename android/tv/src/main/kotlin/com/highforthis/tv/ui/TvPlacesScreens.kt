@@ -296,24 +296,26 @@ fun TvPlaceDetailScreen(
                         maxZoom = PLACE_ZOOM,
                         retryKey = retryKey,
                     )
-                    TvDetailHeader(
-                        eyebrow = place.about(),
-                        title = place.title,
-                        modifier = Modifier.weight(1f),
-                        details = {
-                            place.description?.let {
-                                // It's in English whatever language the app is in, and read out in it.
-                                Text(
-                                    text = it,
-                                    fontSize = 18.sp,
-                                    style = LocalTextStyle.current.copy(localeList = LocaleList("en")),
-                                )
-                            }
-                            place.address?.let {
-                                Text(text = it, fontSize = 18.sp, color = TvColors.OnSurfaceVariant)
-                            }
-                        },
-                    )
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        TvEmojiPicture(emoji = place.emoji, size = 64.dp)
+                        TvDetailHeader(
+                            eyebrow = place.about(),
+                            title = place.title,
+                            details = {
+                                place.description?.let {
+                                    // It's in English whatever language the app is in, and read out in it.
+                                    Text(
+                                        text = it,
+                                        fontSize = 18.sp,
+                                        style = LocalTextStyle.current.copy(localeList = LocaleList("en")),
+                                    )
+                                }
+                                place.address?.let {
+                                    Text(text = it, fontSize = 18.sp, color = TvColors.OnSurfaceVariant)
+                                }
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -471,7 +473,7 @@ private fun TvPlaceTerms(
                             .testTag(key)
                             .semantics { contentDescription = spoken },
                 ) {
-                    Text(text = "${term.name} ${numbers.format(count)}")
+                    Text(text = listOfNotNull(term.emoji, term.name, numbers.format(count)).joinToString(" "))
                 }
             }
         }
@@ -520,11 +522,19 @@ private fun LazyListScope.placeRows(
             },
             modifier = Modifier.tvFocusRow(focus, key).testTag("place-${place.slug}"),
         ) {
-            TvRowWords(
-                title = place.title,
-                eyebrow = place.about(),
-                detail = place.address?.lines()?.joinToString(", "),
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                TvEmojiPicture(emoji = place.emoji, size = 54.dp)
+                TvRowWords(
+                    title = place.title,
+                    modifier = Modifier.weight(1f),
+                    eyebrow = place.about(),
+                    detail = place.address?.lines()?.joinToString(", "),
+                )
+            }
         }
     }
 }

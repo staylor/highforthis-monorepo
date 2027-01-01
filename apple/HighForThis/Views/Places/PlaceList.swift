@@ -140,6 +140,7 @@ private struct PlaceTerms: View {
                 ForEach(terms, id: \.term) { item in
                     RouteLink(.places(places, PlaceFilters().with(kind, item.term.slug))) {
                         HStack(spacing: 6) {
+                            if let emoji = item.term.emoji { Text(verbatim: emoji) }
                             Text(item.term.name)
                             Text(item.count, format: .number.locale(AppLanguage.locale))
                                 #if !os(tvOS)
@@ -392,13 +393,37 @@ private struct PlaceLink: View {
     }
 }
 
+/// What a place serves, before its words. At accessibility text sizes the picture goes above them, as an artist's does.
 private struct PlaceLabel: View {
     let place: PlaceSummary
+    @ScaledMetric(relativeTo: .body) private var scaledPictureSize: CGFloat = .readable(44)
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        RowLabel(eyebrow: Text(place.about()), title: place.title, detail: place.singleLineAddress)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(.rect)
+        let layout =
+            dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: .readable(12)))
+        layout {
+            // It grows with the text, but not so much that it crowds the list.
+            EmojiPicture(emoji: place.emoji, size: min(scaledPictureSize, .readable(72)))
+            RowLabel(eyebrow: Text(place.about()), title: place.title, detail: place.singleLineAddress)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(.rect)
+    }
+}
+
+/// An emoji in the circle that an artist's picture has elsewhere. The words beside it say the same to VoiceOver.
+private struct EmojiPicture: View {
+    let emoji: String
+    let size: CGFloat
+
+    var body: some View {
+        Text(verbatim: emoji)
+            .font(.system(size: size * 0.5))
+            .frame(width: size, height: size)
+            .background(.fill.secondary, in: .circle)
+            .accessibilityHidden(true)
     }
 }
 
@@ -492,12 +517,25 @@ struct PlaceSheet: View {
 }
 #endif
 
+/// A place's picture and name, over its details.
+private struct PlaceTitle<Details: View>: View {
+    let place: PlaceSummary
+    @ViewBuilder let details: Details
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            EmojiPicture(emoji: place.emoji, size: .readable(64))
+            DetailHeader(eyebrow: Text(place.about()), title: place.title) { details }
+        }
+    }
+}
+
 /// A place's name, and all there is to say about it.
 private struct PlaceHeader: View {
     let place: PlaceSummary
 
     var body: some View {
-        DetailHeader(eyebrow: Text(place.about()), title: place.title) {
+        PlaceTitle(place: place) {
             if let description = place.description {
                 // It's in English whatever language the app is in, and VoiceOver reads it in English.
                 Text(englishDescription(description))
@@ -543,7 +581,7 @@ struct PlaceDetail: View {
                         DetailIntro(hero: hero(of: place)) {
                             Group {
                                 if blocks.count > 1 {
-                                    DetailHeader(eyebrow: Text(place.about()), title: place.title)
+                                    PlaceTitle(place: place) { EmptyView() }
                                 } else {
                                     PlaceHeader(place: place)
                                 }

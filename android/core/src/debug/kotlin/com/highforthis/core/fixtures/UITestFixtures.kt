@@ -430,6 +430,8 @@ private class FixtureInterceptor(
      * which the app loads together.
      */
     private fun placesJson(moved: Boolean): List<JsonObject> {
+        val emoji = mapOf("American" to "🍗", "Pizza" to "🍕", "Thai" to "🍜")
+
         fun term(
             type: String,
             name: String?,
@@ -442,6 +444,7 @@ private class FixtureInterceptor(
                     put("id", name.lowercase())
                     put("name", name)
                     put("slug", name.lowercase())
+                    if (type == "Cuisine") put("emoji", emoji.getValue(name))
                 }
             }
 
@@ -485,6 +488,7 @@ private class FixtureInterceptor(
                         }
                     },
                 )
+                put("emoji", cuisine?.let(emoji::getValue) ?: "🍸")
                 put("cuisine", term("Cuisine", cuisine))
                 put("neighborhood", term("Neighborhood", neighborhood))
             }

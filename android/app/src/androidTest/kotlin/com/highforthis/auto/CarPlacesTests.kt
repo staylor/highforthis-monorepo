@@ -26,6 +26,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -73,6 +74,7 @@ class CarPlacesTests {
                     .flatMap { it.itemList.items }
                     .filterIsInstance<Row>()
                     .single { it.title.toString() == "Bushwick" }
+            assertNull(bushwick.image)
             bushwick.tap()
             bushwick.tap()
             assertEquals(2, stack.stackSize)

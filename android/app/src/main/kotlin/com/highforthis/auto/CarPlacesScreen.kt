@@ -4,7 +4,6 @@ import androidx.activity.OnBackPressedCallback
 import androidx.car.app.CarContext
 import androidx.car.app.Screen
 import androidx.car.app.model.Action
-import androidx.car.app.model.CarIcon
 import androidx.car.app.model.ItemList
 import androidx.car.app.model.Row
 import androidx.car.app.model.SearchTemplate
@@ -50,9 +49,7 @@ internal class CarPlacesScreen(
     private var isTurning = false
     private var turn: Job? = null
     private val previous = ArrayDeque<Page>()
-
-    /** What the places serve, by emoji, each drawn once. */
-    private val pictures = mutableMapOf<String, CarIcon>()
+    private val pictures = EmojiIcons(carContext)
     private val back =
         object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() {
@@ -159,7 +156,7 @@ internal class CarPlacesScreen(
                         .Builder()
                         .setTitle(place.title)
                         .addText(place.about())
-                        .setImage(pictures.getOrPut(place.emoji) { carContext.emojiIcon(place.emoji) }, Row.IMAGE_TYPE_SMALL)
+                        .setImage(pictures[place.emoji], Row.IMAGE_TYPE_SMALL)
                 place.drivingDirectionsUri?.let { uri ->
                     row.setOnClickListener {
                         // The host can deliver a tap on the old row while it's replacing the results.

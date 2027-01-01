@@ -7,10 +7,11 @@ nonisolated enum PlaceKind: String, CaseIterable, Hashable, Sendable {
     case all, eats, drinks
 }
 
-/// A cuisine or a neighborhood.
+/// A cuisine, which has an emoji, or a neighborhood.
 nonisolated struct PlaceTerm: Hashable, Sendable {
     let slug: String
     let name: String
+    var emoji: String?
 }
 
 /// What the places can be narrowed by.
@@ -29,6 +30,8 @@ nonisolated struct PlaceSummary: FeedItem, Identifiable, Equatable {
     let slug: String
     let title: String
     let isBar: Bool
+    /// For what it serves: a dish of its cuisine, or a drink for a bar. The site has a plate for any other.
+    var emoji = "🍽️"
     var address: String?
     var hasStreetAddress = false
     var description: String?
@@ -102,65 +105,20 @@ nonisolated struct PlaceSummary: FeedItem, Identifiable, Equatable {
 }
 
 nonisolated extension PlaceSummary {
-    /// The emoji for what it serves: a drink for a bar, a dish for a restaurant's cuisine, or a plate for a cuisine
-    /// that has none here, as one newly added in the admin.
-    var emoji: String {
-        if isBar { return "🍸" }
-        return switch cuisine?.slug {
-        case "african", "hungarian", "irish", "korean": "🍲"
-        case "american", "chicken", "fried-chicken", "soul-food", "southern", "wings": "🍗"
-        case "argentinian", "brazilian", "steakhouse": "🥩"
-        case "asian", "asian-fusion", "pan-asian": "🥢"
-        case "austrian", "german": "🥨"
-        case "bagels": "🥯"
-        case "bakery": "🍞"
-        case "bangladeshi", "indian", "nepalese", "pakistani", "sri-lankan": "🍛"
-        case "barbecue", "bbq": "🍖"
-        case "breakfast", "brunch", "diner": "🥞"
-        case "british", "fish-and-chips", "peruvian", "portuguese", "scandinavian": "🐟"
-        case "burgers": "🍔"
-        case "cafe", "coffee": "☕"
-        case "cajun", "creole": "🦐"
-        case "cantonese", "chinese", "sichuan", "szechuan", "taiwanese": "🥡"
-        case "caribbean", "jamaican", "trinidadian": "🥥"
-        case "colombian", "ethiopian", "salvadoran", "venezuelan": "🫓"
-        case "cuban", "deli", "delicatessen", "sandwiches": "🥪"
-        case "dessert", "desserts": "🍰"
-        case "dim-sum", "dumplings", "georgian", "polish", "russian", "tibetan", "ukrainian": "🥟"
-        case "dominican", "filipino", "hawaiian", "indonesian", "poke", "puerto-rican": "🍚"
-        case "donuts", "doughnuts": "🍩"
-        case "egyptian", "falafel", "israeli", "lebanese", "middle-eastern", "palestinian", "syrian", "yemeni": "🧆"
-        case "french": "🥐"
-        case "greek", "gyros", "halal", "kebab", "persian", "turkish": "🥙"
-        case "hot-dogs": "🌭"
-        case "ice-cream": "🍦"
-        case "italian", "pasta": "🍝"
-        case "japanese", "sushi": "🍣"
-        case "latin", "latin-american": "🫔"
-        case "malaysian", "noodles", "ramen", "singaporean", "thai", "vietnamese": "🍜"
-        case "mediterranean": "🫒"
-        case "mexican", "tacos", "tex-mex": "🌮"
-        case "moroccan", "spanish", "tapas": "🥘"
-        case "pizza": "🍕"
-        case "salad", "salads", "vegan", "vegetarian": "🥗"
-        case "seafood": "🦞"
-        default: "🍽️"
-        }
-    }
-
     init(_ place: PlacesQuery.Data.Establishments.Edge.Node) {
         self.init(
             id: place.id,
             slug: place.slug,
             title: place.title,
             isBar: place.type == .bar,
+            emoji: place.emoji,
             address: place.address?.trimmedOrNil,
             hasStreetAddress: place.streetAddress?.trimmedOrNil != nil,
             description: place.description?.trimmedOrNil,
             website: place.website.flatMap(URL.webURL),
             latitude: place.coordinates?.latitude,
             longitude: place.coordinates?.longitude,
-            cuisine: place.cuisine.map { PlaceTerm(slug: $0.slug, name: $0.name) },
+            cuisine: place.cuisine.map { PlaceTerm(slug: $0.slug, name: $0.name, emoji: $0.emoji) },
             neighborhood: place.neighborhood.map { PlaceTerm(slug: $0.slug, name: $0.name) }
         )
     }
