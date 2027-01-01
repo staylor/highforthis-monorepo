@@ -30,17 +30,15 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     /// feed, or language changes can rebuild it in place.
     private var openedPlaces: OpenedCarPlaces?
     private var isOpeningPlaces = false
-    /// The shows list's rows, kept from one update of the list to the next while CarPlay is connected, so an update
-    /// gives CarPlay the rows it already has, with the pictures they've been given, rather than new ones.
-    private var showRows: [ShowRowKey: CPListItem] = [:]
+    /// The shows list's rows, kept while CarPlay is connected.
+    private var showRows = CarPlayRows<ShowRowKey>()
     /// The shows' main artists' pictures, kept while CarPlay is connected.
     private var artwork: ImageCache<UIImage>?
     private var artworkPlaceholder: UIImage?
     /// How many of the car screen's pixels wide a row's picture is.
     private var artworkWidth = 0
-    /// The rows in the shows list that are waiting for each picture.
-    private var rowsAwaitingArtwork: [URL: [CPListItem]] = [:]
-    private var artworkResend: Task<Void, Never>?
+    /// The update that will give the shows list the pictures that have arrived since its last one.
+    private var artworkUpdate: Task<Void, Never>?
     /// The pictures of the places' and the cuisines' rows by their emoji, kept while CarPlay is connected.
     private var placePictures: [String: UIImage] = [:]
 
@@ -101,11 +99,10 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         playback = nil
         artwork?.removeAll()
         artwork = nil
-        rowsAwaitingArtwork = [:]
-        artworkResend?.cancel()
-        artworkResend = nil
+        artworkUpdate?.cancel()
+        artworkUpdate = nil
         // The next car's screen may have another scale, so its rows start again with pictures drawn for it.
-        showRows = [:]
+        showRows.removeAll()
         placePictures = [:]
     }
 
@@ -163,23 +160,21 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         } else {
             shows.tabTitle = String(inAppLanguage: .shows)
         }
-        rowsAwaitingArtwork = [:]
-        let previousRows = showRows
-        showRows = [:]
+        showRows.beginUpdate()
         let days = ShowDay.days(from: showFeed.items)
         let footer = footer(for: showFeed).map { [CPListSection(items: [$0])] } ?? []
         let sections: [CPListSection]
         if days.count + footer.count <= CPListTemplate.maximumSectionCount {
             sections = days.map { day in
                 CPListSection(
-                    items: day.shows.map { row(for: $0, dated: false, reusing: previousRows) },
+                    items: day.shows.map { row(for: $0, dated: false) },
                     header: day.date.formatted(.showDay),
                     sectionIndexTitle: nil
                 )
             }
         } else {
             // Too many days for sections: each row carries its date instead.
-            sections = [CPListSection(items: days.flatMap(\.shows).map { row(for: $0, dated: true, reusing: previousRows) })]
+            sections = [CPListSection(items: days.flatMap(\.shows).map { row(for: $0, dated: true) })]
         }
         shows.updateSections(sections + footer)
         shows.emptyViewTitleVariants = [String(inAppLanguage: showFeed.hasLoaded ? .noRecommendedShows : .loading)]
@@ -189,25 +184,16 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         fetchArtwork()
     }
 
-    /// The show's row: the one the list already had for it, brought up to date, or a new one.
-    private func row(for show: ShowList_show, dated: Bool, reusing previousRows: [ShowRowKey: CPListItem]) -> CPListItem {
-        let key = ShowRowKey(id: show.id, dated: dated)
+    /// The show's row, with its main artist's picture if it has loaded, or the placeholder while it loads or when
+    /// there's none.
+    private func row(for show: ShowList_show, dated: Bool) -> CPListItem {
         let venue = show.venue.name
-        let detail = dated ? String(inAppLanguage: .dateAndVenue(show.venueDay.formatted(.showDay), venue)) : venue
-        let item: CPListItem
-        if let previous = previousRows[key] {
-            item = previous
-            if item.text != show.headline {
-                item.setText(show.headline)
-            }
-            if item.detailText != detail {
-                item.setDetailText(detail)
-            }
-        } else {
-            item = CPListItem(text: show.headline, detailText: detail)
-        }
-        showRows[key] = item
-        setArtwork(for: show, on: item)
+        let item = showRows.row(
+            for: ShowRowKey(id: show.id, dated: dated),
+            text: show.headline,
+            detail: dated ? String(inAppLanguage: .dateAndVenue(show.venueDay.formatted(.showDay), venue)) : venue,
+            picture: artworkURL(for: show).flatMap { artwork?[$0] } ?? artworkPlaceholder
+        )
         if let directions = show.venue.address.flatMap(URL.directions) {
             item.handler = { [weak self] _, completion in
                 guard let self else { return completion() }
@@ -219,46 +205,32 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         return item
     }
 
-    /// Gives a row its main artist's picture if it has loaded, or the placeholder while it loads or when there's
-    /// none. A row that already has the right image is left alone, so CarPlay doesn't reload it.
-    private func setArtwork(for show: ShowList_show, on item: CPListItem) {
-        let url = show.headlinerArtwork(maximumWidth: artworkWidth)?.url
-        let picture = url.flatMap { artwork?[$0] }
-        let image = picture ?? artworkPlaceholder
-        if item.image !== image {
-            item.setImage(image)
-        }
-        if let url, picture == nil {
-            rowsAwaitingArtwork[url, default: []].append(item)
-        }
+    private func artworkURL(for show: ShowList_show) -> URL? {
+        show.headlinerArtwork(maximumWidth: artworkWidth)?.url
     }
 
-    /// Fetches the pictures the rows are waiting for. Each goes to the rows waiting for it when it arrives; one that
-    /// fails is fetched again the next time the list changes.
+    /// Fetches the pictures the shows list doesn't have yet, and updates the list when they arrive. One that fails is
+    /// fetched again the next time the list changes.
     private func fetchArtwork() {
         guard let artwork else { return }
         let connection = connection
-        for url in rowsAwaitingArtwork.keys {
+        for url in Set(showFeed.items.compactMap(artworkURL)) where artwork[url] == nil {
             Task { [weak self] in
-                guard let image = await artwork.image(for: url), let self, connection == self.connection else { return }
-                for item in rowsAwaitingArtwork.removeValue(forKey: url) ?? [] {
-                    item.setImage(image)
-                }
-                resendShowsWhenArtworkSettles()
+                guard await artwork.image(for: url) != nil, let self, connection == self.connection else { return }
+                updateShowsWithArtwork()
             }
         }
     }
 
-    /// Gives the list its rows again once pictures stop arriving. When pictures arrive while CarPlay is still setting
-    /// the list up, it can miss `setImage(_:)` on rows it hasn't drawn yet, which keep the placeholder until the list
-    /// is given its rows again.
-    private func resendShowsWhenArtworkSettles() {
-        artworkResend?.cancel()
-        let connection = connection
-        artworkResend = Task { [weak self] in
+    /// Updates the shows list half a second after a picture arrives, with any others that have arrived by then, so
+    /// that CarPlay isn't given the list again for each one.
+    private func updateShowsWithArtwork() {
+        guard artworkUpdate == nil else { return }
+        artworkUpdate = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(500))
-            guard let self, !Task.isCancelled, connection == self.connection else { return }
-            shows.updateSections(shows.sections)
+            guard let self, !Task.isCancelled else { return }
+            artworkUpdate = nil
+            updateShows()
         }
     }
 

@@ -39,6 +39,7 @@ import com.highforthis.core.model.PodcastEpisode
 import com.highforthis.core.model.ShowDay
 import com.highforthis.core.model.carTerms
 import com.highforthis.core.model.headline
+import com.highforthis.core.model.headlinerArtworkTemplate
 import com.highforthis.core.model.venueDay
 import com.highforthis.core.playback.PodcastPlayerRegistry
 import java.util.Locale
@@ -77,6 +78,7 @@ internal class CarHomeScreen(
     private val showsFeed = Feeds.shows(client)
     private val podcastsFeed = Feeds.podcasts(client)
     private val allPlaces = placesState(client)
+    private val artwork = CarArtwork(carContext)
     private val pictures = EmojiIcons(carContext)
 
     private var activeTabId: String = TAB_SHOWS
@@ -91,7 +93,12 @@ internal class CarHomeScreen(
             object : DefaultLifecycleObserver {
                 override fun onCreate(owner: LifecycleOwner) {
                     scope.launch {
-                        showsFeed.state.collect { invalidate() }
+                        showsFeed.state.collect { shows ->
+                            invalidate()
+                            for (show in shows.items.take(carContext.listRowLimit())) {
+                                launch { if (artwork.load(show.headlinerArtworkTemplate())) invalidate() }
+                            }
+                        }
                     }
                     scope.launch {
                         podcastsFeed.state.collect { invalidate() }
@@ -230,6 +237,7 @@ internal class CarHomeScreen(
                             .Builder()
                             .setTitle(show.headline)
                             .addText(show.venue.name)
+                            .setImage(artwork.icon(show.headlinerArtworkTemplate()), Row.IMAGE_TYPE_SMALL)
                     val navUri = Directions.drivingDirectionsUri(show.venue.address)
                     if (navUri != null) {
                         row.setOnClickListener { carContext.openDirections(navUri, R.string.directions_unavailable) }
@@ -269,6 +277,7 @@ internal class CarHomeScreen(
                         .Builder()
                         .setTitle(show.headline)
                         .addText(detail)
+                        .setImage(artwork.icon(show.headlinerArtworkTemplate()), Row.IMAGE_TYPE_SMALL)
                 val navUri = Directions.drivingDirectionsUri(show.venue.address)
                 if (navUri != null) {
                     row.setOnClickListener { carContext.openDirections(navUri, R.string.directions_unavailable) }

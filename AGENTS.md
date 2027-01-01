@@ -8,6 +8,11 @@
 
 - **Run lint, knip, test, and typecheck after making code changes.** Use `pnpm lint`, `pnpm knip`, `pnpm test:graphql`, `pnpm test:web`, `pnpm test:browser` (web's in-browser tests, such as the post editor's), and `pnpm typecheck` as appropriate for the workspaces affected.
 
+## Parity across surfaces
+
+- **Bring a feature or a fix to every surface where it makes sense**: the site, and the Apple and Android apps on phones, tablets, computers, TVs and watches and in cars. Before finishing, check the counterpart of what you changed, such as Android Auto for CarPlay, or Android TV for Apple TV, and tell the user which surfaces you left out and why.
+- **Don't make one surface plainer than the rest**, either to keep a change small or to match another surface that has less. Leave out a picture, a detail or an action only where the platform can't show it or it doesn't suit how the surface is used. The platform guides below name such exceptions, such as the text-only rows on Wear OS.
+
 ## Translations
 
 - **Every string a reader sees is in every language the string catalog lists**, on the site and in the Apple and Android apps. [`TRANSLATIONS.md`](./TRANSLATIONS.md) has how a string is written, the words to use, and how the site's pages follow their language. The admin is in English alone.
