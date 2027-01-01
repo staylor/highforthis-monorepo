@@ -231,6 +231,7 @@ private nonisolated final class FixtureSession: ApolloURLSession {
         return switch scenario {
         case "empty": []
         case "noBars": places.filter { $0["type"] as? String != "BAR" }
+        case "noPinnedBars": places.filter { $0["title"] as? String != "Night Bar" }
         default: places
         }
     }

@@ -136,13 +136,18 @@ private struct PinMark: View {
 /// at the first few rows, and here it stays in view.
 struct BesidePlacesMap<Content: View>: View {
     let places: [PlaceSummary]
+    /// The places that `places` were chosen from.
+    let all: [PlaceSummary]
     @ViewBuilder let content: Content
     @State private var height: CGFloat = 0
 
     var body: some View {
         HStack(spacing: 60) {
-            PlacesMap(places: places, screenHeight: height)
-                .frame(maxWidth: .infinity)
+            if all.contains(where: { $0.coordinate != nil }) {
+                // The column stays when a choice leaves nothing on the map, so the list doesn't jump across the screen.
+                ZStack { PlacesMap(places: places, screenHeight: height) }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
             content
                 // A focused row grows a little past the column's edge.
                 .scrollClipDisabled()
@@ -153,6 +158,8 @@ struct BesidePlacesMap<Content: View>: View {
         } action: {
             height = $0
         }
+        // tvOS keeps room for an empty title bar while a map is on the screen, so the list would move up when the map goes.
+        .toolbarVisibility(.hidden, for: .navigationBar)
         // From any of the tabs, down is into the list, though it's only under the right-hand ones.
         .focusSection()
     }

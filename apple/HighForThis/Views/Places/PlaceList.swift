@@ -31,7 +31,7 @@ struct PlacesScreen: View {
 
     #if os(tvOS)
     private func screen(_ places: [PlaceSummary], _ browsing: Browsing) -> some View {
-        BesidePlacesMap(places: places) {
+        BesidePlacesMap(places: places, all: feed.items) {
             ScrollView {
                 if !feed.items.isEmpty {
                     VStack(alignment: .leading, spacing: 36) {
@@ -197,7 +197,7 @@ struct PlaceList: View {
 
     #if os(tvOS)
     private func screen(_ places: [PlaceSummary], _ filters: PlaceFilters, _ shown: [PlaceSummary]) -> some View {
-        BesidePlacesMap(places: shown) { list(places, filters, shown) }
+        BesidePlacesMap(places: shown, all: places) { list(places, filters, shown) }
     }
     #else
     private func screen(_ places: [PlaceSummary], _ filters: PlaceFilters, _ shown: [PlaceSummary]) -> some View {
