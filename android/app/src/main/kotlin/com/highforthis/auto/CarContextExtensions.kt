@@ -23,7 +23,7 @@ private const val MIN_LIST_ITEMS = 6
 private const val MAX_LIST_TEMPLATE_ITEMS = 100
 
 /** The size that the car library asks for in a row's small image. */
-private const val ROW_IMAGE_DP = 88
+internal const val ROW_IMAGE_DP = 88
 
 /** Translucent, so that it suits the car's light and dark styles. */
 private const val ROW_IMAGE_FILL = 0x5C787880
