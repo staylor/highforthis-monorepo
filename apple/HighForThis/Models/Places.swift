@@ -102,6 +102,52 @@ nonisolated struct PlaceSummary: FeedItem, Identifiable, Equatable {
 }
 
 nonisolated extension PlaceSummary {
+    /// The emoji for what it serves: a drink for a bar, a dish for a restaurant's cuisine, or a plate for a cuisine
+    /// that has none here, as one newly added in the admin.
+    var emoji: String {
+        if isBar { return "🍸" }
+        return switch cuisine?.slug {
+        case "african", "hungarian", "irish", "korean": "🍲"
+        case "american", "chicken", "fried-chicken", "soul-food", "southern", "wings": "🍗"
+        case "argentinian", "brazilian", "steakhouse": "🥩"
+        case "asian", "asian-fusion", "pan-asian": "🥢"
+        case "austrian", "german": "🥨"
+        case "bagels": "🥯"
+        case "bakery": "🍞"
+        case "bangladeshi", "indian", "nepalese", "pakistani", "sri-lankan": "🍛"
+        case "barbecue", "bbq": "🍖"
+        case "breakfast", "brunch", "diner": "🥞"
+        case "british", "fish-and-chips", "peruvian", "portuguese", "scandinavian": "🐟"
+        case "burgers": "🍔"
+        case "cafe", "coffee": "☕"
+        case "cajun", "creole": "🦐"
+        case "cantonese", "chinese", "sichuan", "szechuan", "taiwanese": "🥡"
+        case "caribbean", "jamaican", "trinidadian": "🥥"
+        case "colombian", "ethiopian", "salvadoran", "venezuelan": "🫓"
+        case "cuban", "deli", "delicatessen", "sandwiches": "🥪"
+        case "dessert", "desserts": "🍰"
+        case "dim-sum", "dumplings", "georgian", "polish", "russian", "tibetan", "ukrainian": "🥟"
+        case "dominican", "filipino", "hawaiian", "indonesian", "poke", "puerto-rican": "🍚"
+        case "donuts", "doughnuts": "🍩"
+        case "egyptian", "falafel", "israeli", "lebanese", "middle-eastern", "palestinian", "syrian", "yemeni": "🧆"
+        case "french": "🥐"
+        case "greek", "gyros", "halal", "kebab", "persian", "turkish": "🥙"
+        case "hot-dogs": "🌭"
+        case "ice-cream": "🍦"
+        case "italian", "pasta": "🍝"
+        case "japanese", "sushi": "🍣"
+        case "latin", "latin-american": "🫔"
+        case "malaysian", "noodles", "ramen", "singaporean", "thai", "vietnamese": "🍜"
+        case "mediterranean": "🫒"
+        case "mexican", "tacos", "tex-mex": "🌮"
+        case "moroccan", "spanish", "tapas": "🥘"
+        case "pizza": "🍕"
+        case "salad", "salads", "vegan", "vegetarian": "🥗"
+        case "seafood": "🦞"
+        default: "🍽️"
+        }
+    }
+
     init(_ place: PlacesQuery.Data.Establishments.Edge.Node) {
         self.init(
             id: place.id,

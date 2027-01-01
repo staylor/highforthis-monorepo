@@ -1,17 +1,32 @@
 package com.highforthis.auto
 
 import android.content.Intent
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
 import androidx.annotation.StringRes
 import androidx.car.app.CarContext
 import androidx.car.app.CarToast
 import androidx.car.app.constraints.ConstraintManager
+import androidx.car.app.model.CarIcon
 import androidx.car.app.model.Row
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.drawable.IconCompat
 import androidx.core.net.toUri
 import com.highforthis.core.R
+import com.highforthis.core.model.PLATE_EMOJI
 import com.highforthis.core.model.userMessage
+import kotlin.math.roundToInt
 
 private const val MIN_LIST_ITEMS = 6
 private const val MAX_LIST_TEMPLATE_ITEMS = 100
+
+/** The size that the car library asks for in a row's small image. */
+private const val ROW_IMAGE_DP = 88
+
+/** Translucent, so that it suits the car's light and dark styles. */
+private const val ROW_IMAGE_FILL = 0x5C787880
 
 /** How many rows the car shows in a list. */
 internal fun CarContext.listRowLimit(): Int {
@@ -35,6 +50,25 @@ internal fun CarContext.tryAgainRow(
         .addText(error.userMessage(resources) ?: getString(R.string.could_not_load))
         .setOnClickListener(onRetry)
         .build()
+
+/** An emoji in a grey circle, for a row's image. A phone without that emoji draws a plate. */
+internal fun CarContext.emojiIcon(emoji: String): CarIcon {
+    val size = (ROW_IMAGE_DP * resources.displayMetrics.density).roundToInt()
+    val bitmap = createBitmap(size, size)
+    val center = size / 2f
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    val canvas = Canvas(bitmap)
+    paint.color = ROW_IMAGE_FILL
+    canvas.drawCircle(center, center, center, paint)
+    // Opaque again, since a color emoji takes its paint's alpha.
+    paint.color = Color.BLACK
+    paint.textSize = size * 0.55f
+    val text = if (paint.hasGlyph(emoji)) emoji else PLATE_EMOJI
+    val bounds = Rect()
+    paint.getTextBounds(text, 0, text.length, bounds)
+    canvas.drawText(text, center - bounds.exactCenterX(), center - bounds.exactCenterY(), paint)
+    return CarIcon.Builder(IconCompat.createWithBitmap(bitmap)).build()
+}
 
 /** Opens driving directions in the car's navigation app, or says [failure] when it can't. */
 internal fun CarContext.openDirections(

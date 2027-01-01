@@ -68,6 +68,14 @@ class PlacesTests {
     }
 
     @Test
+    fun aPlacesEmojiIsItsCuisinesABarsOrAPlate() {
+        assertEquals(listOf("🍕", "🍕", "🍜", "🫓", "🍸", "🍸"), places.map { it.emoji })
+        assertEquals("🍽️", place("g").emoji)
+        assertEquals("🍽️", place("i", PlaceTerm("new-one", "New One")).emoji)
+        assertEquals("🍸", place("h", pizza, isBar = true).emoji)
+    }
+
+    @Test
     fun aCarListsTheBusiestNeighborhoodsAndThenTheCuisinesItHasRoomFor() {
         val all = places.carTerms(limit = 100, locale = Locale.US)
         assertEquals(listOf("Williamsburg" to 3, "Bushwick" to 1), all.neighborhoods.map { it.term.name to it.count })

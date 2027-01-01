@@ -25,6 +25,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -78,6 +79,7 @@ class CarPlacesTests {
             val list = stack.top.onGetTemplate() as SearchTemplate
             val slice = list.rows().single()
             assertEquals("Second Slice", slice.title.toString())
+            assertNotNull(slice.image)
             slice.tap()
             val intent = car.startCarAppIntents.single()
             assertEquals(CarContext.ACTION_NAVIGATE, intent.action)

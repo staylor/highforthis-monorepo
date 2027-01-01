@@ -52,6 +52,23 @@ struct CarPlayArtworkTests {
         #expect(alpha(of: dark, x: 0, y: 0) == 0)
     }
 
+    @Test(arguments: ["🍕", "🍔", "🍽️"])
+    func `An emoji is drawn in the middle of a circle`(emoji: String) {
+        let traits = UITraitCollection { traits in
+            traits.displayScale = 2
+            traits.userInterfaceStyle = .dark
+        }
+
+        let image = CarPlayArtwork.emoji(emoji, size: Self.size, traits: traits)
+
+        #expect(image.size == Self.size)
+        #expect(image.scale == 2)
+        #expect(alpha(of: image, x: 0, y: 0) == 0)
+        // Only the circle's faint grey is above the emoji, which is solid.
+        #expect((1..<255).contains(alpha(of: image, x: 40, y: 3)))
+        #expect(alpha(of: image, x: 40, y: 40) == 255)
+    }
+
     /// The alpha of the pixel at `x`, `y`, counting from the top left.
     private func alpha(of image: UIImage, x: Int, y: Int) -> UInt8 {
         guard let cgImage = image.cgImage else { return 0 }

@@ -142,6 +142,15 @@ struct PlacesTests {
         #expect(places[0].about(leavingOut: shared) == "\(String(inAppLanguage: .restaurant)) · \(words)")
     }
 
+    @Test(
+        arguments: [
+            (false, "Pizza", "🍕"), (false, "Korean", "🍲"), (false, "Newly added", "🍽️"), (false, nil, "🍽️"),
+            (true, nil, "🍸"), (true, "Burgers", "🍸"),
+        ] as [(Bool, String?, String)])
+    func `A place's emoji is its cuisine's, a bar's, or a plate`(isBar: Bool, cuisine: String?, emoji: String) {
+        #expect(Self.place("Ace", isBar: isBar, cuisine: cuisine).emoji == emoji)
+    }
+
     @Test func `Car sections collapse before trailing actions would be trimmed`() {
         let browsing: [(header: String?, items: [String])] = [
             ("Neighborhoods", ["Bushwick", "Williamsburg"]), ("Cuisines", ["Pizza"]),
