@@ -41,10 +41,18 @@ test('adds a venue with its details, closes it from the list and deletes it', as
   expect(added?.featuredMedia?.map((media) => media.id)).toEqual([picked]);
   await expect(page.getByRole('textbox', { name: 'Latitude' })).toHaveValue('36.1612');
 
+  // Emptying one coordinate clears both. The form then shows what the server saved, not what was
+  // left in its boxes.
+  await page.getByRole('textbox', { name: 'Latitude' }).fill('');
   await field(page, 'Exclude from search').check();
   await page.getByRole('button', { name: 'Update Venue' }).click();
-  // The message is already showing from the add, so wait for the save itself
-  await expect.poll(async () => (await graphql.venue(id))?.excludeFromSearch).toBe(true);
+  await expect(page.getByRole('textbox', { name: 'Longitude' })).toHaveValue('');
+  expect(await graphql.venue(id)).toMatchObject({ coordinates: null, excludeFromSearch: true });
+
+  // So the next save has no half of a pair left over to turn down
+  await field(page, 'Capacity').fill('2400');
+  await page.getByRole('button', { name: 'Update Venue' }).click();
+  await expect.poll(async () => (await graphql.venue(id))?.capacity).toBe('2400');
 
   await page.goto(`/admin/venue?search=${encodeURIComponent(prefix)}`);
   const row = page.getByRole('row').filter({ hasText: name });

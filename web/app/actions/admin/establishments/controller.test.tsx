@@ -141,7 +141,7 @@ describe('admin establishments', () => {
   });
 
   it('shows what was picked, and what was submitted when a save fails', async (t) => {
-    stubGraphQL(t, {
+    const operations = stubGraphQL(t, {
       EstablishmentEdit: { ...choices, establishment },
       UpdateEstablishment: invalid('No.'),
     });
@@ -155,16 +155,24 @@ describe('admin establishments', () => {
     );
     assert.match(html, /<input type="url" name="website" value="https:\/\/www\.lucali\.com\/"/);
 
+    // Coordinates that the form accepts, so that it's GraphQL that turns the save down
     const failed = await post(
       '/admin/establishment/r1',
       'title=Lucali&slug=lucali&cuisine=c2&streetAddress=1+Court+St' +
-        '&coordinates%5Blatitude%5D=north&coordinates%5BsavedLatitude%5D=40.6818'
+        '&coordinates%5Blatitude%5D=41&coordinates%5Blongitude%5D=-74.0003' +
+        '&coordinates%5BsavedLatitude%5D=40.6818&coordinates%5BsavedLongitude%5D=-74.0003'
     );
     assert.equal(failed.status, 422);
+    assert.deepEqual(
+      operations.find((op) => op.operationName === 'UpdateEstablishment')?.variables.input
+        .coordinates,
+      { latitude: 41, longitude: -74.0003 }
+    );
     const form = await failed.text();
+    assert.match(form, /No\./);
     assert.match(form, /<option value="c2" selected>Thai<\/option>/);
     assert.match(form, /name="streetAddress" value="1 Court St"/);
-    assert.match(form, /name="coordinates\[latitude\]" value="north"/);
+    assert.match(form, /name="coordinates\[latitude\]" value="41"/);
     assert.match(form, /name="coordinates\[savedLatitude\]" value="40.6818"/);
   });
 
@@ -178,6 +186,11 @@ describe('admin establishments', () => {
     assert.match(
       html,
       /<input type="hidden" name="coordinates\[savedLongitude\]" value="-74.0003"/
+    );
+    // Both boxes, then what they started with: a form that's updated in place keeps its order
+    assert.deepEqual(
+      [...html.matchAll(/name="coordinates\[(\w+)\]"/g)].map((match) => match[1]),
+      ['latitude', 'longitude', 'savedLatitude', 'savedLongitude']
     );
 
     const save = async (latitude: string, longitude: string) => {
@@ -217,6 +230,27 @@ describe('admin establishments', () => {
       assert.match(html, /Enter a latitude between -90 and 90\./);
       assert.ok(html.includes(`name="coordinates[latitude]" value="${latitude}"`));
     }
+    assert.equal(
+      operations.some((op) => op.operationName === 'UpdateEstablishment'),
+      false
+    );
+  });
+
+  it('asks for both coordinates when one is changed and the other emptied', async (t) => {
+    const operations = stubGraphQL(t, { EstablishmentEdit: { ...choices, establishment } });
+    const form = new URLSearchParams({
+      title: 'Lucali',
+      'coordinates[latitude]': '',
+      'coordinates[longitude]': '-74.1',
+      'coordinates[savedLatitude]': '40.6818',
+      'coordinates[savedLongitude]': '-74.0003',
+    });
+    const response = await post('/admin/establishment/r1', form.toString());
+    assert.equal(response.status, 422);
+    const html = await response.text();
+    assert.match(html, /Enter both latitude and longitude\./);
+    assert.match(html, /name="coordinates\[longitude\]" value="-74\.1"/);
+    assert.match(html, /name="coordinates\[savedLongitude\]" value="-74\.0003"/);
     assert.equal(
       operations.some((op) => op.operationName === 'UpdateEstablishment'),
       false

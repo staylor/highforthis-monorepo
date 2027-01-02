@@ -48,6 +48,21 @@ describe('apiGap', () => {
     assert.equal(await apiGap(), 'Admin access required');
   });
 
+  // The venue form asks for it, and so do the saves of a venue
+  it('waits for the release that says when a venue was last saved', () => {
+    const schema = readFileSync(
+      new URL('../../../graphql/schema.graphql', import.meta.url),
+      'utf8'
+    );
+    const previous = buildSchema(
+      schema.replace(/(type Venue \{[^}]*)\n {2}updatedAt: Float!/, '$1')
+    );
+    assert.deepEqual(
+      validate(previous, parse(newFields)).map(({ message }) => message),
+      ['Cannot query field "updatedAt" on type "Venue".']
+    );
+  });
+
   it('finds none once GraphQL answers the fields', async (t) => {
     const sent = stubGraphQL(t, ready);
     assert.equal(await apiGap(), null);

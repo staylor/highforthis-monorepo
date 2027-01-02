@@ -68,6 +68,7 @@ const venue = {
   coordinates: { latitude: 36.1612, longitude: -86.7785 },
   excludeFromSearch: false,
   permanentlyClosed: false,
+  updatedAt: 1798516800000,
   featuredMedia: [],
 };
 
@@ -220,6 +221,26 @@ describe('admin venues', () => {
     assert.match(html, />10\/01\/2023 Opry Birthday Bash<\/a>/);
   });
 
+  // A save can look the address up or clear both coordinates, which boxes kept from before
+  // wouldn't show
+  it('rebuilds the form after a save, and keeps it when a save fails', async (t) => {
+    const answers = { VenueEdit: { venue, shows: null }, UpdateVenue: invalid('No.') };
+    stubGraphQL(t, answers);
+    const before = await (await get('/admin/venue/v1')).text();
+    assert.match(before, /<form method="post" data-rmx-key="1798516800000">/);
+
+    const failed = await post('/admin/venue/v1', 'name=Ryman&city=Memphis');
+    assert.equal(failed.status, 422);
+    const form = await failed.text();
+    assert.match(form, /No\./);
+    assert.match(form, /<form method="post" data-rmx-key="1798516800000">/);
+    assert.match(form, /name="city" value="Memphis"/);
+
+    answers.VenueEdit = { venue: { ...venue, updatedAt: venue.updatedAt + 1000 }, shows: null };
+    const after = await (await get('/admin/venue/v1?message=updated')).text();
+    assert.match(after, /<form method="post" data-rmx-key="1798516801000">/);
+  });
+
   it('saves an edit, clearing the boxes and the fields left empty', async (t) => {
     const operations = stubGraphQL(t, { UpdateVenue: { updateVenue: venue } });
     const response = await post(
@@ -297,6 +318,16 @@ describe('admin venues', () => {
       assert.ok(html.includes(`name="coordinates[longitude]" value="${longitude}"`));
       assert.match(html, /name="coordinates\[savedLatitude\]" value="36\.16"/);
     }
+
+    // A new number beside an emptied box is half of a pair, not a request to look the address up
+    form.set('coordinates[latitude]', '');
+    form.set('coordinates[longitude]', '-86.9');
+    const half = await post('/admin/venue/v1', form.toString());
+    assert.equal(half.status, 422);
+    const html = await half.text();
+    assert.match(html, /Enter both latitude and longitude\./);
+    assert.match(html, /name="coordinates\[longitude\]" value="-86\.9"/);
+    assert.match(html, /name="coordinates\[savedLongitude\]" value="-86\.78"/);
     assert.equal(
       operations.some((op) => op.operationName.endsWith('Venue')),
       false

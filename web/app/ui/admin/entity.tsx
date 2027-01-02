@@ -34,10 +34,10 @@ export function CoordinateInputs(
     const { t } = getAdmin(handle);
     const { coordinates, values } = handle.props;
     const submitted = submittedGroup(values?.coordinates);
-    return (['latitude', 'longitude'] as const).map((axis) => {
-      const saved = axis === 'latitude' ? 'savedLatitude' : 'savedLongitude';
-      return (
-        <>
+    const axes = ['latitude', 'longitude'] as const;
+    return (
+      <>
+        {axes.map((axis) => (
           <input
             type="text"
             name={`coordinates[${axis}]`}
@@ -46,15 +46,24 @@ export function CoordinateInputs(
             aria-label={t(`venues.${axis}`)}
             mix={wideInput}
           />
-          {/* Keep the starting values even when a failed save redisplays the form. */}
-          <input
-            type="hidden"
-            name={`coordinates[${saved}]`}
-            value={String((values ? submitted?.[saved] : coordinates?.[axis]) ?? '')}
-          />
-        </>
-      );
-    });
+        ))}
+        {/*
+          What the boxes started with, which a failed save's form keeps, so a save can tell whether
+          they were changed. They come after both boxes: a form that was open before these were
+          here is updated in place when a save fails, each input from the one in its position.
+        */}
+        {axes.map((axis) => {
+          const saved = axis === 'latitude' ? 'savedLatitude' : 'savedLongitude';
+          return (
+            <input
+              type="hidden"
+              name={`coordinates[${saved}]`}
+              value={String((values ? submitted?.[saved] : coordinates?.[axis]) ?? '')}
+            />
+          );
+        })}
+      </>
+    );
   };
 }
 

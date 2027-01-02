@@ -10,6 +10,7 @@ import {
 import shows from '../shows.ts';
 import { pendingVenueMaps, prepareMissingVenueMaps } from '../venue-maps.ts';
 import { prepareVideoPosters } from '../video-posters.ts';
+import { importVideos } from '../videos.ts';
 import youtube, { type VideoImport } from '../youtube.ts';
 
 vi.mock('../shows-map.ts', () => ({
@@ -178,5 +179,26 @@ describe('scheduled jobs', () => {
     await vi.advanceTimersByTimeAsync(24 * 60 * 60 * 1_000);
     expect(shows).toHaveBeenCalledOnce();
     expect(youtube).toHaveBeenCalledOnce();
+  });
+
+  // No scheduled run is going, so only the wait for the button's work holds the shutdown up
+  it("waits for an import that the admin's button started before shutdown completes", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T12:01:00Z'));
+    const running = Promise.withResolvers<VideoImport>();
+    vi.mocked(youtube).mockReturnValue(running.promise);
+    const stop = jobs();
+    const pressed = importVideos();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(youtube).toHaveBeenCalledOnce();
+
+    const drained = vi.fn();
+    const stopping = stop().then(drained);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(drained).not.toHaveBeenCalled();
+    running.resolve(result);
+    await expect(pressed).resolves.toEqual(result);
+    await stopping;
+    expect(drained).toHaveBeenCalledOnce();
   });
 });

@@ -172,6 +172,8 @@ async function editPage(context: AdminEditContext, failure?: SaveFailure) {
       </>
     ),
     fields: venueFields(t, venue),
+    // A save can look the address up, or clear both coordinates when one was emptied.
+    formKey: String(venue.updatedAt),
     data: venue,
     failure,
     meta: venueShows.length > 0 && <EntityShows shows={venueShows} />,

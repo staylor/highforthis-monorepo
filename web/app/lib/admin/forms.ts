@@ -233,7 +233,8 @@ export function submittedGroup(value: SubmittedValue | undefined): SubmittedValu
 
 /**
  * Only send a pair the admin changed. Validate before treating an emptied box as a request
- * to clear a saved pair and look up the address again.
+ * to clear a saved pair and look up the address again. A new number beside an empty box is half
+ * of a pair, which is turned down and not taken for that request.
  */
 export function changedCoordinates(input: ParsedForm) {
   if (!isRecord(input.coordinates)) return;
@@ -249,7 +250,8 @@ export function changedCoordinates(input: ParsedForm) {
     return 'Enter a longitude between -180 and 180.';
   }
   if (latitude === undefined || longitude === undefined) {
-    if (savedLatitude === undefined && savedLongitude === undefined) {
+    const entered = (value: unknown, saved: unknown) => value !== undefined && value !== saved;
+    if (entered(latitude, savedLatitude) || entered(longitude, savedLongitude)) {
       return 'Enter both latitude and longitude.';
     }
     input.coordinates = { latitude: null, longitude: null };

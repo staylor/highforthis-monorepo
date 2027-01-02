@@ -170,7 +170,9 @@ private nonisolated final class FixtureSession: ApolloURLSession {
             result["post"] = post(index).merging(renamed) { _, new in new }
         case "ShowStats":
             let leaders = variables["leaders"] as? Int ?? 20
-            let artists = scenario == "empty" ? [] : statsArtists
+            var artists = scenario == "empty" ? [] : statsArtists
+            // The last tier then has one name, centered, with no name straight under either end of the tier above
+            if scenario == "loneArtist" { artists.removeLast() }
             let venues = scenario == "empty" ? [] : statsVenues
             result.merge([
                 "artistLeaders": Array(artists.prefix(leaders)), "artists": artists,

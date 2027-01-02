@@ -28,6 +28,7 @@ const venueFormFragment = gql`
     slug
     state
     streetAddress
+    updatedAt
     website
     coordinates {
       latitude
