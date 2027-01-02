@@ -70,8 +70,6 @@
     "pageViews": "Page views",
     "pagesServed_one": "{{count, number}} page served",
     "pagesServed_other": "{{count, number}} pages served",
-    "peak_one": "Peak: {{count}} view",
-    "peak_other": "Peak: {{count}} views",
     "performance": "Performance",
     "performanceError": "Couldn't load performance from OpenObserve. The web server's logs have the details.",
     "performanceRange_one": "Last {{count}} day. Visitors' numbers are the 75th percentile of real visits, rated against Google's Core Web Vitals thresholds.",

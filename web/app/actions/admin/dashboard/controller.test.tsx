@@ -82,7 +82,7 @@ describe('admin dashboard', () => {
     });
     const html = await dashboard();
     assert.match(html, />Performance<\/h2>/);
-    assert.match(html, /Last 7 days\. Visitors' numbers are the 75th percentile of real visits/);
+    assert.match(html, /Last 3 days\. Visitors' numbers are the 75th percentile of real visits/);
     const metric = (label: string, value: string, detail: string) =>
       new RegExp(`>${label}</div><div[^>]*>${value}</div><div[^>]*>(?:.(?!</div>))*${detail}`);
     assert.match(html, metric('Loading \\(LCP\\)', '1\\.24 s', 'Good</span><span>12 page loads'));
@@ -121,11 +121,16 @@ describe('admin dashboard', () => {
       return Response.json({ hits: [{ url: 'https://highforthis.com/shows', views: 1200 }] });
     });
     const html = await dashboard();
-    assert.match(html, /Last 30 days, from OpenObserve RUM/);
+    assert.match(html, /Last 3 days, from OpenObserve RUM/);
     assert.match(html, />1,200<\/div>/);
     assert.match(html, />340<\/div>/);
-    assert.match(html, /<svg[^>]*aria-label="Page views per day over the last 30 days"/);
-    assert.match(html, /<span>Oct 20<\/span><span>Peak: 1200 views<\/span><span>Nov 18<\/span>/);
+    assert.match(html, /<svg[^>]*aria-label="Page views per day over the last 3 days"/);
+    const day = (date: string, views: string) =>
+      new RegExp(`<div[^>]*>${date}</div><div[^>]*>${views}</div>`);
+    assert.match(html, day('Nov 16', '0 views'));
+    assert.match(html, day('Nov 17', '0 views'));
+    assert.match(html, day('Nov 18', '1,200 views'));
+    assert.doesNotMatch(html, /Nov 15/);
     assert.match(html, /<a[^>]*href="https:\/\/highforthis\.com\/shows"[^>]*>\/shows<\/a>/);
   });
 
