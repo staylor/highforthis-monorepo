@@ -10,6 +10,15 @@ extension XCTestCase {
         app.launchArguments = ["-ui-testing", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + arguments
         app.launchEnvironment = environment.merging(["UI_TEST_SCENARIO": scenario, "TZ": "America/New_York"]) { $1 }
         if let url { app.open(url) } else { app.launch() }
+        #if os(macOS)
+        // On CI the Mac can launch with only the menu bar. A window's ContentView handles the test's launch URL.
+        let window = app.windows.firstMatch
+        if !window.waitForExistence(timeout: 2) {
+            app.menuBarItems["File"].click()
+            app.menuItems["New Window"].click()
+            XCTAssertTrue(window.waitForExistence(timeout: 10), "New Window did not open an app window")
+        }
+        #endif
         return app
     }
 
