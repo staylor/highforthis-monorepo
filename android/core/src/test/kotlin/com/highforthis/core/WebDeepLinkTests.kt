@@ -56,6 +56,8 @@ class WebDeepLinkTests {
                 "https://highforthis.com/fr/places?cuisine=pizza&neighborhood=east-village" to
                     WebDeepLinkDestination.Places(filters = PlaceFilters("pizza", "east-village"), listed = true),
                 "https://highforthis.com/places?cuisine=&view=map&neighborhood" to WebDeepLinkDestination.Places(),
+                "https://highforthis.com/places?place=corner-pizza" to WebDeepLinkDestination.Places(place = "corner-pizza"),
+                "https://highforthis.com/fr/places?place=" to WebDeepLinkDestination.Places(),
             )
 
         for ((url, expected) in cases) {

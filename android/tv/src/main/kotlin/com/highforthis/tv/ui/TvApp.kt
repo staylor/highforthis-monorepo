@@ -64,6 +64,7 @@ import com.highforthis.core.api.ShowFilter
 import com.highforthis.core.api.ShowKind
 import com.highforthis.core.api.Unfiltered
 import com.highforthis.core.api.placesState
+import com.highforthis.core.model.Establishment
 import com.highforthis.core.model.LiveSearch
 import com.highforthis.core.model.PlaceFilters
 import com.highforthis.core.model.PlaceKind
@@ -123,7 +124,15 @@ sealed interface TvRoute {
 
     data class PlaceDetail(
         val id: String,
-    ) : TvRoute
+    ) : TvRoute {
+        /** What a search found, to show when the places haven't loaded, or had before this one was added. It isn't saved. */
+        var found: Establishment? = null
+            private set
+
+        constructor(found: Establishment) : this(id = found.id) {
+            this.found = found
+        }
+    }
 
     data class SearchResults(
         val filter: SearchFilter,
@@ -355,7 +364,7 @@ private fun TvContentHost(
     val retryPlaces: () -> Unit = { scope.launch { tabRootStates.places.load(Unfiltered, refresh = true) } }
     val topIndex = stack.lastIndex
     val top = stack.lastOrNull()
-    // A search opens a place too, maybe before the places' own tab has loaded them.
+    // A search opens a place too, and once its route has been saved and restored, only the places have its details.
     if (tab == TvTab.PLACES || top is TvRoute.PlaceDetail) {
         LaunchedEffect(tabRootStates.places, freshnessGeneration) {
             tabRootStates.places.load(Unfiltered, generation = freshnessGeneration)
@@ -445,6 +454,7 @@ private fun TvContentHost(
                             state = tabRootStates.places,
                             onRetry = retryPlaces,
                             placeId = top.id,
+                            found = top.found,
                             freshnessGeneration = freshnessGeneration,
                             modifier = modifier,
                         )

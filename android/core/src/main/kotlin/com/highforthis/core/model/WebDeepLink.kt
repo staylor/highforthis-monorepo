@@ -44,11 +44,15 @@ sealed interface WebDeepLinkDestination {
         val year: Int? = null,
     ) : WebDeepLinkDestination
 
-    /** The restaurants and bars, to browse, or a list of them: all of them, or those that [filters] leaves. */
+    /**
+     * The restaurants and bars, to browse, or a list of them: all of them, or those that [filters] leaves. Or the one whose
+     * slug is [place], as the site's search links to it.
+     */
     data class Places(
         val kind: PlaceKind = PlaceKind.ALL,
         val filters: PlaceFilters = PlaceFilters(),
         val listed: Boolean = false,
+        val place: String? = null,
     ) : WebDeepLinkDestination
 }
 
@@ -179,6 +183,7 @@ object WebDeepLink {
         kind: PlaceKind,
         uri: URI,
     ): WebDeepLinkDestination.Places {
+        parameter(uri, "place")?.let { return WebDeepLinkDestination.Places(kind = kind, place = it) }
         val filters = PlaceFilters(cuisine = parameter(uri, "cuisine"), neighborhood = parameter(uri, "neighborhood"))
         return WebDeepLinkDestination.Places(
             kind = kind,

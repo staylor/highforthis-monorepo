@@ -109,6 +109,8 @@ fun PlacesScreen(
     state: PlacesState,
     kind: PlaceKind,
     onSelectKind: (PlaceKind) -> Unit,
+    linkedPlace: String?,
+    onLinkOpened: () -> Unit,
     freshnessGeneration: Int,
     onNavigate: (Route) -> Unit,
     modifier: Modifier = Modifier,
@@ -120,6 +122,8 @@ fun PlacesScreen(
         title = stringResource(R.string.places),
         freshnessGeneration = freshnessGeneration,
         actions = { TabActions(onSearch) },
+        linkedPlace = linkedPlace,
+        onLinkOpened = onLinkOpened,
         modifier = modifier,
     ) { all, retryKey, bottomPadding, onOpenPlaces ->
         val places = remember(all, kind) { all.ofKind(kind) }
@@ -222,7 +226,10 @@ fun PlaceListScreen(
     }
 }
 
-/** The frame of both screens: the places are loading, they failed, or [content], and a sheet with what's open. */
+/**
+ * The frame of both screens: the places are loading, they failed, or [content], and a sheet with what's open. That's first
+ * [linkedPlace], by its slug, if a link asked for one.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LoadedPlaces(
@@ -232,6 +239,8 @@ private fun LoadedPlaces(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     actions: @Composable () -> Unit = {},
+    linkedPlace: String? = null,
+    onLinkOpened: () -> Unit = {},
     content: @Composable (
         places: List<Establishment>,
         retryKey: Any,
@@ -296,8 +305,19 @@ private fun LoadedPlaces(
                 val ids = openIds.toSet()
                 places.orEmpty().filter { it.id in ids }
             }
-        // One that a refresh took away doesn't open again if another brings it back.
-        LaunchedEffect(places, open) { if (places != null && open.isEmpty()) openIds = emptyList() }
+        val hasLoaded = places != null
+        LaunchedEffect(linkedPlace, hasLoaded) {
+            if (linkedPlace == null || !hasLoaded) return@LaunchedEffect
+
+            fun linked() = state.data?.firstOrNull { it.slug == linkedPlace }
+            // The places may have loaded before this one was added. One that has gone since leaves the screen as it is.
+            if (linked() == null) state.load(Unfiltered, refresh = true)
+            linked()?.let { openIds = listOf(it.id) }
+            onLinkOpened()
+        }
+        // One that a refresh took away doesn't open again if another brings it back. It looks at the ids as they are now,
+        // as a link may have set them since [open] was worked out.
+        LaunchedEffect(places, open) { if (places != null && places.none { it.id in openIds }) openIds = emptyList() }
         if (open.isNotEmpty()) {
             PlaceSheet(places = open, onChoose = { openIds = listOf(it.id) }, onDismiss = { openIds = emptyList() })
         }

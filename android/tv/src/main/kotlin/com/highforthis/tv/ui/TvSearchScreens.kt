@@ -417,7 +417,7 @@ private fun TvSearchResultRow(
 
         is SearchResult.Place -> {
             TvPlatter(
-                onClick = { onNavigate(TvRoute.PlaceDetail(id = result.id)) },
+                onClick = { onNavigate(TvRoute.PlaceDetail(result.place)) },
                 modifier = modifier.testTag("place-${result.place.slug}"),
             ) {
                 TvPlaceLabel(result.place)

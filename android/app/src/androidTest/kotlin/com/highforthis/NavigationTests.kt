@@ -1116,6 +1116,28 @@ class NavigationTests {
         }
     }
 
+    /** The site has a search's results link to them this way. */
+    @Test
+    fun aLinkToOnePlaceOpensItOnce() {
+        launch(deepLinkUrl = "https://highforthis.com/places?place=corner-pizza")
+        waitForTag("place-sheet")
+        waitForText("Get the square slice.")
+        Espresso.pressBack()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("place-sheet").fetchSemanticsNodes().isEmpty() }
+        scenario?.recreate()
+        waitForTag("places-map")
+        assertNoNode("place-sheet")
+
+        openLink("https://highforthis.com/fr/places?place=noodle-room")
+        waitForTag("place-sheet")
+        composeRule.onAllNodesWithText("Noodle Room", ignoreCase = true).onLast().assertExists()
+
+        // One that has gone since leaves the places to browse.
+        openLink("https://highforthis.com/places?place=gone")
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("place-sheet").fetchSemanticsNodes().isEmpty() }
+        waitForTag("places-map")
+    }
+
     @Test
     fun aPlacesLinkKeepsTheLoadStartedByThePreviousScreen() {
         val started = CountDownLatch(1)

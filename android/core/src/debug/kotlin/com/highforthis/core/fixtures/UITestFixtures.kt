@@ -60,6 +60,9 @@ object UITestFixtures {
     const val SCENARIO_NORMAL = "normal"
     const val SCENARIO_LONG_PLACE = "longPlace"
     const val SCENARIO_PLACE_MOVES = "placeMoves"
+
+    /** A search finds a place that was added after the list of them loaded. */
+    const val SCENARIO_NEW_PLACE = "newPlace"
     const val SCENARIO_EMPTY = "empty"
     const val SCENARIO_EMPTY_YEAR = "emptyYear"
     const val SCENARIO_FAIL_ONCE = "failOnce"
@@ -322,7 +325,12 @@ private class FixtureInterceptor(
 
                 "Places" -> {
                     val moved = scenario == UITestFixtures.SCENARIO_PLACE_MOVES && attempt > 1
-                    val places = if (scenario == UITestFixtures.SCENARIO_EMPTY) emptyList() else placesJson(moved)
+                    val places =
+                        when (scenario) {
+                            UITestFixtures.SCENARIO_EMPTY -> emptyList()
+                            UITestFixtures.SCENARIO_NEW_PLACE -> placesJson(moved).drop(1)
+                            else -> placesJson(moved)
+                        }
                     put("establishments", connectionJson("Establishment", places, after = after, pageSize = 4))
                 }
 

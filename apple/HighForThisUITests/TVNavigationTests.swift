@@ -154,7 +154,9 @@ final class TVNavigationTests: XCTestCase {
 
     @MainActor
     func testSearchFindsAnArtistAndEveryShow() {
-        let app = launch()
+        let app = launch(scenario: "newPlace")
+        select("Places", in: app)
+        XCTAssertTrue(element("places-map", in: app).waitForExistence(timeout: 10))
         select("Search", in: app)
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10))
@@ -176,7 +178,7 @@ final class TVNavigationTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Recommended Shows"].waitForExistence(timeout: 10))
         remote.press(.menu)
         waitForFocus(on: artist)
-        // The places' tab hasn't been open, so nothing has loaded them yet.
+        // It was added after the places had loaded, so only the search has it.
         let place = row("place-corner-pizza", in: app)
         press(.down, untilFocusIsOn: place, times: 4)
         remote.press(.select)
