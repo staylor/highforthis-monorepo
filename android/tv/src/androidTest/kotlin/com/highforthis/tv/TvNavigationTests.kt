@@ -564,6 +564,25 @@ class TvNavigationTests {
     }
 
     @Test
+    fun theStatsLineupReachesATierWithNoNameStraightAhead() {
+        launch(UITestFixtures.SCENARIO_LONE_ARTIST)
+        moveTo("tv-tab-stats") { pressDPadRight() }
+        waitForTag("stats-sample-artist")
+
+        // The "Once" tier's only name is centered under the middle of the three in "Twice", so nothing is straight
+        // below the first or the last of those.
+        moveTo("stats-artist-20", "stats-artist-21", "stats-artist-22")
+        moveTo("stats-artist-20") { pressDPadLeft() }
+        device.pressDPadDown()
+        waitForFocus("stats-artist-23")
+        device.pressDPadUp()
+        waitForFocus("stats-artist-21")
+        moveTo("stats-artist-22") { pressDPadRight() }
+        device.pressDPadDown()
+        waitForFocus("stats-artist-23")
+    }
+
+    @Test
     fun aShowThatFailsToLoadOpensWithFocusOnTryAgain() {
         launch(UITestFixtures.SCENARIO_FAIL_SHOW_ONCE)
         waitForTag("show-show-2025-0")
