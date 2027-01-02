@@ -1,5 +1,6 @@
 import { css, type Handle, type RemixNode } from 'remix/component';
 
+import { submittedGroup, type SaveFailure } from '#/lib/admin/forms.ts';
 import { routes } from '#/routes.ts';
 import { text } from '#/ui/public/styles.ts';
 import { formatSchedule } from '#/ui/shows/utils.ts';
@@ -26,20 +27,34 @@ interface CoordinatePair {
 }
 
 /** The boxes for a place's coordinates, which a form sends as `coordinates[latitude]` and so on */
-export function CoordinateInputs(handle: Handle<{ coordinates?: CoordinatePair | null }>) {
+export function CoordinateInputs(
+  handle: Handle<{ coordinates?: CoordinatePair | null; values?: SaveFailure['values'] }>
+) {
   return () => {
     const { t } = getAdmin(handle);
-    const { coordinates } = handle.props;
-    return (['latitude', 'longitude'] as const).map((axis) => (
-      <input
-        type="text"
-        name={`coordinates[${axis}]`}
-        value={String(coordinates?.[axis] ?? '')}
-        placeholder={t(`venues.${axis}`)}
-        aria-label={t(`venues.${axis}`)}
-        mix={wideInput}
-      />
-    ));
+    const { coordinates, values } = handle.props;
+    const submitted = submittedGroup(values?.coordinates);
+    return (['latitude', 'longitude'] as const).map((axis) => {
+      const saved = axis === 'latitude' ? 'savedLatitude' : 'savedLongitude';
+      return (
+        <>
+          <input
+            type="text"
+            name={`coordinates[${axis}]`}
+            value={String((values ? submitted : coordinates)?.[axis] ?? '')}
+            placeholder={t(`venues.${axis}`)}
+            aria-label={t(`venues.${axis}`)}
+            mix={wideInput}
+          />
+          {/* Keep the starting values even when a failed save redisplays the form. */}
+          <input
+            type="hidden"
+            name={`coordinates[${saved}]`}
+            value={String((values ? submitted?.[saved] : coordinates?.[axis]) ?? '')}
+          />
+        </>
+      );
+    });
   };
 }
 

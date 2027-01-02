@@ -199,8 +199,28 @@ describe('admin establishments', () => {
     });
     // Emptying either has the address looked up again
     assert.deepEqual((await save('', '-74.0003')).coordinates, { latitude: null, longitude: null });
-    // Invalid text in one box must not be silently cleared when the other box is blank
-    assert.deepEqual((await save('north', '')).coordinates, { latitude: 'north' });
+  });
+
+  it('keeps an invalid coordinate when the other box is empty', async (t) => {
+    const operations = stubGraphQL(t, { EstablishmentEdit: { ...choices, establishment } });
+    for (const latitude of ['north', '90.1']) {
+      const form = new URLSearchParams({
+        title: 'Lucali',
+        'coordinates[latitude]': latitude,
+        'coordinates[longitude]': '',
+        'coordinates[savedLatitude]': '40.6818',
+        'coordinates[savedLongitude]': '-74.0003',
+      });
+      const response = await post('/admin/establishment/r1', form.toString());
+      assert.equal(response.status, 422);
+      const html = await response.text();
+      assert.match(html, /Enter a latitude between -90 and 90\./);
+      assert.ok(html.includes(`name="coordinates[latitude]" value="${latitude}"`));
+    }
+    assert.equal(
+      operations.some((op) => op.operationName === 'UpdateEstablishment'),
+      false
+    );
   });
 
   it('rejects half-entered coordinates on an establishment without saved ones', async (t) => {

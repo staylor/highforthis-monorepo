@@ -5,14 +5,18 @@ import { videos } from '#/database/tables.ts';
 
 import { posterPath, prepareVideoPosters } from '../video-posters.ts';
 
-const { all, save, updateMany } = vi.hoisted(() => ({
+const { all, find, save, updateMany } = vi.hoisted(() => ({
   all: vi.fn(),
+  find: vi.fn(),
   save: vi.fn(),
   updateMany: vi.fn(),
 }));
 
 vi.mock('#/database/db.ts', () => ({
-  default: { query: () => ({ with: () => ({ all }) }), updateMany },
+  default: {
+    query: () => ({ with: () => ({ all }) }),
+    transaction: (work: (tx: unknown) => unknown) => work({ find, updateMany }),
+  },
 }));
 vi.mock('#/uploads/adapter.ts', async (original) => ({
   ...(await original<typeof import('#/uploads/adapter.ts')>()),
@@ -86,6 +90,10 @@ describe('preparing video posters', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+    find.mockImplementation(async (_, id) =>
+      (await all()).find((row: typeof video) => row.id === id)
+    );
+    updateMany.mockResolvedValue({ affectedRows: 1 });
     vi.stubGlobal('fetch', fetched);
   });
 
@@ -216,7 +224,7 @@ describe('preparing video posters', () => {
   it('makes new posters of a video that has changed its shape or has a wider picture', async () => {
     all.mockResolvedValue([
       { ...video, aspectRatio: UPRIGHT, posterPath: `${wide}0` },
-      { ...video, posterPath: 'posters/v1/nfwphs2wlBQ/wide-1.78/sddefault-0' },
+      { ...video, id: 'video-2', posterPath: 'posters/v1/nfwphs2wlBQ/wide-1.78/sddefault-0' },
     ]);
     const picture = await frame(1280, 720, UPRIGHT);
     await answer(picture, '"0"');
@@ -227,6 +235,28 @@ describe('preparing video posters', () => {
       'posters/v1/nfwphs2wlBQ/upright/maxresdefault-0',
       `${wide}0`,
     ]);
+  });
+
+  it('skips thumbnails left over from a previous YouTube ID', async () => {
+    all.mockResolvedValue([{ ...video, dataId: 'replacement' }]);
+    await prepareVideoPosters(signal);
+    expect(fetched).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['deleted', null],
+    ['replaced', { ...video, dataId: 'replacement' }],
+    ['measured', { ...video, aspectRatio: UPRIGHT }],
+    ['given another picture', { ...video, thumbnails: [thumbnail('sddefault', 640)] }],
+    ['given newer posters', { ...video, posterPath: `${wide}newer` }],
+  ])('discards a poster when the video was %s while it was uploading', async (_, current) => {
+    all.mockResolvedValue([video]);
+    find.mockResolvedValueOnce(current);
+    await answer(await frame(320, 180, 16 / 9));
+    await prepareVideoPosters(signal);
+    expect(save).toHaveBeenCalledTimes(4);
+    expect(find.mock.invocationCallOrder[0]).toBeGreaterThan(save.mock.invocationCallOrder.at(-1)!);
+    expect(updateMany).not.toHaveBeenCalled();
   });
 
   it('records nothing for a video that failed, and carries on', async () => {

@@ -312,7 +312,14 @@ describe('the YouTube import', () => {
       Response.json(
         resource === 'playlists'
           ? { items: [playlist('2025'), playlist('2026')] }
-          : { items: [item('twice', 'Twice', list === 'playlist-2026' ? 1 : 0)] }
+          : {
+              // Leave the other videos alone so the only transaction is the new video.
+              items: [
+                privateItem('kept'),
+                privateItem('removed'),
+                item('twice', 'Twice', list === 'playlist-2026' ? 1 : 0),
+              ],
+            }
       )
     );
 
@@ -470,6 +477,37 @@ describe('the YouTube import', () => {
     expect(fetched).toHaveLength(0);
   });
 
+  it('keeps edits to both listed and missing videos made during the playlist request', async () => {
+    stubYouTube(async (resource) => {
+      if (resource === 'playlists') return Response.json(playlists);
+      await db.update(videos, 'video-kept', { title: 'Edited' });
+      await db.update(videos, 'video-removed', { dataId: 'replacement' });
+      return Response.json({ items: [item('kept', 'Before the edit', 0)] });
+    });
+
+    await expect(importVideos()).resolves.toEqual({ added: 0, removed: 0, complete: true });
+    await expect(db.find(videos, 'video-kept')).resolves.toMatchObject({ title: 'Edited' });
+    await expect(db.find(videoThumbnails, 'old-thumbnail')).resolves.toMatchObject({
+      url: 'old.jpg',
+    });
+    await expect(db.find(videos, 'video-removed')).resolves.toMatchObject({
+      dataId: 'replacement',
+    });
+  });
+
+  it('leaves a newer import’s thumbnails alone even when only the thumbnails changed', async () => {
+    stubYouTube(async (resource) => {
+      if (resource === 'playlists') return Response.json(playlists);
+      await db.update(videoThumbnails, 'old-thumbnail', { url: 'newer.jpg' });
+      return Response.json({ items: [item('kept', 'kept', 0), privateItem('removed')] });
+    });
+
+    await importVideos();
+    await expect(db.find(videoThumbnails, 'old-thumbnail')).resolves.toMatchObject({
+      url: 'newer.jpg',
+    });
+  });
+
   it('handles a video inserted or deleted by another writer while playlists were loading', async () => {
     stubYouTube(
       (resource) => {
@@ -501,6 +539,7 @@ describe('the YouTube import', () => {
 
     await expect(db.find(videos, 'video-concurrent')).resolves.toMatchObject({
       slug: 'concurrent-from-other-server',
+      publishedISO: '2025-05-01T00:00:00.000Z',
     });
     await expect(
       db.findMany(videoThumbnails, { where: { videoId: 'video-concurrent' } })

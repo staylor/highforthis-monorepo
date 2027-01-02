@@ -231,6 +231,33 @@ export function submittedGroup(value: SubmittedValue | undefined): SubmittedValu
   return typeof value === 'object' && !Array.isArray(value) ? value : undefined;
 }
 
+/**
+ * Only send a pair the admin changed. Validate before treating an emptied box as a request
+ * to clear a saved pair and look up the address again.
+ */
+export function changedCoordinates(input: ParsedForm) {
+  if (!isRecord(input.coordinates)) return;
+  const { latitude, longitude, savedLatitude, savedLongitude } = input.coordinates;
+  if (latitude === savedLatitude && longitude === savedLongitude) {
+    delete input.coordinates;
+    return;
+  }
+  if (latitude !== undefined && (typeof latitude !== 'number' || Math.abs(latitude) > 90)) {
+    return 'Enter a latitude between -90 and 90.';
+  }
+  if (longitude !== undefined && (typeof longitude !== 'number' || Math.abs(longitude) > 180)) {
+    return 'Enter a longitude between -180 and 180.';
+  }
+  if (latitude === undefined || longitude === undefined) {
+    if (savedLatitude === undefined && savedLongitude === undefined) {
+      return 'Enter both latitude and longitude.';
+    }
+    input.coordinates = { latitude: null, longitude: null };
+  } else {
+    input.coordinates = { latitude, longitude };
+  }
+}
+
 /** A post's submitted editor state, unless it doesn't parse: the editor can't open that */
 export function submittedEditorState(value: SubmittedValue | undefined): string | undefined {
   return typeof value === 'string' && parseEditorState(value) ? value : undefined;

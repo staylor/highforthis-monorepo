@@ -1,9 +1,10 @@
-import { and, inList, sql } from 'remix/data-table';
+import { sql, type Database } from 'remix/data-table';
 import { z } from 'zod';
 
 import db from '#/database/db.ts';
 import { uniqueSlug } from '#/database/slugs.ts';
 import { newId, videos, videoThumbnailRows, videoThumbnails } from '#/database/tables.ts';
+import { videoForUpdate } from '#/database/videos.ts';
 import env from '#/env.ts';
 import logger from '#/logger.ts';
 import { isoInstant } from '#/time.ts';
@@ -108,7 +109,7 @@ type VideoDetails = {
 };
 
 /** A saved video, as the import compares it with what YouTube lists */
-type KnownVideo = VideoDetails & { id: string; thumbnails: Thumbnail[] };
+type KnownVideo = VideoDetails & { id: string; slug: string; thumbnails: Thumbnail[] };
 
 /** Every saved video with its thumbnails, by its YouTube ID */
 async function knownVideos(): Promise<Map<string, KnownVideo>> {
@@ -118,9 +119,10 @@ async function knownVideos(): Promise<Map<string, KnownVideo>> {
 
 /** Whether YouTube lists any of a video's details differently from how they're saved */
 const detailsChanged = (saved: VideoDetails, listed: VideoDetails) =>
-  new Date(saved.publishedAt).getTime() !== listed.publishedAt.getTime() ||
+  new Date(saved.publishedAt).getTime() !== new Date(listed.publishedAt).getTime() ||
   (
     [
+      'dataId',
       'dataType',
       'dataPlaylistId',
       'year',
@@ -136,6 +138,17 @@ const thumbnailKeys = (thumbnails: Thumbnail[]) =>
     .map(({ url, width, height }) => `${width}x${height} ${url}`)
     .sort()
     .join('\n');
+
+/** A slow playlist response mustn't undo an edit, a deletion or a newer import. */
+async function unchanged(tx: Database, before: KnownVideo) {
+  const current = await videoForUpdate(tx, before.id);
+  return (
+    current !== null &&
+    current.slug === before.slug &&
+    !detailsChanged(current, before) &&
+    thumbnailKeys(current.thumbnails) === thumbnailKeys(before.thumbnails)
+  );
+}
 
 /**
  * Each of these videos' width over its height, by its YouTube ID. A playlist doesn't say, but a
@@ -207,48 +220,37 @@ async function saveVideo(
     return false;
   }
 
-  // Two videos can have the same title, so a new video gets a unique slug. An existing video
-  // keeps its slug, and with it its page's address. Lock by YouTube ID so overlapping servers
-  // can't insert the same video twice or double its thumbnails.
-  let added = false;
-  await db.transaction(async (tx) => {
-    if (tx.dialect === 'postgres') {
-      await tx.exec(
-        sql`select pg_advisory_xact_lock(hashtext('youtube-video'), hashtext(${data.dataId}))`
-      );
-    }
-    const current = await tx.findOne(videos, {
-      where: { dataId: data.dataId },
-      with: { thumbnails: videoThumbnailRows },
-    });
-    // Don't recreate a video that an admin deleted while this import was reading the playlists
-    if (existing && !current) {
-      return;
-    }
-    const currentData: VideoDetails = {
-      ...data,
-      aspectRatio: aspectRatio ?? current?.aspectRatio ?? null,
-    };
-    const rowChanged = !current || detailsChanged(current, currentData);
-    const thumbsChanged =
-      !current || thumbnailKeys(current.thumbnails) !== thumbnailKeys(thumbnails);
-    if (!rowChanged && !thumbsChanged) {
-      return;
-    }
-
-    const videoId = current?.id ?? newId();
-    if (!current) {
-      await tx.create(videos, {
-        ...currentData,
-        id: videoId,
-        slug: await uniqueSlug(tx, videos, snippet.title),
-      });
-      added = true;
-    } else if (rowChanged) {
-      await tx.update(videos, videoId, currentData);
+  return db.transaction(async (tx) => {
+    let videoId: string;
+    let added = false;
+    if (existing) {
+      if (!(await unchanged(tx, existing))) return false;
+      videoId = existing.id;
+      if (changed) await tx.update(videos, videoId, data);
+    } else {
+      // No row to lock yet. Imports take turns choosing a slug, even for different YouTube IDs
+      // with the same title.
+      if (tx.dialect === 'postgres') {
+        await tx.exec(sql`select pg_advisory_xact_lock(hashtext('youtube-video'), 0)`);
+      }
+      const inserted = await tx.findOne(videos, { where: { dataId: data.dataId } });
+      if (inserted) {
+        // Keep the other writer's details and pictures. Only fill in missing thumbnails.
+        const current = await videoForUpdate(tx, inserted.id);
+        if (current?.dataId !== data.dataId || current.thumbnails.length) return false;
+        videoId = current.id;
+      } else {
+        videoId = newId();
+        await tx.create(videos, {
+          ...data,
+          id: videoId,
+          slug: await uniqueSlug(tx, videos, snippet.title),
+        });
+        added = true;
+      }
     }
 
-    if (thumbsChanged) {
+    if (newThumbnails) {
       await tx.deleteMany(videoThumbnails, { where: { videoId } });
       if (thumbnails.length) {
         await tx.createMany(
@@ -257,9 +259,8 @@ async function saveVideo(
         );
       }
     }
+    return added;
   });
-
-  return added;
 }
 
 async function loadPlaylist(year: number, playlistId: string, signal?: AbortSignal) {
@@ -314,9 +315,6 @@ export default async (signal?: AbortSignal): Promise<VideoImport> => {
   // Read once, rather than a video at a time: there are hundreds
   const known = await knownVideos();
   const yearlyIds = new Set(yearly.map(({ id }) => id));
-  const existing = [...known.values()]
-    .filter(({ dataPlaylistId }) => yearlyIds.has(dataPlaylistId))
-    .map(({ id, dataId, dataPlaylistId }) => ({ id, dataId, dataPlaylistId }));
 
   const listed = new Set<string>();
   const published = new Map<string, { item: PublishedItem; year: number; playlistId: string }>();
@@ -357,21 +355,15 @@ export default async (signal?: AbortSignal): Promise<VideoImport> => {
   // destination loses its ID, which posts use for embeds, and its slug.
   if (!complete || signal?.aborted) return { added, removed: 0, complete: false };
   let removed = 0;
-  const unlisted = existing.filter(({ dataId }) => !listed.has(dataId));
-  for (const [playlistId, rows] of Map.groupBy(unlisted, (row) => row.dataPlaylistId)) {
-    const { affectedRows } = await db.deleteMany(videos, {
-      where: and(
-        inList(
-          'id',
-          rows.map(({ id }) => id)
-        ),
-        { dataPlaylistId: playlistId }
-      ),
+  for (const video of known.values()) {
+    if (!yearlyIds.has(video.dataPlaylistId) || listed.has(video.dataId)) continue;
+    if (signal?.aborted) return { added, removed, complete: false };
+    removed += await db.transaction(async (tx) => {
+      if (!(await unchanged(tx, video))) return 0;
+      const { affectedRows } = await tx.deleteMany(videos, { where: { id: video.id } });
+      return affectedRows;
     });
-    if (affectedRows) {
-      removed += affectedRows;
-      logger.info({ playlistId, removed: affectedRows }, 'Removed videos from a YouTube playlist');
-    }
   }
+  if (removed) logger.info({ removed }, 'Removed videos from YouTube playlists');
   return { added, removed, complete };
 };
