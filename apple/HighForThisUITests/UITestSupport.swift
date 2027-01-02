@@ -108,7 +108,7 @@ extension XCTestCase {
                 if issue.auditType == .contrast,
                     let label = issue.element?.label,
                     !label.isEmpty,
-                    label.unicodeScalars.allSatisfy({ !$0.isASCII && ($0.properties.isEmoji || $0 == "\u{FE0F}") })
+                    label.unicodeScalars.allSatisfy({ !$0.isASCII && ($0.properties.isEmoji || $0 == "\u{FE0F}" || $0 == "\u{200D}") })
                 {
                     return true
                 }

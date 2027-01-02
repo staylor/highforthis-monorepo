@@ -39,6 +39,8 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     private var artworkWidth = 0
     /// The update that will give the shows list the pictures that have arrived since its last one.
     private var artworkUpdate: Task<Void, Never>?
+    /// Artwork URLs currently being fetched, so overlapping updates don't spawn duplicate tasks.
+    private var artworkInFlight: Set<URL> = []
     /// The pictures of the places' and the cuisines' rows by their emoji, kept while CarPlay is connected.
     private var placePictures: [String: UIImage] = [:]
 
@@ -101,6 +103,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         artwork = nil
         artworkUpdate?.cancel()
         artworkUpdate = nil
+        artworkInFlight = []
         // The next car's screen may have another scale, so its rows start again with pictures drawn for it.
         showRows.removeAll()
         placePictures = [:]
@@ -151,7 +154,11 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
 
     // MARK: - Shows
 
-    private func updateShows() {
+    private func updateShows(fetchingArtwork: Bool = true) {
+        if fetchingArtwork {
+            artworkUpdate?.cancel()
+            artworkUpdate = nil
+        }
         _ = settings.locale
         let title = String(inAppLanguage: .recommendedShows)
         let replacedTemplate = shows.title != title
@@ -181,7 +188,9 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         if replacedTemplate {
             tabs?.updateTemplates([shows, episodes, places])
         }
-        fetchArtwork()
+        if fetchingArtwork {
+            fetchArtwork()
+        }
     }
 
     /// The show's row, with its main artist's picture if it has loaded, or the placeholder while it loads or when
@@ -210,13 +219,17 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     }
 
     /// Fetches the pictures the shows list doesn't have yet, and updates the list when they arrive. One that fails is
-    /// fetched again the next time the list changes.
+    /// fetched again the next time the list changes, not on each artwork batch.
     private func fetchArtwork() {
         guard let artwork else { return }
         let connection = connection
-        for url in Set(showFeed.items.compactMap(artworkURL)) where artwork[url] == nil {
+        for url in Set(showFeed.items.compactMap(artworkURL))
+        where artwork[url] == nil && artworkInFlight.insert(url).inserted {
             Task { [weak self] in
-                guard await artwork.image(for: url) != nil, let self, connection == self.connection else { return }
+                let image = await artwork.image(for: url)
+                guard let self, connection == self.connection else { return }
+                artworkInFlight.remove(url)
+                guard image != nil else { return }
                 updateShowsWithArtwork()
             }
         }
@@ -226,11 +239,12 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     /// that CarPlay isn't given the list again for each one.
     private func updateShowsWithArtwork() {
         guard artworkUpdate == nil else { return }
+        let connection = connection
         artworkUpdate = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(500))
-            guard let self, !Task.isCancelled else { return }
+            guard let self, !Task.isCancelled, connection == self.connection else { return }
             artworkUpdate = nil
-            updateShows()
+            updateShows(fetchingArtwork: false)
         }
     }
 

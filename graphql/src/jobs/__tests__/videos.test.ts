@@ -3,7 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import videoResolvers from '#/resolvers/Video.ts';
 
 import { prepareVideoPosters } from '../video-posters.ts';
-import { importVideos, pendingVideos, setVideosAbortSignal } from '../videos.ts';
+import {
+  importVideos,
+  pendingVideos,
+  refreshVideoPosters,
+  setVideosAbortSignal,
+} from '../videos.ts';
 import youtube, { type VideoImport } from '../youtube.ts';
 
 vi.mock('#/database/db.ts', () => ({ default: {} }));
@@ -74,5 +79,35 @@ describe('importing videos', () => {
     await pressButton();
     await pendingVideos();
     expect(prepareVideoPosters).not.toHaveBeenCalled();
+  });
+
+  it('coalesces overlapping poster refreshes into a single follow-up pass', async () => {
+    const first = Promise.withResolvers<void>();
+    vi.mocked(prepareVideoPosters).mockReturnValueOnce(first.promise).mockResolvedValueOnce();
+
+    const running = refreshVideoPosters();
+    void refreshVideoPosters();
+    void refreshVideoPosters();
+    expect(prepareVideoPosters).toHaveBeenCalledOnce();
+
+    first.resolve();
+    await running;
+    expect(prepareVideoPosters).toHaveBeenCalledTimes(2);
+  });
+
+  it('passes the shutdown signal to youtube and skips queued imports once stopping', async () => {
+    const first = Promise.withResolvers<VideoImport>();
+    vi.mocked(youtube).mockReturnValueOnce(first.promise);
+
+    const running = importVideos();
+    const queued = importVideos();
+    await vi.waitFor(() => expect(youtube).toHaveBeenCalledExactlyOnceWith(shutdown.signal));
+
+    shutdown.abort();
+    first.resolve(result);
+
+    await expect(running).resolves.toEqual(result);
+    await expect(queued).resolves.toEqual({ added: 0, removed: 0, complete: false });
+    expect(youtube).toHaveBeenCalledOnce();
   });
 });

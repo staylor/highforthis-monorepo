@@ -35,6 +35,7 @@ internal class CarPlacesScreen(
     private val feed: PlacesState,
     private val shared: PlaceTermKind?,
     private val filters: PlaceFilters,
+    private val pictures: EmojiIcons = EmojiIcons(carContext),
 ) : Screen(carContext) {
     private class Page(
         val title: String,
@@ -49,7 +50,6 @@ internal class CarPlacesScreen(
     private var isTurning = false
     private var turn: Job? = null
     private val previous = ArrayDeque<Page>()
-    private val pictures = EmojiIcons(carContext)
     private val back =
         object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() {

@@ -219,29 +219,36 @@ const resolvers = {
         updateEstablishmentSchema,
         input
       );
-      const before = await db.find(establishments, id);
-      if (!before) throw badInput('Record not found');
       const address = cleanAddress(data);
       const entered = enteredCoordinates(coordinates);
-      // Unless they were entered, the coordinates are the address's, so another address is looked
-      // up again
-      const moved = ADDRESS_FIELDS.some(
-        (field) => address[field] !== undefined && address[field] !== before[field]
-      );
-      const establishment = await updateRow(() =>
-        db.update(
-          establishments,
-          id,
-          {
-            ...data,
-            ...address,
-            ...(moved && { latitude: null, longitude: null }),
-            ...entered,
-            cuisineId: cuisine,
-            neighborhoodId: neighborhood,
-          },
-          withTerms
-        )
+      const { before, establishment, moved } = await updateRow(() =>
+        db.transaction(async (tx) => {
+          if (tx.dialect === 'postgres') {
+            // Lock the row before reading `before`, so `moved` and the write see the same version.
+            await tx.exec(sql`select id from "Establishment" where id = ${id} for update`);
+          }
+          const current = await tx.find(establishments, id);
+          if (!current) throw badInput('Record not found');
+          // Unless they were entered, the coordinates are the address's, so another address is
+          // looked up again
+          const addressMoved = ADDRESS_FIELDS.some(
+            (field) => address[field] !== undefined && address[field] !== current[field]
+          );
+          const updated = await tx.update(
+            establishments,
+            id,
+            {
+              ...data,
+              ...address,
+              ...(addressMoved && { latitude: null, longitude: null }),
+              ...entered,
+              cuisineId: cuisine,
+              neighborhoodId: neighborhood,
+            },
+            withTerms
+          );
+          return { before: current, establishment: updated, moved: addressMoved };
+        })
       );
       // The form submits every field. A description edit mustn't start a second lookup with
       // the old locality while a cleared street is being looked up by neighborhood. Without an

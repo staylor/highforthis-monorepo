@@ -249,38 +249,52 @@ private struct StatsLineup: View {
             ForEach(tiers) { tier in
                 VStack(spacing: .aroundLinks(12, onTV: 36)) {
                     StatsTierName(count: tier.count)
-                    FlowLayout(spacing: starSpacing, lineSpacing: .aroundLinks(0, onTV: 28), fillsLines: true) {
-                        ForEach(tier.entities.enumerated(), id: \.element.id) { index, entity in
-                            LineItem {
-                                HStack(spacing: starSpacing) {
-                                    if index > 0 {
-                                        Text(verbatim: "★")
-                                            .foregroundStyle(.tint)
-                                            .accessibilityHidden(true)
-                                    }
-                                    RouteLink(entity.route) {
-                                        Text(entity.name)
-                                            .multilineTextAlignment(.center)
-                                            .padding(.vertical, linkPadding)
-                                            .contentShape(.rect)
-                                            // In capitals on the screen, but not to VoiceOver
-                                            .accessibilityLabel(entity.name)
-                                    }
-                                    .buttonStyle(.plain)
-                                    .accessibilityIdentifier("stats-\(entity.slug)")
-                                }
-                            }
-                            .focusSectionOnTV()
-                        }
-                    }
-                    .padding(.vertical, -linkPadding)
-                    .font(tier.font.weight(.heavy))
-                    .textCase(.uppercase)
+                    lineupFlow(for: tier)
+                        .padding(.vertical, -linkPadding)
+                        .font(tier.font.weight(.heavy))
+                        .textCase(.uppercase)
                 }
             }
         }
         .padding(.aroundLinks(16, onTV: 40))
         .background(.fill.quinary, in: .rect(cornerRadius: 24))
+    }
+
+    @ViewBuilder private func lineupFlow(for tier: StatsTier) -> some View {
+        #if os(tvOS)
+        FlowLayout(spacing: starSpacing, lineSpacing: .aroundLinks(0, onTV: 28), fillsLines: true) {
+            ForEach(tier.entities.enumerated(), id: \.element.id) { index, entity in
+                LineItem { lineupItem(index: index, entity: entity) }
+                    .focusSectionOnTV()
+            }
+        }
+        #else
+        FlowLayout(spacing: starSpacing, lineSpacing: 0) {
+            ForEach(tier.entities.enumerated(), id: \.element.id) { index, entity in
+                lineupItem(index: index, entity: entity)
+            }
+        }
+        #endif
+    }
+
+    private func lineupItem(index: Int, entity: StatsEntity) -> some View {
+        HStack(spacing: starSpacing) {
+            if index > 0 {
+                Text(verbatim: "★")
+                    .foregroundStyle(.tint)
+                    .accessibilityHidden(true)
+            }
+            RouteLink(entity.route) {
+                Text(entity.name)
+                    .multilineTextAlignment(.center)
+                    .padding(.vertical, linkPadding)
+                    .contentShape(.rect)
+                    // In capitals on the screen, but not to VoiceOver
+                    .accessibilityLabel(entity.name)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("stats-\(entity.slug)")
+        }
     }
 }
 

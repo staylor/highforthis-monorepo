@@ -140,7 +140,10 @@ private struct PlaceTerms: View {
                 ForEach(terms, id: \.term) { item in
                     RouteLink(.places(places, PlaceFilters().with(kind, item.term.slug))) {
                         HStack(spacing: 6) {
-                            if let emoji = item.term.emoji { Text(verbatim: emoji) }
+                            if let emoji = item.term.emoji {
+                                Text(verbatim: emoji)
+                                    .accessibilityHidden(true)
+                            }
                             Text(item.term.name)
                             Text(item.count, format: .number.locale(AppLanguage.locale))
                                 #if !os(tvOS)
@@ -266,11 +269,14 @@ struct PlaceList: View {
     @ViewBuilder private func groups(_ groups: [PlaceGroup]) -> some View {
         ForEach(groups) { group in
             if groups.count > 1 || group.neighborhood != nil {
-                heading(of: group)
-                    .padding(.top, 12)
-                    .listRowSeparatorHidden()
+                HeadedRows {
+                    rows(group.places)
+                } heading: {
+                    heading(of: group)
+                }
+            } else {
+                rows(group.places)
             }
-            rows(group.places)
         }
     }
 

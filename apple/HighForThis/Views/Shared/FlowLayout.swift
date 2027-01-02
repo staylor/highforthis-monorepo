@@ -7,9 +7,11 @@ struct FlowLayout: Layout {
     var spacing: CGFloat
     var lineSpacing: CGFloat
     var alignment = HorizontalAlignment.center
+    #if os(tvOS)
     /// Whether the views, each in a `LineItem`, take up the whole of their lines between them: the space before each one,
     /// and what's left at either end. Nothing moves, but a focus section then has no gaps to miss.
     var fillsLines = false
+    #endif
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let lines = lines(fitting: proposal.width, subviews: subviews)
@@ -21,9 +23,12 @@ struct FlowLayout: Layout {
         var y = bounds.minY
         for line in lines(fitting: bounds.width, subviews: subviews) {
             var x = bounds.minX + (alignment == .leading ? 0 : max(0, bounds.width - line.width) / 2)
+            #if os(tvOS)
             var filled = bounds.minX
+            #endif
             for (position, item) in line.items.enumerated() {
                 let itemY = y + (line.height - item.size.height) / 2
+                #if os(tvOS)
                 if fillsLines {
                     let end = position == line.items.count - 1 ? max(bounds.maxX, x + item.size.width) : x + item.size.width
                     subviews[item.index].place(
@@ -32,6 +37,10 @@ struct FlowLayout: Layout {
                 } else {
                     subviews[item.index].place(at: CGPoint(x: x, y: itemY), proposal: ProposedViewSize(item.size))
                 }
+                #else
+                _ = position
+                subviews[item.index].place(at: CGPoint(x: x, y: itemY), proposal: ProposedViewSize(item.size))
+                #endif
                 x += item.size.width + spacing
             }
             y += line.height + lineSpacing
@@ -68,6 +77,7 @@ struct FlowLayout: Layout {
     }
 }
 
+#if os(tvOS)
 /// A view in a `FlowLayout` that fills its lines, which is as wide as the layout makes it, with the view where it would
 /// have been without that.
 struct LineItem: Layout {
@@ -91,3 +101,4 @@ struct LineItem: Layout {
             proposal: ProposedViewSize(width: bounds.width - leadingSpace, height: nil))
     }
 }
+#endif

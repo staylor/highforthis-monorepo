@@ -9,10 +9,12 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.request.transformations
+import coil3.size.Scale
 import coil3.toBitmap
 import coil3.transform.CircleCropTransformation
 import com.highforthis.R as AppR
 import com.highforthis.core.model.ArtworkTemplate
+import kotlin.math.roundToInt
 
 /**
  * Artists' pictures for the car's rows, drawn as circles, as the app's show rows have them. They're kept by address, so
@@ -48,11 +50,16 @@ internal class CarArtwork(
         artwork?.fillingSquare(ROW_IMAGE_DP.toFloat(), carContext.resources.displayMetrics.density)
 }
 
+internal fun CarContext.rowImageSizePx(): Int = (ROW_IMAGE_DP * resources.displayMetrics.density).roundToInt().coerceAtLeast(1)
+
 private suspend fun CarContext.circlePicture(url: String): Bitmap? {
+    val sizePx = rowImageSizePx()
     val request =
         ImageRequest
             .Builder(this)
             .data(url)
+            .size(sizePx, sizePx)
+            .scale(Scale.FILL)
             // The car's host is another app, which draws the picture itself.
             .allowHardware(false)
             .transformations(CircleCropTransformation())

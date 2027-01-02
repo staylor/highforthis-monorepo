@@ -24,6 +24,7 @@ import androidx.lifecycle.LifecycleOwner
 import com.highforthis.HighForThisApplication
 import com.highforthis.R as AppR
 import com.highforthis.api.PodcastQuery
+import com.highforthis.api.fragment.ShowList_show
 import com.highforthis.core.R
 import com.highforthis.core.api.Feeds
 import com.highforthis.core.api.HighForThisClient
@@ -49,6 +50,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class HighForThisCarAppService : CarAppService() {
@@ -72,17 +74,20 @@ private class HighForThisCarSession : Session() {
 internal class CarHomeScreen(
     carContext: CarContext,
     private val client: HighForThisClient = HighForThisClient.shared,
+    private val artwork: CarArtwork = CarArtwork(carContext),
+    private val artworkBatchDelayMs: Long = ARTWORK_BATCH_DELAY_MS,
 ) : Screen(carContext) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val player = PodcastPlayerRegistry.shared(carContext)
     private val showsFeed = Feeds.shows(client)
     private val podcastsFeed = Feeds.podcasts(client)
     private val allPlaces = placesState(client)
-    private val artwork = CarArtwork(carContext)
     private val pictures = EmojiIcons(carContext)
 
     private var activeTabId: String = TAB_SHOWS
     private var episodeLoadJob: Job? = null
+    private var artworkInvalidateJob: Job? = null
+    private var isArtworkInvalidate: Boolean = false
     private var hadPlaybackError: Boolean = player.status.value.error != null
 
     private val locale: Locale
@@ -93,11 +98,11 @@ internal class CarHomeScreen(
             object : DefaultLifecycleObserver {
                 override fun onCreate(owner: LifecycleOwner) {
                     scope.launch {
-                        showsFeed.state.collect { shows ->
+                        showsFeed.state.collect {
+                            artworkInvalidateJob?.cancel()
+                            artworkInvalidateJob = null
+                            isArtworkInvalidate = false
                             invalidate()
-                            for (show in shows.items.take(carContext.listRowLimit())) {
-                                launch { if (artwork.load(show.headlinerArtworkTemplate())) invalidate() }
-                            }
                         }
                     }
                     scope.launch {
@@ -148,6 +153,7 @@ internal class CarHomeScreen(
 
                 override fun onDestroy(owner: LifecycleOwner) {
                     episodeLoadJob?.cancel()
+                    artworkInvalidateJob?.cancel()
                     scope.cancel()
                 }
             },
@@ -191,6 +197,11 @@ internal class CarHomeScreen(
                 object : TabTemplate.TabCallback {
                     override fun onTabSelected(tabContentId: String) {
                         activeTabId = tabContentId
+                        if (tabContentId != TAB_SHOWS) {
+                            artworkInvalidateJob?.cancel()
+                            artworkInvalidateJob = null
+                        }
+                        isArtworkInvalidate = false
                         invalidate()
                     }
                 },
@@ -215,6 +226,11 @@ internal class CarHomeScreen(
         val hasFooter = canLoadMore || snapshot.error != null
         val maxContentItems = (rowLimit - if (hasFooter) 1 else 0).coerceAtLeast(1)
         val visibleItems = snapshot.items.take(maxContentItems)
+        val fetchArtwork = !isArtworkInvalidate
+        isArtworkInvalidate = false
+        if (fetchArtwork) {
+            loadShowsArtwork(visibleItems)
+        }
         val days = ShowDay.group(visibleItems, locale)
         val maxDaySections = MAX_CAR_SECTIONS - if (hasFooter) 1 else 0
 
@@ -444,8 +460,32 @@ internal class CarHomeScreen(
         filters: PlaceFilters = PlaceFilters(),
     ) {
         if (activeTabId == TAB_PLACES && screenManager.top === this) {
-            screenManager.push(CarPlacesScreen(carContext, title, allPlaces, shared, filters))
+            screenManager.push(CarPlacesScreen(carContext, title, allPlaces, shared, filters, pictures))
         }
+    }
+
+    private fun loadShowsArtwork(shows: List<ShowList_show>) {
+        for (show in shows) {
+            val template = show.headlinerArtworkTemplate() ?: continue
+            scope.launch {
+                if (artwork.load(template)) {
+                    scheduleArtworkInvalidate()
+                }
+            }
+        }
+    }
+
+    private fun scheduleArtworkInvalidate() {
+        if (activeTabId != TAB_SHOWS || artworkInvalidateJob?.isActive == true) return
+        artworkInvalidateJob =
+            scope.launch {
+                delay(artworkBatchDelayMs)
+                artworkInvalidateJob = null
+                if (activeTabId == TAB_SHOWS) {
+                    isArtworkInvalidate = true
+                    invalidate()
+                }
+            }
     }
 
     /**
@@ -512,5 +552,6 @@ internal class CarHomeScreen(
         private const val TAB_PODCAST = "podcast"
         private const val TAB_PLACES = "places"
         private const val MAX_CAR_SECTIONS = 6
+        private const val ARTWORK_BATCH_DELAY_MS = 500L
     }
 }

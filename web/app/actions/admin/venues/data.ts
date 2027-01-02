@@ -168,7 +168,15 @@ const textFields = [
  */
 function pairCoordinates(input: Record<string, any>) {
   const { coordinates } = input;
-  if (coordinates && (coordinates.latitude === undefined || coordinates.longitude === undefined)) {
+  if (!coordinates) return;
+  const { latitude, longitude } = coordinates;
+  if (
+    (latitude !== undefined && typeof latitude !== 'number') ||
+    (longitude !== undefined && typeof longitude !== 'number')
+  ) {
+    return;
+  }
+  if (latitude === undefined || longitude === undefined) {
     input.coordinates = { latitude: null, longitude: null };
   }
 }

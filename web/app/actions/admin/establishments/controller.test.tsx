@@ -199,6 +199,27 @@ describe('admin establishments', () => {
     });
     // Emptying either has the address looked up again
     assert.deepEqual((await save('', '-74.0003')).coordinates, { latitude: null, longitude: null });
+    // Invalid text in one box must not be silently cleared when the other box is blank
+    assert.deepEqual((await save('north', '')).coordinates, { latitude: 'north' });
+  });
+
+  it('rejects half-entered coordinates on an establishment without saved ones', async (t) => {
+    const operations = stubGraphQL(t, {
+      EstablishmentChoices: choices,
+      CreateEstablishment: { createEstablishment: { id: 'r2' } },
+    });
+    const response = await post(
+      '/admin/establishment/add',
+      'type=RESTAURANT&title=886&coordinates%5Blatitude%5D=40.7&coordinates%5Blongitude%5D='
+    );
+    assert.equal(response.status, 422);
+    assert.equal(
+      operations.some((op) => op.operationName === 'CreateEstablishment'),
+      false
+    );
+    const html = await response.text();
+    assert.match(html, /Enter both latitude and longitude\./);
+    assert.match(html, /name="coordinates\[latitude\]" value="40\.7"/);
   });
 
   it("answers 404 for an establishment that doesn't exist", async (t) => {

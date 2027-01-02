@@ -55,7 +55,14 @@ const MARGIN = { side: 44, top: 40, bottom: 72 };
 
 export function pointOf({ coordinates }: Pick<Located, 'coordinates'>) {
   const { latitude, longitude } = coordinates ?? {};
-  return typeof latitude === 'number' && typeof longitude === 'number'
+  return typeof latitude === 'number' &&
+    typeof longitude === 'number' &&
+    Number.isFinite(latitude) &&
+    Number.isFinite(longitude) &&
+    latitude >= -90 &&
+    latitude <= 90 &&
+    longitude >= -180 &&
+    longitude <= 180
     ? { latitude, longitude }
     : undefined;
 }
@@ -190,9 +197,13 @@ export function mapPreviewFolder(map: SiteMapId, drawing: string): string {
 /** A place as the maps count it: once, where a venue counts for each of its shows */
 export const asVenue = <TPlace extends object>(place: TPlace) => ({ ...place, shows: [place] });
 
+// Web Mercator's polar cutoff, past which log((1 + sin) / (1 - sin)) blows up
+const MAX_MERCATOR_LATITUDE = 85.05112878;
+
 /** How far down the world a latitude is, from 0 to 1 */
 function mercatorY(latitude: number) {
-  const sin = Math.sin((latitude * Math.PI) / 180);
+  const clamped = Math.max(-MAX_MERCATOR_LATITUDE, Math.min(MAX_MERCATOR_LATITUDE, latitude));
+  const sin = Math.sin((clamped * Math.PI) / 180);
   return 0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI);
 }
 

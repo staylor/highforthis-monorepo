@@ -6,7 +6,9 @@ import {
   mapDrawing,
   mapPreviewFolder,
   placesMapSnapshot,
+  pointOf,
   showsMapSnapshot,
+  viewOf,
 } from './areas.ts';
 
 const venue = (name: string, city: string | null, at: [number, number] | null, shows = 1) => ({
@@ -87,6 +89,20 @@ describe('showsMapSnapshot', () => {
       ],
     });
     assert.equal(showsMapSnapshot([unplaced]), undefined);
+  });
+
+  it('ignores out-of-range coordinates and keeps polar bounds finite in viewOf', () => {
+    assert.equal(pointOf({ coordinates: { latitude: 95, longitude: -74 } }), undefined);
+    assert.equal(pointOf({ coordinates: { latitude: 40, longitude: 200 } }), undefined);
+    assert.equal(pointOf({ coordinates: { latitude: Number.NaN, longitude: 0 } }), undefined);
+    assert.deepEqual(pointOf({ coordinates: { latitude: 40.7, longitude: -74 } }), {
+      latitude: 40.7,
+      longitude: -74,
+    });
+
+    const polar = viewOf([-74, -90, -73, 90], 'desktop');
+    assert.ok(Number.isFinite(polar.center[0]) && Number.isFinite(polar.center[1]));
+    assert.ok(Number.isFinite(polar.zoom));
   });
 });
 

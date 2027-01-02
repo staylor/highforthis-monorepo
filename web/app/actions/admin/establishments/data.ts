@@ -187,14 +187,26 @@ const textFields = [
 
 /**
  * Coordinates are sent only when they were changed. The form submits every field, so the ones it
- * was opened with would otherwise stay on an address that has since changed. Emptying either
- * clears both, so the save looks the address up again.
+ * was opened with would otherwise stay on an address that has since changed. Emptying either saved
+ * coordinate clears both, so the save looks the address up again.
  */
 function changedCoordinates(input: Record<string, any>) {
   const { latitude, longitude, savedLatitude, savedLongitude } = input.coordinates ?? {};
   if (latitude === savedLatitude && longitude === savedLongitude) {
     delete input.coordinates;
-  } else if (latitude === undefined || longitude === undefined) {
+    return;
+  }
+  const invalid =
+    (latitude !== undefined && typeof latitude !== 'number') ||
+    (longitude !== undefined && typeof longitude !== 'number');
+  if (invalid) {
+    input.coordinates = { latitude, longitude };
+    return;
+  }
+  if (latitude === undefined || longitude === undefined) {
+    if (savedLatitude === undefined && savedLongitude === undefined) {
+      return 'Enter both latitude and longitude.';
+    }
     input.coordinates = { latitude: null, longitude: null };
   } else {
     input.coordinates = { latitude, longitude };
