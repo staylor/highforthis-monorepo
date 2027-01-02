@@ -99,6 +99,38 @@ struct SectionHeading: View {
     }
 }
 
+/// Some of a list's rows, under a heading such as a `SectionHeading`.
+struct HeadedRows<Rows: View, Heading: View>: View {
+    @ViewBuilder let rows: Rows
+    @ViewBuilder let heading: Heading
+
+    var body: some View {
+        #if os(tvOS)
+        // In a row of its own, which takes no focus, a list's first heading would keep Up from getting to what's over the
+        // list, such as the tab bar.
+        Section {
+            rows
+        } header: {
+            heading
+                .foregroundStyle(Color.primary)
+                .spacedSectionHeader()
+        }
+        #elseif os(watchOS)
+        Section {
+            rows
+        } header: {
+            heading
+        }
+        #else
+        // A row, since a Mac draws a section's header as a thin gray bar with a line under it.
+        heading
+            .padding(.top, 12)
+            .listRowSeparatorHidden()
+        rows
+        #endif
+    }
+}
+
 /// The picture or map a detail screen opens with.
 enum DetailHero {
     case artwork(ArtworkTemplate)

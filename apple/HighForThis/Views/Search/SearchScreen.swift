@@ -99,30 +99,14 @@ private struct SearchSection: View {
     let text: String
 
     var body: some View {
-        #if os(tvOS)
-        // In a row of its own, which takes no focus, the first heading would keep Up from getting to the search box.
-        Section {
-            rows
-        } header: {
+        HeadedRows {
+            ForEach(group.results) { SearchResultRow(result: $0) }
+            if group.hasMore {
+                RouteLink(.viewAll, route: .searchResults(SearchFilter(text: text, kind: group.kind)))
+                    .accessibilityIdentifier("search-all-\(group.kind)")
+            }
+        } heading: {
             SearchHeading(group: group)
-                .foregroundStyle(Color.primary)
-                .padding(.bottom, 12)
-        }
-        #else
-        // A row, as the headings of the places and of an artist's shows are. A Mac draws a section's header as a thin
-        // gray bar with a line under it.
-        SearchHeading(group: group)
-            .padding(.top, 12)
-            .listRowSeparatorHidden()
-        rows
-        #endif
-    }
-
-    @ViewBuilder private var rows: some View {
-        ForEach(group.results) { SearchResultRow(result: $0) }
-        if group.hasMore {
-            RouteLink(.viewAll, route: .searchResults(SearchFilter(text: text, kind: group.kind)))
-                .accessibilityIdentifier("search-all-\(group.kind)")
         }
     }
 }
