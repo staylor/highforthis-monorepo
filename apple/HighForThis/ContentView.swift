@@ -91,7 +91,7 @@ struct ContentView: View {
         }
         #elseif os(macOS)
         tabs(showPlayer: openPlayer)
-            .frame(minWidth: 560, minHeight: 440)
+            .frame(minWidth: 700, minHeight: 500)
         #else
         tabs(showPlayer: openPlayer)
         #endif
@@ -193,6 +193,9 @@ struct ContentView: View {
         }
         #if !os(tvOS)
         .tabViewStyle(.sidebarAdaptable)
+            #if os(macOS)
+        .tabViewSidebarHeader { SidebarLogo() }
+            #endif
         .environment(placeSelection)
         .sheet(item: $placeSelection.opened) { opened in
             PlaceSheet(opened)
@@ -296,6 +299,24 @@ private struct TabLabel: View {
         #endif
     }
 }
+
+#if os(macOS)
+/// The app's name over its tabs, as the website's logo is set.
+private struct SidebarLogo: View {
+    var body: some View {
+        Text(.appName)
+            .font(.custom(TitleType.name, size: 18))
+            // In two lines where the sidebar is no wider than its tabs need: in one, the letters' outlines would be too thin.
+            .lineLimit(2)
+            .minimumScaleFactor(0.5)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 4)
+            .padding(.bottom, 8)
+            // The window says it already.
+            .accessibilityHidden(true)
+    }
+}
+#endif
 
 private enum AppTab: Hashable {
     case nowPlaying, shows, podcast, videos, posts, places, history, stats, search, settings

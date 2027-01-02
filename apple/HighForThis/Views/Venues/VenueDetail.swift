@@ -11,7 +11,7 @@ struct VenueDetail: View {
         QueryView(VenueQuery(slug: slug)) { data in
             if let venue = data.venue {
                 let website = venue.website.flatMap(URL.webURL)
-                List {
+                PageList {
                     DetailIntro(hero: venue.coordinate.map { .map(name: venue.name, coordinate: $0) }) {
                         DetailHeader(eyebrow: Text(.venue), title: venue.name) {
                             VStack(alignment: .leading, spacing: 4) {
@@ -23,7 +23,7 @@ struct VenueDetail: View {
                                     Text(.capacity(capacity))
                                 }
                             }
-                            .font(.subheadline)
+                            .font(.app(.subheadline))
                             .foregroundStyle(.secondaryText)
                             if let website {
                                 DetailLinks {
@@ -46,7 +46,6 @@ struct VenueDetail: View {
                         name: venue.name
                     )
                 }
-                .listStyle(.plain)
                 .onChange(of: venue.name, initial: true) { loadedName = $1 }
             } else {
                 NotFoundView()

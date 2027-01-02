@@ -28,3 +28,27 @@ struct NamePicture: View {
         .accessibilityHidden(true)
     }
 }
+
+/// A row with an artist's picture, or initials, before its words. At accessibility text sizes the picture goes above
+/// the words, which then have the row's width, as in the show lists.
+struct NamedRow<Words: View>: View {
+    let name: String
+    var template: ArtworkTemplate?
+    @ViewBuilder let words: Words
+    @ScaledMetric(relativeTo: .body) private var scaledPictureSize: CGFloat = .readable(44)
+    @Environment(\.displayScale) private var displayScale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// The picture grows with the text, but not so much that it crowds the list.
+    private var pictureSize: CGFloat { min(scaledPictureSize, .readable(72)) }
+
+    var body: some View {
+        let layout =
+            dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: .readable(12)))
+        layout {
+            NamePicture(name: name, artwork: template?.filling(square: pictureSize, scale: displayScale), size: pictureSize)
+            words
+        }
+    }
+}

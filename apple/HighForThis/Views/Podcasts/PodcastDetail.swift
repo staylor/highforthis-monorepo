@@ -18,9 +18,14 @@ struct PodcastDetail: View {
                         Text(podcast.description)
                             .selectableText()
                     }
+                    #if os(macOS)
+                    .lineSpacing(4)
+                    .macPage(width: 680)
+                    #else
                     .frame(maxWidth: .readable(640), alignment: .leading)
                     .padding()
                     .frame(maxWidth: .infinity)
+                    #endif
                 }
                 .onChange(of: podcast.title, initial: true) { loadedTitle = $1 }
             } else {
@@ -41,7 +46,12 @@ struct PodcastDetail: View {
         if let episode = PodcastPlayer.Episode(podcast) {
             PlaybackControls(episode: episode)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 4)
+                #if os(macOS)
+            .padding(24)
+            .panel(.background, cornerRadius: 16, glowCenter: .top, glowRadius: 260)
+                #else
+            .padding(.vertical, 4)
+                #endif
         } else {
             Label(.audioUnavailable, systemImage: "speaker.slash")
                 .foregroundStyle(.secondaryText)

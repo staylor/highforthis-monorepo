@@ -5,7 +5,7 @@ extension Text {
     /// A line over a title that says what or when it is, as the website's pages have over theirs: small capitals in
     /// the accent color.
     func eyebrowStyle() -> some View {
-        font(.caption.weight(.bold))
+        font(.app(.caption).weight(.bold))
             .tracking(1)
             .textCase(.uppercase)
             .foregroundStyle(.tint)
@@ -37,16 +37,21 @@ struct DetailHeader<Details: View>: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Text(title.uppercased(with: AppLanguage.locale))
                     #if os(watchOS)
-                .font(.title3.bold())
+                .font(.app(.title3).bold())
                     #else
-                .font(opensSection ? .sectionTitle : .title.weight(.black))
+                .font(opensSection ? .sectionTitle : .app(.title).weight(.black))
                 // Any larger, and the title type's wide letters would break a long word over two lines on a phone.
                 .dynamicTypeSize(...(opensSection ? .xxxLarge : .accessibility5))
                     #endif
-                    .fixedSize(horizontal: false, vertical: true)
-                    // In capitals on the screen, but not to VoiceOver.
-                    .accessibilityLabel(title)
-                    .accessibilityAddTraits(.isHeader)
+                    #if os(macOS)
+                // A small window has less room than the type wants for the longest titles.
+                .lineLimit(opensSection ? 1 : nil)
+                .minimumScaleFactor(opensSection ? 0.5 : 1)
+                #endif
+                .fixedSize(horizontal: false, vertical: true)
+                // In capitals on the screen, but not to VoiceOver.
+                .accessibilityLabel(title)
+                .accessibilityAddTraits(.isHeader)
             }
             details
         }
@@ -88,21 +93,29 @@ struct SectionHeading: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(heading.uppercased(with: AppLanguage.locale))
-                .font(.title3.weight(.black))
+                .font(.app(.title3).weight(.black))
                 .accessibilityLabel(heading)
                 .accessibilityAddTraits(.isHeader)
             note?
-                .font(.subheadline)
+                .font(.app(.subheadline))
                 .foregroundStyle(.secondaryText)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
-/// Some of a list's rows, under a heading such as a `SectionHeading`.
-struct HeadedRows<Rows: View, Heading: View>: View {
-    @ViewBuilder let rows: Rows
-    @ViewBuilder let heading: Heading
+/// Some of a list's rows, under a heading such as a `SectionHeading`, and after them, a link to the rest when there are
+/// more.
+struct HeadedRows<Rows: View, Heading: View, More: View>: View {
+    private let rows: Rows
+    private let heading: Heading
+    private let more: More
+
+    init(@ViewBuilder rows: () -> Rows, @ViewBuilder heading: () -> Heading, @ViewBuilder more: () -> More) {
+        self.rows = rows()
+        self.heading = heading()
+        self.more = more()
+    }
 
     var body: some View {
         #if os(tvOS)
@@ -110,6 +123,7 @@ struct HeadedRows<Rows: View, Heading: View>: View {
         // list, such as the tab bar.
         Section {
             rows
+            more
         } header: {
             heading
                 .foregroundStyle(Color.primary)
@@ -118,6 +132,7 @@ struct HeadedRows<Rows: View, Heading: View>: View {
         #elseif os(watchOS)
         Section {
             rows
+            more
         } header: {
             heading
         }
@@ -126,8 +141,15 @@ struct HeadedRows<Rows: View, Heading: View>: View {
         heading
             .padding(.top, 12)
             .listRowSeparatorHidden()
-        rows
+        RowGrid { rows }
+        more
         #endif
+    }
+}
+
+extension HeadedRows where More == EmptyView {
+    init(@ViewBuilder rows: () -> Rows, @ViewBuilder heading: () -> Heading) {
+        self.init(rows: rows, heading: heading) { EmptyView() }
     }
 }
 
@@ -169,13 +191,13 @@ struct DetailIntro<Header: View>: View {
         if let hero, horizontalSizeClass == .regular, !dynamicTypeSize.isAccessibilitySize {
             // A Mac's window has the regular size class however narrow it is.
             ViewThatFits(in: .horizontal) {
-                HStack(alignment: .center, spacing: .readable(28)) {
-                    view(of: hero, isSquare: true)
-                        .frame(width: squareSide, height: squareSide)
-                        .clipShape(.rect(cornerRadius: 12))
-                    header
-                        .frame(minWidth: 200, idealWidth: 200, maxWidth: .infinity)
-                }
+                #if os(macOS)
+                // In a small window, a smaller picture leaves the name room for its long words.
+                beside(hero, side: squareSide, headerWidth: 300)
+                beside(hero, side: 150)
+                #else
+                beside(hero, side: squareSide)
+                #endif
                 VStack(alignment: .leading, spacing: 16) {
                     view(of: hero, isSquare: false)
                         .frame(maxWidth: maximumHeight)
@@ -184,6 +206,9 @@ struct DetailIntro<Header: View>: View {
                 }
             }
             .padding(.vertical, 8)
+            #if os(macOS)
+            .padding(.bottom, 8)
+            #endif
             .listRowSeparatorHidden()
         } else {
             if let hero {
@@ -200,6 +225,22 @@ struct DetailIntro<Header: View>: View {
         }
         #endif
     }
+
+    #if !os(watchOS)
+    /// The hero to the left of the name, where there's `headerWidth` for the name.
+    private func beside(_ hero: DetailHero, side: CGFloat, headerWidth: CGFloat = 200) -> some View {
+        HStack(alignment: .center, spacing: .readable(28)) {
+            view(of: hero, isSquare: true)
+                .frame(width: side, height: side)
+                .clipShape(.rect(cornerRadius: 12))
+                #if os(macOS)
+            .shadow(color: .black.opacity(0.18), radius: 14, y: 6)
+                #endif
+            header
+                .frame(minWidth: 200, idealWidth: headerWidth, maxWidth: .infinity)
+        }
+    }
+    #endif
 
     /// The hero filling a square it's given, or across the screen's width at a height that leaves room under it.
     @ViewBuilder private func view(of hero: DetailHero, isSquare: Bool) -> some View {
@@ -249,12 +290,10 @@ struct WebsiteButton: View {
                     .fontWeight(.semibold)
                     .accessibilityHidden(true)
             }
-            // A Mac's bordered button is gray whatever its tint, so its words take the accent color themselves.
             .foregroundStyle(.accentText)
         }
-        .font(.subheadline.weight(.semibold))
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.capsule)
+        .font(.app(.subheadline).weight(.semibold))
+        .pillButton()
         .tint(.accentColor)
     }
 }
@@ -267,10 +306,9 @@ final class DetailHeaderVisibility {
 
 extension View {
     /// A detail screen's title, with what the screen shows of it when the title alone doesn't say, such as an artist's
-    /// show history. The screen opens with them in a `DetailHeader`, so on iPhone and iPad the bar has them only while
-    /// that isn't on screen: once it has scrolled away, and while the screen loads. A Mac's toolbar has them all along,
-    /// the subtitle under the title. tvOS draws a bar's title over whatever scrolls under it, so there the header's is
-    /// the only one.
+    /// show history. The screen opens with them in a `DetailHeader`, so the bar has them only while that isn't on screen:
+    /// once it has scrolled away, and while the screen loads. tvOS draws a bar's title over whatever scrolls under it, so
+    /// there the header's is the only one.
     func detailTitle(_ title: String, subtitle: LocalizedStringResource? = nil) -> some View {
         #if os(watchOS)
         navigationTitle(title)
@@ -296,10 +334,10 @@ private struct DetailTitle: ViewModifier {
                 ToolbarItem(placement: .principal) {
                     VStack(spacing: 0) {
                         Text(title)
-                            .font(.headline)
+                            .font(.app(.headline))
                         if let subtitle {
                             Text(subtitle)
-                                .font(.caption)
+                                .font(.app(.caption))
                                 .foregroundStyle(.secondaryText)
                         }
                     }
@@ -317,13 +355,15 @@ private struct DetailTitle: ViewModifier {
 private struct DetailTitle: ViewModifier {
     let title: String
     let subtitle: LocalizedStringResource?
+    @State private var header = DetailHeaderVisibility()
 
     func body(content: Content) -> some View {
-        if let subtitle {
-            content.navigationTitle(title).navigationSubtitle(Text(subtitle))
-        } else {
-            content.navigationTitle(title)
-        }
+        content
+            .navigationTitle(title)
+            .navigationSubtitle(subtitle.map { Text($0) } ?? Text(verbatim: ""))
+            // The window keeps its title, for its menu and for Mission Control.
+            .toolbar(removing: header.isVisible ? .title : nil)
+            .environment(header)
     }
 }
 #endif

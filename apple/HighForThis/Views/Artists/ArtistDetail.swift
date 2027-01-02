@@ -12,7 +12,7 @@ struct ArtistDetail: View {
                 let artwork = artist.appleMusic?.artwork?.fragments.artwork_artwork.template
                 let website = artist.website.flatMap(URL.webURL)
                 let appleMusic = artist.appleMusic?.url.flatMap(URL.webURL)
-                List {
+                PageList {
                     DetailIntro(hero: artwork.map(DetailHero.artwork)) {
                         DetailHeader(eyebrow: Text(.artist), title: artist.name) {
                             if website != nil || appleMusic != nil {
@@ -41,7 +41,6 @@ struct ArtistDetail: View {
                         name: artist.name
                     )
                 }
-                .listStyle(.plain)
                 .onChange(of: artist.name, initial: true) { loadedName = $1 }
             } else {
                 NotFoundView()

@@ -60,7 +60,7 @@ struct HighForThisApp: App {
             Task { await freshness.appIsActive(isActive) }
         }
         #if os(macOS)
-        .defaultSize(width: 900, height: 720)
+        .defaultSize(width: 1120, height: 800)
         .commands { SettingsCommands(settings: settings) }
         #endif
     }

@@ -32,6 +32,11 @@ extension ShapeStyle where Self == AccentText {
     nonisolated static var accentText: AccentText { AccentText() }
 }
 
+extension Color {
+    /// The website's pink, the same in light and dark, which keeps white words and symbols on it readable.
+    nonisolated static let sitePink = Color(red: 229 / 255, green: 0, blue: 130 / 255)
+}
+
 extension View {
     func listRowSeparatorHidden() -> some View {
         #if os(tvOS) || os(watchOS)

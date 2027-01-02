@@ -6,21 +6,24 @@ struct PodcastList: View {
 
     var body: some View {
         FeedList(feed: feed, filter: .all, emptyTitle: .noPodcastEpisodes, systemImage: "mic.slash") { episodes in
-            ForEach(episodes, id: \.id) { episode in
-                RouteLink(.podcast(id: episode.id, title: episode.title)) {
-                    // An episode's title is often only its date, so its row says what it's about too.
-                    RowLabel(
-                        eyebrow: eyebrow(of: episode),
-                        title: episode.title,
-                        detail: EpisodeText.preview(of: episode.description),
-                        detailLineLimit: 2
-                    )
-                    .padding(.vertical, 4)
+            PageTitle(.podcastEpisodes)
+            RowGrid {
+                ForEach(episodes, id: \.id) { episode in
+                    RouteLink(.podcast(id: episode.id, title: episode.title)) {
+                        // An episode's title is often only its date, so its row says what it's about too.
+                        RowLabel(
+                            eyebrow: eyebrow(of: episode),
+                            title: episode.title,
+                            detail: EpisodeText.preview(of: episode.description),
+                            detailLineLimit: 2
+                        )
+                        .padding(.vertical, 4)
+                    }
+                    .accessibilityIdentifier("podcast-\(episode.id)")
                 }
-                .accessibilityIdentifier("podcast-\(episode.id)")
             }
         }
-        .navigationTitle(inAppLanguage: .podcastEpisodes)
+        .pageTitle(.podcastEpisodes)
     }
 
     private func eyebrow(of episode: PodcastsQuery.Data.Podcasts.Edge.Node) -> Text? {

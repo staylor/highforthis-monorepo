@@ -22,14 +22,8 @@ struct ShowStats: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 36) {
                     DetailHeader(eyebrow: Text(.statsEyebrow), title: String(inAppLanguage: .showStatsTitle), opensSection: true) {
-                        Picker(.statsFor, selection: $subject) {
-                            Text(.artists).tag(StatsSubject.artists)
-                            Text(.venues).tag(StatsSubject.venues)
-                        }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
-                        .fixedSize()
-                        .accessibilityIdentifier("stats-subject")
+                        picker
+                            .accessibilityIdentifier("stats-subject")
                     }
                     StatsTotals(totals: data.showTotals)
                     if !board.leaders.isEmpty {
@@ -39,9 +33,13 @@ struct ShowStats: View {
                         StatsLineup(tiers: board.tiers, subject: subject)
                     }
                 }
+                #if os(macOS)
+                .macPage()
+                #else
                 .frame(maxWidth: .readable(760), alignment: .leading)
                 .padding()
                 .frame(maxWidth: .infinity)
+                #endif
             }
         }
         .detailTitle(String(inAppLanguage: .showStatsTitle))
@@ -49,6 +47,20 @@ struct ShowStats: View {
             if let linked = request?.statsSubject { subject = linked }
         }
         .onChange(of: subject, initial: true) { openScreens?.statsSubject = subject }
+    }
+
+    private var picker: some View {
+        #if os(macOS)
+        ChoiceBar(title: .statsFor, choices: [(value: .artists, name: .artists), (value: .venues, name: .venues)], selection: $subject)
+        #else
+        Picker(.statsFor, selection: $subject) {
+            Text(.artists).tag(StatsSubject.artists)
+            Text(.venues).tag(StatsSubject.venues)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
+        #endif
     }
 }
 
@@ -95,19 +107,19 @@ private struct StatsTotal: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label)
-                .font(.caption.weight(.bold))
+                .font(.app(.caption).weight(.bold))
                 .tracking(1)
                 .textCase(.uppercase)
                 .foregroundStyle(.secondaryText)
             Text(verbatim: value)
-                .font(.largeTitle.weight(.heavy))
+                .font(.app(.largeTitle).weight(.heavy))
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
         }
         .frame(minWidth: .readable(132), maxWidth: .infinity, alignment: .leading)
         .padding(16)
-        .background(.fill.quaternary, in: .rect(cornerRadius: 16))
+        .panel(.fill.quaternary, cornerRadius: 16)
         .accessibilityElement(children: .combine)
     }
 }
@@ -121,19 +133,151 @@ private struct StatsLeaderboard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: .aroundLinks(8, onTV: 32)) {
             SectionHeading(subject == .artists ? .mostSeen : .mostVisited)
-            // On Apple TV, as far apart as the history's rows
-            VStack(alignment: .leading, spacing: .aroundLinks(8, onTV: 48)) {
-                ForEach(board.leaders) { leader in
-                    RouteLink(leader.entity.route) {
-                        StatsLeaderRow(leader: leader, most: board.most)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("stats-\(leader.entity.slug)")
+            #if os(macOS)
+            VStack(alignment: .leading, spacing: MacPage.gap) {
+                // The podium where there's room for it
+                ViewThatFits(in: .horizontal) {
+                    StatsPodium(leaders: Array(board.leaders.prefix(3)))
+                    grid(board.leaders.prefix(3))
                 }
+                grid(board.leaders.dropFirst(3))
             }
+            .padding(.top, 8)
+            #else
+            // On Apple TV, as far apart as the history's rows
+            VStack(alignment: .leading, spacing: .aroundLinks(8, onTV: 48)) { rows(board.leaders) }
+            #endif
+        }
+    }
+
+    private func rows(_ leaders: some RandomAccessCollection<StatsLeader>) -> some View {
+        ForEach(leaders) { leader in
+            RouteLink(leader.entity.route) {
+                StatsLeaderRow(leader: leader, most: board.most)
+            }
+            #if os(macOS)
+            .buttonStyle(CardButtonStyle())
+            #else
+            .buttonStyle(.plain)
+            #endif
+            .accessibilityIdentifier("stats-\(leader.entity.slug)")
+        }
+    }
+
+    #if os(macOS)
+    private func grid(_ leaders: ArraySlice<StatsLeader>) -> some View {
+        RowGrid(minimumWidth: 380) { rows(leaders) }
+    }
+    #endif
+}
+
+#if os(macOS)
+/// The three seen most, as the website's podium has them: the first in the middle, raised, on pink.
+private struct StatsPodium: View {
+    let leaders: [StatsLeader]
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 16) {
+            // The second on the left, and the third on the right
+            ForEach([1, 0, 2].filter { $0 < leaders.count }, id: \.self) { place in
+                let leader = leaders[place]
+                let isWinner = place == 0
+                RouteLink(leader.entity.route) {
+                    StatsPodiumPlace(leader: leader, isWinner: isWinner)
+                }
+                .buttonStyle(CardButtonStyle(padding: 0, cornerRadius: 20))
+                .shadow(color: isWinner ? .sitePink.opacity(0.35) : .clear, radius: 18, y: 12)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(minWidth: 200, idealWidth: 200, maxWidth: .infinity)
+                // In the order of their ranks, and not from left to right
+                .accessibilitySortPriority(Double(3 - place))
+                .accessibilityIdentifier("stats-\(leader.entity.slug)")
+            }
+        }
+        .accessibilityElement(children: .contain)
+        // The winner's glow
+        .padding(.bottom, 16)
+    }
+}
+
+private struct StatsPodiumPlace: View {
+    let leader: StatsLeader
+    let isWinner: Bool
+    @Environment(\.displayScale) private var displayScale
+
+    private var pictureSize: CGFloat { isWinner ? 152 : 112 }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            picture
+                .frame(width: pictureSize, height: pictureSize)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(leader.entity.name)
+                    .font(.app(isWinner ? .title2 : .title3).weight(.heavy))
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let place = leader.place {
+                    Text(place)
+                        .foregroundStyle(secondary)
+                }
+                Text(.showCount(leader.count))
+                    .font(.system(size: isWinner ? 30 : 24, weight: .black))
+                    .padding(.top, 4)
+                Text(verbatim: leader.yearsText)
+                    .foregroundStyle(secondary)
+            }
+            .font(.app(.subheadline).weight(.medium))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(20)
+        .padding(.vertical, isWinner ? 8 : 0)
+        .background(alignment: .topTrailing) {
+            Text(leader.rank, format: .number)
+                .font(.custom(TitleType.name, size: 130))
+                .foregroundStyle(isWinner ? Color.white : .sitePink)
+                .opacity(0.2)
+                .fixedSize()
+                .offset(x: -8, y: -18)
+                .accessibilityLabel(Text(.rank(leader.rank)))
+        }
+        .background {
+            if isWinner {
+                LinearGradient(
+                    colors: [.sitePink, Color(red: 140 / 255, green: 0, blue: 80 / 255)], startPoint: .topLeading, endPoint: .bottomTrailing
+                )
+            }
+        }
+        .foregroundStyle(isWinner ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+    }
+
+    private var secondary: AnyShapeStyle {
+        isWinner ? AnyShapeStyle(.white.opacity(0.85)) : AnyShapeStyle(.secondaryText)
+    }
+
+    /// An artist's picture, or the initials in the website's title type, as a venue always has.
+    @ViewBuilder private var picture: some View {
+        if let artwork = leader.artwork(maximumWidth: Int((pictureSize * displayScale).rounded(.up))) {
+            RemoteImage(url: artwork.url, contentMode: .fill, placeholder: "music.mic")
+                .frame(width: pictureSize, height: pictureSize)
+                .clipShape(.rect(cornerRadius: 14))
+                // Only a picture has one: it would show through the initials' ground.
+                .shadow(color: .black.opacity(0.3), radius: 10, y: 6)
+        } else {
+            RoundedRectangle(cornerRadius: 14)
+                .fill(isWinner ? AnyShapeStyle(.white.opacity(0.16)) : AnyShapeStyle(Color.sitePink.opacity(0.1)))
+                .overlay {
+                    Text(verbatim: leader.entity.name.initials)
+                        .font(.custom(TitleType.name, size: pictureSize * 0.3))
+                        .foregroundStyle(isWinner ? Color.white : .sitePink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                        .padding(8)
+                }
         }
     }
 }
+#endif
 
 /// A leader's rank, picture, name, years and shows. At accessibility text sizes the rank and picture go above the
 /// words, which then have the row's width.
@@ -177,7 +321,7 @@ private struct StatsLeaderRow: View {
 
     private var rank: some View {
         Text(leader.rank, format: .number)
-            .font(.title3.weight(.heavy))
+            .font(.app(.title3).weight(.heavy))
             .monospacedDigit()
             .foregroundStyle(leader.isOnThePodium ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondaryText))
             .accessibilityLabel(Text(.rank(leader.rank)))
@@ -206,7 +350,7 @@ private struct StatsLeaderRow: View {
 
     private var count: some View {
         Text(leader.count, format: .number)
-            .font(.title2.weight(.heavy))
+            .font(.app(.title2).weight(.heavy))
             .monospacedDigit()
             .accessibilityLabel(Text(.showCount(leader.count)))
     }
@@ -245,7 +389,7 @@ private struct StatsLineup: View {
 
     var body: some View {
         VStack(spacing: .aroundLinks(20, onTV: 40)) {
-            SectionHeading(subject == .artists ? .alsoOnTheBill : .everywhereElse)
+            heading
             ForEach(tiers) { tier in
                 VStack(spacing: .aroundLinks(12, onTV: 36)) {
                     StatsTierName(count: tier.count)
@@ -256,8 +400,28 @@ private struct StatsLineup: View {
                 }
             }
         }
+        #if os(macOS)
+        .padding(28)
+        #else
         .padding(.aroundLinks(16, onTV: 40))
-        .background(.fill.quinary, in: .rect(cornerRadius: 24))
+        #endif
+        .panel(.fill.quinary, cornerRadius: 24, glowCenter: .top, glowRadius: 480)
+    }
+
+    private var heading: some View {
+        let title: LocalizedStringResource = subject == .artists ? .alsoOnTheBill : .everywhereElse
+        #if os(macOS)
+        // At the top of the poster, as the website has it
+        return Text(title)
+            .font(.sectionTitle)
+            .multilineTextAlignment(.center)
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .frame(maxWidth: .infinity)
+            .accessibilityAddTraits(.isHeader)
+        #else
+        return SectionHeading(title)
+        #endif
     }
 
     @ViewBuilder private func lineupFlow(for tier: StatsTier) -> some View {
@@ -292,7 +456,11 @@ private struct StatsLineup: View {
                     // In capitals on the screen, but not to VoiceOver
                     .accessibilityLabel(entity.name)
             }
+            #if os(macOS)
+            .buttonStyle(TextLinkStyle())
+            #else
             .buttonStyle(.plain)
+            #endif
             .accessibilityIdentifier("stats-\(entity.slug)")
         }
     }
@@ -306,7 +474,7 @@ private struct StatsTierName: View {
         HStack(spacing: 12) {
             rule
             Text(title)
-                .font(.caption.weight(.heavy))
+                .font(.app(.caption).weight(.heavy))
                 .tracking(3)
                 .textCase(.uppercase)
                 .foregroundStyle(.accentText)
@@ -336,10 +504,10 @@ extension StatsTier {
     /// The more shows a tier had, the bigger its names, as a poster bills its headliners.
     fileprivate var font: Font {
         switch count {
-        case 1: .subheadline
-        case 2: .body
-        case 3: .title3
-        default: .title2
+        case 1: .app(.subheadline)
+        case 2: .app(.body)
+        case 3: .app(.title3)
+        default: .app(.title2)
         }
     }
 }
