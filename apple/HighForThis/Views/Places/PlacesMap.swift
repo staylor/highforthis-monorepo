@@ -81,6 +81,10 @@ private struct PinnedMap: View {
             }
         }
         .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
+        #if os(macOS)
+        // A mouse has no pinch to zoom with.
+        .mapControls { MapZoomStepper() }
+        #endif
         .onMapCameraChange(frequency: .continuous) { context in
             let step = PlacesMapLayout.step(context.rect.width / size.width)
             if step != scale { scale = step }
