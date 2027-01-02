@@ -528,7 +528,7 @@ private fun LazyListScope.placeRows(
 
 /** What a place serves, and its words. At large text sizes its picture goes above them, as an artist's does. */
 @Composable
-private fun PlaceLabel(
+internal fun PlaceLabel(
     place: Establishment,
     modifier: Modifier = Modifier,
 ) {
@@ -568,7 +568,7 @@ private fun Establishment.about(): String =
 /** What a row or a pin opened: a place, or the ones at the same spot to choose from. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PlaceSheet(
+internal fun PlaceSheet(
     places: List<Establishment>,
     onChoose: (Establishment) -> Unit,
     onDismiss: () -> Unit,

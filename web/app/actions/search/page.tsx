@@ -7,6 +7,7 @@ import type { SearchQuery, SearchQueryVariables } from '#/types/graphql.ts';
 import { getApp } from '#/ui/app-context.tsx';
 import { Link } from '#/ui/link.tsx';
 import { PageHeader } from '#/ui/page-header.tsx';
+import { aboutPlace, PlacePicture } from '#/ui/places/place.tsx';
 import { videoPicture } from '#/ui/public/media.ts';
 import {
   colorTransition,
@@ -28,6 +29,7 @@ export const searchQuery = gql`
   query Search(
     $after: String
     $artists: Int!
+    $places: Int!
     $podcasts: Int!
     $posts: Int!
     $query: String!
@@ -50,6 +52,30 @@ export const searchQuery = gql`
               artwork {
                 url
               }
+            }
+          }
+        }
+        pageInfo {
+          hasNextPage
+        }
+      }
+      places: establishments(after: $after, first: $places) {
+        count
+        edges {
+          cursor
+          node {
+            id
+            emoji
+            slug
+            title
+            type
+            cuisine {
+              id
+              name
+            }
+            neighborhood {
+              id
+              name
             }
           }
         }
@@ -161,12 +187,13 @@ export const searchQuery = gql`
 type Results = SearchQuery['search'];
 
 /** The kinds of result, as the address names them (?type=shows), in the order the page has them */
-const KINDS = ['artists', 'venues', 'shows', 'videos', 'posts', 'podcasts'] as const;
+const KINDS = ['artists', 'venues', 'places', 'shows', 'videos', 'posts', 'podcasts'] as const;
 export type Kind = (typeof KINDS)[number];
 
 const KIND_LABELS = {
   artists: 'search.artists',
   venues: 'search.venues',
+  places: 'search.places',
   shows: 'search.shows',
   videos: 'search.videos',
   posts: 'search.posts',
@@ -200,6 +227,7 @@ export function searchVariables({ query, kind, after }: Search): SearchQueryVari
     after,
     artists: first('artists'),
     venues: first('venues'),
+    places: first('places'),
     shows: first('shows'),
     videos: first('videos'),
     posts: first('posts'),
@@ -270,7 +298,7 @@ function Result(handle: Handle<ResultProps>) {
 
 /** The results of one kind, in the order the search ranked them. */
 function ResultList(handle: Handle<{ kind: Kind; results: Results }>) {
-  const { locale, pages } = getApp(handle);
+  const { t, locale, pages } = getApp(handle);
   const english = englishIn(locale);
 
   const rows = {
@@ -289,6 +317,16 @@ function ResultList(handle: Handle<{ kind: Kind; results: Results }>) {
           title={node.name}
           detail={[node.city, node.state].filter(Boolean).join(', ')}
           picture={<Headliner show={{ artists: [], venue: node }} />}
+        />
+      )),
+    places: ({ places }) =>
+      places.edges.map(({ node }) => (
+        <Result
+          // A place has no page of its own, so this is the places' page with only it
+          href={pages.places.index.href(undefined, { searchParams: { place: node.slug } })}
+          title={node.title}
+          detail={aboutPlace(node, t)}
+          picture={<PlacePicture emoji={node.emoji} />}
         />
       )),
     shows: ({ shows }) =>

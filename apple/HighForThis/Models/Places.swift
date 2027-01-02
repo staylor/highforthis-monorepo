@@ -105,7 +105,7 @@ nonisolated struct PlaceSummary: FeedItem, Identifiable, Equatable {
 }
 
 nonisolated extension PlaceSummary {
-    init(_ place: PlacesQuery.Data.Establishments.Edge.Node) {
+    init(_ place: Place_establishment) {
         self.init(
             id: place.id,
             slug: place.slug,

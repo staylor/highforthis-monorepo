@@ -1,6 +1,6 @@
 package com.highforthis.core.model
 
-import com.highforthis.api.PlacesQuery
+import com.highforthis.api.fragment.Place_establishment
 import com.highforthis.api.type.EstablishmentType
 import java.text.Collator
 import java.util.Locale
@@ -62,7 +62,7 @@ data class Establishment(
         }
 
     companion object {
-        fun from(node: PlacesQuery.Node): Establishment =
+        fun from(node: Place_establishment): Establishment =
             Establishment(
                 id = node.id,
                 slug = node.slug,

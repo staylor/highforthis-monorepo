@@ -2350,25 +2350,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Find an artist, a venue, a city or a year."
+            "value" : "Find an artist, a venue, a restaurant, a city or a year."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Encuentra un artista, un recinto, una ciudad o un año."
+            "value" : "Encuentra un artista, un recinto, un restaurante, una ciudad o un año."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trouvez un artiste, une salle, une ville ou une année."
+            "value" : "Trouvez un artiste, une salle, un restaurant, une ville ou une année."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Encontre um artista, um local, uma cidade ou um ano."
+            "value" : "Encontre um artista, um local, um restaurante, uma cidade ou um ano."
           }
         }
       }
@@ -2379,25 +2379,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nothing found for “%@”. Try an artist, a venue, a city or a year."
+            "value" : "Nothing found for “%@”. Try an artist, a venue, a restaurant, a city or a year."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se encontró nada para “%@”. Prueba con un artista, un recinto, una ciudad o un año."
+            "value" : "No se encontró nada para “%@”. Prueba con un artista, un recinto, un restaurante, una ciudad o un año."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucun résultat pour « %@ ». Essayez un artiste, une salle, une ville ou une année."
+            "value" : "Aucun résultat pour « %@ ». Essayez un artiste, une salle, un restaurant, une ville ou une année."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nada encontrado para “%@”. Tente um artista, um local, uma cidade ou um ano."
+            "value" : "Nada encontrado para “%@”. Tente um artista, um local, um restaurante, uma cidade ou um ano."
           }
         }
       }

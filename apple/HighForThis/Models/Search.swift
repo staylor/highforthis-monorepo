@@ -6,7 +6,7 @@ import os
 
 /// A kind of thing a search finds, in the order the results have them, as on the website.
 nonisolated enum SearchKind: CaseIterable, Hashable {
-    case artists, venues, shows, videos, posts, podcasts
+    case artists, venues, places, shows, videos, posts, podcasts
 
     /// The kinds this device has a screen for. Apple TV can't open YouTube, so it has no videos.
     static let available: [SearchKind] = {
@@ -21,6 +21,7 @@ nonisolated enum SearchKind: CaseIterable, Hashable {
         switch self {
         case .artists: "artists"
         case .venues: "venues"
+        case .places: "places"
         case .shows: "shows"
         case .videos: "videos"
         case .posts: "posts"
@@ -39,6 +40,7 @@ nonisolated struct SearchFilter: Hashable {
 nonisolated enum SearchResult: FeedItem, Identifiable {
     case artist(SearchQuery.Data.Search.Artists.Edge.Node)
     case venue(SearchQuery.Data.Search.Venues.Edge.Node)
+    case place(PlaceSummary)
     case show(ShowList_show)
     case video(Video_video)
     case post(SearchQuery.Data.Search.Posts.Edge.Node)
@@ -48,6 +50,7 @@ nonisolated enum SearchResult: FeedItem, Identifiable {
         switch self {
         case .artist(let artist): artist.id
         case .venue(let venue): venue.id
+        case .place(let place): place.id
         case .show(let show): show.id
         case .video(let video): video.id
         case .post(let post): post.id
@@ -99,8 +102,8 @@ nonisolated extension SearchQuery {
     /// A page size of 0 still counts matches. Exclude videos from ranking on TV even when paging through another kind.
     private init(_ text: String, after cursor: String? = nil, first: (SearchKind) -> Int32) {
         self.init(
-            after: cursor ?? .none, artists: first(.artists), includeVideos: SearchKind.available.contains(.videos),
-            podcasts: first(.podcasts), posts: first(.posts), query: text,
+            after: cursor ?? .none, artists: first(.artists), establishments: first(.places),
+            includeVideos: SearchKind.available.contains(.videos), podcasts: first(.podcasts), posts: first(.posts), query: text,
             shows: first(.shows), venues: first(.venues), videos: first(.videos))
     }
 }
@@ -111,6 +114,7 @@ nonisolated extension SearchQuery.Data.Search {
             switch kind {
             case .artists: artists.count
             case .venues: venues.count
+            case .places: establishments.count
             case .shows: shows.count
             case .videos: videos.count
             case .posts: posts.count
@@ -129,6 +133,10 @@ nonisolated extension SearchQuery.Data.Search {
             FeedPage(
                 items: venues.edges.map { .venue($0.node) }, endCursor: venues.pageInfo.endCursor,
                 hasNextPage: venues.pageInfo.hasNextPage ?? false)
+        case .places:
+            FeedPage(
+                items: establishments.edges.map { .place(PlaceSummary($0.node.fragments.place_establishment)) },
+                endCursor: establishments.pageInfo.endCursor, hasNextPage: establishments.pageInfo.hasNextPage ?? false)
         case .shows:
             FeedPage(
                 items: shows.edges.map { .show($0.node.fragments.showList_show) }, endCursor: shows.pageInfo.endCursor,

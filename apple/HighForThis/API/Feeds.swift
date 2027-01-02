@@ -132,7 +132,7 @@ enum Feeds {
             while true {
                 let query = PlacesQuery(after: after ?? .none, first: 200)
                 guard let page = try await client.data(for: query, cachePolicy: policy).establishments else { throw MissingDataError() }
-                places += page.edges.map { PlaceSummary($0.node) }
+                places += page.edges.map { PlaceSummary($0.node.fragments.place_establishment) }
                 guard page.pageInfo.hasNextPage ?? false else {
                     return FeedPage(items: places, endCursor: nil, hasNextPage: false)
                 }

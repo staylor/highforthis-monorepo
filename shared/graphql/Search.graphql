@@ -2,6 +2,7 @@
 query Search(
   $after: String
   $artists: Int!
+  $establishments: Int!
   $includeVideos: Boolean!
   $podcasts: Int!
   $posts: Int!
@@ -24,6 +25,18 @@ query Search(
               ...Artwork_artwork
             }
           }
+        }
+      }
+      pageInfo {
+        endCursor
+        hasNextPage
+      }
+    }
+    establishments(after: $after, first: $establishments) {
+      count
+      edges {
+        node {
+          ...Place_establishment
         }
       }
       pageInfo {

@@ -2,9 +2,18 @@ import { and, eq, inList } from 'remix/data-table';
 
 import db from '#/database/db.ts';
 import { searchSite } from '#/database/full-text.ts';
-import { artists, podcasts, posts, shows, venues, videos } from '#/database/tables.ts';
+import {
+  artists,
+  establishments,
+  podcasts,
+  posts,
+  shows,
+  venues,
+  videos,
+} from '#/database/tables.ts';
 import type { Resolvers } from '#types/graphql.ts';
 
+import { type EstablishmentSource, withTerms } from './Establishment.ts';
 import { includeVenuesAndArtists, type ShowSource } from './Show.ts';
 import { type Connection, parseConnection } from './utils/collection.ts';
 
@@ -47,6 +56,10 @@ const resolvers = {
     venues: ({ ids }, args) =>
       found(ids.venue, args, (page) =>
         db.findMany(venues, { where: and(inList('id', page), eq('excludeFromSearch', false)) })
+      ),
+    establishments: ({ ids }, args) =>
+      found<EstablishmentSource>(ids.establishment, args, (page) =>
+        db.findMany(establishments, { where: inList('id', page), ...withTerms })
       ),
     async shows({ ids }, args) {
       const connection = await found<ShowSource>(ids.show, args, (page) =>

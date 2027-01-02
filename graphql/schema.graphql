@@ -694,6 +694,7 @@ What a search of the site found: each kind of record apart, the best match first
 """
 type SearchResults {
   artists(after: String, first: Int): ArtistConnection!
+  establishments(after: String, first: Int): EstablishmentConnection!
   """
   Whether nothing had every word that was typed, and these are only spelled like it.
   """

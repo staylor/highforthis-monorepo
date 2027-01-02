@@ -238,16 +238,16 @@
     },
     "searchHint": {
       "note": "On the search screen, before anything is typed.",
-      "en": "Find an artist, a venue, a city or a year.",
-      "es": "Encuentra un artista, un recinto, una ciudad o un año.",
-      "fr": "Trouvez un artiste, une salle, une ville ou une année.",
-      "pt": "Encontre um artista, um local, uma cidade ou um ano."
+      "en": "Find an artist, a venue, a restaurant, a city or a year.",
+      "es": "Encuentra un artista, un recinto, un restaurante, una ciudad o un año.",
+      "fr": "Trouvez un artiste, une salle, un restaurant, une ville ou une année.",
+      "pt": "Encontre um artista, um local, um restaurante, uma cidade ou um ano."
     },
     "searchNothing": {
-      "en": "Nothing found for “{query}”. Try an artist, a venue, a city or a year.",
-      "es": "No se encontró nada para “{query}”. Prueba con un artista, un recinto, una ciudad o un año.",
-      "fr": "Aucun résultat pour « {query} ». Essayez un artiste, une salle, une ville ou une année.",
-      "pt": "Nada encontrado para “{query}”. Tente um artista, um local, uma cidade ou um ano."
+      "en": "Nothing found for “{query}”. Try an artist, a venue, a restaurant, a city or a year.",
+      "es": "No se encontró nada para “{query}”. Prueba con un artista, un recinto, un restaurante, una ciudad o un año.",
+      "fr": "Aucun résultat pour « {query} ». Essayez un artiste, une salle, un restaurant, une ville ou une année.",
+      "pt": "Nada encontrado para “{query}”. Tente um artista, um local, um restaurante, uma cidade ou um ano."
     },
     "viewAll": {
       "en": "View All",
@@ -1376,10 +1376,10 @@
       "sameAs": "search"
     },
     "search.hint": {
-      "en": "Find artists, venues, shows, videos, posts and podcast episodes.",
-      "es": "Encuentra artistas, recintos, conciertos, videos, artículos y episodios del podcast.",
-      "fr": "Trouvez des artistes, des salles, des concerts, des vidéos, des articles et des épisodes du podcast.",
-      "pt": "Encontre artistas, locais, shows, vídeos, posts e episódios do podcast."
+      "en": "Find artists, venues, places, shows, videos, posts and podcast episodes.",
+      "es": "Encuentra artistas, recintos, lugares, conciertos, videos, artículos y episodios del podcast.",
+      "fr": "Trouvez des artistes, des salles, des adresses, des concerts, des vidéos, des articles et des épisodes du podcast.",
+      "pt": "Encontre artistas, locais, lugares, shows, vídeos, posts e episódios do podcast."
     },
     "search.kinds": {
       "en": "Results by type",
@@ -1395,6 +1395,9 @@
     },
     "search.nothing": {
       "sameAs": "searchNothing"
+    },
+    "search.places": {
+      "sameAs": "places"
     },
     "search.podcasts": {
       "sameAs": "podcastEpisodes"

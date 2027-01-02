@@ -15,7 +15,7 @@ import db from './db.ts';
 // 1,650, and going through them all took 12 ms. An index (GIN, over a saved `tsvector` column) is
 // worth having once there are enough of them for that to be slow.
 
-type Searched = 'artist' | 'venue' | 'show' | 'video' | 'post' | 'podcast';
+type Searched = 'artist' | 'venue' | 'establishment' | 'show' | 'video' | 'post' | 'podcast';
 
 /** What a search found: the IDs of each kind of record, the best match first */
 export interface Found {
@@ -30,8 +30,8 @@ const MAX_LENGTH = 100;
 // How alike a misspelled name has to be, from 0 to 1. A typo leaves a long name nearly whole, but
 // can spoil most of a short one's runs of three letters: "Galcatic" is 0.38 like "Galactic". Every
 // artist and venue was tried with two typos each, and this cut-off kept the right name for 979 of
-// the 1,022. Of 17 things the site has nothing on, it turned away 11, such as "pizza". The other
-// six found a name that's only a guess, as "tickets" finds Deer Tick.
+// the 1,022. Of 17 things the site had nothing on, it turned away 11. The other six found a name
+// that's only a guess, as "tickets" finds Deer Tick.
 const ALIKE = 0.35;
 // Of the names that are alike enough, only those about as near as the nearest
 const NEAREST = 0.9;
@@ -77,8 +77,10 @@ const asked = (text: string) => sql`
  * with the most shows, and the newest of everything else.
  *
  * A show goes by who played, and has its venue, city and year, so "phoenix toronto 2025" finds one.
+ * A restaurant or a bar has its cuisine and neighborhood, so "pizza williamsburg" finds one.
  * Every word has to be in the name and place, or in the prose, so a post's prose has the artists it's
- * tagged with too: a search can have one of them and a word of the post's.
+ * tagged with too: a search can have one of them and a word of the post's. An establishment's has its
+ * name, cuisine and neighborhood with its description, for the same reason.
  * Drafts aren't here, nor a show's notes, which only an admin sees, nor the artists and venues
  * marked to exclude from search. Their shows are.
  */
@@ -98,6 +100,13 @@ const documents = (includeVideos: boolean) => sql`
       from "Venue" v left join "Show" s on s."venueId" = v.id
       where not v."excludeFromSearch"
       group by v.id
+
+      union all
+      select 'establishment', e.id, e.title, concat_ws(' ', c.name, n.name, e.city, e.state),
+        concat_ws(' ', e.title, c.name, n.name, e.description), extract(epoch from e."createdAt")
+      from "Establishment" e
+      left join "Cuisine" c on c.id = e."cuisineId"
+      left join "Neighborhood" n on n.id = e."neighborhoodId"
 
       union all
       select 'show', s.id,
@@ -136,6 +145,8 @@ const documents = (includeVideos: boolean) => sql`
  * Make the documents once, even for a miss. Only when nothing matches every word does Postgres
  * compare spellings. `word_similarity` compares the query to the part of a name it's most like, so
  * "brookyln" is as near to Brooklyn Steel as to Brooklyn Bowl.
+ * An establishment goes by its name alone here. So many share a neighborhood that "wine", which is
+ * a little like Williamsburg, would find a third of them.
  *
  * A whole name comes first, then a match on the name alone (Phoenix before shows in Phoenix).
  * Posts and episodes then go by how much they say about it. When only spellings matched, the
@@ -152,7 +163,8 @@ const ranked = (text: string, includeVideos: boolean) => sql`
     from vectors, asked
     where (vectors.names || places) @@ asked.names or vectors.prose @@ asked.prose
   ), scored as materialized (
-    select type, id, weight, word_similarity(words, concat_ws(' ', name, place)) as alike
+    select type, id, weight, word_similarity(words, case type
+      when 'establishment' then name else concat_ws(' ', name, place) end) as alike
     from documents, asked
     where not exists (select 1 from exact)
   )
@@ -167,7 +179,15 @@ const ranked = (text: string, includeVideos: boolean) => sql`
 /** Finds the records that match what was typed, or the nearest in spelling when none do */
 export async function searchSite(query: string, includeVideos = true): Promise<Found> {
   const text = query.trim().slice(0, MAX_LENGTH);
-  const ids: Found['ids'] = { artist: [], venue: [], show: [], video: [], post: [], podcast: [] };
+  const ids: Found['ids'] = {
+    artist: [],
+    venue: [],
+    establishment: [],
+    show: [],
+    video: [],
+    post: [],
+    podcast: [],
+  };
   if (!text) return { fuzzy: false, ids };
 
   const { rows = [] } = await db.exec(ranked(text, includeVideos));

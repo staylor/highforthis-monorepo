@@ -4,6 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Found } from '#/database/full-text.ts';
 import {
   artists,
+  establishmentCuisine,
+  establishmentNeighborhood,
+  establishments,
   mediaUploads,
   podcasts,
   postArtists,
@@ -25,7 +28,16 @@ const { SearchResults } = resolvers;
 
 const results = (ids: Partial<Found['ids']>): Found => ({
   fuzzy: false,
-  ids: { artist: [], venue: [], show: [], video: [], post: [], podcast: [], ...ids },
+  ids: {
+    artist: [],
+    venue: [],
+    establishment: [],
+    show: [],
+    video: [],
+    post: [],
+    podcast: [],
+    ...ids,
+  },
 });
 
 describe('SearchResults', () => {
@@ -80,6 +92,16 @@ describe('SearchResults', () => {
     });
     expect(db.findMany).toHaveBeenCalledWith(venues, {
       where: and(inList('id', ['v']), eq('excludeFromSearch', false)),
+    });
+  });
+
+  it('loads places with the cuisine and neighborhood their rows say', async () => {
+    db.findMany.mockResolvedValue([{ id: 'e1' }]);
+    const page = await SearchResults.establishments(results({ establishment: ['e1'] }), {});
+    expect(page.edges.map(({ node }) => node.id)).toEqual(['e1']);
+    expect(db.findMany).toHaveBeenCalledExactlyOnceWith(establishments, {
+      where: inList('id', ['e1']),
+      with: { cuisine: establishmentCuisine, neighborhood: establishmentNeighborhood },
     });
   });
 

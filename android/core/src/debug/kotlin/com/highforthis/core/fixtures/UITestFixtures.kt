@@ -389,6 +389,8 @@ private class FixtureInterceptor(
             put("fuzzy", isFuzzy)
             put("artists", results("Artist", "artists", listOf(artistJson())))
             put("venues", results("Venue", "venues", listOf(venueJson())))
+            val places = if (isFuzzy) emptyList() else placesJson(moved = false).take(1)
+            put("establishments", results("Establishment", "establishments", places))
             put("shows", results("Show", "shows", if (isFuzzy) emptyList() else (0 until 6).map { showJson(it) }))
             put("videos", results("Video", "videos", if (isFuzzy) emptyList() else listOf(videoJson(0))))
             put("posts", results("Post", "posts", if (isFuzzy) emptyList() else (0 until 2).map { postJson(it) }))

@@ -21,7 +21,7 @@ suspend fun HighForThisClient.allPlaces(cachePolicy: CachePolicy = CachePolicy.C
     while (true) {
         val query = PlacesQuery(after = Optional.presentIfNotNull(after), first = PLACES_PAGE_SIZE)
         val page = data(query, cachePolicy = cachePolicy).establishments ?: missingData(query)
-        page.edges.mapTo(places) { Establishment.from(it.node) }
+        page.edges.mapTo(places) { Establishment.from(it.node.place_establishment) }
         if (page.pageInfo.hasNextPage != true) return places.distinctBy { it.id }
         after = page.pageInfo.endCursor
         if (after.isNullOrEmpty() || !cursors.add(after)) throw PaginationException()

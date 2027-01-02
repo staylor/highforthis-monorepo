@@ -8,7 +8,15 @@ const db = vi.hoisted(() => ({ exec: vi.fn() }));
 
 vi.mock('#/database/db.ts', () => ({ default: db }));
 
-const none = { artist: [], venue: [], show: [], video: [], post: [], podcast: [] };
+const none = {
+  artist: [],
+  venue: [],
+  establishment: [],
+  show: [],
+  video: [],
+  post: [],
+  podcast: [],
+};
 
 describe('searchSite', () => {
   beforeEach(() => {

@@ -41,6 +41,19 @@ test('searches from the header, narrows to one kind and goes back', async ({
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(venue.name);
 });
 
+test('a place opens on the places’ page by itself', async ({ page, graphql, prefix }) => {
+  const place = await graphql.createEstablishment({
+    title: `${prefix} Mosswhistle`,
+    description: 'Order the dumplings',
+  });
+  await page.goto('/search?q=mosswhistle');
+  await hydrated(page);
+  await page.getByRole('link', { name: place.title }).click();
+  await expect(page).toHaveURL(`/places?place=${place.slug}`);
+  await expect(page.getByRole('heading', { level: 2, name: place.title })).toBeVisible();
+  await expect(page.getByRole('main').getByText('Order the dumplings')).toBeVisible();
+});
+
 test('a search link past the last page goes back to the first', async ({
   page,
   graphql,

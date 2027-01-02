@@ -47,6 +47,34 @@ test('finds a show by who played, where and when, and names before places', asyn
   expect((await graphql.search('velmora tarnwick 2018')).shows).toEqual([older.id]);
 });
 
+test('finds a place by its name, its cuisine and neighborhood, and what’s said of it', async ({
+  graphql,
+  prefix,
+}) => {
+  const cuisine = await graphql.createCuisine(`${prefix} Brambleware`);
+  const neighborhood = await graphql.createNeighborhood(`${prefix} Oxenmere`);
+  const described = await graphql.createEstablishment({
+    title: `${prefix} Tindlewick`,
+    description: 'Get the smoked parsnips',
+    cuisine: cuisine.id,
+    neighborhood: neighborhood.id,
+  });
+  // Without a cuisine or a neighborhood, and newer, but only its name has the word
+  const named = await graphql.createEstablishment({ title: `${prefix} Oxenmere Grill` });
+
+  for (const typed of ['tindlew', 'brambleware oxenmere', 'parsnip', 'oxenmere parsnips']) {
+    expect(await graphql.search(typed), typed).toMatchObject({
+      fuzzy: false,
+      establishments: [described.id],
+    });
+  }
+  expect((await graphql.search('oxenmere')).establishments).toEqual([named.id, described.id]);
+  expect(await graphql.search('tindlewikc')).toMatchObject({
+    fuzzy: true,
+    establishments: [described.id],
+  });
+});
+
 test('finds the nearest name to one that’s misspelled', async ({ graphql, prefix }) => {
   const artist = await graphql.createArtist(`${prefix} Marigold Thunderhens`);
 
@@ -159,6 +187,7 @@ test('finds nothing for what has no words in it', async ({ graphql }) => {
       fuzzy: false,
       artists: [],
       venues: [],
+      establishments: [],
       shows: [],
       posts: [],
     });

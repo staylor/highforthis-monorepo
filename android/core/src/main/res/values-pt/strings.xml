@@ -35,8 +35,8 @@
     <string name="search">Buscar</string>
     <string name="clear_search">Limpar busca</string>
     <string name="search_closest">Nada corresponde a “%1$s”. Estes são os nomes mais parecidos.</string>
-    <string name="search_hint">Encontre um artista, um local, uma cidade ou um ano.</string>
-    <string name="search_nothing">Nada encontrado para “%1$s”. Tente um artista, um local, uma cidade ou um ano.</string>
+    <string name="search_hint">Encontre um artista, um local, um restaurante, uma cidade ou um ano.</string>
+    <string name="search_nothing">Nada encontrado para “%1$s”. Tente um artista, um local, um restaurante, uma cidade ou um ano.</string>
     <string name="view_all">Ver tudo</string>
     <string name="view_all_shows">Ver todos os shows</string>
     <string name="capacity">Capacidade: %1$s</string>

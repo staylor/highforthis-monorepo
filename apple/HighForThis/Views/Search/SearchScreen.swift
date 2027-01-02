@@ -166,8 +166,8 @@ struct SearchResultList: View {
     }
 }
 
-/// One result. What it opens has its name, so its words say what tells it from others like it: where a venue is, when
-/// and where a show was, or what a post or an episode is about.
+/// One result. What it opens has its name, so its words say what tells it from others like it: where a venue is, what a
+/// place serves, when and where a show was, or what a post or an episode is about.
 struct SearchResultRow: View {
     let result: SearchResult
 
@@ -187,6 +187,8 @@ struct SearchResultRow: View {
                 }
             }
             .accessibilityIdentifier("venue-\(venue.slug)")
+        case .place(let place):
+            PlaceLink(place: place, isFound: true)
         case .show(let show):
             RouteLink(.show(id: show.id, title: show.headline)) {
                 let artist = show.artists.first
