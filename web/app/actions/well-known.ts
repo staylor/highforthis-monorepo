@@ -30,7 +30,13 @@ const APP_PAGES = [
  * The pages under an app page's pattern that it has no screen for. It would take what follows
  * /shows/ for a show's ID, so their links stay in the browser.
  */
-const SITE_PAGES = ['/shows/calendar', '/shows/calendar/*', '/shows/map'];
+const SITE_PAGES = [
+  { '/': '/shows/calendar' },
+  { '/': '/shows/calendar/*' },
+  { '/': '/shows/map' },
+  // One place, which the app opens from its own lists and search alone
+  { '/': '/places', '?': { place: '?*' } },
+];
 
 /** Apple Universal Links association document (`/.well-known/apple-app-site-association`). */
 export function appleAppSiteAssociation() {
@@ -51,7 +57,7 @@ export function appleAppSiteAssociation() {
           // The first pattern a link matches decides
           components: [
             ...['', ...TRANSLATED_LOCALES.map((locale) => `/${locale}`)].flatMap((language) =>
-              SITE_PAGES.map((page) => ({ '/': `${language}${page}`, exclude: true }))
+              SITE_PAGES.map((page) => ({ ...page, '/': `${language}${page['/']}`, exclude: true }))
             ),
             ...paths.map((path) => ({ '/': path })),
           ],

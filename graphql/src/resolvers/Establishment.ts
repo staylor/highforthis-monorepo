@@ -31,7 +31,7 @@ export type EstablishmentSource = TableRow<typeof establishments> & {
 
 export type CuisineSource = TableRow<typeof cuisines>;
 
-const withTerms = {
+export const withTerms = {
   with: { cuisine: establishmentCuisine, neighborhood: establishmentNeighborhood },
 };
 

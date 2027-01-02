@@ -249,7 +249,7 @@ struct PlacesTests {
     }
 
     @Test func `Reads a place with everything and one with only its name`() async {
-        let full = await PlacesQuery.Data.Establishments.Edge.Node.from(
+        let full = await Place_establishment.from(
             Mock<Establishment>(
                 address: " 1 Main St ", coordinates: Mock<EstablishmentCoordinates>(latitude: 40, longitude: -73),
                 cuisine: Mock<Cuisine>(emoji: "🍕", id: "1", name: "Pizza", slug: "pizza"), description: " ", emoji: "🍕", id: "a",
@@ -261,7 +261,7 @@ struct PlacesTests {
         #expect(place.description == nil && place.website == nil && !place.isBar)
         #expect(place.coordinate?.latitude == 40 && place.cuisine?.name == "Pizza")
         #expect(place.emoji == "🍕" && place.cuisine?.emoji == "🍕")
-        let bare = await PlacesQuery.Data.Establishments.Edge.Node.from(
+        let bare = await Place_establishment.from(
             Mock<Establishment>(emoji: "🍸", id: "b", slug: "bar", title: "Bar", type: .case(.bar)))
         #expect(PlaceSummary(bare) == PlaceSummary(id: "b", slug: "bar", title: "Bar", isBar: true, emoji: "🍸"))
     }

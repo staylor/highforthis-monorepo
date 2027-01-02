@@ -7,6 +7,7 @@ const Search = `#graphql
     fuzzy: Boolean!
     artists(first: Int, after: String): ArtistConnection!
     venues(first: Int, after: String): VenueConnection!
+    establishments(first: Int, after: String): EstablishmentConnection!
     shows(first: Int, after: String): ShowConnection!
     videos(first: Int, after: String): VideoConnection!
     posts(first: Int, after: String): PostConnection!

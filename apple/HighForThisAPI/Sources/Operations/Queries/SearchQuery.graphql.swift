@@ -8,12 +8,13 @@ nonisolated public struct SearchQuery: GraphQLQuery {
   public static let operationName: String = "Search"
   public static let operationDocument: ApolloAPI.OperationDocument = .init(
     definition: .init(
-      #"query Search($after: String, $artists: Int!, $includeVideos: Boolean!, $podcasts: Int!, $posts: Int!, $query: String!, $shows: Int!, $venues: Int!, $videos: Int!) { search(includeVideos: $includeVideos, query: $query) { __typename fuzzy artists(after: $after, first: $artists) { __typename count edges { __typename node { __typename id name slug appleMusic { __typename artwork { __typename ...Artwork_artwork } } } } pageInfo { __typename endCursor hasNextPage } } podcasts(after: $after, first: $podcasts) { __typename count edges { __typename node { __typename id date description title audio { __typename id duration } } } pageInfo { __typename endCursor hasNextPage } } posts(after: $after, first: $posts) { __typename count edges { __typename node { __typename id date slug summary title } } pageInfo { __typename endCursor hasNextPage } } shows(after: $after, first: $shows) { __typename count edges { __typename node { __typename ...ShowList_show } } pageInfo { __typename endCursor hasNextPage } } venues(after: $after, first: $venues) { __typename count edges { __typename node { __typename id city name slug state } } pageInfo { __typename endCursor hasNextPage } } videos(after: $after, first: $videos) { __typename count edges { __typename node { __typename ...Video_video } } pageInfo { __typename endCursor hasNextPage } } } }"#,
-      fragments: [Artwork_artwork.self, ShowList_show.self, Video_video.self]
+      #"query Search($after: String, $artists: Int!, $establishments: Int!, $includeVideos: Boolean!, $podcasts: Int!, $posts: Int!, $query: String!, $shows: Int!, $venues: Int!, $videos: Int!) { search(includeVideos: $includeVideos, query: $query) { __typename fuzzy artists(after: $after, first: $artists) { __typename count edges { __typename node { __typename id name slug appleMusic { __typename artwork { __typename ...Artwork_artwork } } } } pageInfo { __typename endCursor hasNextPage } } establishments(after: $after, first: $establishments) { __typename count edges { __typename node { __typename ...Place_establishment } } pageInfo { __typename endCursor hasNextPage } } podcasts(after: $after, first: $podcasts) { __typename count edges { __typename node { __typename id date description title audio { __typename id duration } } } pageInfo { __typename endCursor hasNextPage } } posts(after: $after, first: $posts) { __typename count edges { __typename node { __typename id date slug summary title } } pageInfo { __typename endCursor hasNextPage } } shows(after: $after, first: $shows) { __typename count edges { __typename node { __typename ...ShowList_show } } pageInfo { __typename endCursor hasNextPage } } venues(after: $after, first: $venues) { __typename count edges { __typename node { __typename id city name slug state } } pageInfo { __typename endCursor hasNextPage } } videos(after: $after, first: $videos) { __typename count edges { __typename node { __typename ...Video_video } } pageInfo { __typename endCursor hasNextPage } } } }"#,
+      fragments: [Artwork_artwork.self, Place_establishment.self, ShowList_show.self, Video_video.self]
     ))
 
   public var after: GraphQLNullable<String>
   public var artists: Int32
+  public var establishments: Int32
   public var includeVideos: Bool
   public var podcasts: Int32
   public var posts: Int32
@@ -25,6 +26,7 @@ nonisolated public struct SearchQuery: GraphQLQuery {
   public init(
     after: GraphQLNullable<String>,
     artists: Int32,
+    establishments: Int32,
     includeVideos: Bool,
     podcasts: Int32,
     posts: Int32,
@@ -35,6 +37,7 @@ nonisolated public struct SearchQuery: GraphQLQuery {
   ) {
     self.after = after
     self.artists = artists
+    self.establishments = establishments
     self.includeVideos = includeVideos
     self.podcasts = podcasts
     self.posts = posts
@@ -47,6 +50,7 @@ nonisolated public struct SearchQuery: GraphQLQuery {
   @_spi(Unsafe) public var __variables: Variables? { [
     "after": after,
     "artists": artists,
+    "establishments": establishments,
     "includeVideos": includeVideos,
     "podcasts": podcasts,
     "posts": posts,
@@ -88,6 +92,10 @@ nonisolated public struct SearchQuery: GraphQLQuery {
           "after": .variable("after"),
           "first": .variable("artists")
         ]),
+        .field("establishments", Establishments.self, arguments: [
+          "after": .variable("after"),
+          "first": .variable("establishments")
+        ]),
         .field("podcasts", Podcasts.self, arguments: [
           "after": .variable("after"),
           "first": .variable("podcasts")
@@ -116,6 +124,7 @@ nonisolated public struct SearchQuery: GraphQLQuery {
       /// Whether nothing had every word that was typed, and these are only spelled like it.
       public var fuzzy: Bool { __data["fuzzy"] }
       public var artists: Artists { __data["artists"] }
+      public var establishments: Establishments { __data["establishments"] }
       public var podcasts: Podcasts { __data["podcasts"] }
       public var posts: Posts { __data["posts"] }
       public var shows: Shows { __data["shows"] }
@@ -251,6 +260,114 @@ nonisolated public struct SearchQuery: GraphQLQuery {
           ] }
           @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
             SearchQuery.Data.Search.Artists.PageInfo.self
+          ] }
+
+          public var endCursor: String? { __data["endCursor"] }
+          public var hasNextPage: Bool? { __data["hasNextPage"] }
+        }
+      }
+
+      /// Search.Establishments
+      ///
+      /// Parent Type: `EstablishmentConnection`
+      nonisolated public struct Establishments: HighForThisAPI.SelectionSet {
+        @_spi(Unsafe) public let __data: DataDict
+        @_spi(Unsafe) public init(_dataDict: DataDict) { __data = _dataDict }
+
+        @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Objects.EstablishmentConnection }
+        @_spi(Execution) public static var __selections: [ApolloAPI.Selection] { [
+          .field("__typename", String.self),
+          .field("count", Int.self),
+          .field("edges", [Edge].self),
+          .field("pageInfo", PageInfo.self),
+        ] }
+        @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
+          SearchQuery.Data.Search.Establishments.self
+        ] }
+
+        public var count: Int { __data["count"] }
+        public var edges: [Edge] { __data["edges"] }
+        public var pageInfo: PageInfo { __data["pageInfo"] }
+
+        /// Search.Establishments.Edge
+        ///
+        /// Parent Type: `EstablishmentEdge`
+        nonisolated public struct Edge: HighForThisAPI.SelectionSet {
+          @_spi(Unsafe) public let __data: DataDict
+          @_spi(Unsafe) public init(_dataDict: DataDict) { __data = _dataDict }
+
+          @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Objects.EstablishmentEdge }
+          @_spi(Execution) public static var __selections: [ApolloAPI.Selection] { [
+            .field("__typename", String.self),
+            .field("node", Node.self),
+          ] }
+          @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
+            SearchQuery.Data.Search.Establishments.Edge.self
+          ] }
+
+          public var node: Node { __data["node"] }
+
+          /// Search.Establishments.Edge.Node
+          ///
+          /// Parent Type: `Establishment`
+          nonisolated public struct Node: HighForThisAPI.SelectionSet {
+            @_spi(Unsafe) public let __data: DataDict
+            @_spi(Unsafe) public init(_dataDict: DataDict) { __data = _dataDict }
+
+            @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Objects.Establishment }
+            @_spi(Execution) public static var __selections: [ApolloAPI.Selection] { [
+              .field("__typename", String.self),
+              .fragment(Place_establishment.self),
+            ] }
+            @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
+              SearchQuery.Data.Search.Establishments.Edge.Node.self,
+              Place_establishment.self
+            ] }
+
+            public var id: String { __data["id"] }
+            public var address: String? { __data["address"] }
+            public var city: String? { __data["city"] }
+            public var description: String? { __data["description"] }
+            public var emoji: String { __data["emoji"] }
+            public var slug: String { __data["slug"] }
+            public var streetAddress: String? { __data["streetAddress"] }
+            public var title: String { __data["title"] }
+            public var type: GraphQLEnum<HighForThisAPI.EstablishmentType> { __data["type"] }
+            public var website: String? { __data["website"] }
+            public var coordinates: Coordinates? { __data["coordinates"] }
+            public var cuisine: Cuisine? { __data["cuisine"] }
+            public var neighborhood: Neighborhood? { __data["neighborhood"] }
+
+            public struct Fragments: FragmentContainer {
+              @_spi(Unsafe) public let __data: DataDict
+              @_spi(Unsafe) public init(_dataDict: DataDict) { __data = _dataDict }
+
+              public var place_establishment: Place_establishment { _toFragment() }
+            }
+
+            public typealias Coordinates = Place_establishment.Coordinates
+
+            public typealias Cuisine = Place_establishment.Cuisine
+
+            public typealias Neighborhood = Place_establishment.Neighborhood
+          }
+        }
+
+        /// Search.Establishments.PageInfo
+        ///
+        /// Parent Type: `PageInfo`
+        nonisolated public struct PageInfo: HighForThisAPI.SelectionSet {
+          @_spi(Unsafe) public let __data: DataDict
+          @_spi(Unsafe) public init(_dataDict: DataDict) { __data = _dataDict }
+
+          @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Objects.PageInfo }
+          @_spi(Execution) public static var __selections: [ApolloAPI.Selection] { [
+            .field("__typename", String.self),
+            .field("endCursor", String?.self),
+            .field("hasNextPage", Bool?.self),
+          ] }
+          @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
+            SearchQuery.Data.Search.Establishments.PageInfo.self
           ] }
 
           public var endCursor: String? { __data["endCursor"] }

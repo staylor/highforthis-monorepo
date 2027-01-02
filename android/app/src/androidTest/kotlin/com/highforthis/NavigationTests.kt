@@ -720,7 +720,7 @@ class NavigationTests {
         waitForTag("settings")
         val hasSearchTab = composeRule.onAllNodesWithTag("tab-search").fetchSemanticsNodes().isNotEmpty()
         composeRule.onNodeWithTag(if (hasSearchTab) "tab-search" else "open-search").performClick()
-        waitForText("Find an artist, a venue, a city or a year.")
+        waitForText("Find an artist, a venue, a restaurant, a city or a year.")
     }
 
     private fun search(text: String) {
@@ -741,6 +741,7 @@ class NavigationTests {
         val found =
             listOf(
                 "venue-sample-hall",
+                "place-corner-pizza",
                 "show-show-2025-3",
                 "video-video-0",
                 "post-post-1",
@@ -773,6 +774,23 @@ class NavigationTests {
     }
 
     @Test
+    fun searchOpensAPlaceOverItsResults() {
+        launch()
+        openSearch()
+        search("sample")
+        waitForTag("artist-sample-artist")
+        topScreensList().performScrollToNode(hasTestTag("place-corner-pizza"))
+        composeRule.onNodeWithTag("place-corner-pizza").performClick()
+        waitForTag("place-sheet")
+        waitForText("Get the square slice.")
+        composeRule.onNodeWithTag("place-open-in-maps").assertExists()
+        Espresso.pressBack()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTag("place-sheet").fetchSemanticsNodes().isEmpty() }
+        waitForTag("place-corner-pizza")
+        assertSearched("sample")
+    }
+
+    @Test
     fun searchSaysWhenNothingMatches() {
         launch()
         openSearch()
@@ -782,11 +800,11 @@ class NavigationTests {
         composeRule.onNodeWithTag("show-show-2025-0").assertDoesNotExist()
 
         search("nothing")
-        waitForText("Nothing found for “nothing”. Try an artist, a venue, a city or a year.")
+        waitForText("Nothing found for “nothing”. Try an artist, a venue, a restaurant, a city or a year.")
         composeRule.onNodeWithTag("artist-sample-artist").assertDoesNotExist()
 
         composeRule.onNodeWithTag("clear-search").performClick()
-        waitForText("Find an artist, a venue, a city or a year.")
+        waitForText("Find an artist, a venue, a restaurant, a city or a year.")
         assertSearched("")
     }
 

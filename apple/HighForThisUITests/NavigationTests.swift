@@ -99,6 +99,22 @@ final class NavigationTests: XCTestCase {
         screenshot("Search Results", app)
     }
 
+    /// The places' tab hasn't been open, so nothing has loaded them but the search.
+    @MainActor
+    func testSearchOpensAPlaceOverItsResults() {
+        let app = launch()
+        search(for: "sample", in: app)
+        XCTAssertTrue(element("artist-sample-artist", in: app).waitForExistence(timeout: 10))
+        putAwayKeyboard(app)
+        tap(element("place-corner-pizza", in: app))
+        XCTAssertTrue(app.staticTexts["Get the square slice."].waitForExistence(timeout: 10))
+        XCTAssertTrue(element("place-open-in-maps", in: app).exists)
+        screenshot("Place from Search", app)
+        tap(app.buttons["Done"])
+        XCTAssertTrue(element("place-sheet", in: app).waitForNonExistence(timeout: 10))
+        XCTAssertEqual(searchField(in: app).value as? String, "sample")
+    }
+
     @MainActor
     func testSearchSaysWhenNothingMatches() {
         let app = launch()
@@ -112,9 +128,9 @@ final class NavigationTests: XCTestCase {
         let field = searchField(in: app)
         field.tap()
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6))
-        XCTAssertTrue(app.staticTexts["Find an artist, a venue, a city or a year."].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Find an artist, a venue, a restaurant, a city or a year."].waitForExistence(timeout: 10))
         field.typeText("nothing")
-        let message = "Nothing found for “nothing”. Try an artist, a venue, a city or a year."
+        let message = "Nothing found for “nothing”. Try an artist, a venue, a restaurant, a city or a year."
         XCTAssertTrue(app.staticTexts[message].waitForExistence(timeout: 10))
         screenshot("Nothing Found", app)
         putAwayKeyboard(app)

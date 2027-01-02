@@ -576,7 +576,7 @@ class TvNavigationTests {
     /** Opens the Search tab and goes down to its box. The test types into that itself, with no keyboard on the screen. */
     private fun search(text: String) {
         moveTo("tv-tab-search") { pressDPadRight() }
-        waitForText("Find an artist, a venue, a city or a year.")
+        waitForText("Find an artist, a venue, a restaurant, a city or a year.")
         moveTo("search-box")
         composeRule.onNodeWithTag("search-box").performTextReplacement(text)
     }
@@ -590,6 +590,12 @@ class TvNavigationTests {
         waitForFocusOnText("123 Music Street")
         goBack()
         waitForFocus("venue-sample-hall")
+
+        // The places' tab hasn't been open, so nothing has loaded them yet.
+        open("place-corner-pizza")
+        waitForFocus("place-detail")
+        goBack()
+        waitForFocus("place-corner-pizza")
 
         // There are six shows, and room here for four.
         open("search-all-shows")
@@ -628,7 +634,7 @@ class TvNavigationTests {
         waitForTag("venue-sample-hall")
 
         composeRule.onNodeWithTag("search-box").performTextReplacement("nothing")
-        waitForText("Nothing found for “nothing”. Try an artist, a venue, a city or a year.")
+        waitForText("Nothing found for “nothing”. Try an artist, a venue, a restaurant, a city or a year.")
         assertTrue(composeRule.onAllNodesWithTag("venue-sample-hall").fetchSemanticsNodes().isEmpty())
         waitForFocus("search-box")
     }

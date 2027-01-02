@@ -195,7 +195,7 @@ struct ContentView: View {
         .tabViewStyle(.sidebarAdaptable)
         .environment(placeSelection)
         .sheet(item: $placeSelection.opened) { opened in
-            PlaceSheet(ids: opened.id)
+            PlaceSheet(opened)
                 #if DEBUG
             .overlay { testLink }
                 #endif

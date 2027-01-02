@@ -1,0 +1,27 @@
+fragment Place_establishment on Establishment {
+  id
+  address
+  city
+  description
+  emoji
+  slug
+  streetAddress
+  title
+  type
+  website
+  coordinates {
+    latitude
+    longitude
+  }
+  cuisine {
+    id
+    emoji
+    name
+    slug
+  }
+  neighborhood {
+    id
+    name
+    slug
+  }
+}

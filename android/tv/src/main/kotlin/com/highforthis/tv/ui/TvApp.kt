@@ -353,15 +353,16 @@ private fun TvContentHost(
     // A refresh or retry belongs to the tab. Changing screens mustn't cancel their shared request.
     val scope = rememberCoroutineScope()
     val retryPlaces: () -> Unit = { scope.launch { tabRootStates.places.load(Unfiltered, refresh = true) } }
-    if (tab == TvTab.PLACES) {
+    val topIndex = stack.lastIndex
+    val top = stack.lastOrNull()
+    // A search opens a place too, maybe before the places' own tab has loaded them.
+    if (tab == TvTab.PLACES || top is TvRoute.PlaceDetail) {
         LaunchedEffect(tabRootStates.places, freshnessGeneration) {
             tabRootStates.places.load(Unfiltered, generation = freshnessGeneration)
         }
     }
 
     val push: (TvRoute) -> Unit = { route -> stack.add(route) }
-    val topIndex = stack.lastIndex
-    val top = stack.lastOrNull()
     if (top != null) {
         val stateKey = tvRouteStateKey(tab, topIndex, top)
         key(stateKey) {

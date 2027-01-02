@@ -8,7 +8,8 @@ nonisolated public struct PlacesQuery: GraphQLQuery {
   public static let operationName: String = "Places"
   public static let operationDocument: ApolloAPI.OperationDocument = .init(
     definition: .init(
-      #"query Places($after: String, $first: Int!) { establishments(after: $after, first: $first) { __typename edges { __typename node { __typename id address city description emoji slug streetAddress title type website coordinates { __typename latitude longitude } cuisine { __typename id emoji name slug } neighborhood { __typename id name slug } } } pageInfo { __typename endCursor hasNextPage } } }"#
+      #"query Places($after: String, $first: Int!) { establishments(after: $after, first: $first) { __typename edges { __typename node { __typename ...Place_establishment } } pageInfo { __typename endCursor hasNextPage } } }"#,
+      fragments: [Place_establishment.self]
     ))
 
   public var after: GraphQLNullable<String>
@@ -92,22 +93,11 @@ nonisolated public struct PlacesQuery: GraphQLQuery {
           @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Objects.Establishment }
           @_spi(Execution) public static var __selections: [ApolloAPI.Selection] { [
             .field("__typename", String.self),
-            .field("id", String.self),
-            .field("address", String?.self),
-            .field("city", String?.self),
-            .field("description", String?.self),
-            .field("emoji", String.self),
-            .field("slug", String.self),
-            .field("streetAddress", String?.self),
-            .field("title", String.self),
-            .field("type", GraphQLEnum<HighForThisAPI.EstablishmentType>.self),
-            .field("website", String?.self),
-            .field("coordinates", Coordinates?.self),
-            .field("cuisine", Cuisine?.self),
-            .field("neighborhood", Neighborhood?.self),
+            .fragment(Place_establishment.self),
           ] }
           @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
-            PlacesQuery.Data.Establishments.Edge.Node.self
+            PlacesQuery.Data.Establishments.Edge.Node.self,
+            Place_establishment.self
           ] }
 
           public var id: String { __data["id"] }
@@ -124,74 +114,18 @@ nonisolated public struct PlacesQuery: GraphQLQuery {
           public var cuisine: Cuisine? { __data["cuisine"] }
           public var neighborhood: Neighborhood? { __data["neighborhood"] }
 
-          /// Establishments.Edge.Node.Coordinates
-          ///
-          /// Parent Type: `EstablishmentCoordinates`
-          nonisolated public struct Coordinates: HighForThisAPI.SelectionSet {
+          public struct Fragments: FragmentContainer {
             @_spi(Unsafe) public let __data: DataDict
             @_spi(Unsafe) public init(_dataDict: DataDict) { __data = _dataDict }
 
-            @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Objects.EstablishmentCoordinates }
-            @_spi(Execution) public static var __selections: [ApolloAPI.Selection] { [
-              .field("__typename", String.self),
-              .field("latitude", Double?.self),
-              .field("longitude", Double?.self),
-            ] }
-            @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
-              PlacesQuery.Data.Establishments.Edge.Node.Coordinates.self
-            ] }
-
-            public var latitude: Double? { __data["latitude"] }
-            public var longitude: Double? { __data["longitude"] }
+            public var place_establishment: Place_establishment { _toFragment() }
           }
 
-          /// Establishments.Edge.Node.Cuisine
-          ///
-          /// Parent Type: `Cuisine`
-          nonisolated public struct Cuisine: HighForThisAPI.SelectionSet {
-            @_spi(Unsafe) public let __data: DataDict
-            @_spi(Unsafe) public init(_dataDict: DataDict) { __data = _dataDict }
+          public typealias Coordinates = Place_establishment.Coordinates
 
-            @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Objects.Cuisine }
-            @_spi(Execution) public static var __selections: [ApolloAPI.Selection] { [
-              .field("__typename", String.self),
-              .field("id", String.self),
-              .field("emoji", String.self),
-              .field("name", String.self),
-              .field("slug", String.self),
-            ] }
-            @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
-              PlacesQuery.Data.Establishments.Edge.Node.Cuisine.self
-            ] }
+          public typealias Cuisine = Place_establishment.Cuisine
 
-            public var id: String { __data["id"] }
-            public var emoji: String { __data["emoji"] }
-            public var name: String { __data["name"] }
-            public var slug: String { __data["slug"] }
-          }
-
-          /// Establishments.Edge.Node.Neighborhood
-          ///
-          /// Parent Type: `Neighborhood`
-          nonisolated public struct Neighborhood: HighForThisAPI.SelectionSet {
-            @_spi(Unsafe) public let __data: DataDict
-            @_spi(Unsafe) public init(_dataDict: DataDict) { __data = _dataDict }
-
-            @_spi(Execution) public static var __parentType: any ApolloAPI.ParentType { HighForThisAPI.Objects.Neighborhood }
-            @_spi(Execution) public static var __selections: [ApolloAPI.Selection] { [
-              .field("__typename", String.self),
-              .field("id", String.self),
-              .field("name", String.self),
-              .field("slug", String.self),
-            ] }
-            @_spi(Execution) public static var __fulfilledFragments: [any ApolloAPI.SelectionSet.Type] { [
-              PlacesQuery.Data.Establishments.Edge.Node.Neighborhood.self
-            ] }
-
-            public var id: String { __data["id"] }
-            public var name: String { __data["name"] }
-            public var slug: String { __data["slug"] }
-          }
+          public typealias Neighborhood = Place_establishment.Neighborhood
         }
       }
 

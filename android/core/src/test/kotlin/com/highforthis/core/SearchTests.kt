@@ -51,7 +51,7 @@ class SearchTests {
         val query = searchPreviewQuery("wilco", includeVideos = false)
 
         assertEquals("wilco", query.query)
-        assertEquals(setOf(4), setOf(query.artists, query.venues, query.shows, query.posts, query.podcasts))
+        assertEquals(setOf(4), setOf(query.artists, query.venues, query.establishments, query.shows, query.posts, query.podcasts))
         assertFalse(query.includeVideos)
         assertEquals(0, query.videos)
         assertEquals(Optional.Absent, query.after)
@@ -66,7 +66,7 @@ class SearchTests {
         assertFalse(searchPageQuery(filter, after = "cursor", includeVideos = false).includeVideos)
 
         assertEquals(20, query.shows)
-        assertEquals(setOf(0), setOf(query.artists, query.venues, query.videos, query.posts, query.podcasts))
+        assertEquals(setOf(0), setOf(query.artists, query.venues, query.establishments, query.videos, query.posts, query.podcasts))
         assertEquals(Optional.present("cursor"), query.after)
     }
 
@@ -81,13 +81,18 @@ class SearchTests {
             val found = checkNotNull(search.state.value.matches)
             assertFalse(found.isFuzzy)
             assertEquals(SearchKind.entries, found.groups.map { it.kind })
-            assertEquals(listOf(1, 1, 6, 1, 2, 1), found.groups.map { it.count })
+            assertEquals(listOf(1, 1, 1, 6, 1, 2, 1), found.groups.map { it.count })
             // Only the kind that has more than it showed links to the rest.
             assertEquals(listOf(SearchKind.SHOWS), found.groups.filter { it.hasMore }.map { it.kind })
             assertEquals(
                 SearchResult.Venue(id = "venue", slug = "sample-hall", name = "Sample Hall", place = "Brooklyn, NY"),
                 found.groups[1].results.single(),
             )
+            // With all that its sheet says, which the search has no other request for
+            val place = (found.groups[2].results.single() as SearchResult.Place).place
+            assertEquals("Corner Pizza", place.title)
+            assertEquals("Get the square slice.", place.description)
+            assertEquals("Pizza", place.cuisine?.name)
         }
 
     @Test

@@ -323,6 +323,46 @@ export class GraphQL {
     return createShow;
   }
 
+  /** A restaurant, with coordinates so that the server doesn't look it up with Google. */
+  async createEstablishment(input: {
+    title: string;
+    description?: string;
+    cuisine?: string;
+    neighborhood?: string;
+  }) {
+    const { createEstablishment } = await this.query<{
+      createEstablishment: Pick<Establishment, 'id' | 'title' | 'slug'>;
+    }>(
+      `mutation ($input: CreateEstablishmentInput!) {
+        createEstablishment(input: $input) { id title slug }
+      }`,
+      {
+        input: {
+          type: 'RESTAURANT',
+          coordinates: { latitude: 40.7145, longitude: -73.9565 },
+          ...input,
+        },
+      }
+    );
+    return createEstablishment;
+  }
+
+  async createCuisine(name: string) {
+    const { createCuisine } = await this.query<{ createCuisine: Entity }>(
+      `mutation ($name: String!) { createCuisine(input: { name: $name }) { id name } }`,
+      { name }
+    );
+    return createCuisine;
+  }
+
+  async createNeighborhood(name: string) {
+    const { createNeighborhood } = await this.query<{ createNeighborhood: Entity }>(
+      `mutation ($name: String!) { createNeighborhood(input: { name: $name }) { id name } }`,
+      { name }
+    );
+    return createNeighborhood;
+  }
+
   /** The IDs of what a search finds, the best match first. */
   async search(query: string) {
     const { search } = await this.query<{
@@ -330,6 +370,7 @@ export class GraphQL {
         fuzzy: boolean;
         artists: Connection<{ id: string }>;
         venues: Connection<{ id: string }>;
+        establishments: Connection<{ id: string }>;
         shows: Connection<{ id: string }>;
         posts: Connection<{ id: string }>;
       };
@@ -339,6 +380,7 @@ export class GraphQL {
           fuzzy
           artists { edges { node { id } } }
           venues { edges { node { id } } }
+          establishments { edges { node { id } } }
           shows { edges { node { id } } }
           posts { edges { node { id } } }
         }
@@ -351,6 +393,7 @@ export class GraphQL {
       fuzzy: search.fuzzy,
       artists: ids(search.artists),
       venues: ids(search.venues),
+      establishments: ids(search.establishments),
       shows: ids(search.shows),
       posts: ids(search.posts),
     };

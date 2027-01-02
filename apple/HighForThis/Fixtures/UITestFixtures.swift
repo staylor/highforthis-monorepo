@@ -202,6 +202,7 @@ private nonisolated final class FixtureSession: ApolloURLSession {
             "__typename": "SearchResults", "fuzzy": isFuzzy,
             "artists": results("Artist", "artists", [artist]),
             "venues": results("Venue", "venues", [venue]),
+            "establishments": results("Establishment", "establishments", isFuzzy ? [] : [places[0]]),
             "shows": results("Show", "shows", isFuzzy ? [] : (0..<6).map { show($0) }),
             "videos": results("Video", "videos", isFuzzy ? [] : [video(0)]),
             "posts": results("Post", "posts", isFuzzy ? [] : (0..<2).map(post)),

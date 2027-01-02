@@ -131,6 +131,7 @@ fun SearchScreen(
     val listState = rememberSaveable(snapshot.text, saver = LazyListState.Saver) { LazyListState() }
     var isRefreshing by remember { mutableStateOf(false) }
     val reload: () -> Unit = { scope.launch { search.reload(box.text.toString()) } }
+    var openPlaceId by rememberSaveable { mutableStateOf<String?>(null) }
 
     // Each letter cancels the search for the letters before it.
     LaunchedEffect(box, search, freshnessGeneration) {
@@ -193,6 +194,10 @@ fun SearchScreen(
                                 keyboard?.hide()
                                 onNavigate(route)
                             },
+                            onOpenPlace = { id ->
+                                keyboard?.hide()
+                                openPlaceId = id
+                            },
                         )
                     }
                 }
@@ -235,6 +240,29 @@ fun SearchScreen(
                 )
             }
         }
+        OpenedPlace(
+            id = openPlaceId,
+            results = remember(snapshot.matches) { snapshot.matches?.groups?.flatMap { it.results } },
+            onDismiss = { openPlaceId = null },
+        )
+    }
+}
+
+/** The sheet of the place with this [id], one of the [results], which are null until they've loaded. */
+@Composable
+private fun OpenedPlace(
+    id: String?,
+    results: List<SearchResult>?,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (id == null) return
+    val place = remember(id, results) { results?.firstNotNullOfOrNull { (it as? SearchResult.Place)?.place?.takeIf { it.id == id } } }
+    if (place != null) {
+        PlaceSheet(places = listOf(place), onChoose = {}, onDismiss = onDismiss, modifier = modifier)
+    } else {
+        // One that a refresh took away doesn't open again if another brings it back.
+        LaunchedEffect(results) { if (results != null) onDismiss() }
     }
 }
 
@@ -327,6 +355,7 @@ private fun LazyListScope.searchMatches(
     wideLayout: Boolean,
     opened: Route?,
     onNavigate: (Route) -> Unit,
+    onOpenPlace: (String) -> Unit,
 ) {
     if (matches.isFuzzy) {
         item(key = "closest") {
@@ -343,7 +372,13 @@ private fun LazyListScope.searchMatches(
             SearchGroupHeading(group)
         }
         items(items = group.results, key = { "${group.kind}-${it.id}" }) { result ->
-            SearchResultRow(result = result, wideLayout = wideLayout, opened = opened, onNavigate = onNavigate)
+            SearchResultRow(
+                result = result,
+                wideLayout = wideLayout,
+                opened = opened,
+                onNavigate = onNavigate,
+                onOpenPlace = onOpenPlace,
+            )
         }
         if (group.hasMore) {
             item(key = "${group.kind}-all") {
@@ -406,6 +441,7 @@ fun SearchResultsScreen(
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val kindTitle = stringResource(filter.kind.title)
+    var openPlaceId by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(filter, freshnessGeneration) {
         feed.load(filter, generation = freshnessGeneration)
@@ -490,7 +526,13 @@ fun SearchResultsScreen(
                                 }
                             }
                             items(items = snapshot.items, key = { it.id }) { result ->
-                                SearchResultRow(result = result, wideLayout = wideLayout, opened = null, onNavigate = onNavigate)
+                                SearchResultRow(
+                                    result = result,
+                                    wideLayout = wideLayout,
+                                    opened = null,
+                                    onNavigate = onNavigate,
+                                    onOpenPlace = { openPlaceId = it },
+                                )
                             }
                             if (snapshot.hasNextPage) {
                                 item(key = "load-more") {
@@ -514,6 +556,11 @@ fun SearchResultsScreen(
                 }
             }
         }
+        OpenedPlace(
+            id = openPlaceId,
+            results = snapshot.items.takeIf { snapshot.hasLoaded },
+            onDismiss = { openPlaceId = null },
+        )
     }
 }
 
@@ -527,6 +574,7 @@ private fun SearchResultRow(
     wideLayout: Boolean,
     opened: Route?,
     onNavigate: (Route) -> Unit,
+    onOpenPlace: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val locale = LocalLocale.current.platformLocale
@@ -553,6 +601,16 @@ private fun SearchResultRow(
                 selected = route == opened,
             ) {
                 RowLabel(title = result.name, detail = result.place)
+            }
+        }
+
+        is SearchResult.Place -> {
+            // It opens in a sheet, as it does from the places' own lists.
+            ClickableListRow(
+                onClick = { onOpenPlace(result.id) },
+                modifier = modifier.testTag("place-${result.place.slug}"),
+            ) {
+                PlaceLabel(result.place)
             }
         }
 

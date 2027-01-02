@@ -522,20 +522,29 @@ private fun LazyListScope.placeRows(
             },
             modifier = Modifier.tvFocusRow(focus, key).testTag("place-${place.slug}"),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                TvEmojiPicture(emoji = place.emoji, size = 54.dp)
-                TvRowWords(
-                    title = place.title,
-                    modifier = Modifier.weight(1f),
-                    eyebrow = place.about(),
-                    detail = place.address?.lines()?.joinToString(", "),
-                )
-            }
+            TvPlaceLabel(place)
         }
+    }
+}
+
+/** What a place serves, and its words. */
+@Composable
+internal fun TvPlaceLabel(
+    place: Establishment,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        TvEmojiPicture(emoji = place.emoji, size = 54.dp)
+        TvRowWords(
+            title = place.title,
+            modifier = Modifier.weight(1f),
+            eyebrow = place.about(),
+            detail = place.address?.lines()?.joinToString(", "),
+        )
     }
 }
 

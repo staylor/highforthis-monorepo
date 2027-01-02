@@ -11,6 +11,7 @@ nonisolated public final class SearchResults: MockObject {
 
   public struct MockFields: Sendable {
     @Field<ArtistConnection>("artists") public var artists
+    @Field<EstablishmentConnection>("establishments") public var establishments
     @Field<Bool>("fuzzy") public var fuzzy
     @Field<PodcastConnection>("podcasts") public var podcasts
     @Field<PostConnection>("posts") public var posts
@@ -23,6 +24,7 @@ nonisolated public final class SearchResults: MockObject {
 public extension Mock where O == SearchResults {
   convenience init(
     artists: Mock<ArtistConnection> = Mock<ArtistConnection>(),
+    establishments: Mock<EstablishmentConnection> = Mock<EstablishmentConnection>(),
     fuzzy: Bool = false,
     podcasts: Mock<PodcastConnection> = Mock<PodcastConnection>(),
     posts: Mock<PostConnection> = Mock<PostConnection>(),
@@ -32,6 +34,7 @@ public extension Mock where O == SearchResults {
   ) {
     self.init()
     _setEntity(artists, for: \.artists)
+    _setEntity(establishments, for: \.establishments)
     _setScalar(fuzzy, for: \.fuzzy)
     _setEntity(podcasts, for: \.podcasts)
     _setEntity(posts, for: \.posts)

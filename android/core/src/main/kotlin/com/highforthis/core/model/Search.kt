@@ -13,6 +13,7 @@ enum class SearchKind(
 ) {
     ARTISTS(R.string.artists),
     VENUES(R.string.venues),
+    PLACES(R.string.places),
     SHOWS(R.string.shows),
     VIDEOS(R.string.videos),
     POSTS(R.string.posts),
@@ -27,7 +28,7 @@ data class SearchFilter(
 
 /**
  * Something a search found, with what its row says. The classes that Apollo generates for the query number its nodes,
- * from `Node` to `Node5`, and the numbers move when the query changes, so only [page] reads them and nothing names them.
+ * from `Node` to `Node6`, and the numbers move when the query changes, so only [page] reads them and nothing names them.
  */
 sealed interface SearchResult {
     val id: String
@@ -45,6 +46,13 @@ sealed interface SearchResult {
         val name: String,
         val place: String?,
     ) : SearchResult
+
+    data class Place(
+        val place: Establishment,
+    ) : SearchResult {
+        override val id: String
+            get() = place.id
+    }
 
     data class Show(
         val show: ShowList_show,
@@ -135,6 +143,7 @@ private fun searchQuery(
     SearchQuery(
         after = Optional.presentIfNotNull(after),
         artists = first(SearchKind.ARTISTS),
+        establishments = first(SearchKind.PLACES),
         includeVideos = includeVideos,
         podcasts = first(SearchKind.PODCASTS),
         posts = first(SearchKind.POSTS),
@@ -148,6 +157,7 @@ fun SearchQuery.Search.count(kind: SearchKind): Int =
     when (kind) {
         SearchKind.ARTISTS -> artists.count
         SearchKind.VENUES -> venues.count
+        SearchKind.PLACES -> establishments.count
         SearchKind.SHOWS -> shows.count ?: 0
         SearchKind.VIDEOS -> videos.count
         SearchKind.POSTS -> posts.count
@@ -185,6 +195,14 @@ fun SearchQuery.Search.page(kind: SearchKind): FeedPage<SearchResult> =
                     },
                 endCursor = venues.pageInfo.endCursor,
                 hasNextPage = venues.pageInfo.hasNextPage ?: false,
+            )
+        }
+
+        SearchKind.PLACES -> {
+            FeedPage(
+                items = establishments.edges.map { SearchResult.Place(Establishment.from(it.node.place_establishment)) },
+                endCursor = establishments.pageInfo.endCursor,
+                hasNextPage = establishments.pageInfo.hasNextPage ?: false,
             )
         }
 

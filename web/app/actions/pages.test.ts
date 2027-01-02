@@ -420,6 +420,7 @@ describe('search', () => {
       fuzzy: false,
       artists: found(),
       venues: found(),
+      places: found(),
       shows: found(),
       videos: found(),
       posts: found(),
@@ -436,7 +437,11 @@ describe('search', () => {
       const { status, html } = await page(path);
       assert.equal(status, 200, path);
       assert.match(html, /<form role="search" action="\/search"/, path);
-      assert.match(textOf(html), /Find artists, venues, shows, videos, posts and podcast/, path);
+      assert.match(
+        textOf(html),
+        /Find artists, venues, places, shows, videos, posts and podcast/,
+        path
+      );
     }
     assert.equal(asked(operations), undefined);
   });
@@ -453,6 +458,7 @@ describe('search', () => {
       query: 'wilco & co',
       artists: 6,
       venues: 6,
+      places: 6,
       shows: 6,
       videos: 6,
       posts: 6,
@@ -487,6 +493,7 @@ describe('search', () => {
       after: 'cursor-v0',
       artists: 0,
       venues: 24,
+      places: 0,
       shows: 0,
       videos: 0,
       posts: 0,
@@ -495,6 +502,27 @@ describe('search', () => {
     assert.match(textOf(html), /41 resultados para “bowery” Todo 41 Artistas 1 Recintos 40 /);
     assert.match(link(html, '/es/venue/bowery-ballroom') ?? '', /Bowery Ballroom/);
     assert.ok(html.includes('href="/es/search?q=bowery&amp;type=venues&amp;after=cursor-v1"'));
+  });
+
+  it('says what a place is and where, and opens the places’ page with only it', async (t) => {
+    const slice = {
+      id: 'e1',
+      emoji: '🍕',
+      slug: 'slice',
+      title: 'Slice',
+      type: 'RESTAURANT',
+      cuisine: { id: 'c1', name: 'Pizza' },
+      neighborhood: { id: 'n1', name: 'Red Hook' },
+    };
+    const dive = { ...slice, id: 'e2', emoji: '🍸', slug: 'dive', title: 'Dive', type: 'BAR' };
+    const places = [slice, { ...dive, cuisine: null, neighborhood: null }];
+    stubGraphQL(t, { App, Search: results({ places: found(places) }) });
+    const { html } = await page('/es/search?q=slice');
+    assert.match(textOf(html), /Todo 2 Lugares 2 Lugares .*Dive\s*Bar/);
+    assert.match(
+      link(html, '/es/places?place=slice') ?? '',
+      /🍕.*Slice.*Restaurante · Pizza · Red Hook/
+    );
   });
 
   it('returns a stale link to the first page in its language, keeping the kind while it has results', async (t) => {
@@ -1867,6 +1895,23 @@ describe('the places', () => {
 
     const both = (await page('/places?neighborhood=red-hook&cuisine=pizza')).html;
     assert.deepEqual(headings(both), ['Slice']);
+  });
+
+  it('shows one place alone, for a search’s result, with every filter to go on to', async (t) => {
+    stubGraphQL(t, { App, Places });
+    const { html } = await page('/places?place=thai-diner');
+    assert.deepEqual(headings(html), ['Thai Diner']);
+    assert.match(textOf(html), /1 place .*Clear Filters/);
+    // What it is comes ahead of the map, and only there
+    assert.ok(html.indexOf('>Thai Diner</h2>') < html.indexOf(mapLibrary.script));
+    assert.equal(html.split('>Thai Diner</h2>').length, 2);
+    assert.deepEqual(choices(html, 'cuisine'), ['All Cuisines', 'Pizza', 'Thai']);
+    assert.deepEqual(choices(html, 'neighborhood'), ['All Neighborhoods', 'Nolita', 'Red Hook']);
+    assert.equal(meta(html, 'robots')?.includes('noindex'), true);
+
+    // One that has gone since leaves the page as it is
+    const gone = (await page('/places?place=gone')).html;
+    assert.deepEqual(headings(gone), ['Cuisines', 'Neighborhoods']);
   });
 
   it('leaves out a filter that no place has, and says so when two leave nothing', async (t) => {

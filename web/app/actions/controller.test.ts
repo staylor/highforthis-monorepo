@@ -59,16 +59,25 @@ describe('root controller', () => {
     const [detail] = aasa.applinks.details;
     assert.deepEqual(detail.appIDs, ['LQR2VDPY65.com.scottctaylor.HighForThis']);
     // As Apple matches a path: `*` is any run of characters and `?` any one
-    const patterns: { pattern: RegExp; exclude?: boolean }[] = detail.components.map(
-      (component: { '/': string; exclude?: boolean }) => {
-        const literal = component['/'].replace(/[.+^$(){}|[\]\\]/g, '\\$&');
-        const pattern = new RegExp(`^${literal.replaceAll('*', '.*').replaceAll('?', '.')}$`);
-        return { pattern, exclude: component.exclude };
-      }
-    );
+    interface Component {
+      '/': string;
+      '?'?: Record<string, string>;
+      exclude?: boolean;
+    }
+    const matches = (pattern: string, value: string) => {
+      const literal = pattern.replace(/[.+^$(){}|[\]\\]/g, '\\$&');
+      return new RegExp(`^${literal.replaceAll('?', '.').replaceAll('*', '.*')}$`).test(value);
+    };
     // The first that matches decides
-    const opensTheApp = (path: string) => {
-      const match = patterns.find(({ pattern }) => pattern.test(path));
+    const opensTheApp = (address: string) => {
+      const { pathname, searchParams } = new URL(address, 'https://highforthis.com');
+      const match = (detail.components as Component[]).find(
+        (component) =>
+          matches(component['/'], pathname) &&
+          Object.entries(component['?'] ?? {}).every(([name, pattern]) =>
+            matches(pattern, searchParams.get(name) ?? '')
+          )
+      );
       return match !== undefined && !match.exclude;
     };
     // The pages the apps have a screen for, in every language
@@ -90,6 +99,7 @@ describe('root controller', () => {
       '/videos',
       '/fr/videos/2025',
       '/places',
+      '/places?cuisine=pizza',
       '/places/eats',
       '/es/places/drinks',
       '/pt/shows/history/2025',
@@ -105,6 +115,8 @@ describe('root controller', () => {
       '/es/shows/map',
       '/pt/shows/map',
       '/places/map',
+      '/places?place=slice',
+      '/es/places?place=slice',
       '/fr/places/eats/pizza',
       '/video/live-set',
       '/es/video/live-set',

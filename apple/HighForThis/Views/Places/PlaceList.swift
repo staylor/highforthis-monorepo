@@ -376,9 +376,12 @@ private struct PlaceFilterMenus: View {
     }
 }
 
-/// A place's row in a list. It opens a sheet over the list, or on Apple TV, as every row there does, a screen of its own.
-private struct PlaceLink: View {
+/// A place's row in a list or a search. It opens a sheet over them, or on Apple TV, as every row there does, a screen of its
+/// own.
+struct PlaceLink: View {
     let place: PlaceSummary
+    /// Whether a search found it, maybe before the places have loaded.
+    var isFound = false
     #if !os(tvOS)
     @Environment(PlaceSelection.self) private var selection
     #endif
@@ -388,7 +391,7 @@ private struct PlaceLink: View {
         RouteLink(.place(id: place.id)) { PlaceLabel(place: place) }
             .accessibilityIdentifier("place-\(place.slug)")
         #else
-        PlaceRow(place: place) { selection.open([place]) }
+        PlaceRow(place: place) { selection.opened = OpenedPlaces([place], areFound: isFound) }
         #endif
     }
 }
@@ -444,8 +447,13 @@ private struct PlaceRow: View {
 /// What a row or a pin opened: a place, or the ones at the same spot.
 struct OpenedPlaces: Identifiable {
     let id: [String]
+    /// What a search found, to show when the places haven't loaded, or had before this one was added.
+    let found: [PlaceSummary]
 
-    init(_ places: [PlaceSummary]) { id = places.map(\.id) }
+    init(_ places: [PlaceSummary], areFound: Bool = false) {
+        id = places.map(\.id)
+        found = areFound ? places : []
+    }
 }
 
 /// A window has one place sheet, which an incoming link can dismiss from either Places screen.
@@ -458,18 +466,21 @@ final class PlaceSelection {
 
 /// All there is to say about a place, or the ones at the same spot to choose from.
 struct PlaceSheet: View {
+    private let found: [PlaceSummary]
     @State private var ids: [String]
     @Environment(PlaceFeed.self) private var feed
     @Environment(\.dismiss) private var dismiss
 
-    init(ids: [String]) {
-        _ids = State(initialValue: ids)
+    init(_ opened: OpenedPlaces) {
+        found = opened.found
+        _ids = State(initialValue: opened.id)
     }
 
     var body: some View {
         // The feed's own, so a refresh changes what's open, and closes it when it's gone.
         let idSet = Set(ids)
-        let places = feed.items.filter { idSet.contains($0.id) }
+        let listed = feed.items.filter { idSet.contains($0.id) }
+        let places = listed.isEmpty ? found : listed
         NavigationStack {
             ScrollView {
                 if places.count > 1 {

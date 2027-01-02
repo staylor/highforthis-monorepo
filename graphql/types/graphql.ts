@@ -1105,6 +1105,7 @@ export type RootNodeInput = {
 export type SearchResults = {
   __typename?: 'SearchResults';
   artists: ArtistConnection;
+  establishments: EstablishmentConnection;
   /** Whether nothing had every word that was typed, and these are only spelled like it. */
   fuzzy: Scalars['Boolean']['output'];
   podcasts: PodcastConnection;
@@ -1116,6 +1117,12 @@ export type SearchResults = {
 
 /** What a search of the site found: each kind of record apart, the best match first. */
 export type SearchResultsArtistsArgs = {
+  after?: InputMaybe<Scalars['String']['input']>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** What a search of the site found: each kind of record apart, the best match first. */
+export type SearchResultsEstablishmentsArgs = {
   after?: InputMaybe<Scalars['String']['input']>;
   first?: InputMaybe<Scalars['Int']['input']>;
 };
@@ -2878,6 +2885,12 @@ export type SearchResultsResolvers<
     ParentType,
     ContextType,
     Partial<SearchResultsArtistsArgs>
+  >;
+  establishments?: Resolver<
+    ResolversTypes['EstablishmentConnection'],
+    ParentType,
+    ContextType,
+    Partial<SearchResultsEstablishmentsArgs>
   >;
   fuzzy?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   podcasts?: Resolver<

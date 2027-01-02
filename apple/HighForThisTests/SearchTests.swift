@@ -12,14 +12,25 @@ import Testing
 struct SearchTests {
     private struct Failure: Error {}
 
-    /// A search that found artists with these names, the first of this many posts, and one video if it's to have one.
+    /// A search that found artists with these names, the first of this many posts, and a place and a video if it's to have
+    /// them.
     private nonisolated static func results(
-        artists: [String] = [], postCount: Int = 0, hasVideo: Bool = false, fuzzy: Bool = false
+        artists: [String] = [], postCount: Int = 0, hasPlace: Bool = false, hasVideo: Bool = false, fuzzy: Bool = false
     ) async -> SearchQuery.Data.Search {
         await SearchQuery.Data.Search.from(
             Mock<SearchResults>(
                 artists: Mock(
                     count: artists.count, edges: artists.map { Mock(node: Mock(id: $0, name: $0, slug: $0)) }, pageInfo: Mock()),
+                establishments: Mock(
+                    count: hasPlace ? 1 : 0,
+                    edges: hasPlace
+                        ? [
+                            Mock(
+                                node: Mock(
+                                    description: "Get the square slice.", emoji: "🍕", id: "place", slug: "corner-pizza",
+                                    title: "Corner Pizza", type: .case(.restaurant)))
+                        ] : [],
+                    pageInfo: Mock()),
                 fuzzy: fuzzy,
                 podcasts: Mock(count: 0, edges: [], pageInfo: Mock()),
                 posts: Mock(
@@ -47,7 +58,7 @@ struct SearchTests {
     @Test func `A search asks for a few of every kind the device has a screen for`() {
         let query = SearchQuery(preview: "wilco")
         #expect(query.query == "wilco")
-        #expect([query.artists, query.venues, query.shows, query.posts, query.podcasts].allSatisfy { $0 == 4 })
+        #expect([query.artists, query.venues, query.establishments, query.shows, query.posts, query.podcasts].allSatisfy { $0 == 4 })
         #if os(tvOS)
         #expect(query.videos == 0)
         #expect(!query.includeVideos)
@@ -62,7 +73,7 @@ struct SearchTests {
         let query = SearchQuery(SearchFilter(text: "wilco", kind: .shows), after: "cursor")
         #expect(query.shows == 20)
         #expect(query.includeVideos == SearchQuery(preview: "wilco").includeVideos)
-        #expect([query.artists, query.venues, query.videos, query.posts, query.podcasts].allSatisfy { $0 == 0 })
+        #expect([query.artists, query.venues, query.establishments, query.videos, query.posts, query.podcasts].allSatisfy { $0 == 0 })
         #expect(query.after == .some("cursor"))
     }
 
@@ -75,6 +86,18 @@ struct SearchTests {
         #expect(matches.groups.map(\.count) == [1, 7])
         // Only the kind that has more than it showed links to the rest.
         #expect(matches.groups.map(\.hasMore) == [false, true])
+    }
+
+    @Test func `A place has all that its sheet says, which the search has no other request for`() async throws {
+        let matches = SearchMatches(await Self.results(artists: ["wilco"], postCount: 1, hasPlace: true))
+
+        #expect(matches.groups.map(\.kind) == [.artists, .places, .posts])
+        guard case .place(let place) = try #require(matches.groups[1].results.first) else {
+            Issue.record("Not a place")
+            return
+        }
+        #expect(place.title == "Corner Pizza" && place.emoji == "🍕")
+        #expect(place.description == "Get the square slice.")
     }
 
     @Test func `Videos are listed everywhere but on Apple TV, which can't open them`() async {

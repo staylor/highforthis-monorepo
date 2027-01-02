@@ -11,11 +11,12 @@ import { mapLibrary, mapWords } from '#/lib/maplibre-bundle.ts';
 import { mapsLink } from '#/lib/maps-link.ts';
 import { withEveryPage } from '#/lib/paging.ts';
 import { EstablishmentType, SiteMap, type PlacesQuery } from '#/types/graphql.ts';
-import { getApp, type AppValue } from '#/ui/app-context.tsx';
+import { getApp } from '#/ui/app-context.tsx';
 import { lines } from '#/ui/lines.tsx';
 import { Link } from '#/ui/link.tsx';
 import { PageHeader } from '#/ui/page-header.tsx';
 import { placesLinks } from '#/ui/places/nav.tsx';
+import { aboutPlace, PlacePicture } from '#/ui/places/place.tsx';
 import { externalUrl } from '#/ui/public/media.ts';
 import { PlacesFilters } from '#/ui/public/places-filters.tsx';
 import { ShowsMap } from '#/ui/public/shows-map.tsx';
@@ -97,13 +98,18 @@ export async function placesOn(gql: GraphQLClient, map: PlacesMap) {
 }
 
 const FILTERS = ['cuisine', 'neighborhood'] as const;
-type Filters = Partial<Record<(typeof FILTERS)[number], string>>;
+type Filters = Partial<Record<(typeof FILTERS)[number], string>> & {
+  /** One place alone, which a search's result opens */
+  place?: string;
+};
 
 /** Whether a page's address asks for the list of every place: /places?view=all */
 export const wantsList = (params: URLSearchParams) => params.get('view') === 'all';
 
 /** The filters in a page's address. One that none of its places has is left out. */
 export function parseFilters(places: Place[], params: URLSearchParams): Filters {
+  const only = places.find(({ slug }) => slug === params.get('place'));
+  if (only) return { place: only.slug };
   return Object.fromEntries(
     FILTERS.flatMap((name) => {
       const slug = params.get(name);
@@ -113,14 +119,21 @@ export function parseFilters(places: Place[], params: URLSearchParams): Filters 
 }
 
 const matching = (places: Place[], filters: Filters) =>
-  places.filter((place) =>
-    FILTERS.every((name) => !filters[name] || place[name]?.slug === filters[name])
+  places.filter(
+    (place) =>
+      (!filters.place || place.slug === filters.place) &&
+      FILTERS.every((name) => !filters[name] || place[name]?.slug === filters[name])
   );
 
 /** What there is to pick in a filter: only what the other one leaves, and what's picked now */
-function choicesFor(name: keyof Filters, places: Place[], filters: Filters, locale: Locale) {
+function choicesFor(
+  name: (typeof FILTERS)[number],
+  places: Place[],
+  filters: Filters,
+  locale: Locale
+) {
   const terms = [
-    ...matching(places, { ...filters, [name]: undefined }),
+    ...matching(places, { ...filters, place: undefined, [name]: undefined }),
     ...matching(places, { [name]: filters[name] }).slice(0, filters[name] ? 1 : 0),
   ].flatMap((place) => place[name] ?? []);
   return [...new Map(terms.map((term) => [term.slug, term])).values()]
@@ -129,7 +142,7 @@ function choicesFor(name: keyof Filters, places: Place[], filters: Filters, loca
 }
 
 /** The cuisines or the neighborhoods to browse by, those with the most places first */
-function termsOf(name: keyof Filters, places: Place[], locale: Locale) {
+function termsOf(name: (typeof FILTERS)[number], places: Place[], locale: Locale) {
   const terms = Map.groupBy(
     places.filter((place) => place[name]),
     (place) => place[name]!.slug
@@ -196,18 +209,6 @@ const textColumn = css({
   alignItems: 'flex-start',
   gap: '0.5rem',
 });
-// What the place serves, as an emoji, which needs no download
-const picture = css({
-  flex: 'none',
-  display: 'grid',
-  placeItems: 'center',
-  width: '3rem',
-  height: '3rem',
-  borderRadius: '50%',
-  backgroundColor: 'light-dark(var(--neutral-100), rgb(255 255 255 / 0.08))',
-  fontSize: '1.5rem',
-  lineHeight: 1,
-});
 const kind = css(label);
 const name = css({ ...text.lg, fontWeight: 700, textWrap: 'balance' });
 const description = css({ ...text.sm, textWrap: 'pretty' });
@@ -217,18 +218,10 @@ const website = css({ ...text.sm, ...textLink });
 const nothing = css({ marginTop: '1rem', ...text.sm, color: 'var(--muted)' });
 const clear = css({ ...quietButton, marginTop: '1rem' });
 const filteredList = css({ marginTop: '2rem' });
+const opened = css({ marginBottom: '2rem' });
 const viewAll = css({ ...pinkButton, marginTop: '3rem' });
 
 const TITLES = { all: 'nav.places', eats: 'nav.eats', drinks: 'nav.drinks' } as const;
-
-const aboutPlace = ({ type, cuisine, neighborhood }: Place, t: AppValue['t']) =>
-  [
-    type === EstablishmentType.Bar ? t('places.bar') : t('places.restaurant'),
-    cuisine?.name,
-    neighborhood?.name,
-  ]
-    .filter(Boolean)
-    .join(' · ');
 
 /** What each of some places is, and where */
 function PlacesList(
@@ -253,9 +246,7 @@ function PlacesList(
             <li key={each.id} mix={place}>
               <p mix={kind}>{aboutPlace(each, t)}</p>
               <div mix={columns}>
-                <span aria-hidden="true" mix={picture}>
-                  {each.emoji}
-                </span>
+                <PlacePicture emoji={each.emoji} />
                 <div mix={textColumn}>
                   {grouped ? <h3 mix={name}>{each.title}</h3> : <h2 mix={name}>{each.title}</h2>}
                   {each.description && (
@@ -413,6 +404,12 @@ export function PlacesPage(
             />
           )}
         </PageHeader>
+        {/* What a search opened is what the page is for, so it's ahead of the map */}
+        {filters.place && (
+          <div mix={opened}>
+            <PlacesList places={shown} android={android} />
+          </div>
+        )}
         {pins.length > 0 && (
           <ShowsMap
             library={mapLibrary}
@@ -463,7 +460,7 @@ export function PlacesPage(
             <Link href={pathname} mix={clear}>
               {t('places.clear')}
             </Link>
-            {shown.length > 0 && (
+            {shown.length > 0 && !filters.place && (
               <div mix={filteredList}>
                 <PlacesList places={shown} android={android} />
               </div>

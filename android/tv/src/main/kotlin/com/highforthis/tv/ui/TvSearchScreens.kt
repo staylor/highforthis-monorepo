@@ -415,6 +415,15 @@ private fun TvSearchResultRow(
             )
         }
 
+        is SearchResult.Place -> {
+            TvPlatter(
+                onClick = { onNavigate(TvRoute.PlaceDetail(id = result.id)) },
+                modifier = modifier.testTag("place-${result.place.slug}"),
+            ) {
+                TvPlaceLabel(result.place)
+            }
+        }
+
         is SearchResult.Show -> {
             val show = result.show
             TvPicturedRow(
