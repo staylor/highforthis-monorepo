@@ -61,6 +61,8 @@ ESLint checks the operations against the schema, with `pnpm lint` from the repos
 xcodebuild test -project HighForThis.xcodeproj -scheme HighForThis \
   -destination 'platform=macOS' -only-testing:HighForThisTests              # unit tests, without a simulator
 xcodebuild test -project HighForThis.xcodeproj -scheme HighForThis \
+  -destination 'platform=macOS'                                            # unit and Mac UI tests
+xcodebuild test -project HighForThis.xcodeproj -scheme HighForThis \
   -destination 'platform=iOS Simulator,name=iPhone 18 Pro'                  # unit and UI tests
 xcodebuild test -project HighForThis.xcodeproj -scheme HighForThis \
   -destination 'platform=tvOS Simulator,name=Apple TV 4K (3rd generation)'  # unit and Apple TV UI tests
@@ -80,11 +82,13 @@ xcodebuild test -project HighForThis.xcodeproj -scheme HighForThis \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=26.5'
 ```
 
-A pull request that changes the app gets one Mac job, in `.github/workflows/apple.yml`. It checks that `HighForThisAPI` matches the operations and schema and that hand-written Swift is formatted, then runs the unit tests on the Mac and the unit and UI tests on iPad. A compiler warning fails it. GitHub runs only five of our Mac jobs at once and often never finds a Mac for one, so the job does everything in turn and waits for a Mac once.
+A pull request that changes the app gets one Mac job in [`apple.yml`](../.github/workflows/apple.yml). It checks that `HighForThisAPI` matches the operations and schema, checks Swift formatting and runs the unit tests on both Mac and iPad. A compiler warning fails it. The job aims for 15–20 minutes once GitHub finds a Mac.
+
+The Mac also runs its UI tests when the shared app, project, GraphQL client or operations, Mac UI tests or their helpers change. On iPad, three UI tests cover navigating from a show to its artist and venue, opening a place from search, and keeping the player available across tabs. The workflow lists the tests under `only-testing`, one identifier per line. To check the same job by hand, run “Apple” on a branch other than `main`.
 
 In a stack of pull requests, only the top one is tested, because it has the changes of all those below it. The others pass straight away, so look at the top one before merging any of them. A pull request counts as below another when the other is open on its branch and starts from its latest commit, so push the whole stack after changing a lower one. After closing the top one without merging it, run the workflow again on the next.
 
-`.github/workflows/apple-full.yml` ("Apple full tests") covers the rest: the tests on iPhone, iPhone Duo, Apple TV and Apple Watch, and release archives with Xcode 26. It runs every night on `main` when the app has changed, and a failure opens an issue. Run it by hand on a branch whose changes need it before they're merged. By hand it also makes unsigned archives for iOS, macOS and tvOS with Xcode 27.2, tests iOS and tvOS 26.5, and runs a player regression test on the minimum iOS 26.0, whose simulator often hangs while booting. GitHub's `xcode-27` runner image `20261119.0378` breaks simulators of downloaded runtimes, so those older ones stay out of the nightly run until GitHub ships a fixed image.
+[`apple-full.yml`](../.github/workflows/apple-full.yml) ("Apple full tests") runs the full suites on iPad, iPhone, iPhone Duo, Apple TV and Apple Watch, and makes release archives with Xcode 26. It runs every night on `main` when the app has changed, and a failure opens an issue. Run it by hand on a branch whose changes need it before they're merged. By hand it also makes unsigned archives for iOS, macOS and tvOS with Xcode 27.2, tests iOS and tvOS 26.5, and runs a player regression test on the minimum iOS 26.0, whose simulator often hangs while booting. GitHub's `xcode-27` runner image `20261119.0378` breaks simulators of downloaded runtimes, so those older ones stay out of the nightly run until GitHub ships a fixed image.
 
 `.github/workflows/apple-follow-up.yml` runs a job again, up to three times, when GitHub never found a Mac for it: at once, then after 45 minutes, then after two hours.
 

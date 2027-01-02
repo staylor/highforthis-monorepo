@@ -31,6 +31,7 @@ jobs:
       pull-requests: read
     outputs:
       apple: ${{ steps.diff.outputs.apple }}
+      mac_ui: ${{ steps.diff.outputs.mac_ui }}
       test: ${{ steps.diff.outputs.test }}
       release: ${{ steps.diff.outputs.release }}
     steps:
@@ -73,13 +74,21 @@ jobs:
             git diff --name-only --no-renames "$base" HEAD | grep -vE "$ignored" | grep -qE "$1"
           }
           apple=false
+          mac_ui=false
           test=false
           release=false
           # Documentation and this workflow don't change the app, so changing only them skips the Mac jobs.
           # To test a workflow change, run the workflow manually on its branch.
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
             apple=true
-          elif changed '^(apple/|shared/graphql/|apollo-codegen-config\.json$)'; then
+            mac_ui=true
+          # The Mac shares its app target and GraphQL operations with the other platforms. Include its UI tests when
+          # those change, or when the Mac tests themselves or their shared helpers change.
+          elif changed '^(apple/HighForThis(/|\.xcodeproj/|API/)|shared/graphql/|apollo-codegen-config\.json$)' ||
+            changed '^apple/HighForThisUITests/(Mac.*|UITestSupport)\.swift$'; then
+            apple=true
+            mac_ui=true
+          elif changed '^apple/'; then
             apple=true
           elif changed '^graphql/schema\.graphql$'; then
             # Apollo iOS generates HighForThisAPI from the schema, so the test job checks the generated code, failing if
@@ -108,6 +117,7 @@ jobs:
           fi
           {
             echo "apple=$apple"
+            echo "mac_ui=$mac_ui"
             echo "test=$test"
             echo "release=$release"
           } | tee -a "$GITHUB_OUTPUT"
@@ -138,14 +148,14 @@ jobs:
             exit 1
           fi
 
-  # The iPad's tests failed in every run where the iPhone's or iPhone Duo's did, so a pull request runs those. The steps
-  # are in one job, quickest first, and stop at the first failure, to wait for a Mac once.
+  # Wait for one Mac and stop at the first failure. Aim for 15–20 minutes on the runner, with room for a slow boot
+  # or a retry. The full iPad suite takes about 50 minutes and runs in apple-full.yml.
   test:
     name: Test
     needs: changes
     if: needs.changes.outputs.test == 'true'
     runs-on: xcode-27
-    timeout-minutes: 75
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
       # Fails when an operation or the schema changed without regenerating HighForThisAPI, or it was edited by hand.
@@ -162,21 +172,28 @@ jobs:
         if: ${{ !cancelled() && needs.changes.outputs.apple == 'true' }}
         working-directory: apple
         run: swift format lint --recursive --strict HighForThis HighForThisWatch HighForThisWatchWidgets HighForThisTests HighForThisUITests
-      # The Mac runs the unit tests alone.
       - name: Mac tests
         if: needs.changes.outputs.apple == 'true'
         uses: ./.github/actions/apple-test
         with:
           name: Mac
           platform: macOS
-          only-testing: HighForThisTests
-      - name: iPad tests
+          only-testing: |
+            HighForThisTests
+            ${{ needs.changes.outputs.mac_ui == 'true' && 'HighForThisUITests' || '' }}
+      # Keep the iOS unit tests, including CarPlay. These three UI tests took about two minutes together on CI.
+      - name: iPad unit and smoke tests
         if: needs.changes.outputs.apple == 'true'
         uses: ./.github/actions/apple-test
         with:
           name: iPad
           platform: iOS
           device: iPad Pro 11-inch (M5)
+          only-testing: |
+            HighForThisTests
+            HighForThisUITests/NavigationTests/testShowArtistAndVenueNavigation
+            HighForThisUITests/NavigationTests/testSearchOpensAPlaceOverItsResults
+            HighForThisUITests/NavigationTests/testPlayerStaysAvailableAcrossTabsAndCanBeStopped
 
   testflight:
     name: TestFlight
