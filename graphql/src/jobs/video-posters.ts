@@ -1,6 +1,7 @@
 import db from '#/database/db.ts';
 import type { Loaded } from '#/database/tables.ts';
 import { videos, videoThumbnailRows } from '#/database/tables.ts';
+import { videoForUpdate } from '#/database/videos.ts';
 import logger from '#/logger.ts';
 import { getBucket, savePicture } from '#/uploads/adapter.ts';
 import { CROP_WEBP } from '#/uploads/webpCrops.ts';
@@ -11,7 +12,10 @@ const VERSION = 1;
 // The site asks for every width of a video's shape (web/app/ui/public/media.ts)
 const WIDTHS = { wide: [320, 480, 640, 1280], upright: [260, 320, 400] };
 
-const youtubePicture = /^https:\/\/i\.ytimg\.com\/vi\/[\w-]+\/(\w+)\.jpg$/;
+const youtubePicture = /^https:\/\/i\.ytimg\.com\/vi\/([\w-]+)\/(\w+)\.jpg$/;
+
+const widestPicture = (thumbnails: Loaded<typeof videoThumbnailRows>) =>
+  thumbnails.toSorted((a, b) => b.width - a.width)[0]?.url;
 
 interface VideoPoster {
   dataId: string;
@@ -65,9 +69,9 @@ async function preparePoster(
   video: VideoPoster & { id: string; thumbnails: Loaded<typeof videoThumbnailRows> },
   signal: AbortSignal
 ) {
-  const [widest] = video.thumbnails.toSorted((a, b) => b.width - a.width);
-  const [url, name] = youtubePicture.exec(widest?.url ?? '') ?? [];
-  if (!url) return false;
+  const [url, dataId, name] = youtubePicture.exec(widestPicture(video.thumbnails) ?? '') ?? [];
+  // The admin can change the YouTube ID before the import replaces its thumbnails.
+  if (!url || dataId !== video.dataId) return false;
 
   const { folder, ratio, widths } = framing(video.aspectRatio);
   // The path ends with the picture's ETag, which YouTube changes along with the picture: its
@@ -94,9 +98,26 @@ async function preparePoster(
       savePicture(bucket.file(`${path}/${width}.webp`), await toPoster(picture, ratio, width))
     )
   );
-  // It isn't an edit, so the video's `updatedAt` stays. The video can be gone by now.
-  await db.updateMany(videos, { posterPath: path }, { where: { id: video.id }, touch: false });
-  return true;
+  // An import can replace even just the thumbnails during the upload, and another server may
+  // have published a newer poster. Leave the immutable files alone if either happened.
+  return db.transaction(async (tx) => {
+    const current = await videoForUpdate(tx, video.id);
+    if (
+      !current ||
+      current.dataId !== video.dataId ||
+      current.aspectRatio !== video.aspectRatio ||
+      current.posterPath !== video.posterPath ||
+      widestPicture(current.thumbnails) !== url
+    ) {
+      return false;
+    }
+    const { affectedRows } = await tx.updateMany(
+      videos,
+      { posterPath: path },
+      { where: { id: video.id }, touch: false }
+    );
+    return affectedRows > 0;
+  });
 }
 
 /**

@@ -46,7 +46,7 @@ internal class CarArtwork(
         }
     }
 
-    private fun url(artwork: ArtworkTemplate?): String? =
+    fun url(artwork: ArtworkTemplate?): String? =
         artwork?.fillingSquare(ROW_IMAGE_DP.toFloat(), carContext.resources.displayMetrics.density)
 }
 

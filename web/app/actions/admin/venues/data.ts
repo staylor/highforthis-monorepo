@@ -2,6 +2,7 @@ import { gql } from 'graphql-tag';
 
 import { featuredMediaFragment } from '#/actions/admin/media/picker-data.ts';
 import {
+  changedCoordinates,
   deleteSelected,
   saveFlag,
   submitForm,
@@ -162,25 +163,6 @@ const textFields = [
   'postalCode',
 ];
 
-/**
- * A venue's coordinates are saved as a pair. Parsing leaves out one that was emptied, and then
- * both are cleared, so the save looks the address up again.
- */
-function pairCoordinates(input: Record<string, any>) {
-  const { coordinates } = input;
-  if (!coordinates) return;
-  const { latitude, longitude } = coordinates;
-  if (
-    (latitude !== undefined && typeof latitude !== 'number') ||
-    (longitude !== undefined && typeof longitude !== 'number')
-  ) {
-    return;
-  }
-  if (latitude === undefined || longitude === undefined) {
-    input.coordinates = { latitude: null, longitude: null };
-  }
-}
-
 export function loadVenues({ gql: client, searchParams }: ListArgs) {
   return client.query<VenuesAdminQuery>(venuesQuery, listVariables(searchParams));
 }
@@ -214,6 +196,7 @@ export function createVenue(args: FormArgs) {
     mutation: createVenueMutation,
     createMutation: 'createVenue',
     textFields,
+    prepare: changedCoordinates,
   });
 }
 
@@ -224,6 +207,6 @@ export function updateVenue({ id, ...args }: FormArgs & { id: string }) {
     // An unchecked box isn't submitted, so these defaults clear them
     variables: { id, input: { excludeFromSearch: false, permanentlyClosed: false } },
     textFields,
-    prepare: pairCoordinates,
+    prepare: changedCoordinates,
   });
 }

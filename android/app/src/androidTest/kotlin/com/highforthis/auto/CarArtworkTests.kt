@@ -173,6 +173,9 @@ class CarArtworkTests {
                 withTimeout(5_000) {
                     while (fetched.size < 2) delay(10)
                 }
+                // The host can ask for the same template repeatedly while other feeds change.
+                repeat(3) { shows() }
+                assertEquals(1, fetched.count { "/b/" in it })
 
                 // Switch away to Podcast before Band A finishes: completion must not rebuild Shows.
                 val done = object : OnDoneCallback {}
@@ -195,6 +198,8 @@ class CarArtworkTests {
                 withTimeout(5_000) {
                     while (fetched.count { "/b/" in it } < 2) delay(10)
                 }
+                repeat(3) { shows() }
+                assertEquals(2, fetched.count { "/b/" in it })
                 assertEquals(1, fetched.count { "/a/" in it })
             } finally {
                 car.lifecycleOwner.registry.currentState = Lifecycle.State.DESTROYED

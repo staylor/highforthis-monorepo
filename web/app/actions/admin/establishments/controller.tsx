@@ -8,7 +8,7 @@ import {
   type AdminContext,
   type AdminEditContext,
 } from '#/actions/admin/render-page.tsx';
-import { submittedGroup, type SaveFailure } from '#/lib/admin/forms.ts';
+import type { SaveFailure } from '#/lib/admin/forms.ts';
 import { getAdminT, type TFunction } from '#/lib/i18n.ts';
 import { adminController } from '#/middleware/admin.ts';
 import { routes } from '#/routes.ts';
@@ -93,27 +93,9 @@ function establishmentFields(
       prop: 'coordinates',
       type: 'custom',
       group: true,
-      // What a save that failed submitted, or what's saved
-      render: (values) => {
-        const submitted = submittedGroup(values?.coordinates);
-        const { latitude, longitude } = establishment?.coordinates ?? {};
-        return (
-          <>
-            <CoordinateInputs coordinates={values ? submitted : establishment?.coordinates} />
-            {/* What the boxes started with, so a save can tell whether they were changed */}
-            <input
-              type="hidden"
-              name="coordinates[savedLatitude]"
-              value={String((values ? submitted?.savedLatitude : latitude) ?? '')}
-            />
-            <input
-              type="hidden"
-              name="coordinates[savedLongitude]"
-              value={String((values ? submitted?.savedLongitude : longitude) ?? '')}
-            />
-          </>
-        );
-      },
+      render: (values) => (
+        <CoordinateInputs coordinates={establishment?.coordinates} values={values} />
+      ),
     },
     { label: t('entity.website'), prop: 'website', inputType: 'url' },
   ];

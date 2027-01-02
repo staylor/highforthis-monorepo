@@ -87,7 +87,10 @@ internal class CarHomeScreen(
     private var activeTabId: String = TAB_SHOWS
     private var episodeLoadJob: Job? = null
     private var artworkInvalidateJob: Job? = null
-    private var isArtworkInvalidate: Boolean = false
+
+    // The host can redraw for any tab's updates. Only a new shows list or returning to Shows
+    // should retry failed URLs, but a larger row limit can reveal new ones on any redraw.
+    private val requestedArtwork = mutableSetOf<String>()
     private var hadPlaybackError: Boolean = player.status.value.error != null
 
     private val locale: Locale
@@ -101,7 +104,7 @@ internal class CarHomeScreen(
                         showsFeed.state.collect {
                             artworkInvalidateJob?.cancel()
                             artworkInvalidateJob = null
-                            isArtworkInvalidate = false
+                            requestedArtwork.clear()
                             invalidate()
                         }
                     }
@@ -200,8 +203,8 @@ internal class CarHomeScreen(
                         if (tabContentId != TAB_SHOWS) {
                             artworkInvalidateJob?.cancel()
                             artworkInvalidateJob = null
+                            requestedArtwork.clear()
                         }
-                        isArtworkInvalidate = false
                         invalidate()
                     }
                 },
@@ -226,11 +229,7 @@ internal class CarHomeScreen(
         val hasFooter = canLoadMore || snapshot.error != null
         val maxContentItems = (rowLimit - if (hasFooter) 1 else 0).coerceAtLeast(1)
         val visibleItems = snapshot.items.take(maxContentItems)
-        val fetchArtwork = !isArtworkInvalidate
-        isArtworkInvalidate = false
-        if (fetchArtwork) {
-            loadShowsArtwork(visibleItems)
-        }
+        loadShowsArtwork(visibleItems)
         val days = ShowDay.group(visibleItems, locale)
         val maxDaySections = MAX_CAR_SECTIONS - if (hasFooter) 1 else 0
 
@@ -467,6 +466,8 @@ internal class CarHomeScreen(
     private fun loadShowsArtwork(shows: List<ShowList_show>) {
         for (show in shows) {
             val template = show.headlinerArtworkTemplate() ?: continue
+            val url = artwork.url(template) ?: continue
+            if (!requestedArtwork.add(url)) continue
             scope.launch {
                 if (artwork.load(template)) {
                     scheduleArtworkInvalidate()
@@ -482,7 +483,6 @@ internal class CarHomeScreen(
                 delay(artworkBatchDelayMs)
                 artworkInvalidateJob = null
                 if (activeTabId == TAB_SHOWS) {
-                    isArtworkInvalidate = true
                     invalidate()
                 }
             }

@@ -214,6 +214,7 @@ describe('admin venues', () => {
     assert.match(html, /<textarea name="streetAddress"[^>]*>116 5th Ave N<\/textarea>/);
     assert.match(html, /<input type="text" name="coordinates\[latitude\]" value="36.1612"/);
     assert.match(html, /<input type="text" name="coordinates\[longitude\]" value="-86.7785"/);
+    assert.match(html, /name="coordinates\[savedLongitude\]" value="-86.7785"/);
     assert.match(html, /<input type="checkbox" name="permanentlyClosed" value="true" id=/);
     assert.match(html, />05\/10\/2024 Wilco \/ Spoon<\/a>/);
     assert.match(html, />10\/01\/2023 Opry Birthday Bash<\/a>/);
@@ -255,26 +256,51 @@ describe('admin venues', () => {
     });
   });
 
-  it('clears both coordinates when either is emptied, and leaves them alone when not sent', async (t) => {
+  it('clears an emptied pair and leaves unchanged or omitted coordinates alone', async (t) => {
     const operations = stubGraphQL(t, { UpdateVenue: { updateVenue: venue } });
-    await post(
-      '/admin/venue/v1',
-      'name=Ryman&coordinates%5Blatitude%5D=&coordinates%5Blongitude%5D=-86.78'
-    );
+    const form = new URLSearchParams({
+      name: 'Ryman',
+      'coordinates[latitude]': '',
+      'coordinates[longitude]': '-86.78',
+      'coordinates[savedLatitude]': '36.16',
+      'coordinates[savedLongitude]': '-86.78',
+    });
+    await post('/admin/venue/v1', form.toString());
     assert.deepEqual(operations.at(-1)?.variables.input.coordinates, {
       latitude: null,
       longitude: null,
     });
 
-    await post('/admin/venue/v1', 'name=Ryman');
+    form.set('coordinates[latitude]', '36.16');
+    await post('/admin/venue/v1', form.toString());
     assert.equal('coordinates' in operations.at(-1)!.variables.input, false);
 
-    // Invalid text in one box must not be silently cleared when the other box is blank
-    await post(
-      '/admin/venue/v1',
-      'name=Ryman&coordinates%5Blatitude%5D=north&coordinates%5Blongitude%5D='
+    await post('/admin/venue/v1', 'name=Ryman');
+    assert.equal('coordinates' in operations.at(-1)!.variables.input, false);
+  });
+
+  it('rejects an incomplete new pair and preserves invalid edits without clearing the venue', async (t) => {
+    const operations = stubGraphQL(t, { VenueEdit: { venue, shows: null } });
+    const form = new URLSearchParams({ name: 'Ryman', 'coordinates[longitude]': '-86.78' });
+    const add = await post('/admin/venue/add', form.toString());
+    assert.equal(add.status, 422);
+    assert.match(await add.text(), /Enter both latitude and longitude\./);
+
+    form.set('coordinates[savedLatitude]', '36.16');
+    form.set('coordinates[savedLongitude]', '-86.78');
+    for (const longitude of ['west', '-181']) {
+      form.set('coordinates[longitude]', longitude);
+      const response = await post('/admin/venue/v1', form.toString());
+      assert.equal(response.status, 422);
+      const html = await response.text();
+      assert.match(html, /Enter a longitude between -180 and 180\./);
+      assert.ok(html.includes(`name="coordinates[longitude]" value="${longitude}"`));
+      assert.match(html, /name="coordinates\[savedLatitude\]" value="36\.16"/);
+    }
+    assert.equal(
+      operations.some((op) => op.operationName.endsWith('Venue')),
+      false
     );
-    assert.deepEqual(operations.at(-1)?.variables.input.coordinates, { latitude: 'north' });
   });
 
   it("answers 404 for a venue that doesn't exist", async (t) => {

@@ -11,7 +11,7 @@ import {
   type AdminEditContext,
   type AdminPageContext,
 } from '#/actions/admin/render-page.tsx';
-import { submittedGroup, type SaveFailure } from '#/lib/admin/forms.ts';
+import type { SaveFailure } from '#/lib/admin/forms.ts';
 import { getAdminT, type TFunction } from '#/lib/i18n.ts';
 import { adminController } from '#/middleware/admin.ts';
 import { routes } from '#/routes.ts';
@@ -60,12 +60,7 @@ function venueFields(t: TFunction, venue?: Venue): Field[] {
       prop: 'coordinates',
       type: 'custom',
       group: true,
-      // What a save that failed submitted, or what's saved
-      render: (values) => (
-        <CoordinateInputs
-          coordinates={values ? submittedGroup(values.coordinates) : venue?.coordinates}
-        />
-      ),
+      render: (values) => <CoordinateInputs coordinates={venue?.coordinates} values={values} />,
     },
     mediaField({
       label: t('entity.featuredMedia'),
