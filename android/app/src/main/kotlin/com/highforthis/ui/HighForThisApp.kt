@@ -91,6 +91,12 @@ internal class TabRootStates(
         }
 }
 
+/** A place that a link opens, by its slug, in the places' tab that the link started again as [rootId]. */
+internal data class LinkedPlace(
+    val slug: String,
+    val rootId: Long,
+)
+
 /**
  * What the tabs' lists are narrowed to, and whom the stats rank. It's kept here rather than in the
  * screens because a link can change it while one of them is showing.
@@ -100,11 +106,15 @@ internal class TabSelections(
     videoYear: Int? = null,
     statsSubject: StatsSubject = StatsSubject.ARTISTS,
     placeKind: PlaceKind = PlaceKind.ALL,
+    linkedPlace: LinkedPlace? = null,
 ) {
     var historyYear by mutableStateOf(historyYear)
     var videoYear by mutableStateOf(videoYear)
     var statsSubject by mutableStateOf(statsSubject)
     var placeKind by mutableStateOf(placeKind)
+
+    /** Null once it has opened. */
+    var linkedPlace by mutableStateOf(linkedPlace)
 
     /** Whether Ctrl+F has asked for the cursor, which the box takes once it's on the screen. */
     var searchWantsFocus by mutableStateOf(false)
@@ -112,13 +122,25 @@ internal class TabSelections(
     companion object {
         val Saver =
             listSaver<TabSelections, Any?>(
-                save = { listOf(it.historyYear, it.videoYear, it.statsSubject.name, it.placeKind.name) },
-                restore = { (historyYear, videoYear, subject, kind) ->
+                save = {
+                    listOf(
+                        it.historyYear,
+                        it.videoYear,
+                        it.statsSubject.name,
+                        it.placeKind.name,
+                        it.linkedPlace?.slug,
+                        it.linkedPlace?.rootId,
+                    )
+                },
+                restore = { saved ->
+                    val (historyYear, videoYear, subject, kind, slug) = saved
+                    val rootId = saved[5]
                     TabSelections(
                         historyYear = historyYear as Int?,
                         videoYear = videoYear as Int?,
                         statsSubject = StatsSubject.valueOf(subject as String),
                         placeKind = PlaceKind.valueOf(kind as String),
+                        linkedPlace = if (slug is String && rootId is Long) LinkedPlace(slug, rootId) else null,
                     )
                 },
             )
@@ -312,6 +334,7 @@ internal fun HighForThisRoot(
                     // A new link should leave any open pin, scroll position and camera behind.
                     backStacks.renewRoot(TopTab.PLACES)
                     selections.placeKind = destination.kind
+                    selections.linkedPlace = destination.place?.let { LinkedPlace(slug = it, rootId = backStacks.rootId(TopTab.PLACES)) }
                     if (destination.listed) {
                         openOnTab(TopTab.PLACES, Route.PlaceList(kind = destination.kind, filters = destination.filters))
                     } else {

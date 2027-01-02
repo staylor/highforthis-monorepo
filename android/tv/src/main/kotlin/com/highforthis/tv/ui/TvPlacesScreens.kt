@@ -248,6 +248,7 @@ fun TvPlaceDetailScreen(
     freshnessGeneration: Int,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    found: Establishment? = null,
 ) {
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
@@ -256,7 +257,9 @@ fun TvPlaceDetailScreen(
         state = state,
         freshnessGeneration = freshnessGeneration,
         onRetry = onRetry,
+        // The list's own, so a refresh changes what's open.
         select = { places -> places.firstOrNull { it.id == placeId } },
+        fallback = found,
         modifier = modifier,
         takesFocus = true,
     ) { place, retryKey ->
@@ -322,7 +325,7 @@ fun TvPlaceDetailScreen(
     }
 }
 
-/** The frame of the places' screens: what [select] picks from them, once they've loaded. */
+/** The frame of the places' screens: what [select] picks from them, once they've loaded, or else [fallback]. */
 @Composable
 private fun <Value : Any> TvLoadedPlaces(
     state: PlacesState,
@@ -331,12 +334,13 @@ private fun <Value : Any> TvLoadedPlaces(
     select: (List<Establishment>) -> Value?,
     modifier: Modifier = Modifier,
     takesFocus: Boolean = false,
+    fallback: Value? = null,
     content: @Composable (Value, retryKey: Any) -> Unit,
 ) {
     val snapshot by state.state.collectAsStateWithLifecycle()
     var mapRetries by remember { mutableIntStateOf(0) }
     TvLoadedScreen(
-        value = snapshot.data?.let(select),
+        value = snapshot.data?.let(select) ?: fallback,
         isLoaded = snapshot.data != null,
         isLoading = snapshot.isLoading,
         error = snapshot.error,

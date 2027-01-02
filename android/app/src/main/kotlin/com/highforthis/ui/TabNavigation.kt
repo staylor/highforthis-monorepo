@@ -323,6 +323,8 @@ private fun TabScreenContent(
                 onHistory = if (layout.historyHasTab) null else ({ navigate(Route.History) }),
                 onSearch = if (layout.searchHasTab) null else ({ navigate(Route.Search) }),
                 opened = opened.takeIf { inPanes },
+                // The screen that the link replaced can still be sliding away.
+                linkedPlace = selections.linkedPlace?.takeIf { it.rootId == screen.entryId }?.slug,
                 onNavigate = navigate,
                 modifier = if (inPanes) Modifier.listBesideDetails() else Modifier,
             )
@@ -489,6 +491,7 @@ private fun TabRootContent(
     onHistory: (() -> Unit)?,
     onSearch: (() -> Unit)?,
     opened: Route?,
+    linkedPlace: String?,
     onNavigate: (Route) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -552,6 +555,8 @@ private fun TabRootContent(
                 state = tabRootStates.places,
                 kind = selections.placeKind,
                 onSelectKind = { selections.placeKind = it },
+                linkedPlace = linkedPlace,
+                onLinkOpened = { selections.linkedPlace = null },
                 freshnessGeneration = freshnessGeneration,
                 onNavigate = onNavigate,
                 onSearch = onSearch,

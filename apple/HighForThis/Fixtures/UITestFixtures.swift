@@ -231,6 +231,8 @@ private nonisolated final class FixtureSession: ApolloURLSession {
         }
         return switch scenario {
         case "empty": []
+        // A search finds one that was added after the list of them loaded.
+        case "newPlace": Array(places.dropFirst())
         case "noBars": places.filter { $0["type"] as? String != "BAR" }
         case "noPinnedBars": places.filter { $0["title"] as? String != "Night Bar" }
         default: places

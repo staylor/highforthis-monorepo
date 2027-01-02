@@ -627,6 +627,20 @@ class TvNavigationTests {
     }
 
     @Test
+    fun searchOpensAPlaceAddedSinceThePlacesLoaded() {
+        launch(fixtureScenario = UITestFixtures.SCENARIO_NEW_PLACE)
+        moveTo("tv-tab-places") { pressDPadRight() }
+        waitForTag("places-map")
+        search("sample")
+        waitForTag("artist-sample-artist")
+        open("place-corner-pizza")
+        waitForFocus("place-detail")
+        waitForText("Get the square slice.")
+        goBack()
+        waitForFocus("place-corner-pizza")
+    }
+
+    @Test
     fun searchSaysWhenNothingMatches() {
         launch()
         search("sampel")

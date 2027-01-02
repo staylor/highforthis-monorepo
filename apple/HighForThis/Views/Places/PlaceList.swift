@@ -380,7 +380,7 @@ private struct PlaceFilterMenus: View {
 /// own.
 struct PlaceLink: View {
     let place: PlaceSummary
-    /// Whether a search found it, maybe before the places have loaded.
+    /// Whether a search found it, maybe before the places have loaded, or when they had before it was added.
     var isFound = false
     #if !os(tvOS)
     @Environment(PlaceSelection.self) private var selection
@@ -388,7 +388,7 @@ struct PlaceLink: View {
 
     var body: some View {
         #if os(tvOS)
-        RouteLink(.place(id: place.id)) { PlaceLabel(place: place) }
+        RouteLink(.place(id: place.id, found: isFound ? place : nil)) { PlaceLabel(place: place) }
             .accessibilityIdentifier("place-\(place.slug)")
         #else
         PlaceRow(place: place) { selection.opened = OpenedPlaces([place], areFound: isFound) }
@@ -581,49 +581,60 @@ private func englishDescription(_ words: String) -> AttributedString {
 /// A place on a screen of its own, laid out as a venue's is. tvOS has no Maps app, so its map says where the place is.
 struct PlaceDetail: View {
     let id: String
+    /// What a search found, to show when the places haven't loaded, or had before this one was added.
+    let found: PlaceSummary?
     @Environment(PlaceFeed.self) private var feed
 
     var body: some View {
-        Group {
-            // The feed's own, so a refresh changes what's open.
-            if let place = feed.items.first(where: { $0.id == id }) {
-                let blocks = place.descriptionBlocks
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 32) {
-                        DetailIntro(hero: hero(of: place)) {
-                            Group {
-                                if blocks.count > 1 {
-                                    PlaceTitle(place: place) { EmptyView() }
-                                } else {
-                                    PlaceHeader(place: place)
-                                }
-                            }
-                            .focusableForReading()
-                            .accessibilityIdentifier("place-detail")
-                        }
+        // The feed's own, so a refresh changes what's open.
+        let listed = feed.items.first { $0.id == id }
+        if let found {
+            details(of: listed ?? found)
+        } else {
+            Group {
+                if let listed {
+                    details(of: listed)
+                } else if feed.filter == .all, !feed.items.isEmpty {
+                    NotFoundView()
+                } else {
+                    Color.clear
+                }
+            }
+            .feedStates(feed, filter: .all, emptyTitle: .noPlaces, systemImage: "mappin.slash", shared: true)
+        }
+    }
+
+    private func details(of place: PlaceSummary) -> some View {
+        let blocks = place.descriptionBlocks
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 32) {
+                DetailIntro(hero: hero(of: place)) {
+                    Group {
                         if blocks.count > 1 {
-                            ForEach(blocks, id: \.startIndex) { block in
-                                Text(englishDescription(String(block)))
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .focusableForReading()
-                            }
-                            if let address = place.address {
-                                Text(address)
-                                    .foregroundStyle(.secondaryText)
-                                    .focusableForReading()
-                                    .accessibilityIdentifier("place-address")
-                            }
+                            PlaceTitle(place: place) { EmptyView() }
+                        } else {
+                            PlaceHeader(place: place)
                         }
                     }
-                    .padding(24)
+                    .focusableForReading()
+                    .accessibilityIdentifier("place-detail")
                 }
-            } else if feed.filter == .all, !feed.items.isEmpty {
-                NotFoundView()
-            } else {
-                Color.clear
+                if blocks.count > 1 {
+                    ForEach(blocks, id: \.startIndex) { block in
+                        Text(englishDescription(String(block)))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .focusableForReading()
+                    }
+                    if let address = place.address {
+                        Text(address)
+                            .foregroundStyle(.secondaryText)
+                            .focusableForReading()
+                            .accessibilityIdentifier("place-address")
+                    }
+                }
             }
+            .padding(24)
         }
-        .feedStates(feed, filter: .all, emptyTitle: .noPlaces, systemImage: "mappin.slash", shared: true)
     }
 
     private func hero(of place: PlaceSummary) -> DetailHero? {

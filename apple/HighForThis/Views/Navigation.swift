@@ -18,8 +18,8 @@ enum Route: Hashable {
     case places(PlaceKind, PlaceFilters)
     #endif
     #if os(tvOS)
-    /// A place on a screen of its own. Elsewhere it opens in a sheet.
-    case place(id: String)
+    /// A place on a screen of its own, with what a search found of it. Elsewhere it opens in a sheet.
+    case place(id: String, found: PlaceSummary? = nil)
     #endif
     /// The stats, which open on the artists or on the venues.
     case stats(StatsSubject)
@@ -217,8 +217,8 @@ struct BrowseStack<Root: View>: View {
             PlaceList(kind: kind, filters: filters)
         #endif
         #if os(tvOS)
-        case .place(let id):
-            PlaceDetail(id: id)
+        case .place(let id, let found):
+            PlaceDetail(id: id, found: found)
         #endif
         case .stats(let subject):
             #if os(watchOS)

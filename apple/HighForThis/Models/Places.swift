@@ -25,7 +25,7 @@ nonisolated struct PlaceTermCount: Hashable, Sendable {
 }
 
 /// A restaurant or a bar we like. Everything but its name can be missing.
-nonisolated struct PlaceSummary: FeedItem, Identifiable, Equatable {
+nonisolated struct PlaceSummary: FeedItem, Identifiable, Hashable {
     let id: String
     let slug: String
     let title: String
