@@ -635,7 +635,9 @@ final class NavigationTests: XCTestCase {
 
     @MainActor
     private func tapTheOnlyPin(in app: XCUIApplication) {
-        let map = element("places-map", in: app)
+        // In a list, the frame of `places-map` is its whole row, which on iPhone Duo goes on under the bars at the side. The map
+        // in it is only where it's drawn.
+        let map = element("places-map", in: app).maps.firstMatch
         XCTAssertTrue(map.waitForExistence(timeout: 10))
         waitUntil("the pin opens") {
             map.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: 0, dy: -8)).tap()
