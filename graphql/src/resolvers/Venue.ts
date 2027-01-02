@@ -99,9 +99,7 @@ const resolvers = {
       const { featuredMedia, coordinates, ...data } = parseInput(createVenueSchema, input);
       // Look the venue up unless its coordinates were entered
       const location =
-        typeof coordinates?.latitude === 'number' && typeof coordinates.longitude === 'number'
-          ? { latitude: coordinates.latitude, longitude: coordinates.longitude }
-          : await geocodePlace(data);
+        typeof coordinates?.latitude === 'number' ? coordinates : await geocodePlace(data);
       const id = newId();
       await db.transaction(async (tx) => {
         const slug = await uniqueSlug(tx, venues, data.name);
@@ -115,11 +113,7 @@ const resolvers = {
 
     async updateVenue(_, { id, input }) {
       const { featuredMedia, coordinates, ...data } = parseInput(updateVenueSchema, input);
-      const changes: Partial<Venue> = { ...data };
-      if (coordinates) {
-        changes.latitude = coordinates.latitude;
-        changes.longitude = coordinates.longitude;
-      }
+      const changes: Partial<Venue> = { ...data, ...coordinates };
       // The media and the rest are saved together, so media that can't be saved aren't lost
       const venue = await updateRow(() =>
         db.transaction(async (tx) => {

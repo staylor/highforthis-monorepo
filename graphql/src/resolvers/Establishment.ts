@@ -51,20 +51,6 @@ function cleanAddress(
 }
 
 /**
- * The coordinates an input sets: a pair that was entered, or none, which has the address looked up.
- * Undefined when it leaves them to the address.
- */
-function enteredCoordinates(
-  coordinates: { latitude?: number | null; longitude?: number | null } | null | undefined
-) {
-  if (coordinates === undefined) return undefined;
-  const { latitude = null, longitude = null } = coordinates ?? {};
-  return latitude === null || longitude === null
-    ? { latitude: null, longitude: null }
-    : { latitude, longitude };
-}
-
-/**
  * An establishment that was just saved, with its coordinates and whichever parts of its address were
  * left empty, when it has no coordinates yet and Google can find it
  */
@@ -201,7 +187,7 @@ const resolvers = {
         await tx.create(establishments, {
           ...data,
           ...address,
-          ...enteredCoordinates(coordinates),
+          ...coordinates,
           id,
           slug,
           cuisineId: cuisine,
@@ -220,7 +206,6 @@ const resolvers = {
         input
       );
       const address = cleanAddress(data);
-      const entered = enteredCoordinates(coordinates);
       const { before, establishment, moved } = await updateRow(() =>
         db.transaction(async (tx) => {
           if (tx.dialect === 'postgres') {
@@ -241,7 +226,7 @@ const resolvers = {
               ...data,
               ...address,
               ...(addressMoved && { latitude: null, longitude: null }),
-              ...entered,
+              ...coordinates,
               cuisineId: cuisine,
               neighborhoodId: neighborhood,
             },
@@ -255,7 +240,7 @@ const resolvers = {
       // old locality, saving again tries a failed lookup again.
       if (
         !moved &&
-        !entered &&
+        !coordinates &&
         !establishment.streetAddress &&
         ADDRESS_FIELDS.some((field) => establishment[field]) &&
         establishment.title === before.title &&

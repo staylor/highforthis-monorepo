@@ -95,7 +95,7 @@ const Establishment = `#graphql
     slug: String
   }
 
-  # A pair to save, which isn't looked up. Without both, the address is looked up instead.
+  # A pair to save, which isn't looked up, or null for both to look the address up again.
   input EstablishmentCoordinatesInput {
     latitude: Float
     longitude: Float
