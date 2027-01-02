@@ -111,10 +111,24 @@ export const updateTermSchema = z.object({
   slug: z.string().min(1).optional(),
 });
 
-const coordinatesInput = z.object({
-  latitude: z.number().min(-90).max(90).nullish(),
-  longitude: z.number().min(-180).max(180).nullish(),
-});
+// A pair to save, or null for both to clear what was saved and look the address up again
+const coordinatesInput = z
+  .object({
+    latitude: z.number().min(-90).max(90).nullish(),
+    longitude: z.number().min(-180).max(180).nullish(),
+  })
+  .refine(
+    ({ latitude, longitude }) => (typeof latitude === 'number') === (typeof longitude === 'number'),
+    'Enter both latitude and longitude.'
+  )
+  .nullish()
+  .transform((coordinates) => {
+    if (coordinates === undefined) return undefined;
+    const { latitude = null, longitude = null } = coordinates ?? {};
+    return latitude !== null && longitude !== null
+      ? { latitude, longitude }
+      : { latitude: null, longitude: null };
+  });
 
 // An optional ID, where an empty value clears what was picked
 const optionalId = z
@@ -127,7 +141,7 @@ const establishmentType = z.enum(['BAR', 'RESTAURANT']);
 
 export const createEstablishmentSchema = z.object({
   city: z.string().nullish(),
-  coordinates: coordinatesInput.nullish(),
+  coordinates: coordinatesInput,
   cuisine: optionalId,
   description: z.string().nullish(),
   neighborhood: optionalId,
@@ -245,7 +259,7 @@ const listingsUrl = z
 export const createVenueSchema = z.object({
   capacity: z.string().nullish(),
   city: z.string().nullish(),
-  coordinates: coordinatesInput.nullish(),
+  coordinates: coordinatesInput,
   description: z.string().nullish(),
   excludeFromSearch: z.boolean().optional(),
   featuredMedia: z.array(z.string()).nullish(),
@@ -261,7 +275,7 @@ export const createVenueSchema = z.object({
 export const updateVenueSchema = z.object({
   capacity: z.string().nullish(),
   city: z.string().nullish(),
-  coordinates: coordinatesInput.nullish(),
+  coordinates: coordinatesInput,
   description: z.string().nullish(),
   excludeFromSearch: z.boolean().optional(),
   featuredMedia: z.array(z.string()).nullish(),

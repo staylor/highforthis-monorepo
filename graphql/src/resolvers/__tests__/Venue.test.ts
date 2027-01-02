@@ -124,6 +124,31 @@ describe('saved venues', () => {
       expect(saved).toMatchObject(COORDINATES);
     });
 
+    it.each([
+      { latitude: 40.7, longitude: null },
+      { latitude: null, longitude: -73.9 },
+      { latitude: 40.7 },
+      { longitude: -73.9 },
+    ])(
+      'rejects half of a coordinate pair %o without overwriting saved ones',
+      async (coordinates) => {
+        await db.update(venues, 'venue-1', COORDINATES);
+
+        await expect(updateVenue({}, { id: 'venue-1', input: { coordinates } })).rejects.toThrow(
+          /Enter both latitude and longitude/
+        );
+        await expect(db.find(venues, 'venue-1')).resolves.toMatchObject(COORDINATES);
+      }
+    );
+
+    it('clears both coordinates when null is sent for the pair', async () => {
+      await db.update(venues, 'venue-1', COORDINATES);
+
+      const saved = await updateVenue({}, { id: 'venue-1', input: { coordinates: null } });
+
+      expect(saved).toMatchObject({ latitude: null, longitude: null });
+    });
+
     it("doesn't look anything up when the address wasn't saved", async () => {
       await updateVenue({}, { id: 'venue-1', input: { website: 'https://example.com/' } });
 
