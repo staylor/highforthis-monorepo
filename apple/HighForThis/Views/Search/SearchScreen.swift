@@ -99,21 +99,53 @@ private struct SearchSection: View {
     let text: String
 
     var body: some View {
+        #if os(tvOS)
+        // In a row of its own, which takes no focus, the first heading would keep Up from getting to the search box.
         Section {
-            ForEach(group.results) { SearchResultRow(result: $0) }
-            if group.hasMore {
-                RouteLink(.viewAll, route: .searchResults(SearchFilter(text: text, kind: group.kind)))
-                    .accessibilityIdentifier("search-all-\(group.kind)")
-            }
+            rows
         } header: {
-            HStack(alignment: .firstTextBaseline) {
-                Text(group.kind.title)
-                Spacer()
-                Text(group.count, format: .number.locale(AppLanguage.locale))
-                    .monospacedDigit()
-            }
-            .spacedSectionHeader()
+            SearchHeading(group: group)
+                .foregroundStyle(Color.primary)
+                .padding(.bottom, 12)
         }
+        #else
+        // A row, as the headings of the places and of an artist's shows are. A Mac draws a section's header as a thin
+        // gray bar with a line under it.
+        SearchHeading(group: group)
+            .padding(.top, 12)
+            .listRowSeparatorHidden()
+        rows
+        #endif
+    }
+
+    @ViewBuilder private var rows: some View {
+        ForEach(group.results) { SearchResultRow(result: $0) }
+        if group.hasMore {
+            RouteLink(.viewAll, route: .searchResults(SearchFilter(text: text, kind: group.kind)))
+                .accessibilityIdentifier("search-all-\(group.kind)")
+        }
+    }
+}
+
+/// A kind's name, and how many there are of it. At accessibility text sizes the number goes under the name, which then
+/// has the row's width.
+private struct SearchHeading: View {
+    let group: SearchGroup
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        let layout =
+            dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: .readable(12)))
+        layout {
+            SectionHeading(group.kind.title)
+            Text(group.count, format: .number.locale(AppLanguage.locale))
+                .font(.title3)
+                .monospacedDigit()
+                .foregroundStyle(.secondaryText)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
