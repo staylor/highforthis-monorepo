@@ -8,7 +8,9 @@ import UIKit
 
 /// CarPlay lists the recommended shows, which open driving directions to their venues in Maps, the podcast episodes,
 /// which play with the app's shared player, and the places by neighborhood and cuisine, which open directions too.
-final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate, CPSessionConfigurationDelegate {
+final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate, CPSessionConfigurationDelegate,
+    CPTabBarTemplateDelegate
+{
     private weak var scene: CPTemplateApplicationScene?
     private var interfaceController: CPInterfaceController?
     private var sessionConfiguration: CPSessionConfiguration?
@@ -65,8 +67,11 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         let scale = traits.displayScale
         artworkWidth = Int((max(imageSize.width, imageSize.height) * scale).rounded(.up))
         artwork = ImageCache { url in await CarPlayArtwork.circle(from: url, size: imageSize, scale: scale) }
+        // A fetch that an earlier connection started answers to that connection, and never says it's done here.
+        artworkInFlight = []
         artworkPlaceholder = CarPlayArtwork.placeholder(size: imageSize, traits: traits)
         let tabs = CPTabBarTemplate(templates: [shows, episodes, places])
+        tabs.delegate = self
         self.tabs = tabs
         observe { $0.updateShows() }
         observe { $0.updateEpisodes() }
@@ -114,6 +119,13 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         limitedUserInterfacesChanged limitedUserInterfaces: CPLimitableUserInterface
     ) {
         updatePlaces()
+    }
+
+    /// A picture that failed to load is tried again when the driver comes back to the shows, as Android Auto does.
+    func tabBarTemplate(_ tabBarTemplate: CPTabBarTemplate, didSelect selectedTemplate: CPTemplate) {
+        if selectedTemplate === shows {
+            fetchArtwork()
+        }
     }
 
     /// Runs `update` now and again whenever what it read changes, until this connection ends. Each list has its own
@@ -219,7 +231,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     }
 
     /// Fetches the pictures the shows list doesn't have yet, and updates the list when they arrive. One that fails is
-    /// fetched again the next time the list changes, not on each artwork batch.
+    /// fetched again the next time the list changes or the driver comes back to the shows, not on each artwork batch.
     private func fetchArtwork() {
         guard let artwork else { return }
         let connection = connection

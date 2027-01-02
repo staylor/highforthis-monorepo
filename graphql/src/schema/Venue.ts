@@ -23,6 +23,7 @@ const Venue = `#graphql
     listingsUrl: String
     excludeFromSearch: Boolean
     permanentlyClosed: Boolean
+    updatedAt: Float!
   }
 
   type VenueEdge {

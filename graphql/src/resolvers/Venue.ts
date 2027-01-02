@@ -28,6 +28,7 @@ import {
   removeRows,
   replaceList,
   resolveJoin,
+  timestampResolver,
   updateRow,
 } from './utils/helpers.ts';
 import { createVenueSchema, updateVenueSchema } from './validations.ts';
@@ -63,6 +64,7 @@ const resolvers = {
       return resolveJoin(venue.featuredMedia, 'media', () => loadVenueMedia(venue.id));
     },
     listingsUrl: requireAdmin((venue) => venue.listingsUrl),
+    updatedAt: timestampResolver('updatedAt'),
   },
   Query: {
     async venues(_, args) {

@@ -163,6 +163,23 @@ describe('saved venues', () => {
 
       expect(first).toMatchObject({ ...ADDRESS, ...COORDINATES, website });
     });
+
+    // The admin's form is rebuilt from what was saved whenever this moves
+    it('moves its updatedAt with every save, even one that changes nothing', async () => {
+      const noon = Date.parse('2027-01-01T12:00:00.000Z');
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        vi.setSystemTime(noon);
+        const first = await updateVenue({}, { id: 'venue-1', input: { name: 'Brooklyn Steel' } });
+        vi.setSystemTime(noon + 5000);
+        const second = await updateVenue({}, { id: 'venue-1', input: { name: 'Brooklyn Steel' } });
+
+        expect(resolvers.Venue.updatedAt(first!)).toBe(noon);
+        expect(resolvers.Venue.updatedAt(second!)).toBe(noon + 5000);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   // A show needs its venue, which the database holds to, so deleting one with shows failed

@@ -13,6 +13,7 @@ export const newFields = `{
   __typename
   mapPreview(map: SHOWS) @skip(if: true) { drawing path }
   establishments(first: 0) @skip(if: true) { edges { node { emoji cuisine { emoji } } } }
+  venue(id: "") @skip(if: true) { updatedAt }
 }`;
 
 interface Answer {

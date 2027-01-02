@@ -4,8 +4,9 @@
     android:height="88dp"
     android:viewportWidth="64"
     android:viewportHeight="64">
+    <!-- Opaque, unlike the emoji's circle: the white microphone has to show on a light list too. -->
     <path
-        android:fillColor="#5C787880"
+        android:fillColor="#5F6368"
         android:pathData="M32,32m-32,0a32,32 0,1 1,64 0a32,32 0,1 1,-64 0" />
     <group
         android:scaleX="1.2"

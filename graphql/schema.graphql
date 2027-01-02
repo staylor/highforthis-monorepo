@@ -953,6 +953,7 @@ type Venue {
   slug: String!
   state: String
   streetAddress: String
+  updatedAt: Float!
   website: String
 }
 
@@ -1020,7 +1021,10 @@ type VideoEdge {
 """What an import from YouTube did"""
 type VideoImport {
   added: Int!
-  """Whether every playlist could be read. Nothing is removed otherwise."""
+  """
+  Whether it finished: every playlist was read, and the server wasn't stopping. Nothing is removed
+  unless every playlist was read.
+  """
   complete: Boolean!
   removed: Int!
 }

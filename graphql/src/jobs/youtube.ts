@@ -282,7 +282,10 @@ async function loadPlaylist(year: number, playlistId: string, signal?: AbortSign
 export interface VideoImport {
   added: number;
   removed: number;
-  /** Whether it read every playlist. What it couldn't read is as it was. */
+  /**
+   * Whether it finished: it read every playlist, and the server wasn't stopping. What it couldn't
+   * read is as it was.
+   */
   complete: boolean;
 }
 

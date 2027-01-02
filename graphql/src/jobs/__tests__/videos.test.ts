@@ -66,9 +66,12 @@ describe('importing videos', () => {
     await vi.waitFor(() =>
       expect(prepareVideoPosters).toHaveBeenCalledExactlyOnceWith(shutdown.signal)
     );
+    // Long enough for a wait that had nothing to wait for to be over
+    await new Promise((resolve) => setImmediate(resolve));
     expect(drained).not.toHaveBeenCalled();
     saving.resolve();
     await pending;
+    expect(drained).toHaveBeenCalledOnce();
   });
 
   it.each([

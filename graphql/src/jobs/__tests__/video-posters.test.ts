@@ -283,8 +283,13 @@ describe('preparing video posters', () => {
     const stop = new AbortController();
     all.mockResolvedValue([video, { ...video, id: 'video-2' }]);
     await answer(await frame(1280, 720, 16 / 9));
-    updateMany.mockImplementationOnce(async () => stop.abort());
+    // The first video's poster is recorded as the server stops, so the second is never asked for
+    updateMany.mockImplementationOnce(async () => {
+      stop.abort();
+      return { affectedRows: 1 };
+    });
     await prepareVideoPosters(stop.signal);
+    expect(updateMany).toHaveBeenCalledOnce();
     expect(fetched).toHaveBeenCalledOnce();
   });
 });

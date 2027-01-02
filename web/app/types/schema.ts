@@ -1441,6 +1441,7 @@ export type Venue = {
   slug: Scalars['String']['output'];
   state?: Maybe<Scalars['String']['output']>;
   streetAddress?: Maybe<Scalars['String']['output']>;
+  updatedAt: Scalars['Float']['output'];
   website?: Maybe<Scalars['String']['output']>;
 };
 
@@ -1512,7 +1513,10 @@ export type VideoEdge = {
 export type VideoImport = {
   __typename?: 'VideoImport';
   added: Scalars['Int']['output'];
-  /** Whether every playlist could be read. Nothing is removed otherwise. */
+  /**
+   * Whether it finished: every playlist was read, and the server wasn't stopping. Nothing is removed
+   * unless every playlist was read.
+   */
   complete: Scalars['Boolean']['output'];
   removed: Scalars['Int']['output'];
 };

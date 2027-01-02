@@ -39,7 +39,10 @@ const Video = `#graphql
   type VideoImport {
     added: Int!
     removed: Int!
-    """Whether every playlist could be read. Nothing is removed otherwise."""
+    """
+    Whether it finished: every playlist was read, and the server wasn't stopping. Nothing is removed
+    unless every playlist was read.
+    """
     complete: Boolean!
   }
 

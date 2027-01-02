@@ -477,6 +477,102 @@ describe('the YouTube import', () => {
     expect(fetched).toHaveLength(0);
   });
 
+  it('ends a request to YouTube when the server stops, without a warning', async () => {
+    const controller = new AbortController();
+    let signal: AbortSignal | null | undefined;
+    vi.stubGlobal('fetch', async (_: URL, init?: RequestInit) => {
+      signal = init?.signal;
+      controller.abort();
+      throw signal?.reason;
+    });
+
+    await expect(importVideos(controller.signal)).resolves.toEqual({
+      added: 0,
+      removed: 0,
+      complete: false,
+    });
+    expect(signal?.aborted).toBeTruthy();
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  it('asks for no more pages once the server is stopping', async () => {
+    const controller = new AbortController();
+    const fetched = stubYouTube((resource, pageToken) => {
+      if (resource === 'playlists') return Response.json(playlists);
+      if (pageToken) return Response.json({ items: [] });
+      controller.abort();
+      return Response.json({ items: [item('kept', 'kept', 0)], nextPageToken: 'more' });
+    });
+
+    await importVideos(controller.signal);
+
+    expect(fetched.filter((url) => url.pathname.endsWith('/playlistItems'))).toHaveLength(1);
+    await expect(db.count(videos)).resolves.toBe(2);
+  });
+
+  it('writes nothing when the server stops during a playlist request', async () => {
+    const controller = new AbortController();
+    const fetched = stubYouTube((resource) => {
+      if (resource === 'playlists') return Response.json(playlists);
+      controller.abort();
+      return Response.json({ items: [item('kept', 'Renamed', 0), item('new', 'New', 1)] });
+    });
+
+    await expect(importVideos(controller.signal)).resolves.toEqual({
+      added: 0,
+      removed: 0,
+      complete: false,
+    });
+    expect(askedAbout(fetched)).toEqual([]);
+    await expect(db.find(videos, 'video-kept')).resolves.toMatchObject({ title: 'kept' });
+    await expect(db.count(videos)).resolves.toBe(2);
+  });
+
+  it('saves nothing when the server stops while the shapes are asked for', async () => {
+    const controller = new AbortController();
+    stubYouTube(
+      (resource) => {
+        if (resource === 'playlists') return Response.json(playlists);
+        return Response.json({ items: [item('kept', 'Renamed', 0), item('new', 'New', 1)] });
+      },
+      (ids) => {
+        controller.abort();
+        return Response.json({ items: ids.map((id) => player(id)) });
+      }
+    );
+
+    await expect(importVideos(controller.signal)).resolves.toEqual({
+      added: 0,
+      removed: 0,
+      complete: false,
+    });
+    await expect(db.find(videos, 'video-kept')).resolves.toMatchObject({ title: 'kept' });
+    await expect(db.count(videos)).resolves.toBe(2);
+  });
+
+  it('removes no more videos once the server is stopping, and says it did not finish', async () => {
+    const controller = new AbortController();
+    // Neither saved video is listed any more
+    stubYouTube((resource) => Response.json(resource === 'playlists' ? playlists : { items: [] }));
+    const transaction = db.transaction.bind(db);
+    const removal = vi.spyOn(db, 'transaction').mockImplementationOnce(async (work) => {
+      const removed = await transaction(work);
+      controller.abort();
+      return removed;
+    });
+
+    try {
+      await expect(importVideos(controller.signal)).resolves.toEqual({
+        added: 0,
+        removed: 1,
+        complete: false,
+      });
+      await expect(db.count(videos)).resolves.toBe(1);
+    } finally {
+      removal.mockRestore();
+    }
+  });
+
   it('keeps edits to both listed and missing videos made during the playlist request', async () => {
     stubYouTube(async (resource) => {
       if (resource === 'playlists') return Response.json(playlists);
