@@ -153,6 +153,21 @@ final class TVNavigationTests: XCTestCase {
     }
 
     @MainActor
+    func testStatsLineupReachesEveryTierWithTheRemote() {
+        let app = launch()
+        select("Stats", in: app)
+        // Down through the 19 leaderboard rows into the centered "Twice" tier (artists 20-22),
+        // then left to its edge, down into the "Once" tier (23-24), right to its end, and back up.
+        let middle = app.buttons["stats-artist-21"]
+        press(.down, untilFocusIsOn: middle, times: 24, interval: 0.65)
+        press(.left, untilFocusIsOn: app.buttons["stats-artist-20"])
+        press(.down, untilFocusIsOn: app.buttons["stats-artist-23"], times: 4)
+        press(.right, untilFocusIsOn: app.buttons["stats-artist-24"])
+        press(.up, untilFocusIsOn: middle, times: 2)
+        press(.right, untilFocusIsOn: app.buttons["stats-artist-22"])
+    }
+
+    @MainActor
     func testSearchFindsAnArtistAndEveryShow() {
         let app = launch()
         select("Search", in: app)

@@ -240,18 +240,18 @@ private nonisolated final class FixtureSession: ApolloURLSession {
         _ title: String, isBar: Bool = false, cuisine: String? = nil, neighborhood: String? = nil,
         at point: (latitude: Double, longitude: Double)? = nil, isDescribed: Bool = false
     ) -> [String: Any] {
-        let emoji = cuisine.map { ["American": "🍗", "Pizza": "🍕", "Thai": "🍜"][$0] ?? "🍽️" }
+        let cuisineEmoji = cuisine.map { ["American": "🍗", "Pizza": "🍕", "Thai": "🍜"][$0] ?? "🍽️" }
         func term(_ type: String, _ name: String?) -> Any {
             name.map { name in
                 var term = ["__typename": type, "id": "\(type)-\(name)", "name": name, "slug": name.lowercased()]
-                if type == "Cuisine" { term["emoji"] = emoji }
+                if type == "Cuisine" { term["emoji"] = cuisineEmoji }
                 return term
             } as Any? ?? null
         }
         let slug = title.lowercased().replacing(" ", with: "-")
         return [
             "__typename": "Establishment", "id": slug, "slug": slug, "title": title, "type": isBar ? "BAR" : "RESTAURANT",
-            "emoji": emoji ?? "🍸",
+            "emoji": isBar ? "🍸" : (cuisineEmoji ?? "🍽️"),
             "address": point == nil ? null : "1 Sample Street\nBrooklyn, NY 11211" as Any, "city": null,
             "streetAddress": point == nil ? null : "1 Sample Street" as Any,
             "description": isDescribed ? "Get the square slice." as Any : null,

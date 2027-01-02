@@ -13,8 +13,12 @@ import {
 } from './shows-map.ts';
 import showsData from './shows.ts';
 import { pendingVenueMaps, prepareMissingVenueMaps } from './venue-maps.ts';
-import { prepareVideoPosters } from './video-posters.ts';
-import { importVideos, pendingVideos, setVideosAbortSignal } from './videos.ts';
+import {
+  importVideos,
+  pendingVideos,
+  refreshVideoPosters,
+  setVideosAbortSignal,
+} from './videos.ts';
 
 function schedule(name: string, cronTime: string, run: () => Promise<void>, runOnInit = false) {
   return CronJob.from({
@@ -34,21 +38,16 @@ function schedule(name: string, cronTime: string, run: () => Promise<void>, runO
 function jobs(): () => Promise<void> {
   const publishes = publishesPictures();
   const pictures = new AbortController();
-  const videoPosters = async () => {
-    if (publishes) await prepareVideoPosters(pictures.signal);
-  };
+  setVideosAbortSignal(pictures.signal);
   const scheduled = [
     schedule('youtube', '0 */4 * * *', async () => {
       await importVideos();
-      await videoPosters();
+      await refreshVideoPosters();
     }),
     schedule('shows', '0 0 * * *', showsData),
   ];
   // Whatever's missing is made now, rather than at the next run
-  const firstPosters = videoPosters().catch((error: unknown) =>
-    logger.error({ err: error }, "Could not prepare videos' posters")
-  );
-  setVideosAbortSignal(pictures.signal);
+  const firstPosters = refreshVideoPosters();
   if (publishes) {
     setMapsAbortSignal(pictures.signal);
     const venueMaps = () => prepareMissingVenueMaps(pictures.signal);

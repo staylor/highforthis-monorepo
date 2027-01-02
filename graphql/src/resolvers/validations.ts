@@ -112,8 +112,8 @@ export const updateTermSchema = z.object({
 });
 
 const coordinatesInput = z.object({
-  latitude: z.number().nullish(),
-  longitude: z.number().nullish(),
+  latitude: z.number().min(-90).max(90).nullish(),
+  longitude: z.number().min(-180).max(180).nullish(),
 });
 
 // An optional ID, where an empty value clears what was picked

@@ -1,6 +1,7 @@
 package com.highforthis.core.fixtures
 
 import com.highforthis.core.api.HighForThisClient
+import com.highforthis.core.model.PLATE_EMOJI
 import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
@@ -444,7 +445,7 @@ private class FixtureInterceptor(
                     put("id", name.lowercase())
                     put("name", name)
                     put("slug", name.lowercase())
-                    if (type == "Cuisine") put("emoji", emoji.getValue(name))
+                    if (type == "Cuisine") put("emoji", emoji[name] ?: PLATE_EMOJI)
                 }
             }
 
@@ -488,7 +489,7 @@ private class FixtureInterceptor(
                         }
                     },
                 )
-                put("emoji", cuisine?.let(emoji::getValue) ?: "🍸")
+                put("emoji", if (type == "BAR") "🍸" else cuisine?.let { emoji[it] ?: PLATE_EMOJI } ?: PLATE_EMOJI)
                 put("cuisine", term("Cuisine", cuisine))
                 put("neighborhood", term("Neighborhood", neighborhood))
             }

@@ -106,20 +106,27 @@ describe('scheduled jobs', () => {
     await stop();
   });
 
-  it('saves video posters on production startup and after each import', async () => {
+  it('saves video posters on production startup and after each import, one run at a time', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-01-01T04:59:59Z'));
     const imported = Promise.withResolvers<VideoImport>();
     vi.mocked(youtube).mockReturnValue(imported.promise);
     const startup = Promise.withResolvers<void>();
-    vi.mocked(prepareVideoPosters).mockReturnValueOnce(startup.promise);
+    const afterImport = Promise.withResolvers<void>();
+    vi.mocked(prepareVideoPosters)
+      .mockReturnValueOnce(startup.promise)
+      .mockReturnValueOnce(afterImport.promise);
     const stop = jobs();
     expect(prepareVideoPosters).toHaveBeenCalledOnce();
     await vi.advanceTimersByTimeAsync(1_000);
     expect(youtube).toHaveBeenCalledOnce();
     expect(prepareVideoPosters).toHaveBeenCalledOnce();
     imported.resolve(result);
+    await vi.advanceTimersByTimeAsync(0);
+    // The post-import run waits for the startup run instead of overlapping it.
+    expect(prepareVideoPosters).toHaveBeenCalledOnce();
+    startup.resolve();
     await vi.advanceTimersByTimeAsync(0);
     expect(prepareVideoPosters).toHaveBeenCalledTimes(2);
 
@@ -129,7 +136,8 @@ describe('scheduled jobs', () => {
     expect(signal.aborted).toBeTruthy();
     await vi.advanceTimersByTimeAsync(1_000);
     expect(drained).not.toHaveBeenCalled();
-    startup.resolve();
+    afterImport.resolve();
+    await vi.advanceTimersByTimeAsync(1_000);
     await stopping;
   });
 

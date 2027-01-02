@@ -130,6 +130,16 @@ describe('establishment resolvers', () => {
       expect(resolvers.Establishment.coordinates(saved!)).toEqual(COORDINATES);
     });
 
+    it.each([
+      { latitude: 91, longitude: -74 },
+      { latitude: -91, longitude: -74 },
+      { latitude: 40, longitude: 181 },
+      { latitude: 40, longitude: -181 },
+    ])('rejects out-of-range coordinates %o', async (coordinates) => {
+      const input = { type: EstablishmentType.Bar, title: 'Lucali', coordinates };
+      await expect(createEstablishment({}, { input })).rejects.toThrow(/Invalid input/);
+    });
+
     it("keeps an establishment that can't be found", async () => {
       const input = {
         type: EstablishmentType.Bar,

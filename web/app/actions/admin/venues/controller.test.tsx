@@ -268,6 +268,13 @@ describe('admin venues', () => {
 
     await post('/admin/venue/v1', 'name=Ryman');
     assert.equal('coordinates' in operations.at(-1)!.variables.input, false);
+
+    // Invalid text in one box must not be silently cleared when the other box is blank
+    await post(
+      '/admin/venue/v1',
+      'name=Ryman&coordinates%5Blatitude%5D=north&coordinates%5Blongitude%5D='
+    );
+    assert.deepEqual(operations.at(-1)?.variables.input.coordinates, { latitude: 'north' });
   });
 
   it("answers 404 for a venue that doesn't exist", async (t) => {

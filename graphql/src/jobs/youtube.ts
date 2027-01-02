@@ -1,4 +1,4 @@
-import { and, inList } from 'remix/data-table';
+import { and, inList, sql } from 'remix/data-table';
 import { z } from 'zod';
 
 import db from '#/database/db.ts';
@@ -58,7 +58,8 @@ type PublishedItem = PlaylistItem & { contentDetails: { videoPublishedAt: string
 async function fetchAll<T>(
   resource: string,
   params: Record<string, string>,
-  itemSchema: z.ZodType<T>
+  itemSchema: z.ZodType<T>,
+  signal?: AbortSignal
 ): Promise<T[]> {
   const pageSchema = z.object({
     items: z.array(itemSchema),
@@ -74,14 +75,17 @@ async function fetchAll<T>(
       key: API_KEY,
       ...(pageToken && { pageToken }),
     }).toString();
-    const response = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+    const timeout = AbortSignal.timeout(20_000);
+    const response = await fetch(url, {
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    });
     if (!response.ok) {
       throw new Error(`YouTube returned HTTP ${response.status} for ${resource}.`);
     }
     const page = pageSchema.parse(await response.json());
     items.push(...page.items);
     pageToken = page.nextPageToken;
-  } while (pageToken);
+  } while (pageToken && !signal?.aborted);
 
   return items;
 }
@@ -138,10 +142,11 @@ const thumbnailKeys = (thumbnails: Thumbnail[]) =>
  * video's player has the video's shape. A video whose shape YouTube doesn't know is left out, and
  * so are the rest when it can't be asked: they're asked about again next time.
  */
-async function loadShapes(ids: string[]) {
+async function loadShapes(ids: string[], signal?: AbortSignal) {
   const shapes = new Map<string, number>();
   try {
     for (let start = 0; start < ids.length; start += PER_PAGE) {
+      if (signal?.aborted) break;
       const players = await fetchAll(
         'videos',
         {
@@ -150,7 +155,8 @@ async function loadShapes(ids: string[]) {
           maxHeight: LARGEST_PLAYER,
           maxWidth: LARGEST_PLAYER,
         },
-        playerSchema
+        playerSchema,
+        signal
       );
       for (const { id, player } of players) {
         const { embedWidth = 0, embedHeight = 0 } = player;
@@ -158,7 +164,9 @@ async function loadShapes(ids: string[]) {
       }
     }
   } catch (error) {
-    logger.warn({ err: error }, "Could not load videos' shapes from YouTube");
+    if (!signal?.aborted) {
+      logger.warn({ err: error }, "Could not load videos' shapes from YouTube");
+    }
   }
   return shapes;
 }
@@ -200,20 +208,47 @@ async function saveVideo(
   }
 
   // Two videos can have the same title, so a new video gets a unique slug. An existing video
-  // keeps its slug, and with it its page's address.
-  const videoId = existing?.id ?? newId();
+  // keeps its slug, and with it its page's address. Lock by YouTube ID so overlapping servers
+  // can't insert the same video twice or double its thumbnails.
+  let added = false;
   await db.transaction(async (tx) => {
-    if (!existing) {
+    if (tx.dialect === 'postgres') {
+      await tx.exec(
+        sql`select pg_advisory_xact_lock(hashtext('youtube-video'), hashtext(${data.dataId}))`
+      );
+    }
+    const current = await tx.findOne(videos, {
+      where: { dataId: data.dataId },
+      with: { thumbnails: videoThumbnailRows },
+    });
+    // Don't recreate a video that an admin deleted while this import was reading the playlists
+    if (existing && !current) {
+      return;
+    }
+    const currentData: VideoDetails = {
+      ...data,
+      aspectRatio: aspectRatio ?? current?.aspectRatio ?? null,
+    };
+    const rowChanged = !current || detailsChanged(current, currentData);
+    const thumbsChanged =
+      !current || thumbnailKeys(current.thumbnails) !== thumbnailKeys(thumbnails);
+    if (!rowChanged && !thumbsChanged) {
+      return;
+    }
+
+    const videoId = current?.id ?? newId();
+    if (!current) {
       await tx.create(videos, {
-        ...data,
+        ...currentData,
         id: videoId,
         slug: await uniqueSlug(tx, videos, snippet.title),
       });
-    } else if (changed) {
-      await tx.update(videos, videoId, data);
+      added = true;
+    } else if (rowChanged) {
+      await tx.update(videos, videoId, currentData);
     }
 
-    if (newThumbnails) {
+    if (thumbsChanged) {
       await tx.deleteMany(videoThumbnails, { where: { videoId } });
       if (thumbnails.length) {
         await tx.createMany(
@@ -224,18 +259,21 @@ async function saveVideo(
     }
   });
 
-  return !existing;
+  return added;
 }
 
-async function loadPlaylist(year: number, playlistId: string) {
+async function loadPlaylist(year: number, playlistId: string, signal?: AbortSignal) {
   try {
     return await fetchAll(
       'playlistItems',
       { part: 'snippet,contentDetails', playlistId, maxResults: String(PER_PAGE) },
-      playlistItemSchema
+      playlistItemSchema,
+      signal
     );
   } catch (error) {
-    logger.warn({ err: error, playlistId, year }, 'Could not load a YouTube playlist');
+    if (!signal?.aborted) {
+      logger.warn({ err: error, playlistId, year }, 'Could not load a YouTube playlist');
+    }
   }
 }
 
@@ -248,23 +286,28 @@ export interface VideoImport {
 }
 
 /** Imports the videos in the channel's playlists that are named for a year, like "2025". */
-export default async (): Promise<VideoImport> => {
+export default async (signal?: AbortSignal): Promise<VideoImport> => {
   if (!API_KEY) {
     logger.info('Skipping the YouTube import: YOUTUBE_API_KEY is not set');
     return { added: 0, removed: 0, complete: false };
   }
+  if (signal?.aborted) return { added: 0, removed: 0, complete: false };
 
   let playlists: z.infer<typeof playlistSchema>[];
   try {
     playlists = await fetchAll(
       'playlists',
       { part: 'snippet', channelId: CHANNEL_ID, maxResults: String(PER_PAGE) },
-      playlistSchema
+      playlistSchema,
+      signal
     );
   } catch (error) {
-    logger.warn({ err: error }, "Could not list the YouTube channel's playlists");
+    if (!signal?.aborted) {
+      logger.warn({ err: error }, "Could not list the YouTube channel's playlists");
+    }
     return { added: 0, removed: 0, complete: false };
   }
+  if (signal?.aborted) return { added: 0, removed: 0, complete: false };
 
   const yearly = playlists.filter((playlist) => /^\d{4}$/.test(playlist.snippet.title));
   if (!yearly.length) return { added: 0, removed: 0, complete: true };
@@ -279,10 +322,12 @@ export default async (): Promise<VideoImport> => {
   const published = new Map<string, { item: PublishedItem; year: number; playlistId: string }>();
   let complete = true;
   for (const playlist of yearly) {
+    if (signal?.aborted) return { added: 0, removed: 0, complete: false };
     const year = Number(playlist.snippet.title);
-    const items = await loadPlaylist(year, playlist.id);
-    if (!items) {
+    const items = await loadPlaylist(year, playlist.id, signal);
+    if (!items || signal?.aborted) {
       complete = false;
+      if (signal?.aborted) return { added: 0, removed: 0, complete: false };
       continue;
     }
     for (const item of items) {
@@ -295,20 +340,22 @@ export default async (): Promise<VideoImport> => {
   // A video keeps the shape it was uploaded in, so YouTube is asked only about the ones without
   // one saved: every video the first time, and the new ones after that.
   const shapes = await loadShapes(
-    [...published.keys()].filter((id) => typeof known.get(id)?.aspectRatio !== 'number')
+    [...published.keys()].filter((id) => typeof known.get(id)?.aspectRatio !== 'number'),
+    signal
   );
 
   // Only the last published occurrence determines a shared video's saved details.
   // Save one at a time so new videos with the same title get distinct slugs.
   let added = 0;
   for (const [id, { item, year, playlistId }] of published) {
+    if (signal?.aborted) return { added, removed: 0, complete: false };
     if (await saveVideo(item, year, playlistId, known, shapes.get(id))) added++;
   }
   if (added) logger.info({ added }, 'Added videos from YouTube playlists');
 
   // A video missing from one year may have moved to another. Removing it before seeing the
   // destination loses its ID, which posts use for embeds, and its slug.
-  if (!complete) return { added, removed: 0, complete };
+  if (!complete || signal?.aborted) return { added, removed: 0, complete: false };
   let removed = 0;
   const unlisted = existing.filter(({ dataId }) => !listed.has(dataId));
   for (const [playlistId, rows] of Map.groupBy(unlisted, (row) => row.dataPlaylistId)) {

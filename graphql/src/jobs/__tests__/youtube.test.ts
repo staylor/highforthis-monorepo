@@ -52,8 +52,13 @@ const player = (id: string, upright = false) => ({
  * are all wide, unless `players` answers for them.
  */
 function stubYouTube(
-  answer: (resource: string, pageToken: string | null, list: string | null) => Response,
-  players = (ids: string[]) => Response.json({ items: ids.map((id) => player(id)) })
+  answer: (
+    resource: string,
+    pageToken: string | null,
+    list: string | null
+  ) => Response | Promise<Response>,
+  players: (ids: string[]) => Response | Promise<Response> = (ids) =>
+    Response.json({ items: ids.map((id) => player(id)) })
 ) {
   const requests: URL[] = [];
   vi.stubGlobal('fetch', async (input: URL | string) => {
@@ -450,5 +455,56 @@ describe('the YouTube import', () => {
 
     await expect(importVideos()).resolves.toEqual({ added: 0, removed: 0, complete: false });
     await expect(db.count(videos)).resolves.toBe(2);
+  });
+
+  it('stops promptly when aborted during shutdown', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const fetched = stubYouTube(() => Response.json(playlists));
+
+    await expect(importVideos(controller.signal)).resolves.toEqual({
+      added: 0,
+      removed: 0,
+      complete: false,
+    });
+    expect(fetched).toHaveLength(0);
+  });
+
+  it('handles a video inserted or deleted by another writer while playlists were loading', async () => {
+    stubYouTube(
+      (resource) => {
+        if (resource === 'playlists') return Response.json(playlists);
+        return Response.json({
+          items: [item('kept', 'Updated', 0), item('concurrent', 'Concurrent', 1)],
+        });
+      },
+      async (ids) => {
+        // Another server inserted the new video first, and an admin deleted an existing one
+        await db.create(videos, {
+          id: 'video-concurrent',
+          dataId: 'concurrent',
+          slug: 'concurrent-from-other-server',
+          dataType: 'youtube',
+          dataPlaylistId: 'playlist-2025',
+          year: 2025,
+          publishedAt: new Date('2025-05-01T00:00:00.000Z'),
+          publishedISO: '2025-05-01T00:00:00.000Z',
+          title: 'Concurrent',
+          position: 1,
+        });
+        await db.delete(videos, 'video-kept');
+        return Response.json({ items: ids.map((id) => player(id)) });
+      }
+    );
+
+    await expect(importVideos()).resolves.toEqual({ added: 0, removed: 1, complete: true });
+
+    await expect(db.find(videos, 'video-concurrent')).resolves.toMatchObject({
+      slug: 'concurrent-from-other-server',
+    });
+    await expect(
+      db.findMany(videoThumbnails, { where: { videoId: 'video-concurrent' } })
+    ).resolves.toHaveLength(1);
+    await expect(db.find(videos, 'video-kept')).resolves.toBeNull();
   });
 });

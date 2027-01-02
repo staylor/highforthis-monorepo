@@ -93,7 +93,7 @@ jobs:
           )
           # `gh issue list --author app/github-actions` finds nothing, as the API knows the author as github-actions[bot].
           issue=$(gh api -X GET "repos/$GH_REPO/issues" -f state=open -f creator='github-actions[bot]' -F per_page=100 \
-            --jq "map(select(.title == \"$title\")) | first | .number // \"\"")
+            --jq "map(select(.pull_request == null and .title == \"$title\")) | first | .number // \"\"")
           if [ -n "$issue" ]; then
             gh issue comment "$issue" --body "$body"
           else
