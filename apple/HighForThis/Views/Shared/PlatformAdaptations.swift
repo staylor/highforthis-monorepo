@@ -24,7 +24,11 @@ extension ShapeStyle where Self == SecondaryText {
 /// a button's own tint of it. In dark mode, a sheet's raised background also brings a tinted button too close to its text.
 nonisolated struct AccentText: ShapeStyle {
     func resolve(in environment: EnvironmentValues) -> Color {
-        .accentColor.mix(with: environment.colorScheme == .dark ? .white : .black, by: 0.25, in: .device)
+        .accentColor.mix(
+            with: environment.colorScheme == .dark ? .white : .black,
+            by: environment.colorSchemeContrast == .increased ? 0.4 : 0.25,
+            in: .device
+        )
     }
 }
 

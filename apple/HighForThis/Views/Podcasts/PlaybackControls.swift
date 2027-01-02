@@ -148,6 +148,9 @@ struct PlayerAccessory: View {
 struct NowPlayingView: View {
     @Environment(PodcastPlayer.self) private var player
     @Environment(\.dismiss) private var dismiss
+    #if os(macOS)
+    @State private var contentHeight: CGFloat = 420
+    #endif
 
     var body: some View {
         #if os(tvOS)
@@ -155,17 +158,24 @@ struct NowPlayingView: View {
         content
             .frame(maxHeight: .infinity)
         #elseif os(macOS)
-        // As tall as what's in it
-        content
-            .font(.app(.body))
-            .frame(width: 400)
-            .fixedSize(horizontal: false, vertical: true)
-            .background(PageColor())
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(.done) { dismiss() }
+        // As tall as what's in it, up to a height it scrolls at
+        ScrollView {
+            content
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.height
+                } action: {
+                    contentHeight = $0
                 }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .font(.app(.body))
+        .frame(width: 400, height: min(contentHeight, 480))
+        .background(PageColor())
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button(.done) { dismiss() }
             }
+        }
         #else
         NavigationStack {
             ScrollView { content }

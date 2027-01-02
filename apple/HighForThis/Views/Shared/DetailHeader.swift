@@ -8,7 +8,11 @@ extension Text {
         font(.app(.caption).weight(.bold))
             .tracking(1)
             .textCase(.uppercase)
-            .foregroundStyle(.tint)
+            #if os(macOS)
+        .foregroundStyle(.accentText)
+            #else
+        .foregroundStyle(.tint)
+            #endif
     }
 }
 
@@ -16,6 +20,7 @@ extension Text {
 /// and what goes with them, such as an address or links.
 struct DetailHeader<Details: View>: View {
     @Environment(DetailHeaderVisibility.self) private var visibility: DetailHeaderVisibility?
+    @State private var id = UUID()
     private let eyebrow: Text?
     private let title: String
     private let opensSection: Bool
@@ -62,8 +67,8 @@ struct DetailHeader<Details: View>: View {
             // the bar's.
             Color.clear
                 .padding(.bottom, -48)
-                .onScrollVisibilityChange(threshold: 0.01) { visibility?.isVisible = $0 }
-                .onDisappear { visibility?.isVisible = false }
+                .onScrollVisibilityChange(threshold: 0.01) { visibility?.setVisible($0, for: id) }
+                .onDisappear { visibility?.setVisible(false, for: id) }
         }
     }
 }
@@ -299,9 +304,25 @@ struct WebsiteButton: View {
 }
 
 /// Whether a detail screen's header is on screen. The screen's title in the bar gives way to it.
+///
+/// `ViewThatFits` can replace one copy of the header with another as a window is resized, and the old one disappears
+/// after the new one appears, so each copy reports under its own ID.
 @Observable
 final class DetailHeaderVisibility {
-    var isVisible = false
+    private var visible: Set<UUID> = []
+    private(set) var isVisible = false
+
+    func setVisible(_ isOnScreen: Bool, for id: UUID) {
+        if isOnScreen {
+            visible.insert(id)
+        } else {
+            visible.remove(id)
+        }
+        let anyVisible = !visible.isEmpty
+        if isVisible != anyVisible {
+            isVisible = anyVisible
+        }
+    }
 }
 
 extension View {
