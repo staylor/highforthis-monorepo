@@ -37,7 +37,7 @@ describe('summarize', () => {
       { calls: 7550, p95: 120_403 }
     );
     assert.deepEqual(performance, {
-      days: 7,
+      days: 3,
       vitals: {
         lcp: { value: 1240, samples: 12 },
         inp: { value: 24, samples: 10 },
@@ -134,9 +134,9 @@ describe('loadPerformance', () => {
         ['traces', true],
       ]
     );
-    // The last seven days, in microseconds
+    // The last three days, in microseconds
     assert.ok(searches.every(({ end }) => end === now.getTime() * 1000));
-    assert.ok(searches.every(({ start }) => start === (now.getTime() - 7 * 86_400_000) * 1000));
+    assert.ok(searches.every(({ start }) => start === (now.getTime() - 3 * 86_400_000) * 1000));
   });
 
   it("reports an error when OpenObserve can't answer", async (t) => {

@@ -1,11 +1,9 @@
 import { logger } from '#/lib/logger.ts';
 
-import { openObserveConfig, search } from './openobserve.ts';
+import { openObserveConfig, RETENTION_DAYS, search } from './openobserve.ts';
 
 // How the site has performed lately. Core Web Vitals come from visitors' browsers through RUM,
 // and the server's response times and errors from its request logs and traces.
-
-const DAYS = 7;
 
 export type VitalName = 'lcp' | 'inp' | 'cls' | 'ttfb';
 export type Rating = 'good' | 'needsImprovement' | 'poor';
@@ -104,7 +102,7 @@ export function summarize(vitals: Row = {}, pages: Row = {}, errors: Row = {}, g
   const pageCount = count(pages.pages);
   const calls = count(graphql.calls);
   return {
-    days: DAYS,
+    days: RETENTION_DAYS,
     vitals: {
       lcp: vital(vitals, 'lcp', NS_PER_MS),
       inp: vital(vitals, 'inp', NS_PER_MS),
@@ -143,7 +141,8 @@ export async function loadPerformance(
     return { status: 'unconfigured' };
   }
 
-  const range = { start: new Date(now.getTime() - DAYS * 24 * 60 * 60 * 1000), end: now };
+  const start = new Date(now.getTime() - RETENTION_DAYS * 24 * 60 * 60 * 1000);
+  const range = { start, end: now };
   try {
     const [[vitals], [pages], [errors], [graphql]] = await Promise.all([
       search<Row>(config, VITALS_SQL, range),

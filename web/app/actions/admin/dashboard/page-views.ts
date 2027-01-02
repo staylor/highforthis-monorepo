@@ -2,12 +2,11 @@ import { calendarDate, clockInstant, SITE_TIME_ZONE } from '@highforthis/shared/
 
 import { logger } from '#/lib/logger.ts';
 
-import { openObserveConfig, search } from './openobserve.ts';
+import { openObserveConfig, RETENTION_DAYS, search } from './openobserve.ts';
 
 // Page views come from the public site's browser RUM, which records a "view" event per page.
 // The SDK sends several updates for one view, so views are counted by distinct view_id.
 
-const DAYS = 30;
 const VIEWS = `FROM "_rumdata" WHERE type = 'view'`;
 
 export interface PageViews {
@@ -30,7 +29,7 @@ function lastDates(now: Date, days: number) {
 export function dailyViews(
   hours: { hour: string; views: number }[],
   now: Date,
-  days = DAYS
+  days = RETENTION_DAYS
 ): PageViews['days'] {
   const totals = new Map<string, number>(lastDates(now, days).map((date) => [date, 0]));
   for (const { hour, views } of hours) {
@@ -79,7 +78,7 @@ export async function loadPageViews(now = new Date(), env = process.env): Promis
     return { status: 'unconfigured' };
   }
 
-  const firstDay = calendarDate(now.getTime()).subtract({ days: DAYS - 1 });
+  const firstDay = calendarDate(now.getTime()).subtract({ days: RETENTION_DAYS - 1 });
   const range = { start: new Date(clockInstant(`${firstDay}T00:00`, SITE_TIME_ZONE)), end: now };
   try {
     const [hours, totals, urls] = await Promise.all([

@@ -1,7 +1,9 @@
+import { readFile } from 'node:fs/promises';
+
 import * as assert from 'remix/assert';
 import { describe, it } from 'remix/test';
 
-import { openObserveConfig, search } from './openobserve.ts';
+import { openObserveConfig, RETENTION_DAYS, search } from './openobserve.ts';
 import { dailyViews, loadPageViews, topPages } from './page-views.ts';
 
 describe('dailyViews', () => {
@@ -46,7 +48,7 @@ describe('dailyViews', () => {
 
   it('has 30 days just before midnight in the month after the clocks go back', () => {
     // 11:30pm on November 20th. Counting back 24 hours at a time lands on November 1st twice.
-    const days = dailyViews([], new Date('2026-11-21T04:30:00Z'));
+    const days = dailyViews([], new Date('2026-11-21T04:30:00Z'), 30);
     assert.equal(days.length, 30);
     assert.deepEqual(days[0], { date: '2026-10-22', views: 0 });
     assert.deepEqual(days.at(-1), { date: '2026-11-20', views: 0 });
@@ -107,6 +109,19 @@ describe('topPages', () => {
         { url: 'https://highforthis.com/posts', views: 5 },
       ]),
       [{ path: '/posts', views: 5 }]
+    );
+  });
+});
+
+describe('RETENTION_DAYS', () => {
+  it('is how long OpenObserve is set to keep data', async () => {
+    const dockerfile = await readFile(
+      new URL('../../../../../observability/Dockerfile', import.meta.url),
+      'utf8'
+    );
+    assert.equal(
+      Number(dockerfile.match(/ZO_COMPACT_DATA_RETENTION_DAYS=(\d+)/)?.[1]),
+      RETENTION_DAYS
     );
   });
 });
@@ -180,7 +195,7 @@ describe('loadPageViews', () => {
     const searches: { url: string; sql: string; authorization: string | null }[] = [];
     t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
       const { query } = JSON.parse(String(init?.body));
-      assert.equal(query.start_time, Date.UTC(2026, 9, 20, 4) * 1000);
+      assert.equal(query.start_time, Date.UTC(2026, 10, 16, 5) * 1000);
       searches.push({
         url: String(input),
         sql: query.sql,
@@ -200,7 +215,7 @@ describe('loadPageViews', () => {
     const { pageViews } = result as Extract<typeof result, { status: 'ok' }>;
     assert.equal(pageViews.views, 3);
     assert.equal(pageViews.sessions, 2);
-    assert.equal(pageViews.days.length, 30);
+    assert.equal(pageViews.days.length, 3);
     assert.deepEqual(pageViews.days.at(-1), { date: '2026-11-18', views: 3 });
     assert.deepEqual(pageViews.topPages, [{ path: '/shows', views: 3 }]);
     assert.equal(searches.length, 3);

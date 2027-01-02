@@ -1,6 +1,13 @@
 // Queries OpenObserve's search API from the server with the credentials the telemetry exporters
 // use, so they never reach the browser.
 
+/**
+ * How many days OpenObserve keeps, which is as far back as the dashboard can look:
+ * ZO_COMPACT_DATA_RETENTION_DAYS in observability/Dockerfile. It deletes whole UTC days once
+ * they're entirely older than this, so the last three New York days are always complete.
+ */
+export const RETENTION_DAYS = 3;
+
 interface OpenObserveConfig {
   url: string;
   organization: string;

@@ -81,7 +81,7 @@ Each rate must be between `0` and `100`. RUM remains disabled when none of its r
 
 ## Admin dashboard
 
-The admin's dashboard (`/admin`, on `web`) shows the last 30 days of page views by querying OpenObserve's search API from the server. Set these on the Railway `web` service; the private address keeps the queries on Railway's network:
+The admin's dashboard (`/admin`, on `web`) shows page views and performance for the three days kept here by querying OpenObserve's search API from the server. To keep more or fewer days, change `RETENTION_DAYS` in `web/app/actions/admin/dashboard/openobserve.ts` along with the Dockerfile; a test checks that they match. Set these on the Railway `web` service; the private address keeps the queries on Railway's network:
 
 ```text
 OPENOBSERVE_URL=http://${{observability.RAILWAY_PRIVATE_DOMAIN}}:5080

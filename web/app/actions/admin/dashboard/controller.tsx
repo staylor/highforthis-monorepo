@@ -19,8 +19,7 @@ import {
   type VitalName,
 } from './performance.ts';
 
-// How the public site has performed over the last week, and its page views over the last 30
-// days, from OpenObserve.
+// How the public site has performed and its page views, over the days OpenObserve keeps.
 
 const formatDate = (date: string) =>
   // Dates are YYYY-MM-DD in the site's time zone; noon UTC keeps them on the same day
@@ -71,7 +70,7 @@ function DailyChart(handle: Handle<{ days: PageViewsData['days'] }>) {
     const gap = 4;
     const width = days.length * (barWidth + gap) - gap;
     return (
-      <figure mix={css({ marginBottom: '2rem' })}>
+      <figure mix={css({ marginBottom: '2rem', maxWidth: '28rem' })}>
         <svg
           viewBox={`0 0 ${width} ${height}`}
           preserveAspectRatio="none"
@@ -109,15 +108,21 @@ function DailyChart(handle: Handle<{ days: PageViewsData['days'] }>) {
         <figcaption
           mix={css({
             marginTop: '0.5rem',
-            display: 'flex',
-            justifyContent: 'space-between',
+            display: 'grid',
+            // The same columns as the bars
+            gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))`,
+            columnGap: `${(gap / width) * 100}%`,
+            textAlign: 'center',
             ...text.xs,
-            color: 'var(--neutral-500)',
+            ...secondary,
           })}
         >
-          <span>{formatDate(days[0].date)}</span>
-          <span>{t('dashboard.peak', { count: max })}</span>
-          <span>{formatDate(days[days.length - 1].date)}</span>
+          {days.map((day) => (
+            <div key={day.date}>
+              <div>{formatDate(day.date)}</div>
+              <div>{t('dashboard.viewCount', { count: day.views })}</div>
+            </div>
+          ))}
         </figcaption>
       </figure>
     );
