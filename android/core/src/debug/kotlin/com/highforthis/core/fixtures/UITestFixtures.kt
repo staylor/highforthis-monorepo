@@ -76,6 +76,9 @@ object UITestFixtures {
     /** Every request waits until whoever made it gives up. */
     const val SCENARIO_NO_ANSWER = "noAnswer"
 
+    /** The stats' last tier has one name, centered, with no name straight under either end of the tier above. */
+    const val SCENARIO_LONE_ARTIST = "loneArtist"
+
     fun configure(
         enabled: Boolean,
         scenario: String = SCENARIO_NORMAL,
@@ -329,7 +332,12 @@ private class FixtureInterceptor(
 
                 "ShowStats" -> {
                     val leaders = (variables["leaders"] as? JsonPrimitive)?.intOrNull ?: 20
-                    val artists = if (scenario == UITestFixtures.SCENARIO_EMPTY) emptyList() else statsArtistsJson()
+                    val artists =
+                        when (scenario) {
+                            UITestFixtures.SCENARIO_EMPTY -> emptyList()
+                            UITestFixtures.SCENARIO_LONE_ARTIST -> statsArtistsJson().dropLast(1)
+                            else -> statsArtistsJson()
+                        }
                     val venues = if (scenario == UITestFixtures.SCENARIO_EMPTY) emptyList() else statsVenuesJson()
                     put("artistLeaders", JsonArray(artists.take(leaders)))
                     put("artists", JsonArray(artists))
