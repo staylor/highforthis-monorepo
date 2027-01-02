@@ -80,21 +80,38 @@ struct ShowListRow: View {
 struct ShowMonthSections: View {
     let shows: [ShowList_show]
     let filter: ShowFilter
+    /// Whether a `SectionHeading` is over them already, so that the months are set smaller than it.
+    var hasHeading = false
 
     var body: some View {
         ForEach(ShowMonth.months(from: shows)) { month in
-            Section {
+            HeadedRows {
                 ForEach(month.shows, id: \.id) { show in
                     RouteLink(.show(id: show.id, title: show.headline)) {
                         ShowListRow(show: show, filter: filter)
                     }
                     .accessibilityIdentifier("show-\(show.id)")
                 }
-            } header: {
-                Text(month.date.formatted(.showMonth))
-                    .spacedSectionHeader()
+            } heading: {
+                heading(month.date.formatted(.showMonth))
             }
         }
+    }
+
+    @ViewBuilder private func heading(_ month: String) -> some View {
+        #if os(watchOS)
+        Text(month)
+        #else
+        if hasHeading {
+            Text(month)
+                .eyebrowStyle()
+                // In capitals on the screen, but not to VoiceOver.
+                .accessibilityLabel(month)
+                .accessibilityAddTraits(.isHeader)
+        } else {
+            SectionHeading(verbatim: month)
+        }
+        #endif
     }
 }
 
@@ -116,10 +133,10 @@ struct DatedShowsSection: View {
         if !rows.isEmpty {
             SectionHeading(title, note: count.map { Text(.showCount($0)) })
                 .padding(.top, 16)
-                // Close to the shows it's over, which the month's header already leaves room above
+                // Close to the shows it's over, which the month's heading already leaves room above
                 .listRowInsets(.bottom, 0)
                 .listRowSeparatorHidden()
-            ShowMonthSections(shows: rows, filter: all)
+            ShowMonthSections(shows: rows, filter: all, hasHeading: true)
             if shows?.pageInfo.hasNextPage == true {
                 RouteLink(.viewAllShows, route: .shows(all, name: name))
                     .accessibilityIdentifier(all.kind == .upcoming ? "view-all-upcoming" : "view-all-history")
