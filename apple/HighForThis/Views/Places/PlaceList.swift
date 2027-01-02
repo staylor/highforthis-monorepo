@@ -52,12 +52,33 @@ struct PlacesScreen: View {
         ScrollView {
             if !feed.items.isEmpty {
                 VStack(alignment: .leading, spacing: 24) {
+                    #if os(macOS)
+                    let choices = ChoiceBar(
+                        title: .places, choices: PlaceKind.allCases.map { (value: $0, name: $0.title) }, selection: $kind
+                    )
+                    .accessibilityIdentifier("place-kind")
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 16) {
+                            PageTitle(.places)
+                            choices
+                        }
+                        VStack(alignment: .leading, spacing: 12) {
+                            PageTitle(.places)
+                            choices
+                        }
+                    }
+                    #else
                     picker
+                    #endif
                     PlacesMap(places: places, screenHeight: height, open: selection.open)
                     sections(places, browsing)
                     if !browsing.isEmpty { viewAll(places.count) }
                 }
+                #if os(macOS)
+                .macPage()
+                #else
                 .padding()
+                #endif
             }
         }
         .onGeometryChange(for: CGFloat.self) {
@@ -65,7 +86,7 @@ struct PlacesScreen: View {
         } action: {
             height = $0
         }
-        .navigationTitle(inAppLanguage: .places)
+        .pageTitle(.places)
         #if os(iOS)
         // The map has SwiftUI give the bar an appearance of its own, whose large title is in the system's type.
         .toolbarBackgroundVisibility(.automatic, for: .navigationBar)
@@ -81,6 +102,11 @@ struct PlacesScreen: View {
         if places.isEmpty {
             ContentUnavailableView(.noPlaces, systemImage: "mappin.slash")
         } else if browsing.isEmpty {
+            #if os(macOS)
+            RowGrid {
+                ForEach(places) { PlaceLink(place: $0) }
+            }
+            #else
             LazyVStack(alignment: .leading, spacing: .readable(12)) {
                 ForEach(places) { place in
                     PlaceLink(place: place)
@@ -89,6 +115,7 @@ struct PlacesScreen: View {
                     #endif
                 }
             }
+            #endif
         }
     }
 
@@ -102,11 +129,11 @@ struct PlacesScreen: View {
                 #endif
                 .frame(minHeight: 30)
         }
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.capsule)
+        .pillButton()
         .accessibilityIdentifier("view-all-places")
     }
 
+    #if !os(macOS)
     private var picker: some View {
         Picker(.places, selection: $kind) {
             ForEach(PlaceKind.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -115,6 +142,7 @@ struct PlacesScreen: View {
         .labelsHidden()
         .accessibilityIdentifier("place-kind")
     }
+    #endif
 }
 
 extension PlaceKind {
@@ -151,13 +179,9 @@ private struct PlaceTerms: View {
                             .foregroundStyle(.secondaryText)
                                 #endif
                         }
-                        .font(.subheadline.weight(.medium))
+                        .font(.app(.subheadline).weight(.medium))
                         #if !os(tvOS)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .frame(minHeight: 44)
-                        .background(.fill.quaternary, in: .capsule)
-                        .contentShape(.capsule)
+                        .chip()
                         #endif
                     }
                     #if os(tvOS)
@@ -211,7 +235,7 @@ struct PlaceList: View {
             } action: {
                 height = $0
             }
-            .navigationTitle(inAppLanguage: title)
+            .pageTitle(title)
             #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -219,7 +243,8 @@ struct PlaceList: View {
     #endif
 
     private func list(_ places: [PlaceSummary], _ filters: PlaceFilters, _ shown: [PlaceSummary]) -> some View {
-        List {
+        PageList {
+            PageTitle(title)
             #if os(tvOS)
             if !feed.items.isEmpty {
                 // In a row of its own, which takes no focus, the title would keep Up from getting to the top of the list, and
@@ -246,10 +271,10 @@ struct PlaceList: View {
                     groups(places.byNeighborhood(locale: AppLanguage.locale))
                 } else {
                     Text(.placeCount(shown.count))
-                        .font(.subheadline)
+                        .font(.app(.subheadline))
                         .foregroundStyle(.secondaryText)
                         .listRowSeparatorHidden()
-                    rows(shown)
+                    RowGrid { rows(shown) }
                 }
             } else if !feed.items.isEmpty {
                 // There are places, but none of this kind. The feed says so itself when it has none at all.
@@ -257,7 +282,6 @@ struct PlaceList: View {
                     .listRowSeparatorHidden()
             }
         }
-        .listStyle(.plain)
     }
 
     private func menus(_ places: [PlaceSummary], _ filters: PlaceFilters) -> some View {
@@ -275,7 +299,7 @@ struct PlaceList: View {
                     heading(of: group)
                 }
             } else {
-                rows(group.places)
+                RowGrid { rows(group.places) }
             }
         }
     }
@@ -308,7 +332,7 @@ private struct PlaceFilterMenus: View {
         controls.spacedListRow()
         #else
         FlowLayout(spacing: 8, lineSpacing: 8, alignment: .leading) { controls }
-            .font(.subheadline.weight(.medium))
+            .font(.app(.subheadline).weight(.medium))
             .buttonStyle(.borderless)
         #endif
     }
@@ -364,10 +388,7 @@ private struct PlaceFilterMenus: View {
                 Image(systemName: "chevron.down").imageScale(.small)
             }
             .foregroundStyle(filters[kind] == nil ? AnyShapeStyle(Color.primary) : AnyShapeStyle(.accentText))
-            .padding(.horizontal, 14)
-            .frame(minHeight: 44)
-            .background(.fill.quaternary, in: .capsule)
-            .contentShape(.capsule)
+            .chip()
             #endif
         }
         #if os(macOS)
@@ -444,7 +465,11 @@ private struct PlaceRow: View {
 
     var body: some View {
         Button(action: open) { PlaceLabel(place: place) }
-            .buttonStyle(.plain)
+            #if os(macOS)
+        .buttonStyle(CardButtonStyle())
+            #else
+        .buttonStyle(.plain)
+            #endif
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("place-\(place.slug)")
     }
@@ -474,6 +499,9 @@ final class PlaceSelection {
 struct PlaceSheet: View {
     private let found: [PlaceSummary]
     @State private var ids: [String]
+    #if os(macOS)
+    @State private var contentHeight: CGFloat = 200
+    #endif
     @Environment(PlaceFeed.self) private var feed
     @Environment(\.dismiss) private var dismiss
 
@@ -487,61 +515,87 @@ struct PlaceSheet: View {
         let idSet = Set(ids)
         let listed = feed.items.filter { idSet.contains($0.id) }
         let places = listed.isEmpty ? found : listed
+        sheet(of: places)
+            .onChange(of: places.isEmpty, initial: true) { _, isGone in
+                if isGone { dismiss() }
+            }
+    }
+
+    #if os(macOS)
+    /// As tall as what's in it, up to a height it scrolls at.
+    private func sheet(of places: [PlaceSummary]) -> some View {
+        ScrollView {
+            content(places)
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.height
+                } action: {
+                    contentHeight = $0
+                }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(width: 500, height: min(contentHeight, 480))
+        .font(.app(.body))
+        .background(PageColor())
+        .accessibilityIdentifier("place-sheet")
+        .toolbar { doneButton }
+    }
+    #else
+    private func sheet(of places: [PlaceSummary]) -> some View {
         NavigationStack {
-            ScrollView {
-                if places.count > 1 {
-                    VStack(alignment: .leading, spacing: 12) {
-                        SectionHeading(.placeCount(places.count))
-                        ForEach(places) { place in
-                            PlaceRow(place: place) { ids = [place.id] }
-                            Divider()
-                        }
-                    }
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 24)
-                } else if let place = places.first {
-                    detail(place)
-                }
-            }
-            #if os(macOS)
-            // Its buttons are at the bottom, so nothing keeps the text off the top.
-            .contentMargins(.top, 24, for: .scrollContent)
-            #endif
-            .accessibilityIdentifier("place-sheet")
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(.done) { dismiss() }
-                }
-            }
+            ScrollView { content(places) }
+                .accessibilityIdentifier("place-sheet")
+                .toolbar { doneButton }
         }
-        .onChange(of: places.isEmpty, initial: true) { _, isGone in
-            if isGone { dismiss() }
-        }
-        #if os(macOS)
-        .frame(minWidth: 400, minHeight: 280)
-        #else
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         // Over the map, the system's glass leaves too little contrast to read by.
         .presentationBackground(.background)
-        #endif
+    }
+    #endif
+
+    private var doneButton: some ToolbarContent {
+        ToolbarItem(placement: .confirmationAction) {
+            Button(.done) { dismiss() }
+        }
     }
 
-    private func detail(_ place: PlaceSummary) -> some View {
-        PlaceHeader(place: place)
-            .padding(.horizontal, 24)
-            .padding(.bottom, 24)
+    @ViewBuilder private func content(_ places: [PlaceSummary]) -> some View {
+        Group {
+            if places.count > 1 {
+                VStack(alignment: .leading, spacing: 12) {
+                    SectionHeading(.placeCount(places.count))
+                    ForEach(places) { place in
+                        PlaceRow(place: place) { ids = [place.id] }
+                        #if !os(macOS)
+                        Divider()
+                        #endif
+                    }
+                }
+            } else if let place = places.first {
+                PlaceHeader(place: place)
+            }
+        }
+        .padding(.horizontal, 24)
+        .padding(.bottom, 24)
+        #if os(macOS)
+        .padding(.top, 24)
+        #endif
     }
 }
 #endif
 
-/// A place's picture and name, over its details.
+/// A place's picture and name, over its details, or on a Mac, with the picture beside them.
 private struct PlaceTitle<Details: View>: View {
     let place: PlaceSummary
     @ViewBuilder let details: Details
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        #if os(macOS)
+        let layout = AnyLayout(HStackLayout(alignment: .top, spacing: 20))
+        #else
+        let layout = AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
+        #endif
+        layout {
             EmojiPicture(emoji: place.emoji, size: .readable(64))
             DetailHeader(eyebrow: Text(place.about()), title: place.title) { details }
         }

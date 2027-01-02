@@ -16,11 +16,12 @@ struct SearchScreen: View {
     }
 
     var body: some View {
-        List {
+        PageList {
+            PageTitle(.search)
             if let matches = search.matches, !matches.groups.isEmpty {
                 if matches.isFuzzy {
                     Text(.searchClosest(search.text))
-                        .font(.subheadline)
+                        .font(.app(.subheadline))
                         .foregroundStyle(.secondaryText)
                         .listRowSeparatorHidden()
                         .accessibilityIdentifier("search-closest")
@@ -30,12 +31,11 @@ struct SearchScreen: View {
                 }
             }
         }
-        .listStyle(.plain)
         .overlay { message }
         .retryBar(search.matches == nil ? nil : search.error, isLoading: search.isLoading) { await search.reload(typed) }
         #if !os(tvOS)
         // tvOS draws the bar's title over what scrolls under it, and its search box says Search already.
-        .navigationTitle(inAppLanguage: .search)
+        .pageTitle(.search)
         #endif
         .modifier(SearchBox(text: $typed))
         .onChange(of: typed, initial: true) { openScreens?.searchText = typed }
@@ -101,12 +101,14 @@ private struct SearchSection: View {
     var body: some View {
         HeadedRows {
             ForEach(group.results) { SearchResultRow(result: $0) }
-            if group.hasMore {
-                RouteLink(.viewAll, route: .searchResults(SearchFilter(text: text, kind: group.kind)))
-                    .accessibilityIdentifier("search-all-\(group.kind)")
-            }
         } heading: {
             SearchHeading(group: group)
+        } more: {
+            if group.hasMore {
+                RouteLink(.viewAll, route: .searchResults(SearchFilter(text: text, kind: group.kind)))
+                    .moreLink()
+                    .accessibilityIdentifier("search-all-\(group.kind)")
+            }
         }
     }
 }
@@ -125,7 +127,7 @@ private struct SearchHeading: View {
         layout {
             SectionHeading(group.kind.title)
             Text(group.count, format: .number.locale(AppLanguage.locale))
-                .font(.title3)
+                .font(.app(.title3))
                 .monospacedDigit()
                 .foregroundStyle(.secondaryText)
         }
@@ -144,7 +146,9 @@ struct SearchResultList: View {
             DetailHeader(eyebrow: Text(filter.kind.title), title: filter.text)
                 .padding(.vertical, 4)
                 .listRowSeparatorHidden()
-            ForEach(results) { SearchResultRow(result: $0) }
+            RowGrid {
+                ForEach(results) { SearchResultRow(result: $0) }
+            }
         }
         .detailTitle(filter.text, subtitle: filter.kind.title)
     }
@@ -209,30 +213,6 @@ struct SearchResultRow: View {
                 .padding(.vertical, 4)
             }
             .accessibilityIdentifier("podcast-\(episode.id)")
-        }
-    }
-}
-
-/// A row with an artist's picture, or initials, before its words. At accessibility text sizes the picture goes above
-/// the words, which then have the row's width, as in the show lists.
-private struct NamedRow<Words: View>: View {
-    let name: String
-    var template: ArtworkTemplate?
-    @ViewBuilder let words: Words
-    @ScaledMetric(relativeTo: .body) private var scaledPictureSize: CGFloat = .readable(44)
-    @Environment(\.displayScale) private var displayScale
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    /// The picture grows with the text, but not so much that it crowds the list.
-    private var pictureSize: CGFloat { min(scaledPictureSize, .readable(72)) }
-
-    var body: some View {
-        let layout =
-            dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: .readable(12)))
-        layout {
-            NamePicture(name: name, artwork: template?.filling(square: pictureSize, scale: displayScale), size: pictureSize)
-            words
         }
     }
 }

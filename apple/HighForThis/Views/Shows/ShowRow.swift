@@ -10,11 +10,11 @@ struct DateBadge: View {
     var body: some View {
         VStack(spacing: 0) {
             Text(date.formatted(.showDayNumber))
-                .font(.title3.weight(.bold))
+                .font(.app(.title3).weight(.bold))
                 .monospacedDigit()
-                .foregroundStyle(.tint)
+                .foregroundStyle(.rowAccent)
             Text(date.formatted(.showWeekday))
-                .font(.caption2.weight(.semibold))
+                .font(.app(.caption2).weight(.semibold))
                 .textCase(.uppercase)
                 .foregroundStyle(.secondaryText)
         }
@@ -32,6 +32,8 @@ struct ShowListRow: View {
     let show: ShowList_show
     /// The shows the list has, such as an artist's, whose rows needn't name the artist.
     let filter: ShowFilter
+    /// Whether the row says what month the show is in, for a list that isn't headed by month.
+    var showsMonth = false
     @ScaledMetric(relativeTo: .body) private var scaledImageSize: CGFloat = .readable(44)
     @Environment(\.displayScale) private var displayScale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -57,7 +59,8 @@ struct ShowListRow: View {
                 if words.hasPicture {
                     picture
                 }
-                RowLabel(title: words.title, detail: words.detail)
+                RowLabel(
+                    eyebrow: showsMonth ? Text(show.venueDay.formatted(.showMonth)) : nil, title: words.title, detail: words.detail)
             }
         }
         #endif
@@ -76,7 +79,8 @@ struct ShowListRow: View {
 }
 
 /// Shows headed by month, each row with its day, as the show lists and an artist's or a venue's page set them. The
-/// rows leave out what `filter` says all of them have in common, such as the artist whose shows they are.
+/// rows leave out what `filter` says all of them have in common, such as the artist whose shows they are. A Mac has an
+/// artist's or a venue's several across, so there each says its own month.
 struct ShowMonthSections: View {
     let shows: [ShowList_show]
     let filter: ShowFilter
@@ -84,17 +88,35 @@ struct ShowMonthSections: View {
     var hasHeading = false
 
     var body: some View {
-        ForEach(ShowMonth.months(from: shows)) { month in
+        let months = ShowMonth.months(from: shows)
+        #if os(macOS)
+        if filter.artist != nil || filter.venue != nil {
+            // Most of these months have one show, which would leave the rest of its line empty.
+            RowGrid { rows(months.flatMap(\.shows), showsMonth: true) }
+        } else {
+            sections(months)
+        }
+        #else
+        sections(months)
+        #endif
+    }
+
+    private func sections(_ months: [ShowMonth]) -> some View {
+        ForEach(months) { month in
             HeadedRows {
-                ForEach(month.shows, id: \.id) { show in
-                    RouteLink(.show(id: show.id, title: show.headline)) {
-                        ShowListRow(show: show, filter: filter)
-                    }
-                    .accessibilityIdentifier("show-\(show.id)")
-                }
+                rows(month.shows)
             } heading: {
                 heading(month.date.formatted(.showMonth))
             }
+        }
+    }
+
+    private func rows(_ shows: [ShowList_show], showsMonth: Bool = false) -> some View {
+        ForEach(shows, id: \.id) { show in
+            RouteLink(.show(id: show.id, title: show.headline)) {
+                ShowListRow(show: show, filter: filter, showsMonth: showsMonth)
+            }
+            .accessibilityIdentifier("show-\(show.id)")
         }
     }
 
@@ -139,6 +161,7 @@ struct DatedShowsSection: View {
             ShowMonthSections(shows: rows, filter: all, hasHeading: true)
             if shows?.pageInfo.hasNextPage == true {
                 RouteLink(.viewAllShows, route: .shows(all, name: name))
+                    .moreLink()
                     .accessibilityIdentifier(all.kind == .upcoming ? "view-all-upcoming" : "view-all-history")
             }
         }

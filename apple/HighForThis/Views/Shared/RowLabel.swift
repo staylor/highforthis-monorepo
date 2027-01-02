@@ -8,18 +8,25 @@ struct RowLabel: View {
     var detail: String?
     /// How many lines the detail has room for, or nil for all of it.
     var detailLineLimit: Int?
+    #if os(macOS)
+    @Environment(\.isOnHoveredCard) private var isHovered
+    #endif
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             eyebrow?.eyebrowStyle()
             Text(title)
-                .font(.headline)
+                .font(.app(.headline))
                 // A link colors its label, and a video's row is one.
-                .foregroundStyle(.primary)
+                #if os(macOS)
+            .foregroundStyle(isHovered ? AnyShapeStyle(.accentText) : AnyShapeStyle(.primary))
+                #else
+            .foregroundStyle(.primary)
+                #endif
                 .multilineTextAlignment(.leading)
             if let detail, !detail.isEmpty {
                 Text(detail)
-                    .font(.subheadline)
+                    .font(.app(.subheadline))
                     .foregroundStyle(.secondaryText)
                     .multilineTextAlignment(.leading)
                     .lineLimit(detailLineLimit)
@@ -27,6 +34,26 @@ struct RowLabel: View {
         }
     }
 }
+
+#if os(macOS)
+/// A card with its picture across the top, as the website's post cards have, over its words.
+struct PictureCard<Picture: View, Words: View>: View {
+    @ViewBuilder let picture: Picture
+    @ViewBuilder let words: Words
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            picture
+                .accessibilityHidden(true)
+            words
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+        }
+        // The pictures line up, however many lines the words beside them have.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+}
+#endif
 
 /// A row that leads with its picture, as a video's or a post's does. At accessibility text sizes the picture goes
 /// above the words, which then have the row's width, and the picture fills it.

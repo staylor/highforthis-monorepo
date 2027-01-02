@@ -9,7 +9,7 @@ struct ShowDetail: View {
     var body: some View {
         QueryView(ShowQuery(id: id)) { data in
             if let show = data.show {
-                List {
+                PageList {
                     DetailIntro(hero: show.artwork.map(DetailHero.artwork)) {
                         DetailHeader(
                             eyebrow: venueScheduleLabel(day: show.schedule.localDate, time: show.schedule.localTime).map { Text($0) },
@@ -23,18 +23,31 @@ struct ShowDetail: View {
                             }
                         }
                     }
-                    ForEach(show.artists, id: \.id) { artist in
-                        RouteLink(.artist(slug: artist.slug, name: artist.name)) {
-                            Label(artist.name, systemImage: "music.mic")
+                    RowGrid {
+                        ForEach(show.artists, id: \.id) { artist in
+                            RouteLink(.artist(slug: artist.slug, name: artist.name)) {
+                                #if os(macOS)
+                                NamedRow(name: artist.name, template: artist.appleMusic?.artwork?.fragments.artwork_artwork.template) {
+                                    RowLabel(eyebrow: Text(.artist), title: artist.name)
+                                }
+                                #else
+                                Label(artist.name, systemImage: "music.mic")
+                                #endif
+                            }
+                            .accessibilityIdentifier("artist-\(artist.slug)")
                         }
-                        .accessibilityIdentifier("artist-\(artist.slug)")
+                        RouteLink(.venue(slug: show.venue.slug, name: show.venue.name)) {
+                            #if os(macOS)
+                            NamedRow(name: show.venue.name) {
+                                RowLabel(eyebrow: Text(.venue), title: show.venue.name)
+                            }
+                            #else
+                            Label(show.venue.name, systemImage: "mappin.and.ellipse")
+                            #endif
+                        }
+                        .accessibilityIdentifier("venue-\(show.venue.slug)")
                     }
-                    RouteLink(.venue(slug: show.venue.slug, name: show.venue.name)) {
-                        Label(show.venue.name, systemImage: "mappin.and.ellipse")
-                    }
-                    .accessibilityIdentifier("venue-\(show.venue.slug)")
                 }
-                .listStyle(.plain)
                 .rowLabelSpacing()
                 .onChange(of: show.headline, initial: true) { loadedTitle = $1 }
             } else {

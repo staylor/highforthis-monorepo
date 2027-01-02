@@ -88,16 +88,39 @@ final class OpenScreens {
     fileprivate(set) var routes: [Route] = []
 }
 
+/// The screens over a stack's first one.
+@Observable private final class StackPath {
+    var path: [PushedRoute]
+    /// How many pushes the stack has turned away. Its path doesn't change when it turns one away, so this is what
+    /// redraws it then.
+    private(set) var refusedPushes = 0
+
+    init(_ path: [PushedRoute] = []) {
+        self.path = path
+    }
+
+    /// The path, which takes each route only at the depth its link pushed it for. A Mac's list opens the row it has
+    /// selected, and when a Mac's rows were in lists, the first time a screen three deep was popped, the tab's first list
+    /// pushed its row again, on top of the rest: Back from an artist's shows landed on the show that led to the artist.
+    var accepted: [PushedRoute] {
+        get { path }
+        set {
+            let kept = Array(newValue.enumerated().prefix { $0.offset + 1 == $0.element.depth }.map(\.element))
+            if kept.count < newValue.count {
+                refusedPushes += 1
+            }
+            path = kept
+        }
+    }
+}
+
 struct BrowseStack<Root: View>: View {
     private let root: Root
     private let showPlayer: (() -> Void)?
     private let deepLink: DeepLinkStackRequest?
     private let openScreens: OpenScreens?
-    @State private var path: [PushedRoute] = []
+    @State private var stack = StackPath()
     @State private var handledLinkID: UUID?
-    /// How many pushes the stack has turned away. Its path doesn't change when it turns one away, so this is what
-    /// redraws it then.
-    @State private var refusedPushes = 0
 
     init(
         showPlayer: (() -> Void)? = nil,
@@ -114,21 +137,25 @@ struct BrowseStack<Root: View>: View {
         if UITestFixtures.isEnabled, let value = ProcessInfo.processInfo.environment["UI_TEST_WIDGET_URL"],
             let url = URL(string: value), let link = WatchShowLink(url: url)
         {
-            _path = State(initialValue: Self.routes(for: link))
+            _stack = State(initialValue: StackPath(Self.routes(for: link)))
         }
         #endif
     }
 
     var body: some View {
         // Read here so that turning a push away redraws the stack, which drops the screen it showed for that push.
-        let _ = refusedPushes
+        let _ = stack.refusedPushes
         NavigationStack(path: stackPath) {
             root
                 .modifier(PlayerInset(showPlayer: showPlayer))
                 .tabToolbar()
+                .trailingToolbar()
+                .pageGround()
                 .navigationDestination(for: PushedRoute.self) { pushed in
                     destination(pushed.route)
                         .modifier(PlayerInset(showPlayer: showPlayer))
+                        .trailingToolbar()
+                        .pageGround()
                         .environment(\.navigationDepth, pushed.depth)
                         // A link can put another route of the same kind where one is, such as the venues' stats in place
                         // of the artists'. Without an identity of its own, the new screen would keep the old one's state.
@@ -144,7 +171,7 @@ struct BrowseStack<Root: View>: View {
             // the identities of the original Shows screens so Back restores their state.
             var next: [PushedRoute] = []
             if deepLink.overShows {
-                for pushed in path {
+                for pushed in stack.path {
                     if case .shows(let filter, _) = pushed.route, filter.isByYear { break }
                     next.append(pushed)
                 }
@@ -152,12 +179,19 @@ struct BrowseStack<Root: View>: View {
             for route in deepLink.routes {
                 next.append(PushedRoute(route: route, depth: next.count + 1, deepLinkID: deepLink.id))
             }
-            path = next
+            #if os(macOS)
+            // Changing tabs empties the path of the tab it opens, just after this.
+            Task {
+                if handledLinkID == deepLink.id { stack.path = next }
+            }
+            #else
+            stack.path = next
+            #endif
         }
-        .onChange(of: path, initial: true) { openScreens?.routes = path.map(\.route) }
+        .onChange(of: stack.path, initial: true) { openScreens?.routes = stack.path.map(\.route) }
         #if os(watchOS)
         .onOpenURL { url in
-            if let link = WatchShowLink(url: url) { path = Self.routes(for: link) }
+            if let link = WatchShowLink(url: url) { stack.path = Self.routes(for: link) }
         }
         #endif
     }
@@ -172,22 +206,21 @@ struct BrowseStack<Root: View>: View {
     }
     #endif
 
-    /// The stack's path, which takes each route only at the depth its link pushed it for. On a Mac, a list opens the
-    /// row it has selected, and the first time a screen three deep was popped, the tab's first list pushed its row
-    /// again, on top of the rest: Back from an artist's shows landed on the show that led to the artist.
-    ///
-    /// The binding has to be closures. With a key path's, such as `$path.routes`, SwiftUI takes a push that was turned
-    /// away for no change, and leaves its screen up.
+    /// The stack's path, as `StackPath` takes it.
     private var stackPath: Binding<[PushedRoute]> {
+        #if os(macOS)
+        // A Mac's tabs share one column, which follows the stack that was last given a binding. Closures make a new one on
+        // each redraw, so after one of every tab, the column followed a hidden tab's stack, and closed the screens of the
+        // one in view. This is the same binding each time. Its rows are buttons and not in a list, so none is pushed twice.
+        $stack.accepted
+        #else
+        // With a key path's binding, SwiftUI takes a push that was turned away for no change, and leaves its screen up.
         Binding {
-            path
-        } set: { newPath in
-            let kept = Array(newPath.enumerated().prefix { $0.offset + 1 == $0.element.depth }.map(\.element))
-            if kept.count < newPath.count {
-                refusedPushes += 1
-            }
-            path = kept
+            stack.accepted
+        } set: {
+            stack.accepted = $0
         }
+        #endif
     }
 
     @ViewBuilder private func destination(_ route: Route) -> some View {
@@ -261,6 +294,18 @@ extension View {
     }
 }
 
+extension View {
+    /// Keeps the buttons of a Mac's toolbar at its far end. They'd otherwise move to the near one whenever the toolbar has
+    /// no title, which is while the screen's own is in view (`detailTitle`).
+    @ViewBuilder fileprivate func trailingToolbar() -> some View {
+        #if os(macOS)
+        toolbar { ToolbarSpacer(.flexible) }
+        #else
+        self
+        #endif
+    }
+}
+
 private struct PlayerInset: ViewModifier {
     @Environment(PodcastPlayer.self) private var player
     let showPlayer: (() -> Void)?
@@ -274,6 +319,9 @@ private struct PlayerInset: ViewModifier {
             if let showPlayer, player.episode != nil {
                 PlayerAccessory(openPlayer: showPlayer)
                     .glassEffect(.regular, in: .rect(cornerRadius: 16))
+                    #if os(macOS)
+                .frame(maxWidth: 560)
+                    #endif
                     .padding()
             }
         }

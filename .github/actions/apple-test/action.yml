@@ -1,5 +1,5 @@
 name: Apple tests
-description: Runs the app's tests on a simulator, or the unit tests on the Mac when there's no device.
+description: Runs the app's tests on a simulator or on the Mac.
 
 inputs:
   name:
@@ -18,7 +18,7 @@ inputs:
     description: The simulator's device type, such as iPhone 18 Pro. Without one, the tests run on the Mac.
     default: ''
   only-testing:
-    description: An -only-testing identifier, to run some of the tests.
+    description: One -only-testing identifier per line. Leave empty to run the whole scheme.
     default: ''
 
 runs:
@@ -86,6 +86,9 @@ runs:
         echo "destination=id=$udid" >> "$GITHUB_OUTPUT"
         xcrun simctl list devices available | grep "$udid"
         bash "$BOOT" "$udid"
+        if [ "$PLATFORM" != watchOS ]; then
+          exit 0
+        fi
         # A watch's tests run beside the phone it's paired with. Left to xcodebuild, the phone boots cold when each run
         # starts and shuts down when the run ends, and the first test's launch of the app waits for it: minutes on CI,
         # where XCTest gives a launch 60 seconds. So the phone is booted here too, and stays up for every run.
@@ -96,8 +99,8 @@ runs:
           bash "$BOOT" "$phone"
         fi
     # CI simulators sometimes time out reading the UI or fail to quit the app, so failed tests run up to 3 times. A UI
-    # test can also hang in a wait that never returns, so each test is killed after 5 minutes, about twice the slowest
-    # passing one. xcodebuild's own retries run a test that timed out again only in a new test runner, and with one
+    # test can also hang in a wait that never returns, so each test is killed after 5 minutes.
+    # xcodebuild's own retries run a test that timed out again only in a new test runner, and with one
     # they ran every test again, 5 to 10 minutes for one flaky test. So a retry here is a new xcodebuild, which starts
     # a new runner, for only the tests that failed, read from the result bundle. xcodebuild exits with 65 when the
     # build or a test fails. Any other failure, such as xcodebuild crashing or losing the simulator, isn't the app's,
@@ -118,25 +121,34 @@ runs:
         ONLY_TESTING: ${{ inputs.only-testing }}
         BOOT: ${{ github.action_path }}/boot-simulator.sh
       run: |
-        # Runs the tests into the result bundle named first, with the arguments after it, such as -only-testing.
+        # Both the initial selection and the failures to retry have one test identifier per line.
         run_tests() {
-          local bundle=$1
-          shift
-          xcodebuild test -project HighForThis.xcodeproj -scheme "$SCHEME" "$@" \
+          local bundle=$1 identifier
+          local arguments=()
+          # An iOS build also builds the embedded watch app and its packages for Intel unless we specify the
+          # simulator's architecture. All the xcode-27 runners are Apple silicon.
+          if [ "$PLATFORM" = iOS ]; then
+            arguments+=(ARCHS=arm64)
+          fi
+          while IFS= read -r identifier; do
+            if [ -n "$identifier" ]; then
+              arguments+=("-only-testing:$identifier")
+            fi
+          done <<< "$2"
+          xcodebuild test -project HighForThis.xcodeproj -scheme "$SCHEME" "${arguments[@]}" \
             COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
             -destination "$DESTINATION" \
             -resultBundlePath "$bundle" \
             -enableCodeCoverage NO \
             ${UDID:+-parallel-testing-enabled NO} \
-            ${UDID:+-test-timeouts-enabled YES -default-test-execution-time-allowance 300} \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 300 \
             | xcbeautify --renderer github-actions
           return "${PIPESTATUS[0]}"
         }
         # A job can run this action for several devices in turn.
         rm -rf Tests*.xcresult
-        selection=(${ONLY_TESTING:+"-only-testing:$ONLY_TESTING"})
         status=0
-        run_tests Tests.xcresult "${selection[@]}" || status=$?
+        run_tests Tests.xcresult "$ONLY_TESTING" || status=$?
         if [ -n "$UDID" ] && [ "$status" -ne 0 ] && [ "$status" -ne 65 ]; then
           echo "::warning::xcodebuild exited with $status, which isn't a test failure, so the simulator is being erased and the tests run again."
           if [ -e Tests.xcresult ]; then
@@ -146,7 +158,7 @@ runs:
           xcrun simctl erase "$UDID"
           bash "$BOOT" "$UDID"
           status=0
-          run_tests Tests.xcresult "${selection[@]}" || status=$?
+          run_tests Tests.xcresult "$ONLY_TESTING" || status=$?
         fi
         bundle=Tests.xcresult
         for retry in 1 2; do
@@ -161,15 +173,25 @@ runs:
           if [ -z "$failed" ]; then
             break
           fi
-          echo "::warning::Running again on their own, as they failed:" $failed
-          arguments=()
-          while IFS= read -r test; do
-            arguments+=("-only-testing:$test")
-          done <<< "$failed"
+          echo "::warning::Retrying the tests that failed"
+          echo "$failed"
           bundle=Tests-retry-$retry.xcresult
           status=0
-          run_tests "$bundle" "${arguments[@]}" || status=$?
+          run_tests "$bundle" "$failed" || status=$?
         done
+        # A renamed UI test can leave a passing run of just the unit tests. Check the initial bundle, since a
+        # retry contains only the tests that failed.
+        if [ "$status" -eq 0 ] && [ -n "$ONLY_TESTING" ]; then
+          missing=$(xcrun xcresulttool get test-results tests --path Tests.xcresult | jq -r --arg wanted "$ONLY_TESTING" '
+            [.testNodes[] | .. | objects | select(.nodeType == "Unit test bundle" or .nodeType == "UI test bundle")
+              | .name as $bundle | .. | objects | select(.nodeType == "Test Case" and .result != "Skipped")
+              | $bundle, "\($bundle)/\(.nodeIdentifier | rtrimstr("()"))"] as $ran
+            | ($wanted | split("\n") - [""] - $ran)[]')
+          if [ -n "$missing" ]; then
+            echo "::error::The selected tests did not run: $missing"
+            status=1
+          fi
+        fi
         # The result bundle counts every warning, from asset catalogs and the linker as well as the compiler.
         warnings=$(xcrun xcresulttool get build-results --path Tests.xcresult | jq -r '.warnings[]? | .message')
         if [ -n "$warnings" ]; then

@@ -105,7 +105,7 @@ private struct RetryBanner: View {
     var body: some View {
         VStack(spacing: 8) {
             Label(error.readerMessage ?? String(inAppLanguage: .couldNotLoad), systemImage: "exclamationmark.triangle")
-                .font(.callout)
+                .font(.app(.callout))
                 .multilineTextAlignment(.center)
             Button(.tryAgain) { Task { await retry() } }
                 #if !os(tvOS)

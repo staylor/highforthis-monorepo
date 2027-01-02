@@ -10,7 +10,7 @@ struct FeedList<Filter: Hashable, Item: FeedItem, Rows: View>: View {
     private var isCurrentFilter: Bool { feed.filter == filter }
 
     var body: some View {
-        List {
+        PageList {
             rows(isCurrentFilter ? feed.items : [])
             if isCurrentFilter, feed.hasLoaded, feed.hasNextPage {
                 Button {
@@ -22,15 +22,20 @@ struct FeedList<Filter: Hashable, Item: FeedItem, Rows: View>: View {
                         Spacer()
                     }
                     .frame(minHeight: 44)
-                    .foregroundStyle(.tint)
+                    .foregroundStyle(.rowAccent)
                 }
                 .listRowSeparatorHidden()
                 .spacedListRow()
+                #if os(macOS)
+                .buttonStyle(PillButtonStyle())
+                .frame(maxWidth: 240)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 12)
+                #endif
                 .disabled(feed.isLoading || feed.error != nil)
                 .accessibilityIdentifier("load-more")
             }
         }
-        .listStyle(.plain)
         .id(filter)
         .feedStates(feed, filter: filter, emptyTitle: emptyTitle, systemImage: systemImage)
     }

@@ -15,7 +15,7 @@ Use the matching Xcode skill in `../.agents/skills/<name>/SKILL.md`. If missing,
 ## Commands
 
 ```bash
-# Unit tests, on the Mac
+# Unit tests on the Mac. Omit -only-testing to include the Mac UI tests.
 xcodebuild test -project HighForThis.xcodeproj -scheme HighForThis -destination 'platform=macOS' -only-testing:HighForThisTests \
   CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
 
@@ -56,8 +56,9 @@ swift format lint --recursive --strict HighForThis HighForThisWatch HighForThisW
 - Don't edit `HighForThisAPI` by hand, apart from `SchemaConfiguration.swift`. Change the operations in `shared/graphql/` and run `pnpm codegen:ios`; `pnpm lint` checks them against the schema.
 - Push a route with `RouteLink`, set a row's words with `RowLabel`, and open a detail screen with a `DetailHeader` and `detailTitle(_:)`, so every list and screen reads the same way.
 - Head a group of rows in a list with `HeadedRows` and a `SectionHeading`, not a `Section` with a header: a Mac draws that header as a thin gray bar with a line under it. `HeadedRows` still uses a section on Apple TV, where a heading in a row of its own would keep Up from leaving the list, and on Apple Watch. Under another heading, set the smaller one in `eyebrowStyle()`, as `ShowMonthSections` does.
+- A Mac draws its screens as cards on a page, as the website does, not as the system's lists. Set a screen's rows in a `PageList`, rows of the same kind in a `RowGrid`, a tab's title with `PageTitle` and `pageTitle(_:)`, type with `.font(.app(.body))` rather than `.font(.body)`, and a button on the page with `pillButton()`. Each is its platform's own everywhere else. What only a Mac draws goes in `MacStyle`. Check a change in a small window, a wide one, and dark mode.
 - Give new list rows an accessibility identifier and add a UI test for new navigation. UI tests use `-ui-testing` and the debug-only fixture transport, never production data. Keep fixture code under `#if DEBUG`.
 - tvOS has no web browser, Maps app, `Slider`, text selection or list separators: use `WebLink`, `selectableText()` and `listRowSeparatorHidden()`, and keep platform branches small. The remote only moves focus, so text a reader scrolls through takes focus (`focusableForReading()`) and every control must be reachable. Drive Apple TV UI tests with `XCUIRemote` in `TVNavigationTests`; list rows take focus as cells.
 - On tvOS a focused link's highlight reaches 19 points above and below it and 34 to either side. A `List` leaves room for that, but a `ScrollView` or a stack doesn't, so space the links there with `.aroundLinks(_:onTV:)`. Up and Down skip a line that has no link straight ahead, so make the line as wide as the screen's content and give it `focusSectionOnTV()`. Check both with the remote, as `ShowStats` needed.
-- A pull request's CI runs the UI tests on iPad alone. iPhone, iPhone Duo, Apple TV and Apple Watch wait for the nightly run, so run the ones your change affects before opening it.
+- A pull request runs Mac UI tests for changes to the shared app, project, GraphQL operations or client, Mac UI tests or their helpers. On iPad it runs the three UI tests listed in `.github/workflows/apple.yml`. The full iPad suite, iPhone, iPhone Duo, Apple TV and Apple Watch wait for the nightly run, so run the tests your change affects before opening a pull request.
 - Test layout on iPhone, iPad and Apple TV, with accessibility text sizes and dark mode. Use native Liquid Glass for controls, not as a background for reading content. The optional tab accessory API requires iOS 26.1; keep the 26.0 fallback, which CI tests only when the "Apple full tests" workflow is run by hand, so after changing the player, run it on your branch.

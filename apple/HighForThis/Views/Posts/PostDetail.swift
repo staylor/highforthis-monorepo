@@ -34,9 +34,14 @@ private struct PostReader: View {
                         .padding(.top, block.spacingAbove)
                 }
             }
+            #if os(macOS)
+            .lineSpacing(4)
+            .macPage(width: 680)
+            #else
             .frame(maxWidth: .readable(680), alignment: .leading)
             .padding()
             .frame(maxWidth: .infinity)
+            #endif
         }
         .task(id: post.editorState) { blocks = PostBlock.blocks(in: post.editorState) }
     }
@@ -54,7 +59,7 @@ private struct PostBlockView: View {
                     .selectableText()
             } else {
                 Text(text)
-                    .font(level == 1 ? .title.bold() : level == 2 ? .title2.bold() : .title3.weight(.black))
+                    .font(level == 1 ? .app(.title).bold() : level == 2 ? .app(.title2).bold() : .app(.title3).weight(.black))
                     .fixedSize(horizontal: false, vertical: true)
                     .selectableText()
                     .accessibilityAddTraits(.isHeader)
@@ -89,14 +94,14 @@ private struct PostBlockView: View {
             #if os(tvOS)
             // The remote can't scroll sideways through text that doesn't take focus, so long lines wrap.
             Text(text)
-                .font(.body.monospaced())
+                .font(.app(.body).monospaced())
                 .padding()
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(.quaternary, in: .rect(cornerRadius: 8))
             #else
             ScrollView(.horizontal) {
                 Text(text)
-                    .font(.body.monospaced())
+                    .font(.app(.body).monospaced())
                     .selectableText()
                     .padding()
             }
@@ -112,7 +117,7 @@ private struct PostBlockView: View {
                 .accessibilityHidden(altText.isEmpty)
                 .accessibilityAddTraits(.isImage)
         case .video(let video):
-            VideoLink(video: video)
+            VideoLink(video: video, isCard: true)
         }
     }
 }
@@ -167,7 +172,7 @@ private struct RuledTitle: View {
 
     var body: some View {
         title
-            .font(.title2.bold())
+            .font(.app(.title2).bold())
             .fixedSize(horizontal: false, vertical: true)
             .padding(EdgeInsets(top: 4, leading: 2, bottom: 6, trailing: 24))
             .overlay(alignment: .bottom) {

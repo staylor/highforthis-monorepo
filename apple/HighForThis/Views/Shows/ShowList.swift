@@ -41,6 +41,8 @@ struct ShowList: View {
                     DetailHeader(eyebrow: Text(title), title: name)
                         .padding(.vertical, 4)
                         .listRowSeparatorHidden()
+                } else {
+                    PageTitle(title)
                 }
                 #if os(tvOS) || os(watchOS)
                 // A tvOS toolbar button shows neither the selected year nor the filter's accessibility label.
@@ -92,7 +94,7 @@ struct ShowList: View {
         if let name {
             list.detailTitle(name, subtitle: title)
         } else {
-            list.navigationTitle(inAppLanguage: title)
+            list.pageTitle(title)
         }
     }
 

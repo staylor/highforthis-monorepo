@@ -1,7 +1,7 @@
 name: Apple full tests
 
-# What a pull request's one job in apple.yml leaves out: the other devices, the release archives and Xcode 26. Run it by
-# hand on a branch whose changes need it before they're merged.
+# Run the full iPad suite, the other devices, release archives and Xcode 26. Run it by hand on a branch whose changes
+# need it before they're merged.
 on:
   schedule:
     - cron: '23 8 * * *'
@@ -111,11 +111,15 @@ jobs:
     needs: changes
     if: needs.changes.outputs.apple == 'true'
     runs-on: xcode-27
-    timeout-minutes: 60
+    # The full iPad run can exceed an hour with retries.
+    timeout-minutes: ${{ matrix.name == 'iPad' && 75 || 60 }}
     strategy:
       fail-fast: false
       matrix:
         include:
+          - name: iPad
+            platform: iOS
+            device: iPad Pro 11-inch (M5)
           - name: iPhone
             platform: iOS
             device: iPhone 18 Pro
