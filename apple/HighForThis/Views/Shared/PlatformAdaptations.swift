@@ -24,9 +24,16 @@ extension ShapeStyle where Self == SecondaryText {
 /// a button's own tint of it. In dark mode, a sheet's raised background also brings a tinted button too close to its text.
 nonisolated struct AccentText: ShapeStyle {
     func resolve(in environment: EnvironmentValues) -> Color {
-        .accentColor.mix(
+        let increased = environment.colorSchemeContrast == .increased
+        #if os(macOS)
+        // The Mac's dark accent is deep enough for white sidebar labels. Lighten it for text on dark cards.
+        if environment.colorScheme == .dark {
+            return .accentColor.mix(with: .white, by: increased ? 0.6 : 0.5, in: .device)
+        }
+        #endif
+        return .accentColor.mix(
             with: environment.colorScheme == .dark ? .white : .black,
-            by: environment.colorSchemeContrast == .increased ? 0.4 : 0.25,
+            by: increased ? 0.4 : 0.25,
             in: .device
         )
     }
@@ -34,6 +41,17 @@ nonisolated struct AccentText: ShapeStyle {
 
 extension ShapeStyle where Self == AccentText {
     nonisolated static var accentText: AccentText { AccentText() }
+}
+
+extension ShapeStyle where Self == AnyShapeStyle {
+    /// A Mac's cards need their own text color. Elsewhere the list supplies the tint, including when focused.
+    nonisolated static var rowAccent: AnyShapeStyle {
+        #if os(macOS)
+        AnyShapeStyle(.accentText)
+        #else
+        AnyShapeStyle(.tint)
+        #endif
+    }
 }
 
 extension Color {

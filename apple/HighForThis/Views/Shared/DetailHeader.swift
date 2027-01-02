@@ -8,11 +8,7 @@ extension Text {
         font(.app(.caption).weight(.bold))
             .tracking(1)
             .textCase(.uppercase)
-            #if os(macOS)
-        .foregroundStyle(.accentText)
-            #else
-        .foregroundStyle(.tint)
-            #endif
+            .foregroundStyle(.rowAccent)
     }
 }
 
@@ -20,7 +16,9 @@ extension Text {
 /// and what goes with them, such as an address or links.
 struct DetailHeader<Details: View>: View {
     @Environment(DetailHeaderVisibility.self) private var visibility: DetailHeaderVisibility?
-    @State private var id = UUID()
+    // DetailIntro reuses one header in several layouts. Xcode 26 copies a UUID stored in @State
+    // into each layout, whereas a namespace belongs to the header's place in the view hierarchy.
+    @Namespace private var id
     private let eyebrow: Text?
     private let title: String
     private let opensSection: Bool
@@ -49,8 +47,8 @@ struct DetailHeader<Details: View>: View {
                 .dynamicTypeSize(...(opensSection ? .xxxLarge : .accessibility5))
                     #endif
                     #if os(macOS)
-                // A small window has less room than the type wants for the longest titles.
-                .lineLimit(opensSection ? 1 : nil)
+                // In a narrow window a translated page title can need two lines even at half size.
+                .lineLimit(opensSection ? 2 : nil)
                 .minimumScaleFactor(opensSection ? 0.5 : 1)
                 #endif
                 .fixedSize(horizontal: false, vertical: true)
@@ -309,10 +307,10 @@ struct WebsiteButton: View {
 /// after the new one appears, so each copy reports under its own ID.
 @Observable
 final class DetailHeaderVisibility {
-    private var visible: Set<UUID> = []
+    private var visible: Set<Namespace.ID> = []
     private(set) var isVisible = false
 
-    func setVisible(_ isOnScreen: Bool, for id: UUID) {
+    func setVisible(_ isOnScreen: Bool, for id: Namespace.ID) {
         if isOnScreen {
             visible.insert(id)
         } else {

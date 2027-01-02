@@ -53,10 +53,19 @@ struct PlacesScreen: View {
             if !feed.items.isEmpty {
                 VStack(alignment: .leading, spacing: 24) {
                     #if os(macOS)
-                    HStack(alignment: .center, spacing: 16) {
-                        PageTitle(.places)
-                        ChoiceBar(title: .places, choices: PlaceKind.allCases.map { (value: $0, name: $0.title) }, selection: $kind)
-                            .accessibilityIdentifier("place-kind")
+                    let choices = ChoiceBar(
+                        title: .places, choices: PlaceKind.allCases.map { (value: $0, name: $0.title) }, selection: $kind
+                    )
+                    .accessibilityIdentifier("place-kind")
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 16) {
+                            PageTitle(.places)
+                            choices
+                        }
+                        VStack(alignment: .leading, spacing: 12) {
+                            PageTitle(.places)
+                            choices
+                        }
                     }
                     #else
                     picker

@@ -22,11 +22,7 @@ struct FeedList<Filter: Hashable, Item: FeedItem, Rows: View>: View {
                         Spacer()
                     }
                     .frame(minHeight: 44)
-                    #if os(macOS)
-                    .foregroundStyle(.accentText)
-                    #else
-                    .foregroundStyle(.tint)
-                    #endif
+                    .foregroundStyle(.rowAccent)
                 }
                 .listRowSeparatorHidden()
                 .spacedListRow()

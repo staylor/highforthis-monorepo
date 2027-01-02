@@ -12,7 +12,7 @@ struct DateBadge: View {
             Text(date.formatted(.showDayNumber))
                 .font(.app(.title3).weight(.bold))
                 .monospacedDigit()
-                .foregroundStyle(.tint)
+                .foregroundStyle(.rowAccent)
             Text(date.formatted(.showWeekday))
                 .font(.app(.caption2).weight(.semibold))
                 .textCase(.uppercase)

@@ -204,14 +204,30 @@ private struct StatsPodiumPlace: View {
     let leader: StatsLeader
     let isWinner: Bool
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.colorSchemeContrast) private var contrast
 
-    private var pictureSize: CGFloat { isWinner ? 152 : 112 }
+    private var maximumPictureSize: CGFloat { isWinner ? 152 : 112 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            picture
-                .frame(width: pictureSize, height: pictureSize)
-                .accessibilityHidden(true)
+            // The rank keeps a column of its own so even the winner's picture can't cover it in a narrow window.
+            HStack(alignment: .top, spacing: 8) {
+                picture
+                    .aspectRatio(1, contentMode: .fit)
+                    .frame(maxWidth: maximumPictureSize)
+                    .layoutPriority(1)
+                    .accessibilityHidden(true)
+                Text(leader.rank, format: .number)
+                    .font(.custom(TitleType.name, size: 130))
+                    .foregroundStyle(isWinner ? AnyShapeStyle(.white) : .rowAccent)
+                    .opacity(contrast == .increased ? 1 : 0.75)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.4)
+                    .frame(minWidth: isWinner ? 52 : 72, maxWidth: .infinity, alignment: .trailing)
+                    .padding(.vertical, -20)
+                    .accessibilityLabel(Text(.rank(leader.rank)))
+            }
+            .padding(.trailing, -12)
             VStack(alignment: .leading, spacing: 4) {
                 Text(leader.entity.name)
                     .font(.app(isWinner ? .title2 : .title3).weight(.heavy))
@@ -232,15 +248,6 @@ private struct StatsPodiumPlace: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(20)
         .padding(.vertical, isWinner ? 8 : 0)
-        .background(alignment: .topTrailing) {
-            Text(leader.rank, format: .number)
-                .font(.custom(TitleType.name, size: 130))
-                .foregroundStyle(isWinner ? Color.white : .sitePink)
-                .opacity(0.2)
-                .fixedSize()
-                .offset(x: -8, y: -18)
-                .accessibilityLabel(Text(.rank(leader.rank)))
-        }
         .background {
             if isWinner {
                 LinearGradient(
@@ -257,9 +264,8 @@ private struct StatsPodiumPlace: View {
 
     /// An artist's picture, or the initials in the website's title type, as a venue always has.
     @ViewBuilder private var picture: some View {
-        if let artwork = leader.artwork(maximumWidth: Int((pictureSize * displayScale).rounded(.up))) {
+        if let artwork = leader.artwork(maximumWidth: Int((maximumPictureSize * displayScale).rounded(.up))) {
             RemoteImage(url: artwork.url, contentMode: .fill, placeholder: "music.mic")
-                .frame(width: pictureSize, height: pictureSize)
                 .clipShape(.rect(cornerRadius: 14))
                 // Only a picture has one: it would show through the initials' ground.
                 .shadow(color: .black.opacity(0.3), radius: 10, y: 6)
@@ -268,7 +274,7 @@ private struct StatsPodiumPlace: View {
                 .fill(isWinner ? AnyShapeStyle(.white.opacity(0.16)) : AnyShapeStyle(Color.sitePink.opacity(0.1)))
                 .overlay {
                     Text(verbatim: leader.entity.name.initials)
-                        .font(.custom(TitleType.name, size: pictureSize * 0.3))
+                        .font(.custom(TitleType.name, size: maximumPictureSize * 0.3))
                         .foregroundStyle(isWinner ? Color.white : .sitePink)
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
@@ -323,7 +329,7 @@ private struct StatsLeaderRow: View {
         Text(leader.rank, format: .number)
             .font(.app(.title3).weight(.heavy))
             .monospacedDigit()
-            .foregroundStyle(leader.isOnThePodium ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondaryText))
+            .foregroundStyle(leader.isOnThePodium ? .rowAccent : AnyShapeStyle(.secondaryText))
             .accessibilityLabel(Text(.rank(leader.rank)))
     }
 
@@ -415,8 +421,9 @@ private struct StatsLineup: View {
         return Text(title)
             .font(.sectionTitle)
             .multilineTextAlignment(.center)
-            .lineLimit(1)
+            .lineLimit(2)
             .minimumScaleFactor(0.5)
+            .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity)
             .accessibilityAddTraits(.isHeader)
         #else

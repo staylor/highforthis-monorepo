@@ -87,9 +87,9 @@
         "color-space": "srgb",
         "components": {
           "alpha": "1.000",
-          "blue": "0.604",
-          "green": "0.259",
-          "red": "0.996"
+          "blue": "0.510",
+          "green": "0.000",
+          "red": "0.898"
         }
       },
       "idiom": "mac",
